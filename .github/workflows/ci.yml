@@ -4,7 +4,7 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited] # edited: a title change re-runs CI, for the commit-message check
+    types: [opened, synchronize, reopened, edited] # edited: a title change re-runs CI for the commit-message check (body edits re-run it too)
   push:
     branches: [main]
   schedule:
@@ -20,9 +20,10 @@ concurrency:
 permissions:
   contents: read
 
-# Pinned, at least two weeks old, and bumped by hand; rebuild and test locally with the same Bun.
+# Pinned, at least two weeks old, and bumped by hand; test locally with the same Bun. setup-bun downloads this release
+# from Bun's own GitHub releases by version.
 env:
-  BUN_VERSION: 1.4.3
+  BUN_VERSION: 1.4.3 # released 2026-10-10
 
 jobs:
   checks:
@@ -48,7 +49,7 @@ jobs:
       - name: Type check (strict TypeScript)
         run: bun run typecheck
       - name: Tests
-        run: bun test
+        run: bun run test
       - name: commitlint rejects plain messages, unknown types and messages it skips by default
         run: |
           for message in 'Revert "ci: x"' "Merge branch 'x'" 'fixup! ci: x' 'v1.2.3' 'add a check' 'nope: add a check'; do
@@ -70,8 +71,8 @@ jobs:
             [ "$rc" -eq 1 ] || { echo "$p must stay committable (check-ignore exit $rc)." >&2; exit 1; }
           done
 
-  # The squash merge makes the PR title the commit on main, so the title is checked, and so is every commit on the
-  # branch, since they're what reviewers read.
+  # The repo allows squash merges only, with the PR title as the commit message, so the title becomes the commit on main
+  # and is checked; so is every commit on the branch, since they're what reviewers read.
   commit-messages:
     name: Commit messages
     if: github.event_name == 'pull_request'
@@ -171,4 +172,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false # report in the job log; no PR comments needed
-          GITLEAKS_VERSION: 8.30.1 # pinned so CI and local scans use the same gitleaks; bump by hand
+          GITLEAKS_VERSION: 8.30.1 # released 2026-03-21; pinned, so use the same version for local scans; bump by hand
