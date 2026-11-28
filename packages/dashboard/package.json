@@ -1,0 +1,7 @@
+{
+  "name": "@tallied/dashboard",
+  "private": true,
+  "type": "module",
+  "description": "The optional static dashboard: a visual editor for the config file.",
+  "exports": "./src/index.ts"
+}

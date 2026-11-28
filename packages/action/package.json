@@ -1,0 +1,7 @@
+{
+  "name": "@tallied/action",
+  "private": true,
+  "type": "module",
+  "description": "The GitHub Action: collects activity, writes the data file and renders the outputs.",
+  "exports": "./src/index.ts"
+}

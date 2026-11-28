@@ -1,0 +1,23 @@
+{
+  "name": "tallied",
+  "private": true,
+  "type": "module",
+  "description": "Tallied's workspace: one package per job, plus the template users copy and the design tokens.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "bun test",
+    "commitlint": "commitlint --config commitlint.config.mts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.7",
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
+    "@types/bun": "1.4.3",
+    "typescript": "7.0.2"
+  }
+}

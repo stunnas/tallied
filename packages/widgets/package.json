@@ -1,0 +1,7 @@
+{
+  "name": "@tallied/widgets",
+  "private": true,
+  "type": "module",
+  "description": "Embeddable widgets, served in sandboxed iframes.",
+  "exports": "./src/index.ts"
+}
