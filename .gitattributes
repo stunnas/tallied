@@ -1,0 +1,8 @@
+# Keep text files on LF so checks behave the same on every system.
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.ts text eol=lf
+*.mts text eol=lf
+*.toml text eol=lf
+bun.lock text eol=lf

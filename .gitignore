@@ -1,0 +1,18 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies
+node_modules/
+
+# Claude Code: personal settings stay local; shared settings in .claude/ are committed
+.claude/settings.local.json
+
+# Review and walkthrough scratch files
+.sillplate/review/
+.sillplate/hallway/
+
+# Local environment files (secrets); an example file may be committed
+.env
+.env.*
+!.env.example

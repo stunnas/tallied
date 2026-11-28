@@ -1,0 +1,18 @@
+# Keeps the pinned GitHub Actions and the workspace's packages current. Version updates wait 14 days after a release
+# (the two-week rule for new versions; security updates don't wait). bunfig.toml applies the same rule wherever Bun
+# resolves versions, so a Dependabot security update to a version younger than 14 days may fail: see its comment.
+# Each update arrives as a PR that goes through the usual review.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14

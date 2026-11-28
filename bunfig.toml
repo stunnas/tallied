@@ -1,0 +1,7 @@
+# Installs take only package versions published at least 14 days ago, so a dependency update can't pull in a
+# release that hasn't had time to be checked. It applies when Bun resolves versions (bun add, bun update, a plain
+# bun install after package.json changes); bun install --frozen-lockfile takes what bun.lock pins. A younger
+# version is allowed only when it fixes a known advisory in the version it replaces: say so in the PR description,
+# name its package in minimumReleaseAgeExcludes, and remove it again once the update has landed.
+[install]
+minimumReleaseAge = 1209600 # seconds

@@ -1,0 +1,180 @@
+# CI: runs on every PR, every push to main, weekly, and on demand.
+# Actions are pinned to full commit SHAs (tag in the comment) so a changed tag can't change what runs.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: a title change re-runs CI for the commit-message check (body edits re-run it too)
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 6 * * 1" # Mondays: the secret scan over the full history
+  workflow_dispatch:
+
+# A new push cancels the older run on the same PR branch. Runs on main are never cancelled, so the secret scan sees
+# every commit that lands there.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Pinned, at least two weeks old, and bumped by hand; test locally with the same Bun. setup-bun downloads this release
+# from Bun's own GitHub releases by version.
+env:
+  BUN_VERSION: 1.4.3 # released 2026-10-10
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Attribution stays off (.claude/settings.json must hide all AI attribution and set nothing else)
+        run: |
+          test -f .claude/settings.json || { echo ".claude/settings.json is missing." >&2; exit 1; }
+          jq -e '. == {"attribution": {"commit": "", "pr": "", "sessionUrl": false}}' .claude/settings.json > /dev/null \
+            || { echo ".claude/settings.json must be exactly the attribution-off settings." >&2; exit 1; }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install from the lockfile, with install scripts off
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: The Bun types match the Bun that runs (bump BUN_VERSION and @types/bun together)
+        run: |
+          types=$(jq -r '.devDependencies["@types/bun"]' package.json)
+          [ "$(bun --version)" = "$types" ] \
+            || { echo "Bun is $(bun --version) but @types/bun is $types: bump them together." >&2; exit 1; }
+      - name: Format and lint (Biome)
+        run: bun run lint
+      - name: Type check (strict TypeScript)
+        run: bun run typecheck
+      - name: Tests
+        run: bun run test
+      - name: commitlint rejects plain messages, unknown types and messages it skips by default
+        run: |
+          for message in 'Revert "ci: x"' "Merge branch 'x'" 'fixup! ci: x' 'v1.2.3' 'add a check' 'nope: add a check'; do
+            if printf '%s\n' "$message" | bun run --silent commitlint > /dev/null 2>&1; then
+              echo "commitlint accepted a message it must reject: $message" >&2; exit 1
+            fi
+          done
+          printf '%s\n' 'ci: add a check' | bun run --silent commitlint
+      - name: Ignore rules (scratch and local files ignored, shared settings committed)
+        run: |
+          for p in .sillplate/review/x.diff .sillplate/hallway/x.html node_modules/x .claude/settings.local.json .env .env.local; do
+            git check-ignore -q --no-index "$p" || { echo "$p must be ignored." >&2; exit 1; }
+          done
+          tracked=$(git ls-files -- .sillplate node_modules)
+          [ -z "$tracked" ] || { echo "Scratch folders and node_modules must track nothing: $tracked" >&2; exit 1; }
+          for p in .claude/settings.json .env.example; do
+            # Exit 1 = not ignored (good); anything else fails.
+            rc=0; git check-ignore -q --no-index "$p" || rc=$?
+            [ "$rc" -eq 1 ] || { echo "$p must stay committable (check-ignore exit $rc)." >&2; exit 1; }
+          done
+
+  # The repo allows squash merges only, with the PR title as the commit message, so the title becomes the commit on main
+  # and is checked; so is every commit on the branch, since they're what reviewers read.
+  commit-messages:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the PR's commit messages are checked too
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install from the lockfile, with install scripts off
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: The PR title is a Conventional Commit
+        env: # passed through env, never put into the script, so the title can't run as shell
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | bun run --silent commitlint
+      - name: Every commit on the branch is a Conventional Commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bun run --silent commitlint --from "$BASE_SHA" --to "$HEAD_SHA"
+
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Release archives, fetched by exact version and checked against these hashes, so a replaced file can't run here.
+    # Dependabot can't see them, so bump them by hand, to versions at least two weeks old. shellcheck is pinned too
+    # because versions report different problems, and the runner image's copy could change under an unchanged commit.
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      ZIZMOR_VERSION: 1.31.1
+      ZIZMOR_SHA256: d185f726bdaf92df78273217dfdd24ebcd6b0ef48cf3ce776ff5762b6e138c99
+      SHELLCHECK_VERSION: 0.11.0
+      SHELLCHECK_SHA256: b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download actionlint, zizmor and shellcheck, and check their hashes
+        run: |
+          base=https://github.com
+          actionlint_file="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          zizmor_file=zizmor-x86_64-unknown-linux-gnu.tar.gz
+          shellcheck_file="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --proto '=https' --retry 3 -o "$actionlint_file" \
+            "$base/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$actionlint_file"
+          curl -fsSL --proto '=https' --retry 3 -o "$zizmor_file" \
+            "$base/zizmorcore/zizmor/releases/download/v$ZIZMOR_VERSION/$zizmor_file"
+          curl -fsSL --proto '=https' --retry 3 -o "$shellcheck_file" \
+            "$base/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/$shellcheck_file"
+          printf '%s  %s\n' "$ACTIONLINT_SHA256" "$actionlint_file" "$ZIZMOR_SHA256" "$zizmor_file" \
+            "$SHELLCHECK_SHA256" "$shellcheck_file" | sha256sum --check --strict
+          tar -xzf "$actionlint_file" actionlint
+          tar -xzf "$zizmor_file" zizmor
+          tar -xzf "$shellcheck_file" --strip-components=1 "shellcheck-v$SHELLCHECK_VERSION/shellcheck"
+      - name: actionlint and zizmor reject a workflow with known mistakes
+        run: |
+          fixture=tests/fixtures/workflow-lint/bad-workflow.yml
+          if output=$("$RUNNER_TEMP/actionlint" -shellcheck="$RUNNER_TEMP/shellcheck" "$fixture" 2>&1); then
+            echo "actionlint accepted $fixture" >&2; exit 1
+          fi
+          # [shellcheck] also proves shellcheck ran: if it can't be found, actionlint skips those checks and still passes.
+          for problem in 'undefined variable "nope"' '[shellcheck]'; do
+            grep -qF "$problem" <<< "$output" || { echo "actionlint didn't report $problem: $output" >&2; exit 1; }
+          done
+          if output=$("$RUNNER_TEMP/zizmor" --offline --no-progress "$fixture" 2>&1); then
+            echo "zizmor accepted $fixture" >&2; exit 1
+          fi
+          for audit in unpinned-uses template-injection; do
+            grep -qF "error[$audit]" <<< "$output" || { echo "zizmor didn't report $audit: $output" >&2; exit 1; }
+          done
+      - name: actionlint (the workflows, with shellcheck on their run steps)
+        run: '"$RUNNER_TEMP/actionlint" -shellcheck="$RUNNER_TEMP/shellcheck"'
+      # Offline: the audits that ask GitHub about each action read live data, so the same commit could fail tomorrow.
+      - name: zizmor (the workflows and Dependabot config; a file it can't parse fails the step)
+        run: '"$RUNNER_TEMP/zizmor" --offline --strict-collection --no-progress .github'
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lists the PR's commits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks needs the history to find which commits to scan
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false # report in the job log; no PR comments needed
+          GITLEAKS_VERSION: 8.30.1 # released 2026-03-21; pinned, so use the same version for local scans; bump by hand

@@ -1,0 +1,7 @@
+{
+  "name": "@tallied/core",
+  "private": true,
+  "type": "module",
+  "description": "Schemas for the data file and config, and the metrics computed from activity rows.",
+  "exports": "./src/index.ts"
+}
