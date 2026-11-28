@@ -1,0 +1,13 @@
+# Broken on purpose: CI's Workflow lint job checks that actionlint and zizmor reject this file. Never run it.
+name: Bad workflow
+
+on: pull_request
+
+jobs:
+  bad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6 # zizmor: unpinned-uses
+      - run: echo "${{ github.event.pull_request.title }}" # zizmor: template-injection
+      - run: echo "${{ nope.value }}" # actionlint: expression (an undefined context)
+      - run: cat $RUNNER_TEMP/x # actionlint: shellcheck (an unquoted variable)
