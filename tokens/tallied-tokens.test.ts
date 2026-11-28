@@ -119,6 +119,40 @@ describe("shared scales", () => {
   });
 });
 
+describe("Signal's shadows", () => {
+  // Every other preset is checked against Signal's shadows, so Signal's own values are pinned here.
+  const level = (offsetY: number, blur: number, alpha: number) => ({ offsetX: 0, offsetY, blur, spread: 0, alpha });
+  const read = (mode: string, k: string) => {
+    const v = group(file, `theme.signal.${mode}.shadow.${k}`).$value as Group;
+    const n = (part: string) => (v[part] as Group).value;
+    return {
+      offsetX: n("offsetX"),
+      offsetY: n("offsetY"),
+      blur: n("blur"),
+      spread: n("spread"),
+      alpha: (v.color as Group).alpha,
+    };
+  };
+
+  test("light: none, then 1/2 at 0.06, 4/12 at 0.12, 12/32 at 0.18", () => {
+    expect(["0", "1", "2", "3"].map((k) => read("light", k))).toEqual([
+      level(0, 0, 0),
+      level(1, 2, 0.06),
+      level(4, 12, 0.12),
+      level(12, 32, 0.18),
+    ]);
+  });
+
+  test("dark: none, then 1/2 at 0.4, 4/12 at 0.5, 12/32 at 0.6", () => {
+    expect(["0", "1", "2", "3"].map((k) => read("dark", k))).toEqual([
+      level(0, 0, 0),
+      level(1, 2, 0.4),
+      level(4, 12, 0.5),
+      level(12, 32, 0.6),
+    ]);
+  });
+});
+
 describe("preset themes", () => {
   test("there are exactly the twelve presets, each in light and dark", () => {
     const themes = group(file, "theme");
