@@ -44,6 +44,11 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Install from the lockfile, with install scripts off
         run: bun install --frozen-lockfile --ignore-scripts
+      - name: The Bun types match the Bun that runs (bump BUN_VERSION and @types/bun together)
+        run: |
+          types=$(jq -r '.devDependencies["@types/bun"]' package.json)
+          [ "$(bun --version)" = "$types" ] \
+            || { echo "Bun is $(bun --version) but @types/bun is $types: bump them together." >&2; exit 1; }
       - name: Format and lint (Biome)
         run: bun run lint
       - name: Type check (strict TypeScript)
