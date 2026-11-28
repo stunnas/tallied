@@ -1,5 +1,5 @@
 {
-  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles and the twelve preset themes, each in light and dark. Themes swap only colors (and Signal's shadows); spacing, radius, type and motion never change.",
+  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows and lists its own font faces; spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   "space": {
     "0": {
       "$value": {
@@ -351,13 +351,9 @@
   },
   "theme": {
     "signal": {
-      "$description": "Signal, the default look",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Bricolage Grotesque", "Geist", "Geist Mono"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Signal, the default look. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Bricolage Grotesque", "Geist", "Geist Mono"]
       },
       "light": {
         "color": {
@@ -805,13 +801,9 @@
       }
     },
     "instrument": {
-      "$description": "Instrument",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["IBM Plex Sans", "IBM Plex Mono"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Instrument. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["IBM Plex Sans", "IBM Plex Mono"]
       },
       "light": {
         "color": {
@@ -922,6 +914,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0588, 0.0902, 0.1608],
+                "alpha": 0.06,
+                "hex": "#0f1729"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0588, 0.0902, 0.1608],
+                "alpha": 0.12,
+                "hex": "#0f1729"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0588, 0.0902, 0.1608],
+                "alpha": 0.18,
+                "hex": "#0f1729"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -1033,17 +1136,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "ledger": {
-      "$description": "Ledger",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Schibsted Grotesk", "JetBrains Mono"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Ledger. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Schibsted Grotesk", "JetBrains Mono"]
       },
       "light": {
         "color": {
@@ -1154,6 +1364,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.1098, 0.102, 0.0902],
+                "alpha": 0.06,
+                "hex": "#1c1a17"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.1098, 0.102, 0.0902],
+                "alpha": 0.12,
+                "hex": "#1c1a17"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.1098, 0.102, 0.0902],
+                "alpha": 0.18,
+                "hex": "#1c1a17"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -1265,17 +1586,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "monochrome": {
-      "$description": "Monochrome",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Geist", "Geist Mono"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Monochrome. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Geist", "Geist Mono"]
       },
       "light": {
         "color": {
@@ -1386,6 +1814,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0667, 0.0667, 0.0667],
+                "alpha": 0.06,
+                "hex": "#111111"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0667, 0.0667, 0.0667],
+                "alpha": 0.12,
+                "hex": "#111111"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0667, 0.0667, 0.0667],
+                "alpha": 0.18,
+                "hex": "#111111"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -1497,17 +2036,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "high-contrast": {
-      "$description": "High contrast",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Atkinson Hyperlegible"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "High contrast. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Atkinson Hyperlegible"]
       },
       "light": {
         "color": {
@@ -1618,6 +2264,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.06,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.12,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.18,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -1729,17 +2486,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "matrix": {
-      "$description": "Matrix",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["VT323", "IBM Plex Mono"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Matrix. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["VT323", "IBM Plex Mono"]
       },
       "light": {
         "color": {
@@ -1850,6 +2714,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0392, 0.2392, 0.102],
+                "alpha": 0.06,
+                "hex": "#0a3d1a"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0392, 0.2392, 0.102],
+                "alpha": 0.12,
+                "hex": "#0a3d1a"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0392, 0.2392, 0.102],
+                "alpha": 0.18,
+                "hex": "#0a3d1a"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -1961,17 +2936,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "synthwave": {
-      "$description": "Synthwave",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Orbitron", "Geist"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Synthwave. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Orbitron", "Geist"]
       },
       "light": {
         "color": {
@@ -2082,6 +3164,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.1647, 0.0588, 0.2706],
+                "alpha": 0.06,
+                "hex": "#2a0f45"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.1647, 0.0588, 0.2706],
+                "alpha": 0.12,
+                "hex": "#2a0f45"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.1647, 0.0588, 0.2706],
+                "alpha": 0.18,
+                "hex": "#2a0f45"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -2193,17 +3386,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "sunrise": {
-      "$description": "Sunrise",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Outfit"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Sunrise. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Outfit"]
       },
       "light": {
         "color": {
@@ -2314,6 +3614,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2275, 0.1137, 0.0706],
+                "alpha": 0.06,
+                "hex": "#3a1d12"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2275, 0.1137, 0.0706],
+                "alpha": 0.12,
+                "hex": "#3a1d12"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2275, 0.1137, 0.0706],
+                "alpha": 0.18,
+                "hex": "#3a1d12"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -2425,17 +3836,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "deep-sea": {
-      "$description": "Deep sea",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Sora"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Deep sea. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Sora"]
       },
       "light": {
         "color": {
@@ -2546,6 +4064,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0235, 0.1647, 0.251],
+                "alpha": 0.06,
+                "hex": "#062a40"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0235, 0.1647, 0.251],
+                "alpha": 0.12,
+                "hex": "#062a40"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0235, 0.1647, 0.251],
+                "alpha": 0.18,
+                "hex": "#062a40"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -2657,17 +4286,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "forest": {
-      "$description": "Forest",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Manrope"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Forest. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Manrope"]
       },
       "light": {
         "color": {
@@ -2778,6 +4514,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0745, 0.149, 0.102],
+                "alpha": 0.06,
+                "hex": "#13261a"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0745, 0.149, 0.102],
+                "alpha": 0.12,
+                "hex": "#13261a"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.0745, 0.149, 0.102],
+                "alpha": 0.18,
+                "hex": "#13261a"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -2889,17 +4736,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "bubblegum": {
-      "$description": "Bubblegum",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Fredoka"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Bubblegum. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Fredoka"]
       },
       "light": {
         "color": {
@@ -3010,6 +4964,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2314, 0.051, 0.1686],
+                "alpha": 0.06,
+                "hex": "#3b0d2b"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2314, 0.051, 0.1686],
+                "alpha": 0.12,
+                "hex": "#3b0d2b"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2314, 0.051, 0.1686],
+                "alpha": 0.18,
+                "hex": "#3b0d2b"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -3121,17 +5186,124 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     },
     "ember": {
-      "$description": "Ember",
-      "font": {
-        "faces": {
-          "$type": "fontFamily",
-          "$value": ["Unbounded", "Geist"],
-          "$description": "The faces this preset uses, in the order its design lists them. Which face fills which role is set when the card renderer lands."
-        }
+      "$description": "Ember. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$extensions": {
+        "tallied.faces": ["Unbounded", "Geist"]
       },
       "light": {
         "color": {
@@ -3242,6 +5414,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2314, 0.0863, 0.0431],
+                "alpha": 0.06,
+                "hex": "#3b160b"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2314, 0.0863, 0.0431],
+                "alpha": 0.12,
+                "hex": "#3b160b"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0.2314, 0.0863, 0.0431],
+                "alpha": 0.18,
+                "hex": "#3b160b"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       },
       "dark": {
@@ -3353,6 +5636,117 @@
               }
             }
           }
+        },
+        "shadow": {
+          "0": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Everything flat."
+          },
+          "1": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.4,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Resting: a pressed or hovered control."
+          },
+          "2": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.5,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 4,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 12,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Raised: menus, popovers."
+          },
+          "3": {
+            "$value": {
+              "color": {
+                "colorSpace": "srgb",
+                "components": [0, 0, 0],
+                "alpha": 0.6,
+                "hex": "#000000"
+              },
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            "$description": "Floating: dialogs."
+          },
+          "$type": "shadow"
         }
       }
     }
