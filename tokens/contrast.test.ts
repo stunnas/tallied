@@ -39,8 +39,9 @@ describe("contrastRatio", () => {
     expect(contrastRatio(a, b)).toBeCloseTo(expected, 1);
   });
 
-  // 10/255 is under the 0.04045 threshold, so this exercises the linear branch: 0.0392 / 12.92 = 0.003035.
-  test("uses the linear branch for very dark channels: #0a0a0a on black is about 1.0607", () => {
-    expect(contrastRatio("#0a0a0a", "#000000")).toBeCloseTo(1.0607, 4);
+  // 2/255 is far under the 0.04045 threshold: the linear branch gives 0.00784 / 12.92 = 0.000607 (ratio 1.0121), where
+  // the curved branch would give about 0.00115 (ratio 1.023), so this tells the two apart.
+  test("uses the linear branch for very dark channels: #020202 on black is about 1.0121", () => {
+    expect(contrastRatio("#020202", "#000000")).toBeCloseTo(1.0121, 3);
   });
 });

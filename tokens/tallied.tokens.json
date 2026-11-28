@@ -1,5 +1,5 @@
 {
-  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows and lists its own font faces; spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
+  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces); which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   "space": {
     "0": {
       "$value": {
@@ -351,7 +351,7 @@
   },
   "theme": {
     "signal": {
-      "$description": "Signal, the default look. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Signal, the default look.",
       "$extensions": {
         "tallied.faces": ["Bricolage Grotesque", "Geist", "Geist Mono"]
       },
@@ -801,7 +801,7 @@
       }
     },
     "instrument": {
-      "$description": "Instrument. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Instrument.",
       "$extensions": {
         "tallied.faces": ["IBM Plex Sans", "IBM Plex Mono"]
       },
@@ -1251,7 +1251,7 @@
       }
     },
     "ledger": {
-      "$description": "Ledger. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Ledger.",
       "$extensions": {
         "tallied.faces": ["Schibsted Grotesk", "JetBrains Mono"]
       },
@@ -1701,7 +1701,7 @@
       }
     },
     "monochrome": {
-      "$description": "Monochrome. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Monochrome.",
       "$extensions": {
         "tallied.faces": ["Geist", "Geist Mono"]
       },
@@ -2151,7 +2151,7 @@
       }
     },
     "high-contrast": {
-      "$description": "High contrast. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "High contrast.",
       "$extensions": {
         "tallied.faces": ["Atkinson Hyperlegible"]
       },
@@ -2601,7 +2601,7 @@
       }
     },
     "matrix": {
-      "$description": "Matrix. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Matrix.",
       "$extensions": {
         "tallied.faces": ["VT323", "IBM Plex Mono"]
       },
@@ -3051,7 +3051,7 @@
       }
     },
     "synthwave": {
-      "$description": "Synthwave. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Synthwave.",
       "$extensions": {
         "tallied.faces": ["Orbitron", "Geist"]
       },
@@ -3501,7 +3501,7 @@
       }
     },
     "sunrise": {
-      "$description": "Sunrise. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Sunrise.",
       "$extensions": {
         "tallied.faces": ["Outfit"]
       },
@@ -3951,7 +3951,7 @@
       }
     },
     "deep-sea": {
-      "$description": "Deep sea. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Deep sea.",
       "$extensions": {
         "tallied.faces": ["Sora"]
       },
@@ -4401,7 +4401,7 @@
       }
     },
     "forest": {
-      "$description": "Forest. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Forest.",
       "$extensions": {
         "tallied.faces": ["Manrope"]
       },
@@ -4851,7 +4851,7 @@
       }
     },
     "bubblegum": {
-      "$description": "Bubblegum. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Bubblegum.",
       "$extensions": {
         "tallied.faces": ["Fredoka"]
       },
@@ -5301,7 +5301,7 @@
       }
     },
     "ember": {
-      "$description": "Ember. tallied.faces lists the font faces this preset uses; which face fills which type role is set when the card renderer lands, so until then every preset uses the type styles' families.",
+      "$description": "Ember.",
       "$extensions": {
         "tallied.faces": ["Unbounded", "Geist"]
       },
