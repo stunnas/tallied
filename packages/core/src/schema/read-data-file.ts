@@ -1,6 +1,6 @@
-// Reads tallied.json. A previous data file is meant to be read back from the tallied branch or from Pages, where
-// anyone who can push could have changed it, so it's treated as untrusted input: size-limited, version-checked, schema-checked and
-// cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
+// Reads tallied.json. A previous data file is meant to be read back from the tallied branch or from Pages, where anyone
+// who can push could have changed it, so it's treated as untrusted input: size-limited, version-checked, schema-checked
+// and cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
 // stages run.
 import { type DataFile, DataFileSchema } from "./data-file.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";

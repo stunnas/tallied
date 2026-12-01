@@ -63,9 +63,10 @@ describe("readDataFile accepts", () => {
     expect(read({ ...sample(), repos: [], days: [], repoDays: [], months: [] }).ok).toBe(true);
   });
 
-  test("29 February in a leap year", () => {
+  test.each(["2028-02-29", "0004-02-29"])("29 February in a leap year: %s", (date) => {
+    // 0004 guards against reading years 0-99 as 1900-1999: that bug would refuse this real date.
     const file = sample();
-    expect(read({ ...file, days: [{ ...file.days[0], date: "2028-02-29" }] }).ok).toBe(true);
+    expect(read({ ...file, days: [{ ...file.days[0], date }] }).ok).toBe(true);
   });
 });
 

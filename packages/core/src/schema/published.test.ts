@@ -36,9 +36,10 @@ describe("no generated code", () => {
     const root = join(import.meta.dir, "..", "..", "..");
     const offenders: string[] = [];
     const sources = new Bun.Glob("*/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,svelte,astro,vue}");
-    for await (const path of sources.scan({ cwd: root })) {
+    for await (const found of sources.scan({ cwd: root })) {
+      const path = found.replaceAll("\\", "/"); // Windows separators, so the comparisons below hold everywhere
       if (path.includes("node_modules/") || path === "core/src/schema/published.test.ts") continue;
-      if (compilerImport.test(await Bun.file(join(root, path)).text())) offenders.push(path);
+      if (compilerImport.test(await Bun.file(join(root, found)).text())) offenders.push(path);
     }
     expect(offenders).toEqual([]);
   });
