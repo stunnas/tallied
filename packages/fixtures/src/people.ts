@@ -19,7 +19,7 @@ export const PEOPLE = {
   meAtWork: { name: "Octo Cat", email: ME.emails[0] },
   meAtHome: { name: "Octo Cat", email: ME.emails[1] },
   meNoreply: { name: "Octo Cat", email: ME.noreply },
-  /** Someone else on the same repos. How their commits count, alone or co-authored, is what `authorship` tests. */
+  /** Someone else on the same repos. How their commits count, alone or co-authored, is what the `authorship` scenario is for. */
   mona: { name: "Mona Lisa", email: "mona@example.com" },
   dependabot: { name: "dependabot[bot]", email: "49699333+dependabot[bot]@users.noreply.github.com" },
   actionsBot: ACTIONS_BOT,

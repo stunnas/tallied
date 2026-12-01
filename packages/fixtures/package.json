@@ -3,5 +3,8 @@
   "private": true,
   "type": "module",
   "description": "Test fixtures, never shipped: builds small git repos with known history for the source and metric tests.",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@tallied/core": "workspace:*"
+  }
 }

@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { isCalendarDate } from "@tallied/core";
 
 export interface Person {
   readonly name: string;
@@ -63,9 +64,11 @@ export async function buildRepo(spec: RepoSpec): Promise<BuiltRepo> {
     const emptyConfig = join(root, "empty.gitconfig");
     await mkdir(dir);
     await writeFile(emptyConfig, "");
-    const env = isolatedEnv(emptyConfig);
+    const env = isolatedEnv(root, emptyConfig);
+    // Empty attributes and excludes files, so a machine's global or XDG attributes and ignore rules can't apply.
+    const isolation = ["-c", `core.attributesFile=${emptyConfig}`, "-c", `core.excludesFile=${emptyConfig}`];
     const git = (args: readonly string[], extra: Record<string, string> = {}): string =>
-      runGit(dir, args, { ...env, ...extra });
+      runGit(dir, args, { ...env, ...extra }, isolation);
 
     // An empty template: no hooks or other files are copied in from wherever git is installed.
     git(["init", "--quiet", "--template=", "--initial-branch=main"]);
@@ -80,9 +83,9 @@ export async function buildRepo(spec: RepoSpec): Promise<BuiltRepo> {
         current = branch;
       }
       const identity = identityEnv(commit);
-      // The current branch's tip, so a merge that makes no commit is caught even right after a branch switch. The
-      // first commit has no tip yet; checkSpec puts it on main, so it can't be a merge.
-      const before = index === 0 ? undefined : git(["rev-parse", "HEAD"]).trim();
+      // For a merge, the current branch's tip, so a merge that makes no commit is caught even right after a branch
+      // switch. A merge is never the first commit (checkSpec puts that on main), so a tip always exists.
+      const before = commit.merge !== undefined ? git(["rev-parse", "HEAD"]).trim() : undefined;
       if (commit.merge !== undefined) {
         git(["merge", "--no-ff", "--quiet", "-m", fullMessage(commit), commit.merge], identity);
       } else {
@@ -170,14 +173,11 @@ function isRealIsoDate(value: string): boolean {
   const m = ISO_WITH_OFFSET.exec(value);
   if (m === null) return false;
   const n = (i: number) => Number(m[i] ?? 0);
-  const [year, month, day] = [n(1), n(2), n(3)];
   // Real offsets run from -12:00 to +14:00.
   const offsetMinutes = n(8) * 60 + n(9);
   const offsetLimit = m[7]?.startsWith("-") ? 12 * 60 : 14 * 60;
   if (n(4) > 23 || n(5) > 59 || n(6) > 59 || n(9) > 59 || offsetMinutes > offsetLimit) return false;
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return isCalendarDate(value);
 }
 
 async function applyFiles(
@@ -221,21 +221,36 @@ function identityEnv(commit: CommitSpec): Record<string, string> {
 }
 
 /**
- * The caller's environment without any GIT_ variable, with the global git config replaced by an empty file and the
- * system config turned off, so a signing key, hook path, default branch or line-ending setting on the machine can't
- * change the fixture.
+ * The caller's environment without any GIT_ variable, with the global git config replaced by an empty file, the
+ * system config and system attributes turned off, and the home and XDG folders pointed at the fixture's own temp
+ * folder, so no config, attributes or ignore file on the machine (a signing key, hook path, default branch, line-ending
+ * or ignore rule) can change the fixture. runGit also passes empty attributes and excludes files explicitly.
  */
-function isolatedEnv(emptyConfig: string): Record<string, string> {
+function isolatedEnv(root: string, emptyConfig: string): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     // Windows variable names ignore case, so git_dir counts as GIT_DIR there.
     if (value !== undefined && !key.toUpperCase().startsWith("GIT_")) env[key] = value;
   }
-  return { ...env, GIT_CONFIG_GLOBAL: emptyConfig, GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C" };
+  return {
+    ...env,
+    HOME: root,
+    USERPROFILE: root,
+    XDG_CONFIG_HOME: join(root, "xdg"),
+    GIT_CONFIG_GLOBAL: emptyConfig,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_ATTR_NOSYSTEM: "1",
+    LC_ALL: "C",
+  };
 }
 
-function runGit(cwd: string, args: readonly string[], env: Record<string, string>): string {
-  const fixed = ["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false"];
+function runGit(
+  cwd: string,
+  args: readonly string[],
+  env: Record<string, string>,
+  isolation: readonly string[],
+): string {
+  const fixed = ["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", ...isolation];
   try {
     return execFileSync("git", [...fixed, ...args], { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   } catch (error) {

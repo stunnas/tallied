@@ -27,6 +27,9 @@
     },
     "packages/fixtures": {
       "name": "@tallied/fixtures",
+      "dependencies": {
+        "@tallied/core": "workspace:*",
+      },
     },
     "packages/render-cards": {
       "name": "@tallied/render-cards",

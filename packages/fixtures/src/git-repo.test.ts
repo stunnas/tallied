@@ -102,6 +102,12 @@ describe("buildRepo", () => {
     expect(repo.git("ls-files").trim().split("\n")).toEqual(["a.txt", "b.txt", "c.txt", "d.txt"]);
   });
 
+  test("accepts paths using every allowed kind of character", async () => {
+    const files = { "Src/My_File.ts": "a\n", "notes/a~b.txt": "b\n", "v1.2-final.md": "c\n" };
+    const repo = await build({ commits: [{ ...base, files }] });
+    expect(repo.git("ls-files").trim().split("\n")).toEqual(Object.keys(files).sort());
+  });
+
   test("allows a commit with no file changes", async () => {
     const repo = await build({ commits: [base] });
     expect(repo.git("rev-list", "--count", "HEAD").trim()).toBe("1");
@@ -140,6 +146,9 @@ describe("buildRepo shuts out the machine's git setup", () => {
     await writeFile(join(home, ".gitconfig"), config);
     await mkdir(join(home, ".config", "git"), { recursive: true });
     await writeFile(join(home, ".config", "git", "config"), config);
+    // Global attributes that would turn CRLF into LF, and a global ignore rule that would skip every file.
+    await writeFile(join(home, ".config", "git", "attributes"), "* text\n");
+    await writeFile(join(home, ".config", "git", "ignore"), "*\n");
 
     const keys = [
       "HOME",
@@ -162,7 +171,8 @@ describe("buildRepo shuts out the machine's git setup", () => {
       GIT_CONFIG_VALUE_0: hooks.replaceAll("\\", "/"),
     });
     try {
-      const repo = await build({ commits: [{ ...base, files: { "crlf.txt": "a\r\nb\r\n" } }] });
+      const repo = await build({ commits: [{ ...base, files: { "crlf.txt": "a\r\nb\r\n", "kept.txt": "k\n" } }] });
+      expect(repo.git("ls-files").trim().split("\n")).toEqual(["crlf.txt", "kept.txt"]);
       expect(repo.git("log", "-1", "--format=%an|%G?").trim()).toBe("Octo Cat|N");
       expect(repo.git("show", "HEAD:crlf.txt")).toBe("a\r\nb\r\n");
       const origins = repo
@@ -171,6 +181,8 @@ describe("buildRepo shuts out the machine's git setup", () => {
         .split("\n")
         .map((line) => line.split("\t")[0]);
       expect(origins.every((o) => o === "file:.git/config" || o === "command line:")).toBe(true);
+      // git labels config passed through the environment "command line:" too, so check the hook path directly.
+      expect(repo.git("config", "--list").toLowerCase()).not.toContain("core.hookspath=");
     } finally {
       for (const key of keys) {
         const value = saved[key];
