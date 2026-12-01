@@ -11,6 +11,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc --project tsconfig.json",
     "test": "bun test",
+    "schemas": "bun packages/core/src/schema/published.ts",
     "commitlint": "commitlint --config commitlint.config.mts"
   },
   "devDependencies": {

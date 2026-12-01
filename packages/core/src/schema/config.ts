@@ -1,0 +1,183 @@
+// The schema of tallied.yml, the user's config, which sits in a public repo. What the schema enforces: source labels
+// are neutral (s1, s2), secrets are given by name and never by value, private.anonymousRows and named.repos take
+// repo node IDs only, and owner IDs are refused wherever a repo is expected. What it can't check offline: a group's
+// repos may be given as owner/name, which is meant for public repos only; confirming a repo is public needs the
+// sources' live data, so that check belongs to the run. Free-text fields such as group labels could still hold a
+// name or an email, which no check can rule out, so they are left to the user.
+import Type from "typebox";
+import {
+  GroupLabel,
+  OwnerLogin,
+  PlainText,
+  PRIVATE_DETAIL_LEVELS,
+  PrivateDetail,
+  PublicRepoName,
+  RepoNodeId,
+  SchemaVersion,
+  SourceLabel,
+  SourceSecret,
+  TimeZone,
+} from "./fields.ts";
+
+export const DEFAULTS = {
+  privateDetail: "counts",
+  countReposYouDontOwn: true,
+  coAuthoredLines: "none",
+  languagesTop: 5,
+  languagesMinShare: 0.01,
+  /** With no groups listed, one group holds every source. */
+  groupLabel: "All",
+} as const;
+
+const Source = Type.Object(
+  {
+    label: SourceLabel,
+    kind: Type.Literal("github", { description: "Where the activity comes from. Only GitHub for now." }),
+    secret: SourceSecret,
+  },
+  { additionalProperties: false },
+);
+
+const RepoRef = Type.Union([RepoNodeId, PublicRepoName], {
+  description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name.",
+});
+
+const Group = Type.Object(
+  {
+    label: GroupLabel,
+    sources: Type.Optional(
+      Type.Array(SourceLabel, { maxItems: 99, description: "Sources whose repos all count here." }),
+    ),
+    repos: Type.Optional(Type.Array(RepoRef, { maxItems: 2000, description: "Single repos that count here." })),
+    privateDetail: Type.Optional(PrivateDetail),
+    countReposYouDontOwn: Type.Optional(Type.Boolean()),
+  },
+  { additionalProperties: false },
+);
+
+export const ConfigSchema = Type.Object(
+  {
+    schemaVersion: SchemaVersion,
+    timezone: Type.Optional(TimeZone),
+    sources: Type.Array(Source, { minItems: 1, maxItems: 99 }),
+    groups: Type.Optional(Type.Array(Group, { minItems: 1, maxItems: 20 })),
+    private: Type.Optional(
+      Type.Object(
+        {
+          default: Type.Optional(Type.Enum(["totals"], { description: "Private repos appear only in totals." })),
+          detail: Type.Optional(
+            Type.Enum(PRIVATE_DETAIL_LEVELS, {
+              description: `How finely unnamed private work is published. Default ${DEFAULTS.privateDetail}.`,
+            }),
+          ),
+          anonymousRows: Type.Optional(
+            Type.Array(RepoNodeId, { maxItems: 500, description: 'Private repos shown as "Private project N".' }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    named: Type.Optional(
+      Type.Object(
+        {
+          repos: Type.Optional(Type.Array(RepoNodeId, { maxItems: 500, description: "Private repos shown by name." })),
+          owners: Type.Optional(Type.Array(OwnerLogin, { maxItems: 100, description: "Owners shown by name." })),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    countReposYouDontOwn: Type.Optional(
+      Type.Boolean({
+        description: `Count your commits in repos you don't own. Default ${DEFAULTS.countReposYouDontOwn}.`,
+      }),
+    ),
+    coAuthoredLines: Type.Optional(
+      Type.Enum(["none", "split", "full"], {
+        description: `Lines from commits you co-authored: none, split between authors, or full. Default ${DEFAULTS.coAuthoredLines}.`,
+      }),
+    ),
+    exclude: Type.Optional(Type.Array(PlainText(200, "A glob of paths whose lines don't count."), { maxItems: 100 })),
+    languages: Type.Optional(
+      Type.Object(
+        {
+          top: Type.Optional(
+            Type.Integer({
+              minimum: 3,
+              maximum: 8,
+              description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`,
+            }),
+          ),
+          minShare: Type.Optional(
+            Type.Number({
+              minimum: 0,
+              maximum: 0.2,
+              description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`,
+            }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  {
+    additionalProperties: false,
+    title: "Tallied config",
+    description: "tallied.yml: what Tallied collects and how much of your private work it publishes.",
+  },
+);
+
+export type Config = Type.Static<typeof ConfigSchema>;
+export type ConfigGroup = Type.Static<typeof Group>;
+export type PrivateDetailLevel = Type.Static<typeof PrivateDetail>;
+
+/** A config with every default filled in, so callers never guess them. */
+export interface ResolvedConfig {
+  readonly schemaVersion: string;
+  /** Undefined means UTC. */
+  readonly timezone: string | undefined;
+  readonly sources: Config["sources"];
+  readonly groups: readonly {
+    readonly label: string;
+    readonly sources: readonly string[];
+    readonly repos: readonly string[];
+    readonly privateDetail: PrivateDetailLevel;
+    readonly countReposYouDontOwn: boolean;
+  }[];
+  readonly private: {
+    readonly default: "totals";
+    readonly detail: PrivateDetailLevel;
+    readonly anonymousRows: readonly string[];
+  };
+  readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
+  readonly countReposYouDontOwn: boolean;
+  readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
+  readonly exclude: readonly string[];
+  readonly languages: { readonly top: number; readonly minShare: number };
+}
+
+export function resolveConfig(config: Config): ResolvedConfig {
+  const detail = config.private?.detail ?? DEFAULTS.privateDetail;
+  const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
+  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  return {
+    schemaVersion: config.schemaVersion,
+    timezone: config.timezone,
+    sources: config.sources,
+    groups: groups.map((group) => ({
+      label: group.label,
+      sources: group.sources ?? [],
+      repos: group.repos ?? [],
+      privateDetail: group.privateDetail ?? detail,
+      countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn,
+    })),
+    private: { default: "totals", detail, anonymousRows: config.private?.anonymousRows ?? [] },
+    named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
+    countReposYouDontOwn,
+    coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
+    exclude: config.exclude ?? [],
+    languages: {
+      top: config.languages?.top ?? DEFAULTS.languagesTop,
+      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare,
+    },
+  };
+}

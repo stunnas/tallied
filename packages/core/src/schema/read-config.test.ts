@@ -1,0 +1,330 @@
+import { describe, expect, test } from "bun:test";
+import type { Issue, Parsed } from "./issues.ts";
+import { MAX_CONFIG_BYTES, readConfig } from "./read-config.ts";
+
+const MINIMAL = `schemaVersion: 0.1.0
+sources:
+  - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
+`;
+
+// A repo node ID in each form GitHub uses, made up for these tests.
+const REPO_ID = "R_kgDOAbCdEf";
+const OTHER_REPO_ID = "R_kgDOGhIjKl";
+const LEGACY_REPO_ID = "MDEwOlJlcG9zaXRvcnkxMjM0NTY=";
+
+function issuesOf(result: Parsed<unknown>): Issue[] {
+  if (result.ok) throw new Error("expected the config to be refused");
+  return result.issues;
+}
+
+function pathsOf(text: string): string[] {
+  return issuesOf(readConfig(text)).map((i) => i.path);
+}
+
+function withSource(extra: string): string {
+  return `${MINIMAL}${extra}`;
+}
+
+describe("readConfig accepts", () => {
+  test("a minimal config, with every default filled in", () => {
+    expect(readConfig(MINIMAL)).toEqual({
+      ok: true,
+      value: {
+        schemaVersion: "0.1.0",
+        timezone: undefined,
+        sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
+        groups: [{ label: "All", sources: ["s1"], repos: [], privateDetail: "counts", countReposYouDontOwn: true }],
+        private: { default: "totals", detail: "counts", anonymousRows: [] },
+        named: { repos: [], owners: [] },
+        countReposYouDontOwn: true,
+        coAuthoredLines: "none",
+        exclude: [],
+        languages: { top: 5, minShare: 0.01 },
+      },
+    });
+  });
+
+  test("a full config, with comments, where groups inherit the global settings unless they set their own", () => {
+    const result = readConfig(`# My stats
+schemaVersion: 0.1.0
+timezone: Europe/Berlin
+sources:
+  - label: s1
+    kind: github
+    secret: TALLIED_SOURCE_1 # personal account
+  - { label: s2, kind: github, secret: TALLIED_SOURCE_2 }
+groups:
+  - { label: Personal, sources: [s1], repos: [octo-cat/hello.world] }
+  - { label: Studio, sources: [s2], privateDetail: monthly, countReposYouDontOwn: true }
+private:
+  default: totals
+  detail: daily
+  anonymousRows: [${REPO_ID}]
+named:
+  repos: [${LEGACY_REPO_ID}]
+  owners: [octo-cat]
+countReposYouDontOwn: false
+coAuthoredLines: split
+exclude: ["docs/**", "*.snap"]
+languages: { top: 8, minShare: 0.02 }
+`);
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        schemaVersion: "0.1.0",
+        timezone: "Europe/Berlin",
+        sources: [
+          { label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" },
+          { label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" },
+        ],
+        groups: [
+          {
+            label: "Personal",
+            sources: ["s1"],
+            repos: ["octo-cat/hello.world"],
+            privateDetail: "daily",
+            countReposYouDontOwn: false,
+          },
+          { label: "Studio", sources: ["s2"], repos: [], privateDetail: "monthly", countReposYouDontOwn: true },
+        ],
+        private: { default: "totals", detail: "daily", anonymousRows: [REPO_ID] },
+        named: { repos: [LEGACY_REPO_ID], owners: ["octo-cat"] },
+        countReposYouDontOwn: false,
+        coAuthoredLines: "split",
+        exclude: ["docs/**", "*.snap"],
+        languages: { top: 8, minShare: 0.02 },
+      },
+    });
+  });
+
+  test("a config exactly at the size limit", () => {
+    const padding = MAX_CONFIG_BYTES - new TextEncoder().encode(`${MINIMAL}#\n`).length;
+    expect(readConfig(`${MINIMAL}#${"x".repeat(padding)}\n`).ok).toBe(true);
+  });
+});
+
+describe("readConfig refuses what would put private things in a public file", () => {
+  test.each([
+    ["an org's node ID", "O_kgDOAbCdEf"],
+    ["a user's node ID", "U_kgDOAbCdEf"],
+    ["a legacy org node ID", "MDEyOk9yZ2FuaXphdGlvbjk5MTk="],
+    ["a repo name instead of an ID", "octo-cat/secret-project"],
+  ])("%s in private.anonymousRows", (_, id) => {
+    expect(pathsOf(withSource(`private:\n  anonymousRows: [${id}]\n`))).toContain("/private/anonymousRows/0");
+  });
+
+  test("an org node ID in named.repos", () => {
+    expect(pathsOf(withSource("named:\n  repos: [O_kgDOAbCdEf]\n"))).toContain("/named/repos/0");
+  });
+
+  test("an org node ID in a group's repos, reported once for that entry", () => {
+    expect(issuesOf(readConfig(withSource("groups:\n  - { label: A, repos: [O_kgDOAbCdEf] }\n")))).toEqual([
+      { path: "/groups/0/repos/0", message: "matches none of the allowed forms" },
+    ]);
+  });
+
+  test("a source label that isn't neutral", () => {
+    expect(pathsOf(MINIMAL.replace("label: s1", "label: acme-corp"))).toContain("/sources/0/label");
+  });
+
+  test.each([
+    ["a token-like value", "ghp_not_a_real_token"],
+    ["an owner-named secret", "TALLIED_ACME_TOKEN"],
+  ])("%s as a source's secret", (_, secret) => {
+    expect(pathsOf(MINIMAL.replace("TALLIED_SOURCE_1", secret))).toContain("/sources/0/secret");
+  });
+
+  test("a field the schema doesn't know, reported without its name", () => {
+    expect(issuesOf(readConfig(withSource("secretclient: [me@example.com]\n")))).toEqual([
+      { path: "", message: "must not have additional properties" },
+    ]);
+  });
+
+  test.each([
+    ["only spaces", '"   "'],
+    ["a line break", '"a\\nb"'],
+    ["a direction-override mark", '"Studio\\u202e"'],
+    ["a zero-width space", '"Stu\\u200bdio"'],
+    ["a C1 line break", '"Stu\\x85dio"'],
+    ["a line separator", '"Stu\\u2028dio"'],
+    ["an Arabic letter mark", '"Stu\\u061cdio"'],
+    ["a soft hyphen", '"Stu\\xaddio"'],
+    ["a tag character", '"Studio\\U000E0041"'],
+    ["more than 40 characters", `"${"a".repeat(41)}"`],
+  ])("a group label with %s", (_, label) => {
+    expect(pathsOf(withSource(`groups:\n  - { label: ${label}, sources: [s1] }\n`))).toContain("/groups/0/label");
+  });
+
+  test.each(["octo-cat/.", "octo-cat/..", "-octo/repo", "octo--cat/repo", "octo-cat/"])(
+    "the public repo name %p",
+    (name) => {
+      expect(pathsOf(withSource(`groups:\n  - { label: A, repos: ["${name}"] }\n`))).toContain("/groups/0/repos/0");
+    },
+  );
+});
+
+describe("readConfig refuses a config whose parts don't fit together", () => {
+  test("a group that names a source not in sources", () => {
+    expect(issuesOf(readConfig(withSource("groups:\n  - { label: Work, sources: [s2] }\n")))).toEqual([
+      { path: "/groups/0/sources/0", message: "names no source in sources" },
+    ]);
+  });
+
+  test("a group with no sources and no repos", () => {
+    expect(issuesOf(readConfig(withSource("groups:\n  - { label: Empty }\n")))).toEqual([
+      { path: "/groups/0", message: "has no sources and no repos" },
+    ]);
+  });
+
+  test("repeated source labels, secret names and group labels, and a source listed twice in a group", () => {
+    const text = `schemaVersion: 0.1.0
+sources:
+  - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
+  - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
+groups:
+  - { label: Work, sources: [s1, s1] }
+  - { label: Work, sources: [s1] }
+`;
+    expect(pathsOf(text)).toEqual(
+      expect.arrayContaining(["/sources/1/label", "/sources/1/secret", "/groups/1/label", "/groups/0/sources/1"]),
+    );
+  });
+
+  test.each([
+    ["a group's repos", `groups:\n  - { label: A, repos: [${REPO_ID}, ${REPO_ID}] }\n`, "/groups/0/repos/1"],
+    [
+      "a group's repos, by name in different case",
+      "groups:\n  - { label: A, repos: [octo-cat/Hello, Octo-Cat/hello] }\n",
+      "/groups/0/repos/1",
+    ],
+    ["private.anonymousRows", `private:\n  anonymousRows: [${REPO_ID}, ${REPO_ID}]\n`, "/private/anonymousRows/1"],
+    ["named.repos", `named:\n  repos: [${REPO_ID}, ${REPO_ID}]\n`, "/named/repos/1"],
+    ["named.owners, in different case", "named:\n  owners: [Octo-Cat, octo-cat]\n", "/named/owners/1"],
+  ])("the same entry twice in %s", (_, extra, path) => {
+    expect(pathsOf(withSource(extra))).toContain(path);
+  });
+
+  test("node IDs that differ only in case are different repos", () => {
+    const upper = "R_kgDOABCDEF";
+    const lower = "R_kgDOabcdef";
+    expect(readConfig(withSource(`groups:\n  - { label: A, repos: [${upper}, ${lower}] }\n`)).ok).toBe(true);
+  });
+
+  test("a repo that is both named and anonymous", () => {
+    const text = withSource(
+      `private:\n  anonymousRows: [${OTHER_REPO_ID}, ${REPO_ID}]\nnamed:\n  repos: [${REPO_ID}]\n`,
+    );
+    expect(issuesOf(readConfig(text))).toEqual([
+      { path: "/private/anonymousRows/1", message: "is also a named repo; a repo is either named or anonymous" },
+    ]);
+  });
+
+  test("a time zone that matches the pattern but doesn't exist", () => {
+    expect(issuesOf(readConfig(withSource("timezone: Mars/Olympus_Mons\n")))).toEqual([
+      { path: "/timezone", message: "is not a time zone this runtime knows" },
+    ]);
+  });
+
+  test.each([
+    ["languages.top below 3", "languages: { top: 2 }\n", "/languages/top"],
+    ["languages.top above 8", "languages: { top: 9 }\n", "/languages/top"],
+    ["languages.top not a whole number", "languages: { top: 4.5 }\n", "/languages/top"],
+    ["languages.minShare above 0.2", "languages: { minShare: 0.5 }\n", "/languages/minShare"],
+    ["an unknown private-detail level", "private: { detail: everything }\n", "/private/detail"],
+    ["an unknown private default", "private: { default: names }\n", "/private/default"],
+    ["an exclude glob with a control character", 'exclude: ["docs/\\u0000"]\n', "/exclude/0"],
+  ])("%s", (_, extra, path) => {
+    expect(pathsOf(withSource(extra))).toContain(path);
+  });
+
+  test("no sources at all", () => {
+    expect(pathsOf("schemaVersion: 0.1.0\nsources: []\n")).toContain("/sources");
+  });
+});
+
+describe("readConfig messages never contain a value read from the file", () => {
+  test.each([
+    ["an unknown source label", withSource("groups:\n  - { label: Work, sources: [s42] }\n"), "s42"],
+    [
+      "a repeated secret name",
+      `${MINIMAL}  - { label: s2, kind: github, secret: TALLIED_SOURCE_1 }\n`,
+      "TALLIED_SOURCE_1",
+    ],
+    ["a repeated source label", `${MINIMAL}  - { label: s1, kind: github, secret: TALLIED_SOURCE_7 }\n`, "s1"],
+    [
+      "a repo name in the wrong field",
+      withSource("private:\n  anonymousRows: [octo-cat/secret-project]\n"),
+      "secret-project",
+    ],
+    ["a newer version", "schemaVersion: 0.42.0\nsources: []\n", "0.42"],
+    ["a YAML syntax error", "schemaVersion: 0.1.0\nsources: [secret-project\n", "secret-project"],
+  ])("%s", (_, text, value) => {
+    const issues = issuesOf(readConfig(text));
+    expect(issues.length).toBeGreaterThan(0);
+    for (const issue of issues) expect(issue.message).not.toContain(value);
+  });
+});
+
+describe("readConfig refuses unsafe or unreadable YAML", () => {
+  test("a syntax error, reported by code and position", () => {
+    const issues = issuesOf(readConfig("schemaVersion: 0.1.0\nsources: [secret-project\n"));
+    expect(issues[0]?.message).toMatch(/^YAML [A-Z_]+ at line \d+, column \d+$/);
+  });
+
+  test("a duplicate key", () => {
+    expect(issuesOf(readConfig(`${MINIMAL}schemaVersion: 0.1.0\n`))[0]?.message).toStartWith("YAML DUPLICATE_KEY");
+  });
+
+  test("aliases, which could expand a small file into a huge one", () => {
+    const text = `schemaVersion: 0.1.0
+sources:
+  - &a { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
+groups:
+  - { label: A, sources: [s1] }
+exclude: [*a]
+`;
+    expect(issuesOf(readConfig(text))).toEqual([
+      { path: "", message: "uses YAML aliases (&anchor and *alias), which tallied.yml doesn't allow" },
+    ]);
+  });
+
+  test("a custom tag, which the parser would otherwise turn into a plain string", () => {
+    expect(issuesOf(readConfig(`${MINIMAL}exclude: [!!js/function "x"]\n`))[0]?.message).toStartWith(
+      "YAML TAG_RESOLVE_FAILED",
+    );
+  });
+
+  test("nesting deep enough to exhaust the parser, as a problem rather than a crash", () => {
+    const issues = issuesOf(readConfig(`exclude: ${"[".repeat(50_000)}${"]".repeat(50_000)}\n`));
+    expect(issues[0]?.message).toStartWith("YAML ");
+  });
+
+  test("a file over the size limit, counted in bytes, before parsing it", () => {
+    expect(issuesOf(readConfig(`${MINIMAL}#${"x".repeat(MAX_CONFIG_BYTES)}\n`))).toEqual([
+      { path: "", message: `is larger than ${MAX_CONFIG_BYTES} bytes` },
+    ]);
+    // Under the limit in characters, over it in bytes: each é is two bytes in UTF-8.
+    const multiByte = `${MINIMAL}#${"é".repeat(MAX_CONFIG_BYTES / 2)}\n`;
+    expect(multiByte.length).toBeLessThan(MAX_CONFIG_BYTES);
+    expect(issuesOf(readConfig(multiByte))[0]?.message).toStartWith("is larger than");
+  });
+
+  test.each([
+    ["missing", "sources: []\n", "is missing or not a version such as 0.1.0"],
+    ["not a version", "schemaVersion: one\n", "is missing or not a version such as 0.1.0"],
+    ["newer", "schemaVersion: 0.2.0\n", "is newer than this version of Tallied reads (0.1.0)"],
+    ["older", "schemaVersion: 0.0.1\n", "is older than this version of Tallied reads (0.1.0)"],
+  ])("a schemaVersion that's %s", (_, text, message) => {
+    expect(issuesOf(readConfig(text))).toEqual([{ path: "/schemaVersion", message }]);
+  });
+
+  test.each([
+    ["an empty file", ""],
+    ["a list", "- just\n- a list\n"],
+    ["a plain value", "hello\n"],
+  ])("%s, which isn't a config", (_, text) => {
+    expect(issuesOf(readConfig(text))).toEqual([
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.1.0" },
+    ]);
+  });
+});
