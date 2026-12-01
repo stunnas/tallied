@@ -5,6 +5,7 @@ import {
   GroupLabel,
   OwnerLogin,
   PlainText,
+  PRIVATE_DETAIL_LEVELS,
   PrivateDetail,
   PublicRepoName,
   RepoNodeId,
@@ -13,6 +14,16 @@ import {
   SourceSecret,
   TimeZone,
 } from "./fields.ts";
+
+export const DEFAULTS = {
+  privateDetail: "counts",
+  countReposYouDontOwn: true,
+  coAuthoredLines: "none",
+  languagesTop: 5,
+  languagesMinShare: 0.01,
+  /** With no groups listed, one group holds every source. */
+  groupLabel: "All",
+} as const;
 
 const Source = Type.Object(
   {
@@ -50,7 +61,11 @@ export const ConfigSchema = Type.Object(
       Type.Object(
         {
           default: Type.Optional(Type.Enum(["totals"], { description: "Private repos appear only in totals." })),
-          detail: Type.Optional(PrivateDetail),
+          detail: Type.Optional(
+            Type.Enum(PRIVATE_DETAIL_LEVELS, {
+              description: `How finely unnamed private work is published. Default ${DEFAULTS.privateDetail}.`,
+            }),
+          ),
           anonymousRows: Type.Optional(
             Type.Array(RepoNodeId, { maxItems: 500, description: 'Private repos shown as "Private project N".' }),
           ),
@@ -68,20 +83,32 @@ export const ConfigSchema = Type.Object(
       ),
     ),
     countReposYouDontOwn: Type.Optional(
-      Type.Boolean({ description: "Count your commits in repos you don't own. Default true." }),
+      Type.Boolean({
+        description: `Count your commits in repos you don't own. Default ${DEFAULTS.countReposYouDontOwn}.`,
+      }),
     ),
     coAuthoredLines: Type.Optional(
       Type.Enum(["none", "split", "full"], {
-        description: "Lines from commits you co-authored: none (default), split between authors, or full.",
+        description: `Lines from commits you co-authored: none, split between authors, or full. Default ${DEFAULTS.coAuthoredLines}.`,
       }),
     ),
     exclude: Type.Optional(Type.Array(PlainText(200, "A glob of paths whose lines don't count."), { maxItems: 100 })),
     languages: Type.Optional(
       Type.Object(
         {
-          top: Type.Optional(Type.Integer({ minimum: 3, maximum: 8, description: "Languages shown before Other." })),
+          top: Type.Optional(
+            Type.Integer({
+              minimum: 3,
+              maximum: 8,
+              description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`,
+            }),
+          ),
           minShare: Type.Optional(
-            Type.Number({ minimum: 0, maximum: 0.2, description: "Languages below this share go to Other." }),
+            Type.Number({
+              minimum: 0,
+              maximum: 0.2,
+              description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`,
+            }),
           ),
         },
         { additionalProperties: false },
@@ -102,7 +129,7 @@ export type PrivateDetailLevel = Type.Static<typeof PrivateDetail>;
 /** A config with every default filled in, so callers never guess them. */
 export interface ResolvedConfig {
   readonly schemaVersion: string;
-  /** Undefined means UTC, which the Action warns about. */
+  /** Undefined means UTC. */
   readonly timezone: string | undefined;
   readonly sources: Config["sources"];
   readonly groups: readonly {
@@ -119,20 +146,10 @@ export interface ResolvedConfig {
   };
   readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
   readonly countReposYouDontOwn: boolean;
-  readonly coAuthoredLines: "none" | "split" | "full";
+  readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
   readonly languages: { readonly top: number; readonly minShare: number };
 }
-
-export const DEFAULTS = {
-  privateDetail: "counts",
-  countReposYouDontOwn: true,
-  coAuthoredLines: "none",
-  languagesTop: 5,
-  languagesMinShare: 0.01,
-  /** With no groups listed, one group holds every source. */
-  groupLabel: "All",
-} as const;
 
 export function resolveConfig(config: Config): ResolvedConfig {
   const detail = config.private?.detail ?? DEFAULTS.privateDetail;

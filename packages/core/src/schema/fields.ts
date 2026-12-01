@@ -1,14 +1,19 @@
 // Field types shared by the config and the data file. Each pattern is strict on purpose: the config is public and the
 // data file is published, so a field that can only hold the shape it's meant for can't carry anything else.
 import Type from "typebox";
+import { SEMVER_PATTERN } from "./version.ts";
 
-/** Text with no control characters and at least one non-space character, up to `max` characters. */
+// Control characters, plus the invisible ones that can make published text display as something else: zero-width
+// characters and the marks that override text direction.
+const HIDDEN = "\\x00-\\x1f\\x7f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff";
+
+/** Text with no control or invisible characters and at least one visible character, up to `max` characters. */
 export function PlainText(max: number, description: string) {
-  return Type.String({ pattern: `^(?=.*\\S)[^\\x00-\\x1f\\x7f]{1,${max}}$`, description });
+  return Type.String({ pattern: `^(?=.*\\S)[^${HIDDEN}]{1,${max}}$`, description });
 }
 
 export const SchemaVersion = Type.String({
-  pattern: "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+  pattern: SEMVER_PATTERN,
   description: "The schema version this file was written for, as major.minor.patch.",
 });
 
@@ -43,7 +48,10 @@ export const PublicRepoName = Type.String({
 
 export const GroupLabel = PlainText(40, "A group's label. It is published, so it shouldn't name a client or employer.");
 
-export const PrivateDetail = Type.Enum(["counts", "monthly", "daily"], {
+/** Each level shows everything the level before it shows. */
+export const PRIVATE_DETAIL_LEVELS = ["counts", "monthly", "daily"] as const;
+
+export const PrivateDetail = Type.Enum(PRIVATE_DETAIL_LEVELS, {
   description: "How finely unnamed private work is published. Each level shows everything the level before it shows.",
 });
 

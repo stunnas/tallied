@@ -1,8 +1,12 @@
 // Which schema versions a reader accepts. Until 1.0.0 there are no outside users, so a breaking change bumps the
 // minor version without a migration; from 1.0.0 a breaking change bumps the major version and ships a migration.
+import type { Issue } from "./issues.ts";
 
 /** The version this build writes, for both the config and the data file. */
 export const SCHEMA_VERSION = "0.1.0";
+
+/** major.minor.patch, each part without leading zeros and at most four digits. */
+export const SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 
 export type VersionCheck =
   | { readonly kind: "current" }
@@ -10,7 +14,7 @@ export type VersionCheck =
   | { readonly kind: "newer"; readonly found: string }
   | { readonly kind: "invalid" };
 
-const semver = /^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$/;
+const semver = new RegExp(SEMVER_PATTERN);
 
 function parts(version: string): readonly [number, number] | undefined {
   const match = semver.exec(version);
@@ -38,4 +42,22 @@ export function checkVersion(found: unknown, ours: string = SCHEMA_VERSION): Ver
     return minor > myMinor ? { kind: "newer", found } : { kind: "older", found };
   }
   return minor > myMinor ? { kind: "newer", found } : { kind: "current" };
+}
+
+/** The issue for a parsed file whose `schemaVersion` this build can't read, or undefined when it can. */
+export function versionIssue(file: unknown): Issue | undefined {
+  const found =
+    typeof file === "object" && file !== null && !Array.isArray(file) ? Reflect.get(file, "schemaVersion") : undefined;
+  const version = checkVersion(found);
+  switch (version.kind) {
+    case "current":
+      return undefined;
+    case "invalid":
+      return { path: "/schemaVersion", message: `is missing or not a version such as ${SCHEMA_VERSION}` };
+    default:
+      return {
+        path: "/schemaVersion",
+        message: `is ${version.kind} than this version of Tallied reads (${SCHEMA_VERSION})`,
+      };
+  }
 }

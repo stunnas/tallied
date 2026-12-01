@@ -13,6 +13,8 @@ const activity = {
   linesRemoved: 15,
 };
 
+const REPO_ID = "R_kgDOAbCdEf";
+
 function sample(): DataFile {
   return {
     schemaVersion: "0.1.0",
@@ -22,7 +24,7 @@ function sample(): DataFile {
       privateDetail: "counts",
       sources: ["s1"],
       groups: [{ label: "Personal", privateDetail: "counts" }],
-      anonymousRows: ["R_kgDOAbCdEf"],
+      anonymousRows: [REPO_ID],
       namedRepos: [],
       namedOwners: ["octo-cat"],
     },
@@ -58,25 +60,57 @@ describe("readDataFile accepts", () => {
   });
 
   test("a file with no activity yet", () => {
-    const file = { ...sample(), repos: [], days: [], repoDays: [], months: [] };
-    expect(read(file).ok).toBe(true);
+    expect(read({ ...sample(), repos: [], days: [], repoDays: [], months: [] }).ok).toBe(true);
+  });
+
+  test("29 February in a leap year", () => {
+    const file = sample();
+    expect(read({ ...file, days: [{ ...file.days[0], date: "2028-02-29" }] }).ok).toBe(true);
   });
 });
 
 describe("readDataFile refuses a damaged or tampered file", () => {
-  test("text that isn't JSON", () => {
-    expect(issuesOf(readDataFile("{ not json"))).toEqual([{ path: "", message: "is not valid JSON" }]);
-  });
-
-  test("a file larger than the limit, before parsing it", () => {
-    const issues = issuesOf(readDataFile(" ".repeat(MAX_DATA_FILE_BYTES + 1)));
-    expect(issues).toEqual([{ path: "", message: `is larger than ${MAX_DATA_FILE_BYTES} bytes` }]);
+  test.each([
+    ["text that isn't JSON", "{ not json"],
+    ["an empty file", ""],
+  ])("%s", (_, text) => {
+    expect(issuesOf(readDataFile(text))).toEqual([{ path: "", message: "is not valid JSON" }]);
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version"],
-    ["newer", "0.2.0", "is 0.2.0, newer than this version of Tallied reads"],
-    ["older", "0.0.9", "is 0.0.9, older than this version of Tallied reads"],
+    ["null", "null"],
+    ["a list", "[]"],
+    ["a number", "42"],
+  ])("JSON that isn't an object: %s", (_, text) => {
+    expect(issuesOf(readDataFile(text))).toEqual([
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.1.0" },
+    ]);
+  });
+
+  test("deep nesting, as a problem rather than a crash", () => {
+    const deep = `{"schemaVersion":"0.1.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
+  });
+
+  test("a file over the size limit, counted in bytes, before parsing it", () => {
+    expect(issuesOf(readDataFile(" ".repeat(MAX_DATA_FILE_BYTES + 1)))).toEqual([
+      { path: "", message: `is larger than ${MAX_DATA_FILE_BYTES} bytes` },
+    ]);
+    const multiByte = `"${"é".repeat(MAX_DATA_FILE_BYTES / 2)}"`;
+    expect(multiByte.length).toBeLessThan(MAX_DATA_FILE_BYTES);
+    expect(issuesOf(readDataFile(multiByte))[0]?.message).toStartWith("is larger than");
+  });
+
+  test("a file exactly at the size limit is read", () => {
+    const text = JSON.stringify(sample());
+    const padded = text + " ".repeat(MAX_DATA_FILE_BYTES - new TextEncoder().encode(text).length);
+    expect(readDataFile(padded).ok).toBe(true);
+  });
+
+  test.each([
+    ["missing", undefined, "is missing or not a version such as 0.1.0"],
+    ["newer", "0.2.0", "is newer than this version of Tallied reads (0.1.0)"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.1.0)"],
   ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -87,18 +121,30 @@ describe("readDataFile refuses a damaged or tampered file", () => {
 
   test("a row field the schema doesn't know", () => {
     const file = sample();
-    const days = [{ ...file.days[0], repoName: "octo-cat/secret-project" }];
-    expect(issuesOf(read({ ...file, days })).length).toBeGreaterThan(0);
+    expect(paths({ ...file, days: [{ ...file.days[0], repoName: "octo-cat/secret-project" }] }).length).toBeGreaterThan(
+      0,
+    );
   });
 
   test.each([
     ["a negative count", { commits: -1 }],
     ["a fractional count", { commits: 1.5 }],
     ["a count as text", { commits: "3" }],
-    ["an impossible date", { date: "2026-13-01" }],
+    ["a count over the limit", { commits: 1_000_000_001 }],
+    ["a month out of range", { date: "2026-13-01" }],
   ])("%s", (_, change) => {
     const file = sample();
     expect(paths({ ...file, days: [{ ...file.days[0], ...change }] }).some((p) => p.startsWith("/days/0"))).toBe(true);
+  });
+
+  test.each([
+    ["a control character", "Type\u0000Script"],
+    ["a direction-override mark", "TypeScript‮"],
+    ["only spaces", "   "],
+  ])("a language name with %s", (_, name) => {
+    const file = sample();
+    const days = [{ ...file.days[0], languages: [{ name, added: 1, removed: 0 }] }];
+    expect(paths({ ...file, days })).toContain("/days/0/languages/0/name");
   });
 
   test("an anonymous repo whose name isn't the anonymous label", () => {
@@ -109,8 +155,63 @@ describe("readDataFile refuses a damaged or tampered file", () => {
 
   test("an org node ID in the approved settings", () => {
     const file = sample();
-    const settings = { ...file.settings, namedRepos: ["O_kgDOAbCdEf"] };
-    expect(paths({ ...file, settings })).toContain("/settings/namedRepos/0");
+    expect(paths({ ...file, settings: { ...file.settings, namedRepos: ["O_kgDOAbCdEf"] } })).toContain(
+      "/settings/namedRepos/0",
+    );
+  });
+});
+
+describe("readDataFile refuses dates and zones that don't exist", () => {
+  test.each([
+    ["days", "2026-02-31"],
+    ["days", "2027-02-29"],
+    ["repoDays", "2026-04-31"],
+  ])("a %s row dated %s", (table, date) => {
+    const file = sample();
+    const rows =
+      table === "days" ? { days: [{ ...file.days[0], date }] } : { repoDays: [{ ...file.repoDays[0], date }] };
+    expect(issuesOf(read({ ...file, ...rows }))).toEqual([{ path: `/${table}/0/date`, message: "is not a real date" }]);
+  });
+
+  test("a generatedAt on a day that doesn't exist", () => {
+    expect(issuesOf(read({ ...sample(), generatedAt: "2026-02-30T00:00:00Z" }))).toEqual([
+      { path: "/generatedAt", message: "is not a real date" },
+    ]);
+  });
+
+  test("a time zone that matches the pattern but doesn't exist", () => {
+    expect(issuesOf(read({ ...sample(), timezone: "Mars/Olympus_Mons" }))).toEqual([
+      { path: "/timezone", message: "is not a time zone this runtime knows" },
+    ]);
+  });
+});
+
+describe("readDataFile holds the approved settings to the config's rules", () => {
+  test.each([
+    ["sources", { sources: ["s1", "s1"] }, "/settings/sources/1"],
+    ["anonymousRows", { anonymousRows: [REPO_ID, REPO_ID] }, "/settings/anonymousRows/1"],
+    ["namedRepos", { namedRepos: [REPO_ID, REPO_ID] }, "/settings/namedRepos/1"],
+    ["namedOwners, in different case", { namedOwners: ["Octo-Cat", "octo-cat"] }, "/settings/namedOwners/1"],
+    [
+      "groups",
+      {
+        groups: [
+          { label: "Personal", privateDetail: "counts" },
+          { label: "Personal", privateDetail: "daily" },
+        ],
+      },
+      "/settings/groups/1",
+    ],
+  ])("the same entry twice in %s", (_, change, path) => {
+    const file = sample();
+    expect(paths({ ...file, settings: { ...file.settings, ...change } })).toContain(path);
+  });
+
+  test("a repo that is both named and anonymous", () => {
+    const file = sample();
+    expect(issuesOf(read({ ...file, settings: { ...file.settings, namedRepos: [REPO_ID] } }))).toEqual([
+      { path: "/settings/anonymousRows/0", message: "is also a named repo; a repo is either named or anonymous" },
+    ]);
   });
 });
 
@@ -120,22 +221,29 @@ describe("readDataFile refuses rows that don't fit together", () => {
     expect(paths({ ...file, days: [...file.days, file.days[1]] })).toContain("/days/2");
   });
 
+  test("two rows for the same day and repo", () => {
+    const file = sample();
+    expect(paths({ ...file, repoDays: [...file.repoDays, file.repoDays[0]] })).toContain("/repoDays/1");
+  });
+
+  test("two rows for the same month and group", () => {
+    const file = sample();
+    expect(paths({ ...file, months: [...file.months, file.months[0]] })).toContain("/months/1");
+  });
+
   test("a row for a group the settings don't list", () => {
     const file = sample();
-    const days = [{ ...file.days[1], group: "Studio" }];
-    expect(paths({ ...file, days })).toContain("/days/0/group");
+    expect(paths({ ...file, days: [{ ...file.days[1], group: "Studio" }] })).toContain("/days/0/group");
   });
 
   test("a monthly row for a group the settings don't list", () => {
     const file = sample();
-    const months = [{ ...file.months[0], group: "Studio" }];
-    expect(paths({ ...file, months })).toContain("/months/0/group");
+    expect(paths({ ...file, months: [{ ...file.months[0], group: "Studio" }] })).toContain("/months/0/group");
   });
 
   test("a repo row whose key isn't in repos", () => {
     const file = sample();
-    const repoDays = [{ ...file.repoDays[0], repo: "r9" }];
-    expect(paths({ ...file, repoDays })).toContain("/repoDays/0/repo");
+    expect(paths({ ...file, repoDays: [{ ...file.repoDays[0], repo: "r9" }] })).toContain("/repoDays/0/repo");
   });
 
   test("two repos with the same key, or the same name in different case", () => {
@@ -147,19 +255,35 @@ describe("readDataFile refuses rows that don't fit together", () => {
     expect(paths({ ...file, repos })).toEqual(expect.arrayContaining(["/repos/1/key", "/repos/1/name"]));
   });
 
-  test("the same language twice in one row", () => {
+  test.each(["days", "months"] as const)("the same language twice in one %s row", (table) => {
     const file = sample();
     const lang = { name: "TypeScript", added: 1, removed: 0 };
-    const days = [{ ...file.days[0], languages: [lang, lang] }];
-    expect(paths({ ...file, days })).toContain("/days/0/languages/1");
+    const rows =
+      table === "days"
+        ? { days: [{ ...file.days[0], languages: [lang, lang] }] }
+        : { months: [{ ...file.months[0], languages: [lang, lang] }] };
+    expect(paths({ ...file, ...rows })).toContain(`/${table}/0/languages/1`);
   });
+});
 
-  test("messages never quote values from the file", () => {
-    const file = sample();
-    const days = [{ ...file.days[1], group: "secret-client" }];
-    const repoDays = [{ ...file.repoDays[0], repo: "r77" }];
-    const text = JSON.stringify(issuesOf(read({ ...file, days, repoDays })));
-    expect(text).not.toContain("secret-client");
-    expect(text).not.toContain("r77");
+describe("readDataFile messages never contain a value read from the file", () => {
+  test.each([
+    [
+      "an unknown group",
+      (f: DataFile) => ({ ...f, days: [{ ...f.days[1], group: "secret-client" }] }),
+      "secret-client",
+    ],
+    ["an unknown repo key", (f: DataFile) => ({ ...f, repoDays: [{ ...f.repoDays[0], repo: "r77" }] }), "r77"],
+    [
+      "a bad anonymous name",
+      (f: DataFile) => ({ ...f, repos: [{ key: "r2", kind: "anonymous", name: "secret-project" }], repoDays: [] }),
+      "secret-project",
+    ],
+    ["a newer version", (f: DataFile) => ({ ...f, schemaVersion: "0.42.0" }), "0.42"],
+    ["an unknown time zone", (f: DataFile) => ({ ...f, timezone: "Secret/Place" }), "Secret"],
+  ])("%s", (_, change, value) => {
+    const issues = issuesOf(read(change(sample())));
+    expect(issues.length).toBeGreaterThan(0);
+    for (const issue of issues) expect(issue.message).not.toContain(value);
   });
 });

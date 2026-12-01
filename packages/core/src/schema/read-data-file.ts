@@ -1,9 +1,11 @@
 // Reads tallied.json. The previous data file comes back from the tallied branch or from Pages, where anyone who can
 // push could have changed it, so it's untrusted input: size-limited, version-checked, schema-checked and
-// cross-checked before any of it is used. Messages name paths only, never values from the file.
+// cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
+// stages run.
 import { type DataFile, DataFileSchema } from "./data-file.ts";
-import { duplicates, type Issue, type Parsed, pointer, schemaIssues } from "./issues.ts";
-import { checkVersion } from "./version.ts";
+import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
+import { calendarIssues, isCalendarDate, isTimeZone, publishingIssues } from "./rules.ts";
+import { versionIssue } from "./version.ts";
 
 export const MAX_DATA_FILE_BYTES = 64 * 1024 * 1024;
 
@@ -14,16 +16,12 @@ export function readDataFile(text: string): Parsed<DataFile> {
   let value: unknown;
   try {
     value = JSON.parse(text);
-  } catch {
-    return fail("", "is not valid JSON");
+  } catch (error) {
+    if (error instanceof SyntaxError) return fail("", "is not valid JSON");
+    throw error;
   }
-  const version = checkVersion(
-    typeof value === "object" && value !== null ? (value as Record<string, unknown>).schemaVersion : undefined,
-  );
-  if (version.kind === "invalid") return fail("/schemaVersion", "is missing or not a version");
-  if (version.kind !== "current") {
-    return fail("/schemaVersion", `is ${version.found}, ${version.kind} than this version of Tallied reads`);
-  }
+  const version = versionIssue(value);
+  if (version !== undefined) return { ok: false, issues: [version] };
   const issues = schemaIssues(DataFileSchema, value);
   if (issues.length > 0) return { ok: false, issues };
   const file = value as DataFile;
@@ -32,58 +30,82 @@ export function readDataFile(text: string): Parsed<DataFile> {
 }
 
 function meaningIssues(file: DataFile): Issue[] {
-  const issues: Issue[] = [];
-  const groupLabels = file.settings.groups.map((g) => g.label);
-  for (const { index } of duplicates(groupLabels)) {
-    issues.push({ path: pointer("settings", "groups", index), message: "repeats another group's label" });
-  }
-  const groups = new Set(groupLabels);
-  for (const { index } of duplicates(file.repos.map((r) => r.key))) {
-    issues.push({ path: pointer("repos", index, "key"), message: "repeats another repo's key" });
-  }
-  for (const { index } of duplicates(file.repos.map((r) => r.name.toLowerCase()))) {
-    issues.push({ path: pointer("repos", index, "name"), message: "repeats another repo's name" });
-  }
+  const settings = file.settings;
+  const groups = new Set(settings.groups.map((g) => g.label));
   const repoKeys = new Set(file.repos.map((r) => r.key));
+  const issues: Issue[] = [
+    // The settings are the next run's baseline for what may be shown, so they're held to the config's rules.
+    ...publishingIssues(settings, {
+      source: (i) => pointer("settings", "sources", i),
+      anonymousRow: (i) => pointer("settings", "anonymousRows", i),
+      namedRepo: (i) => pointer("settings", "namedRepos", i),
+      namedOwner: (i) => pointer("settings", "namedOwners", i),
+    }),
+    ...repeatIssues(
+      settings.groups,
+      (g) => g.label,
+      (i) => pointer("settings", "groups", i),
+      "repeats another group's label",
+    ),
+    ...repeatIssues(
+      file.repos,
+      (r) => r.key,
+      (i) => pointer("repos", i, "key"),
+      "repeats another repo's key",
+    ),
+    ...repeatIssues(
+      file.repos,
+      (r) => r.name.toLowerCase(),
+      (i) => pointer("repos", i, "name"),
+      "repeats another repo's name",
+    ),
+    ...repeatIssues(
+      file.days,
+      (r) => `${r.date} ${r.group ?? ""}`,
+      (i) => pointer("days", i),
+      "repeats another row's date and group",
+    ),
+    ...repeatIssues(
+      file.repoDays,
+      (r) => `${r.date} ${r.repo}`,
+      (i) => pointer("repoDays", i),
+      "repeats another row's date and repo",
+    ),
+    ...repeatIssues(
+      file.months,
+      (r) => `${r.month} ${r.group ?? ""}`,
+      (i) => pointer("months", i),
+      "repeats another row's month and group",
+    ),
+    ...calendarIssues(file.days, "days"),
+    ...calendarIssues(file.repoDays, "repoDays"),
+  ];
+  if (!isCalendarDate(file.generatedAt)) issues.push({ path: "/generatedAt", message: "is not a real date" });
+  if (!isTimeZone(file.timezone)) issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
 
-  for (const { index } of duplicates(file.days.map((row) => `${row.date} ${row.group ?? ""}`))) {
-    issues.push({ path: pointer("days", index), message: "repeats another row's date and group" });
-  }
+  const unknownGroup = "names a group not in settings.groups";
   file.days.forEach((row, index) => {
-    if (row.group !== null && !groups.has(row.group)) {
-      issues.push({ path: pointer("days", index, "group"), message: "names a group not in settings.groups" });
-    }
+    if (row.group !== null && !groups.has(row.group))
+      issues.push({ path: pointer("days", index, "group"), message: unknownGroup });
     issues.push(...languageIssues(row.languages, "days", index));
   });
-
-  for (const { index } of duplicates(file.repoDays.map((row) => `${row.date} ${row.repo}`))) {
-    issues.push({ path: pointer("repoDays", index), message: "repeats another row's date and repo" });
-  }
   file.repoDays.forEach((row, index) => {
-    if (!repoKeys.has(row.repo)) {
+    if (!repoKeys.has(row.repo))
       issues.push({ path: pointer("repoDays", index, "repo"), message: "names a repo key not in repos" });
-    }
   });
-
-  for (const { index } of duplicates(file.months.map((row) => `${row.month} ${row.group ?? ""}`))) {
-    issues.push({ path: pointer("months", index), message: "repeats another row's month and group" });
-  }
   file.months.forEach((row, index) => {
-    if (row.group !== null && !groups.has(row.group)) {
-      issues.push({ path: pointer("months", index, "group"), message: "names a group not in settings.groups" });
-    }
+    if (row.group !== null && !groups.has(row.group))
+      issues.push({ path: pointer("months", index, "group"), message: unknownGroup });
     issues.push(...languageIssues(row.languages, "months", index));
   });
   return issues;
 }
 
 function languageIssues(languages: readonly { name: string }[], table: string, row: number): Issue[] {
-  return duplicates(languages.map((l) => l.name)).map(({ index }) => ({
-    path: pointer(table, row, "languages", index),
-    message: "repeats another language in this row",
-  }));
-}
-
-function fail(path: string, message: string): Parsed<never> {
-  return { ok: false, issues: [{ path, message }] };
+  return repeatIssues(
+    languages,
+    (l) => l.name,
+    (i) => pointer(table, row, "languages", i),
+    "repeats another language in this row",
+  );
 }

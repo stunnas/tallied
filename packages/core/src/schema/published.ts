@@ -1,5 +1,5 @@
-// The published JSON Schema files: editors autocomplete tallied.yml from one, and other sites read tallied.json by
-// the other. They're exported from the TypeBox schemas, committed, and a test fails when a committed file drifts.
+// The published JSON Schema files, for editors to autocomplete tallied.yml from and for other sites to read
+// tallied.json by. They're exported from the TypeBox schemas, committed, and a test fails when a committed file drifts.
 // Regenerate them with `bun run schemas`.
 import { join } from "node:path";
 import type { TSchema } from "typebox";

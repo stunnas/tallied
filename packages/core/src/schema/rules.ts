@@ -1,0 +1,68 @@
+// Rules a JSON Schema can't express that the config and the data file share, so both files are held to the same
+// standard: the publishing settings (which sources, which private repos are named or anonymous, which owners are
+// named), real calendar dates and real time zones.
+import { type Issue, pointer, repeatIssues } from "./issues.ts";
+
+export interface PublishingSettings {
+  readonly sources: readonly string[];
+  readonly anonymousRows: readonly string[];
+  readonly namedRepos: readonly string[];
+  readonly namedOwners: readonly string[];
+}
+
+/** Where each list lives in its file, as a path to the list's item at `index`. */
+export interface PublishingPaths {
+  readonly source: (index: number) => string;
+  readonly anonymousRow: (index: number) => string;
+  readonly namedRepo: (index: number) => string;
+  readonly namedOwner: (index: number) => string;
+}
+
+export function publishingIssues(settings: PublishingSettings, paths: PublishingPaths): Issue[] {
+  const same = (value: string) => value;
+  const named = new Set(settings.namedRepos);
+  const issues = [
+    ...repeatIssues(settings.sources, same, paths.source, "repeats another source"),
+    ...repeatIssues(settings.anonymousRows, same, paths.anonymousRow, "lists this repo twice"),
+    ...repeatIssues(settings.namedRepos, same, paths.namedRepo, "lists this repo twice"),
+    // Logins are case-insensitive on GitHub.
+    ...repeatIssues(settings.namedOwners, (o) => o.toLowerCase(), paths.namedOwner, "lists this owner twice"),
+  ];
+  settings.anonymousRows.forEach((id, index) => {
+    if (named.has(id)) {
+      issues.push({
+        path: paths.anonymousRow(index),
+        message: "is also a named repo; a repo is either named or anonymous",
+      });
+    }
+  });
+  return issues;
+}
+
+/** True when the zone is one this runtime's time-zone data knows. A zone it doesn't know would throw when used. */
+export function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
+/** True when `YYYY-MM-DD` (already matched by the schema's pattern) names a real day, so 2026-02-31 is refused. */
+export function isCalendarDate(date: string): boolean {
+  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined) return false;
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
+/** Issues for rows whose `date` field isn't a real day. */
+export function calendarIssues(rows: readonly { date: string }[], table: string): Issue[] {
+  const issues: Issue[] = [];
+  rows.forEach((row, index) => {
+    if (!isCalendarDate(row.date)) issues.push({ path: pointer(table, index, "date"), message: "is not a real date" });
+  });
+  return issues;
+}

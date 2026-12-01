@@ -1,5 +1,6 @@
 // The schema of tallied.json, the data file every output reads. Rows are sparse: a day with no activity has no row.
-// It is published, so it holds only what the private-detail rules allow; the leak test checks that before upload.
+// It is published, so it must hold only what the private-detail rules allow; a leak test, still to be written, will
+// check that before anything is uploaded.
 import Type from "typebox";
 import {
   Count,

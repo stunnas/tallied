@@ -1,8 +1,10 @@
-// Reads tallied.yml: YAML in, a checked and defaulted config out, or every problem found.
-import { parseDocument } from "yaml";
+// Reads tallied.yml: YAML in, a checked and defaulted config out, or the problems found. Checks run in stages (size,
+// YAML, version, schema, then the rules between fields), and a stage's problems are reported before later stages run.
+import { isAlias, parseDocument, visit } from "yaml";
 import { type Config, ConfigSchema, type ResolvedConfig, resolveConfig } from "./config.ts";
-import { duplicates, type Issue, type Parsed, pointer, schemaIssues } from "./issues.ts";
-import { checkVersion } from "./version.ts";
+import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
+import { isTimeZone, publishingIssues } from "./rules.ts";
+import { versionIssue } from "./version.ts";
 
 /** Larger than any real config; a bigger file is refused before it's parsed. */
 export const MAX_CONFIG_BYTES = 256 * 1024;
@@ -11,8 +13,7 @@ export function readConfig(text: string): Parsed<ResolvedConfig> {
   if (new TextEncoder().encode(text).length > MAX_CONFIG_BYTES) {
     return fail("", `is larger than ${MAX_CONFIG_BYTES} bytes`);
   }
-  // YAML 1.2 core schema only (no custom tags), duplicate keys rejected, and no aliases, which a config never needs
-  // and which can expand a small file into a huge one.
+  // YAML 1.2 core schema only (no custom tags), duplicate keys rejected.
   const document = parseDocument(text, { version: "1.2", schema: "core", uniqueKeys: true, merge: false });
   // Warnings count too: an unknown tag, for example, would otherwise quietly become a plain string.
   const problems = [...document.errors, ...document.warnings];
@@ -23,19 +24,16 @@ export function readConfig(text: string): Parsed<ResolvedConfig> {
       issues: problems.map((problem) => ({ path: "", message: `YAML ${problem.code}${where(problem.linePos)}` })),
     };
   }
-  let value: unknown;
-  try {
-    value = document.toJS({ maxAliasCount: 0 });
-  } catch {
-    return fail("", "uses YAML aliases (&anchor and *alias), which tallied.yml doesn't allow");
-  }
+  // A config never needs aliases, and they can expand a small file into a huge one.
+  let aliases = 0;
+  visit(document, (_, node) => {
+    if (isAlias(node)) aliases += 1;
+  });
+  if (aliases > 0) return fail("", "uses YAML aliases (&anchor and *alias), which tallied.yml doesn't allow");
+  const value: unknown = document.toJS({ maxAliasCount: 0 });
 
-  const version = checkVersion(isRecord(value) ? value.schemaVersion : undefined);
-  if (version.kind === "invalid") return fail("/schemaVersion", "is missing or not a version such as 0.1.0");
-  if (version.kind !== "current") {
-    return fail("/schemaVersion", `is ${version.found}, ${version.kind} than this version of Tallied reads`);
-  }
-
+  const version = versionIssue(value);
+  if (version !== undefined) return { ok: false, issues: [version] };
   const issues = schemaIssues(ConfigSchema, value);
   if (issues.length > 0) return { ok: false, issues };
   const config = value as Config;
@@ -43,80 +41,68 @@ export function readConfig(text: string): Parsed<ResolvedConfig> {
   return meaning.length > 0 ? { ok: false, issues: meaning } : { ok: true, value: resolveConfig(config) };
 }
 
-/** Rules a JSON Schema can't express: references between fields, uniqueness, and a real time zone. */
+/** Rules a JSON Schema can't express: references between fields, repeats, and a real time zone. */
 function meaningIssues(config: Config): Issue[] {
-  const issues: Issue[] = [];
-  for (const { value, index } of duplicates(config.sources.map((s) => s.label))) {
-    issues.push({ path: pointer("sources", index, "label"), message: `repeats the source label ${value}` });
-  }
-  for (const { value, index } of duplicates(config.sources.map((s) => s.secret))) {
-    issues.push({ path: pointer("sources", index, "secret"), message: `repeats the secret name ${value}` });
-  }
-  const labels = new Set(config.sources.map((s) => s.label));
   const groups = config.groups ?? [];
-  for (const { index } of duplicates(groups.map((g) => g.label))) {
-    issues.push({ path: pointer("groups", index, "label"), message: "repeats another group's label" });
-  }
+  const issues: Issue[] = [
+    ...publishingIssues(
+      {
+        sources: config.sources.map((s) => s.label),
+        anonymousRows: config.private?.anonymousRows ?? [],
+        namedRepos: config.named?.repos ?? [],
+        namedOwners: config.named?.owners ?? [],
+      },
+      {
+        source: (i) => pointer("sources", i, "label"),
+        anonymousRow: (i) => pointer("private", "anonymousRows", i),
+        namedRepo: (i) => pointer("named", "repos", i),
+        namedOwner: (i) => pointer("named", "owners", i),
+      },
+    ),
+    ...repeatIssues(
+      config.sources,
+      (s) => s.secret,
+      (i) => pointer("sources", i, "secret"),
+      "repeats another source's secret",
+    ),
+    ...repeatIssues(
+      groups,
+      (g) => g.label,
+      (i) => pointer("groups", i, "label"),
+      "repeats another group's label",
+    ),
+  ];
+  const labels = new Set(config.sources.map((s) => s.label));
   groups.forEach((group, g) => {
-    (group.sources ?? []).forEach((label, s) => {
+    const sources = group.sources ?? [];
+    const repos = group.repos ?? [];
+    sources.forEach((label, s) => {
       if (!labels.has(label)) {
-        issues.push({ path: pointer("groups", g, "sources", s), message: `names no source in sources (${label})` });
+        issues.push({ path: pointer("groups", g, "sources", s), message: "names no source in sources" });
       }
     });
-    for (const { index } of duplicates(group.sources ?? [])) {
-      issues.push({ path: pointer("groups", g, "sources", index), message: "lists this source twice" });
-    }
-    for (const { index } of duplicates(group.repos ?? [])) {
-      issues.push({ path: pointer("groups", g, "repos", index), message: "lists this repo twice" });
-    }
-    if ((group.sources ?? []).length === 0 && (group.repos ?? []).length === 0) {
+    issues.push(
+      ...repeatIssues(
+        sources,
+        (s) => s,
+        (i) => pointer("groups", g, "sources", i),
+        "lists this source twice",
+      ),
+    );
+    // owner/name is case-insensitive on GitHub; node IDs are not.
+    const repoKey = (r: string) => (r.includes("/") ? r.toLowerCase() : r);
+    issues.push(...repeatIssues(repos, repoKey, (i) => pointer("groups", g, "repos", i), "lists this repo twice"));
+    if (sources.length === 0 && repos.length === 0) {
       issues.push({ path: pointer("groups", g), message: "has no sources and no repos" });
     }
   });
-  const anonymous = config.private?.anonymousRows ?? [];
-  const named = config.named?.repos ?? [];
-  for (const { index } of duplicates(anonymous)) {
-    issues.push({ path: pointer("private", "anonymousRows", index), message: "lists this repo twice" });
-  }
-  for (const { index } of duplicates(named)) {
-    issues.push({ path: pointer("named", "repos", index), message: "lists this repo twice" });
-  }
-  const namedSet = new Set(named);
-  anonymous.forEach((id, index) => {
-    if (namedSet.has(id)) {
-      issues.push({
-        path: pointer("private", "anonymousRows", index),
-        message: "is also in named.repos; a repo is either named or anonymous",
-      });
-    }
-  });
-  for (const { index } of duplicates((config.named?.owners ?? []).map((o) => o.toLowerCase()))) {
-    issues.push({ path: pointer("named", "owners", index), message: "lists this owner twice" });
-  }
   if (config.timezone !== undefined && !isTimeZone(config.timezone)) {
     issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
   }
   return issues;
 }
 
-function isTimeZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function where(linePos: readonly { line: number; col: number }[] | undefined): string {
   const start = linePos?.[0];
   return start === undefined ? "" : ` at line ${start.line}, column ${start.col}`;
-}
-
-function fail(path: string, message: string): Parsed<never> {
-  return { ok: false, issues: [{ path, message }] };
 }
