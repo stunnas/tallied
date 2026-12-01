@@ -43,6 +43,20 @@ function withGroupLevels(cfg: ResolvedConfig, levels: Record<string, (typeof LEV
 }
 
 describe("checkFigures passes the real filter", () => {
+  test("when a public repo is listed as an anonymous row", () => {
+    const { c } = setup("daily");
+    const cfg = config({
+      ...EXPOSE,
+      private: {
+        anonymousRows: [
+          { id: ID.pub, show: "counts" },
+          { id: ID.anon, show: "lines" },
+        ],
+      },
+    });
+    expect(checkFigures(c, cfg, publish(c, cfg), publish)).toEqual([]);
+  });
+
   test.each(LEVELS.flatMap((level) => SHOWS.map((show) => [level, show] as const)))(
     "at the %s level with anonymous rows showing %s",
     (level, show) => {
@@ -82,6 +96,7 @@ describe("checkFigures catches a broken filter", () => {
       const file = publish(c, cfg);
       return {
         ...file,
+        // The two branches are the same object; the ternary narrows `kind` so each fits one member of the row union.
         repos: [...file.repos, kind === "public" ? { key: "r9", kind, name } : { key: "r9", kind, name }],
       };
     };
@@ -247,7 +262,6 @@ describe("leakTest scans the published text", () => {
     ["a longer word containing a short name", "alphabet soup"],
     ["a shown repo's full name", "octo-cat/site"],
     ["Tallied's own anonymous label", "Private project 1"],
-    ["the owner of the Tallied repo", "by octo-cat"],
     ["an anonymous row's node ID, which the config already publishes", ID.anon],
     ["an entity outside Unicode's range", "&#x110000; and &#99999999;"],
     ["a malformed URL escape", "%E0%A4%A"],
@@ -297,6 +311,11 @@ describe("leakTest scans the published text", () => {
       files: [{ path: "x", text: "by acme" }],
       terms,
     });
+    expect(rules.map((v) => v.rule)).toEqual([]);
+  });
+
+  test("the owner of a shown repo isn't an unnamed owner, with no other exemption", () => {
+    const rules = leakTest({ collected: c, config: cfg, dataFile, files: [{ path: "x", text: "by octo-cat" }], terms });
     expect(rules.map((v) => v.rule)).toEqual([]);
   });
 

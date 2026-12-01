@@ -15,11 +15,13 @@
 // nowhere (its own row shows 0 lines), at "lines" its lines count but its languages are listed as "Other", and at
 // "everything" it is like any shown repo. A language that fewer than MIN_HIDDEN kept repos used in a period is listed
 // as "Other" wherever kept repos' lines are included.
+
 import type { PrivateDetailLevel, ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, GroupMonthRow, RepoDayRow } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity, type LanguageLines } from "./collected.ts";
 import { type Exposure, MIN_HIDDEN, planExposure } from "./exposure.ts";
+import { groupBy } from "./group-by.ts";
 
 export const OTHER_LANGUAGE = "Other";
 
@@ -158,17 +160,6 @@ function pushIfActive<T extends object>(list: T[], row: T): void {
   const values: unknown[] = Object.values(row);
   const active = values.some((v) => (typeof v === "number" ? v > 0 : Array.isArray(v) && v.length > 0));
   if (active) list.push(row);
-}
-
-function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
-  const map = new Map<string, T[]>();
-  for (const item of items) {
-    const k = key(item);
-    const list = map.get(k);
-    if (list === undefined) map.set(k, [item]);
-    else list.push(item);
-  }
-  return map;
 }
 
 function sortedEntries<T>(map: Map<string, T>): [string, T][] {

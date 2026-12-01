@@ -1,7 +1,7 @@
 // The text half of the leak test: scans every output file for things that must never be published, in the forms a
-// renderer or encoder could turn them into (JSON escapes, URL encoding, HTML or XML entities, a change of case). Each
-// kind of decoding is repeated until the text stops changing (double encoding), but kinds aren't mixed, and binary or
-// base64 outputs aren't read. A violation names the rule, the file and the line, never the text that matched, so
+// renderer or encoder could turn them into (JSON escapes, URL encoding, HTML or XML entities, a change of case; owner
+// node IDs are matched as written). Each kind of decoding is repeated up to four rounds (double encoding and more),
+// but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the rule, the file and the line, never the text that matched, so
 // reporting it can't leak it.
 //
 // Not covered here: numeric owner IDs. A bare number in the data file can only be a count (the schema allows no other
@@ -28,9 +28,10 @@ export interface LeakTerms {
   /** Any other exact text that must not appear, such as a secret named after an owner. */
   readonly forbidden?: readonly string[];
   /**
-   * Words published on purpose or written by Tallied itself (shown repos' short names, group labels, language names,
-   * the data file's own field names and values). A private repo whose short name is one of these is still checked by
-   * its full owner/name, but not by its short name, which would otherwise match the published word.
+   * Words the output may contain without leaking anything (shown repos' short names, group and source labels, the
+   * time zone, every language name in the collected input, the data file's own field names and values). A private
+   * repo whose short name is one of these is still checked by its full owner/name, but not by its short name, which
+   * would otherwise match the word.
    */
   readonly publishedWords: readonly string[];
 }

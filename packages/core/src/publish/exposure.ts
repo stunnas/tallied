@@ -10,6 +10,7 @@
 import type { AnonymousRow, AnonymousShowLevel } from "../schema/config.ts";
 import type { DataFileRepo } from "../schema/data-file.ts";
 import type { Collected } from "./collected.ts";
+import { groupBy } from "./group-by.ts";
 
 /**
  * The fewest hidden private repos a kept block must list. Dormant repos count, so a figure can be one repo's work;
@@ -39,30 +40,32 @@ type RowWithoutKey =
 
 export function planExposure(collected: Collected, settings: ExposureSettings): Exposure {
   const named = new Set(settings.namedRepos);
-  const anonymousIndex = new Map(settings.anonymousRows.map((row, index) => [row.id, index + 1]));
+  // Only a private repo the user hasn't named gets an anonymous row, numbered 1, 2, ... in the config's order. A listed
+  // ID that turned out public or named is skipped without leaving a gap, so the numbers don't show it was listed.
+  const unnamedPrivate = new Set(collected.repos.filter((r) => r.private && !named.has(r.id)).map((r) => r.id));
+  const anonymous = new Map(
+    settings.anonymousRows
+      .filter((row) => unnamedPrivate.has(row.id))
+      .map((row, index) => [row.id, { ...row, n: index + 1 }]),
+  );
   const rows: { id: string; row: RowWithoutKey }[] = [];
   const anonymousShow = new Map<string, AnonymousShowLevel>();
-  const showOf = new Map(settings.anonymousRows.map((row) => [row.id, row.show]));
-  const blocks = new Map<string, string[]>();
+  const hidden: Collected["repos"][number][] = [];
 
   for (const repo of collected.repos) {
-    const anonymous = anonymousIndex.get(repo.id);
+    const row = anonymous.get(repo.id);
     if (!repo.private) {
       rows.push({ id: repo.id, row: { kind: "public", name: repo.name } });
     } else if (named.has(repo.id)) {
       rows.push({ id: repo.id, row: { kind: "named", name: repo.name } });
-    } else if (anonymous !== undefined) {
-      rows.push({ id: repo.id, row: { kind: "anonymous", name: `Private project ${anonymous}` } });
-      // Only a private repo that really gets an anonymous row takes its level; a listed ID that turned out public keeps
-      // all its figures, like any public repo.
-      anonymousShow.set(repo.id, showOf.get(repo.id) ?? "everything");
+    } else if (row !== undefined) {
+      rows.push({ id: repo.id, row: { kind: "anonymous", name: `Private project ${row.n}` } });
+      anonymousShow.set(repo.id, row.show);
     } else {
-      const signature = blockSignature(repo.groups);
-      const block = blocks.get(signature);
-      if (block === undefined) blocks.set(signature, [repo.id]);
-      else block.push(repo.id);
+      hidden.push(repo);
     }
   }
+  const blocks = groupBy(hidden, (repo) => blockSignature(repo.groups));
 
   // Keys follow a fixed order (kind, then name) so the same repos get the same keys from run to run.
   const order = { public: 0, named: 1, anonymous: 2 } as const;
@@ -75,8 +78,8 @@ export function planExposure(collected: Collected, settings: ExposureSettings): 
 
   const kept = new Set<string>();
   const heldBack = new Set<string>();
-  for (const ids of blocks.values()) {
-    for (const id of ids) (ids.length >= MIN_HIDDEN ? kept : heldBack).add(id);
+  for (const block of blocks.values()) {
+    for (const repo of block) (block.length >= MIN_HIDDEN ? kept : heldBack).add(repo.id);
   }
   return { shown, kept, heldBack, anonymousShow };
 }

@@ -273,6 +273,8 @@ describe("publish and what an anonymous row shows", () => {
     );
     const own = file.repoDays.find((r) => r.repo === "r1");
     expect([own?.linesAdded, file.repos[0]?.kind]).toEqual([10, "public"]);
+    // The real anonymous row is numbered 1: the skipped public ID leaves no gap that would show it was listed.
+    expect(file.repos.filter((r) => r.kind === "anonymous").map((r) => r.name)).toEqual(["Private project 1"]);
     expect(
       row(file.days, "Studio")
         ?.languages.map((l) => l.name)

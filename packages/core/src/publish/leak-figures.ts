@@ -11,6 +11,7 @@ import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import type { Collected, CollectedDay, CollectedRepo } from "./collected.ts";
 import { blockSignature, MIN_HIDDEN } from "./exposure.ts";
+import { groupBy } from "./group-by.ts";
 
 export type FigureRule =
   | "not-from-filter"
@@ -51,6 +52,9 @@ export function checkFigures(
   const add = (rule: FigureRule) => violations.push({ rule, path });
   const unnamed = unnamedPrivateRepos(collected, config);
   const hidden = hiddenRepos(collected, config);
+  // Only rows for unnamed private repos are anonymous rows; an ID listed there for a public or named repo isn't one.
+  const unnamedIds = new Set(unnamed.map((r) => r.id));
+  const anonymousRows = config.private.anonymousRows.filter((row) => unnamedIds.has(row.id));
 
   // Rows: an anonymous row is exactly "Private project N", for a row the config asked for, once; any other row is not
   // an unnamed private repo.
@@ -60,7 +64,7 @@ export function checkFigures(
     let valid: boolean;
     if (row.kind === "anonymous") {
       const n = Number(ANONYMOUS_LABEL.exec(row.name)?.[1] ?? Number.NaN);
-      valid = n >= 1 && n <= config.private.anonymousRows.length && !labelsSeen.has(n);
+      valid = n >= 1 && n <= anonymousRows.length && !labelsSeen.has(n);
       labelsSeen.add(n);
     } else {
       valid = !unnamedNames.has(row.name.toLowerCase());
@@ -77,13 +81,7 @@ export function checkFigures(
 
   // Partners come only from the same block, as the input decides it: a repo that merely has the same activity as one in
   // another block mustn't count.
-  const blocks = new Map<string, CollectedRepo[]>();
-  for (const repo of hidden) {
-    const signature = blockSignature(repo.groups);
-    const block = blocks.get(signature);
-    if (block === undefined) blocks.set(signature, [repo]);
-    else block.push(repo);
-  }
+  const blocks = groupBy(hidden, (repo) => blockSignature(repo.groups));
   const baseWithoutAllGroupsCommits = withoutAllGroupsCommits(baseFile);
   for (const repo of hidden) {
     let partners = 0;
@@ -99,10 +97,8 @@ export function checkFigures(
     }
   }
 
-  // Only rows for unnamed private repos are anonymous rows; an ID listed there for a public or named repo isn't one.
-  const unnamedIds = new Set(unnamed.map((r) => r.id));
-  for (const row of config.private.anonymousRows) {
-    if (row.show === "everything" || !unnamedIds.has(row.id)) continue;
+  for (const row of anonymousRows) {
+    if (row.show === "everything") continue;
     const changed = (d: CollectedDay): CollectedDay =>
       row.show === "counts"
         ? { ...d, linesAdded: d.linesAdded + 7, linesRemoved: d.linesRemoved + 7, languages: [] }
