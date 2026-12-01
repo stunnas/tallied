@@ -1,7 +1,7 @@
 // Builds a real git repository from a readable spec, so tests of the git half run against known history: who committed
 // what, when, in which time zone, on which branch. Nothing binary is committed; each repo is made fresh in a temp
-// folder and removed afterwards. The git CLI does the work, with the user's own git config shut out, so the result is
-// the same on every machine.
+// folder and removed afterwards. The git CLI does the work, with the machine's own git config shut out, so the same
+// spec gives the same history wherever it runs. Tested in CI on Linux and by hand on macOS; Windows is not yet tested.
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -43,29 +43,36 @@ export interface BuiltRepo {
   readonly shas: readonly string[];
   /** Runs git in the repo with the same isolated environment and returns its output. */
   git(...args: string[]): string;
+  /** Deletes the repo and the temp folder that holds it. */
   remove(): Promise<void>;
 }
 
-const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/;
-const BRANCH = /^[a-z0-9][a-z0-9/-]{0,40}$/;
+/** The prefix of every temp folder the builder makes, so tests can check none is left behind. */
+export const TEMP_PREFIX = "tallied-fixture-";
+
+const ISO_WITH_OFFSET = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|[+-](\d{2}):(\d{2}))$/;
+/** Lowercase words joined by single slashes or hyphens: no leading hyphen, no empty part, no trailing slash. */
+const BRANCH = /^[a-z0-9]+(?:[/-][a-z0-9]+)*$/;
 
 export async function buildRepo(spec: RepoSpec): Promise<BuiltRepo> {
-  spec.commits.forEach(checkCommit);
-  const root = await mkdtemp(join(tmpdir(), "tallied-fixture-"));
-  const dir = join(root, "repo");
-  const emptyConfig = join(root, "empty.gitconfig");
-  await mkdir(dir);
-  await writeFile(emptyConfig, "");
-  const env = isolatedEnv(emptyConfig);
-  const git = (args: readonly string[], extra: Record<string, string> = {}): string =>
-    runGit(dir, args, { ...env, ...extra });
-
+  checkSpec(spec);
+  const root = await mkdtemp(join(tmpdir(), TEMP_PREFIX));
+  const removeRoot = () => rm(root, { recursive: true, force: true });
   try {
-    git(["init", "--quiet", "--initial-branch=main"]);
+    const dir = join(root, "repo");
+    const emptyConfig = join(root, "empty.gitconfig");
+    await mkdir(dir);
+    await writeFile(emptyConfig, "");
+    const env = isolatedEnv(emptyConfig);
+    const git = (args: readonly string[], extra: Record<string, string> = {}): string =>
+      runGit(dir, args, { ...env, ...extra });
+
+    // An empty template: no hooks or other files are copied in from wherever git is installed.
+    git(["init", "--quiet", "--template=", "--initial-branch=main"]);
     const shas: string[] = [];
     let current = "main";
     const branches = new Set(["main"]);
-    for (const commit of spec.commits) {
+    for (const [index, commit] of spec.commits.entries()) {
       const branch = commit.branch ?? "main";
       if (branch !== current) {
         git(branches.has(branch) ? ["checkout", "--quiet", branch] : ["checkout", "--quiet", "-b", branch, "main"]);
@@ -73,46 +80,87 @@ export async function buildRepo(spec: RepoSpec): Promise<BuiltRepo> {
         current = branch;
       }
       const identity = identityEnv(commit);
+      const before = shas.at(-1);
       if (commit.merge !== undefined) {
-        if (!branches.has(commit.merge))
-          throw new Error(`Fixture merges branch "${commit.merge}", which doesn't exist yet`);
         git(["merge", "--no-ff", "--quiet", "-m", fullMessage(commit), commit.merge], identity);
       } else {
         await applyFiles(dir, git, commit.files ?? {});
         git(["commit", "--quiet", "--allow-empty", "-m", fullMessage(commit)], identity);
       }
-      shas.push(git(["rev-parse", "HEAD"]).trim());
+      const sha = git(["rev-parse", "HEAD"]).trim();
+      if (sha === before) {
+        // git merge exits 0 with "Already up to date" when there's nothing to merge, and makes no commit.
+        throw new Error(
+          `${where(commit, index)} merges ${commit.merge}, which is already merged, so it made no commit`,
+        );
+      }
+      shas.push(sha);
     }
-    return { dir, shas, git: (...args) => git(args), remove: () => rm(root, { recursive: true, force: true }) };
+    return { dir, shas, git: (...args) => git(args), remove: removeRoot };
   } catch (error) {
-    await rm(root, { recursive: true, force: true });
+    // Clean up, but never let a cleanup failure hide the error that stopped the build.
+    await removeRoot().catch(() => undefined);
     throw error;
   }
 }
 
-function checkCommit(commit: CommitSpec, index: number): void {
-  const where = `Fixture commit ${index + 1} ("${commit.message}")`;
-  for (const date of [commit.date, commit.committerDate]) {
-    if (date !== undefined && !ISO_WITH_OFFSET.test(date)) {
-      throw new Error(`${where} has date ${date}; use ISO 8601 with an offset, such as 2026-03-01T23:30:00+09:00`);
+function where(commit: CommitSpec, index: number): string {
+  return `Fixture commit ${index + 1} ("${commit.message}")`;
+}
+
+/** Every rule that can be checked from the spec alone, so a bad spec fails before anything is written to disk. */
+function checkSpec(spec: RepoSpec): void {
+  if (spec.commits.length === 0) throw new Error("A fixture needs at least one commit");
+  const branches = new Set(["main"]);
+  spec.commits.forEach((commit, index) => {
+    const at = where(commit, index);
+    for (const date of [commit.date, commit.committerDate]) {
+      if (date !== undefined && !isRealIsoDate(date)) {
+        throw new Error(
+          `${at} has date ${date}; use a real ISO 8601 time with an offset, such as 2026-03-01T23:30:00+09:00`,
+        );
+      }
     }
-  }
-  for (const branch of [commit.branch, commit.merge]) {
-    if (branch !== undefined && !BRANCH.test(branch)) throw new Error(`${where} names an invalid branch: ${branch}`);
-  }
-  if (commit.merge !== undefined && Object.keys(commit.files ?? {}).length > 0) {
-    throw new Error(`${where} is a merge and also changes files; put the changes in a commit before it`);
-  }
-  for (const path of Object.keys(commit.files ?? {})) {
-    const parts = path.split("/");
-    if (
-      path.startsWith("/") ||
-      path.includes("\\") ||
-      parts.some((p) => p === "" || p === "." || p === ".." || p === ".git")
-    ) {
-      throw new Error(`${where} writes outside the repo or into .git: ${path}`);
+    for (const name of [commit.branch, commit.merge]) {
+      if (name !== undefined && !BRANCH.test(name)) throw new Error(`${at} names an invalid branch: ${name}`);
     }
+    const branch = commit.branch ?? "main";
+    if (commit.merge !== undefined) {
+      if (Object.keys(commit.files ?? {}).length > 0) {
+        throw new Error(`${at} is a merge and also changes files; put the changes in a commit before it`);
+      }
+      if (commit.merge === branch) throw new Error(`${at} merges ${branch} into itself`);
+      if (!branches.has(commit.merge)) throw new Error(`${at} merges ${commit.merge}, which doesn't exist yet`);
+    }
+    branches.add(branch);
+    for (const path of Object.keys(commit.files ?? {})) checkPath(path, at);
+  });
+}
+
+/** A file path must stay inside the repo and out of .git, under every operating system's rules. */
+function checkPath(path: string, at: string): void {
+  if (path.startsWith("/")) throw new Error(`${at} uses an absolute path: ${path}`);
+  if (path.includes("\\")) throw new Error(`${at} uses a backslash in a path; use forward slashes: ${path}`);
+  const parts = path.split("/");
+  if (parts.some((p) => p === "" || p === "." || p === "..")) {
+    throw new Error(`${at} has an empty, "." or ".." part in a path: ${path}`);
   }
+  // Windows drops trailing dots and spaces, and macOS and Windows ignore case, so ".GIT", ".git." and "GIT~1" (a
+  // Windows short name) can all reach the real .git folder.
+  if (parts.some((p) => /[. ]$/.test(p) || p.toLowerCase() === ".git" || /^git~\d+$/i.test(p))) {
+    throw new Error(`${at} writes into .git, or uses a name that could reach it: ${path}`);
+  }
+}
+
+function isRealIsoDate(value: string): boolean {
+  const m = ISO_WITH_OFFSET.exec(value);
+  if (m === null) return false;
+  const n = (i: number) => Number(m[i] ?? 0);
+  const [year, month, day] = [n(1), n(2), n(3)];
+  if (n(4) > 23 || n(5) > 59 || n(6) > 59 || n(8) > 14 || n(9) > 59) return false;
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 async function applyFiles(
@@ -156,8 +204,9 @@ function identityEnv(commit: CommitSpec): Record<string, string> {
 }
 
 /**
- * The caller's environment without any GIT_ variable, with the user's global and system git config replaced by an
- * empty file, so a signing key, hook path, default branch or line-ending setting can't change the fixture.
+ * The caller's environment without any GIT_ variable, with the global git config replaced by an empty file and the
+ * system config turned off, so a signing key, hook path, default branch or line-ending setting on the machine can't
+ * change the fixture.
  */
 function isolatedEnv(emptyConfig: string): Record<string, string> {
   const env: Record<string, string> = {};
@@ -168,7 +217,6 @@ function isolatedEnv(emptyConfig: string): Record<string, string> {
 }
 
 function runGit(cwd: string, args: readonly string[], env: Record<string, string>): string {
-  // A new repo has only sample hooks, and the empty global config drops any hook path a machine sets.
   const fixed = ["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false"];
   try {
     return execFileSync("git", [...fixed, ...args], { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

@@ -1,5 +1,7 @@
 // The standard fixture repos. Each covers one thing the git half must get right, and its commits are chosen so the
-// right answer is obvious from the spec. Metric tests build these and assert exact numbers against them.
+// right answer is obvious from the spec; the metric tests are meant to build these and assert exact numbers. Where a
+// description names a rule (bots, lockfiles, the import threshold), it's the rule the metric code is meant to follow;
+// that code, not this file, will be the rule's home.
 import type { RepoSpec } from "./git-repo.ts";
 import { PEOPLE } from "./people.ts";
 
@@ -55,18 +57,23 @@ export const SCENARIOS = {
 
   timeZones: {
     description:
-      "Commits near midnight in different zones, so the day they land on depends on the configured time zone; and a rebased commit whose committer date is later than its author date.",
+      "Commits near midnight, each on a different day in its own zone than in UTC, so the day they land on depends on the configured time zone; and a rebased commit whose committer date is later than its author date.",
     spec: {
       commits: [
-        // 2026-03-01 14:30 UTC: 1 March in UTC and Tokyo, 2 March nowhere.
+        // 1 March 15:30 UTC: 2 March in Tokyo, where it was committed, but 1 March in UTC and in Los Angeles.
         {
-          message: "feat: late in Tokyo",
+          message: "feat: just after midnight in Tokyo",
           author: meAtWork,
-          date: "2026-03-01T23:30:00+09:00",
+          date: "2026-03-02T00:30:00+09:00",
           files: { "a.txt": "a\n" },
         },
-        // 2026-03-02 08:30 UTC: 2 March in UTC, still 1 March in Los Angeles.
-        { message: "feat: late in LA", author: meAtWork, date: "2026-03-02T00:30:00-08:00", files: { "b.txt": "b\n" } },
+        // 2 March 07:30 UTC: 1 March in Los Angeles, where it was committed, but 2 March in UTC and in Tokyo.
+        {
+          message: "feat: just before midnight in LA",
+          author: meAtWork,
+          date: "2026-03-01T23:30:00-08:00",
+          files: { "b.txt": "b\n" },
+        },
         {
           message: "fix: rebased later",
           author: meAtWork,
@@ -80,7 +87,7 @@ export const SCENARIOS = {
 
   noise: {
     description:
-      "One commit mixing real code with lockfiles, vendored and generated files, and docs: by default src/ and docs/ count, and an exclude glob such as docs/** drops the docs.",
+      "One commit mixing real code with lockfiles, vendored and generated files, and docs. The metric code is meant to leave out the lockfiles, vendor/ and dist/ by itself, count src/ and docs/, and drop docs/ when an exclude glob such as docs/** says so.",
     spec: {
       commits: [
         {
@@ -104,7 +111,7 @@ export const SCENARIOS = {
 
   merges: {
     description:
-      "A feature branch with two commits merged into main with a merge commit, so the merge itself counts as no lines.",
+      "A feature branch with two commits merged into main with a merge commit; the merge itself is meant to count as no lines.",
     spec: {
       commits: [
         { message: "chore: base", author: meAtWork, date: "2026-03-05T09:00:00Z", files: { "README.md": "base\n" } },
@@ -129,7 +136,7 @@ export const SCENARIOS = {
 
   bots: {
     description:
-      "Commits by Dependabot, the Actions bot and Tallied's own output commits, none of which count as the user's.",
+      "Commits by Dependabot, the Actions bot and Tallied's own output commits, none of which should count as the user's.",
     spec: {
       commits: [
         {
@@ -163,7 +170,7 @@ export const SCENARIOS = {
 
   imports: {
     description:
-      "Big single commits around the 5,000-line import threshold: exactly 5,000 lines is ordinary, 5,001 is an import.",
+      "Big single commits around the intended 5,000-line import threshold: exactly 5,000 lines should be ordinary, 5,001 an import.",
     spec: {
       commits: [
         {

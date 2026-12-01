@@ -52,18 +52,21 @@ describe("scenario fixtures", () => {
       ["mona@example.com", [50, 0]],
       ["octo@work.example.com", [60, 0]],
     ]);
-    const trailers = r.git("log", "--reverse", "--format=%(trailers:key=Co-authored-by,valueonly,separator=;)").trim();
-    expect(trailers.split("\n").filter((t) => t !== "")).toEqual([
-      "Octo Cat <octo@work.example.com>",
-      "Mona Lisa <mona@example.com>",
-    ]);
+    // One entry per commit, oldest first, so a trailer on the wrong commit fails.
+    const trailers = r.git("log", "--reverse", "--format=%(trailers:key=Co-authored-by,valueonly,separator=;)%x00");
+    expect(
+      trailers
+        .split("\0")
+        .map((t) => t.trim())
+        .slice(0, -1),
+    ).toEqual(["", "", "", "", "Octo Cat <octo@work.example.com>", "Mona Lisa <mona@example.com>"]);
   });
 
   test("timeZones: dates keep their offsets, and the rebased commit's committer date is later", async () => {
     const r = await repo("timeZones");
     expect(history(r).map((c) => c.date)).toEqual([
-      "2026-03-01T23:30:00+09:00",
-      "2026-03-02T00:30:00-08:00",
+      "2026-03-02T00:30:00+09:00",
+      "2026-03-01T23:30:00-08:00",
       "2026-03-03T09:00:00+00:00", // git writes UTC as +00:00
     ]);
     expect(r.git("log", "-1", "--format=%cI").trim()).toBe("2026-03-05T09:00:00+00:00");

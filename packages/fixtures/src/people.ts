@@ -1,11 +1,13 @@
-// The identities the fixtures commit as. All made up: example.com addresses and an invented GitHub user, except the
-// two bots, whose names and noreply addresses are GitHub's real ones, since the bot rule matches them exactly.
+// The identities the fixtures commit as: example.com addresses and an invented GitHub login, whose numeric ID is a
+// placeholder that may match a real account (the repos are never pushed, so nothing is attributed to it). The bot
+// addresses, used by the two bots and by Tallied's own commits, are GitHub's real ones, since the bot rule is meant
+// to match them exactly.
 import type { Person } from "./git-repo.ts";
 
 /** The user whose activity is being counted, as the config and secrets would describe them. */
 export const ME = {
   login: "octo-cat",
-  /** The addresses in the user's TALLIED_EMAILS secret. */
+  /** The addresses the user would list in the TALLIED_EMAILS secret. */
   emails: ["octo@work.example.com", "octo@home.example.com"],
   /** Added automatically, never listed in the secret. */
   noreply: "1234567+octo-cat@users.noreply.github.com",

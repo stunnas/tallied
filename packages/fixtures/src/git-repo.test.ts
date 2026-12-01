@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { type BuiltRepo, buildRepo, generatedLines } from "./git-repo.ts";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { type BuiltRepo, buildRepo, type CommitSpec, generatedLines, TEMP_PREFIX } from "./git-repo.ts";
 import { PEOPLE } from "./people.ts";
 
 const built: BuiltRepo[] = [];
@@ -14,7 +17,24 @@ async function build(...args: Parameters<typeof buildRepo>): Promise<BuiltRepo> 
   return repo;
 }
 
+/** The builder's temp folders that exist right now. */
+async function tempFolders(): Promise<string[]> {
+  return (await readdir(tmpdir())).filter((name) => name.startsWith(TEMP_PREFIX)).sort();
+}
+
+/** Runs a build that must fail, and returns its error after checking it left no temp folder behind. */
+async function failedBuild(commits: readonly CommitSpec[]): Promise<Error> {
+  const before = await tempFolders();
+  const error = await buildRepo({ commits }).then(
+    () => new Error("expected the build to fail"),
+    (e: unknown) => (e instanceof Error ? e : new Error(String(e))),
+  );
+  expect(await tempFolders()).toEqual(before);
+  return error;
+}
+
 const { meAtWork, mona, actionsBot } = PEOPLE;
+const base = { message: "x", author: meAtWork, date: "2026-03-01T10:00:00Z" };
 
 describe("buildRepo", () => {
   // git writes UTC as +00:00, not Z, so a spec date ending in Z reads back with +00:00.
@@ -41,60 +61,87 @@ describe("buildRepo", () => {
   });
 
   test("adds co-authors as Co-authored-by trailers git can read back", async () => {
-    const repo = await build({
-      commits: [{ message: "paired", author: mona, coAuthors: [meAtWork], date: "2026-03-01T10:00:00Z" }],
-    });
+    const repo = await build({ commits: [{ ...base, author: mona, coAuthors: [meAtWork] }] });
     expect(repo.git("log", "-1", "--format=%(trailers:key=Co-authored-by,valueonly)").trim()).toBe(
       "Octo Cat <octo@work.example.com>",
     );
   });
 
-  test("writes generated lines, edits and deletes files, with exact line counts", async () => {
+  test("writes generated lines with their prefix, edits and deletes files, with exact line counts", async () => {
     const repo = await build({
       commits: [
-        { message: "add", author: meAtWork, date: "2026-03-01T10:00:00Z", files: { "src/x.ts": { lines: 7 } } },
-        { message: "grow", author: meAtWork, date: "2026-03-01T11:00:00Z", files: { "src/x.ts": { lines: 10 } } },
-        { message: "drop", author: meAtWork, date: "2026-03-01T12:00:00Z", files: { "src/x.ts": null } },
+        { ...base, message: "add", files: { "src/x.ts": { lines: 2, prefix: "row" } } },
+        { ...base, message: "grow", files: { "src/x.ts": { lines: 5, prefix: "row" } } },
+        { ...base, message: "drop", files: { "src/x.ts": null } },
       ],
     });
+    expect(repo.git("show", `${repo.shas[1]}:src/x.ts`)).toBe("row 1\nrow 2\nrow 3\nrow 4\nrow 5\n");
     const numstat = repo.git("log", "--reverse", "--numstat", "--format=%s").trim().split(/\n+/);
-    expect(numstat).toEqual(["add", "7\t0\tsrc/x.ts", "grow", "3\t0\tsrc/x.ts", "drop", "0\t10\tsrc/x.ts"]);
+    expect(numstat).toEqual(["add", "2\t0\tsrc/x.ts", "grow", "3\t0\tsrc/x.ts", "drop", "0\t5\tsrc/x.ts"]);
   });
 
-  test("puts commits on branches and merges them with a two-parent merge commit", async () => {
+  test("puts commits on branches, returns to an existing branch, and merges with two-parent commits", async () => {
     const repo = await build({
       commits: [
-        { message: "base", author: meAtWork, date: "2026-03-01T09:00:00Z", files: { "a.txt": "a\n" } },
-        {
-          message: "side",
-          author: meAtWork,
-          date: "2026-03-01T10:00:00Z",
-          branch: "feature",
-          files: { "b.txt": "b\n" },
-        },
-        { message: "main moves", author: meAtWork, date: "2026-03-01T11:00:00Z", files: { "c.txt": "c\n" } },
-        { message: "Merge branch 'feature'", author: meAtWork, date: "2026-03-01T12:00:00Z", merge: "feature" },
+        { ...base, message: "base", files: { "a.txt": "a\n" } },
+        { ...base, message: "side one", branch: "feature", files: { "b.txt": "b\n" } },
+        { ...base, message: "fix on another branch", branch: "fix/typo", files: { "c.txt": "c\n" } },
+        { ...base, message: "side two", branch: "feature", files: { "d.txt": "d\n" } },
+        { ...base, message: "take the fix into feature", branch: "feature", merge: "fix/typo" },
+        { ...base, message: "Merge branch 'feature'", merge: "feature" },
       ],
     });
-    const parents = repo.git("log", "-1", "--format=%P").trim().split(" ");
-    expect(parents).toEqual([repo.shas[2] ?? "", repo.shas[1] ?? ""]);
+    const parents = (sha: string | undefined) =>
+      repo
+        .git("log", "-1", "--format=%P", sha ?? "")
+        .trim()
+        .split(" ");
+    expect(parents(repo.shas[4])).toEqual([repo.shas[3] ?? "", repo.shas[2] ?? ""]);
+    expect(parents(repo.shas[5])).toEqual([repo.shas[0] ?? "", repo.shas[4] ?? ""]);
     expect(repo.git("rev-parse", "--abbrev-ref", "HEAD").trim()).toBe("main");
-    expect(repo.git("ls-files").trim().split("\n")).toEqual(["a.txt", "b.txt", "c.txt"]);
+    expect(repo.git("ls-files").trim().split("\n")).toEqual(["a.txt", "b.txt", "c.txt", "d.txt"]);
   });
 
   test("allows a commit with no file changes", async () => {
-    const repo = await build({ commits: [{ message: "empty", author: meAtWork, date: "2026-03-01T10:00:00Z" }] });
+    const repo = await build({ commits: [base] });
     expect(repo.git("rev-list", "--count", "HEAD").trim()).toBe("1");
   });
 
-  test("ignores the caller's GIT_ variables and git config", async () => {
-    const saved = { name: process.env.GIT_AUTHOR_NAME, dir: process.env.GIT_DIR };
-    process.env.GIT_AUTHOR_NAME = "Intruder";
-    process.env.GIT_DIR = "/nonexistent";
+  test("remove() deletes the repo and the temp folder that holds it", async () => {
+    const repo = await buildRepo({ commits: [base] });
+    expect(existsSync(dirname(repo.dir))).toBe(true);
+    await repo.remove();
+    expect(existsSync(repo.dir)).toBe(false);
+    expect(existsSync(dirname(repo.dir))).toBe(false);
+  });
+});
+
+describe("buildRepo shuts out the machine's git setup", () => {
+  test("a hostile global config, hook and GIT_ variables change nothing", async () => {
+    // A home folder whose git config signs commits (which would fail with no key), converts line endings and runs a
+    // pre-commit hook that always fails; plus GIT_ variables that would redirect the author and the repo.
+    const home = await mkdtemp(join(tmpdir(), "tallied-hostile-home-"));
+    const hooks = join(home, "hooks");
+    await mkdir(hooks);
+    await writeFile(join(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const config = `[commit]\n\tgpgsign = true\n[core]\n\tautocrlf = true\n\thooksPath = ${hooks.replaceAll("\\", "/")}\n[user]\n\tname = Intruder\n`;
+    await writeFile(join(home, ".gitconfig"), config);
+    await mkdir(join(home, ".config", "git"), { recursive: true });
+    await writeFile(join(home, ".config", "git", "config"), config);
+
+    const keys = ["HOME", "USERPROFILE", "XDG_CONFIG_HOME", "GIT_AUTHOR_NAME", "GIT_DIR"] as const;
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    Object.assign(process.env, {
+      HOME: home,
+      USERPROFILE: home,
+      XDG_CONFIG_HOME: join(home, ".config"),
+      GIT_AUTHOR_NAME: "Intruder",
+      GIT_DIR: join(home, "nowhere"),
+    });
     try {
-      const repo = await build({ commits: [{ message: "x", author: meAtWork, date: "2026-03-01T10:00:00Z" }] });
-      expect(repo.git("log", "-1", "--format=%an").trim()).toBe("Octo Cat");
-      // Every setting comes from the repo itself or the builder's command line, none from the machine's config.
+      const repo = await build({ commits: [{ ...base, files: { "crlf.txt": "a\r\nb\r\n" } }] });
+      expect(repo.git("log", "-1", "--format=%an|%G?").trim()).toBe("Octo Cat|N");
+      expect(repo.git("show", "HEAD:crlf.txt")).toBe("a\r\nb\r\n");
       const origins = repo
         .git("config", "--list", "--show-origin")
         .trim()
@@ -102,40 +149,70 @@ describe("buildRepo", () => {
         .map((line) => line.split("\t")[0]);
       expect(origins.every((o) => o === "file:.git/config" || o === "command line:")).toBe(true);
     } finally {
-      if (saved.name === undefined) delete process.env.GIT_AUTHOR_NAME;
-      else process.env.GIT_AUTHOR_NAME = saved.name;
-      if (saved.dir === undefined) delete process.env.GIT_DIR;
-      else process.env.GIT_DIR = saved.dir;
+      for (const key of keys) {
+        const value = saved[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      await rm(home, { recursive: true, force: true });
     }
-  });
-
-  test("remove() deletes the repo", async () => {
-    const repo = await buildRepo({ commits: [{ message: "x", author: meAtWork, date: "2026-03-01T10:00:00Z" }] });
-    expect(existsSync(repo.dir)).toBe(true);
-    await repo.remove();
-    expect(existsSync(repo.dir)).toBe(false);
   });
 });
 
 describe("buildRepo refuses a bad spec before touching the disk", () => {
-  const base = { message: "x", author: meAtWork, date: "2026-03-01T10:00:00Z" };
-
-  test.each([
-    ["a date without an offset", { ...base, date: "2026-03-01T10:00:00" }, "use ISO 8601 with an offset"],
-    ["a date-only value", { ...base, date: "2026-03-01" }, "use ISO 8601 with an offset"],
-    ["a bad committer date", { ...base, committerDate: "yesterday" }, "use ISO 8601 with an offset"],
-    ["an absolute path", { ...base, files: { "/etc/passwd": "x" } }, "outside the repo"],
-    ["a path climbing out", { ...base, files: { "../escape.txt": "x" } }, "outside the repo"],
+  test.each<[string, CommitSpec, string]>([
+    ["a date without an offset", { ...base, date: "2026-03-01T10:00:00" }, "real ISO 8601 time"],
+    ["a date-only value", { ...base, date: "2026-03-01" }, "real ISO 8601 time"],
+    ["a month out of range", { ...base, date: "2026-13-01T10:00:00Z" }, "real ISO 8601 time"],
+    ["a day that doesn't exist", { ...base, date: "2026-02-31T10:00:00Z" }, "real ISO 8601 time"],
+    ["an hour out of range", { ...base, date: "2026-03-01T25:00:00Z" }, "real ISO 8601 time"],
+    ["an offset out of range", { ...base, date: "2026-03-01T10:00:00+15:00" }, "real ISO 8601 time"],
+    ["a bad committer date", { ...base, committerDate: "yesterday" }, "real ISO 8601 time"],
+    ["an absolute path", { ...base, files: { "/etc/passwd": "x" } }, "absolute path"],
+    ["a backslash path", { ...base, files: { "a\\b.txt": "x" } }, "backslash"],
+    ["a path climbing out", { ...base, files: { "../escape.txt": "x" } }, '".." part'],
+    ["an empty path part", { ...base, files: { "a//b.txt": "x" } }, '".." part'],
+    ["a leading ./", { ...base, files: { "./a.txt": "x" } }, '".." part'],
+    ["an empty path", { ...base, files: { "": "x" } }, '".." part'],
     ["a path into .git", { ...base, files: { ".git/config": "x" } }, "into .git"],
-    ["a backslash path", { ...base, files: { "a\\b.txt": "x" } }, "outside the repo"],
+    [
+      "a path into .GIT, which reaches .git on macOS and Windows",
+      { ...base, files: { ".GIT/config": "x" } },
+      "into .git",
+    ],
+    ["a path into .git. (Windows drops the dot)", { ...base, files: { ".git./config": "x" } }, "into .git"],
+    ["a Windows short name for .git", { ...base, files: { "GIT~1/config": "x" } }, "into .git"],
     ["an invalid branch name", { ...base, branch: "-delete" }, "invalid branch"],
+    ["a branch with an empty part", { ...base, branch: "a//b" }, "invalid branch"],
+    ["a branch ending in a slash", { ...base, branch: "feature/" }, "invalid branch"],
     ["a merge that also changes files", { ...base, merge: "feature", files: { "a.txt": "a" } }, "also changes files"],
+    ["a merge of a branch that doesn't exist yet", { ...base, merge: "missing" }, "doesn't exist yet"],
+    ["a merge of a branch into itself", { ...base, branch: "feature", merge: "feature" }, "into itself"],
   ])("%s", async (_, commit, message) => {
-    await expect(buildRepo({ commits: [commit] })).rejects.toThrow(message);
+    expect((await failedBuild([commit])).message).toContain(message);
   });
 
-  test("a merge of a branch that doesn't exist, and cleans up after itself", async () => {
-    await expect(buildRepo({ commits: [{ ...base, merge: "missing" }] })).rejects.toThrow("doesn't exist yet");
+  test("an empty spec", async () => {
+    expect((await failedBuild([])).message).toBe("A fixture needs at least one commit");
+  });
+});
+
+describe("buildRepo reports a git failure and cleans up", () => {
+  test("deleting a file that doesn't exist", async () => {
+    const error = await failedBuild([{ ...base, files: { "nope.txt": null } }]);
+    expect(error.message).toStartWith("git rm --quiet -- nope.txt failed while building a fixture: ");
+    expect(error.cause).toBeDefined();
+  });
+
+  test("a merge with nothing to merge, which git would turn into no commit", async () => {
+    const error = await failedBuild([
+      { ...base, message: "base" },
+      { ...base, message: "branch", branch: "feature" },
+      { ...base, message: "back on main", branch: "main", files: { "a.txt": "a\n" } },
+      { ...base, message: "merge main into feature", branch: "feature", merge: "main" },
+      { ...base, message: "merge main again", branch: "feature", merge: "main" },
+    ]);
+    expect(error.message).toContain("which is already merged, so it made no commit");
   });
 });
 
