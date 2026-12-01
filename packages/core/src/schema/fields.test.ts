@@ -53,7 +53,10 @@ describe("PlainText accepts", () => {
     ["an emoji with a variation selector", "Love ❤\uFE0F"],
     ["exactly 40 characters", "a".repeat(40)],
     ["40 characters where some are emoji, counted as characters not UTF-16 units", "🚀".repeat(40)],
-    ["characters just outside the refused ranges", " x؛x x‧x x x⁪x"],
+    [
+      "the neighbors of every refused range and character",
+      "x\u00a0x\u00acx\u00aex\u061bx\u061dx\u180dx\u180fx\u200ax\u2010x\u2027x\u202fx\u205fx\u206ax\ufefex\uff00x\u{dffff}x\u{e0080}x",
+    ],
   ])("%s", (_, text) => {
     expect(Value.Check(Label, text)).toBe(true);
   });
