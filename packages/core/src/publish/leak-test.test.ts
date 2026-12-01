@@ -44,7 +44,7 @@ function withGroupLevels(cfg: ResolvedConfig, levels: Record<string, (typeof LEV
 
 describe("checkFigures passes the real filter", () => {
   test("when a public repo is listed as an anonymous row", () => {
-    const { c } = setup("daily");
+    const { c } = setup("counts");
     const cfg = config({
       ...EXPOSE,
       private: {

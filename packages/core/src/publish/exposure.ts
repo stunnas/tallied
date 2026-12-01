@@ -28,7 +28,7 @@ export interface Exposure {
   readonly shown: ReadonlyMap<string, DataFileRepo>;
   /** Hidden repos in blocks of at least MIN_HIDDEN: they may feed group and all-groups figures. */
   readonly kept: ReadonlySet<string>;
-  /** Hidden repos in smaller blocks: they feed only the all-groups daily commits. */
+  /** Hidden repos in smaller blocks: they feed only the all-groups daily commits and, with showCount, the count. */
   readonly heldBack: ReadonlySet<string>;
   /** What each anonymous row shows, by repo ID: only repos that got an anonymous row. */
   readonly anonymousShow: ReadonlyMap<string, AnonymousShowLevel>;
@@ -41,11 +41,12 @@ type RowWithoutKey =
 export function planExposure(collected: Collected, settings: ExposureSettings): Exposure {
   const named = new Set(settings.namedRepos);
   // Only a private repo the user hasn't named gets an anonymous row, numbered 1, 2, ... in the config's order. A listed
-  // ID that turned out public or named is skipped without leaving a gap, so the numbers don't show it was listed.
+  // ID that is public, named, not collected or listed twice is skipped without leaving a gap in the labels (the data
+  // file's settings still list every configured ID, as the config does).
   const unnamedPrivate = new Set(collected.repos.filter((r) => r.private && !named.has(r.id)).map((r) => r.id));
   const anonymous = new Map(
     settings.anonymousRows
-      .filter((row) => unnamedPrivate.has(row.id))
+      .filter((row, i, all) => unnamedPrivate.has(row.id) && all.findIndex((r) => r.id === row.id) === i)
       .map((row, index) => [row.id, { ...row, n: index + 1 }]),
   );
   const rows: { id: string; row: RowWithoutKey }[] = [];

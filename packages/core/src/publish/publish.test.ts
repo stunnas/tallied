@@ -258,6 +258,23 @@ describe("publish and what an anonymous row shows", () => {
     expect(JSON.stringify(file)).not.toContain("Swift");
   });
 
+  test("a listed ID that wasn't collected, or is listed twice, leaves no gap in the numbering", () => {
+    const file = publish(
+      collected(REPOS, ANON_DAYS),
+      config({
+        ...EXPOSE,
+        private: {
+          anonymousRows: [
+            { id: "R_kgDOgone", show: "counts" },
+            { id: ID.anon, show: "everything" },
+            { id: ID.anon, show: "everything" },
+          ],
+        },
+      }),
+    );
+    expect(file.repos.filter((r) => r.kind === "anonymous").map((r) => r.name)).toEqual(["Private project 1"]);
+  });
+
   test("a public repo listed as an anonymous row is still a public repo, with all its figures", () => {
     const file = publish(
       collected(REPOS, ANON_DAYS),

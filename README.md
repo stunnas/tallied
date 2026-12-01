@@ -56,9 +56,9 @@ held back is decided in `exposure.ts`, the one home of that rule. What this mean
 - A private repo gets a row only when the user names it or gives it an anonymous row. What an anonymous row shows
   (counts, lines, or everything including language names) is set per row, or for all rows with
   `private.anonymousShow`; the default is everything.
-- Apart from the next point, every other private repo is hidden, and feeds figures only as part of a block: the hidden repos in exactly the same
-  groups, at least three of them (`MIN_HIDDEN`). Repos with no activity count toward a block's size, so a figure can
-  be one hidden repo's work, without saying which repo it is.
+- Apart from the next two points, every other private repo is hidden, and feeds figures only as part of a block: the
+  hidden repos in exactly the same groups, at least three of them (`MIN_HIDDEN`). Repos with no activity count toward
+  a block's size, so a figure can be one hidden repo's work, without saying which repo it is.
 - The all-groups daily commits, active days and streaks always include every private commit. So when a group
   combination holds back a single hidden repo, that repo's exact daily commit counts can often be worked out from the
   rest.

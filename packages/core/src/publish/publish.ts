@@ -11,10 +11,10 @@
 // | Group monthly lines and languages         | none                      | shown + kept       | shown + kept       |
 // | Private-repo count (privateRepos)         | only with showCount: every private repo counted, held-back too  |
 //
-// An anonymous row's own private.anonymousRows setting narrows what its repo adds anywhere: at "counts" its lines appear
-// nowhere (its own row shows 0 lines), at "lines" its lines count but its languages are listed as "Other", and at
-// "everything" it is like any shown repo. A language that fewer than MIN_HIDDEN kept repos used in a period is listed
-// as "Other" wherever kept repos' lines are included.
+// An anonymous row's own private.anonymousRows setting narrows what its repo adds anywhere: at "counts" its lines
+// appear nowhere (its own row shows 0 lines), at "lines" its lines count but its languages are listed as "Other", and
+// at "everything" it is like any shown repo. A language that fewer than MIN_HIDDEN kept repos used in a period is
+// listed as "Other" wherever kept repos' lines are included.
 
 import type { PrivateDetailLevel, ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, GroupMonthRow, RepoDayRow } from "../schema/data-file.ts";
@@ -106,7 +106,7 @@ function dayFigures(rows: readonly CollectedDay[], exposure: Exposure, detail: P
   for (const row of rows) {
     const shown = exposure.shown.has(row.repo);
     const kept = exposure.kept.has(row.repo);
-    // The one exception: all-groups daily commits include every private commit, held-back ones too.
+    // The one exception among day figures: all-groups daily commits include every private commit, held-back ones too.
     if (shown || kept || allGroups) figures.commits += row.commits;
     if (!(shown || kept)) continue;
     for (const field of COUNT_FIELDS) figures[field] += row[field];
