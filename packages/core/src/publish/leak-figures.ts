@@ -1,17 +1,23 @@
-// The figure half of the leak test. It doesn't trust the filter: it treats publish() as a black box and checks the
-// property the private-detail rules promise, that no published figure lets anyone tell which hidden repo did the work.
+// The figure half of the leak test. It doesn't trust the filter: it treats the publisher as a black box and checks the
+// promises exposure.ts and publish.ts make, from the collected input alone.
 //
-// For each hidden private repo it swaps that repo's activity with another hidden repo's and publishes again. If the
-// output is unchanged for at least MIN_HIDDEN - 1 partners, the repo can't be told apart from them. A repo held back
-// from everything instead may feed only the all-groups daily commits, which always include every private commit: with
-// all its other activity removed and its commits changed, the output must be the same once those commit figures are
-// set aside.
+// Hidden repos: a hidden repo's block is decided by its groups in the input. Swapping its activity with another repo
+// in the same block must leave the output unchanged for at least MIN_HIDDEN - 1 of them; otherwise the repo must be
+// held back, reaching only the all-groups commit figures (with all its other activity removed and its commits changed,
+// the output must be the same once those figures are set aside). Anonymous rows: changing what a row's own setting
+// hides (its lines at "counts", its language names at "lines") must leave the output unchanged. A passing check costs
+// about MIN_HIDDEN publishes per hidden repo and one per anonymous row.
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import type { Collected, CollectedDay } from "./collected.ts";
-import { MIN_HIDDEN } from "./exposure.ts";
+import type { Collected, CollectedDay, CollectedRepo } from "./collected.ts";
+import { blockSignature, MIN_HIDDEN } from "./exposure.ts";
 
-export type FigureRule = "not-from-filter" | "row-not-opted-in" | "private-count" | "figure-isolates-repo";
+export type FigureRule =
+  | "not-from-filter"
+  | "row-not-opted-in"
+  | "private-count"
+  | "figure-isolates-repo"
+  | "anonymous-row-shows-more";
 
 export interface FigureViolation {
   readonly rule: FigureRule;
@@ -19,6 +25,20 @@ export interface FigureViolation {
 }
 
 export type Publisher = (collected: Collected, config: ResolvedConfig) => DataFile;
+
+/** Private repos the user hasn't named: anonymous-row repos and hidden ones. Their names must never be published. */
+export function unnamedPrivateRepos(collected: Collected, config: ResolvedConfig): CollectedRepo[] {
+  const named = new Set(config.named.repos);
+  return collected.repos.filter((r) => r.private && !named.has(r.id));
+}
+
+/** Private repos with no row at all: neither named nor given an anonymous row. */
+export function hiddenRepos(collected: Collected, config: ResolvedConfig): CollectedRepo[] {
+  const anonymous = new Set(config.private.anonymousRows.map((row) => row.id));
+  return unnamedPrivateRepos(collected, config).filter((r) => !anonymous.has(r.id));
+}
+
+const ANONYMOUS_LABEL = /^Private project ([1-9][0-9]*)$/;
 
 export function checkFigures(
   collected: Collected,
@@ -28,37 +48,55 @@ export function checkFigures(
   path = "tallied.json",
 ): FigureViolation[] {
   const violations: FigureViolation[] = [];
-  const named = new Set(config.named.repos);
-  const anonymous = new Set(config.private.anonymousRows);
-  const hidden = collected.repos.filter((r) => r.private && !named.has(r.id) && !anonymous.has(r.id));
+  const add = (rule: FigureRule) => violations.push({ rule, path });
+  const unnamed = unnamedPrivateRepos(collected, config);
+  const hidden = hiddenRepos(collected, config);
 
-  // Rows: an anonymous row must be one the config asked for; any other row must not be an unnamed private repo.
-  const unnamedPrivate = new Set(
-    collected.repos.filter((r) => r.private && !named.has(r.id)).map((r) => r.name.toLowerCase()),
-  );
+  // Rows: an anonymous row is exactly "Private project N", for a row the config asked for, once; any other row is not
+  // an unnamed private repo.
+  const unnamedNames = new Set(unnamed.map((r) => r.name.toLowerCase()));
+  const labelsSeen = new Set<number>();
   for (const row of file.repos) {
-    const invalid =
-      row.kind === "anonymous"
-        ? Number(row.name.split(" ").at(-1)) > config.private.anonymousRows.length
-        : unnamedPrivate.has(row.name.toLowerCase());
-    if (invalid) violations.push({ rule: "row-not-opted-in", path });
+    let valid: boolean;
+    if (row.kind === "anonymous") {
+      const n = Number(ANONYMOUS_LABEL.exec(row.name)?.[1] ?? Number.NaN);
+      valid = n >= 1 && n <= config.private.anonymousRows.length && !labelsSeen.has(n);
+      labelsSeen.add(n);
+    } else {
+      valid = !unnamedNames.has(row.name.toLowerCase());
+    }
+    if (!valid) add("row-not-opted-in");
   }
-  if (file.privateRepos !== undefined && !config.private.showCount) violations.push({ rule: "private-count", path });
+  if (file.privateRepos !== undefined && !config.private.showCount) add("private-count");
 
-  // Figures: each hidden repo hides among at least MIN_HIDDEN - 1 others, or feeds only the all-groups commits.
   // The file must be exactly what the filter makes from this input, so the checks below are about the real file.
-  const base = JSON.stringify(publisher(collected, config));
-  if (JSON.stringify(file) !== base) violations.push({ rule: "not-from-filter", path });
+  const baseFile = publisher(collected, config);
+  const base = JSON.stringify(baseFile);
+  if (JSON.stringify(file) !== base) add("not-from-filter");
   const same = (variant: Collected) => JSON.stringify(publisher(variant, config)) === base;
+
   for (const repo of hidden) {
+    // Partners come only from the same block, as the input decides it: a repo that merely has the same activity as one
+    // in another block mustn't count.
+    const signature = blockSignature(repo.groups);
     let partners = 0;
     for (const other of hidden) {
-      if (other.id === repo.id) continue;
+      if (other.id === repo.id || blockSignature(other.groups) !== signature) continue;
       if (same(swapped(collected, repo.id, other.id)) && ++partners >= MIN_HIDDEN - 1) break;
     }
-    if (partners < MIN_HIDDEN - 1 && !feedsOnlyAllGroupsCommits(collected, config, publisher, repo.id)) {
-      violations.push({ rule: "figure-isolates-repo", path });
+    if (partners < MIN_HIDDEN - 1 && !feedsOnlyAllGroupsCommits(collected, config, publisher, repo.id, baseFile)) {
+      add("figure-isolates-repo");
     }
+  }
+
+  for (const row of config.private.anonymousRows) {
+    if (row.show === "everything") continue;
+    const changed = (d: CollectedDay): CollectedDay =>
+      row.show === "counts"
+        ? { ...d, linesAdded: d.linesAdded + 7, linesRemoved: d.linesRemoved + 7, languages: [] }
+        : { ...d, languages: d.languages.map((l) => ({ ...l, name: `${l.name} renamed` })) };
+    const variant = { ...collected, days: collected.days.map((d) => (d.repo === row.id ? changed(d) : d)) };
+    if (!same(variant)) add("anonymous-row-shows-more");
   }
   return violations;
 }
@@ -69,7 +107,13 @@ function swapped(collected: Collected, a: string, b: string): Collected {
 }
 
 /** True when the repo's activity reaches the output only through the all-groups daily commit counts. */
-function feedsOnlyAllGroupsCommits(collected: Collected, config: ResolvedConfig, publisher: Publisher, id: string) {
+function feedsOnlyAllGroupsCommits(
+  collected: Collected,
+  config: ResolvedConfig,
+  publisher: Publisher,
+  id: string,
+  baseFile: DataFile,
+): boolean {
   const changed: Collected = {
     ...collected,
     days: collected.days.map(
@@ -91,5 +135,5 @@ function feedsOnlyAllGroupsCommits(collected: Collected, config: ResolvedConfig,
   };
   const withoutAllGroupsCommits = (file: DataFile) =>
     JSON.stringify({ ...file, days: file.days.map((r) => (r.group === null ? { ...r, commits: 0 } : r)) });
-  return withoutAllGroupsCommits(publisher(changed, config)) === withoutAllGroupsCommits(publisher(collected, config));
+  return withoutAllGroupsCommits(publisher(changed, config)) === withoutAllGroupsCommits(baseFile);
 }

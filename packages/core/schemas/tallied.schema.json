@@ -45,7 +45,7 @@
             "monthly",
             "daily"
           ],
-          "description": "How finely unnamed private work is published. Each level shows everything the level before it shows."
+          "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow anonymousShow. Each level shows everything the level before it shows."
         },
         "sources": {
           "type": "array",
@@ -76,7 +76,7 @@
                   "monthly",
                   "daily"
                 ],
-                "description": "How finely unnamed private work is published. Each level shows everything the level before it shows."
+                "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow anonymousShow. Each level shows everything the level before it shows."
               }
             },
             "additionalProperties": false
@@ -86,9 +86,27 @@
         "anonymousRows": {
           "type": "array",
           "items": {
-            "type": "string",
-            "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
-            "description": "A GitHub repository node ID. Private repos are referred to only this way."
+            "type": "object",
+            "required": [
+              "id",
+              "show"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+                "description": "A GitHub repository node ID. Private repos are referred to only this way."
+              },
+              "show": {
+                "enum": [
+                  "counts",
+                  "lines",
+                  "everything"
+                ],
+                "description": "What an anonymous row shows: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, with its languages listed as Other), or everything (plus its languages by name, which can identify a project)."
+              }
+            },
+            "additionalProperties": false
           },
           "maxItems": 500
         },

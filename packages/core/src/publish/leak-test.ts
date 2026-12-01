@@ -1,11 +1,19 @@
-// The leak test: everything the run would publish is checked here before anything is uploaded, and any violation
-// stops the run. It combines the text scan over every output file with the figure check on the data file.
+// The leak test: the text scan over every output file plus the figure check on the data file. It returns every
+// violation it finds; a run is meant to call it on everything it would publish before uploading anything, and stop on
+// any violation. That call isn't wired in yet: it comes with the Action.
+import type { TSchema } from "typebox";
 import type { ResolvedConfig } from "../schema/config.ts";
-import type { DataFile } from "../schema/data-file.ts";
+import { type DataFile, DataFileSchema } from "../schema/data-file.ts";
 import type { Collected } from "./collected.ts";
-import { checkFigures, type FigureViolation, type Publisher } from "./leak-figures.ts";
+import {
+  checkFigures,
+  type FigureViolation,
+  hiddenRepos,
+  type Publisher,
+  unnamedPrivateRepos,
+} from "./leak-figures.ts";
 import { type LeakTerms, type OutputFile, scanText, type TextViolation } from "./leak-text.ts";
-import { publish } from "./publish.ts";
+import { OTHER_LANGUAGE, publish } from "./publish.ts";
 
 export type LeakViolation = TextViolation | FigureViolation;
 
@@ -15,22 +23,78 @@ export interface LeakInput {
   readonly dataFile: DataFile;
   /** Every file that would be published, the data file's own text included. */
   readonly files: readonly OutputFile[];
-  /** Terms beyond what `collected` and `config` already give (emails, unnamed owners, forbidden words). */
+  /**
+   * Terms beyond what `collected` and `config` give. The leak test already scans for unnamed private repos' names,
+   * the owners of unnamed private repos and hidden repos' node IDs; add the user's emails, owners of sources with no
+   * private repos, and any forbidden words here.
+   */
   readonly terms: Omit<LeakTerms, "privateRepoNames" | "publishedWords">;
+  /** The account that owns the user's Tallied repo: always named, since it's in the repo's own address. */
+  readonly talliedOwner?: string;
   /** The filter under test; defaults to publish(). Tests pass a broken one to prove the check catches it. */
   readonly publisher?: Publisher;
 }
 
 export function leakTest(input: LeakInput): LeakViolation[] {
-  const named = new Set(input.config.named.repos);
-  const privateRepoNames = input.collected.repos.filter((r) => r.private && !named.has(r.id)).map((r) => r.name);
+  const unnamed = unnamedPrivateRepos(input.collected, input.config);
+  const privateRepoNames = unnamed.map((r) => r.name);
+  const file = input.dataFile;
+  // Owners of unnamed private repos are unnamed too, unless they're shown anyway: the owner of a shown repo, an owner
+  // in named.owners, or the account that owns the Tallied repo.
+  const shownOwners = new Set(
+    [
+      ...file.repos.filter((r) => r.kind !== "anonymous").map((r) => r.name.split("/")[0] ?? ""),
+      ...input.config.named.owners,
+      input.talliedOwner ?? "",
+    ].map((o) => o.toLowerCase()),
+  );
+  const derivedOwners = [...new Set(unnamed.map((r) => r.name.split("/")[0] ?? ""))]
+    .filter((o) => o !== "" && !shownOwners.has(o.toLowerCase()))
+    .map((login) => ({ login }));
+  const hiddenIds = hiddenRepos(input.collected, input.config).map((r) => r.id);
   const publishedWords = [
-    ...input.dataFile.repos.filter((r) => r.kind !== "anonymous").map((r) => r.name.split("/").at(-1) ?? r.name),
-    ...input.dataFile.settings.groups.map((g) => g.label),
-    ...input.dataFile.days.flatMap((d) => d.languages.map((l) => l.name)),
+    ...file.repos.filter((r) => r.kind !== "anonymous").map((r) => r.name.split("/").at(-1) ?? r.name),
+    ...file.settings.groups.map((g) => g.label),
+    ...file.days.flatMap((d) => d.languages.map((l) => l.name)),
+    ...file.months.flatMap((m) => m.languages.map((l) => l.name)),
+    OTHER_LANGUAGE,
+    ...ANONYMOUS_LABEL_WORDS,
+    ...DATA_FILE_WORDS,
   ];
   return [
-    ...scanText(input.files, { ...input.terms, privateRepoNames, publishedWords }),
-    ...checkFigures(input.collected, input.config, input.dataFile, input.publisher ?? publish),
+    ...scanText(input.files, {
+      ...input.terms,
+      unnamedOwners: [...input.terms.unnamedOwners, ...derivedOwners],
+      forbidden: [...(input.terms.forbidden ?? []), ...hiddenIds],
+      privateRepoNames,
+      publishedWords,
+    }),
+    ...checkFigures(input.collected, input.config, file, input.publisher ?? publish),
   ];
+}
+
+/** The words of an anonymous row's label ("Private project N"). */
+const ANONYMOUS_LABEL_WORDS = ["private", "project"];
+
+/** Every field name and fixed value the data file's schema defines: Tallied writes these into every file. */
+const DATA_FILE_WORDS = schemaWords(DataFileSchema);
+
+function schemaWords(schema: TSchema): string[] {
+  const words = new Set<string>();
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (typeof node !== "object" || node === null) return;
+    const record = node as Record<string, unknown>;
+    if (typeof record.properties === "object" && record.properties !== null) {
+      for (const key of Object.keys(record.properties)) words.add(key);
+    }
+    if (typeof record.const === "string") words.add(record.const);
+    if (Array.isArray(record.enum)) for (const value of record.enum) if (typeof value === "string") words.add(value);
+    for (const value of Object.values(record)) visit(value);
+  };
+  visit(schema);
+  return [...words];
 }

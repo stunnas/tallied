@@ -88,7 +88,12 @@ languages: { top: 8, minShare: 0.02 }
           },
           { label: "Studio", sources: ["s2"], repos: [], privateDetail: "monthly", countReposYouDontOwn: true },
         ],
-        private: { default: "totals", detail: "daily", anonymousRows: [REPO_ID], showCount: true },
+        private: {
+          default: "totals",
+          detail: "daily",
+          anonymousRows: [{ id: REPO_ID, show: "everything" }],
+          showCount: true,
+        },
         named: { repos: [LEGACY_REPO_ID], owners: ["octo-cat"] },
         countReposYouDontOwn: false,
         coAuthoredLines: "split",
@@ -327,5 +332,42 @@ exclude: [*a]
     expect(issuesOf(readConfig(text))).toEqual([
       { path: "/schemaVersion", message: "is missing or not a version such as 0.2.0" },
     ]);
+  });
+});
+
+describe("readConfig and what anonymous rows show", () => {
+  const ANON = "R_kgDOAnon01";
+  const OTHER = "R_kgDOAnon02";
+
+  test("a plain ID takes the default, everything, unless anonymousShow sets another", () => {
+    const plain = readConfig(withSource(`private:\n  anonymousRows: [${ANON}]\n`));
+    expect(plain.ok && plain.value.private.anonymousRows).toEqual([{ id: ANON, show: "everything" }]);
+    const lowered = readConfig(withSource(`private:\n  anonymousShow: lines\n  anonymousRows: [${ANON}]\n`));
+    expect(lowered.ok && lowered.value.private.anonymousRows).toEqual([{ id: ANON, show: "lines" }]);
+  });
+
+  test("a row can set its own level, which wins over the default", () => {
+    const text = `private:\n  anonymousShow: counts\n  anonymousRows:\n    - ${ANON}\n    - { id: ${OTHER}, show: everything }\n`;
+    const result = readConfig(withSource(text));
+    expect(result.ok && result.value.private.anonymousRows).toEqual([
+      { id: ANON, show: "counts" },
+      { id: OTHER, show: "everything" },
+    ]);
+  });
+
+  test.each([
+    [
+      "an unknown level for one row",
+      `private:\n  anonymousRows: [{ id: ${ANON}, show: all }]\n`,
+      "/private/anonymousRows/0",
+    ],
+    ["an unknown default level", "private:\n  anonymousShow: all\n", "/private/anonymousShow"],
+    [
+      "the same repo twice, once plain and once as an object",
+      `private:\n  anonymousRows: [${ANON}, { id: ${ANON}, show: counts }]\n`,
+      "/private/anonymousRows/1",
+    ],
+  ])("refuses %s", (_, extra, path) => {
+    expect(pathsOf(withSource(extra))).toContain(path);
   });
 });

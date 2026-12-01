@@ -1,5 +1,5 @@
 // What a run has collected before anything is published: every counted repo, public or private, with the groups it
-// counts in, and its activity per day. This never leaves the job that collects it; publish() turns it into the data
+// counts in, and its activity per day. It must never leave the job that collects it; publish() turns it into the data
 // file, holding back what the private-detail rules don't allow.
 
 export interface CollectedRepo {

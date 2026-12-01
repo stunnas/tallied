@@ -1,17 +1,20 @@
-// Turns what a run collected into the data file, applying the private-detail rules. What each level publishes:
+// Turns what a run collected into the data file, applying the private-detail rules. Which repos are shown, kept or
+// held back is decided in exposure.ts; this table is what each level then publishes:
 //
-// | Figure                                   | counts (default)          | monthly            | daily              |
-// |------------------------------------------|---------------------------|--------------------|--------------------|
-// | All-groups daily commits                 | every repo, held-back too | same               | same               |
-// | All-groups daily PRs, reviews, issues    | shown + kept              | same               | same               |
-// | Group daily commits, PRs, reviews, issues| shown + kept              | same               | same               |
-// | Daily lines and languages                | shown only                | shown only         | shown + kept       |
-// | All-groups monthly lines and languages   | shown + kept              | same               | same               |
-// | Group monthly lines and languages        | none                      | shown + kept       | shown + kept       |
+// | Figure                                    | counts (default)          | monthly            | daily              |
+// |-------------------------------------------|---------------------------|--------------------|--------------------|
+// | All-groups daily commits                  | every repo, held-back too | same               | same               |
+// | All-groups daily PRs, reviews, issues     | shown + kept              | same               | same               |
+// | Group daily commits, PRs, reviews, issues | shown + kept              | same               | same               |
+// | Daily lines and languages                 | shown only                | shown only         | shown + kept       |
+// | All-groups monthly lines and languages    | shown + kept              | same               | same               |
+// | Group monthly lines and languages         | none                      | shown + kept       | shown + kept       |
+// | Private-repo count (privateRepos)         | only with showCount: every private repo counted, held-back too  |
 //
-// "Shown" repos have their own rows (public, named, anonymous); "kept" hidden repos are in blocks of at least
-// MIN_HIDDEN (see exposure.ts); held-back hidden repos feed only the all-groups daily commits. A language that fewer
-// than MIN_HIDDEN kept repos used in a period is listed as "Other" wherever kept repos' lines are included.
+// An anonymous row's own private.anonymousRows setting narrows what its repo adds anywhere: at "counts" its lines appear
+// nowhere (its own row shows 0 lines), at "lines" its lines count but its languages are listed as "Other", and at
+// "everything" it is like any shown repo. A language that fewer than MIN_HIDDEN kept repos used in a period is listed
+// as "Other" wherever kept repos' lines are included.
 import type { PrivateDetailLevel, ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, GroupMonthRow, RepoDayRow } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
@@ -28,6 +31,10 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     namedRepos: config.named.repos,
   });
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
+  // A day for a repo the run doesn't know is a collector bug; publishing it would count it as hidden work by default.
+  for (const d of collected.days) {
+    if (!groupsOf.has(d.repo)) throw new Error(`Collected activity on ${d.date} names a repo that wasn't collected`);
+  }
   const byDate = groupBy(collected.days, (d) => d.date);
   const byMonth = groupBy(collected.days, (d) => d.date.slice(0, 7));
   const allDetail = config.private.detail;
@@ -58,6 +65,10 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
       if (shown === undefined) continue;
       const figures = emptyActivity();
       for (const field of ACTIVITY_FIELDS) figures[field] = row[field];
+      if (exposure.anonymousShow.get(row.repo) === "counts") {
+        figures.linesAdded = 0;
+        figures.linesRemoved = 0;
+      }
       pushIfActive(repoDays, { date, repo: shown.key, ...figures });
     }
   }
@@ -71,7 +82,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
       privateDetail: allDetail,
       sources: config.sources.map((s) => s.label),
       groups: config.groups.map((g) => ({ label: g.label, privateDetail: g.privateDetail })),
-      anonymousRows: [...config.private.anonymousRows],
+      anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, show: row.show })),
       namedRepos: [...config.named.repos],
       namedOwners: [...config.named.owners],
       showCount: config.private.showCount,
@@ -117,12 +128,13 @@ function linesOf(rows: readonly CollectedDay[], exposure: Exposure, includeKept:
   for (const row of rows) {
     const shown = exposure.shown.has(row.repo);
     const kept = includeKept && exposure.kept.has(row.repo);
-    if (!shown && !kept) continue;
+    const show = exposure.anonymousShow.get(row.repo) ?? "everything";
+    if ((!shown && !kept) || (shown && show === "counts")) continue;
     linesAdded += row.linesAdded;
     linesRemoved += row.linesRemoved;
     for (const language of row.languages) {
       if (shown) {
-        add(language.name, language.added, language.removed);
+        add(show === "everything" ? language.name : OTHER_LANGUAGE, language.added, language.removed);
       } else {
         keptLines.push({ repo: row.repo, language });
         if (language.added + language.removed > 0) {

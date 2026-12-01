@@ -24,7 +24,7 @@ function sample(): DataFile {
       privateDetail: "counts",
       sources: ["s1"],
       groups: [{ label: "Personal", privateDetail: "counts" }],
-      anonymousRows: [REPO_ID],
+      anonymousRows: [{ id: REPO_ID, show: "everything" }],
       namedRepos: [],
       namedOwners: ["octo-cat"],
       showCount: false,
@@ -196,7 +196,16 @@ describe("readDataFile refuses dates and zones that don't exist", () => {
 describe("readDataFile holds the approved settings to the config's rules", () => {
   test.each([
     ["sources", { sources: ["s1", "s1"] }, "/settings/sources/1"],
-    ["anonymousRows", { anonymousRows: [REPO_ID, REPO_ID] }, "/settings/anonymousRows/1"],
+    [
+      "anonymousRows",
+      {
+        anonymousRows: [
+          { id: REPO_ID, show: "everything" },
+          { id: REPO_ID, show: "counts" },
+        ],
+      },
+      "/settings/anonymousRows/1",
+    ],
     ["namedRepos", { namedRepos: [REPO_ID, REPO_ID] }, "/settings/namedRepos/1"],
     ["namedOwners, in different case", { namedOwners: ["Octo-Cat", "octo-cat"] }, "/settings/namedOwners/1"],
     [

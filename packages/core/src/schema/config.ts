@@ -6,6 +6,8 @@
 // name or an email, which no check can rule out, so they are left to the user.
 import Type from "typebox";
 import {
+  ANONYMOUS_SHOW_LEVELS,
+  AnonymousShow,
   GroupLabel,
   OwnerLogin,
   PlainText,
@@ -27,6 +29,8 @@ export const DEFAULTS = {
   languagesMinShare: 0.01,
   /** Off: no output says how many private repos there are. */
   showCount: false,
+  /** An opted-in anonymous row shows its counts, lines and languages unless the user says otherwise. */
+  anonymousShow: "everything",
   /** With no groups listed, one group holds every source. */
   groupLabel: "All",
 } as const;
@@ -69,15 +73,30 @@ export const ConfigSchema = Type.Object(
           default: Type.Optional(Type.Enum(["totals"], { description: "Private repos appear only in totals." })),
           detail: Type.Optional(
             Type.Enum(PRIVATE_DETAIL_LEVELS, {
-              description: `How finely unnamed private work is published. Default ${DEFAULTS.privateDetail}.`,
+              description: `How finely hidden private work (private repos with no row) is published; anonymous rows follow anonymousShow. Default ${DEFAULTS.privateDetail}.`,
             }),
           ),
           anonymousRows: Type.Optional(
-            Type.Array(RepoNodeId, { maxItems: 500, description: 'Private repos shown as "Private project N".' }),
+            Type.Array(
+              Type.Union([
+                RepoNodeId,
+                Type.Object({ id: RepoNodeId, show: AnonymousShow }, { additionalProperties: false }),
+              ]),
+              {
+                maxItems: 500,
+                description:
+                  'Private repos shown as "Private project N", each by node ID, or as { id, show } to set what that row shows.',
+              },
+            ),
+          ),
+          anonymousShow: Type.Optional(
+            Type.Enum(ANONYMOUS_SHOW_LEVELS, {
+              description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`,
+            }),
           ),
           showCount: Type.Optional(
             Type.Boolean({
-              description: `Publish how many private repos you have. A count of 1 or 2 points at specific projects. Default ${DEFAULTS.showCount}.`,
+              description: `Publish how many private repos were counted. A count of 1 or 2 points at specific projects. Default ${DEFAULTS.showCount}.`,
             }),
           ),
         },
@@ -136,6 +155,11 @@ export const ConfigSchema = Type.Object(
 export type Config = Type.Static<typeof ConfigSchema>;
 export type ConfigGroup = Type.Static<typeof Group>;
 export type PrivateDetailLevel = Type.Static<typeof PrivateDetail>;
+export type AnonymousShowLevel = Type.Static<typeof AnonymousShow>;
+export interface AnonymousRow {
+  readonly id: string;
+  readonly show: AnonymousShowLevel;
+}
 
 /** A config with every default filled in, so callers never guess them. */
 export interface ResolvedConfig {
@@ -153,7 +177,7 @@ export interface ResolvedConfig {
   readonly private: {
     readonly default: "totals";
     readonly detail: PrivateDetailLevel;
-    readonly anonymousRows: readonly string[];
+    readonly anonymousRows: readonly AnonymousRow[];
     readonly showCount: boolean;
   };
   readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
@@ -181,7 +205,11 @@ export function resolveConfig(config: Config): ResolvedConfig {
     private: {
       default: "totals",
       detail,
-      anonymousRows: config.private?.anonymousRows ?? [],
+      anonymousRows: (config.private?.anonymousRows ?? []).map((row) =>
+        typeof row === "string"
+          ? { id: row, show: config.private?.anonymousShow ?? DEFAULTS.anonymousShow }
+          : { id: row.id, show: row.show },
+      ),
       showCount: config.private?.showCount ?? DEFAULTS.showCount,
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },

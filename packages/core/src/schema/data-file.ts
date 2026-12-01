@@ -1,8 +1,9 @@
 // The schema of tallied.json, the data file every output reads. Rows are sparse: a day with no activity has no row.
-// It is published, so it must hold only what the private-detail rules allow; a leak test, still to be written, will
-// check that before anything is uploaded.
+// It is published, so it must hold only what the private-detail rules allow; publish() (publish/publish.ts) builds it
+// under those rules, and leakTest() (publish/leak-test.ts) checks it.
 import Type from "typebox";
 import {
+  AnonymousShow,
   Count,
   GroupLabel,
   IsoDate,
@@ -97,7 +98,9 @@ const ApprovedSettings = Type.Object(
       Type.Object({ label: GroupLabel, privateDetail: PrivateDetail }, { additionalProperties: false }),
       { maxItems: 20 },
     ),
-    anonymousRows: Type.Array(RepoNodeId, { maxItems: 500 }),
+    anonymousRows: Type.Array(Type.Object({ id: RepoNodeId, show: AnonymousShow }, { additionalProperties: false }), {
+      maxItems: 500,
+    }),
     namedRepos: Type.Array(RepoNodeId, { maxItems: 500 }),
     namedOwners: Type.Array(OwnerLogin, { maxItems: 100 }),
     showCount: Type.Boolean(),
