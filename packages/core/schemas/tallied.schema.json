@@ -45,7 +45,7 @@
             "monthly",
             "daily"
           ],
-          "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow anonymousShow. Each level shows everything the level before it shows."
+          "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows."
         },
         "sources": {
           "type": "array",
@@ -76,7 +76,7 @@
                   "monthly",
                   "daily"
                 ],
-                "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow anonymousShow. Each level shows everything the level before it shows."
+                "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows."
               }
             },
             "additionalProperties": false

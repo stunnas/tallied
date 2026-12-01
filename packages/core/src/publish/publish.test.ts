@@ -258,6 +258,28 @@ describe("publish and what an anonymous row shows", () => {
     expect(JSON.stringify(file)).not.toContain("Swift");
   });
 
+  test("a public repo listed as an anonymous row is still a public repo, with all its figures", () => {
+    const file = publish(
+      collected(REPOS, ANON_DAYS),
+      config({
+        ...EXPOSE,
+        private: {
+          anonymousRows: [
+            { id: ID.pub, show: "counts" },
+            { id: ID.anon, show: "everything" },
+          ],
+        },
+      }),
+    );
+    const own = file.repoDays.find((r) => r.repo === "r1");
+    expect([own?.linesAdded, file.repos[0]?.kind]).toEqual([10, "public"]);
+    expect(
+      row(file.days, "Studio")
+        ?.languages.map((l) => l.name)
+        .sort(),
+    ).toEqual(["Go", "Swift"]);
+  });
+
   test("the data file records each row's level", () => {
     expect(at("lines").settings.anonymousRows).toEqual([{ id: ID.anon, show: "lines" }]);
   });

@@ -8,6 +8,8 @@
 // numbers), where it can't be told from a real count; logs and other outputs will need masking at the source, which
 // isn't built yet.
 
+import { shortName } from "./collected.ts";
+
 export type TextRule = "private-repo-name" | "unnamed-owner" | "email" | "forbidden-term";
 
 export interface TextViolation {
@@ -73,7 +75,7 @@ export function scanText(files: readonly OutputFile[], terms: LeakTerms): TextVi
 function buildChecks(terms: LeakTerms): Check[] {
   const published = new Set(terms.publishedWords.map((w) => w.toLowerCase()));
   const repoWords = terms.privateRepoNames.flatMap((full) => {
-    const short = full.split("/").at(-1) ?? full;
+    const short = shortName(full);
     return published.has(short.toLowerCase()) ? [full] : [full, short];
   });
   const checks: Check[] = [];
@@ -166,9 +168,9 @@ function decodePartly(run: string): string {
 
 function entitiesDecoded(text: string): string {
   const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sol: "/", period: "." };
-  return text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-z]+);/g, (whole, body: string) => {
+  return text.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-z]+);/g, (whole, body: string) => {
     if (!body.startsWith("#")) return named[body] ?? whole;
-    const code = body.startsWith("#x") ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
+    const code = /^#[xX]/.test(body) ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
     // Out of Unicode's range: not a character, so leave it as written.
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });

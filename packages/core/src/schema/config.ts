@@ -73,7 +73,7 @@ export const ConfigSchema = Type.Object(
           default: Type.Optional(Type.Enum(["totals"], { description: "Private repos appear only in totals." })),
           detail: Type.Optional(
             Type.Enum(PRIVATE_DETAIL_LEVELS, {
-              description: `How finely hidden private work (private repos with no row) is published; anonymous rows follow anonymousShow. Default ${DEFAULTS.privateDetail}.`,
+              description: `How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Default ${DEFAULTS.privateDetail}.`,
             }),
           ),
           anonymousRows: Type.Optional(

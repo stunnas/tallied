@@ -11,7 +11,10 @@ import type { AnonymousRow, AnonymousShowLevel } from "../schema/config.ts";
 import type { DataFileRepo } from "../schema/data-file.ts";
 import type { Collected } from "./collected.ts";
 
-/** The fewest hidden private repos any published figure that includes hidden work may come from. */
+/**
+ * The fewest hidden private repos a kept block must list. Dormant repos count, so a figure can be one repo's work;
+ * what the rule guarantees is that nobody can tell which repo in the block it was.
+ */
 export const MIN_HIDDEN = 3;
 
 export interface ExposureSettings {
@@ -26,7 +29,7 @@ export interface Exposure {
   readonly kept: ReadonlySet<string>;
   /** Hidden repos in smaller blocks: they feed only the all-groups daily commits. */
   readonly heldBack: ReadonlySet<string>;
-  /** What each anonymous row shows, by repo ID. */
+  /** What each anonymous row shows, by repo ID: only repos that got an anonymous row. */
   readonly anonymousShow: ReadonlyMap<string, AnonymousShowLevel>;
 }
 
@@ -38,6 +41,8 @@ export function planExposure(collected: Collected, settings: ExposureSettings): 
   const named = new Set(settings.namedRepos);
   const anonymousIndex = new Map(settings.anonymousRows.map((row, index) => [row.id, index + 1]));
   const rows: { id: string; row: RowWithoutKey }[] = [];
+  const anonymousShow = new Map<string, AnonymousShowLevel>();
+  const showOf = new Map(settings.anonymousRows.map((row) => [row.id, row.show]));
   const blocks = new Map<string, string[]>();
 
   for (const repo of collected.repos) {
@@ -48,6 +53,9 @@ export function planExposure(collected: Collected, settings: ExposureSettings): 
       rows.push({ id: repo.id, row: { kind: "named", name: repo.name } });
     } else if (anonymous !== undefined) {
       rows.push({ id: repo.id, row: { kind: "anonymous", name: `Private project ${anonymous}` } });
+      // Only a private repo that really gets an anonymous row takes its level; a listed ID that turned out public keeps
+      // all its figures, like any public repo.
+      anonymousShow.set(repo.id, showOf.get(repo.id) ?? "everything");
     } else {
       const signature = blockSignature(repo.groups);
       const block = blocks.get(signature);
@@ -70,11 +78,10 @@ export function planExposure(collected: Collected, settings: ExposureSettings): 
   for (const ids of blocks.values()) {
     for (const id of ids) (ids.length >= MIN_HIDDEN ? kept : heldBack).add(id);
   }
-  const anonymousShow = new Map(settings.anonymousRows.map((row) => [row.id, row.show]));
   return { shown, kept, heldBack, anonymousShow };
 }
 
-/** The group signature that decides a hidden repo's block; the leak test uses it to order its search. */
+/** The group signature that decides a hidden repo's block; the leak test uses it to find a repo's block-mates. */
 export function blockSignature(groups: readonly string[]): string {
   return [...new Set(groups)].sort().join("\n");
 }

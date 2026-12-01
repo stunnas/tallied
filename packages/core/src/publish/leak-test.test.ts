@@ -255,33 +255,62 @@ describe("leakTest scans the published text", () => {
     expect(run(text)).toEqual([]);
   });
 
-  test.each(["public", "other", "private", "rust", "daily"])(
-    "a hidden repo named like a word the data file writes itself (%s) doesn't flag the clean file",
+  test.each(["public", "other", "private", "typescript", "studio", "site", "s1", "utc"])(
+    "a hidden repo named like a word the clean file contains (%s) doesn't flag it, but its full name still does",
     (word) => {
       const repos = REPOS.map((r) => (r.id === ID.h3 ? { ...r, name: `acme/${word}` } : r));
       const col = collected(repos, DAYS);
       const file = publish(col, cfg);
       const text = JSON.stringify(file, null, 2);
-      const rules = leakTest({
-        collected: col,
-        config: cfg,
-        dataFile: file,
-        files: [{ path: "tallied.json", text }],
-        terms,
-      })
-        .filter((v) => v.rule === "private-repo-name")
-        .map((v) => v.rule);
-      expect(rules).toEqual([]);
-      const leaked = leakTest({
-        collected: col,
-        config: cfg,
-        dataFile: file,
-        files: [{ path: "x", text: `acme/${word}` }],
-        terms,
-      });
-      expect(leaked.map((v) => v.rule)).toContain("private-repo-name");
+      // The word really is in the clean file, so this case tests a collision rather than passing without one.
+      expect(new RegExp(`(?<![a-z0-9_-])${word}(?![a-z0-9_-])`).test(text.toLowerCase())).toBe(true);
+      const scan = (t: string) =>
+        leakTest({ collected: col, config: cfg, dataFile: file, files: [{ path: "x", text: t }], terms })
+          .filter((v) => v.rule === "private-repo-name")
+          .map((v) => v.rule);
+      expect(scan(text)).toEqual([]);
+      expect(scan(`acme/${word}`)).toEqual(["private-repo-name"]);
     },
   );
+
+  test("an owner's node ID is found as written, and matched case-sensitively", () => {
+    const owner = { login: "acme-corp", nodeId: "O_kgDOxyz123" };
+    const scan = (text: string) =>
+      leakTest({
+        collected: c,
+        config: cfg,
+        dataFile,
+        files: [{ path: "x", text }],
+        terms: { ...terms, unnamedOwners: [owner] },
+      }).map((v) => v.rule);
+    expect(scan("id O_kgDOxyz123")).toContain("unnamed-owner");
+    expect(scan("id o_kgdoxyz123")).toEqual([]);
+  });
+
+  test("an owner listed in named.owners isn't an unnamed owner", () => {
+    const named = config({ ...EXPOSE, named: { ...EXPOSE.named, owners: ["acme"] } });
+    const file = publish(c, named);
+    const rules = leakTest({
+      collected: c,
+      config: named,
+      dataFile: file,
+      files: [{ path: "x", text: "by acme" }],
+      terms,
+    });
+    expect(rules.map((v) => v.rule)).toEqual([]);
+  });
+
+  test("the Tallied repo's owner isn't an unnamed owner even when it owns no shown repo", () => {
+    const rules = leakTest({
+      collected: c,
+      config: cfg,
+      dataFile,
+      files: [{ path: "x", text: "by acme" }],
+      terms,
+      talliedOwner: "acme",
+    });
+    expect(rules.map((v) => v.rule)).toEqual([]);
+  });
 
   test("reports the line, never the matched text", () => {
     const violations = leakTest({

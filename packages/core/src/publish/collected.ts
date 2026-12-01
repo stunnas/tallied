@@ -55,3 +55,13 @@ export const ACTIVITY_FIELDS = [
 export function emptyActivity(): { -readonly [K in keyof Activity]: number } {
   return { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, linesAdded: 0, linesRemoved: 0 };
 }
+
+/** The owner part of "owner/name". */
+export function ownerOf(name: string): string {
+  return name.split("/")[0] ?? "";
+}
+
+/** The repo part of "owner/name". */
+export function shortName(name: string): string {
+  return name.split("/").at(-1) ?? name;
+}

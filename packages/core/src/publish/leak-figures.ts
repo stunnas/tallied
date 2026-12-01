@@ -6,7 +6,7 @@
 // held back, reaching only the all-groups commit figures (with all its other activity removed and its commits changed,
 // the output must be the same once those figures are set aside). Anonymous rows: changing what a row's own setting
 // hides (its lines at "counts", its language names at "lines") must leave the output unchanged. A passing check costs
-// about MIN_HIDDEN publishes per hidden repo and one per anonymous row.
+// about MIN_HIDDEN publishes per hidden repo and one per anonymous row that hides something.
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import type { Collected, CollectedDay, CollectedRepo } from "./collected.ts";
@@ -75,22 +75,34 @@ export function checkFigures(
   if (JSON.stringify(file) !== base) add("not-from-filter");
   const same = (variant: Collected) => JSON.stringify(publisher(variant, config)) === base;
 
+  // Partners come only from the same block, as the input decides it: a repo that merely has the same activity as one in
+  // another block mustn't count.
+  const blocks = new Map<string, CollectedRepo[]>();
   for (const repo of hidden) {
-    // Partners come only from the same block, as the input decides it: a repo that merely has the same activity as one
-    // in another block mustn't count.
     const signature = blockSignature(repo.groups);
+    const block = blocks.get(signature);
+    if (block === undefined) blocks.set(signature, [repo]);
+    else block.push(repo);
+  }
+  const baseWithoutAllGroupsCommits = withoutAllGroupsCommits(baseFile);
+  for (const repo of hidden) {
     let partners = 0;
-    for (const other of hidden) {
-      if (other.id === repo.id || blockSignature(other.groups) !== signature) continue;
+    for (const other of blocks.get(blockSignature(repo.groups)) ?? []) {
+      if (other.id === repo.id) continue;
       if (same(swapped(collected, repo.id, other.id)) && ++partners >= MIN_HIDDEN - 1) break;
     }
-    if (partners < MIN_HIDDEN - 1 && !feedsOnlyAllGroupsCommits(collected, config, publisher, repo.id, baseFile)) {
+    if (
+      partners < MIN_HIDDEN - 1 &&
+      !feedsOnlyAllGroupsCommits(collected, config, publisher, repo.id, baseWithoutAllGroupsCommits)
+    ) {
       add("figure-isolates-repo");
     }
   }
 
+  // Only rows for unnamed private repos are anonymous rows; an ID listed there for a public or named repo isn't one.
+  const unnamedIds = new Set(unnamed.map((r) => r.id));
   for (const row of config.private.anonymousRows) {
-    if (row.show === "everything") continue;
+    if (row.show === "everything" || !unnamedIds.has(row.id)) continue;
     const changed = (d: CollectedDay): CollectedDay =>
       row.show === "counts"
         ? { ...d, linesAdded: d.linesAdded + 7, linesRemoved: d.linesRemoved + 7, languages: [] }
@@ -112,7 +124,7 @@ function feedsOnlyAllGroupsCommits(
   config: ResolvedConfig,
   publisher: Publisher,
   id: string,
-  baseFile: DataFile,
+  baseWithoutAllGroupsCommits: string,
 ): boolean {
   const changed: Collected = {
     ...collected,
@@ -133,7 +145,10 @@ function feedsOnlyAllGroupsCommits(
           : d,
     ),
   };
-  const withoutAllGroupsCommits = (file: DataFile) =>
-    JSON.stringify({ ...file, days: file.days.map((r) => (r.group === null ? { ...r, commits: 0 } : r)) });
-  return withoutAllGroupsCommits(publisher(changed, config)) === withoutAllGroupsCommits(baseFile);
+  return withoutAllGroupsCommits(publisher(changed, config)) === baseWithoutAllGroupsCommits;
+}
+
+/** The file as JSON with the all-groups daily commits set aside, the one figure every private commit may reach. */
+function withoutAllGroupsCommits(file: DataFile): string {
+  return JSON.stringify({ ...file, days: file.days.map((r) => (r.group === null ? { ...r, commits: 0 } : r)) });
 }

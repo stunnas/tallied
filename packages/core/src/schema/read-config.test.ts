@@ -362,6 +362,12 @@ describe("readConfig and what anonymous rows show", () => {
       "/private/anonymousRows/0",
     ],
     ["an unknown default level", "private:\n  anonymousShow: all\n", "/private/anonymousShow"],
+    ["a row object with no level", `private:\n  anonymousRows: [{ id: ${ANON} }]\n`, "/private/anonymousRows/0"],
+    [
+      "a row object with an extra key",
+      `private:\n  anonymousRows: [{ id: ${ANON}, show: lines, name: x }]\n`,
+      "/private/anonymousRows/0",
+    ],
     [
       "the same repo twice, once plain and once as an object",
       `private:\n  anonymousRows: [${ANON}, { id: ${ANON}, show: counts }]\n`,

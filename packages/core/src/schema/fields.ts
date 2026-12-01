@@ -61,7 +61,7 @@ export const PRIVATE_DETAIL_LEVELS = ["counts", "monthly", "daily"] as const;
 
 export const PrivateDetail = Type.Enum(PRIVATE_DETAIL_LEVELS, {
   description:
-    "How finely hidden private work (private repos with no row) is published; anonymous rows follow anonymousShow. Each level shows everything the level before it shows.",
+    "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows.",
 });
 
 /** What an anonymous "Private project N" row shows; each step shows everything the one before it shows. */

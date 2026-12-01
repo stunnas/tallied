@@ -4,7 +4,7 @@
 import type { TSchema } from "typebox";
 import type { ResolvedConfig } from "../schema/config.ts";
 import { type DataFile, DataFileSchema } from "../schema/data-file.ts";
-import type { Collected } from "./collected.ts";
+import { type Collected, ownerOf, shortName } from "./collected.ts";
 import {
   checkFigures,
   type FigureViolation,
@@ -36,27 +36,31 @@ export interface LeakInput {
 }
 
 export function leakTest(input: LeakInput): LeakViolation[] {
-  const unnamed = unnamedPrivateRepos(input.collected, input.config);
-  const privateRepoNames = unnamed.map((r) => r.name);
+  const { collected, config } = input;
   const file = input.dataFile;
+  const unnamed = unnamedPrivateRepos(collected, config);
+  const unnamedIds = new Set(unnamed.map((r) => r.id));
+  const privateRepoNames = unnamed.map((r) => r.name);
+  // Everything below comes from the config and the collected input, never from the output under test, so a broken
+  // filter can't exempt its own leak.
+  const shownRepos = collected.repos.filter((r) => !unnamedIds.has(r.id));
   // Owners of unnamed private repos are unnamed too, unless they're shown anyway: the owner of a shown repo, an owner
   // in named.owners, or the account that owns the Tallied repo.
   const shownOwners = new Set(
-    [
-      ...file.repos.filter((r) => r.kind !== "anonymous").map((r) => r.name.split("/")[0] ?? ""),
-      ...input.config.named.owners,
-      input.talliedOwner ?? "",
-    ].map((o) => o.toLowerCase()),
+    [...shownRepos.map((r) => ownerOf(r.name)), ...config.named.owners, input.talliedOwner ?? ""].map((o) =>
+      o.toLowerCase(),
+    ),
   );
-  const derivedOwners = [...new Set(unnamed.map((r) => r.name.split("/")[0] ?? ""))]
+  const derivedOwners = [...new Set(unnamed.map((r) => ownerOf(r.name)))]
     .filter((o) => o !== "" && !shownOwners.has(o.toLowerCase()))
     .map((login) => ({ login }));
-  const hiddenIds = hiddenRepos(input.collected, input.config).map((r) => r.id);
+  const hiddenIds = hiddenRepos(collected, config).map((r) => r.id);
   const publishedWords = [
-    ...file.repos.filter((r) => r.kind !== "anonymous").map((r) => r.name.split("/").at(-1) ?? r.name),
-    ...file.settings.groups.map((g) => g.label),
-    ...file.days.flatMap((d) => d.languages.map((l) => l.name)),
-    ...file.months.flatMap((m) => m.languages.map((l) => l.name)),
+    ...shownRepos.map((r) => shortName(r.name)),
+    ...config.groups.map((g) => g.label),
+    ...config.sources.map((s) => s.label),
+    ...collected.timezone.split("/"),
+    ...collected.days.flatMap((d) => d.languages.map((l) => l.name)),
     OTHER_LANGUAGE,
     ...ANONYMOUS_LABEL_WORDS,
     ...DATA_FILE_WORDS,
@@ -69,7 +73,7 @@ export function leakTest(input: LeakInput): LeakViolation[] {
       privateRepoNames,
       publishedWords,
     }),
-    ...checkFigures(input.collected, input.config, file, input.publisher ?? publish),
+    ...checkFigures(collected, config, file, input.publisher ?? publish),
   ];
 }
 

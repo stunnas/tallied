@@ -56,17 +56,18 @@ held back is decided in `exposure.ts`, the one home of that rule. What this mean
 - A private repo gets a row only when the user names it or gives it an anonymous row. What an anonymous row shows
   (counts, lines, or everything including language names) is set per row, or for all rows with
   `private.anonymousShow`; the default is everything.
-- Every other private repo is hidden, and feeds figures only together with other hidden repos in exactly the same
-  groups. Repos with no activity count toward that minimum, so a figure can be one hidden repo's work, without saying
-  which repo it is.
+- Every other private repo is hidden, and feeds figures only as part of a block: the hidden repos in exactly the same
+  groups, at least three of them (`MIN_HIDDEN`). Repos with no activity count toward a block's size, so a figure can
+  be one hidden repo's work, without saying which repo it is.
 - The all-groups daily commits, active days and streaks always include every private commit. So when a group
   combination holds back a single hidden repo, that repo's exact daily commit counts can be worked out from the rest.
 - How many private repos were counted is published only when `private.showCount` is on.
 
 `leakTest()` (`leak-test.ts`) returns every violation it finds; a run is meant to call it on everything it would
 publish and stop on any violation, which comes with the Action. It scans every output file for unnamed private repos'
-names (the full name always, the short name unless it's a word the output publishes on purpose), their owners and node
-IDs, the user's emails and other forbidden terms, in escaped, encoded and case-changed forms, and reports only the
+names (the full name always, the short name unless it's a word the output publishes on purpose), their owners (unless
+the output already shows them), hidden repos' node IDs, the user's emails and other forbidden terms, in escaped,
+encoded and case-changed forms (each kind of decoding repeated, but not mixed), and reports only the
 rule, file and line. It also checks the data file without trusting the filter (`leak-figures.ts`): the file must be
 exactly what the filter makes; each hidden repo must be indistinguishable from others in its block, or reach only the
 all-groups commit figures; and each anonymous row must hide what its setting says.
