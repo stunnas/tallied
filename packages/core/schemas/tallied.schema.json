@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.1.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.2.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -35,7 +35,8 @@
         "groups",
         "anonymousRows",
         "namedRepos",
-        "namedOwners"
+        "namedOwners",
+        "showCount"
       ],
       "properties": {
         "privateDetail": {
@@ -108,9 +109,18 @@
             "description": "A GitHub account or organization login the user chose to show by name."
           },
           "maxItems": 100
+        },
+        "showCount": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
+    },
+    "privateRepos": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "How many private repos were counted; present only when settings.showCount is true."
     },
     "repos": {
       "type": "array",

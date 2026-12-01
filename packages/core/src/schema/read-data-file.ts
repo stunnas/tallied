@@ -82,6 +82,9 @@ function meaningIssues(file: DataFile): Issue[] {
   ];
   if (!isCalendarDate(file.generatedAt)) issues.push({ path: "/generatedAt", message: "is not a real date" });
   if (!isTimeZone(file.timezone)) issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
+  if (file.privateRepos !== undefined && !settings.showCount) {
+    issues.push({ path: "/privateRepos", message: "is present although settings.showCount is false" });
+  }
 
   const unknownGroup = "names a group not in settings.groups";
   file.days.forEach((row, index) => {

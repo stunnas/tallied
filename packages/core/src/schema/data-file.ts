@@ -100,6 +100,7 @@ const ApprovedSettings = Type.Object(
     anonymousRows: Type.Array(RepoNodeId, { maxItems: 500 }),
     namedRepos: Type.Array(RepoNodeId, { maxItems: 500 }),
     namedOwners: Type.Array(OwnerLogin, { maxItems: 100 }),
+    showCount: Type.Boolean(),
   },
   { additionalProperties: false },
 );
@@ -110,6 +111,13 @@ export const DataFileSchema = Type.Object(
     generatedAt: IsoDateTime,
     timezone: TimeZone,
     settings: ApprovedSettings,
+    privateRepos: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        maximum: 1_000_000,
+        description: "How many private repos were counted; present only when settings.showCount is true.",
+      }),
+    ),
     repos: Type.Array(Repo, { maxItems: 5000 }),
     days: Type.Array(GroupDay, { maxItems: 400_000 }),
     repoDays: Type.Array(RepoDay, { maxItems: 2_000_000 }),

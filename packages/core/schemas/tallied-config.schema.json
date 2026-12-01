@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.1.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.2.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -134,6 +134,10 @@
           },
           "maxItems": 500,
           "description": "Private repos shown as \"Private project N\"."
+        },
+        "showCount": {
+          "type": "boolean",
+          "description": "Publish how many private repos you have. A count of 1 or 2 points at specific projects. Default false."
         }
       },
       "additionalProperties": false

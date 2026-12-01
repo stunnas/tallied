@@ -25,6 +25,8 @@ export const DEFAULTS = {
   coAuthoredLines: "none",
   languagesTop: 5,
   languagesMinShare: 0.01,
+  /** Off: no output says how many private repos there are. */
+  showCount: false,
   /** With no groups listed, one group holds every source. */
   groupLabel: "All",
 } as const;
@@ -72,6 +74,11 @@ export const ConfigSchema = Type.Object(
           ),
           anonymousRows: Type.Optional(
             Type.Array(RepoNodeId, { maxItems: 500, description: 'Private repos shown as "Private project N".' }),
+          ),
+          showCount: Type.Optional(
+            Type.Boolean({
+              description: `Publish how many private repos you have. A count of 1 or 2 points at specific projects. Default ${DEFAULTS.showCount}.`,
+            }),
           ),
         },
         { additionalProperties: false },
@@ -147,6 +154,7 @@ export interface ResolvedConfig {
     readonly default: "totals";
     readonly detail: PrivateDetailLevel;
     readonly anonymousRows: readonly string[];
+    readonly showCount: boolean;
   };
   readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
   readonly countReposYouDontOwn: boolean;
@@ -170,7 +178,12 @@ export function resolveConfig(config: Config): ResolvedConfig {
       privateDetail: group.privateDetail ?? detail,
       countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn,
     })),
-    private: { default: "totals", detail, anonymousRows: config.private?.anonymousRows ?? [] },
+    private: {
+      default: "totals",
+      detail,
+      anonymousRows: config.private?.anonymousRows ?? [],
+      showCount: config.private?.showCount ?? DEFAULTS.showCount,
+    },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
     countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,

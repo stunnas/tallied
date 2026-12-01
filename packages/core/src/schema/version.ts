@@ -3,7 +3,7 @@
 import type { Issue } from "./issues.ts";
 
 /** The version this build writes, for both the config and the data file. */
-export const SCHEMA_VERSION = "0.1.0";
+export const SCHEMA_VERSION = "0.2.0";
 
 /** major.minor.patch, each part without leading zeros and at most four digits. */
 export const SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
