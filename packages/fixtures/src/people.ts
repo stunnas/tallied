@@ -1,0 +1,24 @@
+// The identities the fixtures commit as. All made up: example.com addresses and an invented GitHub user, except the
+// two bots, whose names and noreply addresses are GitHub's real ones, since the bot rule matches them exactly.
+import type { Person } from "./git-repo.ts";
+
+/** The user whose activity is being counted, as the config and secrets would describe them. */
+export const ME = {
+  login: "octo-cat",
+  /** The addresses in the user's TALLIED_EMAILS secret. */
+  emails: ["octo@work.example.com", "octo@home.example.com"],
+  /** Added automatically, never listed in the secret. */
+  noreply: "1234567+octo-cat@users.noreply.github.com",
+} as const;
+
+export const PEOPLE = {
+  meAtWork: { name: "Octo Cat", email: ME.emails[0] },
+  meAtHome: { name: "Octo Cat", email: ME.emails[1] },
+  meNoreply: { name: "Octo Cat", email: ME.noreply },
+  /** Someone else on the same repos; their work never counts as the user's. */
+  mona: { name: "Mona Lisa", email: "mona@example.com" },
+  dependabot: { name: "dependabot[bot]", email: "49699333+dependabot[bot]@users.noreply.github.com" },
+  actionsBot: { name: "github-actions[bot]", email: "41898282+github-actions[bot]@users.noreply.github.com" },
+  /** The identity Tallied's own output commits use: the Actions bot's address under Tallied's name. */
+  talliedBot: { name: "Tallied", email: "41898282+github-actions[bot]@users.noreply.github.com" },
+} as const satisfies Record<string, Person>;

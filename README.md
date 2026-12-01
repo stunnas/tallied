@@ -13,7 +13,7 @@ you choose to show them.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                   |
 | `.github/`        | CI workflow and Dependabot config                                                                                                          |
-| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action. Each `package.json` `description` says what it does |
+| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, plus fixtures, the test-only builder of git repos with known history. Each `package.json` `description` says what it does |
 | `template/`       | The files a user copies to set Tallied up                                                                                                  |
 | `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                      |
 | `tests/fixtures/` | Test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject                                       |
