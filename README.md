@@ -47,6 +47,20 @@ that never contains a value read from the file. The published copies in `package
 Both files carry a `schemaVersion`; which versions a reader accepts is set out in
 `packages/core/src/schema/version.ts`.
 
+## Private work: the filter and the leak test
+
+`packages/core/src/publish/` turns what a run collected into the data file. `publish()` applies the `private.detail`
+level: public repos, private repos the user named, and private repos given an anonymous row get their own rows; every
+other private repo is hidden. Hidden repos that count in exactly the same groups form a block, and a figure may include
+hidden work only from blocks of at least three repos, so no difference between published figures can single one out.
+The all-groups daily commits, active days and streaks are the exception: they always include every private commit.
+How many private repos there are is published only when `private.showCount` is on.
+
+`leakTest()` runs before anything is published and fails on any violation. It scans every output file for unnamed
+private repo names, unnamed owners, the user's emails and other forbidden terms, including escaped, encoded and
+case-changed forms, and reports only the rule, file and line. It also checks the data file without trusting the filter:
+it swaps each hidden repo's activity with other hidden repos' and requires the output not to change.
+
 ## Design tokens
 
 `tokens/tallied.tokens.json` is the source for every output's colors, shadows, spacing, radius, type and motion: the

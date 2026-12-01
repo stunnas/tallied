@@ -1,4 +1,17 @@
 export {
+  ACTIVITY_FIELDS,
+  type Activity,
+  type Collected,
+  type CollectedDay,
+  type CollectedRepo,
+  type LanguageLines,
+} from "./publish/collected.ts";
+export { type Exposure, MIN_HIDDEN, planExposure } from "./publish/exposure.ts";
+export { checkFigures, type FigureRule, type FigureViolation, type Publisher } from "./publish/leak-figures.ts";
+export { type LeakInput, type LeakViolation, leakTest } from "./publish/leak-test.ts";
+export { type LeakTerms, type OutputFile, scanText, type TextRule, type TextViolation } from "./publish/leak-text.ts";
+export { OTHER_LANGUAGE, publish } from "./publish/publish.ts";
+export {
   type Config,
   type ConfigGroup,
   ConfigSchema,
