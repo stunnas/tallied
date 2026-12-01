@@ -55,7 +55,8 @@ export function isTimeZone(zone: string): boolean {
   }
 }
 
-/** True when `YYYY-MM-DD` (already matched by the schema's pattern) names a real day, so 2026-02-31 is refused. */
+/** True when the `YYYY-MM-DD` at the start of `date` (its shape already checked by the caller) names a real day, so
+ * 2026-02-31 is refused. */
 export function isCalendarDate(date: string): boolean {
   const [year, month, day] = date.slice(0, 10).split("-").map(Number);
   if (year === undefined || month === undefined || day === undefined) return false;
