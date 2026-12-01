@@ -60,7 +60,16 @@ export const GroupLabel = PlainText(40, "A group's label. It is published, so it
 export const PRIVATE_DETAIL_LEVELS = ["counts", "monthly", "daily"] as const;
 
 export const PrivateDetail = Type.Enum(PRIVATE_DETAIL_LEVELS, {
-  description: "How finely unnamed private work is published. Each level shows everything the level before it shows.",
+  description:
+    "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows.",
+});
+
+/** What an anonymous "Private project N" row shows; each step shows everything the one before it shows. */
+export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
+
+export const AnonymousShow = Type.Enum(ANONYMOUS_SHOW_LEVELS, {
+  description:
+    "What an anonymous row shows: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, with its languages listed as Other), or everything (plus its languages by name, which can identify a project).",
 });
 
 export const TimeZone = Type.String({

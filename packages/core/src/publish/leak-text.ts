@@ -1,0 +1,185 @@
+// The text half of the leak test: scans every output file for things that must never be published, in the forms a
+// renderer or encoder could turn them into (JSON escapes, URL encoding, HTML or XML entities, a change of case; owner
+// node IDs are matched as written). Each kind of decoding is repeated up to four rounds (double encoding and more),
+// but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the rule, the file and the line,
+// never the text that matched, so reporting it can't leak it.
+//
+// Not covered here: numeric owner IDs. A bare number in the data file can only be a count (the schema allows no other
+// numbers), where it can't be told from a real count; logs and other outputs will need masking at the source, which
+// isn't built yet.
+
+import { shortName } from "./collected.ts";
+
+export type TextRule = "private-repo-name" | "unnamed-owner" | "email" | "forbidden-term";
+
+export interface TextViolation {
+  readonly rule: TextRule;
+  readonly path: string;
+  readonly line: number;
+}
+
+export interface LeakTerms {
+  /** owner/name of every private repo the user hasn't named, anonymous-row repos included. */
+  readonly privateRepoNames: readonly string[];
+  /** Source owners the user hasn't named: their logins and node IDs. */
+  readonly unnamedOwners: readonly { readonly login: string; readonly nodeId?: string }[];
+  /** The user's own addresses, other than their GitHub noreply address. */
+  readonly emails: readonly string[];
+  /** Any other exact text that must not appear, such as a secret named after an owner. */
+  readonly forbidden?: readonly string[];
+  /**
+   * Words the output may contain without leaking anything, such as shown repos' short names, group and source labels,
+   * the time zone, every language name in the collected input, "Other", the anonymous label's words, and the data
+   * file's own field names and values. A private
+   * repo whose short name is one of these is still checked by its full owner/name, but not by its short name, which
+   * would otherwise match the word.
+   */
+  readonly publishedWords: readonly string[];
+}
+
+export interface OutputFile {
+  readonly path: string;
+  readonly text: string;
+}
+
+interface Check {
+  readonly rule: TextRule;
+  /** Run on the lowercased reading, or on the reading as it is (node IDs are case-sensitive). */
+  readonly caseSensitive: boolean;
+  readonly pattern: RegExp;
+}
+
+// Characters that continue a name. A "." doesn't: it ends a sentence or starts a file extension ("alpha.svg",
+// "alpha.git"), so a name followed by "." is still found. A different repo named "alpha.v2" would then also match
+// "alpha", which fails safe.
+const WORD = "a-z0-9_-";
+
+export function scanText(files: readonly OutputFile[], terms: LeakTerms): TextViolation[] {
+  const checks = buildChecks(terms);
+  const violations: TextViolation[] = [];
+  for (const file of files) {
+    const variants = readings(file.text).map((original) => ({ original, lower: original.toLowerCase() }));
+    for (const check of checks) {
+      for (const { original, lower } of variants) {
+        const text = check.caseSensitive ? original : lower;
+        const at = text.search(check.pattern);
+        if (at >= 0) {
+          violations.push({ rule: check.rule, path: file.path, line: lineOf(text, at) });
+          break;
+        }
+      }
+    }
+  }
+  return violations;
+}
+
+/** One pattern per rule, so each reading of each file is scanned a handful of times however many terms there are. */
+function buildChecks(terms: LeakTerms): Check[] {
+  const published = new Set(terms.publishedWords.map((w) => w.toLowerCase()));
+  const repoWords = terms.privateRepoNames.flatMap((full) => {
+    const short = shortName(full);
+    return published.has(short.toLowerCase()) ? [full] : [full, short];
+  });
+  const checks: Check[] = [];
+  const add = (rule: TextRule, words: readonly string[], wholeWord: boolean, caseSensitive = false) => {
+    const pattern = alternation(words, wholeWord, caseSensitive);
+    if (pattern !== undefined) checks.push({ rule, caseSensitive, pattern });
+  };
+  add("private-repo-name", repoWords, true);
+  add(
+    "unnamed-owner",
+    terms.unnamedOwners.map((o) => o.login),
+    true,
+  );
+  add(
+    "unnamed-owner",
+    terms.unnamedOwners.flatMap((o) => (o.nodeId === undefined ? [] : [o.nodeId])),
+    false,
+    true,
+  );
+  add("email", terms.emails, false);
+  add("forbidden-term", terms.forbidden ?? [], false);
+  return checks;
+}
+
+/** A pattern matching any of `words`, as whole words (not part of a longer name) when `wholeWord`. */
+function alternation(words: readonly string[], wholeWord: boolean, caseSensitive: boolean): RegExp | undefined {
+  const unique = [...new Set(words.filter((w) => w !== "").map((w) => (caseSensitive ? w : w.toLowerCase())))];
+  if (unique.length === 0) return undefined;
+  const body = unique
+    .sort((a, b) => b.length - a.length)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
+    .join("|");
+  return wholeWord ? new RegExp(`(?<![${WORD}])(?:${body})(?![${WORD}])`) : new RegExp(`(?:${body})`);
+}
+
+/** The file as written, and as each kind of decoding shows it, each repeated up to four rounds (see `repeated`). */
+function readings(text: string): string[] {
+  return [...new Set([text, ...[jsonUnescaped, urlDecoded, entitiesDecoded].map((decode) => repeated(decode, text))])];
+}
+
+/** Decodes again and again (double-encoded text, entities in entities), up to a fixed number of rounds. */
+function repeated(decode: (text: string) => string, text: string): string {
+  let current = text;
+  for (let round = 0; round < 4; round++) {
+    const next = decode(current);
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+function jsonUnescaped(text: string): string {
+  return text
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\([/\\"])/g, "$1");
+}
+
+/** Decodes runs of %XX escapes; a run with a bad byte still decodes every part around it that's valid UTF-8. */
+function urlDecoded(text: string): string {
+  return text.replace(/(?:%[0-9a-fA-F]{2})+/g, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return decodePartly(run);
+    }
+  });
+}
+
+function decodePartly(run: string): string {
+  const bytes = run.match(/%[0-9a-fA-F]{2}/g) ?? [];
+  let out = "";
+  let i = 0;
+  while (i < bytes.length) {
+    let decoded: string | undefined;
+    let used = 1;
+    // A UTF-8 character is 1 to 4 bytes: try the longest that decodes.
+    for (let n = Math.min(4, bytes.length - i); n >= 1 && decoded === undefined; n--) {
+      try {
+        decoded = decodeURIComponent(bytes.slice(i, i + n).join(""));
+        used = n;
+      } catch {
+        // not a valid character of this length
+      }
+    }
+    out += decoded ?? bytes[i];
+    i += used;
+  }
+  return out;
+}
+
+function entitiesDecoded(text: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sol: "/", period: "." };
+  return text.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-z]+);/g, (whole, body: string) => {
+    if (!body.startsWith("#")) return named[body] ?? whole;
+    const code = /^#[xX]/.test(body) ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
+    // Out of Unicode's range: not a character, so leave it as written.
+    return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+function lineOf(text: string, index: number): number {
+  let line = 1;
+  for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line++;
+  return line;
+}

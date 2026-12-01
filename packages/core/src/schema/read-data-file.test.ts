@@ -17,16 +17,17 @@ const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.1.0",
+    schemaVersion: "0.2.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
     settings: {
       privateDetail: "counts",
       sources: ["s1"],
       groups: [{ label: "Personal", privateDetail: "counts" }],
-      anonymousRows: [REPO_ID],
+      anonymousRows: [{ id: REPO_ID, show: "everything" }],
       namedRepos: [],
       namedOwners: ["octo-cat"],
+      showCount: false,
     },
     repos: [
       { key: "r1", kind: "public", name: "octo-cat/hello.world" },
@@ -84,12 +85,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.1.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.2.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.1.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.2.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -109,9 +110,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.1.0"],
-    ["newer", "0.2.0", "is newer than this version of Tallied reads (0.1.0)"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.1.0)"],
+    ["missing", undefined, "is missing or not a version such as 0.2.0"],
+    ["newer", "0.3.0", "is newer than this version of Tallied reads (0.2.0)"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.2.0)"],
   ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -195,7 +196,16 @@ describe("readDataFile refuses dates and zones that don't exist", () => {
 describe("readDataFile holds the approved settings to the config's rules", () => {
   test.each([
     ["sources", { sources: ["s1", "s1"] }, "/settings/sources/1"],
-    ["anonymousRows", { anonymousRows: [REPO_ID, REPO_ID] }, "/settings/anonymousRows/1"],
+    [
+      "anonymousRows",
+      {
+        anonymousRows: [
+          { id: REPO_ID, show: "everything" },
+          { id: REPO_ID, show: "counts" },
+        ],
+      },
+      "/settings/anonymousRows/1",
+    ],
     ["namedRepos", { namedRepos: [REPO_ID, REPO_ID] }, "/settings/namedRepos/1"],
     ["namedOwners, in different case", { namedOwners: ["Octo-Cat", "octo-cat"] }, "/settings/namedOwners/1"],
     [
@@ -211,6 +221,17 @@ describe("readDataFile holds the approved settings to the config's rules", () =>
   ])("the same entry twice in %s", (_, change, path) => {
     const file = sample();
     expect(paths({ ...file, settings: { ...file.settings, ...change } })).toContain(path);
+  });
+
+  test("a private-repo count while showCount is off", () => {
+    expect(issuesOf(read({ ...sample(), privateRepos: 2 }))).toEqual([
+      { path: "/privateRepos", message: "is present although settings.showCount is false" },
+    ]);
+  });
+
+  test("a private-repo count is accepted when showCount is on", () => {
+    const file = sample();
+    expect(read({ ...file, settings: { ...file.settings, showCount: true }, privateRepos: 2 }).ok).toBe(true);
   });
 
   test("a repo that is both named and anonymous", () => {

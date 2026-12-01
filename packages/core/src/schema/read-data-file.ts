@@ -35,12 +35,15 @@ function meaningIssues(file: DataFile): Issue[] {
   const repoKeys = new Set(file.repos.map((r) => r.key));
   const issues: Issue[] = [
     // The settings are meant to be the next run's baseline for what may be shown, so they meet the config's rules.
-    ...publishingIssues(settings, {
-      source: (i) => pointer("settings", "sources", i),
-      anonymousRow: (i) => pointer("settings", "anonymousRows", i),
-      namedRepo: (i) => pointer("settings", "namedRepos", i),
-      namedOwner: (i) => pointer("settings", "namedOwners", i),
-    }),
+    ...publishingIssues(
+      { ...settings, anonymousRows: settings.anonymousRows.map((row) => row.id) },
+      {
+        source: (i) => pointer("settings", "sources", i),
+        anonymousRow: (i) => pointer("settings", "anonymousRows", i),
+        namedRepo: (i) => pointer("settings", "namedRepos", i),
+        namedOwner: (i) => pointer("settings", "namedOwners", i),
+      },
+    ),
     ...repeatIssues(
       settings.groups,
       (g) => g.label,
@@ -82,6 +85,9 @@ function meaningIssues(file: DataFile): Issue[] {
   ];
   if (!isCalendarDate(file.generatedAt)) issues.push({ path: "/generatedAt", message: "is not a real date" });
   if (!isTimeZone(file.timezone)) issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
+  if (file.privateRepos !== undefined && !settings.showCount) {
+    issues.push({ path: "/privateRepos", message: "is present although settings.showCount is false" });
+  }
 
   const unknownGroup = "names a group not in settings.groups";
   file.days.forEach((row, index) => {

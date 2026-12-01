@@ -1,0 +1,104 @@
+// The leak test: the text scan over every output file plus the figure check on the data file. It returns every
+// violation it finds; a run is meant to call it on everything it would publish before uploading anything, and stop on
+// any violation. That call isn't wired in yet: it comes with the Action.
+import type { TSchema } from "typebox";
+import type { ResolvedConfig } from "../schema/config.ts";
+import { type DataFile, DataFileSchema } from "../schema/data-file.ts";
+import { type Collected, ownerOf, shortName } from "./collected.ts";
+import {
+  checkFigures,
+  type FigureViolation,
+  hiddenRepos,
+  type Publisher,
+  unnamedPrivateRepos,
+} from "./leak-figures.ts";
+import { type LeakTerms, type OutputFile, scanText, type TextViolation } from "./leak-text.ts";
+import { OTHER_LANGUAGE, publish } from "./publish.ts";
+
+export type LeakViolation = TextViolation | FigureViolation;
+
+export interface LeakInput {
+  readonly collected: Collected;
+  readonly config: ResolvedConfig;
+  readonly dataFile: DataFile;
+  /** Every file that would be published, the data file's own text included. */
+  readonly files: readonly OutputFile[];
+  /**
+   * Terms beyond what `collected` and `config` give. The leak test already scans for unnamed private repos' names,
+   * the owners of unnamed private repos and hidden repos' node IDs; add the user's emails, owners of sources with no
+   * private repos, and any forbidden words here.
+   */
+  readonly terms: Omit<LeakTerms, "privateRepoNames" | "publishedWords">;
+  /** The account that owns the user's Tallied repo: always named, since it's in the repo's own address. */
+  readonly talliedOwner?: string;
+  /** The filter under test; defaults to publish(). Tests pass a broken one to prove the check catches it. */
+  readonly publisher?: Publisher;
+}
+
+export function leakTest(input: LeakInput): LeakViolation[] {
+  const { collected, config } = input;
+  const file = input.dataFile;
+  const unnamed = unnamedPrivateRepos(collected, config);
+  const unnamedIds = new Set(unnamed.map((r) => r.id));
+  const privateRepoNames = unnamed.map((r) => r.name);
+  // Everything below comes from the config and the collected input, never from the output under test, so a broken
+  // filter can't exempt its own leak.
+  const shownRepos = collected.repos.filter((r) => !unnamedIds.has(r.id));
+  // Owners of unnamed private repos are unnamed too, unless they're shown anyway: the owner of a shown repo, an owner
+  // in named.owners, or the account that owns the Tallied repo.
+  const shownOwners = new Set(
+    [...shownRepos.map((r) => ownerOf(r.name)), ...config.named.owners, input.talliedOwner ?? ""].map((o) =>
+      o.toLowerCase(),
+    ),
+  );
+  const derivedOwners = [...new Set(unnamed.map((r) => ownerOf(r.name)))]
+    .filter((o) => o !== "" && !shownOwners.has(o.toLowerCase()))
+    .map((login) => ({ login }));
+  const hiddenIds = hiddenRepos(collected, config).map((r) => r.id);
+  const publishedWords = [
+    ...shownRepos.map((r) => shortName(r.name)),
+    ...config.groups.map((g) => g.label),
+    ...config.sources.map((s) => s.label),
+    ...collected.timezone.split("/"),
+    ...collected.days.flatMap((d) => d.languages.map((l) => l.name)),
+    OTHER_LANGUAGE,
+    ...ANONYMOUS_LABEL_WORDS,
+    ...DATA_FILE_WORDS,
+  ];
+  return [
+    ...scanText(input.files, {
+      ...input.terms,
+      unnamedOwners: [...input.terms.unnamedOwners, ...derivedOwners],
+      forbidden: [...(input.terms.forbidden ?? []), ...hiddenIds],
+      privateRepoNames,
+      publishedWords,
+    }),
+    ...checkFigures(collected, config, file, input.publisher ?? publish),
+  ];
+}
+
+/** The words of an anonymous row's label ("Private project N"). */
+const ANONYMOUS_LABEL_WORDS = ["private", "project"];
+
+/** Every field name and fixed value the data file's schema defines: Tallied writes these into every file. */
+const DATA_FILE_WORDS = schemaWords(DataFileSchema);
+
+function schemaWords(schema: TSchema): string[] {
+  const words = new Set<string>();
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (typeof node !== "object" || node === null) return;
+    const record = node as Record<string, unknown>;
+    if (typeof record.properties === "object" && record.properties !== null) {
+      for (const key of Object.keys(record.properties)) words.add(key);
+    }
+    if (typeof record.const === "string") words.add(record.const);
+    if (Array.isArray(record.enum)) for (const value of record.enum) if (typeof value === "string") words.add(value);
+    for (const value of Object.values(record)) visit(value);
+  };
+  visit(schema);
+  return [...words];
+}

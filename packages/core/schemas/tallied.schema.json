@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.1.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.2.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -35,7 +35,8 @@
         "groups",
         "anonymousRows",
         "namedRepos",
-        "namedOwners"
+        "namedOwners",
+        "showCount"
       ],
       "properties": {
         "privateDetail": {
@@ -44,7 +45,7 @@
             "monthly",
             "daily"
           ],
-          "description": "How finely unnamed private work is published. Each level shows everything the level before it shows."
+          "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows."
         },
         "sources": {
           "type": "array",
@@ -75,7 +76,7 @@
                   "monthly",
                   "daily"
                 ],
-                "description": "How finely unnamed private work is published. Each level shows everything the level before it shows."
+                "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows."
               }
             },
             "additionalProperties": false
@@ -85,9 +86,27 @@
         "anonymousRows": {
           "type": "array",
           "items": {
-            "type": "string",
-            "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
-            "description": "A GitHub repository node ID. Private repos are referred to only this way."
+            "type": "object",
+            "required": [
+              "id",
+              "show"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+                "description": "A GitHub repository node ID. Private repos are referred to only this way."
+              },
+              "show": {
+                "enum": [
+                  "counts",
+                  "lines",
+                  "everything"
+                ],
+                "description": "What an anonymous row shows: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, with its languages listed as Other), or everything (plus its languages by name, which can identify a project)."
+              }
+            },
+            "additionalProperties": false
           },
           "maxItems": 500
         },
@@ -108,9 +127,18 @@
             "description": "A GitHub account or organization login the user chose to show by name."
           },
           "maxItems": 100
+        },
+        "showCount": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
+    },
+    "privateRepos": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "How many private repos were counted; present only when settings.showCount is true."
     },
     "repos": {
       "type": "array",

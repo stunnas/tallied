@@ -48,7 +48,7 @@ function meaningIssues(config: Config): Issue[] {
     ...publishingIssues(
       {
         sources: config.sources.map((s) => s.label),
-        anonymousRows: config.private?.anonymousRows ?? [],
+        anonymousRows: (config.private?.anonymousRows ?? []).map((row) => (typeof row === "string" ? row : row.id)),
         namedRepos: config.named?.repos ?? [],
         namedOwners: config.named?.owners ?? [],
       },
