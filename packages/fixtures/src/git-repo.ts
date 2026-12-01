@@ -197,6 +197,14 @@ async function applyFiles(
   git(["add", "--all"]);
 }
 
+/**
+ * Writes every UTC offset in git's ISO dates (%aI, %cI) as "Z". Git versions disagree: 2.39 writes "+00:00" and
+ * 2.56 writes "Z" for the same date, so a test comparing git's output against expected dates applies this to both.
+ */
+export function utcAsZ(text: string): string {
+  return text.replace(/(\d{2}:\d{2}:\d{2})\+00:00\b/g, "$1Z");
+}
+
 /** `count` lines of the form "<prefix> <n>", so a test knows exactly how many lines a change adds. */
 export function generatedLines(count: number, prefix = "line"): string {
   if (!Number.isInteger(count) || count < 0) throw new Error(`Generated line count must be a whole number: ${count}`);

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type BuiltRepo, buildRepo, type CommitSpec, generatedLines, TEMP_PREFIX } from "./git-repo.ts";
+import { type BuiltRepo, buildRepo, type CommitSpec, generatedLines, TEMP_PREFIX, utcAsZ } from "./git-repo.ts";
 import { PEOPLE } from "./people.ts";
 
 const built: BuiltRepo[] = [];
@@ -37,7 +37,7 @@ const { meAtWork, mona, actionsBot } = PEOPLE;
 const base = { message: "x", author: meAtWork, date: "2026-03-01T10:00:00Z" };
 
 describe("buildRepo", () => {
-  // git writes UTC as +00:00, not Z, so a spec date ending in Z reads back with +00:00.
+  // Git versions write UTC as "+00:00" or "Z"; utcAsZ makes both read as "Z".
   test("makes one commit per spec entry, with the given author, committer, dates and offsets", async () => {
     const repo = await build({
       commits: [
@@ -53,10 +53,12 @@ describe("buildRepo", () => {
       ],
     });
     expect(repo.shas).toHaveLength(2);
-    const log = repo.git("log", "--reverse", "--format=%H|%an|%ae|%aI|%cn|%ce|%cI|%s").trim().split("\n");
+    const log = utcAsZ(repo.git("log", "--reverse", "--format=%H|%an|%ae|%aI|%cn|%ce|%cI|%s"))
+      .trim()
+      .split("\n");
     expect(log).toEqual([
       `${repo.shas[0]}|Octo Cat|octo@work.example.com|2026-03-01T23:30:00+09:00|Octo Cat|octo@work.example.com|2026-03-01T23:30:00+09:00|one`,
-      `${repo.shas[1]}|Mona Lisa|mona@example.com|2026-03-02T00:30:00-08:00|github-actions[bot]|41898282+github-actions[bot]@users.noreply.github.com|2026-03-04T12:00:00+00:00|two`,
+      `${repo.shas[1]}|Mona Lisa|mona@example.com|2026-03-02T00:30:00-08:00|github-actions[bot]|41898282+github-actions[bot]@users.noreply.github.com|2026-03-04T12:00:00Z|two`,
     ]);
   });
 
@@ -293,6 +295,17 @@ describe("buildRepo reports a git failure and cleans up", () => {
       { ...base, message: "merge main again", branch: "feature", merge: "main" },
     ]);
     expect(error.message).toContain("which is already merged, so it made no commit");
+  });
+});
+
+describe("utcAsZ", () => {
+  test("writes git's +00:00 as Z and leaves other offsets and text alone", () => {
+    expect(utcAsZ("a|2026-03-04T12:00:00+00:00|b")).toBe("a|2026-03-04T12:00:00Z|b");
+    expect(utcAsZ("2026-03-04T12:00:00Z")).toBe("2026-03-04T12:00:00Z");
+    expect(utcAsZ("2026-03-02T00:30:00-08:00 2026-03-02T00:30:00+09:00")).toBe(
+      "2026-03-02T00:30:00-08:00 2026-03-02T00:30:00+09:00",
+    );
+    expect(utcAsZ("version +00:00 note")).toBe("version +00:00 note");
   });
 });
 

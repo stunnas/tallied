@@ -1,6 +1,6 @@
 // Each standard scenario builds, and git reports exactly the history its spec describes, so metric tests can trust it.
 import { afterAll, describe, expect, test } from "bun:test";
-import { type BuiltRepo, buildRepo } from "./git-repo.ts";
+import { type BuiltRepo, buildRepo, utcAsZ } from "./git-repo.ts";
 import { SCENARIOS, type ScenarioName } from "./scenarios.ts";
 
 const repos = new Map<ScenarioName, BuiltRepo>();
@@ -19,7 +19,7 @@ afterAll(async () => {
 function history(
   r: BuiltRepo,
 ): { subject: string; email: string; date: string; files: Record<string, [number, number]> }[] {
-  const out = r.git("log", "--reverse", "--numstat", "--format=@@%s|%ae|%aI", "--first-parent", "main");
+  const out = utcAsZ(r.git("log", "--reverse", "--numstat", "--format=@@%s|%ae|%aI", "--first-parent", "main"));
   return out
     .split("@@")
     .filter((block) => block.trim() !== "")
@@ -67,9 +67,9 @@ describe("scenario fixtures", () => {
     expect(history(r).map((c) => c.date)).toEqual([
       "2026-03-02T00:30:00+09:00",
       "2026-03-01T23:30:00-08:00",
-      "2026-03-03T09:00:00+00:00", // git writes UTC as +00:00
+      "2026-03-03T09:00:00Z",
     ]);
-    expect(r.git("log", "-1", "--format=%cI").trim()).toBe("2026-03-05T09:00:00+00:00");
+    expect(utcAsZ(r.git("log", "-1", "--format=%cI")).trim()).toBe("2026-03-05T09:00:00Z");
   });
 
   test("noise: every kind of file lands in one commit with its exact line count", async () => {
