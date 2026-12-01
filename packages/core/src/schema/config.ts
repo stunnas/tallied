@@ -1,0 +1,162 @@
+// The schema of tallied.yml, the user's config. The file sits in a public repo, so it names no source owner unless
+// the user listed it in named.owners, refers to private repos only by node ID, and holds no email or secret value.
+import Type from "typebox";
+import {
+  GroupLabel,
+  OwnerLogin,
+  PlainText,
+  PrivateDetail,
+  PublicRepoName,
+  RepoNodeId,
+  SchemaVersion,
+  SourceLabel,
+  SourceSecret,
+  TimeZone,
+} from "./fields.ts";
+
+const Source = Type.Object(
+  {
+    label: SourceLabel,
+    kind: Type.Literal("github", { description: "Where the activity comes from. Only GitHub for now." }),
+    secret: SourceSecret,
+  },
+  { additionalProperties: false },
+);
+
+const RepoRef = Type.Union([RepoNodeId, PublicRepoName], {
+  description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name.",
+});
+
+const Group = Type.Object(
+  {
+    label: GroupLabel,
+    sources: Type.Optional(
+      Type.Array(SourceLabel, { maxItems: 99, description: "Sources whose repos all count here." }),
+    ),
+    repos: Type.Optional(Type.Array(RepoRef, { maxItems: 2000, description: "Single repos that count here." })),
+    privateDetail: Type.Optional(PrivateDetail),
+    countReposYouDontOwn: Type.Optional(Type.Boolean()),
+  },
+  { additionalProperties: false },
+);
+
+export const ConfigSchema = Type.Object(
+  {
+    schemaVersion: SchemaVersion,
+    timezone: Type.Optional(TimeZone),
+    sources: Type.Array(Source, { minItems: 1, maxItems: 99 }),
+    groups: Type.Optional(Type.Array(Group, { minItems: 1, maxItems: 20 })),
+    private: Type.Optional(
+      Type.Object(
+        {
+          default: Type.Optional(Type.Enum(["totals"], { description: "Private repos appear only in totals." })),
+          detail: Type.Optional(PrivateDetail),
+          anonymousRows: Type.Optional(
+            Type.Array(RepoNodeId, { maxItems: 500, description: 'Private repos shown as "Private project N".' }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    named: Type.Optional(
+      Type.Object(
+        {
+          repos: Type.Optional(Type.Array(RepoNodeId, { maxItems: 500, description: "Private repos shown by name." })),
+          owners: Type.Optional(Type.Array(OwnerLogin, { maxItems: 100, description: "Owners shown by name." })),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    countReposYouDontOwn: Type.Optional(
+      Type.Boolean({ description: "Count your commits in repos you don't own. Default true." }),
+    ),
+    coAuthoredLines: Type.Optional(
+      Type.Enum(["none", "split", "full"], {
+        description: "Lines from commits you co-authored: none (default), split between authors, or full.",
+      }),
+    ),
+    exclude: Type.Optional(Type.Array(PlainText(200, "A glob of paths whose lines don't count."), { maxItems: 100 })),
+    languages: Type.Optional(
+      Type.Object(
+        {
+          top: Type.Optional(Type.Integer({ minimum: 3, maximum: 8, description: "Languages shown before Other." })),
+          minShare: Type.Optional(
+            Type.Number({ minimum: 0, maximum: 0.2, description: "Languages below this share go to Other." }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  {
+    additionalProperties: false,
+    title: "Tallied config",
+    description: "tallied.yml: what Tallied collects and how much of your private work it publishes.",
+  },
+);
+
+export type Config = Type.Static<typeof ConfigSchema>;
+export type ConfigGroup = Type.Static<typeof Group>;
+export type PrivateDetailLevel = Type.Static<typeof PrivateDetail>;
+
+/** A config with every default filled in, so callers never guess them. */
+export interface ResolvedConfig {
+  readonly schemaVersion: string;
+  /** Undefined means UTC, which the Action warns about. */
+  readonly timezone: string | undefined;
+  readonly sources: Config["sources"];
+  readonly groups: readonly {
+    readonly label: string;
+    readonly sources: readonly string[];
+    readonly repos: readonly string[];
+    readonly privateDetail: PrivateDetailLevel;
+    readonly countReposYouDontOwn: boolean;
+  }[];
+  readonly private: {
+    readonly default: "totals";
+    readonly detail: PrivateDetailLevel;
+    readonly anonymousRows: readonly string[];
+  };
+  readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
+  readonly countReposYouDontOwn: boolean;
+  readonly coAuthoredLines: "none" | "split" | "full";
+  readonly exclude: readonly string[];
+  readonly languages: { readonly top: number; readonly minShare: number };
+}
+
+export const DEFAULTS = {
+  privateDetail: "counts",
+  countReposYouDontOwn: true,
+  coAuthoredLines: "none",
+  languagesTop: 5,
+  languagesMinShare: 0.01,
+  /** With no groups listed, one group holds every source. */
+  groupLabel: "All",
+} as const;
+
+export function resolveConfig(config: Config): ResolvedConfig {
+  const detail = config.private?.detail ?? DEFAULTS.privateDetail;
+  const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
+  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  return {
+    schemaVersion: config.schemaVersion,
+    timezone: config.timezone,
+    sources: config.sources,
+    groups: groups.map((group) => ({
+      label: group.label,
+      sources: group.sources ?? [],
+      repos: group.repos ?? [],
+      privateDetail: group.privateDetail ?? detail,
+      countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn,
+    })),
+    private: { default: "totals", detail, anonymousRows: config.private?.anonymousRows ?? [] },
+    named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
+    countReposYouDontOwn,
+    coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
+    exclude: config.exclude ?? [],
+    languages: {
+      top: config.languages?.top ?? DEFAULTS.languagesTop,
+      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare,
+    },
+  };
+}

@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Schema version 0.1.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "timezone",
+    "settings",
+    "repos",
+    "days",
+    "repoDays",
+    "months"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+      "description": "The schema version this file was written for, as major.minor.patch."
+    },
+    "generatedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,3})?Z$"
+    },
+    "timezone": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
+      "description": "An IANA time zone, such as Europe/Berlin or UTC."
+    },
+    "settings": {
+      "type": "object",
+      "required": [
+        "privateDetail",
+        "sources",
+        "groups",
+        "anonymousRows",
+        "namedRepos",
+        "namedOwners"
+      ],
+      "properties": {
+        "privateDetail": {
+          "enum": [
+            "counts",
+            "monthly",
+            "daily"
+          ],
+          "description": "How finely unnamed private work is published. Each level shows everything the level before it shows."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^s[1-9][0-9]?$",
+            "description": "A neutral source label (s1, s2, ...). It never encodes who owns the source."
+          },
+          "maxItems": 99
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "privateDetail"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f]{1,40}$",
+                "description": "A group's label. It is published, so it shouldn't name a client or employer."
+              },
+              "privateDetail": {
+                "enum": [
+                  "counts",
+                  "monthly",
+                  "daily"
+                ],
+                "description": "How finely unnamed private work is published. Each level shows everything the level before it shows."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 20
+        },
+        "anonymousRows": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+            "description": "A GitHub repository node ID. Private repos are referred to only this way."
+          },
+          "maxItems": 500
+        },
+        "namedRepos": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+            "description": "A GitHub repository node ID. Private repos are referred to only this way."
+          },
+          "maxItems": 500
+        },
+        "namedOwners": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$",
+            "description": "A GitHub account or organization login the user chose to show by name."
+          },
+          "maxItems": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "repos": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "key",
+              "kind",
+              "name"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^r[1-9][0-9]{0,4}$",
+                "description": "A repo's key within this file (r1, r2, ...)."
+              },
+              "kind": {
+                "enum": [
+                  "public",
+                  "named"
+                ],
+                "description": "A public repo, or a private one the user named."
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$",
+                "description": "A repository as owner/name."
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "key",
+              "kind",
+              "name"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^r[1-9][0-9]{0,4}$",
+                "description": "A repo's key within this file (r1, r2, ...)."
+              },
+              "kind": {
+                "type": "string",
+                "const": "anonymous"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^Private project [1-9][0-9]{0,2}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "maxItems": 5000
+    },
+    "days": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "date",
+          "group",
+          "commits",
+          "prsOpened",
+          "prsMerged",
+          "reviews",
+          "issuesOpened",
+          "linesAdded",
+          "linesRemoved",
+          "languages"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f]{1,40}$",
+                "description": "A group's label. It is published, so it shouldn't name a client or employer."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A group's label, or null for all groups together."
+          },
+          "commits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "prsOpened": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "prsMerged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "reviews": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "issuesOpened": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "linesAdded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "linesRemoved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "added",
+                "removed"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f]{1,100}$",
+                  "description": "A language name, as detected; untrusted text, escaped wherever it's shown."
+                },
+                "added": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "removed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 400000
+    },
+    "repoDays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "date",
+          "repo",
+          "commits",
+          "prsOpened",
+          "prsMerged",
+          "reviews",
+          "issuesOpened",
+          "linesAdded",
+          "linesRemoved"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+          },
+          "repo": {
+            "type": "string",
+            "pattern": "^r[1-9][0-9]{0,4}$",
+            "description": "A repo's key within this file (r1, r2, ...)."
+          },
+          "commits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "prsOpened": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "prsMerged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "reviews": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "issuesOpened": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "linesAdded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "linesRemoved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 2000000
+    },
+    "months": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "month",
+          "group",
+          "linesAdded",
+          "linesRemoved",
+          "languages"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f]{1,40}$",
+                "description": "A group's label. It is published, so it shouldn't name a client or employer."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linesAdded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "linesRemoved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "added",
+                "removed"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f]{1,100}$",
+                  "description": "A language name, as detected; untrusted text, escaped wherever it's shown."
+                },
+                "added": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "removed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 20000
+    }
+  },
+  "additionalProperties": false,
+  "title": "Tallied data file",
+  "description": "tallied.json: daily activity by group and by shown repo, and monthly lines, as published."
+}
