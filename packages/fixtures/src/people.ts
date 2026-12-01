@@ -9,9 +9,11 @@ export const ME = {
   login: "octo-cat",
   /** The addresses the user would list in the TALLIED_EMAILS secret. */
   emails: ["octo@work.example.com", "octo@home.example.com"],
-  /** Added automatically, never listed in the secret. */
+  /** Meant to be counted automatically, never listed in the secret. */
   noreply: "1234567+octo-cat@users.noreply.github.com",
 } as const;
+
+const ACTIONS_BOT = { name: "github-actions[bot]", email: "41898282+github-actions[bot]@users.noreply.github.com" };
 
 export const PEOPLE = {
   meAtWork: { name: "Octo Cat", email: ME.emails[0] },
@@ -20,7 +22,7 @@ export const PEOPLE = {
   /** Someone else on the same repos; their work never counts as the user's. */
   mona: { name: "Mona Lisa", email: "mona@example.com" },
   dependabot: { name: "dependabot[bot]", email: "49699333+dependabot[bot]@users.noreply.github.com" },
-  actionsBot: { name: "github-actions[bot]", email: "41898282+github-actions[bot]@users.noreply.github.com" },
-  /** The identity Tallied's own output commits use: the Actions bot's address under Tallied's name. */
-  talliedBot: { name: "Tallied", email: "41898282+github-actions[bot]@users.noreply.github.com" },
+  actionsBot: ACTIONS_BOT,
+  /** The identity Tallied's own output commits are meant to use: the Actions bot's address under Tallied's name. */
+  talliedBot: { name: "Tallied", email: ACTIONS_BOT.email },
 } as const satisfies Record<string, Person>;

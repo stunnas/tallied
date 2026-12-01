@@ -1,7 +1,7 @@
 // Builds a real git repository from a readable spec, so tests of the git half run against known history: who committed
 // what, when, in which time zone, on which branch. Nothing binary is committed; each repo is made fresh in a temp
 // folder and removed afterwards. The git CLI does the work, with the machine's own git config shut out, so the same
-// spec gives the same history wherever it runs. Tested in CI on Linux and by hand on macOS; Windows is not yet tested.
+// spec gives the same history wherever it runs. Which platforms it's tested on: README → "Run it locally".
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -80,7 +80,9 @@ export async function buildRepo(spec: RepoSpec): Promise<BuiltRepo> {
         current = branch;
       }
       const identity = identityEnv(commit);
-      const before = shas.at(-1);
+      // The current branch's tip, so a merge that makes no commit is caught even right after a branch switch. The
+      // first commit has no tip yet, and can't be a merge: checkSpec only allows merging a branch that already exists.
+      const before = index === 0 ? undefined : git(["rev-parse", "HEAD"]).trim();
       if (commit.merge !== undefined) {
         git(["merge", "--no-ff", "--quiet", "-m", fullMessage(commit), commit.merge], identity);
       } else {
@@ -137,7 +139,12 @@ function checkSpec(spec: RepoSpec): void {
   });
 }
 
-/** A file path must stay inside the repo and out of .git, under every operating system's rules. */
+/**
+ * A fixture path may use only plain ASCII letters, digits, ".", "_" and "-" in each part, so no ":" (an NTFS stream
+ * name such as ".git::$INDEX_ALLOCATION"), control character or Unicode trick (characters HFS+ ignores) can reach
+ * .git; on top of that it can't be absolute, climb out, end a part in a dot or space, or name .git in any case or by
+ * its Windows short name.
+ */
 function checkPath(path: string, at: string): void {
   if (path.startsWith("/")) throw new Error(`${at} uses an absolute path: ${path}`);
   if (path.includes("\\")) throw new Error(`${at} uses a backslash in a path; use forward slashes: ${path}`);
@@ -145,10 +152,15 @@ function checkPath(path: string, at: string): void {
   if (parts.some((p) => p === "" || p === "." || p === "..")) {
     throw new Error(`${at} has an empty, "." or ".." part in a path: ${path}`);
   }
-  // Windows drops trailing dots and spaces, and macOS and Windows ignore case, so ".GIT", ".git." and "GIT~1" (a
-  // Windows short name) can all reach the real .git folder.
-  if (parts.some((p) => /[. ]$/.test(p) || p.toLowerCase() === ".git" || /^git~\d+$/i.test(p))) {
-    throw new Error(`${at} writes into .git, or uses a name that could reach it: ${path}`);
+  if (parts.some((p) => !/^[A-Za-z0-9._~-]+$/.test(p))) {
+    throw new Error(`${at} uses a character other than A-Z, a-z, 0-9, ".", "_", "~" or "-" in a path: ${path}`);
+  }
+  if (parts.some((p) => p.endsWith("."))) {
+    throw new Error(`${at} ends a path part in a dot, which Windows drops: ${path}`);
+  }
+  // macOS and Windows ignore case, so ".GIT" reaches .git there; "GIT~1" is .git's Windows short name.
+  if (parts.some((p) => p.toLowerCase() === ".git" || /^git~\d+$/i.test(p))) {
+    throw new Error(`${at} writes into .git: ${path}`);
   }
 }
 
@@ -157,7 +169,9 @@ function isRealIsoDate(value: string): boolean {
   if (m === null) return false;
   const n = (i: number) => Number(m[i] ?? 0);
   const [year, month, day] = [n(1), n(2), n(3)];
-  if (n(4) > 23 || n(5) > 59 || n(6) > 59 || n(8) > 14 || n(9) > 59) return false;
+  // Real offsets run from -12:00 to +14:00.
+  const offsetMinutes = n(8) * 60 + n(9);
+  if (n(4) > 23 || n(5) > 59 || n(6) > 59 || n(9) > 59 || offsetMinutes > 14 * 60) return false;
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;

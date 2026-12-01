@@ -107,8 +107,19 @@ describe("buildRepo", () => {
     expect(repo.git("rev-list", "--count", "HEAD").trim()).toBe("1");
   });
 
+  test("accepts edge dates that are real: the widest offsets and 29 February in a leap year", async () => {
+    const repo = await build({
+      commits: [
+        { ...base, date: "2026-03-01T10:00:00+14:00" },
+        { ...base, date: "2026-03-01T10:00:00-12:00" },
+        { ...base, date: "2028-02-29T00:00:00Z" },
+      ],
+    });
+    expect(repo.shas).toHaveLength(3);
+  });
+
   test("remove() deletes the repo and the temp folder that holds it", async () => {
-    const repo = await buildRepo({ commits: [base] });
+    const repo = await build({ commits: [base] });
     expect(existsSync(dirname(repo.dir))).toBe(true);
     await repo.remove();
     expect(existsSync(repo.dir)).toBe(false);
@@ -159,7 +170,7 @@ describe("buildRepo shuts out the machine's git setup", () => {
   });
 });
 
-describe("buildRepo refuses a bad spec before touching the disk", () => {
+describe("buildRepo refuses a bad spec and leaves nothing on disk", () => {
   test.each<[string, CommitSpec, string]>([
     ["a date without an offset", { ...base, date: "2026-03-01T10:00:00" }, "real ISO 8601 time"],
     ["a date-only value", { ...base, date: "2026-03-01" }, "real ISO 8601 time"],
@@ -167,6 +178,10 @@ describe("buildRepo refuses a bad spec before touching the disk", () => {
     ["a day that doesn't exist", { ...base, date: "2026-02-31T10:00:00Z" }, "real ISO 8601 time"],
     ["an hour out of range", { ...base, date: "2026-03-01T25:00:00Z" }, "real ISO 8601 time"],
     ["an offset out of range", { ...base, date: "2026-03-01T10:00:00+15:00" }, "real ISO 8601 time"],
+    ["an offset past +14:00", { ...base, date: "2026-03-01T10:00:00+14:30" }, "real ISO 8601 time"],
+    ["offset minutes out of range", { ...base, date: "2026-03-01T10:00:00+05:60" }, "real ISO 8601 time"],
+    ["a minute out of range", { ...base, date: "2026-03-01T10:60:00Z" }, "real ISO 8601 time"],
+    ["a second out of range", { ...base, date: "2026-03-01T10:00:60Z" }, "real ISO 8601 time"],
     ["a bad committer date", { ...base, committerDate: "yesterday" }, "real ISO 8601 time"],
     ["an absolute path", { ...base, files: { "/etc/passwd": "x" } }, "absolute path"],
     ["a backslash path", { ...base, files: { "a\\b.txt": "x" } }, "backslash"],
@@ -180,7 +195,16 @@ describe("buildRepo refuses a bad spec before touching the disk", () => {
       { ...base, files: { ".GIT/config": "x" } },
       "into .git",
     ],
-    ["a path into .git. (Windows drops the dot)", { ...base, files: { ".git./config": "x" } }, "into .git"],
+    ["a path into .git. (Windows drops the dot)", { ...base, files: { ".git./config": "x" } }, "Windows drops"],
+    ["a part ending in a dot", { ...base, files: { "notes./a.txt": "x" } }, "Windows drops"],
+    ["a part ending in a space", { ...base, files: { "notes /a.txt": "x" } }, "character other than"],
+    [
+      "an NTFS stream name that reaches .git",
+      { ...base, files: { ".git::$INDEX_ALLOCATION/config": "x" } },
+      "character other than",
+    ],
+    ["a zero-width character HFS+ ignores", { ...base, files: { ".g\u200cit/config": "x" } }, "character other than"],
+    ["a control character", { ...base, files: { "a\u0001b.txt": "x" } }, "character other than"],
     ["a Windows short name for .git", { ...base, files: { "GIT~1/config": "x" } }, "into .git"],
     ["an invalid branch name", { ...base, branch: "-delete" }, "invalid branch"],
     ["a branch with an empty part", { ...base, branch: "a//b" }, "invalid branch"],
@@ -202,6 +226,29 @@ describe("buildRepo reports a git failure and cleans up", () => {
     const error = await failedBuild([{ ...base, files: { "nope.txt": null } }]);
     expect(error.message).toStartWith("git rm --quiet -- nope.txt failed while building a fixture: ");
     expect(error.cause).toBeDefined();
+  });
+
+  test("a merge with nothing to merge right after switching branches", async () => {
+    // main has M; feature has F and F2; a new branch "other" starts from main's tip M, so merging main into it makes
+    // no commit, and the HEAD it leaves (M) is not the last spec commit (F2).
+    const error = await failedBuild([
+      { ...base, message: "base" },
+      { ...base, message: "F", branch: "feature" },
+      { ...base, message: "M", branch: "main", files: { "m.txt": "m\n" } },
+      { ...base, message: "F2", branch: "feature", files: { "f.txt": "f\n" } },
+      { ...base, message: "merge main into other", branch: "other", merge: "main" },
+    ]);
+    expect(error.message).toContain("which is already merged, so it made no commit");
+  });
+
+  test("a merge of an already-merged branch right after switching to an older branch", async () => {
+    const error = await failedBuild([
+      { ...base, message: "base" },
+      { ...base, message: "f1", branch: "feature" },
+      { ...base, message: "g1", branch: "other" },
+      { ...base, message: "merge main into feature", branch: "feature", merge: "main" },
+    ]);
+    expect(error.message).toContain("which is already merged, so it made no commit");
   });
 
   test("a merge with nothing to merge, which git would turn into no commit", async () => {
