@@ -23,15 +23,15 @@ you choose to show them.
 Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/workflows/ci.yml`, and, for the secret
 scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
 
-| Command                                          | What it does                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| `bun install --frozen-lockfile --ignore-scripts` | Installs the dev tools from the lockfile, with install scripts off |
-| `bun run lint`                                   | Checks formatting and lint rules (Biome)                           |
-| `bun run format`                                 | Fixes formatting and safe lint issues                              |
-| `bun run typecheck`                              | Type-checks everything in strict mode                              |
-| `bun run test`                                   | Runs the tests                                                     |
-| `bun run schemas`                                | Rewrites the published JSON Schema files from their TypeBox source |
-| `gitleaks git --redact`                          | Scans the history for secrets                                      |
+| Command                                          | What it does                                                          |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts` | Installs the dependencies from the lockfile, with install scripts off |
+| `bun run lint`                                   | Checks formatting and lint rules (Biome)                              |
+| `bun run format`                                 | Fixes formatting and safe lint issues                                 |
+| `bun run typecheck`                              | Type-checks everything in strict mode                                 |
+| `bun run test`                                   | Runs the tests                                                        |
+| `bun run schemas`                                | Rewrites the published JSON Schema files from their TypeBox source    |
+| `gitleaks git --redact`                          | Scans the history for secrets                                         |
 
 ## Config and data file schemas
 

@@ -1,5 +1,8 @@
-// The schema of tallied.yml, the user's config. The file sits in a public repo, so it names no source owner unless
-// the user listed it in named.owners, refers to private repos only by node ID, and holds no email or secret value.
+// The schema of tallied.yml, the user's config, which sits in a public repo. What the schema enforces: source labels
+// are neutral (s1, s2), secrets are given by name and never by value, private.anonymousRows and named.repos take
+// repo node IDs only, and owner IDs are refused wherever a repo is expected. What it can't check offline: a group's
+// repos may be given as owner/name, which is meant for public repos only, and free-text fields such as group labels
+// could hold a name or an email. Checking those needs the sources' live data, so it belongs to the run, not this file.
 import Type from "typebox";
 import {
   GroupLabel,

@@ -55,7 +55,7 @@ sources:
   - { label: s2, kind: github, secret: TALLIED_SOURCE_2 }
 groups:
   - { label: Personal, sources: [s1], repos: [octo-cat/hello.world] }
-  - { label: Studio, sources: [s2], privateDetail: monthly, countReposYouDontOwn: false }
+  - { label: Studio, sources: [s2], privateDetail: monthly, countReposYouDontOwn: true }
 private:
   default: totals
   detail: daily
@@ -63,7 +63,7 @@ private:
 named:
   repos: [${LEGACY_REPO_ID}]
   owners: [octo-cat]
-countReposYouDontOwn: true
+countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
 languages: { top: 8, minShare: 0.02 }
@@ -83,13 +83,13 @@ languages: { top: 8, minShare: 0.02 }
             sources: ["s1"],
             repos: ["octo-cat/hello.world"],
             privateDetail: "daily",
-            countReposYouDontOwn: true,
+            countReposYouDontOwn: false,
           },
-          { label: "Studio", sources: ["s2"], repos: [], privateDetail: "monthly", countReposYouDontOwn: false },
+          { label: "Studio", sources: ["s2"], repos: [], privateDetail: "monthly", countReposYouDontOwn: true },
         ],
         private: { default: "totals", detail: "daily", anonymousRows: [REPO_ID] },
         named: { repos: [LEGACY_REPO_ID], owners: ["octo-cat"] },
-        countReposYouDontOwn: true,
+        countReposYouDontOwn: false,
         coAuthoredLines: "split",
         exclude: ["docs/**", "*.snap"],
         languages: { top: 8, minShare: 0.02 },
@@ -134,8 +134,10 @@ describe("readConfig refuses what would put private things in a public file", ()
     expect(pathsOf(MINIMAL.replace("TALLIED_SOURCE_1", secret))).toContain("/sources/0/secret");
   });
 
-  test("a field the schema doesn't know, such as an email list", () => {
-    expect(issuesOf(readConfig(withSource("emails: [me@example.com]\n"))).length).toBeGreaterThan(0);
+  test("a field the schema doesn't know, reported without its name", () => {
+    expect(issuesOf(readConfig(withSource("secretclient: [me@example.com]\n")))).toEqual([
+      { path: "", message: "must not have additional properties" },
+    ]);
   });
 
   test.each([
@@ -143,6 +145,11 @@ describe("readConfig refuses what would put private things in a public file", ()
     ["a line break", '"a\\nb"'],
     ["a direction-override mark", '"Studio\\u202e"'],
     ["a zero-width space", '"Stu\\u200bdio"'],
+    ["a C1 line break", '"Stu\\x85dio"'],
+    ["a line separator", '"Stu\\u2028dio"'],
+    ["an Arabic letter mark", '"Stu\\u061cdio"'],
+    ["a soft hyphen", '"Stu\\xaddio"'],
+    ["a tag character", '"Studio\\U000E0041"'],
     ["more than 40 characters", `"${"a".repeat(41)}"`],
   ])("a group label with %s", (_, label) => {
     expect(pathsOf(withSource(`groups:\n  - { label: ${label}, sources: [s1] }\n`))).toContain("/groups/0/label");

@@ -87,7 +87,8 @@ const Repo = Type.Union([
 ]);
 
 // The publishing settings in force when this file was made: IDs, labels and levels only, all already public in
-// tallied.yml. The next run reads them from the deployed file as its baseline for what may be shown.
+// tallied.yml. They're meant to be read back from the deployed file by the next run as its baseline for what may be
+// shown; that file is untrusted, so the baseline may only ever narrow what is shown.
 const ApprovedSettings = Type.Object(
   {
     privateDetail: PrivateDetail,

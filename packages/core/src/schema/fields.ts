@@ -3,9 +3,14 @@
 import Type from "typebox";
 import { SEMVER_PATTERN } from "./version.ts";
 
-// Control characters, plus the invisible ones that can make published text display as something else: zero-width
-// characters and the marks that override text direction.
-const HIDDEN = "\\x00-\\x1f\\x7f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff";
+// Characters refused in published text, because they're control characters or because they're invisible and can make
+// text display as something other than what it says: C0 and C1 controls (including U+0085, a line break), the soft
+// hyphen, the Arabic letter mark, the Mongolian vowel separator, zero-width characters and direction marks
+// (U+200B-200F), the line and paragraph separators and direction overrides (U+2028-202E), word joiners and direction
+// isolates (U+2060-2069), the byte order mark, and tag characters (U+E0000-E007F). The pattern needs the regular
+// expression's u flag, which TypeBox and JSON Schema validators use.
+const HIDDEN =
+  "\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}";
 
 /** Text with no control or invisible characters and at least one visible character, up to `max` characters. */
 export function PlainText(max: number, description: string) {

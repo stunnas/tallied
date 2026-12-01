@@ -66,7 +66,7 @@
             "properties": {
               "label": {
                 "type": "string",
-                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]{1,40}$",
+                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,40}$",
                 "description": "A group's label. It is published, so it shouldn't name a client or employer."
               },
               "privateDetail": {
@@ -197,7 +197,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]{1,40}$",
+                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,40}$",
                 "description": "A group's label. It is published, so it shouldn't name a client or employer."
               },
               {
@@ -253,7 +253,7 @@
               "properties": {
                 "name": {
                   "type": "string",
-                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]{1,100}$",
+                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,100}$",
                   "description": "A language name, as detected; untrusted text, escaped wherever it's shown."
                 },
                 "added": {
@@ -361,7 +361,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]{1,40}$",
+                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,40}$",
                 "description": "A group's label. It is published, so it shouldn't name a client or employer."
               },
               {
@@ -391,7 +391,7 @@
               "properties": {
                 "name": {
                   "type": "string",
-                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]{1,100}$",
+                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,100}$",
                   "description": "A language name, as detected; untrusted text, escaped wherever it's shown."
                 },
                 "added": {

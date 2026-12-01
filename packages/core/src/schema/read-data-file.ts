@@ -1,10 +1,10 @@
-// Reads tallied.json. The previous data file comes back from the tallied branch or from Pages, where anyone who can
-// push could have changed it, so it's untrusted input: size-limited, version-checked, schema-checked and
+// Reads tallied.json. A previous data file is meant to be read back from the tallied branch or from Pages, where
+// anyone who can push could have changed it, so it's treated as untrusted input: size-limited, version-checked, schema-checked and
 // cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
 // stages run.
 import { type DataFile, DataFileSchema } from "./data-file.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
-import { calendarIssues, isCalendarDate, isTimeZone, publishingIssues } from "./rules.ts";
+import { calendarIssues, isCalendarDate, isTimeZone, publishingIssues, repoKey } from "./rules.ts";
 import { versionIssue } from "./version.ts";
 
 export const MAX_DATA_FILE_BYTES = 64 * 1024 * 1024;
@@ -34,7 +34,7 @@ function meaningIssues(file: DataFile): Issue[] {
   const groups = new Set(settings.groups.map((g) => g.label));
   const repoKeys = new Set(file.repos.map((r) => r.key));
   const issues: Issue[] = [
-    // The settings are the next run's baseline for what may be shown, so they're held to the config's rules.
+    // The settings are meant to be the next run's baseline for what may be shown, so they meet the config's rules.
     ...publishingIssues(settings, {
       source: (i) => pointer("settings", "sources", i),
       anonymousRow: (i) => pointer("settings", "anonymousRows", i),
@@ -55,7 +55,7 @@ function meaningIssues(file: DataFile): Issue[] {
     ),
     ...repeatIssues(
       file.repos,
-      (r) => r.name.toLowerCase(),
+      (r) => repoKey(r.name),
       (i) => pointer("repos", i, "name"),
       "repeats another repo's name",
     ),

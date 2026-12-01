@@ -23,12 +23,22 @@ describe("published schema files", () => {
 // TypeBox's compiler builds validators with `new Function`, which a strict content policy blocks. Tallied validates
 // only with the value checker, which interprets the schema.
 describe("no generated code", () => {
-  test("no package source imports TypeBox's compiler or schema engine, by any path", async () => {
+  const compilerImport = /["']typebox\/(compile|schema)(\/[^"']*)?["']/;
+
+  test("the import pattern catches the compiler and schema engine by any path and quote style", () => {
+    for (const line of ['import "typebox/compile";', "import { Build } from 'typebox/schema/engine';"]) {
+      expect(compilerImport.test(line)).toBe(true);
+    }
+    expect(compilerImport.test('import { Value } from "typebox/value";')).toBe(false);
+  });
+
+  test("no package source imports TypeBox's compiler or schema engine", async () => {
     const root = join(import.meta.dir, "..", "..", "..");
     const offenders: string[] = [];
-    for await (const path of new Bun.Glob("*/src/**/*.{ts,tsx}").scan({ cwd: root })) {
-      const text = await Bun.file(join(root, path)).text();
-      if (/["']typebox\/(compile|schema)(\/[^"']*)?["']/.test(text)) offenders.push(path);
+    const sources = new Bun.Glob("*/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,svelte,astro,vue}");
+    for await (const path of sources.scan({ cwd: root })) {
+      if (path.includes("node_modules/") || path === "core/src/schema/published.test.ts") continue;
+      if (compilerImport.test(await Bun.file(join(root, path)).text())) offenders.push(path);
     }
     expect(offenders).toEqual([]);
   });
@@ -47,7 +57,27 @@ describe("no generated code", () => {
     };
     globalThis.Function = blocked as unknown as FunctionConstructor;
     globalThis.eval = blocked;
-    expect(schemaIssues(ConfigSchema, { schemaVersion: "0.1.0", sources: [] }).length).toBeGreaterThan(0);
+    const config = { schemaVersion: "0.1.0", sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }] };
+    const dataFile = {
+      schemaVersion: "0.1.0",
+      generatedAt: "2026-12-01T06:00:00Z",
+      timezone: "UTC",
+      settings: {
+        privateDetail: "counts",
+        sources: [],
+        groups: [],
+        anonymousRows: [],
+        namedRepos: [],
+        namedOwners: [],
+      },
+      repos: [],
+      days: [],
+      repoDays: [],
+      months: [],
+    };
+    expect(schemaIssues(ConfigSchema, config)).toEqual([]);
+    expect(schemaIssues(DataFileSchema, dataFile)).toEqual([]);
+    expect(schemaIssues(ConfigSchema, { ...config, sources: [] }).length).toBeGreaterThan(0);
     expect(schemaIssues(DataFileSchema, {}).length).toBeGreaterThan(0);
   });
 });

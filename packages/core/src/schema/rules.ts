@@ -39,6 +39,11 @@ export function publishingIssues(settings: PublishingSettings, paths: Publishing
   return issues;
 }
 
+/** How two repo references compare: owner/name is case-insensitive on GitHub, node IDs are not. */
+export function repoKey(ref: string): string {
+  return ref.includes("/") ? ref.toLowerCase() : ref;
+}
+
 /** True when the zone is one this runtime's time-zone data knows. A zone it doesn't know would throw when used. */
 export function isTimeZone(zone: string): boolean {
   try {
@@ -54,7 +59,9 @@ export function isTimeZone(zone: string): boolean {
 export function isCalendarDate(date: string): boolean {
   const [year, month, day] = date.slice(0, 10).split("-").map(Number);
   if (year === undefined || month === undefined || day === undefined) return false;
-  const parsed = new Date(Date.UTC(year, month - 1, day));
+  // setUTCFullYear, not Date.UTC, which would read years 0-99 as 1900-1999.
+  const parsed = new Date(0);
+  parsed.setUTCFullYear(year, month - 1, day);
   return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
 }
 

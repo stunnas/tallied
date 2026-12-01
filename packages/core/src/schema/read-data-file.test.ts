@@ -115,15 +115,17 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
 
-  test("a field the schema doesn't know", () => {
-    expect(issuesOf(read({ ...sample(), emails: ["me@example.com"] })).length).toBeGreaterThan(0);
+  test("a field the schema doesn't know, reported without its name", () => {
+    expect(issuesOf(read({ ...sample(), secretclient: 1 }))).toEqual([
+      { path: "", message: "must not have additional properties" },
+    ]);
   });
 
-  test("a row field the schema doesn't know", () => {
+  test("a row field the schema doesn't know, reported without its name", () => {
     const file = sample();
-    expect(paths({ ...file, days: [{ ...file.days[0], repoName: "octo-cat/secret-project" }] }).length).toBeGreaterThan(
-      0,
-    );
+    expect(issuesOf(read({ ...file, days: [{ ...file.days[0], secretclient: 1 }] }))).toEqual([
+      { path: "/days/0", message: "must not have additional properties" },
+    ]);
   });
 
   test.each([
@@ -139,7 +141,10 @@ describe("readDataFile refuses a damaged or tampered file", () => {
 
   test.each([
     ["a control character", "Type\u0000Script"],
-    ["a direction-override mark", "TypeScript‮"],
+    ["a direction-override mark", "TypeScript\u202e"],
+    ["a C1 control character", "Type\u0085Script"],
+    ["a paragraph separator", "Type\u2029Script"],
+    ["a tag character", "TypeScript\u{E0041}"],
     ["only spaces", "   "],
   ])("a language name with %s", (_, name) => {
     const file = sample();

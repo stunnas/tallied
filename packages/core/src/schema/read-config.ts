@@ -3,7 +3,7 @@
 import { isAlias, parseDocument, visit } from "yaml";
 import { type Config, ConfigSchema, type ResolvedConfig, resolveConfig } from "./config.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
-import { isTimeZone, publishingIssues } from "./rules.ts";
+import { isTimeZone, publishingIssues, repoKey } from "./rules.ts";
 import { versionIssue } from "./version.ts";
 
 /** Larger than any real config; a bigger file is refused before it's parsed. */
@@ -89,8 +89,6 @@ function meaningIssues(config: Config): Issue[] {
         "lists this source twice",
       ),
     );
-    // owner/name is case-insensitive on GitHub; node IDs are not.
-    const repoKey = (r: string) => (r.includes("/") ? r.toLowerCase() : r);
     issues.push(...repeatIssues(repos, repoKey, (i) => pointer("groups", g, "repos", i), "lists this repo twice"));
     if (sources.length === 0 && repos.length === 0) {
       issues.push({ path: pointer("groups", g), message: "has no sources and no repos" });
