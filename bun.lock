@@ -25,6 +25,12 @@
     "packages/dashboard": {
       "name": "@tallied/dashboard",
     },
+    "packages/fixtures": {
+      "name": "@tallied/fixtures",
+      "dependencies": {
+        "@tallied/core": "workspace:*",
+      },
+    },
     "packages/render-cards": {
       "name": "@tallied/render-cards",
     },
@@ -109,6 +115,8 @@
     "@tallied/core": ["@tallied/core@workspace:packages/core"],
 
     "@tallied/dashboard": ["@tallied/dashboard@workspace:packages/dashboard"],
+
+    "@tallied/fixtures": ["@tallied/fixtures@workspace:packages/fixtures"],
 
     "@tallied/render-cards": ["@tallied/render-cards@workspace:packages/render-cards"],
 

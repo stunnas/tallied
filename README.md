@@ -9,19 +9,20 @@ you choose to show them.
 
 ## Folder map
 
-| Folder            | Job                                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                   |
-| `.github/`        | CI workflow and Dependabot config                                                                                                          |
-| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action. Each `package.json` `description` says what it does |
-| `template/`       | The files a user copies to set Tallied up                                                                                                  |
-| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                      |
-| `tests/fixtures/` | Test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject                                       |
+| Folder            | Job                                                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                             |
+| `.github/`        | CI workflow and Dependabot config                                                                                                                                    |
+| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does |
+| `template/`       | The files a user copies to set Tallied up                                                                                                                            |
+| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                |
+| `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                 |
 
 ## Run it locally
 
-Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/workflows/ci.yml`, and, for the secret
-scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
+Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/workflows/ci.yml`; [git](https://git-scm.com),
+which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); and, for
+the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
 
 | Command                                          | What it does                                                          |
 | ------------------------------------------------ | --------------------------------------------------------------------- |
