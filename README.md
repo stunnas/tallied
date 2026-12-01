@@ -9,14 +9,14 @@ you choose to show them.
 
 ## Folder map
 
-| Folder            | Job                                                                                                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                                   |
-| `.github/`        | CI workflow and Dependabot config                                                                                                                                          |
-| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does       |
-| `template/`       | The files a user copies to set Tallied up                                                                                                                                  |
-| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                      |
-| `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git repos for tests are built in code by `packages/fixtures`) |
+| Folder            | Job                                                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                             |
+| `.github/`        | CI workflow and Dependabot config                                                                                                                                    |
+| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does |
+| `template/`       | The files a user copies to set Tallied up                                                                                                                            |
+| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                |
+| `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                 |
 
 ## Run it locally
 

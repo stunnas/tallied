@@ -81,7 +81,7 @@ export async function buildRepo(spec: RepoSpec): Promise<BuiltRepo> {
       }
       const identity = identityEnv(commit);
       // The current branch's tip, so a merge that makes no commit is caught even right after a branch switch. The
-      // first commit has no tip yet, and can't be a merge: checkSpec only allows merging a branch that already exists.
+      // first commit has no tip yet; checkSpec puts it on main, so it can't be a merge.
       const before = index === 0 ? undefined : git(["rev-parse", "HEAD"]).trim();
       if (commit.merge !== undefined) {
         git(["merge", "--no-ff", "--quiet", "-m", fullMessage(commit), commit.merge], identity);
@@ -90,7 +90,7 @@ export async function buildRepo(spec: RepoSpec): Promise<BuiltRepo> {
         git(["commit", "--quiet", "--allow-empty", "-m", fullMessage(commit)], identity);
       }
       const sha = git(["rev-parse", "HEAD"]).trim();
-      if (sha === before) {
+      if (commit.merge !== undefined && sha === before) {
         // git merge exits 0 with "Already up to date" when there's nothing to merge, and makes no commit.
         throw new Error(
           `${where(commit, index)} merges ${commit.merge}, which is already merged, so it made no commit`,
@@ -134,16 +134,18 @@ function checkSpec(spec: RepoSpec): void {
       if (commit.merge === branch) throw new Error(`${at} merges ${branch} into itself`);
       if (!branches.has(commit.merge)) throw new Error(`${at} merges ${commit.merge}, which doesn't exist yet`);
     }
+    // Every other branch starts from main's tip, so main needs a commit before anything else can happen.
+    if (index === 0 && branch !== "main") throw new Error(`${at} is on ${branch}; the first commit must be on main`);
     branches.add(branch);
     for (const path of Object.keys(commit.files ?? {})) checkPath(path, at);
   });
 }
 
 /**
- * A fixture path may use only plain ASCII letters, digits, ".", "_" and "-" in each part, so no ":" (an NTFS stream
- * name such as ".git::$INDEX_ALLOCATION"), control character or Unicode trick (characters HFS+ ignores) can reach
- * .git; on top of that it can't be absolute, climb out, end a part in a dot or space, or name .git in any case or by
- * its Windows short name.
+ * A fixture path may use only plain ASCII letters, digits, ".", "_", "~" and "-" in each part, so no ":" (an NTFS stream
+ * name such as ".git::$INDEX_ALLOCATION"), space, control character or Unicode trick (characters HFS+ ignores) can
+ * reach .git. On top of that it can't be absolute, climb out, end a part in a dot, or name .git in any case or by a
+ * Windows short name: "~" is allowed only because that last rule refuses GIT~1 and the like.
  */
 function checkPath(path: string, at: string): void {
   if (path.startsWith("/")) throw new Error(`${at} uses an absolute path: ${path}`);
@@ -171,7 +173,8 @@ function isRealIsoDate(value: string): boolean {
   const [year, month, day] = [n(1), n(2), n(3)];
   // Real offsets run from -12:00 to +14:00.
   const offsetMinutes = n(8) * 60 + n(9);
-  if (n(4) > 23 || n(5) > 59 || n(6) > 59 || n(9) > 59 || offsetMinutes > 14 * 60) return false;
+  const offsetLimit = m[7]?.startsWith("-") ? 12 * 60 : 14 * 60;
+  if (n(4) > 23 || n(5) > 59 || n(6) > 59 || n(9) > 59 || offsetMinutes > offsetLimit) return false;
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
@@ -225,7 +228,8 @@ function identityEnv(commit: CommitSpec): Record<string, string> {
 function isolatedEnv(emptyConfig: string): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && !key.startsWith("GIT_")) env[key] = value;
+    // Windows variable names ignore case, so git_dir counts as GIT_DIR there.
+    if (value !== undefined && !key.toUpperCase().startsWith("GIT_")) env[key] = value;
   }
   return { ...env, GIT_CONFIG_GLOBAL: emptyConfig, GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C" };
 }

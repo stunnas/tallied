@@ -130,7 +130,8 @@ describe("buildRepo", () => {
 describe("buildRepo shuts out the machine's git setup", () => {
   test("a hostile global config, hook and GIT_ variables change nothing", async () => {
     // A home folder whose git config signs commits (which would fail with no key), converts line endings and runs a
-    // pre-commit hook that always fails; plus GIT_ variables that would redirect the author and the repo.
+    // pre-commit hook that always fails; plus GIT_ variables that would point git at another repo and pass it that
+    // failing hook through the environment.
     const home = await mkdtemp(join(tmpdir(), "tallied-hostile-home-"));
     const hooks = join(home, "hooks");
     await mkdir(hooks);
@@ -140,14 +141,25 @@ describe("buildRepo shuts out the machine's git setup", () => {
     await mkdir(join(home, ".config", "git"), { recursive: true });
     await writeFile(join(home, ".config", "git", "config"), config);
 
-    const keys = ["HOME", "USERPROFILE", "XDG_CONFIG_HOME", "GIT_AUTHOR_NAME", "GIT_DIR"] as const;
+    const keys = [
+      "HOME",
+      "USERPROFILE",
+      "XDG_CONFIG_HOME",
+      "GIT_DIR",
+      "GIT_CONFIG_COUNT",
+      "GIT_CONFIG_KEY_0",
+      "GIT_CONFIG_VALUE_0",
+    ] as const;
     const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
     Object.assign(process.env, {
       HOME: home,
       USERPROFILE: home,
       XDG_CONFIG_HOME: join(home, ".config"),
-      GIT_AUTHOR_NAME: "Intruder",
       GIT_DIR: join(home, "nowhere"),
+      // Config passed through the environment, which only dropping GIT_ variables shuts out.
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "core.hooksPath",
+      GIT_CONFIG_VALUE_0: hooks.replaceAll("\\", "/"),
     });
     try {
       const repo = await build({ commits: [{ ...base, files: { "crlf.txt": "a\r\nb\r\n" } }] });
@@ -179,6 +191,8 @@ describe("buildRepo refuses a bad spec and leaves nothing on disk", () => {
     ["an hour out of range", { ...base, date: "2026-03-01T25:00:00Z" }, "real ISO 8601 time"],
     ["an offset out of range", { ...base, date: "2026-03-01T10:00:00+15:00" }, "real ISO 8601 time"],
     ["an offset past +14:00", { ...base, date: "2026-03-01T10:00:00+14:30" }, "real ISO 8601 time"],
+    ["a negative offset past -12:00", { ...base, date: "2026-03-01T10:00:00-12:30" }, "real ISO 8601 time"],
+    ["a negative offset of -13:00", { ...base, date: "2026-03-01T10:00:00-13:00" }, "real ISO 8601 time"],
     ["offset minutes out of range", { ...base, date: "2026-03-01T10:00:00+05:60" }, "real ISO 8601 time"],
     ["a minute out of range", { ...base, date: "2026-03-01T10:60:00Z" }, "real ISO 8601 time"],
     ["a second out of range", { ...base, date: "2026-03-01T10:00:60Z" }, "real ISO 8601 time"],
@@ -214,6 +228,13 @@ describe("buildRepo refuses a bad spec and leaves nothing on disk", () => {
     ["a merge of a branch into itself", { ...base, branch: "feature", merge: "feature" }, "into itself"],
   ])("%s", async (_, commit, message) => {
     expect((await failedBuild([commit])).message).toContain(message);
+  });
+
+  test.each<[string, CommitSpec]>([
+    ["on another branch", { ...base, branch: "feature" }],
+    ["a merge into another branch", { ...base, branch: "feature", merge: "main" }],
+  ])("a first commit %s", async (_, commit) => {
+    expect((await failedBuild([commit])).message).toContain("the first commit must be on main");
   });
 
   test("an empty spec", async () => {
