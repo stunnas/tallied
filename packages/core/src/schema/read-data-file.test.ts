@@ -17,11 +17,11 @@ const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.3.0",
+    schemaVersion: "0.4.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
     settings: {
-      sources: ["s1"],
+      sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
       groups: [{ label: "Personal" }],
       anonymousRows: [{ id: REPO_ID, number: 1, show: "everything" }],
       namedRepos: [],
@@ -83,12 +83,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.3.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.4.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.3.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.4.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -108,9 +108,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.3.0"],
-    ["newer", "0.4.0", "is newer than this version of Tallied reads (0.3.0)"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.3.0)"],
+    ["missing", undefined, "is missing or not a version such as 0.4.0"],
+    ["newer", "0.5.0", "is newer than this version of Tallied reads (0.4.0)"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.4.0)"],
   ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -205,9 +205,30 @@ describe("readDataFile accepts what the publisher writes", () => {
   });
 });
 
+describe("readDataFile refuses an approved source that isn't a neutral secret name", () => {
+  const S1 = { label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" };
+  test.each([
+    ["a secret that isn't TALLIED_SOURCE_N", { ...S1, secret: "GITHUB_TOKEN" }],
+    ["a field the schema doesn't know", { ...S1, owner: "acme" }],
+    ["a kind that isn't github", { ...S1, kind: "gitlab" }],
+  ])("%s", (_name, source) => {
+    const file = sample();
+    expect(read({ ...file, settings: { ...file.settings, sources: [source] } }).ok).toBe(false);
+  });
+});
+
 describe("readDataFile holds the approved settings to the config's rules", () => {
   test.each([
-    ["sources", { sources: ["s1", "s1"] }, "/settings/sources/1"],
+    [
+      "sources",
+      {
+        sources: [
+          { label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" },
+          { ...{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }, secret: "TALLIED_SOURCE_2" },
+        ],
+      },
+      "/settings/sources/1/label",
+    ],
     [
       "anonymousRows",
       {

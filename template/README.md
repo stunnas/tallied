@@ -14,15 +14,37 @@ collects nothing yet: it publishes a data file with no activity in it.
 
 ## Setting it up
 
-1. Make a repo from these files in your account.
-2. Settings → Pages → Source: **GitHub Actions**. Then Settings → Environments → `github-pages`: limit deployments to
-   the default branch, so only this workflow on that branch can publish.
+1. Make a repo from these files in your personal account. Repos owned by an organization aren't supported: only the
+   repo's owner can approve changes, and an organization has no person to do it.
+2. Settings → Pages → Source: **GitHub Actions**, with **Enforce HTTPS** on. Then Settings → Environments →
+   `github-pages`: limit deployments to the default branch, so only this workflow on that branch can publish. This
+   also protects what you approve, which is read back from the deployed site.
 3. Add each source's token as the repository secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first). Each is a
    read-only token; the `read` job is the only one that sees it. For each source after the first, also add its line
    under the `read` step's `env:` in the workflow, such as `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
-4. Optional: add a ruleset that lets only GitHub Actions push to the `tallied` branch. Later runs will read their previous
-   data file from that branch, so nobody else should be able to change it.
-5. Run the workflow once from the Actions tab. It then runs daily.
+4. Recommended: add a ruleset on the default branch, so only you can change `tallied.yml` and the workflow, and one
+   that lets only GitHub Actions push to the `tallied` branch, which will hold your data file's history.
+5. Run the workflow from the Actions tab. Nothing is approved yet, so this first run publishes no activity: its job
+   summary lists what's waiting, by its place in `tallied.yml` (such as `/sources/0: a new source`). Check those
+   entries, then run the workflow again with **Approve waiting changes** ticked. From then on it runs daily.
 
-The `read` job runs the leak test on everything it would publish and stops the run before uploading anything if a name
-or ID you haven't chosen to show would appear. The run's log is public, so private names it learns are masked there.
+## Approving changes
+
+Any change to `tallied.yml` that would show more (a new source or a source given another secret, a newly named repo or
+owner, a new anonymous row, a row's `show` raised, or `showCount` turned on) waits the same way: daily runs keep
+publishing what you approved, and list the change in their summary until you run the workflow by hand on the default
+branch with the box ticked. Ticking it approves everything in `tallied.yml` on that branch at that moment, so check
+the file first. Only a run you start or re-run yourself can approve; the box does nothing on a scheduled run, on
+another branch, or on a run someone else starts.
+
+What you approved is read back from your deployed `tallied.json`, so the `read` job needs `pages: read` to find your
+Pages site. If that read fails (GitHub is down, the site isn't HTTPS, or the file is damaged or from an older
+version of Tallied), a run without approval stops without publishing, and your last deploy stays as it was. A run by hand with
+the box ticked publishes again, so after an update that changes the data file's version, approve one run by hand. Right
+after you approve, the site can take a few minutes to serve the new file; a run in that window may hold the changes
+back again, so approve again if it does. Approval is only as safe as your default
+branch and your Pages site: anyone who can change either could approve changes for you.
+
+The `read` job runs the leak test on everything it would publish, the job summary of every run that publishes
+included, and stops the run before uploading anything if a name or ID you haven't chosen to show would appear. The run's log is public, so private names
+it learns are masked there.

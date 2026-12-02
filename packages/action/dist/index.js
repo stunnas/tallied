@@ -6947,6 +6947,34 @@ var require_public_api = __commonJS(function(exports) {
 // packages/action/src/main.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
+
+// packages/action/src/approval.ts
+function approvesWidening(input) {
+  return input.approveInput === "true" && approvalRefusal(input) === undefined;
+}
+function approvalRefusal(input) {
+  if (input.approveInput !== "true")
+    return;
+  if (input.eventName !== "workflow_dispatch")
+    return "this run wasn't started by hand";
+  if (input.triggeringActor === "" || input.triggeringActor.toLowerCase() !== input.repositoryOwner.toLowerCase()) {
+    return "this run wasn't started by the repo's owner";
+  }
+  if (input.defaultBranch === "")
+    return "the run's event payload doesn't name the default branch";
+  if (input.ref !== `refs/heads/${input.defaultBranch}`)
+    return "this run isn't on the default branch";
+  return;
+}
+function defaultBranchOf(payload) {
+  if (typeof payload !== "object" || payload === null)
+    return "";
+  const repository = payload.repository;
+  if (typeof repository !== "object" || repository === null)
+    return "";
+  const branch = repository.default_branch;
+  return typeof branch === "string" ? branch : "";
+}
 // packages/core/src/languages/linguist-languages.json
 var linguist_languages_default = {
   source: "https://github.com/github-linguist/linguist/blob/e0c78d62c42abae6122235d8e68a7aa43eef89da/lib/linguist/languages.yml",
@@ -11068,7 +11096,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.3.0";
+var SCHEMA_VERSION = "0.4.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -11300,7 +11328,7 @@ var Repo = Union([
   }, { additionalProperties: false })
 ]);
 var ApprovedSettings = _Object_({
-  sources: _Array_(SourceLabel, { maxItems: 99 }),
+  sources: _Array_(_Object_({ label: SourceLabel, kind: Literal("github"), secret: SourceSecret }, { additionalProperties: false }), { maxItems: 99 }),
   groups: _Array_(_Object_({ label: GroupLabel }, { additionalProperties: false }), { maxItems: 20 }),
   anonymousRows: _Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }), { maxItems: 500 }),
   namedRepos: _Array_(RepoNodeId, { maxItems: 500 }),
@@ -11565,7 +11593,7 @@ function publish(collected, config) {
     generatedAt: collected.generatedAt,
     timezone: collected.timezone,
     settings: {
-      sources: config.sources.map((s) => s.label),
+      sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
       anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
       namedRepos: [...config.named.repos],
@@ -11612,6 +11640,89 @@ function compare2(a, b) {
 }
 function keyNumber(key) {
   return Number(key.slice(1));
+}
+// packages/core/src/publish/widening.ts
+function wideningChanges(config, approved) {
+  const ok = approvedLookup(approved);
+  const changes = [];
+  config.sources.forEach((source, i) => {
+    if (!ok.source(source))
+      changes.push({ kind: "source", path: `/sources/${i}` });
+  });
+  config.named.repos.forEach((id, i) => {
+    if (!ok.repos.has(id))
+      changes.push({ kind: "named-repo", path: `/named/repos/${i}` });
+  });
+  config.named.owners.forEach((login, i) => {
+    if (!ok.owner(login))
+      changes.push({ kind: "named-owner", path: `/named/owners/${i}` });
+  });
+  config.private.anonymousRows.forEach((row, i) => {
+    const path = `/private/anonymousRows/${i}`;
+    const was = ok.rows.get(row.id);
+    if (was === undefined)
+      changes.push({ kind: "anonymous-row", path, show: row.show });
+    else if (rank(row.show) > rank(was))
+      changes.push({ kind: "anonymous-show", path, from: was, to: row.show });
+  });
+  if (config.private.showCount && !ok.showCount)
+    changes.push({ kind: "show-count", path: "/private/showCount" });
+  return changes;
+}
+function narrowToApproved(config, approved) {
+  const ok = approvedLookup(approved);
+  const sources = config.sources.filter((s) => ok.source(s));
+  const labels = new Set(sources.map((s) => s.label));
+  return {
+    ...config,
+    sources,
+    groups: config.groups.map((g) => ({ ...g, sources: g.sources.filter((s) => labels.has(s)) })),
+    named: {
+      repos: config.named.repos.filter((id) => ok.repos.has(id)),
+      owners: config.named.owners.filter((login) => ok.owner(login))
+    },
+    private: {
+      ...config.private,
+      anonymousRows: config.private.anonymousRows.flatMap((row) => {
+        const was = ok.rows.get(row.id);
+        return was === undefined ? [] : [{ ...row, show: rank(row.show) > rank(was) ? was : row.show }];
+      }),
+      showCount: config.private.showCount && ok.showCount
+    }
+  };
+}
+function approvedLookup(approved) {
+  const sourceKey = (s) => `${s.label}
+${s.kind}
+${s.secret}`;
+  const sources = new Set((approved?.sources ?? []).map(sourceKey));
+  const owners = new Set((approved?.namedOwners ?? []).map((o) => o.toLowerCase()));
+  return {
+    source: (s) => sources.has(sourceKey(s)),
+    repos: new Set(approved?.namedRepos ?? []),
+    owner: (login) => owners.has(login.toLowerCase()),
+    rows: new Map((approved?.anonymousRows ?? []).map((r) => [r.id, r.show])),
+    showCount: approved?.showCount === true
+  };
+}
+function describeChange(change) {
+  switch (change.kind) {
+    case "source":
+      return `${change.path}: a new source`;
+    case "named-repo":
+      return `${change.path}: a new named repo`;
+    case "named-owner":
+      return `${change.path}: a new named owner`;
+    case "anonymous-row":
+      return `${change.path}: a new anonymous row, showing ${change.show}`;
+    case "anonymous-show":
+      return `${change.path}: an anonymous row raised from ${change.from} to ${change.to}`;
+    case "show-count":
+      return `${change.path}: the private-repo count turned on`;
+  }
+}
+function rank(level) {
+  return ANONYMOUS_SHOW_LEVELS.indexOf(level);
 }
 // packages/core/src/schema/config.ts
 var DEFAULTS = {
@@ -14627,6 +14738,22 @@ function isTimeZone(zone) {
     throw error;
   }
 }
+function isCalendarDate(date) {
+  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined)
+    return false;
+  const parsed = new Date(0);
+  parsed.setUTCFullYear(year, month - 1, day);
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+function calendarIssues(rows, table) {
+  const issues = [];
+  rows.forEach((row, index) => {
+    if (!isCalendarDate(row.date))
+      issues.push({ path: pointer3(table, index, "date"), message: "is not a real date" });
+  });
+  return issues;
+}
 
 // packages/core/src/schema/read-config.ts
 var MAX_CONFIG_BYTES = 256 * 1024;
@@ -14704,6 +14831,168 @@ function where(linePos) {
 }
 // packages/core/src/schema/read-data-file.ts
 var MAX_DATA_FILE_BYTES = 64 * 1024 * 1024;
+function readDataFile(text) {
+  if (new TextEncoder().encode(text).length > MAX_DATA_FILE_BYTES) {
+    return fail("", `is larger than ${MAX_DATA_FILE_BYTES} bytes`);
+  }
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError)
+      return fail("", "is not valid JSON");
+    throw error;
+  }
+  const version = versionIssue(value);
+  if (version !== undefined)
+    return { ok: false, issues: [version] };
+  const issues = schemaIssues(DataFileSchema, value);
+  if (issues.length > 0)
+    return { ok: false, issues };
+  const file = value;
+  const meaning = meaningIssues2(file);
+  return meaning.length > 0 ? { ok: false, issues: meaning } : { ok: true, value: file };
+}
+function meaningIssues2(file) {
+  const settings = file.settings;
+  const groups = new Set(settings.groups.map((g) => g.label));
+  const repoKeys = new Set(file.repos.map((r) => r.key));
+  const issues = [
+    ...publishingIssues({ ...settings, sources: settings.sources.map((s) => s.label) }, {
+      source: (i) => pointer3("settings", "sources", i, "label"),
+      anonymousRow: (i) => pointer3("settings", "anonymousRows", i, "id"),
+      anonymousNumber: (i) => pointer3("settings", "anonymousRows", i, "number"),
+      namedRepo: (i) => pointer3("settings", "namedRepos", i),
+      namedOwner: (i) => pointer3("settings", "namedOwners", i)
+    }),
+    ...repeatIssues(settings.groups, (g) => g.label, (i) => pointer3("settings", "groups", i), "repeats another group's label"),
+    ...repeatIssues(file.repos, (r) => r.key, (i) => pointer3("repos", i, "key"), "repeats another repo's key"),
+    ...repeatIssues(file.repos, (r) => repoKey(r.name), (i) => pointer3("repos", i, "name"), "repeats another repo's name"),
+    ...repeatIssues(file.days, (r) => `${r.date} ${r.group ?? ""}`, (i) => pointer3("days", i), "repeats another row's date and group"),
+    ...repeatIssues(file.repoDays, (r) => `${r.date} ${r.repo}`, (i) => pointer3("repoDays", i), "repeats another row's date and repo"),
+    ...calendarIssues(file.days, "days"),
+    ...calendarIssues(file.repoDays, "repoDays")
+  ];
+  if (!isCalendarDate(file.generatedAt))
+    issues.push({ path: "/generatedAt", message: "is not a real date" });
+  if (!isTimeZone(file.timezone))
+    issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
+  if (file.privateRepos !== undefined && !settings.showCount) {
+    issues.push({ path: "/privateRepos", message: "is present although settings.showCount is false" });
+  }
+  const unknownGroup = "names a group not in settings.groups";
+  file.days.forEach((row, index) => {
+    if (row.group !== null && !groups.has(row.group))
+      issues.push({ path: pointer3("days", index, "group"), message: unknownGroup });
+    issues.push(...languageIssues(row.languages, "days", index));
+  });
+  const numbers = new Set(settings.anonymousRows.map((row) => row.number));
+  file.repos.forEach((row, index) => {
+    if (row.kind === "anonymous" && !numbers.has(anonymousLabelNumber(row.name) ?? 0)) {
+      issues.push({ path: pointer3("repos", index, "name"), message: "has a number not in settings.anonymousRows" });
+    }
+  });
+  file.repoDays.forEach((row, index) => {
+    if (!repoKeys.has(row.repo))
+      issues.push({ path: pointer3("repoDays", index, "repo"), message: "names a repo key not in repos" });
+  });
+  return issues;
+}
+function languageIssues(languages, table, row) {
+  const issues = repeatIssues(languages, (l) => l.name, (i) => pointer3(table, row, "languages", i), "repeats another language in this row");
+  languages.forEach((l, i) => {
+    if (!isPublishableLanguage(l.name)) {
+      issues.push({ path: pointer3(table, row, "languages", i, "name"), message: "is not on GitHub Linguist's list" });
+    }
+  });
+  return issues;
+}
+// packages/action/src/paths.ts
+var DATA_FILE_PATH = "tallied.json";
+var SUMMARY_PATH = "run summary";
+
+// packages/action/src/baseline.ts
+async function fetchBaseline(input) {
+  const get = input.fetch ?? fetch;
+  const timeout = input.timeoutMs ?? 30000;
+  const maxBytes = input.maxBytes ?? MAX_DATA_FILE_BYTES;
+  let site;
+  try {
+    const pages = await get(`${input.apiUrl}/repos/${input.repository}/pages`, {
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${input.token}`,
+        "x-github-api-version": "2022-11-28"
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(timeout)
+    });
+    if (pages.status === 404)
+      return absent("this repo has no Pages site yet");
+    if (!pages.ok)
+      return failed(`the Pages API answered ${pages.status}`);
+    const body = await pages.json();
+    const htmlUrl = typeof body === "object" && body !== null ? body.html_url : undefined;
+    if (typeof htmlUrl !== "string" || !htmlUrl.startsWith("https://")) {
+      return failed("the Pages site has no HTTPS address: turn on Enforce HTTPS in Settings, then Pages");
+    }
+    site = new URL(htmlUrl.endsWith("/") ? htmlUrl : `${htmlUrl}/`);
+  } catch (error) {
+    return failed(`the Pages API ${requestError(error)}`);
+  }
+  try {
+    const url = new URL(DATA_FILE_PATH, site);
+    if (input.cacheKey !== undefined)
+      url.searchParams.set("run", input.cacheKey);
+    const response = await get(url, { redirect: "follow", signal: AbortSignal.timeout(timeout) });
+    const landed = new URL(response.url === "" ? url : response.url);
+    if (landed.protocol !== "https:" || landed.host !== site.host) {
+      await response.body?.cancel();
+      return failed(`the site redirected ${DATA_FILE_PATH} off its HTTPS host`);
+    }
+    if (response.status === 404)
+      return absent(`the site has no ${DATA_FILE_PATH} yet`);
+    if (!response.ok)
+      return failed(`the site answered ${response.status} for ${DATA_FILE_PATH}`);
+    const text = await readCapped(response, maxBytes);
+    if (text === undefined)
+      return failed(`the deployed ${DATA_FILE_PATH} is over ${maxBytes} bytes`);
+    const read = readDataFile(text);
+    if (!read.ok)
+      return failed(`the deployed ${DATA_FILE_PATH} doesn't pass the data-file reader`);
+    return { outcome: "found", file: read.value };
+  } catch (error) {
+    return failed(`the site's ${DATA_FILE_PATH} ${requestError(error)}`);
+  }
+}
+function absent(reason) {
+  return { outcome: "absent", reason };
+}
+function failed(reason) {
+  return { outcome: "failed", reason };
+}
+function requestError(error) {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "TimeoutError")
+    return "timed out";
+  if (name === "SyntaxError")
+    return "answer wasn't JSON";
+  return `request failed (${name || "unknown error"})`;
+}
+async function readCapped(response, maxBytes) {
+  if (response.body === null)
+    return "";
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > maxBytes)
+      return;
+    chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 // packages/action/src/mask.ts
 function privateTerms(collected) {
   const terms = new Set;
@@ -15582,13 +15871,13 @@ var DURATION = new RegExp(`^\\s*(?:${CLOCK}|indefinite)\\s*$`);
 var REPEAT_COUNT = /^\s*(?:\d+(?:\.\d+)?|\.\d+|indefinite)\s*$/;
 function checkCard(svg, options = {}) {
   if (new TextEncoder().encode(svg).length > MAX_CARD_BYTES)
-    return failed("size", 0);
+    return failed2("size", 0);
   let root;
   try {
     root = parseXml(svg);
   } catch (error) {
     if (error instanceof CardSyntaxError)
-      return failed(error.rule, error.line);
+      return failed2(error.rule, error.line);
     throw error;
   }
   const violations = [];
@@ -15601,7 +15890,7 @@ function checkCard(svg, options = {}) {
   };
   const elements = allElements(root);
   if (elements.length > MAX_ELEMENTS)
-    return failed("element-count", 0);
+    return failed2("element-count", 0);
   const ids = collectIds(elements, report);
   if (root.name !== "svg")
     report.add("element", root.line);
@@ -15613,18 +15902,18 @@ function checkCard(svg, options = {}) {
     return { ok: false, violations };
   const out = writeXml(root);
   if (new TextEncoder().encode(out).length > MAX_CARD_BYTES)
-    return failed("size", 0);
+    return failed2("size", 0);
   try {
     if (writeXml(parseXml(out)) !== out)
-      return failed("rewrite", 0);
+      return failed2("rewrite", 0);
   } catch (error) {
     if (!(error instanceof CardSyntaxError))
       throw error;
-    return failed("rewrite", 0);
+    return failed2("rewrite", 0);
   }
   return { ok: true, svg: out };
 }
-function failed(rule, line) {
+function failed2(rule, line) {
   return { ok: false, violations: [{ rule, line }] };
 }
 function allElements(root) {
@@ -15835,22 +16124,24 @@ function withCss(report, line, run) {
   }
 }
 // packages/action/src/read-run.ts
-var DATA_FILE_PATH = "tallied.json";
 function readRun(input) {
   const parsed = readConfig(input.configText);
   if (!parsed.ok)
     return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
-  const config = parsed.value;
+  const changes = wideningChanges(parsed.value, input.approved);
+  const config = input.approveWidening ? parsed.value : narrowToApproved(parsed.value, input.approved);
   const collected = {
     generatedAt: toSeconds(input.now),
     timezone: config.timezone ?? "UTC",
-    repos: [],
-    days: []
+    repos: input.activity?.repos ?? [],
+    days: input.activity?.days ?? []
   };
   const dataFile = publish(collected, config);
   const text = `${JSON.stringify(dataFile)}
 `;
   const files = [{ path: DATA_FILE_PATH, text }];
+  const baseline = input.baseline ?? (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
+  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal);
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -15859,13 +16150,42 @@ function readRun(input) {
       collected,
       config,
       dataFile,
-      files,
+      files: [...files, { path: SUMMARY_PATH, text: summary }],
       terms: { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner
     }).map(leakProblem),
     ...files.flatMap(cardProblems)
   ];
-  return problems.length === 0 ? { ok: true, config, collected, files } : { ok: false, collected, problems };
+  return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, collected, problems };
+}
+function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
+  const lines = ["## Tallied", ""];
+  if (approvalRefusal !== undefined) {
+    lines.push(`"Approve waiting changes" was ticked, but it can't approve this run: ${approvalRefusal}.`, "");
+  }
+  if (baseline.outcome === "found")
+    lines.push("Approved settings: from the deployed tallied.json.");
+  else if (baseline.outcome === "absent") {
+    lines.push(wideningApproved ? `No approved settings before this run (${baseline.reason}).` : `No approved settings yet (${baseline.reason}), so nothing counts as approved.`);
+  } else {
+    lines.push(`The approved settings couldn't be read (${baseline.reason}); this run approved the config as written.`);
+  }
+  lines.push("");
+  if (changes.length === 0) {
+    lines.push("Everything in the config is approved; nothing is waiting.");
+  } else if (wideningApproved) {
+    lines.push(`Published ${changes.length} change(s) you approved on this run:`, "");
+    for (const change of changes)
+      lines.push(`- ${describeChange(change)}`);
+  } else {
+    lines.push(`${changes.length} change(s) in the config would show more, and are waiting for your approval:`, "");
+    for (const change of changes)
+      lines.push(`- ${describeChange(change)}`);
+    lines.push("", "Everything else was published. To publish these too, check the config, then run this workflow by hand from " + 'the Actions tab on the default branch with "Approve waiting changes" ticked.');
+  }
+  return `${lines.join(`
+`)}
+`;
 }
 function toSeconds(date) {
   return `${date.toISOString().slice(0, 19)}Z`;
@@ -15885,6 +16205,7 @@ function cardProblems(file) {
 }
 
 // packages/action/src/workflow.ts
+import { appendFileSync } from "node:fs";
 import { EOL } from "node:os";
 function escapeData(value) {
   return value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll(`
@@ -15892,7 +16213,7 @@ function escapeData(value) {
 }
 function workflow(env = process.env, write = (text) => process.stdout.write(text), fail = () => {
   process.exitCode = 1;
-}) {
+}, append = (path, text) => appendFileSync(path, text)) {
   const command = (name, message) => write(`::${name}::${escapeData(message)}${EOL}`);
   return {
     getInput(name, required = false) {
@@ -15907,6 +16228,13 @@ function workflow(env = process.env, write = (text) => process.stdout.write(text
     setFailed(message) {
       fail();
       command("error", message);
+    },
+    appendSummary(markdown) {
+      const path = env.GITHUB_STEP_SUMMARY ?? "";
+      if (path !== "")
+        append(path, markdown.endsWith(`
+`) ? markdown : `${markdown}
+`);
     }
   };
 }
@@ -15990,21 +16318,59 @@ function gitIn(cwd, token) {
 }
 
 // packages/action/src/main.ts
-async function main(wf = workflow(), env = process.env) {
+async function main(wf = workflow(), env = process.env, outside = {}) {
   const command = wf.getInput("command", true);
   const outDir = resolve2(wf.getInput("out-dir", true));
+  const token = wf.getInput("token");
+  if (token !== "")
+    wf.setSecret(token);
+  const repository = env.GITHUB_REPOSITORY ?? "";
+  if (repository === "")
+    throw new Error("GITHUB_REPOSITORY isn't set.");
+  const now = outside.now ?? (() => new Date);
   if (command === "read")
-    return read(wf, env, wf.getInput("config", true), outDir);
+    return read(wf, env, outside, now(), { configPath: wf.getInput("config", true), outDir, token, repository });
   if (command === "write")
-    return write2(wf, env, outDir, wf.getInput("token"));
+    return write2(wf, env, now(), { outDir, token, repository });
   throw new Error(`Unknown command "${command}": use read or write.`);
 }
-async function read(wf, env, configPath, outDir) {
+async function read(wf, env, outside, now, inputs) {
+  if (inputs.token === "")
+    throw new Error("read needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  const approval = {
+    eventName: env.GITHUB_EVENT_NAME ?? "",
+    triggeringActor: env.GITHUB_TRIGGERING_ACTOR ?? "",
+    repositoryOwner: env.GITHUB_REPOSITORY_OWNER ?? "",
+    ref: env.GITHUB_REF ?? "",
+    defaultBranch: defaultBranchOf(await readEvent(env.GITHUB_EVENT_PATH)),
+    approveInput: wf.getInput("approve")
+  };
+  const approveWidening = approvesWidening(approval);
+  const refusal = approvalRefusal(approval);
+  const baseline = await fetchBaseline({
+    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
+    repository: inputs.repository,
+    token: inputs.token,
+    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
+    ...outside.fetch === undefined ? {} : { fetch: outside.fetch }
+  });
+  if (baseline.outcome === "failed" && !approveWidening) {
+    const ticked = refusal === undefined ? "" : `"Approve waiting changes" was ticked, but ${refusal}. `;
+    wf.appendSummary(`## Tallied
+
+Nothing was published: the approved settings couldn't be read (${baseline.reason}). The last ` + `deploy stays. ${ticked}If this keeps happening, run this workflow by hand on the default branch with ` + `"Approve waiting changes" ticked.
+`);
+    throw new Error(`Nothing was written: the approved settings couldn't be read (${baseline.reason}).`);
+  }
   const result = readRun({
-    configText: await readFile(configPath, "utf8"),
-    configName: configPath,
-    now: new Date,
-    talliedOwner: env.GITHUB_REPOSITORY_OWNER ?? ""
+    configText: await readFile(inputs.configPath, "utf8"),
+    configName: inputs.configPath,
+    now,
+    talliedOwner: env.GITHUB_REPOSITORY_OWNER ?? "",
+    approved: baseline.outcome === "found" ? baseline.file.settings : undefined,
+    baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
+    approveWidening,
+    ...refusal === undefined ? {} : { approvalRefusal: refusal }
   });
   if (result.collected !== undefined)
     maskAll(privateTerms(result.collected), wf.setSecret);
@@ -16014,26 +16380,32 @@ async function read(wf, env, configPath, outDir) {
     throw new Error(`Nothing was written: ${result.problems.length} problem(s) found.`);
   }
   for (const file of result.files) {
-    const target = resolve2(outDir, file.path);
-    if (!target.startsWith(outDir + sep))
+    const target = resolve2(inputs.outDir, file.path);
+    if (!target.startsWith(inputs.outDir + sep))
       throw new Error("An output path points outside out-dir.");
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.text);
   }
-  wf.info(`Wrote ${result.files.length} file(s); every check passed.`);
+  wf.appendSummary(result.summary);
+  const waiting = result.wideningApproved ? 0 : result.changes.length;
+  wf.info(`Wrote ${result.files.length} file(s); every check passed.` + (waiting > 0 ? ` ${waiting} change(s) are waiting for approval: see the job summary.` : ""));
 }
-async function write2(wf, env, filesDir, token) {
-  if (token !== "")
-    wf.setSecret(token);
+async function readEvent(path) {
+  if (path === undefined || path === "")
+    return;
+  try {
+    return JSON.parse(await readFile(path, "utf8"));
+  } catch {
+    return;
+  }
+}
+async function write2(wf, env, now, inputs) {
   const server = env.GITHUB_SERVER_URL ?? "https://github.com";
-  const repository = env.GITHUB_REPOSITORY ?? "";
-  if (repository === "")
-    throw new Error("GITHUB_REPOSITORY isn't set.");
   const result = await writeBranch({
-    filesDir,
-    remote: `${server}/${repository}.git`,
-    ...token === "" ? {} : { token },
-    date: new Date().toISOString().slice(0, 10)
+    filesDir: inputs.outDir,
+    remote: `${server}/${inputs.repository}.git`,
+    ...inputs.token === "" ? {} : { token: inputs.token },
+    date: now.toISOString().slice(0, 10)
   });
   wf.info(result.changed ? `Committed ${result.commit} to the tallied branch.` : "Nothing changed; no commit.");
 }

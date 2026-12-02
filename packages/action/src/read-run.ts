@@ -1,25 +1,39 @@
 // The `read` command's work, with no file or network access: config text in, the files to publish out. It reads the
 // config, publishes the data file from what was collected, and checks everything before anything leaves the job: the
-// leak test on every file, the card check on every card, and the data file against the size its readers accept. Any
-// problem stops the run.
+// leak test on every file and on the run summary, the card check on every card, and the data file against the size
+// its readers accept. Any problem stops the run.
+//
+// The widening gate (core's widening.ts) decides which config is published: the config as written when the owner
+// approved this run, otherwise the config narrowed to the baseline's approved settings, with what's held back listed
+// in the run summary by its place in the config.
 //
 // Sources aren't built yet, so a run collects nothing and publishes an empty data file; the source packages fill in
 // `collected` and the leak terms.
 
 import {
+  type ApprovedSettings,
   type Collected,
+  describeChange,
   type Issue,
   type LeakViolation,
   leakTest,
   MAX_DATA_FILE_BYTES,
+  narrowToApproved,
   type OutputFile,
   publish,
   type ResolvedConfig,
   readConfig,
+  type WideningChange,
+  wideningChanges,
 } from "@tallied/core";
 import { checkCard } from "@tallied/render-cards";
 
-export const DATA_FILE_PATH = "tallied.json";
+import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
+
+/** What the run knows about its baseline, for the summary. */
+export type BaselineState =
+  | { readonly outcome: "found" }
+  | { readonly outcome: "absent" | "failed"; readonly reason: string };
 
 export interface ReadRunInput {
   readonly configText: string;
@@ -28,6 +42,16 @@ export interface ReadRunInput {
   readonly now: Date;
   /** The account that owns the user's Tallied repo, from GITHUB_REPOSITORY_OWNER. */
   readonly talliedOwner: string;
+  /** The approved settings from the deployed data file, or undefined when there are none. */
+  readonly approved: ApprovedSettings | undefined;
+  /** How the baseline was found, for the summary. Defaults to found or absent, by `approved`. */
+  readonly baseline?: BaselineState;
+  /** True only on a run the owner started by hand with the approval box ticked (approval.ts decides). */
+  readonly approveWidening: boolean;
+  /** Why a ticked approval box didn't approve this run (approval.ts), for the summary. */
+  readonly approvalRefusal?: string;
+  /** What the sources collected. Sources aren't built yet, so a run collects nothing; tests pass their own. */
+  readonly activity?: Pick<Collected, "repos" | "days">;
   /** The largest data file allowed, in bytes. Tests lower it. */
   readonly maxDataFileBytes?: number;
 }
@@ -37,23 +61,40 @@ export interface ReadRunInput {
  * every private name before it logs a single problem.
  */
 export type ReadRunResult =
-  | { readonly ok: true; readonly config: ResolvedConfig; readonly collected: Collected; readonly files: OutputFile[] }
+  | {
+      readonly ok: true;
+      /** The config this run published with: as written, or narrowed to the approved settings. */
+      readonly config: ResolvedConfig;
+      readonly collected: Collected;
+      readonly files: OutputFile[];
+      /** The widening changes in the config: published if `wideningApproved`, otherwise waiting. */
+      readonly changes: readonly WideningChange[];
+      /** Whether this run approved the widening changes (and so published the config as written). */
+      readonly wideningApproved: boolean;
+      /** Markdown for the job summary, leak-tested like the files. */
+      readonly summary: string;
+    }
   | { readonly ok: false; readonly collected?: Collected; readonly problems: readonly string[] };
 
 export function readRun(input: ReadRunInput): ReadRunResult {
   const parsed = readConfig(input.configText);
   if (!parsed.ok) return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
-  const config = parsed.value;
+  const changes = wideningChanges(parsed.value, input.approved);
+  const config = input.approveWidening ? parsed.value : narrowToApproved(parsed.value, input.approved);
   const collected: Collected = {
     generatedAt: toSeconds(input.now),
     timezone: config.timezone ?? "UTC",
-    repos: [],
-    days: [],
+    repos: input.activity?.repos ?? [],
+    days: input.activity?.days ?? [],
   };
   const dataFile = publish(collected, config);
   // Compact: the file is for programs, and indentation makes a large account's file about two-thirds larger.
   const text = `${JSON.stringify(dataFile)}\n`;
   const files: OutputFile[] = [{ path: DATA_FILE_PATH, text }];
+  const baseline: BaselineState =
+    input.baseline ??
+    (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
+  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal);
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -64,13 +105,54 @@ export function readRun(input: ReadRunInput): ReadRunResult {
       collected,
       config,
       dataFile,
-      files,
+      files: [...files, { path: SUMMARY_PATH, text: summary }],
       terms: { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner,
     }).map(leakProblem),
     ...files.flatMap(cardProblems),
   ];
-  return problems.length === 0 ? { ok: true, config, collected, files } : { ok: false, collected, problems };
+  return problems.length === 0
+    ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary }
+    : { ok: false, collected, problems };
+}
+
+/** The job summary: what the run published against what was approved. Places in the config only, never values. */
+export function runSummary(
+  changes: readonly WideningChange[],
+  wideningApproved: boolean,
+  baseline: BaselineState,
+  approvalRefusal?: string,
+): string {
+  const lines = ["## Tallied", ""];
+  if (approvalRefusal !== undefined) {
+    lines.push(`"Approve waiting changes" was ticked, but it can't approve this run: ${approvalRefusal}.`, "");
+  }
+  if (baseline.outcome === "found") lines.push("Approved settings: from the deployed tallied.json.");
+  else if (baseline.outcome === "absent") {
+    lines.push(
+      wideningApproved
+        ? `No approved settings before this run (${baseline.reason}).`
+        : `No approved settings yet (${baseline.reason}), so nothing counts as approved.`,
+    );
+  } else {
+    lines.push(`The approved settings couldn't be read (${baseline.reason}); this run approved the config as written.`);
+  }
+  lines.push("");
+  if (changes.length === 0) {
+    lines.push("Everything in the config is approved; nothing is waiting.");
+  } else if (wideningApproved) {
+    lines.push(`Published ${changes.length} change(s) you approved on this run:`, "");
+    for (const change of changes) lines.push(`- ${describeChange(change)}`);
+  } else {
+    lines.push(`${changes.length} change(s) in the config would show more, and are waiting for your approval:`, "");
+    for (const change of changes) lines.push(`- ${describeChange(change)}`);
+    lines.push(
+      "",
+      "Everything else was published. To publish these too, check the config, then run this workflow by hand from " +
+        'the Actions tab on the default branch with "Approve waiting changes" ticked.',
+    );
+  }
+  return `${lines.join("\n")}\n`;
 }
 
 /** The timestamp the data file takes: UTC to the second, as `2026-12-02T06:00:00Z`. */

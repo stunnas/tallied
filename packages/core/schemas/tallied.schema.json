@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.3.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.4.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -40,9 +40,29 @@
         "sources": {
           "type": "array",
           "items": {
-            "type": "string",
-            "pattern": "^s[1-9][0-9]?$",
-            "description": "A neutral source label (s1, s2, ...). It never encodes who owns the source."
+            "type": "object",
+            "required": [
+              "label",
+              "kind",
+              "secret"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "pattern": "^s[1-9][0-9]?$",
+                "description": "A neutral source label (s1, s2, ...). It never encodes who owns the source."
+              },
+              "kind": {
+                "type": "string",
+                "const": "github"
+              },
+              "secret": {
+                "type": "string",
+                "pattern": "^TALLIED_SOURCE_[1-9][0-9]?$",
+                "description": "The name of the repository secret holding this source's read-only token. Never a value."
+              }
+            },
+            "additionalProperties": false
           },
           "maxItems": 99
         },

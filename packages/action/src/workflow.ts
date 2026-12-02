@@ -1,8 +1,11 @@
-// The five runner calls the Action makes, written in GitHub's workflow-command format: read an input, mask a value,
-// log a line or an error, and fail the step. They match @actions/core's behavior for these calls (the same escaping,
-// checked with its test cases), so the bundle doesn't carry the toolkit and the HTTP client it brings. A value
-// reaches the runner from this process's stdout, escaped, never through a shell.
+// The runner calls the Action makes. Three are workflow commands written to stdout: mask a value, log an error, and
+// fail the step; logging a line writes it as it is. They match @actions/core's behavior for these calls (the same escaping, checked with its
+// test cases), so the bundle doesn't carry the toolkit and the HTTP client it brings, and a value reaches the runner
+// from this process's stdout, escaped, never through a shell. Reading an input reads its INPUT_* variable, as the
+// toolkit does. Adding to the job summary appends Markdown to the GITHUB_STEP_SUMMARY file, and does nothing when
+// there's no such file.
 
+import { appendFileSync } from "node:fs";
 import { EOL } from "node:os";
 
 export interface Workflow {
@@ -14,6 +17,8 @@ export interface Workflow {
   error(message: string): void;
   /** Logs the error and makes the step fail when the process exits. */
   setFailed(message: string): void;
+  /** Appends Markdown to the job summary (the GITHUB_STEP_SUMMARY file). Without that file, it does nothing. */
+  appendSummary(markdown: string): void;
 }
 
 /** Escapes a command's message, as the toolkit does, so a value can't end the command or start another. */
@@ -27,6 +32,7 @@ export function workflow(
   fail: () => void = () => {
     process.exitCode = 1;
   },
+  append: (path: string, text: string) => void = (path, text) => appendFileSync(path, text),
 ): Workflow {
   const command = (name: string, message: string) => write(`::${name}::${escapeData(message)}${EOL}`);
   return {
@@ -42,6 +48,10 @@ export function workflow(
     setFailed(message) {
       fail();
       command("error", message);
+    },
+    appendSummary(markdown) {
+      const path = env.GITHUB_STEP_SUMMARY ?? "";
+      if (path !== "") append(path, markdown.endsWith("\n") ? markdown : `${markdown}\n`);
     },
   };
 }

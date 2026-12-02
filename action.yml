@@ -9,8 +9,9 @@ branding:
 inputs:
   command:
     description: >-
-      read: read the config, publish the data file and check it with the leak test, the card check and the size
-      limit, writing the files to out-dir only if every check passes. write: commit the files in out-dir to the tallied branch, only
+      read: read the config and the deployed baseline, hold back changes that would show more until they're approved,
+      publish the data file and check it with the leak test, the card check and the size limit, writing the files to
+      out-dir only if every check passes. write: commit the files in out-dir to the tallied branch, only
       when something changed.
     required: true
   out-dir:
@@ -22,10 +23,16 @@ inputs:
     default: tallied.yml
   token:
     description: >-
-      A token that can push to this repo's tallied branch (used by write only). The workflow's own GITHUB_TOKEN, with
-      contents: write on the write job alone.
+      The workflow's own GITHUB_TOKEN. read needs it, only to find this repo's Pages site (pages: read), and fails
+      without it; write uses it to push the tallied branch (contents: write, on the write job alone).
     required: false
     default: ""
+  approve:
+    description: >-
+      "true" to publish the changes waiting for approval (used by read only). It counts only on a run the owner of this
+      repo starts or re-runs by hand on the default branch; the workflow passes its "Approve waiting changes" box here.
+    required: false
+    default: "false"
 
 runs:
   using: node24

@@ -1,6 +1,6 @@
 # Tallied's config.
 # Every name here is checked: see the Tallied README, "Private work", for what's published.
-schemaVersion: 0.3.0
+schemaVersion: 0.4.0
 timezone: UTC
 sources:
   # One source per token. The token lives in the repository secret named here, never in this file.

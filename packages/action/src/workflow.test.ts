@@ -4,6 +4,7 @@ import { escapeData, workflow } from "./workflow.ts";
 
 function capture(env: Record<string, string> = {}) {
   const lines: string[] = [];
+  const appended: [string, string][] = [];
   let failed = false;
   const wf = workflow(
     env,
@@ -11,8 +12,9 @@ function capture(env: Record<string, string> = {}) {
     () => {
       failed = true;
     },
+    (path, text) => appended.push([path, text]),
   );
-  return { wf, lines, failed: () => failed };
+  return { wf, lines, appended, failed: () => failed };
 }
 
 describe("escapeData", () => {
@@ -54,6 +56,19 @@ describe("workflow", () => {
     expect(wf.getInput("out-dir")).toBe("out");
     expect(wf.getInput("my input")).toBe("x");
     expect(wf.getInput("missing")).toBe("");
+  });
+
+  test("appendSummary adds to the GITHUB_STEP_SUMMARY file, ending with a newline, and logs nothing", () => {
+    const { wf, lines, appended } = capture({ GITHUB_STEP_SUMMARY: "/runner/summary.md" });
+    wf.appendSummary("## Tallied");
+    expect(appended).toEqual([["/runner/summary.md", "## Tallied\n"]]);
+    expect(lines).toEqual([]);
+  });
+
+  test("appendSummary does nothing without a summary file", () => {
+    const { wf, appended } = capture();
+    wf.appendSummary("## Tallied");
+    expect(appended).toEqual([]);
   });
 
   test("a required input that's missing or blank throws", () => {
