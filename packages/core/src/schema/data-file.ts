@@ -16,6 +16,7 @@ import {
   RepoNodeId,
   SchemaVersion,
   SourceLabel,
+  SourceSecret,
   TimeZone,
 } from "./fields.ts";
 
@@ -87,12 +88,20 @@ const Repo = Type.Union([
   ),
 ]);
 
-// The publishing settings in force when this file was made: IDs, numbers, labels and levels only, all already public in
-// tallied.yml. They're meant to be read back from the deployed file by the next run as its baseline for what may be
-// shown; that file is untrusted, so the baseline may only ever narrow what is shown.
+// The publishing settings in force when this file was made: IDs, numbers, labels, levels and secret names only, all
+// already public in tallied.yml and the workflow. The next run reads them back from the file deployed to Pages
+// (packages/action/src/baseline.ts) as the approved settings; that file is untrusted, so they may only ever narrow what
+// is shown. A source is approved by its label, kind and secret name together, so pointing a label at another secret
+// counts as a new source.
 const ApprovedSettings = Type.Object(
   {
-    sources: Type.Array(SourceLabel, { maxItems: 99 }),
+    sources: Type.Array(
+      Type.Object(
+        { label: SourceLabel, kind: Type.Literal("github"), secret: SourceSecret },
+        { additionalProperties: false },
+      ),
+      { maxItems: 99 },
+    ),
     groups: Type.Array(Type.Object({ label: GroupLabel }, { additionalProperties: false }), { maxItems: 20 }),
     anonymousRows: Type.Array(
       Type.Object({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }),

@@ -1,5 +1,6 @@
-// Reads tallied.json. A previous data file is meant to be read back from the tallied branch or from Pages, where anyone
-// who can push could have changed it, so it's treated as untrusted input: size-limited, version-checked, schema-checked
+// Reads tallied.json. The next run reads the deployed file back from Pages as its approved settings
+// (packages/action/src/baseline.ts), and anyone who can deploy there could have changed it, so it's treated as
+// untrusted input: size-limited, version-checked, schema-checked
 // and cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
 // stages run.
 import { isPublishableLanguage } from "../languages/languages.ts";
@@ -36,14 +37,17 @@ function meaningIssues(file: DataFile): Issue[] {
   const groups = new Set(settings.groups.map((g) => g.label));
   const repoKeys = new Set(file.repos.map((r) => r.key));
   const issues: Issue[] = [
-    // The settings are meant to be the next run's baseline for what may be shown, so they meet the config's rules.
-    ...publishingIssues(settings, {
-      source: (i) => pointer("settings", "sources", i),
-      anonymousRow: (i) => pointer("settings", "anonymousRows", i, "id"),
-      anonymousNumber: (i) => pointer("settings", "anonymousRows", i, "number"),
-      namedRepo: (i) => pointer("settings", "namedRepos", i),
-      namedOwner: (i) => pointer("settings", "namedOwners", i),
-    }),
+    // The settings are the next run's approved settings, so they meet the config's rules.
+    ...publishingIssues(
+      { ...settings, sources: settings.sources.map((s) => s.label) },
+      {
+        source: (i) => pointer("settings", "sources", i, "label"),
+        anonymousRow: (i) => pointer("settings", "anonymousRows", i, "id"),
+        anonymousNumber: (i) => pointer("settings", "anonymousRows", i, "number"),
+        namedRepo: (i) => pointer("settings", "namedRepos", i),
+        namedOwner: (i) => pointer("settings", "namedOwners", i),
+      },
+    ),
     ...repeatIssues(
       settings.groups,
       (g) => g.label,

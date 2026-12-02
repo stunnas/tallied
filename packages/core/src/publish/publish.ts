@@ -67,7 +67,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     generatedAt: collected.generatedAt,
     timezone: collected.timezone,
     settings: {
-      sources: config.sources.map((s) => s.label),
+      sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
       anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
       namedRepos: [...config.named.repos],

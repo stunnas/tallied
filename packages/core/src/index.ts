@@ -15,6 +15,13 @@ export { type LeakInput, type LeakViolation, leakTest } from "./publish/leak-tes
 export { type LeakTerms, type OutputFile, scanText, type TextRule, type TextViolation } from "./publish/leak-text.ts";
 export { publish } from "./publish/publish.ts";
 export {
+  type ApprovedSettings,
+  describeChange,
+  narrowToApproved,
+  type WideningChange,
+  wideningChanges,
+} from "./publish/widening.ts";
+export {
   type Config,
   type ConfigGroup,
   ConfigSchema,
