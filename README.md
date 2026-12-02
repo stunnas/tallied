@@ -74,6 +74,27 @@ rule, file and line. It also checks the data file without trusting the filter (`
 exactly what the filter makes; each hidden repo must be indistinguishable from others in its block, or reach only the
 all-groups commit figures; and each anonymous row must hide what its setting says.
 
+## Cards: escaping and the card check
+
+Cards will hold outside text (repo and language names, labels) and, later, a user's own CSS, so `render-cards` has
+two guards, both in place before any real card exists:
+
+- **Escaping** (`packages/render-cards/src/escape.ts`): every piece of outside text goes into SVG or HTML through
+  `escapeText` or `escapeAttribute`, so it shows as text and never as markup. Characters XML can't hold become U+FFFD.
+- **The card check** (`checkCard`, in `src/check/`): reads a card the way a browser would, with entities and CSS
+  escapes decoded, and refuses anything outside an allow-list (`src/check/allow.ts`). A card has SVG elements only,
+  with no scripts, event handlers, links, images or `<foreignObject>`. It has no comments, CDATA, processing
+  instructions or DOCTYPE, and no namespace but SVG and XLink. Its only references are to elements in the same card,
+  plus the `data:` URLs of the fonts the build itself embeds. Its CSS is limited to listed properties, functions,
+  selectors and at-rules, with no custom properties, `var()` or `attr()`. Cards may animate, but only on load or on a
+  timer, never on hover, focus, a click or another user event. What ships is the checked tree written back out, never
+  the input, and reading and writing it again must give the same bytes. A violation names its rule and line, never
+  the text, so a public log can't leak anything.
+
+A throwaway stub layout (`stub-layout.ts`) runs the injection test (`injection.test.ts`) through both guards: crafted
+repo names must come out as plain text, and every refused case must fail with its rule. The card renderer will
+replace the stub and must pass the same cases unchanged.
+
 ## Design tokens
 
 `tokens/tallied.tokens.json` is the source for every output's colors, shadows, spacing, radius, type and motion: the

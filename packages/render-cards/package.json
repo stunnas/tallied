@@ -2,6 +2,6 @@
   "name": "@tallied/render-cards",
   "private": true,
   "type": "module",
-  "description": "Renders profile cards to static SVG from the data file.",
+  "description": "Renders profile cards to SVG from the data file, escapes outside text, and checks every card against an allow-list.",
   "exports": "./src/index.ts"
 }
