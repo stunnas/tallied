@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { extractLanguageNames, gitBlobSha, linguistFile, parseArguments } from "./extract-linguist.ts";
+import {
+  checkLanguagesBlob,
+  extractLanguageNames,
+  gitBlobSha,
+  linguistFile,
+  parseArguments,
+} from "./extract-linguist.ts";
 
 const SAMPLE = `# Comment at the top
 ---
@@ -71,6 +77,20 @@ describe("gitBlobSha", () => {
   });
 });
 
+describe("checkLanguagesBlob", () => {
+  const hello = Buffer.from("hello\n");
+  test("accepts the file the blob SHA names", () => {
+    expect(checkLanguagesBlob(hello, "ce013625030ba8dba906f756967f9e9ca394464a")).toBeUndefined();
+  });
+
+  test("refuses any other file", () => {
+    expect(checkLanguagesBlob(hello, "a".repeat(40))).toMatch(/isn't the blob given/);
+    expect(checkLanguagesBlob(Buffer.from("hello\r\n"), "ce013625030ba8dba906f756967f9e9ca394464a")).toMatch(
+      /isn't the blob given/,
+    );
+  });
+});
+
 describe("parseArguments", () => {
   const sha = "a".repeat(40);
   test("accepts a path, a release and three full SHAs", () => {
@@ -82,6 +102,8 @@ describe("parseArguments", () => {
     ["a release that isn't vX.Y.Z", ["l.yml", "latest", sha, sha, sha]],
     ["a short SHA", ["l.yml", "v9.7.0", "abc123", sha, sha]],
     ["an uppercase SHA", ["l.yml", "v9.7.0", "A".repeat(40), sha, sha]],
+    ["a short languages blob", ["l.yml", "v9.7.0", sha, "abc123", sha]],
+    ["a short license blob", ["l.yml", "v9.7.0", sha, sha, "abc123"]],
   ])("refuses %s", (_, args) => {
     expect(parseArguments(args)).toBeUndefined();
   });

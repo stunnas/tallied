@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Value } from "typebox/value";
-import { anonymousLabel, anonymousLabelNumber, PlainText } from "./fields.ts";
+import { anonymousLabel, anonymousLabelNumber, MAX_ANONYMOUS_NUMBER, PlainText } from "./fields.ts";
 
 const Label = PlainText(40, "a test label");
 
@@ -63,6 +63,10 @@ describe("PlainText accepts", () => {
 });
 
 describe("the anonymous label", () => {
+  test("the highest number is all nines, so the label pattern's digit count is exact", () => {
+    expect(String(MAX_ANONYMOUS_NUMBER)).toMatch(/^9+$/);
+  });
+
   test.each([1, 7, 999])("reads back the number it was built with (%i)", (n) => {
     expect(anonymousLabelNumber(anonymousLabel(n))).toBe(n);
   });

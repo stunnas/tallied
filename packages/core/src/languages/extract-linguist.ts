@@ -19,9 +19,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Value } from "typebox/value";
 import { isMap, isScalar, parseDocument } from "yaml";
-import { PlainText } from "../schema/fields.ts";
+import { LanguageName } from "../schema/fields.ts";
 
-const LANGUAGE_NAME = PlainText(100, "A language name");
 const SHA = /^[0-9a-f]{40}$/;
 const RELEASE = /^v[0-9]+\.[0-9]+\.[0-9]+$/;
 
@@ -32,7 +31,7 @@ export function extractLanguageNames(yamlText: string): string[] {
   if (!isMap(document.contents)) throw new Error("languages.yml's top level isn't a mapping");
   return document.contents.items.map((pair) => {
     const name = isScalar(pair.key) ? pair.key.value : undefined;
-    if (typeof name !== "string" || !Value.Check(LANGUAGE_NAME, name)) {
+    if (typeof name !== "string" || !Value.Check(LanguageName, name)) {
       throw new Error("languages.yml has a top-level key that isn't a valid language name");
     }
     return name;
@@ -42,6 +41,13 @@ export function extractLanguageNames(yamlText: string): string[] {
 /** The SHA git gives a file's contents as a blob, as `git hash-object` prints it. */
 export function gitBlobSha(contents: Buffer): string {
   return createHash("sha1").update(`blob ${contents.length}\0`).update(contents).digest("hex");
+}
+
+/** An error message when the file isn't the blob the update named, or undefined when it is. */
+export function checkLanguagesBlob(contents: Buffer, expected: string): string | undefined {
+  return gitBlobSha(contents) === expected
+    ? undefined
+    : "languages.yml isn't the blob given: fetch it again at the commit";
 }
 
 export interface LinguistSource {
@@ -79,8 +85,9 @@ if (import.meta.main) {
     process.exit(1);
   }
   const contents = readFileSync(parsed.path);
-  if (gitBlobSha(contents) !== parsed.source.languagesBlob) {
-    console.error("languages.yml isn't the blob given: fetch it again at the commit");
+  const blobError = checkLanguagesBlob(contents, parsed.source.languagesBlob);
+  if (blobError !== undefined) {
+    console.error(blobError);
     process.exit(1);
   }
   const names = extractLanguageNames(contents.toString("utf8"));

@@ -54,11 +54,17 @@ export const PublicRepoName = Type.String({
   description: "A repository as owner/name.",
 });
 
+export const LanguageName = PlainText(
+  100,
+  "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown.",
+);
+
 export const GroupLabel = PlainText(40, "A group's label. It is published, so it shouldn't name a client or employer.");
 
 // An anonymous row's label, "Private project N": its words, its largest N and its pattern are defined here only, and
 // the data file's schema, the label helpers and the leak test's published words all use them.
 export const ANONYMOUS_LABEL_PREFIX = "Private project";
+// All nines, so the pattern's digit count below is exact; a test checks it.
 export const MAX_ANONYMOUS_NUMBER = 999;
 export const ANONYMOUS_LABEL_PATTERN = `^${ANONYMOUS_LABEL_PREFIX} ([1-9][0-9]{0,${String(MAX_ANONYMOUS_NUMBER).length - 1}})$`;
 

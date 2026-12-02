@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Value } from "typebox/value";
-import { PlainText } from "../schema/fields.ts";
+import { LanguageName } from "../schema/fields.ts";
 import { gitBlobSha } from "./extract-linguist.ts";
 import { isKnownLanguage, isPublishableLanguage, OTHER_LANGUAGE, publishedLanguage } from "./languages.ts";
 import linguist from "./linguist-languages.json" with { type: "json" };
@@ -20,7 +20,7 @@ describe("the pinned Linguist list", () => {
   });
 
   test("holds 833 distinct names, each one a valid published language name", () => {
-    const name = PlainText(100, "a language name");
+    const name = LanguageName;
     expect(linguist.names).toHaveLength(833);
     expect(new Set(linguist.names).size).toBe(linguist.names.length);
     for (const n of linguist.names) expect(Value.Check(name, n)).toBe(true);

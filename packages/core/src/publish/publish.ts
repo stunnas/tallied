@@ -46,6 +46,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     for (const row of rows) {
       const shown = exposure.shown.get(row.repo);
       if (shown === undefined) continue;
+      // Object.fromEntries can't type its keys; COUNT_FIELDS fixes them, so the cast is safe.
       const counts = Object.fromEntries(COUNT_FIELDS.map((field) => [field, row[field]])) as Record<
         (typeof COUNT_FIELDS)[number],
         number

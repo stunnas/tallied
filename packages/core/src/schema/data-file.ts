@@ -10,8 +10,8 @@ import {
   GroupLabel,
   IsoDate,
   IsoDateTime,
+  LanguageName,
   OwnerLogin,
-  PlainText,
   PublicRepoName,
   RepoNodeId,
   SchemaVersion,
@@ -26,7 +26,7 @@ const RepoKey = Type.String({
 
 const LanguageLines = Type.Object(
   {
-    name: PlainText(100, "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown."),
+    name: LanguageName,
     added: Count,
     removed: Count,
   },

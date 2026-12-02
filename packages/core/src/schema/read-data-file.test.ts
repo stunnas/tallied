@@ -277,6 +277,12 @@ describe("readDataFile refuses rows that don't fit together", () => {
     expect(paths({ ...file, days: [{ ...file.days[1], group: "Studio" }] })).toContain("/days/0/group");
   });
 
+  test.each(["Private project 0", "Private project 01", "Private project 1000"])("an anonymous label %p", (name) => {
+    const file = sample();
+    const repos = [...file.repos.slice(0, 1), { key: "r2", kind: "anonymous" as const, name }];
+    expect(paths({ ...file, repos })).toContain("/repos/1/name");
+  });
+
   test("an anonymous row whose number the settings don't list", () => {
     const file = sample();
     const repos = [...file.repos.slice(0, 1), { key: "r2", kind: "anonymous" as const, name: "Private project 2" }];
