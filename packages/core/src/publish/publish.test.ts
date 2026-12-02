@@ -3,6 +3,7 @@ import { Value } from "typebox/value";
 import { OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { AnonymousShowLevel } from "../schema/config.ts";
 import { DataFileSchema } from "../schema/data-file.ts";
+import { readDataFile } from "../schema/read-data-file.ts";
 import { planExposure } from "./exposure.ts";
 import { publish } from "./publish.ts";
 import { collected, config, day, EXPOSE, ID, REPOS, repo } from "./publish-test-data.ts";
@@ -14,11 +15,11 @@ const DAYS = [
   day(D, ID.pub, 1),
   day(D, ID.named, 2),
   day(D, ID.anon, 4),
-  day(D, ID.h1, 10),
-  day(D, ID.h2, 20, "AcmeScript"),
-  day(D, ID.h3, 40),
+  day(D, ID.p1, 10),
+  day(D, ID.p2, 20, "AcmeScript"),
+  day(D, ID.p3, 40),
   day(D, ID.listed, 100),
-  day(D2, ID.h1, 5),
+  day(D2, ID.p1, 5),
 ];
 
 const cfg = config(EXPOSE);
@@ -96,7 +97,7 @@ describe("publish counts private work in full", () => {
   });
 
   test("a language name must match Linguist's exactly", () => {
-    const days = [day(D, ID.h1, 1, "Rust"), day(D, ID.h2, 1, "rust")];
+    const days = [day(D, ID.p1, 1, "Rust"), day(D, ID.p2, 1, "rust")];
     const row = publish(collected(REPOS, days), cfg).days.find((r) => r.group === null);
     // Names are exact: "rust" isn't Linguist's "Rust", so it's Other.
     expect(row?.languages.map((l) => l.name).sort()).toEqual([OTHER_LANGUAGE, "Rust"]);
@@ -130,6 +131,23 @@ describe("publish and what an anonymous row's own figures show", () => {
     expect(row).toMatchObject({ commits: 4, linesAdded: 40, linesRemoved: 4 });
   });
 
+  test.each<AnonymousShowLevel>(["counts", "lines", "everything"])(
+    "%s: the file passes every check the data-file reader makes",
+    (show) => {
+      expect(readDataFile(JSON.stringify(withShow(show)))).toMatchObject({ ok: true });
+    },
+  );
+
+  test("the anonymous key carries the configured repo's figures, not another repo's", () => {
+    const out = withShow("everything");
+    const key = out.repos.find((r) => r.name === "Private project 1")?.key;
+    const rows = out.repoDays.filter((r) => r.repo === key);
+    const collectedRows = DAYS.filter((d) => d.repo === ID.anon);
+    expect(rows.map((r) => [r.date, r.commits, r.linesAdded])).toEqual(
+      collectedRows.map((d) => [d.date, d.commits, d.linesAdded]),
+    );
+  });
+
   test("counts: its own rows have no lines fields at all", () => {
     const row = withShow("counts").repoDays.find((r) => r.repo === "r3");
     expect(row).toEqual({ date: D, repo: "r3", commits: 4, prsOpened: 4, prsMerged: 4, reviews: 4, issuesOpened: 4 });
@@ -160,8 +178,8 @@ describe("publish and the private-repo count", () => {
 
   test("showCount publishes how many private repos were counted, rows or not", () => {
     const out = publish(collected(REPOS, DAYS), config({ ...EXPOSE, private: { ...EXPOSE.private, showCount: true } }));
-    expect(out.privateRepos).toBe(6);
-    expect(Value.Check(DataFileSchema, out)).toBe(true);
+    expect(out.privateRepos).toBe(7);
+    expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
   });
 });
 

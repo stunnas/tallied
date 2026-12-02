@@ -1,7 +1,6 @@
 // The schema of tallied.json, the data file every output reads: daily rows per group and per shown repo. Rows are
-// sparse: a day with no activity has no row. Private work counts in full in every total; what the file must never hold
-// is a name or identifier the user hasn't chosen to show. publish() (publish/publish.ts) builds it, and leakTest()
-// (publish/leak-test.ts) checks it.
+// sparse: a day with no activity has no row. publish() (publish/publish.ts) builds it under the rule in
+// publish/exposure.ts, and leakTest() (publish/leak-test.ts) checks it.
 import Type from "typebox";
 import {
   AnonymousNumber,
@@ -26,7 +25,7 @@ const RepoKey = Type.String({
 
 const LanguageLines = Type.Object(
   {
-    name: PlainText(100, "A language name from GitHub Linguist's list, or Other; still escaped wherever it's shown."),
+    name: PlainText(100, "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown."),
     added: Count,
     removed: Count,
   },
@@ -35,15 +34,15 @@ const LanguageLines = Type.Object(
 
 const Languages = Type.Array(LanguageLines, { maxItems: 200 });
 
-const activity = {
+const counts = {
   commits: Count,
   prsOpened: Count,
   prsMerged: Count,
   reviews: Count,
   issuesOpened: Count,
-  linesAdded: Count,
-  linesRemoved: Count,
 };
+
+const activity = { ...counts, linesAdded: Count, linesRemoved: Count };
 
 const GroupDay = Type.Object(
   {
@@ -61,11 +60,7 @@ const RepoDay = Type.Object(
   {
     date: IsoDate,
     repo: RepoKey,
-    commits: Count,
-    prsOpened: Count,
-    prsMerged: Count,
-    reviews: Count,
-    issuesOpened: Count,
+    ...counts,
     linesAdded: Type.Optional(Count),
     linesRemoved: Type.Optional(Count),
   },
@@ -91,7 +86,7 @@ const Repo = Type.Union([
   ),
 ]);
 
-// The publishing settings in force when this file was made: IDs, labels and levels only, all already public in
+// The publishing settings in force when this file was made: IDs, numbers, labels and levels only, all already public in
 // tallied.yml. They're meant to be read back from the deployed file by the next run as its baseline for what may be
 // shown; that file is untrusted, so the baseline may only ever narrow what is shown.
 const ApprovedSettings = Type.Object(

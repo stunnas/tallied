@@ -9,6 +9,8 @@ export interface CollectedRepo {
   readonly databaseId?: number;
   /** owner/name. Never published for a private repo the user hasn't named. */
   readonly name: string;
+  /** The owner's node ID, when the source gives one. Treated like the owner's login. */
+  readonly ownerId?: string;
   readonly private: boolean;
   /** The labels of the groups the repo counts in, resolved from the config's sources and repos. */
   readonly groups: readonly string[];

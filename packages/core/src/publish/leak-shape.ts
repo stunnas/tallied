@@ -1,14 +1,15 @@
 // The shape half of the leak test: what the data file holds, checked from the collected input and the config, never
-// from the publisher. Private work counts in full by design, so no figure is checked; what's checked is which rows,
-// fields and names are present:
-// - a repo row is a public repo, a named private repo, or "Private project N" for an anonymous row the config lists for
-//   an unnamed private repo, once; never an unnamed private repo by name;
+// from the publisher. Figures aren't checked (exposure.ts says why); what's checked is which rows, fields and names
+// are present:
+// - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
+//   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
 // - the private-repo count is present only with private.showCount;
 // - an anonymous row at show level "counts" has no lines fields in its repoDays rows;
 // - every language name is on GitHub Linguist's list, or is Other.
 import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
+import { anonymousLabelNumber } from "../schema/fields.ts";
 import type { Collected, CollectedRepo } from "./collected.ts";
 
 export type ShapeRule = "row-not-opted-in" | "private-count" | "anonymous-row-shows-more" | "language-not-known";
@@ -36,8 +37,6 @@ export function unlistedPrivateRepos(collected: Collected, config: ResolvedConfi
   return unnamedPrivateRepos(collected, config).filter((r) => !listed.has(r.id));
 }
 
-const ANONYMOUS_LABEL = /^Private project ([1-9][0-9]*)$/;
-
 export function checkShape(
   collected: Collected,
   config: ResolvedConfig,
@@ -58,7 +57,7 @@ export function checkShape(
   for (const row of file.repos) {
     let valid: boolean;
     if (row.kind === "anonymous") {
-      const n = Number(ANONYMOUS_LABEL.exec(row.name)?.[1] ?? Number.NaN);
+      const n = anonymousLabelNumber(row.name) ?? 0;
       valid = showByNumber.has(n) && !labelsSeen.has(n);
       labelsSeen.add(n);
       if (showByNumber.get(n) === "counts") countsOnlyKeys.add(row.key);
@@ -67,6 +66,9 @@ export function checkShape(
     }
     if (!valid) add("row-not-opted-in");
   }
+  // A per-repo series under a key with no row is a row nobody opted in.
+  const keys = new Set(file.repos.map((r) => r.key));
+  if (file.repoDays.some((r) => !keys.has(r.repo))) add("row-not-opted-in");
   if (file.privateRepos !== undefined && !config.private.showCount) add("private-count");
   if (file.repoDays.some((r) => countsOnlyKeys.has(r.repo) && ("linesAdded" in r || "linesRemoved" in r))) {
     add("anonymous-row-shows-more");

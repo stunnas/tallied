@@ -5,16 +5,26 @@ import { checkShape, type ShapeRule } from "./leak-shape.ts";
 import { leakTest } from "./leak-test.ts";
 import type { TextRule } from "./leak-text.ts";
 import { publish } from "./publish.ts";
-import { collected, config, day, EXPOSE, H3_DATABASE_ID, ID, REPOS } from "./publish-test-data.ts";
+import {
+  ACME_OWNER_ID,
+  collected,
+  config,
+  DATABASE_ID,
+  day,
+  EXPOSE,
+  ID,
+  P3_DATABASE_ID,
+  REPOS,
+} from "./publish-test-data.ts";
 
 const D = "2026-03-02";
 const DAYS = [
   day(D, ID.pub, 1),
   day(D, ID.named, 2),
   day(D, ID.anon, 4),
-  day(D, ID.h1, 10, "Rust"),
-  day(D, ID.h2, 20, "AcmeScript"),
-  day(D, ID.h3, 40),
+  day(D, ID.p1, 10, "Rust"),
+  day(D, ID.p2, 20, "AcmeScript"),
+  day(D, ID.p3, 40),
   day(D, ID.listed, 100),
 ];
 const c = collected(REPOS, DAYS);
@@ -39,6 +49,21 @@ describe("checkShape passes the real publisher", () => {
     const cfg = config({ private: { anonymousRows: [{ id: ID.pub, number: 1 }] } });
     expect(checkShape(c, cfg, publish(c, cfg))).toEqual([]);
   });
+
+  test("when a listed row wasn't collected, leaving a gap in the numbers", () => {
+    const cfg = config({
+      ...EXPOSE,
+      private: {
+        anonymousRows: [
+          { id: "R_kgDOgone00", number: 1 },
+          { id: ID.anon, number: 2 },
+        ],
+      },
+    });
+    const file = publish(c, cfg);
+    expect(file.repos.map((r) => r.name)).toContain("Private project 2");
+    expect(checkShape(c, cfg, file)).toEqual([]);
+  });
 });
 
 describe("checkShape catches a file with the wrong shape", () => {
@@ -60,6 +85,37 @@ describe("checkShape catches a file with the wrong shape", () => {
       "row-not-opted-in",
     ],
     [
+      "a label whose number belongs to a row that wasn't collected",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 2" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "Private project 0",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 0" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "an anonymous label with no number",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "an anonymous row carrying a real name",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "acme/alpha" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "a per-repo series under a key with no row",
+      (f) => ({
+        ...f,
+        repoDays: [
+          ...f.repoDays,
+          { date: D, repo: "r9", commits: 1, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 },
+        ],
+      }),
+      "row-not-opted-in",
+    ],
+    [
       "an anonymous label used twice",
       (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 1" }] }),
       "row-not-opted-in",
@@ -68,6 +124,11 @@ describe("checkShape catches a file with the wrong shape", () => {
     [
       "lines on a counts-only anonymous row",
       (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, linesAdded: 0 } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    [
+      "lines removed only, on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, linesRemoved: 2 } : r)) }),
       "anonymous-row-shows-more",
     ],
     [
@@ -80,8 +141,20 @@ describe("checkShape catches a file with the wrong shape", () => {
     ],
   ];
 
-  test.each(cases)("%s", (_, change, rule) => {
-    expect(checkShape(c, cfg, change(file)).map((v) => v.rule)).toEqual([rule]);
+  // The cases build files the schema would refuse (an anonymous row with a real name); checkShape must catch them
+  // anyway, since it doesn't rely on the schema.
+  const withGap = config({
+    ...EXPOSE,
+    private: {
+      anonymousRows: [
+        { id: ID.anon, number: 1, show: "counts" },
+        { id: "R_kgDOgone00", number: 2 },
+      ],
+    },
+  });
+  test.each(cases)("%s", (name, change, rule) => {
+    const cfgFor = name.includes("wasn't collected") ? withGap : cfg;
+    expect(checkShape(c, cfgFor, change(file as DataFile)).map((v) => v.rule)).toEqual([rule]);
   });
 
   test("the publisher's own counts-only rows really have no lines fields", () => {
@@ -131,8 +204,12 @@ describe("leakTest scans the published text", () => {
 
   test.each<[string, string, TextRule]>([
     ["the owner of a private repo, found without being passed in", "made by acme", "unnamed-owner"],
-    ["a private repo's node ID", `id ${ID.h1}`, "private-repo-id"],
-    ["a private repo's numeric ID", `"id": ${H3_DATABASE_ID},`, "private-repo-id"],
+    ["a private repo's node ID", `id ${ID.p1}`, "private-repo-id"],
+    ["a private repo's numeric ID", `"id": ${P3_DATABASE_ID},`, "private-repo-id"],
+    ["a second private repo's numeric ID", `#${DATABASE_ID.p2}`, "private-repo-id"],
+    ["a legacy node ID as written", `id ${ID.legacy}`, "private-repo-id"],
+    ["a legacy node ID, URL-encoded", `?id=${encodeURIComponent(ID.legacy)}`, "private-repo-id"],
+    ["an owner's node ID from the collected repos, not passed in", `owner ${ACME_OWNER_ID}`, "unnamed-owner"],
     ["one of the user's emails", "mail OCTO@work.example.com", "email"],
     ["a forbidden term", "uses tallied_acme_token", "forbidden-term"],
   ])("finds %s", (_, text, rule) => {
@@ -145,8 +222,10 @@ describe("leakTest scans the published text", () => {
     ["Tallied's own anonymous label", "Private project 1"],
     ["an anonymous row's node ID, which the config already publishes", ID.anon],
     ["a listed repo's node ID, which the config already publishes", ID.listed],
-    ["a number that merely contains a numeric ID", `${H3_DATABASE_ID}0 and 9${H3_DATABASE_ID}`],
-    ["a private repo's node ID in another case", ID.h1.toLowerCase()],
+    ["a listed repo's numeric ID", `${DATABASE_ID.listed}`],
+    ["an anonymous-row repo's numeric ID", `${DATABASE_ID.anon}`],
+    ["a number that merely contains a numeric ID", `${P3_DATABASE_ID}0 and 9${P3_DATABASE_ID}`],
+    ["a private repo's node ID in another case", ID.p1.toLowerCase()],
     ["an entity outside Unicode's range", "&#x110000; and &#99999999;"],
     ["a malformed URL escape", "%E0%A4%A"],
   ])("ignores %s", (_, text) => {
@@ -156,7 +235,7 @@ describe("leakTest scans the published text", () => {
   test.each(["public", "other", "private", "typescript", "studio", "site", "s1", "utc"])(
     "a private repo named like a word the clean file contains (%s) doesn't flag it, but its full name still does",
     (word) => {
-      const repos = REPOS.map((r) => (r.id === ID.h3 ? { ...r, name: `acme/${word}` } : r));
+      const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: `acme/${word}` } : r));
       const col = collected(repos, DAYS);
       const file = publish(col, cfg);
       const text = JSON.stringify(file, null, 2);
@@ -172,7 +251,7 @@ describe("leakTest scans the published text", () => {
   );
 
   test("a private repo named like a language off Linguist's list is still found by its short name", () => {
-    const repos = REPOS.map((r) => (r.id === ID.h3 ? { ...r, name: "acme/acmescript" } : r));
+    const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: "acme/acmescript" } : r));
     const col = collected(repos, DAYS);
     const file = publish(col, cfg);
     const found = leakTest({

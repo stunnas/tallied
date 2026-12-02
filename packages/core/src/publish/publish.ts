@@ -1,7 +1,7 @@
-// Turns what a run collected into the data file. Every repo, public or private, with a row or not, counts in full in
-// every total: the all-groups and per-group daily rows hold all commits, PRs, reviews, issues, lines and languages.
-// What's held back is names and identifiers: which repos get their own rows is decided in exposure.ts, a language not
-// on GitHub Linguist's list is published as Other, and the private-repo count appears only with private.showCount.
+// Turns what a run collected into the data file, under the rule in exposure.ts: the all-groups and per-group daily rows
+// hold every repo's commits, PRs, reviews, issues, lines and languages, and only the repos exposure.ts shows get rows of
+// their own. A language not on GitHub Linguist's list is published as Other, and the private-repo count appears only
+// with private.showCount.
 //
 // An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines
 // fields. Per-repo rows carry no languages yet; when they do, a "lines" row will leave them out.
@@ -42,8 +42,10 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     for (const row of rows) {
       const shown = exposure.shown.get(row.repo);
       if (shown === undefined) continue;
-      const counts = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
-      for (const field of COUNT_FIELDS) counts[field] = row[field];
+      const counts = Object.fromEntries(COUNT_FIELDS.map((field) => [field, row[field]])) as Record<
+        (typeof COUNT_FIELDS)[number],
+        number
+      >;
       const withLines = exposure.anonymousShow.get(row.repo) !== "counts";
       pushIfActive(
         repoDays,

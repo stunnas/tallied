@@ -2,7 +2,9 @@
 // who can push could have changed it, so it's treated as untrusted input: size-limited, version-checked, schema-checked
 // and cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
 // stages run.
+import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import { type DataFile, DataFileSchema } from "./data-file.ts";
+import { anonymousLabelNumber } from "./fields.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
 import { calendarIssues, isCalendarDate, isTimeZone, publishingIssues, repoKey } from "./rules.ts";
 import { versionIssue } from "./version.ts";
@@ -90,7 +92,7 @@ function meaningIssues(file: DataFile): Issue[] {
   // An anonymous row's label must carry a number the settings list, as "Private project N".
   const numbers = new Set(settings.anonymousRows.map((row) => row.number));
   file.repos.forEach((row, index) => {
-    if (row.kind === "anonymous" && !numbers.has(Number(row.name.slice("Private project ".length)))) {
+    if (row.kind === "anonymous" && !numbers.has(anonymousLabelNumber(row.name) ?? 0)) {
       issues.push({ path: pointer("repos", index, "name"), message: "has a number not in settings.anonymousRows" });
     }
   });
@@ -102,10 +104,16 @@ function meaningIssues(file: DataFile): Issue[] {
 }
 
 function languageIssues(languages: readonly { name: string }[], table: string, row: number): Issue[] {
-  return repeatIssues(
+  const issues = repeatIssues(
     languages,
     (l) => l.name,
     (i) => pointer(table, row, "languages", i),
     "repeats another language in this row",
   );
+  languages.forEach((l, i) => {
+    if (l.name !== OTHER_LANGUAGE && !isKnownLanguage(l.name)) {
+      issues.push({ path: pointer(table, row, "languages", i, "name"), message: "is not on GitHub Linguist's list" });
+    }
+  });
+  return issues;
 }

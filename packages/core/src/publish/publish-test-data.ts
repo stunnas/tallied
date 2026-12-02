@@ -9,11 +9,9 @@ export function repo(
   name: string,
   isPrivate: boolean,
   groups: readonly string[],
-  databaseId?: number,
+  extra: { readonly databaseId?: number; readonly ownerId?: string } = {},
 ): CollectedRepo {
-  return databaseId === undefined
-    ? { id, name, private: isPrivate, groups }
-    : { id, name, private: isPrivate, groups, databaseId };
+  return { id, name, private: isPrivate, groups, ...extra };
 }
 
 /** One repo-day where every count is `n` and lines are 10 * n, all in one language. */
@@ -55,27 +53,38 @@ export const ID = {
   named: "R_kgDOnamed1",
   anon: "R_kgDOanon01",
   listed: "R_kgDOlisted",
-  h1: "R_kgDOhidden1",
-  h2: "R_kgDOhidden2",
-  h3: "R_kgDOhidden3",
+  p1: "R_kgDOnorow1",
+  p2: "R_kgDOnorow2",
+  p3: "R_kgDOnorow3",
+  legacy: "MDEwOlJlcG9zaXRvcnkxMjM+NDU2/w==",
 } as const;
 
-/** A private repo's numeric ID, as a source gives it. */
-export const H3_DATABASE_ID = 812_345_678;
+/** Numeric IDs, as a source gives them: two of repos with no row and no listing, and two of repos already public. */
+export const DATABASE_ID = {
+  p2: 734_000_201,
+  p3: 812_345_678,
+  anon: 650_000_101,
+  listed: 650_000_202,
+} as const;
+export const P3_DATABASE_ID = DATABASE_ID.p3;
+
+/** The node ID of acme, the owner of two private repos, as its source gives it. */
+export const ACME_OWNER_ID = "O_kgDOacme01";
 
 /**
- * A public repo, a named private repo and an anonymous-row private repo, all in Studio; three private repos with no row
- * (acme/alpha in Studio and Client, acme/beta in Client, octo-cat/gamma in Personal, with a numeric ID); and a private
- * repo with no row that the Personal group lists by node ID.
+ * A public repo, a named private repo and an anonymous-row private repo, all in Studio; four private repos with no row
+ * and no listing (acme/alpha in Studio and Client, acme/beta in Client, octo-cat/gamma in Personal, and octo-cat/epsilon
+ * in Personal with a legacy node ID); and a private repo with no row that the Personal group lists by node ID.
  */
 export const REPOS: readonly CollectedRepo[] = [
   repo(ID.pub, "octo-cat/site", false, ["Studio"]),
   repo(ID.named, "octo-cat/named-app", true, ["Studio"]),
-  repo(ID.anon, "octo-cat/anon-app", true, ["Studio"]),
-  repo(ID.h1, "acme/alpha", true, ["Studio", "Client"]),
-  repo(ID.h2, "acme/beta", true, ["Client"]),
-  repo(ID.h3, "octo-cat/gamma", true, ["Personal"], H3_DATABASE_ID),
-  repo(ID.listed, "octo-cat/delta", true, ["Personal"]),
+  repo(ID.anon, "octo-cat/anon-app", true, ["Studio"], { databaseId: DATABASE_ID.anon }),
+  repo(ID.p1, "acme/alpha", true, ["Studio", "Client"], { ownerId: ACME_OWNER_ID }),
+  repo(ID.p2, "acme/beta", true, ["Client"], { databaseId: DATABASE_ID.p2, ownerId: ACME_OWNER_ID }),
+  repo(ID.p3, "octo-cat/gamma", true, ["Personal"], { databaseId: DATABASE_ID.p3 }),
+  repo(ID.listed, "octo-cat/delta", true, ["Personal"], { databaseId: DATABASE_ID.listed }),
+  repo(ID.legacy, "octo-cat/epsilon", true, ["Personal"]),
 ];
 
 /** Settings that name one private repo and give another anonymous row 1. */

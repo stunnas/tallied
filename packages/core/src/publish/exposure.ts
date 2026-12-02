@@ -1,10 +1,10 @@
-// Decides how each collected repo may appear. This is the one home of the rule for private repos' rows.
-//
-// Public repos and private repos the user named appear by name, a private repo with an anonymous row appears as
-// "Private project N" with the number its config entry stores, and every other private repo has no row of its own.
-// Every repo, with a row or not, counts in full in every total: only names and identifiers are held back.
+// Decides how each collected repo may appear: the one home of Tallied's rule for private work. Every repo, public or
+// private, with a row or not, counts in full in every total; what's held back is names and identifiers. Public repos and
+// private repos the user named appear by name, a private repo with an anonymous row appears as "Private project N"
+// with the number its config entry stores, and every other private repo has no row of its own.
 import type { AnonymousRow, AnonymousShowLevel } from "../schema/config.ts";
 import type { DataFileRepo } from "../schema/data-file.ts";
+import { anonymousLabel } from "../schema/fields.ts";
 import type { Collected } from "./collected.ts";
 
 export interface ExposureSettings {
@@ -23,8 +23,9 @@ type Row = { readonly kind: "public" | "named" | "anonymous"; readonly name: str
 
 export function planExposure(collected: Collected, settings: ExposureSettings): Exposure {
   const named = new Set(settings.namedRepos);
-  // Only a private repo the user hasn't named gets an anonymous row. A listed ID that is public, named or not collected
-  // gets no row; its number stays reserved, so labels never move between repos.
+  // Only a private repo the user hasn't named gets an anonymous row. A listed ID that is public or named keeps its own
+  // row and gets no anonymous one; a listed ID that wasn't collected gets none. Either way its number stays reserved,
+  // so labels never move between repos.
   const anonymous = new Map(settings.anonymousRows.map((row) => [row.id, row]));
   const rows: { id: string; row: Row }[] = [];
   const anonymousShow = new Map<string, AnonymousShowLevel>();
@@ -36,7 +37,7 @@ export function planExposure(collected: Collected, settings: ExposureSettings): 
     } else if (named.has(repo.id)) {
       rows.push({ id: repo.id, row: { kind: "named", name: repo.name } });
     } else if (row !== undefined) {
-      rows.push({ id: repo.id, row: { kind: "anonymous", name: `Private project ${row.number}` } });
+      rows.push({ id: repo.id, row: { kind: "anonymous", name: anonymousLabel(row.number) } });
       anonymousShow.set(repo.id, row.show);
     }
   }

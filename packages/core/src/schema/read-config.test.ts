@@ -361,6 +361,11 @@ describe("readConfig and what anonymous rows show", () => {
     expect(lowered.ok && lowered.value.private.anonymousRows).toEqual([{ id: ANON, number: 1, show: "lines" }]);
   });
 
+  test("999 is the highest number", () => {
+    const result = readConfig(withSource(`private:\n  anonymousRows: [{ id: ${ANON}, number: 999 }]\n`));
+    expect(result.ok && result.value.private.anonymousRows[0]?.number).toBe(999);
+  });
+
   test("a row can set its own level, which wins over the default, and keeps its own number", () => {
     const text = `private:\n  anonymousShow: counts\n  anonymousRows:\n    - { id: ${ANON}, number: 2 }\n    - { id: ${OTHER}, number: 5, show: everything }\n`;
     const result = readConfig(withSource(text));

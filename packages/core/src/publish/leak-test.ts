@@ -1,5 +1,5 @@
-// The leak test: the text scan over every output file plus the shape check on the data file. Private work counts in
-// full by design, so it checks names and identifiers, not figures. It returns every violation it finds; a run is meant
+// The leak test: the text scan over every output file plus the shape check on the data file. It checks names and
+// identifiers, not figures (exposure.ts says why). It returns every violation it finds; a run is meant
 // to call it on everything it would publish before uploading anything, and stop on any violation. That call isn't
 // wired in yet: it comes with the Action.
 import type { TSchema } from "typebox";
@@ -23,7 +23,10 @@ export interface LeakInput {
    * the owners of every counted private repo and the IDs of private repos that aren't opted in or listed; add the
    * user's emails, source owners (logins and node IDs), and any forbidden words here.
    */
-  readonly terms: Omit<LeakTerms, "privateRepoNames" | "privateRepoIds" | "publishedWords">;
+  readonly terms: Omit<
+    LeakTerms,
+    "privateRepoNames" | "privateRepoNodeIds" | "privateRepoDatabaseIds" | "publishedWords"
+  >;
   /** The account that owns the user's Tallied repo: always named, since it's in the repo's own address. */
   readonly talliedOwner?: string;
 }
@@ -45,12 +48,17 @@ export function leakTest(input: LeakInput): LeakViolation[] {
       o.toLowerCase(),
     ),
   );
-  const derivedOwners = [...new Set(unnamed.map((r) => ownerOf(r.name)))]
-    .filter((o) => o !== "" && !shownOwners.has(o.toLowerCase()))
-    .map((login) => ({ login }));
-  const privateRepoIds = unlistedPrivateRepos(collected, config).flatMap((r) =>
-    r.databaseId === undefined ? [r.id] : [r.id, r.databaseId],
-  );
+  // One entry per owner login, with its node ID when a source gave one.
+  const ownerIds = new Map<string, string | undefined>();
+  for (const r of unnamed) {
+    const login = ownerOf(r.name);
+    if (login === "" || shownOwners.has(login.toLowerCase())) continue;
+    ownerIds.set(login, ownerIds.get(login) ?? r.ownerId);
+  }
+  const derivedOwners = [...ownerIds].map(([login, nodeId]) => (nodeId === undefined ? { login } : { login, nodeId }));
+  const unlisted = unlistedPrivateRepos(collected, config);
+  const privateRepoNodeIds = unlisted.map((r) => r.id);
+  const privateRepoDatabaseIds = unlisted.flatMap((r) => (r.databaseId === undefined ? [] : [r.databaseId]));
   const publishedWords = [
     ...shownRepos.map((r) => shortName(r.name)),
     ...config.groups.map((g) => g.label),
@@ -67,7 +75,8 @@ export function leakTest(input: LeakInput): LeakViolation[] {
       ...input.terms,
       unnamedOwners: [...input.terms.unnamedOwners, ...derivedOwners],
       privateRepoNames,
-      privateRepoIds,
+      privateRepoNodeIds,
+      privateRepoDatabaseIds,
       publishedWords,
     }),
     ...checkShape(collected, config, file),

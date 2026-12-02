@@ -56,6 +56,17 @@ export const PublicRepoName = Type.String({
 
 export const GroupLabel = PlainText(40, "A group's label. It is published, so it shouldn't name a client or employer.");
 
+/** An anonymous row's label. Built and read only here, so its format has one home. */
+export function anonymousLabel(n: number): string {
+  return `Private project ${n}`;
+}
+
+/** The N in an anonymous row's label, or undefined when the text isn't one. */
+export function anonymousLabelNumber(label: string): number | undefined {
+  const match = /^Private project ([1-9][0-9]{0,2})$/.exec(label);
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}
+
 /** The N in an anonymous row's label, "Private project N". Stored in the config so a label stays on its repo. */
 export const AnonymousNumber = Type.Integer({
   minimum: 1,
@@ -68,7 +79,7 @@ export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
 
 export const AnonymousShow = Type.Enum(ANONYMOUS_SHOW_LEVELS, {
   description:
-    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus, once per-repo languages exist, its languages by name, which can identify a project). The repo counts in full in every total either way.",
+    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way.",
 });
 
 export const TimeZone = Type.String({

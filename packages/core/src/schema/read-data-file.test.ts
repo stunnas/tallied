@@ -191,6 +191,20 @@ describe("readDataFile refuses dates and zones that don't exist", () => {
   });
 });
 
+describe("readDataFile accepts what the publisher writes", () => {
+  test("a repo row with no lines fields, as a counts-only anonymous row has", () => {
+    const file = sample();
+    const row = { date: "2026-11-30", repo: "r2", commits: 1, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
+    expect(read({ ...file, repoDays: [...file.repoDays, row] }).ok).toBe(true);
+  });
+
+  test("Other as a language", () => {
+    const file = sample();
+    const days = [{ ...file.days[0], languages: [{ name: "Other", added: 1, removed: 0 }] }];
+    expect(read({ ...file, days }).ok).toBe(true);
+  });
+});
+
 describe("readDataFile holds the approved settings to the config's rules", () => {
   test.each([
     ["sources", { sources: ["s1", "s1"] }, "/settings/sources/1"],
@@ -269,10 +283,31 @@ describe("readDataFile refuses rows that don't fit together", () => {
     expect(paths({ ...file, repos })).toContain("/repos/1/name");
   });
 
-  test("a month table, which the data file no longer has", () => {
-    expect(issuesOf(read({ ...sample(), months: [] }))).toContainEqual({
-      path: "",
-      message: "must not have additional properties",
+  test.each([
+    ["a month table", (f: DataFile) => ({ ...f, months: [] }), ""],
+    [
+      "a privateDetail setting",
+      (f: DataFile) => ({ ...f, settings: { ...f.settings, privateDetail: "counts" } }),
+      "/settings",
+    ],
+    [
+      "a group's privateDetail setting",
+      (f: DataFile) => ({
+        ...f,
+        settings: { ...f.settings, groups: [{ label: "Personal", privateDetail: "counts" }] },
+      }),
+      "/settings/groups/0",
+    ],
+  ])("%s, which the data file no longer has", (_, change, path) => {
+    expect(issuesOf(read(change(sample())))).toContainEqual({ path, message: "must not have additional properties" });
+  });
+
+  test("a language off GitHub Linguist's list", () => {
+    const file = sample();
+    const days = [{ ...file.days[0], languages: [{ name: "AcmeScript", added: 1, removed: 0 }] }];
+    expect(issuesOf(read({ ...file, days }))).toContainEqual({
+      path: "/days/0/languages/0/name",
+      message: "is not on GitHub Linguist's list",
     });
   });
 

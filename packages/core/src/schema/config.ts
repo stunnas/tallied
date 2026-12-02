@@ -1,5 +1,5 @@
-// The schema of tallied.yml, the user's config, which sits in a public repo. Private work counts in full in every
-// total; the config decides only which repos and owners appear by name or as anonymous rows. What the schema enforces:
+// The schema of tallied.yml, the user's config, which sits in a public repo. It decides which repos and owners appear
+// by name or as anonymous rows (publish/exposure.ts has the rule for private work). What the schema enforces:
 // source labels are neutral (s1, s2), secrets are given by name and never by value, private.anonymousRows and
 // named.repos take repo node IDs only, each anonymous row stores its own number, and owner IDs are refused wherever a
 // repo is expected. What it can't check offline: a group's
@@ -29,7 +29,7 @@ export const DEFAULTS = {
   languagesMinShare: 0.01,
   /** Off: no output says how many private repos there are. */
   showCount: false,
-  /** An opted-in anonymous row shows its counts, lines and languages unless the user says otherwise. */
+  /** An anonymous row's own figures show everything (see AnonymousShow) unless the user says otherwise. */
   anonymousShow: "everything",
   /** With no groups listed, one group holds every source. */
   groupLabel: "All",
