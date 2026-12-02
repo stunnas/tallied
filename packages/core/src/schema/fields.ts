@@ -54,14 +54,36 @@ export const PublicRepoName = Type.String({
   description: "A repository as owner/name.",
 });
 
+export const LanguageName = PlainText(
+  100,
+  "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown.",
+);
+
 export const GroupLabel = PlainText(40, "A group's label. It is published, so it shouldn't name a client or employer.");
 
-/** Each level shows everything the level before it shows. */
-export const PRIVATE_DETAIL_LEVELS = ["counts", "monthly", "daily"] as const;
+// An anonymous row's label, "Private project N": its words, its largest N and its pattern are defined here only, and
+// the data file's schema, the label helpers and the leak test's published words all use them.
+export const ANONYMOUS_LABEL_PREFIX = "Private project";
+// All nines, so the pattern's digit count below is exact; a test checks it.
+export const MAX_ANONYMOUS_NUMBER = 999;
+export const ANONYMOUS_LABEL_PATTERN = `^${ANONYMOUS_LABEL_PREFIX} ([1-9][0-9]{0,${String(MAX_ANONYMOUS_NUMBER).length - 1}})$`;
 
-export const PrivateDetail = Type.Enum(PRIVATE_DETAIL_LEVELS, {
-  description:
-    "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows.",
+export function anonymousLabel(n: number): string {
+  return `${ANONYMOUS_LABEL_PREFIX} ${n}`;
+}
+
+/** The N in an anonymous row's label, or undefined when the text isn't one. */
+export function anonymousLabelNumber(label: string): number | undefined {
+  const match = new RegExp(ANONYMOUS_LABEL_PATTERN).exec(label);
+  const n = match?.[1] === undefined ? undefined : Number(match[1]);
+  return n !== undefined && n <= MAX_ANONYMOUS_NUMBER ? n : undefined;
+}
+
+/** The N in an anonymous row's label, "Private project N". Stored in the config so a label stays on its repo. */
+export const AnonymousNumber = Type.Integer({
+  minimum: 1,
+  maximum: MAX_ANONYMOUS_NUMBER,
+  description: 'The N in "Private project N", unique within the config, so the label stays on its repo.',
 });
 
 /** What an anonymous "Private project N" row shows; each step shows everything the one before it shows. */
@@ -69,7 +91,7 @@ export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
 
 export const AnonymousShow = Type.Enum(ANONYMOUS_SHOW_LEVELS, {
   description:
-    "What an anonymous row shows: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, with its languages listed as Other), or everything (plus its languages by name, which can identify a project).",
+    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way.",
 });
 
 export const TimeZone = Type.String({
@@ -78,7 +100,6 @@ export const TimeZone = Type.String({
 });
 
 export const IsoDate = Type.String({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" });
-export const IsoMonth = Type.String({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" });
 export const IsoDateTime = Type.String({
   pattern:
     "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,3})?Z$",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.2.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.3.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -9,8 +9,7 @@
     "settings",
     "repos",
     "days",
-    "repoDays",
-    "months"
+    "repoDays"
   ],
   "properties": {
     "schemaVersion": {
@@ -30,7 +29,6 @@
     "settings": {
       "type": "object",
       "required": [
-        "privateDetail",
         "sources",
         "groups",
         "anonymousRows",
@@ -39,14 +37,6 @@
         "showCount"
       ],
       "properties": {
-        "privateDetail": {
-          "enum": [
-            "counts",
-            "monthly",
-            "daily"
-          ],
-          "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows."
-        },
         "sources": {
           "type": "array",
           "items": {
@@ -61,22 +51,13 @@
           "items": {
             "type": "object",
             "required": [
-              "label",
-              "privateDetail"
+              "label"
             ],
             "properties": {
               "label": {
                 "type": "string",
                 "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,40}$",
                 "description": "A group's label. It is published, so it shouldn't name a client or employer."
-              },
-              "privateDetail": {
-                "enum": [
-                  "counts",
-                  "monthly",
-                  "daily"
-                ],
-                "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows."
               }
             },
             "additionalProperties": false
@@ -89,6 +70,7 @@
             "type": "object",
             "required": [
               "id",
+              "number",
               "show"
             ],
             "properties": {
@@ -97,13 +79,19 @@
                 "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
                 "description": "A GitHub repository node ID. Private repos are referred to only this way."
               },
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999,
+                "description": "The N in \"Private project N\", unique within the config, so the label stays on its repo."
+              },
               "show": {
                 "enum": [
                   "counts",
                   "lines",
                   "everything"
                 ],
-                "description": "What an anonymous row shows: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, with its languages listed as Other), or everything (plus its languages by name, which can identify a project)."
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way."
               }
             },
             "additionalProperties": false
@@ -191,7 +179,7 @@
               },
               "name": {
                 "type": "string",
-                "pattern": "^Private project [1-9][0-9]{0,2}$"
+                "pattern": "^Private project ([1-9][0-9]{0,2})$"
               }
             },
             "additionalProperties": false
@@ -282,7 +270,7 @@
                 "name": {
                   "type": "string",
                   "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,100}$",
-                  "description": "A language name, as detected; untrusted text, escaped wherever it's shown."
+                  "description": "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown."
                 },
                 "added": {
                   "type": "integer",
@@ -315,9 +303,7 @@
           "prsOpened",
           "prsMerged",
           "reviews",
-          "issuesOpened",
-          "linesAdded",
-          "linesRemoved"
+          "issuesOpened"
         ],
         "properties": {
           "date": {
@@ -368,82 +354,9 @@
         "additionalProperties": false
       },
       "maxItems": 2000000
-    },
-    "months": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "month",
-          "group",
-          "linesAdded",
-          "linesRemoved",
-          "languages"
-        ],
-        "properties": {
-          "month": {
-            "type": "string",
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
-          },
-          "group": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,40}$",
-                "description": "A group's label. It is published, so it shouldn't name a client or employer."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "linesAdded": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000000000
-          },
-          "linesRemoved": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000000000
-          },
-          "languages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "name",
-                "added",
-                "removed"
-              ],
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,100}$",
-                  "description": "A language name, as detected; untrusted text, escaped wherever it's shown."
-                },
-                "added": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000000
-                },
-                "removed": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000000
-                }
-              },
-              "additionalProperties": false
-            },
-            "maxItems": 200
-          }
-        },
-        "additionalProperties": false
-      },
-      "maxItems": 20000
     }
   },
   "additionalProperties": false,
   "title": "Tallied data file",
-  "description": "tallied.json: daily activity by group and by shown repo, and monthly lines, as published."
+  "description": "tallied.json: daily activity by group and by shown repo, as published."
 }

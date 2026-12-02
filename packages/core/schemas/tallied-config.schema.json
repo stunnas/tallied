@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.2.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.3.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -91,14 +91,6 @@
             "maxItems": 2000,
             "description": "Single repos that count here."
           },
-          "privateDetail": {
-            "enum": [
-              "counts",
-              "monthly",
-              "daily"
-            ],
-            "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows."
-          },
           "countReposYouDontOwn": {
             "type": "boolean"
           }
@@ -117,50 +109,39 @@
           ],
           "description": "Private repos appear only in totals."
         },
-        "detail": {
-          "enum": [
-            "counts",
-            "monthly",
-            "daily"
-          ],
-          "description": "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Default counts."
-        },
         "anonymousRows": {
           "type": "array",
           "items": {
-            "anyOf": [
-              {
+            "type": "object",
+            "required": [
+              "id",
+              "number"
+            ],
+            "properties": {
+              "id": {
                 "type": "string",
                 "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
                 "description": "A GitHub repository node ID. Private repos are referred to only this way."
               },
-              {
-                "type": "object",
-                "required": [
-                  "id",
-                  "show"
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999,
+                "description": "The N in \"Private project N\", unique within the config, so the label stays on its repo."
+              },
+              "show": {
+                "enum": [
+                  "counts",
+                  "lines",
+                  "everything"
                 ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
-                    "description": "A GitHub repository node ID. Private repos are referred to only this way."
-                  },
-                  "show": {
-                    "enum": [
-                      "counts",
-                      "lines",
-                      "everything"
-                    ],
-                    "description": "What an anonymous row shows: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, with its languages listed as Other), or everything (plus its languages by name, which can identify a project)."
-                  }
-                },
-                "additionalProperties": false
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way."
               }
-            ]
+            },
+            "additionalProperties": false
           },
           "maxItems": 500,
-          "description": "Private repos shown as \"Private project N\", each by node ID, or as { id, show } to set what that row shows."
+          "description": "Private repos shown as \"Private project N\": each by node ID, with its number N and, optionally, what its own row shows."
         },
         "anonymousShow": {
           "enum": [
@@ -245,5 +226,5 @@
   },
   "additionalProperties": false,
   "title": "Tallied config",
-  "description": "tallied.yml: what Tallied collects and how much of your private work it publishes."
+  "description": "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
 }

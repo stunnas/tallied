@@ -1,335 +1,206 @@
 import { describe, expect, test } from "bun:test";
-import type { GroupDayRow } from "../schema/data-file.ts";
+import { Value } from "typebox/value";
+import { OTHER_LANGUAGE } from "../languages/languages.ts";
+import type { AnonymousShowLevel } from "../schema/config.ts";
+import { DataFileSchema } from "../schema/data-file.ts";
 import { readDataFile } from "../schema/read-data-file.ts";
 import { planExposure } from "./exposure.ts";
 import { publish } from "./publish.ts";
 import { collected, config, day, EXPOSE, ID, REPOS, repo } from "./publish-test-data.ts";
 
 const D = "2026-03-02";
-
-/** Every repo active on one day with a different count, so each figure shows exactly which repos fed it. */
-const ONE_DAY = [
+const D2 = "2026-03-03";
+// AcmeScript stands for a client-named file extension: it isn't on Linguist's list.
+const DAYS = [
   day(D, ID.pub, 1),
   day(D, ID.named, 2),
   day(D, ID.anon, 4),
-  day(D, ID.h1, 10),
-  day(D, ID.h2, 20),
-  day(D, ID.h3, 40),
-  day(D, ID.h4, 100),
-  day(D, ID.h5, 200),
-  day(D, ID.h6, 400),
+  day(D, ID.p1, 10),
+  day(D, ID.p2, 20, "AcmeScript"),
+  day(D, ID.p3, 40),
+  day(D, ID.listed, 100),
+  day(D2, ID.p1, 5),
 ];
 
-function row(rows: readonly GroupDayRow[], group: string | null): GroupDayRow | undefined {
-  return rows.find((r) => r.group === group);
-}
+const cfg = config(EXPOSE);
+const file = publish(collected(REPOS, DAYS), cfg);
+const dayRow = (date: string, group: string | null) => file.days.find((r) => r.date === date && r.group === group);
 
 describe("planExposure", () => {
-  test("shows public, named and anonymous repos, and splits hidden ones into kept and held-back blocks", () => {
-    const plan = planExposure(collected(REPOS, []), {
-      namedRepos: [ID.named],
-      anonymousRows: [{ id: ID.anon, show: "everything" }],
+  test("public and named repos appear by name, an anonymous row by its stored number, and the rest get no row", () => {
+    const exposure = planExposure(collected(REPOS, DAYS), {
+      anonymousRows: cfg.private.anonymousRows,
+      namedRepos: cfg.named.repos,
     });
-    expect([...plan.shown.values()]).toEqual([
-      { key: "r1", kind: "public", name: "octo-cat/site" },
-      { key: "r2", kind: "named", name: "octo-cat/named-app" },
-      { key: "r3", kind: "anonymous", name: "Private project 1" },
+    expect([...exposure.shown.entries()]).toEqual([
+      [ID.pub, { key: "r1", kind: "public", name: "octo-cat/site" }],
+      [ID.named, { key: "r2", kind: "named", name: "octo-cat/named-app" }],
+      [ID.anon, { key: "r3", kind: "anonymous", name: "Private project 1" }],
     ]);
-    expect([...plan.kept].sort()).toEqual([ID.h1, ID.h2, ID.h3].sort());
-    expect([...plan.heldBack].sort()).toEqual([ID.h4, ID.h5, ID.h6].sort());
+    expect([...exposure.anonymousShow.entries()]).toEqual([[ID.anon, "everything"]]);
   });
 
-  test("a block of exactly 3 is kept and a block of 2 is held back", () => {
-    const repos = [
-      repo("R_a1", "x/a1", true, ["G"]),
-      repo("R_a2", "x/a2", true, ["G"]),
-      repo("R_a3", "x/a3", true, ["G"]),
-      repo("R_b1", "x/b1", true, ["H"]),
-      repo("R_b2", "x/b2", true, ["H"]),
+  test("a label keeps its stored number: a row listed before it that wasn't collected leaves a gap", () => {
+    const anonymousRows = [
+      { id: "R_kgDOgone00", number: 1, show: "everything" as const },
+      { id: ID.anon, number: 7, show: "everything" as const },
     ];
-    const plan = planExposure(collected(repos, []), { namedRepos: [], anonymousRows: [] });
-    expect(plan.kept.size).toBe(3);
-    expect([...plan.heldBack].sort()).toEqual(["R_b1", "R_b2"]);
+    const exposure = planExposure(collected(REPOS, DAYS), { anonymousRows, namedRepos: [] });
+    expect(exposure.shown.get(ID.anon)?.name).toBe("Private project 7");
+    expect([...exposure.shown.values()].map((r) => r.name)).not.toContain("Private project 1");
   });
 
-  test("a hidden repo in no named group still forms a block with others like it", () => {
-    const repos = [repo("R_1", "x/1", true, []), repo("R_2", "x/2", true, []), repo("R_3", "x/3", true, [])];
-    expect(planExposure(collected(repos, []), { namedRepos: [], anonymousRows: [] }).kept.size).toBe(3);
-  });
-
-  test("with no hidden repos nothing is kept or held back", () => {
-    const plan = planExposure(collected([repo("R_p", "x/p", false, ["G"])], []), { namedRepos: [], anonymousRows: [] });
-    expect(plan.kept.size + plan.heldBack.size).toBe(0);
-  });
-});
-
-describe("publish at the default counts level", () => {
-  const file = publish(collected(REPOS, ONE_DAY), config(EXPOSE));
-
-  test("all-groups daily commits include every repo, held-back ones too", () => {
-    expect(row(file.days, null)?.commits).toBe(777);
-  });
-
-  test("all-groups daily PRs, reviews and issues include shown and kept repos only", () => {
-    expect(row(file.days, null)?.prsOpened).toBe(1 + 2 + 4 + 10 + 20 + 40);
-  });
-
-  test("group rows include their shown repos and kept blocks, never held-back ones", () => {
-    expect(row(file.days, "Studio")?.commits).toBe(1 + 2 + 4 + 10 + 20 + 40);
-    expect(row(file.days, "Client")?.commits).toBe(10 + 20 + 40);
-    expect(row(file.days, "Personal")).toBeUndefined();
-  });
-
-  test("subtracting overlapping groups isolates nothing smaller than a kept block", () => {
-    const studioHidden = (row(file.days, "Studio")?.commits ?? 0) - 1 - 2 - 4;
-    expect(studioHidden - (row(file.days, "Client")?.commits ?? 0)).toBe(0);
-  });
-
-  test("daily lines and languages come from shown repos only", () => {
-    expect(row(file.days, null)?.linesAdded).toBe(10 * (1 + 2 + 4));
-    expect(row(file.days, "Client")?.linesAdded).toBe(0);
-  });
-
-  test("all-groups monthly lines include kept blocks; no group gets monthly rows", () => {
-    expect(file.months).toEqual([
-      {
-        month: "2026-03",
-        group: null,
-        linesAdded: 10 * 77,
-        linesRemoved: 77,
-        languages: [{ name: "TypeScript", added: 770, removed: 77 }],
-      },
-    ]);
-  });
-
-  test("shown repos get their own daily rows", () => {
-    expect(file.repoDays.map((r) => [r.repo, r.commits])).toEqual([
-      ["r1", 1],
-      ["r2", 2],
-      ["r3", 4],
-    ]);
-  });
-
-  test("no private-repo count without showCount", () => {
-    expect(file.privateRepos).toBeUndefined();
-    expect(file.settings.showCount).toBe(false);
-  });
-
-  test("the result is a valid data file", () => {
-    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
-  });
-});
-
-describe("publish at other levels", () => {
-  test("monthly adds each group's monthly lines, with its kept blocks", () => {
-    const file = publish(
-      collected(REPOS, ONE_DAY),
-      config({ ...EXPOSE, private: { ...EXPOSE.private, detail: "monthly" } }),
-    );
-    expect(file.months.map((m) => [m.group, m.linesAdded])).toEqual([
-      [null, 770],
-      ["Studio", 770],
-      ["Client", 700],
-    ]);
-    expect(row(file.days, "Client")?.linesAdded).toBe(0);
-  });
-
-  test("daily adds kept blocks' lines to daily rows", () => {
-    const file = publish(
-      collected(REPOS, ONE_DAY),
-      config({ ...EXPOSE, private: { ...EXPOSE.private, detail: "daily" } }),
-    );
-    expect(row(file.days, null)?.linesAdded).toBe(770);
-    expect(row(file.days, "Client")?.linesAdded).toBe(700);
-  });
-
-  test("a group can be stricter than the global level", () => {
-    const base = config({ ...EXPOSE, private: { ...EXPOSE.private, detail: "daily" } });
-    const groups = base.groups.map((g) => (g.label === "Client" ? { ...g, privateDetail: "counts" as const } : g));
-    const file = publish(collected(REPOS, ONE_DAY), { ...base, groups });
-    expect(row(file.days, "Client")?.linesAdded).toBe(0);
-    expect(row(file.days, "Studio")?.linesAdded).toBe(770);
-  });
-});
-
-describe("publish folds rare private languages into Other", () => {
-  test("a language fewer than 3 kept repos used is Other; one 3 used keeps its name", () => {
-    const days = [
-      day(D, ID.h1, 1, "Rust"),
-      day(D, ID.h2, 1, "Rust"),
-      day(D, ID.h3, 1, "Rust"),
-      day("2026-03-03", ID.h1, 2, "Haskell"),
+  test("a public or named repo listed as an anonymous row keeps its own row", () => {
+    const anonymousRows = [
+      { id: ID.pub, number: 1, show: "counts" as const },
+      { id: ID.named, number: 2, show: "counts" as const },
     ];
-    const file = publish(collected(REPOS, days), config(EXPOSE));
-    expect(file.months[0]?.languages).toEqual([
-      { name: "Rust", added: 30, removed: 3 },
-      { name: "Other", added: 20, removed: 2 },
+    const exposure = planExposure(collected(REPOS, DAYS), { anonymousRows, namedRepos: [ID.named] });
+    expect(exposure.shown.get(ID.pub)?.kind).toBe("public");
+    expect(exposure.shown.get(ID.named)?.kind).toBe("named");
+    expect(exposure.anonymousShow.size).toBe(0);
+  });
+});
+
+describe("publish counts private work in full", () => {
+  test("all-groups rows hold every repo's commits, PRs, reviews, issues and lines, with or without a row", () => {
+    expect(dayRow(D, null)).toMatchObject({
+      commits: 177,
+      prsOpened: 177,
+      prsMerged: 177,
+      reviews: 177,
+      issuesOpened: 177,
+      linesAdded: 1770,
+      linesRemoved: 177,
+    });
+  });
+
+  test("each group's rows hold every repo in it", () => {
+    expect(dayRow(D, "Studio")?.commits).toBe(1 + 2 + 4 + 10);
+    expect(dayRow(D, "Client")?.commits).toBe(10 + 20);
+    expect(dayRow(D, "Personal")?.commits).toBe(40 + 100);
+    expect(dayRow(D2, "Client")?.linesAdded).toBe(50);
+  });
+
+  test("a single private repo with no row is published as its group's figure, by design", () => {
+    expect(dayRow(D2, null)?.commits).toBe(5);
+    expect(dayRow(D2, "Studio")?.commits).toBe(5);
+    expect(dayRow(D2, "Personal")).toBeUndefined();
+  });
+
+  test("languages keep Linguist names; a name off the list is published as Other", () => {
+    expect(dayRow(D, null)?.languages).toEqual([
+      { name: "TypeScript", added: 1570, removed: 157 },
+      { name: OTHER_LANGUAGE, added: 200, removed: 20 },
+    ]);
+    expect(dayRow(D, "Client")?.languages.map((l) => l.name)).toEqual([OTHER_LANGUAGE, "TypeScript"]);
+  });
+
+  test("a language name must match Linguist's exactly", () => {
+    const days = [day(D, ID.p1, 1, "Rust"), day(D, ID.p2, 1, "rust")];
+    const row = publish(collected(REPOS, days), cfg).days.find((r) => r.group === null);
+    // Names are exact: "rust" isn't Linguist's "Rust", so it's Other.
+    expect(row?.languages.map((l) => l.name).sort()).toEqual([OTHER_LANGUAGE, "Rust"]);
+  });
+
+  test("shown repos get their own daily rows; repos with no row don't", () => {
+    expect(file.repoDays.filter((r) => r.date === D).map((r) => [r.repo, r.commits, r.linesAdded])).toEqual([
+      ["r1", 1, 10],
+      ["r2", 2, 20],
+      ["r3", 4, 40],
     ]);
   });
 
-  // The figure check can't see language folding (swapping two repos in a block never changes which languages fold),
-  // so this boundary test is the only guard on the fold's threshold.
-  test("a language exactly 2 kept repos used is still Other", () => {
-    const days = [day(D, ID.h1, 1, "Rust"), day(D, ID.h2, 1, "Rust"), day(D, ID.h3, 1, "Go")];
-    const file = publish(collected(REPOS, days), config(EXPOSE));
-    expect(file.months[0]?.languages).toEqual([{ name: "Other", added: 30, removed: 3 }]);
+  test("the result is a valid data file with no month table and no detail settings", () => {
+    expect(Value.Check(DataFileSchema, file)).toBe(true);
+    expect(file).not.toHaveProperty("months");
+    expect(file.settings).not.toHaveProperty("privateDetail");
+    expect(file.settings.anonymousRows).toEqual([{ id: ID.anon, number: 1, show: "everything" }]);
+  });
+});
+
+describe("publish and what an anonymous row's own figures show", () => {
+  const withShow = (show: AnonymousShowLevel) =>
+    publish(
+      collected(REPOS, DAYS),
+      config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show }] } }),
+    );
+
+  test.each<AnonymousShowLevel>(["lines", "everything"])("%s: its own rows have lines", (show) => {
+    const row = withShow(show).repoDays.find((r) => r.repo === "r3");
+    expect(row).toMatchObject({ commits: 4, linesAdded: 40, linesRemoved: 4 });
   });
 
-  test("a shown repo's language keeps its name even when no hidden repo uses it", () => {
-    const file = publish(collected(REPOS, [day(D, ID.pub, 1, "Elixir")]), config(EXPOSE));
-    expect(file.months[0]?.languages).toEqual([{ name: "Elixir", added: 10, removed: 1 }]);
+  test.each<AnonymousShowLevel>(["counts", "lines", "everything"])(
+    "%s: the file passes every check the data-file reader makes",
+    (show) => {
+      expect(readDataFile(JSON.stringify(withShow(show)))).toMatchObject({ ok: true });
+    },
+  );
+
+  test("the anonymous key carries the configured repo's figures, not another repo's", () => {
+    const out = withShow("everything");
+    const key = out.repos.find((r) => r.name === "Private project 1")?.key;
+    const rows = out.repoDays.filter((r) => r.repo === key);
+    const collectedRows = DAYS.filter((d) => d.repo === ID.anon);
+    expect(rows.map((r) => [r.date, r.commits, r.linesAdded])).toEqual(
+      collectedRows.map((d) => [d.date, d.commits, d.linesAdded]),
+    );
   });
 
-  test("a real language called Other merges with the folded lines", () => {
-    const days = [day(D, ID.pub, 1, "Other"), day(D, ID.h1, 2, "Haskell")];
-    const file = publish(collected(REPOS, days), config(EXPOSE));
-    expect(file.months[0]?.languages).toEqual([{ name: "Other", added: 30, removed: 3 }]);
+  test("counts: its own rows have no lines fields at all", () => {
+    const row = withShow("counts").repoDays.find((r) => r.repo === "r3");
+    expect(row).toEqual({ date: D, repo: "r3", commits: 4, prsOpened: 4, prsMerged: 4, reviews: 4, issuesOpened: 4 });
+  });
+
+  test.each<AnonymousShowLevel>(["counts", "lines", "everything"])(
+    "%s: the repo still counts in full in every total",
+    (show) => {
+      expect(withShow(show).days).toEqual(file.days);
+    },
+  );
+
+  test("a row shown with every count zero isn't published", () => {
+    const zero = { ...day(D2, ID.anon, 0), linesAdded: 3 };
+    const out = publish(
+      collected(REPOS, [zero]),
+      config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show: "counts" }] } }),
+    );
+    expect(out.repoDays).toEqual([]);
+    expect(out.days.find((r) => r.group === null)?.linesAdded).toBe(3);
   });
 });
 
 describe("publish and the private-repo count", () => {
-  test("showCount publishes how many private repos were counted", () => {
-    const file = publish(
-      collected(REPOS, ONE_DAY),
-      config({ ...EXPOSE, private: { ...EXPOSE.private, showCount: true } }),
-    );
-    expect(file.privateRepos).toBe(8);
-    expect(file.settings.showCount).toBe(true);
-    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
-  });
-});
-
-describe("publish leaves out days with nothing to show", () => {
-  test("a day with only held-back activity has an all-groups commit row and nothing else", () => {
-    const file = publish(collected(REPOS, [day(D, ID.h4, 3)]), config(EXPOSE));
-    expect(file.days).toEqual([
-      {
-        date: D,
-        group: null,
-        commits: 3,
-        prsOpened: 0,
-        prsMerged: 0,
-        reviews: 0,
-        issuesOpened: 0,
-        linesAdded: 0,
-        linesRemoved: 0,
-        languages: [],
-      },
-    ]);
-    expect(file.repoDays).toEqual([]);
-    expect(file.months).toEqual([]);
-  });
-});
-
-describe("publish and what an anonymous row shows", () => {
-  const ANON_DAYS = [day(D, ID.pub, 1, "Go"), day(D, ID.anon, 4, "Swift")];
-  const at = (show: string) =>
-    publish(collected(REPOS, ANON_DAYS), config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, show }] } }));
-
-  test("everything: its lines count and its languages keep their names", () => {
-    const file = at("everything");
-    expect(file.repoDays.find((r) => r.repo === "r3")?.linesAdded).toBe(40);
-    expect(
-      row(file.days, "Studio")
-        ?.languages.map((l) => l.name)
-        .sort(),
-    ).toEqual(["Go", "Swift"]);
+  test("off by default: no count", () => {
+    expect(file).not.toHaveProperty("privateRepos");
   });
 
-  test("lines: its lines count, but its languages are listed as Other everywhere", () => {
-    const file = at("lines");
-    expect(file.repoDays.find((r) => r.repo === "r3")?.linesAdded).toBe(40);
-    expect(row(file.days, "Studio")?.linesAdded).toBe(50);
-    expect(
-      row(file.days, "Studio")
-        ?.languages.map((l) => l.name)
-        .sort(),
-    ).toEqual(["Go", "Other"]);
-    expect(file.months[0]?.languages.map((l) => l.name).sort()).toEqual(["Go", "Other"]);
-  });
-
-  test("counts: its lines appear nowhere, but its counts still do", () => {
-    const file = at("counts");
-    const own = file.repoDays.find((r) => r.repo === "r3");
-    expect([own?.commits, own?.linesAdded, own?.linesRemoved]).toEqual([4, 0, 0]);
-    expect(row(file.days, "Studio")?.linesAdded).toBe(10);
-    expect(row(file.days, "Studio")?.commits).toBe(5);
-    expect(file.months[0]?.linesAdded).toBe(10);
-    expect(JSON.stringify(file)).not.toContain("Swift");
-  });
-
-  test("a listed ID that wasn't collected, or is listed twice, leaves no gap in the numbering", () => {
-    const file = publish(
-      collected(REPOS, ANON_DAYS),
-      config({
-        ...EXPOSE,
-        private: {
-          anonymousRows: [
-            { id: "R_kgDOgone", show: "counts" },
-            { id: ID.anon, show: "everything" },
-            { id: ID.anon, show: "everything" },
-          ],
-        },
-      }),
-    );
-    expect(file.repos.filter((r) => r.kind === "anonymous").map((r) => r.name)).toEqual(["Private project 1"]);
-  });
-
-  test("a public repo listed as an anonymous row is still a public repo, with all its figures", () => {
-    const file = publish(
-      collected(REPOS, ANON_DAYS),
-      config({
-        ...EXPOSE,
-        private: {
-          anonymousRows: [
-            { id: ID.pub, show: "counts" },
-            { id: ID.anon, show: "everything" },
-          ],
-        },
-      }),
-    );
-    const own = file.repoDays.find((r) => r.repo === "r1");
-    expect([own?.linesAdded, file.repos[0]?.kind]).toEqual([10, "public"]);
-    // The real anonymous row is numbered 1: the skipped public ID leaves no gap that would show it was listed.
-    expect(file.repos.filter((r) => r.kind === "anonymous").map((r) => r.name)).toEqual(["Private project 1"]);
-    expect(
-      row(file.days, "Studio")
-        ?.languages.map((l) => l.name)
-        .sort(),
-    ).toEqual(["Go", "Swift"]);
-  });
-
-  test("the data file records each row's level", () => {
-    expect(at("lines").settings.anonymousRows).toEqual([{ id: ID.anon, show: "lines" }]);
+  test("showCount publishes how many private repos were counted, rows or not", () => {
+    const out = publish(collected(REPOS, DAYS), config({ ...EXPOSE, private: { ...EXPOSE.private, showCount: true } }));
+    expect(out.privateRepos).toBe(7);
+    expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
   });
 });
 
 describe("publish with little or nothing to publish", () => {
   test("no repos and no days give an empty, valid data file", () => {
-    const file = publish(collected([], []), config());
-    expect([file.repos, file.days, file.repoDays, file.months]).toEqual([[], [], [], []]);
-    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
+    const out = publish(collected([], []), cfg);
+    expect(out.days).toEqual([]);
+    expect(out.repoDays).toEqual([]);
+    expect(Value.Check(DataFileSchema, out)).toBe(true);
   });
 
   test("public repos only: every figure shows, and the file is valid", () => {
-    const repos = [repo("R_kgDOonly1", "octo-cat/one", false, ["Studio"])];
-    const file = publish(collected(repos, [day(D, "R_kgDOonly1", 3)]), config());
-    expect([row(file.days, null)?.commits, row(file.days, "Studio")?.linesAdded]).toEqual([3, 30]);
-    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
+    const repos = [repo(ID.pub, "octo-cat/site", false, ["Studio"])];
+    const out = publish(collected(repos, [day(D, ID.pub, 3)]), config());
+    expect(out.days.find((r) => r.group === null)?.commits).toBe(3);
+    expect(Value.Check(DataFileSchema, out)).toBe(true);
   });
 
-  test("a day for a repo that wasn't collected is refused rather than counted as hidden work", () => {
-    expect(() => publish(collected(REPOS, [day(D, "R_kgDOunknown", 1)]), config(EXPOSE))).toThrow(
-      "names a repo that wasn't collected",
+  test("a day for a repo that wasn't collected is refused rather than counted", () => {
+    expect(() => publish(collected(REPOS, [day(D, "R_kgDOnotseen", 1)]), cfg)).toThrow(
+      /names a repo that wasn't collected/,
     );
-  });
-
-  test("a day where only one repo of a kept block is active still publishes, as that block's figure", () => {
-    const file = publish(collected(REPOS, [day(D, ID.h2, 5)]), config(EXPOSE));
-    expect([
-      row(file.days, null)?.prsOpened,
-      row(file.days, "Client")?.commits,
-      row(file.days, "Studio")?.commits,
-    ]).toEqual([5, 5, 5]);
   });
 });

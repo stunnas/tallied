@@ -1,16 +1,16 @@
 // The text half of the leak test: scans every output file for things that must never be published, in the forms a
-// renderer or encoder could turn them into (JSON escapes, URL encoding, HTML or XML entities, a change of case; owner
-// node IDs are matched as written). Each kind of decoding is repeated up to four rounds (double encoding and more),
-// but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the rule, the file and the line,
-// never the text that matched, so reporting it can't leak it.
+// renderer or encoder could turn them into (JSON escapes, URL encoding, HTML or XML entities, a change of case; node
+// IDs, owners' and private repos', are matched as written). Each kind of decoding is repeated up to four rounds
+// (double encoding and more), but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the
+// rule, the file and the line, never the text that matched, so reporting it can't leak it.
 //
-// Not covered here: numeric owner IDs. A bare number in the data file can only be a count (the schema allows no other
-// numbers), where it can't be told from a real count; logs and other outputs will need masking at the source, which
-// isn't built yet.
+// Private repos' numeric IDs are matched as whole numbers. A count that happens to equal one fails the test too, which
+// is safe: such IDs are large, so it's rare. Not covered here: owners' numeric IDs, which aren't collected; logs and
+// other outputs will need masking at the source, which isn't built yet.
 
 import { shortName } from "./collected.ts";
 
-export type TextRule = "private-repo-name" | "unnamed-owner" | "email" | "forbidden-term";
+export type TextRule = "private-repo-name" | "private-repo-id" | "unnamed-owner" | "email" | "forbidden-term";
 
 export interface TextViolation {
   readonly rule: TextRule;
@@ -21,7 +21,11 @@ export interface TextViolation {
 export interface LeakTerms {
   /** owner/name of every private repo the user hasn't named, anonymous-row repos included. */
   readonly privateRepoNames: readonly string[];
-  /** Source owners the user hasn't named: their logins and node IDs. */
+  /** Node IDs of private repos the user hasn't opted in and the config doesn't list. */
+  readonly privateRepoNodeIds: readonly string[];
+  /** Numeric IDs of the same repos, matched as whole numbers. */
+  readonly privateRepoDatabaseIds: readonly number[];
+  /** Owners the user hasn't named: their logins and node IDs. */
   readonly unnamedOwners: readonly { readonly login: string; readonly nodeId?: string }[];
   /** The user's own addresses, other than their GitHub noreply address. */
   readonly emails: readonly string[];
@@ -29,10 +33,9 @@ export interface LeakTerms {
   readonly forbidden?: readonly string[];
   /**
    * Words the output may contain without leaking anything, such as shown repos' short names, group and source labels,
-   * the time zone, every language name in the collected input, "Other", the anonymous label's words, and the data
-   * file's own field names and values. A private
-   * repo whose short name is one of these is still checked by its full owner/name, but not by its short name, which
-   * would otherwise match the word.
+   * the time zone, every collected language name that's on GitHub Linguist's list, "Other", the anonymous label's
+   * words, and the data file's own field names and values. A private repo whose short name is one of these is still
+   * checked by its full owner/name, but not by its short name, which would otherwise match the word.
    */
   readonly publishedWords: readonly string[];
 }
@@ -86,6 +89,15 @@ function buildChecks(terms: LeakTerms): Check[] {
     if (pattern !== undefined) checks.push({ rule, caseSensitive, pattern });
   };
   add("private-repo-name", repoWords, true);
+  add("private-repo-id", terms.privateRepoNodeIds, false, true);
+  const numbers = terms.privateRepoDatabaseIds.map(String);
+  if (numbers.length > 0) {
+    checks.push({
+      rule: "private-repo-id",
+      caseSensitive: true,
+      pattern: new RegExp(`(?<![0-9])(?:${[...new Set(numbers)].join("|")})(?![0-9])`),
+    });
+  }
   add(
     "unnamed-owner",
     terms.unnamedOwners.map((o) => o.login),

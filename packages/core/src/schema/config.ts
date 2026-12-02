@@ -1,18 +1,19 @@
-// The schema of tallied.yml, the user's config, which sits in a public repo. What the schema enforces: source labels
-// are neutral (s1, s2), secrets are given by name and never by value, private.anonymousRows and named.repos take
-// repo node IDs only, and owner IDs are refused wherever a repo is expected. What it can't check offline: a group's
+// The schema of tallied.yml, the user's config, which sits in a public repo. It decides which repos and owners appear
+// by name or as anonymous rows (publish/exposure.ts has the rule for private work). What the schema enforces:
+// source labels are neutral (s1, s2), secrets are given by name and never by value, private.anonymousRows and
+// named.repos take repo node IDs only, each anonymous row stores its own number, and owner IDs are refused wherever a
+// repo is expected. What it can't check offline: a group's
 // repos may be given as owner/name, which is meant for public repos only; confirming a repo is public needs the
 // sources' live data, so that check belongs to the run. Free-text fields such as group labels could still hold a
 // name or an email, which no check can rule out, so they are left to the user.
 import Type from "typebox";
 import {
   ANONYMOUS_SHOW_LEVELS,
+  AnonymousNumber,
   AnonymousShow,
   GroupLabel,
   OwnerLogin,
   PlainText,
-  PRIVATE_DETAIL_LEVELS,
-  PrivateDetail,
   PublicRepoName,
   RepoNodeId,
   SchemaVersion,
@@ -22,14 +23,13 @@ import {
 } from "./fields.ts";
 
 export const DEFAULTS = {
-  privateDetail: "counts",
   countReposYouDontOwn: true,
   coAuthoredLines: "none",
   languagesTop: 5,
   languagesMinShare: 0.01,
   /** Off: no output says how many private repos there are. */
   showCount: false,
-  /** An opted-in anonymous row shows its counts, lines and languages unless the user says otherwise. */
+  /** An anonymous row's own figures show everything (see AnonymousShow) unless the user says otherwise. */
   anonymousShow: "everything",
   /** With no groups listed, one group holds every source. */
   groupLabel: "All",
@@ -55,7 +55,6 @@ const Group = Type.Object(
       Type.Array(SourceLabel, { maxItems: 99, description: "Sources whose repos all count here." }),
     ),
     repos: Type.Optional(Type.Array(RepoRef, { maxItems: 2000, description: "Single repos that count here." })),
-    privateDetail: Type.Optional(PrivateDetail),
     countReposYouDontOwn: Type.Optional(Type.Boolean()),
   },
   { additionalProperties: false },
@@ -71,21 +70,16 @@ export const ConfigSchema = Type.Object(
       Type.Object(
         {
           default: Type.Optional(Type.Enum(["totals"], { description: "Private repos appear only in totals." })),
-          detail: Type.Optional(
-            Type.Enum(PRIVATE_DETAIL_LEVELS, {
-              description: `How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Default ${DEFAULTS.privateDetail}.`,
-            }),
-          ),
           anonymousRows: Type.Optional(
             Type.Array(
-              Type.Union([
-                RepoNodeId,
-                Type.Object({ id: RepoNodeId, show: AnonymousShow }, { additionalProperties: false }),
-              ]),
+              Type.Object(
+                { id: RepoNodeId, number: AnonymousNumber, show: Type.Optional(AnonymousShow) },
+                { additionalProperties: false },
+              ),
               {
                 maxItems: 500,
                 description:
-                  'Private repos shown as "Private project N", each by node ID, or as { id, show } to set what that row shows.',
+                  'Private repos shown as "Private project N": each by node ID, with its number N and, optionally, what its own row shows.',
               },
             ),
           ),
@@ -148,16 +142,17 @@ export const ConfigSchema = Type.Object(
   {
     additionalProperties: false,
     title: "Tallied config",
-    description: "tallied.yml: what Tallied collects and how much of your private work it publishes.",
+    description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name.",
   },
 );
 
 export type Config = Type.Static<typeof ConfigSchema>;
 export type ConfigGroup = Type.Static<typeof Group>;
-export type PrivateDetailLevel = Type.Static<typeof PrivateDetail>;
 export type AnonymousShowLevel = Type.Static<typeof AnonymousShow>;
 export interface AnonymousRow {
   readonly id: string;
+  /** The N in "Private project N". */
+  readonly number: number;
   readonly show: AnonymousShowLevel;
 }
 
@@ -171,12 +166,10 @@ export interface ResolvedConfig {
     readonly label: string;
     readonly sources: readonly string[];
     readonly repos: readonly string[];
-    readonly privateDetail: PrivateDetailLevel;
     readonly countReposYouDontOwn: boolean;
   }[];
   readonly private: {
     readonly default: "totals";
-    readonly detail: PrivateDetailLevel;
     readonly anonymousRows: readonly AnonymousRow[];
     readonly showCount: boolean;
   };
@@ -188,7 +181,6 @@ export interface ResolvedConfig {
 }
 
 export function resolveConfig(config: Config): ResolvedConfig {
-  const detail = config.private?.detail ?? DEFAULTS.privateDetail;
   const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
   const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
   return {
@@ -199,17 +191,15 @@ export function resolveConfig(config: Config): ResolvedConfig {
       label: group.label,
       sources: group.sources ?? [],
       repos: group.repos ?? [],
-      privateDetail: group.privateDetail ?? detail,
       countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn,
     })),
     private: {
       default: "totals",
-      detail,
-      anonymousRows: (config.private?.anonymousRows ?? []).map((row) =>
-        typeof row === "string"
-          ? { id: row, show: config.private?.anonymousShow ?? DEFAULTS.anonymousShow }
-          : { id: row.id, show: row.show },
-      ),
+      anonymousRows: (config.private?.anonymousRows ?? []).map((row) => ({
+        id: row.id,
+        number: row.number,
+        show: row.show ?? config.private?.anonymousShow ?? DEFAULTS.anonymousShow,
+      })),
       showCount: config.private?.showCount ?? DEFAULTS.showCount,
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },

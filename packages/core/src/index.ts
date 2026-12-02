@@ -1,3 +1,4 @@
+export { isKnownLanguage, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
 export {
   ACTIVITY_FIELDS,
   type Activity,
@@ -6,17 +7,16 @@ export {
   type CollectedRepo,
   type LanguageLines,
 } from "./publish/collected.ts";
-export { type Exposure, MIN_HIDDEN, planExposure } from "./publish/exposure.ts";
-export { checkFigures, type FigureRule, type FigureViolation, type Publisher } from "./publish/leak-figures.ts";
+export { type Exposure, planExposure } from "./publish/exposure.ts";
+export { checkShape, type ShapeRule, type ShapeViolation } from "./publish/leak-shape.ts";
 export { type LeakInput, type LeakViolation, leakTest } from "./publish/leak-test.ts";
 export { type LeakTerms, type OutputFile, scanText, type TextRule, type TextViolation } from "./publish/leak-text.ts";
-export { OTHER_LANGUAGE, publish } from "./publish/publish.ts";
+export { publish } from "./publish/publish.ts";
 export {
   type Config,
   type ConfigGroup,
   ConfigSchema,
   DEFAULTS,
-  type PrivateDetailLevel,
   type ResolvedConfig,
   resolveConfig,
 } from "./schema/config.ts";
@@ -25,7 +25,6 @@ export {
   type DataFileRepo,
   DataFileSchema,
   type GroupDayRow,
-  type GroupMonthRow,
   type RepoDayRow,
 } from "./schema/data-file.ts";
 export type { Issue, Parsed } from "./schema/issues.ts";

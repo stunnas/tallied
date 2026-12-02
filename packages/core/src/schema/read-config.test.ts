@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Issue, Parsed } from "./issues.ts";
 import { MAX_CONFIG_BYTES, readConfig } from "./read-config.ts";
 
-const MINIMAL = `schemaVersion: 0.2.0
+const MINIMAL = `schemaVersion: 0.3.0
 sources:
   - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
 `;
@@ -30,11 +30,11 @@ describe("readConfig accepts", () => {
     expect(readConfig(MINIMAL)).toEqual({
       ok: true,
       value: {
-        schemaVersion: "0.2.0",
+        schemaVersion: "0.3.0",
         timezone: undefined,
         sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
-        groups: [{ label: "All", sources: ["s1"], repos: [], privateDetail: "counts", countReposYouDontOwn: true }],
-        private: { default: "totals", detail: "counts", anonymousRows: [], showCount: false },
+        groups: [{ label: "All", sources: ["s1"], repos: [], countReposYouDontOwn: true }],
+        private: { default: "totals", anonymousRows: [], showCount: false },
         named: { repos: [], owners: [] },
         countReposYouDontOwn: true,
         coAuthoredLines: "none",
@@ -46,7 +46,7 @@ describe("readConfig accepts", () => {
 
   test("a full config, with comments, where groups inherit the global settings unless they set their own", () => {
     const result = readConfig(`# My stats
-schemaVersion: 0.2.0
+schemaVersion: 0.3.0
 timezone: Europe/Berlin
 sources:
   - label: s1
@@ -55,12 +55,11 @@ sources:
   - { label: s2, kind: github, secret: TALLIED_SOURCE_2 }
 groups:
   - { label: Personal, sources: [s1], repos: [octo-cat/hello.world] }
-  - { label: Studio, sources: [s2], privateDetail: monthly, countReposYouDontOwn: true }
+  - { label: Studio, sources: [s2], countReposYouDontOwn: true }
 private:
   default: totals
-  detail: daily
   showCount: true
-  anonymousRows: [${REPO_ID}]
+  anonymousRows: [{ id: ${REPO_ID}, number: 3 }]
 named:
   repos: [${LEGACY_REPO_ID}]
   owners: [octo-cat]
@@ -72,7 +71,7 @@ languages: { top: 8, minShare: 0.02 }
     expect(result).toEqual({
       ok: true,
       value: {
-        schemaVersion: "0.2.0",
+        schemaVersion: "0.3.0",
         timezone: "Europe/Berlin",
         sources: [
           { label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" },
@@ -83,15 +82,13 @@ languages: { top: 8, minShare: 0.02 }
             label: "Personal",
             sources: ["s1"],
             repos: ["octo-cat/hello.world"],
-            privateDetail: "daily",
             countReposYouDontOwn: false,
           },
-          { label: "Studio", sources: ["s2"], repos: [], privateDetail: "monthly", countReposYouDontOwn: true },
+          { label: "Studio", sources: ["s2"], repos: [], countReposYouDontOwn: true },
         ],
         private: {
           default: "totals",
-          detail: "daily",
-          anonymousRows: [{ id: REPO_ID, show: "everything" }],
+          anonymousRows: [{ id: REPO_ID, number: 3, show: "everything" }],
           showCount: true,
         },
         named: { repos: [LEGACY_REPO_ID], owners: ["octo-cat"] },
@@ -116,7 +113,9 @@ describe("readConfig refuses what would put private things in a public file", ()
     ["a legacy org node ID", "MDEyOk9yZ2FuaXphdGlvbjk5MTk="],
     ["a repo name instead of an ID", "octo-cat/secret-project"],
   ])("%s in private.anonymousRows", (_, id) => {
-    expect(pathsOf(withSource(`private:\n  anonymousRows: [${id}]\n`))).toContain("/private/anonymousRows/0");
+    expect(pathsOf(withSource(`private:\n  anonymousRows: [{ id: ${id}, number: 1 }]\n`))).toContain(
+      "/private/anonymousRows/0/id",
+    );
   });
 
   test("an org node ID in named.repos", () => {
@@ -183,7 +182,7 @@ describe("readConfig refuses a config whose parts don't fit together", () => {
   });
 
   test("repeated source labels, secret names and group labels, and a source listed twice in a group", () => {
-    const text = `schemaVersion: 0.2.0
+    const text = `schemaVersion: 0.3.0
 sources:
   - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
   - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
@@ -203,7 +202,16 @@ groups:
       "groups:\n  - { label: A, repos: [octo-cat/Hello, Octo-Cat/hello] }\n",
       "/groups/0/repos/1",
     ],
-    ["private.anonymousRows", `private:\n  anonymousRows: [${REPO_ID}, ${REPO_ID}]\n`, "/private/anonymousRows/1"],
+    [
+      "private.anonymousRows",
+      `private:\n  anonymousRows: [{ id: ${REPO_ID}, number: 1 }, { id: ${REPO_ID}, number: 2 }]\n`,
+      "/private/anonymousRows/1/id",
+    ],
+    [
+      "private.anonymousRows' numbers",
+      `private:\n  anonymousRows: [{ id: ${REPO_ID}, number: 4 }, { id: ${OTHER_REPO_ID}, number: 4 }]\n`,
+      "/private/anonymousRows/1/number",
+    ],
     ["named.repos", `named:\n  repos: [${REPO_ID}, ${REPO_ID}]\n`, "/named/repos/1"],
     ["named.owners, in different case", "named:\n  owners: [Octo-Cat, octo-cat]\n", "/named/owners/1"],
   ])("the same entry twice in %s", (_, extra, path) => {
@@ -218,10 +226,10 @@ groups:
 
   test("a repo that is both named and anonymous", () => {
     const text = withSource(
-      `private:\n  anonymousRows: [${OTHER_REPO_ID}, ${REPO_ID}]\nnamed:\n  repos: [${REPO_ID}]\n`,
+      `private:\n  anonymousRows: [{ id: ${OTHER_REPO_ID}, number: 1 }, { id: ${REPO_ID}, number: 2 }]\nnamed:\n  repos: [${REPO_ID}]\n`,
     );
     expect(issuesOf(readConfig(text))).toEqual([
-      { path: "/private/anonymousRows/1", message: "is also a named repo; a repo is either named or anonymous" },
+      { path: "/private/anonymousRows/1/id", message: "is also a named repo; a repo is either named or anonymous" },
     ]);
   });
 
@@ -236,7 +244,12 @@ groups:
     ["languages.top above 8", "languages: { top: 9 }\n", "/languages/top"],
     ["languages.top not a whole number", "languages: { top: 4.5 }\n", "/languages/top"],
     ["languages.minShare above 0.2", "languages: { minShare: 0.5 }\n", "/languages/minShare"],
-    ["an unknown private-detail level", "private: { detail: everything }\n", "/private/detail"],
+    ["the dropped private-detail setting", "private: { detail: daily }\n", "/private"],
+    [
+      "the dropped per-group private-detail setting",
+      "groups:\n  - { label: A, sources: [s1], privateDetail: daily }\n",
+      "/groups/0",
+    ],
     ["an unknown private default", "private: { default: names }\n", "/private/default"],
     ["an exclude glob with a control character", 'exclude: ["docs/\\u0000"]\n', "/exclude/0"],
   ])("%s", (_, extra, path) => {
@@ -244,7 +257,7 @@ groups:
   });
 
   test("no sources at all", () => {
-    expect(pathsOf("schemaVersion: 0.2.0\nsources: []\n")).toContain("/sources");
+    expect(pathsOf("schemaVersion: 0.3.0\nsources: []\n")).toContain("/sources");
   });
 });
 
@@ -259,11 +272,11 @@ describe("readConfig messages never contain a value read from the file", () => {
     ["a repeated source label", `${MINIMAL}  - { label: s1, kind: github, secret: TALLIED_SOURCE_7 }\n`, "s1"],
     [
       "a repo name in the wrong field",
-      withSource("private:\n  anonymousRows: [octo-cat/secret-project]\n"),
+      withSource("private:\n  anonymousRows: [{ id: octo-cat/secret-project, number: 1 }]\n"),
       "secret-project",
     ],
     ["a newer version", "schemaVersion: 0.42.0\nsources: []\n", "0.42"],
-    ["a YAML syntax error", "schemaVersion: 0.2.0\nsources: [secret-project\n", "secret-project"],
+    ["a YAML syntax error", "schemaVersion: 0.3.0\nsources: [secret-project\n", "secret-project"],
   ])("%s", (_, text, value) => {
     const issues = issuesOf(readConfig(text));
     expect(issues.length).toBeGreaterThan(0);
@@ -273,16 +286,16 @@ describe("readConfig messages never contain a value read from the file", () => {
 
 describe("readConfig refuses unsafe or unreadable YAML", () => {
   test("a syntax error, reported by code and position", () => {
-    const issues = issuesOf(readConfig("schemaVersion: 0.2.0\nsources: [secret-project\n"));
+    const issues = issuesOf(readConfig("schemaVersion: 0.3.0\nsources: [secret-project\n"));
     expect(issues[0]?.message).toMatch(/^YAML [A-Z_]+ at line \d+, column \d+$/);
   });
 
   test("a duplicate key", () => {
-    expect(issuesOf(readConfig(`${MINIMAL}schemaVersion: 0.2.0\n`))[0]?.message).toStartWith("YAML DUPLICATE_KEY");
+    expect(issuesOf(readConfig(`${MINIMAL}schemaVersion: 0.3.0\n`))[0]?.message).toStartWith("YAML DUPLICATE_KEY");
   });
 
   test("aliases, which could expand a small file into a huge one", () => {
-    const text = `schemaVersion: 0.2.0
+    const text = `schemaVersion: 0.3.0
 sources:
   - &a { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
 groups:
@@ -316,10 +329,10 @@ exclude: [*a]
   });
 
   test.each([
-    ["missing", "sources: []\n", "is missing or not a version such as 0.2.0"],
-    ["not a version", "schemaVersion: one\n", "is missing or not a version such as 0.2.0"],
-    ["newer", "schemaVersion: 0.3.0\n", "is newer than this version of Tallied reads (0.2.0)"],
-    ["older", "schemaVersion: 0.0.1\n", "is older than this version of Tallied reads (0.2.0)"],
+    ["missing", "sources: []\n", "is missing or not a version such as 0.3.0"],
+    ["not a version", "schemaVersion: one\n", "is missing or not a version such as 0.3.0"],
+    ["newer", "schemaVersion: 0.4.0\n", "is newer than this version of Tallied reads (0.3.0)"],
+    ["older", "schemaVersion: 0.0.1\n", "is older than this version of Tallied reads (0.3.0)"],
   ])("a schemaVersion that's %s", (_, text, message) => {
     expect(issuesOf(readConfig(text))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -330,7 +343,7 @@ exclude: [*a]
     ["a plain value", "hello\n"],
   ])("%s, which isn't a config", (_, text) => {
     expect(issuesOf(readConfig(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.2.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.3.0" },
     ]);
   });
 });
@@ -339,39 +352,53 @@ describe("readConfig and what anonymous rows show", () => {
   const ANON = "R_kgDOAnon01";
   const OTHER = "R_kgDOAnon02";
 
-  test("a plain ID takes the default, everything, unless anonymousShow sets another", () => {
-    const plain = readConfig(withSource(`private:\n  anonymousRows: [${ANON}]\n`));
-    expect(plain.ok && plain.value.private.anonymousRows).toEqual([{ id: ANON, show: "everything" }]);
-    const lowered = readConfig(withSource(`private:\n  anonymousShow: lines\n  anonymousRows: [${ANON}]\n`));
-    expect(lowered.ok && lowered.value.private.anonymousRows).toEqual([{ id: ANON, show: "lines" }]);
+  test("a row without its own level takes the default, everything, unless anonymousShow sets another", () => {
+    const plain = readConfig(withSource(`private:\n  anonymousRows: [{ id: ${ANON}, number: 1 }]\n`));
+    expect(plain.ok && plain.value.private.anonymousRows).toEqual([{ id: ANON, number: 1, show: "everything" }]);
+    const lowered = readConfig(
+      withSource(`private:\n  anonymousShow: lines\n  anonymousRows: [{ id: ${ANON}, number: 1 }]\n`),
+    );
+    expect(lowered.ok && lowered.value.private.anonymousRows).toEqual([{ id: ANON, number: 1, show: "lines" }]);
   });
 
-  test("a row can set its own level, which wins over the default", () => {
-    const text = `private:\n  anonymousShow: counts\n  anonymousRows:\n    - ${ANON}\n    - { id: ${OTHER}, show: everything }\n`;
+  test("999 is the highest number", () => {
+    const result = readConfig(withSource(`private:\n  anonymousRows: [{ id: ${ANON}, number: 999 }]\n`));
+    expect(result.ok && result.value.private.anonymousRows[0]?.number).toBe(999);
+  });
+
+  test("a row can set its own level, which wins over the default, and keeps its own number", () => {
+    const text = `private:\n  anonymousShow: counts\n  anonymousRows:\n    - { id: ${ANON}, number: 2 }\n    - { id: ${OTHER}, number: 5, show: everything }\n`;
     const result = readConfig(withSource(text));
     expect(result.ok && result.value.private.anonymousRows).toEqual([
-      { id: ANON, show: "counts" },
-      { id: OTHER, show: "everything" },
+      { id: ANON, number: 2, show: "counts" },
+      { id: OTHER, number: 5, show: "everything" },
     ]);
   });
 
   test.each([
     [
       "an unknown level for one row",
-      `private:\n  anonymousRows: [{ id: ${ANON}, show: all }]\n`,
-      "/private/anonymousRows/0",
+      `private:\n  anonymousRows: [{ id: ${ANON}, number: 1, show: all }]\n`,
+      "/private/anonymousRows/0/show",
     ],
     ["an unknown default level", "private:\n  anonymousShow: all\n", "/private/anonymousShow"],
-    ["a row object with no level", `private:\n  anonymousRows: [{ id: ${ANON} }]\n`, "/private/anonymousRows/0"],
+    ["a row with no number", `private:\n  anonymousRows: [{ id: ${ANON} }]\n`, "/private/anonymousRows/0"],
+    ["a plain ID, which has no number", `private:\n  anonymousRows: [${ANON}]\n`, "/private/anonymousRows/0"],
+    ["a number of 0", `private:\n  anonymousRows: [{ id: ${ANON}, number: 0 }]\n`, "/private/anonymousRows/0/number"],
     [
-      "a row object with an extra key",
-      `private:\n  anonymousRows: [{ id: ${ANON}, show: lines, name: x }]\n`,
-      "/private/anonymousRows/0",
+      "a number that isn't whole",
+      `private:\n  anonymousRows: [{ id: ${ANON}, number: 1.5 }]\n`,
+      "/private/anonymousRows/0/number",
     ],
     [
-      "the same repo twice, once plain and once as an object",
-      `private:\n  anonymousRows: [${ANON}, { id: ${ANON}, show: counts }]\n`,
-      "/private/anonymousRows/1",
+      "a number above 999",
+      `private:\n  anonymousRows: [{ id: ${ANON}, number: 1000 }]\n`,
+      "/private/anonymousRows/0/number",
+    ],
+    [
+      "a row with an extra key",
+      `private:\n  anonymousRows: [{ id: ${ANON}, number: 1, name: x }]\n`,
+      "/private/anonymousRows/0",
     ],
   ])("refuses %s", (_, extra, path) => {
     expect(pathsOf(withSource(extra))).toContain(path);

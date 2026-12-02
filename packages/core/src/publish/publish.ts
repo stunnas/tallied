@@ -1,31 +1,24 @@
-// Turns what a run collected into the data file, applying the private-detail rules. Which repos are shown, kept or
-// held back is decided in exposure.ts; this table is what each level then publishes:
+// Turns what a run collected into the data file, under the rule in exposure.ts: the all-groups and per-group daily rows
+// hold every repo's commits, PRs, reviews, issues, lines and languages, and only the repos exposure.ts shows get rows of
+// their own. A language not on GitHub Linguist's list is published as Other, and the private-repo count appears only
+// with private.showCount.
 //
-// | Figure                                    | counts (default)          | monthly            | daily              |
-// |-------------------------------------------|---------------------------|--------------------|--------------------|
-// | All-groups daily commits                  | every repo, held-back too | same               | same               |
-// | All-groups daily PRs, reviews, issues     | shown + kept              | same               | same               |
-// | Group daily commits, PRs, reviews, issues | shown + kept              | same               | same               |
-// | Daily lines and languages                 | shown only                | shown only         | shown + kept       |
-// | All-groups monthly lines and languages    | shown + kept              | same               | same               |
-// | Group monthly lines and languages         | none                      | shown + kept       | shown + kept       |
-// | Private-repo count (privateRepos)         | only with showCount: every private repo counted, held-back too  |
-//
-// An anonymous row's own private.anonymousRows setting narrows what its repo adds anywhere: at "counts" its lines
-// appear nowhere (its own row shows 0 lines), at "lines" its lines count but its languages are listed as "Other", and
-// at "everything" it is like any shown repo. A language that fewer than MIN_HIDDEN kept repos used in a period is
-// listed as "Other" wherever kept repos' lines are included.
+// An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines
+// fields. Per-repo rows carry no languages yet; when they do, a "lines" row will leave them out.
 
-import type { PrivateDetailLevel, ResolvedConfig } from "../schema/config.ts";
-import type { DataFile, GroupDayRow, GroupMonthRow, RepoDayRow } from "../schema/data-file.ts";
+import { publishedLanguage } from "../languages/languages.ts";
+import type { ResolvedConfig } from "../schema/config.ts";
+import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
-import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity, type LanguageLines } from "./collected.ts";
-import { type Exposure, MIN_HIDDEN, planExposure } from "./exposure.ts";
+import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity } from "./collected.ts";
+import { planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
 
-export const OTHER_LANGUAGE = "Other";
-
-const COUNT_FIELDS = ["prsOpened", "prsMerged", "reviews", "issuesOpened"] as const;
+/** The figures a counts-only row keeps: every activity field but the two lines fields. */
+const COUNT_FIELDS = ACTIVITY_FIELDS.filter(
+  (f): f is Exclude<(typeof ACTIVITY_FIELDS)[number], "linesAdded" | "linesRemoved"> =>
+    f !== "linesAdded" && f !== "linesRemoved",
+);
 
 export function publish(collected: Collected, config: ResolvedConfig): DataFile {
   const exposure = planExposure(collected, {
@@ -33,45 +26,38 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     namedRepos: config.named.repos,
   });
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
-  // A day for a repo the run doesn't know is a collector bug; publishing it would count it as hidden work by default.
+  // A day for a repo the run doesn't know is a collector bug, not activity to count.
   for (const d of collected.days) {
     if (!groupsOf.has(d.repo)) throw new Error(`Collected activity on ${d.date} names a repo that wasn't collected`);
   }
-  const byDate = groupBy(collected.days, (d) => d.date);
-  const byMonth = groupBy(collected.days, (d) => d.date.slice(0, 7));
-  const allDetail = config.private.detail;
+  const byDate = sortedEntries(groupBy(collected.days, (d) => d.date));
 
   const days: GroupDayRow[] = [];
-  for (const [date, rows] of sortedEntries(byDate)) {
-    pushIfActive(days, { date, group: null, ...dayFigures(rows, exposure, allDetail, true) });
+  for (const [date, rows] of byDate) {
+    pushIfActive(days, { date, group: null, ...totals(rows) });
     for (const group of config.groups) {
       const members = rows.filter((r) => groupsOf.get(r.repo)?.has(group.label));
-      pushIfActive(days, { date, group: group.label, ...dayFigures(members, exposure, group.privateDetail, false) });
-    }
-  }
-
-  const months: GroupMonthRow[] = [];
-  for (const [month, rows] of sortedEntries(byMonth)) {
-    pushIfActive(months, { month, group: null, ...linesOf(rows, exposure, true) });
-    for (const group of config.groups) {
-      if (group.privateDetail === "counts") continue;
-      const members = rows.filter((r) => groupsOf.get(r.repo)?.has(group.label));
-      pushIfActive(months, { month, group: group.label, ...linesOf(members, exposure, true) });
+      pushIfActive(days, { date, group: group.label, ...totals(members) });
     }
   }
 
   const repoDays: RepoDayRow[] = [];
-  for (const [date, rows] of sortedEntries(byDate)) {
+  for (const [date, rows] of byDate) {
     for (const row of rows) {
       const shown = exposure.shown.get(row.repo);
       if (shown === undefined) continue;
-      const figures = emptyActivity();
-      for (const field of ACTIVITY_FIELDS) figures[field] = row[field];
-      if (exposure.anonymousShow.get(row.repo) === "counts") {
-        figures.linesAdded = 0;
-        figures.linesRemoved = 0;
-      }
-      pushIfActive(repoDays, { date, repo: shown.key, ...figures });
+      // Object.fromEntries can't type its keys; COUNT_FIELDS fixes them, so the cast is safe.
+      const counts = Object.fromEntries(COUNT_FIELDS.map((field) => [field, row[field]])) as Record<
+        (typeof COUNT_FIELDS)[number],
+        number
+      >;
+      const withLines = exposure.anonymousShow.get(row.repo) !== "counts";
+      pushIfActive(
+        repoDays,
+        withLines
+          ? { date, repo: shown.key, ...counts, linesAdded: row.linesAdded, linesRemoved: row.linesRemoved }
+          : { date, repo: shown.key, ...counts },
+      );
     }
   }
   repoDays.sort((a, b) => compare(a.date, b.date) || keyNumber(a.repo) - keyNumber(b.repo));
@@ -81,10 +67,9 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     generatedAt: collected.generatedAt,
     timezone: collected.timezone,
     settings: {
-      privateDetail: allDetail,
       sources: config.sources.map((s) => s.label),
-      groups: config.groups.map((g) => ({ label: g.label, privateDetail: g.privateDetail })),
-      anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, show: row.show })),
+      groups: config.groups.map((g) => ({ label: g.label })),
+      anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
       namedRepos: [...config.named.repos],
       namedOwners: [...config.named.owners],
       showCount: config.private.showCount,
@@ -92,7 +77,6 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     repos: [...exposure.shown.values()],
     days,
     repoDays,
-    months,
   };
   if (config.private.showCount) {
     return { ...file, privateRepos: collected.repos.filter((r) => r.private).length };
@@ -100,60 +84,25 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
   return file;
 }
 
-/** One day's figures for a set of repo-days: the all-groups row (allGroups) or one group's row. */
-function dayFigures(rows: readonly CollectedDay[], exposure: Exposure, detail: PrivateDetailLevel, allGroups: boolean) {
+/** Every figure for a set of repo-days, in full, with languages named only from Linguist's list. */
+function totals(rows: readonly CollectedDay[]) {
   const figures = emptyActivity();
+  const languages = new Map<string, { added: number; removed: number }>();
   for (const row of rows) {
-    const shown = exposure.shown.has(row.repo);
-    const kept = exposure.kept.has(row.repo);
-    // The one exception among day figures: all-groups daily commits include every private commit, held-back ones too.
-    if (shown || kept || allGroups) figures.commits += row.commits;
-    if (!(shown || kept)) continue;
-    for (const field of COUNT_FIELDS) figures[field] += row[field];
-  }
-  const lines = linesOf(rows, exposure, detail === "daily");
-  return { ...figures, linesAdded: lines.linesAdded, linesRemoved: lines.linesRemoved, languages: lines.languages };
-}
-
-/** Lines and languages from shown repos, plus kept repos when `includeKept`, folding rare kept languages into Other. */
-function linesOf(rows: readonly CollectedDay[], exposure: Exposure, includeKept: boolean) {
-  let linesAdded = 0;
-  let linesRemoved = 0;
-  const totals = new Map<string, { added: number; removed: number }>();
-  const keptUsers = new Map<string, Set<string>>();
-  const keptLines: { repo: string; language: LanguageLines }[] = [];
-  const add = (name: string, added: number, removed: number) => {
-    const t = totals.get(name) ?? { added: 0, removed: 0 };
-    totals.set(name, { added: t.added + added, removed: t.removed + removed });
-  };
-
-  for (const row of rows) {
-    const shown = exposure.shown.has(row.repo);
-    const kept = includeKept && exposure.kept.has(row.repo);
-    const show = exposure.anonymousShow.get(row.repo) ?? "everything";
-    if ((!shown && !kept) || (shown && show === "counts")) continue;
-    linesAdded += row.linesAdded;
-    linesRemoved += row.linesRemoved;
+    for (const field of ACTIVITY_FIELDS) figures[field] += row[field];
     for (const language of row.languages) {
-      if (shown) {
-        add(show === "everything" ? language.name : OTHER_LANGUAGE, language.added, language.removed);
-      } else {
-        keptLines.push({ repo: row.repo, language });
-        if (language.added + language.removed > 0) {
-          keptUsers.set(language.name, (keptUsers.get(language.name) ?? new Set()).add(row.repo));
-        }
-      }
+      const name = publishedLanguage(language.name);
+      const t = languages.get(name) ?? { added: 0, removed: 0 };
+      languages.set(name, { added: t.added + language.added, removed: t.removed + language.removed });
     }
   }
-  for (const { language } of keptLines) {
-    const common = (keptUsers.get(language.name)?.size ?? 0) >= MIN_HIDDEN;
-    add(common ? language.name : OTHER_LANGUAGE, language.added, language.removed);
-  }
-  const languages = [...totals.entries()]
-    .filter(([, t]) => t.added + t.removed > 0)
-    .map(([name, t]) => ({ name, added: t.added, removed: t.removed }))
-    .sort((a, b) => b.added + b.removed - (a.added + a.removed) || compare(a.name, b.name));
-  return { linesAdded, linesRemoved, languages };
+  return {
+    ...figures,
+    languages: [...languages.entries()]
+      .filter(([, t]) => t.added + t.removed > 0)
+      .map(([name, t]) => ({ name, added: t.added, removed: t.removed }))
+      .sort((a, b) => b.added + b.removed - (a.added + a.removed) || compare(a.name, b.name)),
+  };
 }
 
 function pushIfActive<T extends object>(list: T[], row: T): void {

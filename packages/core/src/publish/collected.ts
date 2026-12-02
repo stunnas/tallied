@@ -1,12 +1,16 @@
 // What a run has collected before anything is published: every counted repo, public or private, with the groups it
 // counts in, and its activity per day. It must never leave the job that collects it; publish() turns it into the data
-// file, holding back what the private-detail rules don't allow.
+// file, holding back names and identifiers the user hasn't chosen to show.
 
 export interface CollectedRepo {
   /** The repo's node ID. */
   readonly id: string;
+  /** The repo's numeric ID, when the source gives one. Never published for a private repo that isn't opted in. */
+  readonly databaseId?: number;
   /** owner/name. Never published for a private repo the user hasn't named. */
   readonly name: string;
+  /** The owner's node ID, when the source gives one. Treated like the owner's login. */
+  readonly ownerId?: string;
   readonly private: boolean;
   /** The labels of the groups the repo counts in, resolved from the config's sources and repos. */
   readonly groups: readonly string[];

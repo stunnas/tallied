@@ -1,0 +1,79 @@
+// The shape half of the leak test: what the data file holds, checked from the collected input and the config, never
+// from the publisher. Figures aren't checked (exposure.ts has the rule); what's checked is which rows, fields and names
+// are present:
+// - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
+//   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
+// - the private-repo count is present only with private.showCount;
+// - an anonymous row at show level "counts" has no lines fields in its repoDays rows;
+// - every language name is on GitHub Linguist's list, or is Other.
+import { isPublishableLanguage } from "../languages/languages.ts";
+import type { ResolvedConfig } from "../schema/config.ts";
+import type { DataFile } from "../schema/data-file.ts";
+import { anonymousLabelNumber } from "../schema/fields.ts";
+import type { Collected, CollectedRepo } from "./collected.ts";
+
+export type ShapeRule = "row-not-opted-in" | "private-count" | "anonymous-row-shows-more" | "language-not-known";
+
+export interface ShapeViolation {
+  readonly rule: ShapeRule;
+  readonly path: string;
+}
+
+/** Private repos the user hasn't named: anonymous-row repos and the rest. Their names must never be published. */
+export function unnamedPrivateRepos(collected: Collected, config: ResolvedConfig): CollectedRepo[] {
+  const named = new Set(config.named.repos);
+  return collected.repos.filter((r) => r.private && !named.has(r.id));
+}
+
+/**
+ * Private repos whose IDs must never be published: unnamed, with no anonymous row, and not listed anywhere in the
+ * config (which is public, so an ID listed there is already out).
+ */
+export function unlistedPrivateRepos(collected: Collected, config: ResolvedConfig): CollectedRepo[] {
+  const listed = new Set([
+    ...config.private.anonymousRows.map((row) => row.id),
+    ...config.groups.flatMap((g) => g.repos),
+  ]);
+  return unnamedPrivateRepos(collected, config).filter((r) => !listed.has(r.id));
+}
+
+export function checkShape(
+  collected: Collected,
+  config: ResolvedConfig,
+  file: DataFile,
+  path = "tallied.json",
+): ShapeViolation[] {
+  const violations: ShapeViolation[] = [];
+  const add = (rule: ShapeRule) => violations.push({ rule, path });
+  const unnamed = unnamedPrivateRepos(collected, config);
+  // Only rows for unnamed private repos that were collected are anonymous rows.
+  const unnamedIds = new Set(unnamed.map((r) => r.id));
+  const rows = config.private.anonymousRows.filter((row) => unnamedIds.has(row.id));
+  const showByNumber = new Map(rows.map((row) => [row.number, row.show]));
+
+  const unnamedNames = new Set(unnamed.map((r) => r.name.toLowerCase()));
+  const labelsSeen = new Set<number>();
+  const countsOnlyKeys = new Set<string>();
+  for (const row of file.repos) {
+    let valid: boolean;
+    if (row.kind === "anonymous") {
+      const n = anonymousLabelNumber(row.name) ?? 0;
+      valid = showByNumber.has(n) && !labelsSeen.has(n);
+      labelsSeen.add(n);
+      if (showByNumber.get(n) === "counts") countsOnlyKeys.add(row.key);
+    } else {
+      valid = !unnamedNames.has(row.name.toLowerCase());
+    }
+    if (!valid) add("row-not-opted-in");
+  }
+  // A per-repo series under a key with no row is a row nobody opted in.
+  const keys = new Set(file.repos.map((r) => r.key));
+  if (file.repoDays.some((r) => !keys.has(r.repo))) add("row-not-opted-in");
+  if (file.privateRepos !== undefined && !config.private.showCount) add("private-count");
+  if (file.repoDays.some((r) => countsOnlyKeys.has(r.repo) && ("linesAdded" in r || "linesRemoved" in r))) {
+    add("anonymous-row-shows-more");
+  }
+  const names = file.days.flatMap((r) => r.languages.map((l) => l.name));
+  if (names.some((name) => !isPublishableLanguage(name))) add("language-not-known");
+  return violations;
+}

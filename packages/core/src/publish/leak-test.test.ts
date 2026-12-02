@@ -1,219 +1,171 @@
 import { describe, expect, test } from "bun:test";
 import type { AnonymousShowLevel, ResolvedConfig } from "../schema/config.ts";
-import type { Collected } from "./collected.ts";
-import { planExposure } from "./exposure.ts";
-import { checkFigures, type FigureRule, type Publisher } from "./leak-figures.ts";
+import type { DataFile } from "../schema/data-file.ts";
+import { readDataFile } from "../schema/read-data-file.ts";
+import { checkShape, type ShapeRule } from "./leak-shape.ts";
 import { leakTest } from "./leak-test.ts";
 import type { TextRule } from "./leak-text.ts";
 import { publish } from "./publish.ts";
-import { collected, config, day, EXPOSE, ID, REPOS, repo } from "./publish-test-data.ts";
+import { ACME_OWNER_ID, collected, config, DATABASE_ID, day, EXPOSE, ID, REPOS, repo } from "./publish-test-data.ts";
 
 const D = "2026-03-02";
 const DAYS = [
   day(D, ID.pub, 1),
   day(D, ID.named, 2),
   day(D, ID.anon, 4),
-  day(D, ID.h1, 10, "Rust"),
-  day(D, ID.h2, 20, "Rust"),
-  day(D, ID.h3, 40),
-  day(D, ID.h4, 100, "Haskell"),
-  day(D, ID.h5, 200),
-  day(D, ID.h6, 400),
-  day("2026-03-03", ID.h2, 5),
+  day(D, ID.p1, 10, "Rust"),
+  day(D, ID.p2, 20, "AcmeScript"),
+  day(D, ID.p3, 40),
+  day(D, ID.listed, 100),
 ];
+const c = collected(REPOS, DAYS);
 
-const LEVELS = ["counts", "monthly", "daily"] as const;
-const SHOWS = ["counts", "lines", "everything"] as const;
+function setup(show: AnonymousShowLevel = "everything", showCount = false) {
+  const cfg = config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show }], showCount } });
+  return { cfg, file: publish(c, cfg) };
+}
 
-function setup(
-  level: (typeof LEVELS)[number],
-  showCount = false,
-  show: AnonymousShowLevel = "everything",
-): { c: Collected; cfg: ResolvedConfig } {
-  const cfg = config({
-    ...EXPOSE,
-    private: { anonymousRows: [{ id: ID.anon, show }], detail: level, showCount },
+describe("checkShape passes the real publisher", () => {
+  test.each<[AnonymousShowLevel, boolean]>([
+    ["counts", false],
+    ["lines", false],
+    ["everything", false],
+    ["everything", true],
+  ])("show %s, showCount %p", (show, showCount) => {
+    const { cfg, file } = setup(show, showCount);
+    expect(checkShape(c, cfg, file)).toEqual([]);
   });
-  return { c: collected(REPOS, DAYS), cfg };
-}
 
-/** A config whose groups each set their own level. */
-function withGroupLevels(cfg: ResolvedConfig, levels: Record<string, (typeof LEVELS)[number]>): ResolvedConfig {
-  return { ...cfg, groups: cfg.groups.map((g) => ({ ...g, privateDetail: levels[g.label] ?? g.privateDetail })) };
-}
-
-describe("checkFigures passes the real filter", () => {
   test("when a public repo is listed as an anonymous row", () => {
-    const { c } = setup("counts");
+    const cfg = config({ private: { anonymousRows: [{ id: ID.pub, number: 1 }] } });
+    expect(checkShape(c, cfg, publish(c, cfg))).toEqual([]);
+  });
+
+  test("with the highest number, 999, which the reader and the shape check both accept", () => {
+    const cfg = config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 999 }] } });
+    const file = publish(c, cfg);
+    expect(file.repos.map((r) => r.name)).toContain("Private project 999");
+    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
+    expect(checkShape(c, cfg, file)).toEqual([]);
+  });
+
+  test("when a listed row wasn't collected, leaving a gap in the numbers", () => {
     const cfg = config({
       ...EXPOSE,
       private: {
         anonymousRows: [
-          { id: ID.pub, show: "counts" },
-          { id: ID.anon, show: "lines" },
+          { id: "R_kgDOgone00", number: 1 },
+          { id: ID.anon, number: 2 },
         ],
       },
     });
-    expect(checkFigures(c, cfg, publish(c, cfg), publish)).toEqual([]);
-  });
-
-  test.each(LEVELS.flatMap((level) => SHOWS.map((show) => [level, show] as const)))(
-    "at the %s level with anonymous rows showing %s",
-    (level, show) => {
-      const { c, cfg } = setup(level, false, show);
-      expect(checkFigures(c, cfg, publish(c, cfg), publish)).toEqual([]);
-    },
-  );
-
-  test("with showCount on", () => {
-    const { c, cfg } = setup("daily", true);
-    expect(checkFigures(c, cfg, publish(c, cfg), publish)).toEqual([]);
-  });
-
-  test("with a group more lenient than the global level, and one stricter", () => {
-    const { c, cfg: base } = setup("monthly");
-    const cfg = withGroupLevels(base, { Client: "daily", Studio: "counts" });
-    expect(checkFigures(c, cfg, publish(c, cfg), publish)).toEqual([]);
-  });
-
-  test("a passing check publishes about MIN_HIDDEN times per hidden repo and once per anonymous row", () => {
-    const { c, cfg } = setup("counts", false, "lines");
-    let calls = 0;
-    const counting: Publisher = (col, conf) => {
-      calls += 1;
-      return publish(col, conf);
-    };
-    checkFigures(c, cfg, publish(c, cfg), counting);
-    // 1 base + at most 2 swaps for each of 6 hidden repos + 1 held-back check each for the 3 held back + 1 anonymous.
-    expect(calls).toBeLessThanOrEqual(1 + 6 * 2 + 3 + 1);
+    const file = publish(c, cfg);
+    expect(file.repos.map((r) => r.name)).toContain("Private project 2");
+    expect(checkShape(c, cfg, file)).toEqual([]);
   });
 });
 
-describe("checkFigures catches a broken filter", () => {
-  // Each broken filter makes one mistake on top of the real one, and the check must report exactly that mistake.
-  const withRow = (name: string, kind: "public" | "anonymous"): Publisher => {
-    return (c, cfg) => {
-      const file = publish(c, cfg);
-      return {
-        ...file,
-        // The two branches are the same object; the ternary narrows `kind` so each fits one member of the row union.
-        repos: [...file.repos, kind === "public" ? { key: "r9", kind, name } : { key: "r9", kind, name }],
-      };
-    };
-  };
-  const cases: [string, Publisher, FigureRule[]][] = [
+describe("checkShape catches a file with the wrong shape", () => {
+  const { cfg, file } = setup("counts");
+  // A config whose row number 2 names a repo that wasn't collected.
+  const withGap = config({
+    ...EXPOSE,
+    private: {
+      anonymousRows: [
+        { id: ID.anon, number: 1, show: "counts" },
+        { id: "R_kgDOgone00", number: 2 },
+      ],
+    },
+  });
+  // The cases build files the schema would refuse (an anonymous row with a real name); checkShape must catch them
+  // anyway, since it doesn't rely on the schema. A case may name the config it runs with.
+  const cases: [string, (f: DataFile) => DataFile, ShapeRule, ResolvedConfig?][] = [
     [
-      "a group row that includes a held-back repo's commits",
-      (c, cfg) => {
-        const file = publish(c, cfg);
-        const extra = c.days.filter((d) => d.repo === ID.h4).reduce((n, d) => n + d.commits, 0);
-        return {
-          ...file,
-          days: file.days.map((r) => (r.group === "Studio" ? { ...r, commits: r.commits + extra } : r)),
-        };
-      },
-      ["figure-isolates-repo"],
+      "a private repo with no row given one by name",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "named", name: "acme/alpha" }] }),
+      "row-not-opted-in",
     ],
-    ["a row for a hidden repo", withRow("acme/alpha", "public"), ["row-not-opted-in"]],
-    ["an anonymous row the config didn't ask for", withRow("Private project 2", "anonymous"), ["row-not-opted-in"]],
-    ["an anonymous row numbered 0", withRow("Private project 0", "anonymous"), ["row-not-opted-in"]],
-    ["an anonymous row with no number", withRow("Private project", "anonymous"), ["row-not-opted-in"]],
-    ["an anonymous row carrying a real name", withRow("acme/alpha", "anonymous"), ["row-not-opted-in"]],
-    ["the same anonymous label twice", withRow("Private project 1", "anonymous"), ["row-not-opted-in"]],
     [
-      "a private-repo count without showCount",
-      (c, cfg) => ({ ...publish(c, cfg), privateRepos: 8 }),
-      ["private-count"],
+      "an unnamed private repo published as public",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "public", name: "Acme/Beta" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "an anonymous label the config doesn't list",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 2" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "a label whose number belongs to a row that wasn't collected",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 2" }] }),
+      "row-not-opted-in",
+      withGap,
+    ],
+    [
+      "Private project 0",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 0" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "an anonymous label with no number",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "an anonymous row carrying a real name",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "acme/alpha" }] }),
+      "row-not-opted-in",
+    ],
+    [
+      "a per-repo series under a key with no row",
+      (f) => ({
+        ...f,
+        repoDays: [
+          ...f.repoDays,
+          { date: D, repo: "r9", commits: 1, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 },
+        ],
+      }),
+      "row-not-opted-in",
+    ],
+    [
+      "an anonymous label used twice",
+      (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 1" }] }),
+      "row-not-opted-in",
+    ],
+    ["a private-repo count while showCount is off", (f) => ({ ...f, privateRepos: 6 }), "private-count"],
+    [
+      "lines on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, linesAdded: 0 } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    [
+      "lines removed only, on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, linesRemoved: 2 } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    [
+      "a language off Linguist's list",
+      (f) => ({
+        ...f,
+        days: f.days.map((r) => ({ ...r, languages: [...r.languages, { name: "AcmeScript", added: 1, removed: 0 }] })),
+      }),
+      "language-not-known",
     ],
   ];
 
-  test.each(cases)("%s", (_, broken, rules) => {
-    const { c, cfg } = setup("counts");
-    expect(checkFigures(c, cfg, broken(c, cfg), broken).map((v) => v.rule)).toEqual(rules);
+  test.each(cases)("%s", (_, change, rule, cfgFor = cfg) => {
+    expect(checkShape(c, cfgFor, change(file as DataFile)).map((v) => v.rule)).toEqual([rule]);
   });
 
-  test("a file that isn't what the filter makes from the same input", () => {
-    const { c, cfg } = setup("counts");
-    const file = publish(c, cfg);
-    const edited = { ...file, days: file.days.slice(1) };
-    expect(checkFigures(c, cfg, edited, publish).map((v) => v.rule)).toEqual(["not-from-filter"]);
-  });
-
-  test("a filter that keeps a block of 2 is caught for both of its repos", () => {
-    const { c, cfg } = setup("counts");
-    const keepsPersonal: Publisher = (col, conf) => {
-      const file = publish(col, conf);
-      const personal = col.days.filter((d) => d.repo === ID.h5 || d.repo === ID.h6);
-      const extra = personal.map(({ repo: _repo, ...r }) => ({
-        ...r,
-        group: "Personal" as const,
-        linesAdded: 0,
-        linesRemoved: 0,
-        languages: [],
-      }));
-      return { ...file, days: [...file.days, ...extra] };
-    };
-    const rules = checkFigures(c, cfg, keepsPersonal(c, cfg), keepsPersonal).map((v) => v.rule);
-    expect(rules).toEqual(["figure-isolates-repo", "figure-isolates-repo"]);
-  });
-
-  test.each<[AnonymousShowLevel, string]>([
-    ["counts", "its lines"],
-    ["lines", "its language names"],
-  ])("an anonymous row at %s that still shows %s", (show) => {
-    const { c, cfg } = setup("counts", false, show);
-    const ignoresShow: Publisher = (col, conf) =>
-      publish(col, {
-        ...conf,
-        private: {
-          ...conf.private,
-          anonymousRows: conf.private.anonymousRows.map((r) => ({ ...r, show: "everything" })),
-        },
-      });
-    expect(checkFigures(c, cfg, ignoresShow(c, cfg), ignoresShow).map((v) => v.rule)).toEqual([
-      "anonymous-row-shows-more",
-    ]);
-  });
-
-  test("identical activity in other blocks doesn't hide a repo the filter isolates", () => {
-    // x, y and w each sit alone in a block (different groups), with the same activity, so swapping any two changes
-    // nothing. A broken filter puts x's work into its group's row; only partners from x's own block may vouch for it.
-    const repos = [
-      repo("R_kgDOsoloX", "acme/x", true, ["Studio"]),
-      repo("R_kgDOsoloY", "acme/y", true, ["Client"]),
-      repo("R_kgDOsoloW", "acme/w", true, ["Personal"]),
-    ];
-    const c = collected(repos, [day(D, "R_kgDOsoloX", 3), day(D, "R_kgDOsoloY", 3), day(D, "R_kgDOsoloW", 3)]);
-    const cfg = config();
-    const includesX: Publisher = (col, conf) => {
-      const file = publish(col, conf);
-      const x = col.days.filter((d) => d.repo === "R_kgDOsoloX").reduce((n, d) => n + d.prsOpened, 0);
-      const days = file.days.some((r) => r.group === "Studio")
-        ? file.days.map((r) => (r.group === "Studio" ? { ...r, prsOpened: r.prsOpened + x } : r))
-        : [...file.days, { ...file.days[0], group: "Studio", commits: 0, prsOpened: x } as (typeof file.days)[number]];
-      return { ...file, days };
-    };
-    expect(checkFigures(c, cfg, includesX(c, cfg), includesX).map((v) => v.rule)).toEqual(["figure-isolates-repo"]);
-  });
-
-  test("leakTest passes a broken publisher through to the figure check", () => {
-    const { c, cfg } = setup("counts");
-    const broken: Publisher = (col, conf) => ({ ...publish(col, conf), privateRepos: 8 });
-    const rules = leakTest({
-      collected: c,
-      config: cfg,
-      dataFile: broken(c, cfg),
-      files: [],
-      terms: { unnamedOwners: [], emails: [] },
-      publisher: broken,
-    }).map((v) => v.rule);
-    expect(rules).toEqual(["private-count"]);
+  test("the publisher's own counts-only rows really have no lines fields", () => {
+    const row = file.repoDays.find((r) => r.repo === "r3");
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty("linesAdded");
   });
 });
 
 describe("leakTest scans the published text", () => {
-  const { c, cfg } = setup("counts");
-  const dataFile = publish(c, cfg);
+  const { cfg, file: dataFile } = setup();
   const terms = { unnamedOwners: [], emails: ["octo@work.example.com"], forbidden: ["TALLIED_ACME_TOKEN"] };
   const run = (text: string) =>
     leakTest({
@@ -230,8 +182,9 @@ describe("leakTest scans the published text", () => {
   });
 
   test.each([
-    ["a hidden repo's full name", "built from acme/alpha today"],
-    ["a hidden repo's short name", "<text>gamma</text>"],
+    ["a private repo's full name", "built from acme/alpha today"],
+    ["a private repo's short name", "<text>gamma</text>"],
+    ["a listed private repo's name, which the config lists only by ID", "octo-cat/delta"],
     ["a name at the end of a sentence", "worked on acme/alpha."],
     ["a name with .git after it", "https://github.com/acme/alpha.git"],
     ["a short name as a file name", "cards/gamma.svg"],
@@ -250,8 +203,13 @@ describe("leakTest scans the published text", () => {
   });
 
   test.each<[string, string, TextRule]>([
-    ["the owner of a hidden repo, found without being passed in", "made by acme", "unnamed-owner"],
-    ["a hidden repo's node ID, found without being passed in", `id ${ID.h1}`, "forbidden-term"],
+    ["the owner of a private repo, found without being passed in", "made by acme", "unnamed-owner"],
+    ["a private repo's node ID", `id ${ID.p1}`, "private-repo-id"],
+    ["a private repo's numeric ID", `"id": ${DATABASE_ID.p3},`, "private-repo-id"],
+    ["a second private repo's numeric ID", `#${DATABASE_ID.p2}`, "private-repo-id"],
+    ["a legacy node ID as written", `id ${ID.legacy}`, "private-repo-id"],
+    ["a legacy node ID, URL-encoded", `?id=${encodeURIComponent(ID.legacy)}`, "private-repo-id"],
+    ["an owner's node ID from the collected repos, not passed in", `owner ${ACME_OWNER_ID}`, "unnamed-owner"],
     ["one of the user's emails", "mail OCTO@work.example.com", "email"],
     ["a forbidden term", "uses tallied_acme_token", "forbidden-term"],
   ])("finds %s", (_, text, rule) => {
@@ -263,6 +221,11 @@ describe("leakTest scans the published text", () => {
     ["a shown repo's full name", "octo-cat/site"],
     ["Tallied's own anonymous label", "Private project 1"],
     ["an anonymous row's node ID, which the config already publishes", ID.anon],
+    ["a listed repo's node ID, which the config already publishes", ID.listed],
+    ["a listed repo's numeric ID", `${DATABASE_ID.listed}`],
+    ["an anonymous-row repo's numeric ID", `${DATABASE_ID.anon}`],
+    ["a number that merely contains a numeric ID", `${DATABASE_ID.p3}0 and 9${DATABASE_ID.p3}`],
+    ["a private repo's node ID in another case", ID.p1.toLowerCase()],
     ["an entity outside Unicode's range", "&#x110000; and &#99999999;"],
     ["a malformed URL escape", "%E0%A4%A"],
   ])("ignores %s", (_, text) => {
@@ -270,9 +233,9 @@ describe("leakTest scans the published text", () => {
   });
 
   test.each(["public", "other", "private", "typescript", "studio", "site", "s1", "utc"])(
-    "a hidden repo named like a word the clean file contains (%s) doesn't flag it, but its full name still does",
+    "a private repo named like a word the clean file contains (%s) doesn't flag it, but its full name still does",
     (word) => {
-      const repos = REPOS.map((r) => (r.id === ID.h3 ? { ...r, name: `acme/${word}` } : r));
+      const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: `acme/${word}` } : r));
       const col = collected(repos, DAYS);
       const file = publish(col, cfg);
       const text = JSON.stringify(file, null, 2);
@@ -286,6 +249,20 @@ describe("leakTest scans the published text", () => {
       expect(scan(`acme/${word}`)).toEqual(["private-repo-name"]);
     },
   );
+
+  test("a private repo named like a language off Linguist's list is still found by its short name", () => {
+    const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: "acme/acmescript" } : r));
+    const col = collected(repos, DAYS);
+    const file = publish(col, cfg);
+    const found = leakTest({
+      collected: col,
+      config: cfg,
+      dataFile: file,
+      files: [{ path: "x", text: "AcmeScript" }],
+      terms,
+    });
+    expect(found.map((v) => v.rule)).toEqual(["private-repo-name"]);
+  });
 
   test("an owner's node ID is found as written, and matched case-sensitively", () => {
     const owner = { login: "acme-corp", nodeId: "O_kgDOxyz123" };
@@ -301,13 +278,39 @@ describe("leakTest scans the published text", () => {
     expect(scan("id o_kgdoxyz123")).toEqual([]);
   });
 
+  test("an owner's node ID is found when only a later repo of theirs carries it", () => {
+    const repos = [repo("R_kgDOnorow9", "acme/omega", true, ["Client"]), ...REPOS];
+    const col = collected(repos, DAYS);
+    const found = leakTest({
+      collected: col,
+      config: cfg,
+      dataFile: publish(col, cfg),
+      files: [{ path: "x", text: ACME_OWNER_ID }],
+      terms,
+    });
+    expect(found.map((v) => v.rule)).toEqual(["unnamed-owner"]);
+  });
+
+  test("a shown owner's node ID isn't flagged", () => {
+    const shownId = "O_kgDOocto01";
+    const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, ownerId: shownId } : r));
+    const col = collected(repos, DAYS);
+    const found = leakTest({
+      collected: col,
+      config: cfg,
+      dataFile: publish(col, cfg),
+      files: [{ path: "x", text: shownId }],
+      terms,
+    });
+    expect(found).toEqual([]);
+  });
+
   test("an owner listed in named.owners isn't an unnamed owner", () => {
     const named = config({ ...EXPOSE, named: { ...EXPOSE.named, owners: ["acme"] } });
-    const file = publish(c, named);
     const rules = leakTest({
       collected: c,
       config: named,
-      dataFile: file,
+      dataFile: publish(c, named),
       files: [{ path: "x", text: "by acme" }],
       terms,
     });
@@ -331,6 +334,12 @@ describe("leakTest scans the published text", () => {
     expect(rules.map((v) => v.rule)).toEqual([]);
   });
 
+  test("a shape violation in the data file is reported with the text ones", () => {
+    const leaky = { ...dataFile, privateRepos: 6 };
+    const rules = leakTest({ collected: c, config: cfg, dataFile: leaky, files: [], terms }).map((v) => v.rule);
+    expect(rules).toEqual(["private-count"]);
+  });
+
   test("reports the line, never the matched text", () => {
     const violations = leakTest({
       collected: c,
@@ -341,70 +350,5 @@ describe("leakTest scans the published text", () => {
     });
     expect(violations).toContainEqual({ rule: "private-repo-name", path: "card.svg", line: 3 });
     expect(JSON.stringify(violations)).not.toContain("alpha");
-  });
-});
-
-describe("checkFigures finds no leak in the real filter across varied setups", () => {
-  /** mulberry32: a small seeded generator, so a failing setup can be rebuilt from its seed. */
-  function random(seed: number): () => number {
-    let s = seed >>> 0;
-    return () => {
-      s = (s + 0x6d2b79f5) >>> 0;
-      let t = s;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  /** One varied setup, rebuilt the same way from its seed. */
-  function setupFor(seed: number) {
-    const next = random(seed);
-    const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
-    const groups = ["Studio", "Client", "Personal"];
-    const repos = Array.from({ length: 6 + Math.floor(next() * 10) }, (_, i) =>
-      repo(
-        `R_kgDOseed${seed}r${i}`,
-        `owner${i % 3}/repo${i}`,
-        next() < 0.8,
-        groups.filter(() => next() < 0.4),
-      ),
-    );
-    const privateIds = repos.filter((r) => r.private).map((r) => r.id);
-    const named = privateIds.filter(() => next() < 0.15);
-    const anonymousRows = privateIds
-      .filter((id) => !named.includes(id) && next() < 0.15)
-      .map((id) => ({ id, show: pick(SHOWS) }));
-    const days = repos.flatMap((r) =>
-      ["2026-03-01", "2026-03-02", "2026-04-01"]
-        .filter(() => next() < 0.7)
-        .map((date) => day(date, r.id, 1 + Math.floor(next() * 9), pick(["TypeScript", "Rust", "Go", "Other"]))),
-    );
-    const base = config({
-      named: { repos: named },
-      private: { anonymousRows, detail: pick(LEVELS), showCount: next() < 0.5 },
-    });
-    const cfg = withGroupLevels(base, Object.fromEntries(groups.map((g) => [g, pick(LEVELS)])));
-    return { c: collected(repos, days), cfg, named };
-  }
-  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
-
-  test.each(SEEDS)("setup %i", (seed) => {
-    const { c, cfg } = setupFor(seed);
-    expect(checkFigures(c, cfg, publish(c, cfg), publish)).toEqual([]);
-  });
-
-  test("the setups cover kept and held-back blocks, ungrouped repos, Other and mixed levels", () => {
-    const coverage = { keptBlock: 0, heldBackBlock: 0, noGroups: 0, other: 0, mixedLevels: 0 };
-    for (const seed of SEEDS) {
-      const { c, cfg, named } = setupFor(seed);
-      const plan = planExposure(c, { namedRepos: named, anonymousRows: cfg.private.anonymousRows });
-      if (plan.kept.size > 0) coverage.keptBlock++;
-      if (plan.heldBack.size > 0) coverage.heldBackBlock++;
-      if (c.repos.some((r) => r.private && r.groups.length === 0)) coverage.noGroups++;
-      if (c.days.some((d) => d.languages.some((l) => l.name === "Other"))) coverage.other++;
-      if (new Set(cfg.groups.map((g) => g.privateDetail)).size > 1) coverage.mixedLevels++;
-    }
-    expect(Object.values(coverage).every((n) => n > 0)).toBe(true);
   });
 });
