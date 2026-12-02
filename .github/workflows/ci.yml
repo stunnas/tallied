@@ -55,6 +55,16 @@ jobs:
         run: bun run typecheck
       - name: Tests
         run: bun run test
+      - name: The committed Action bundle is what its source builds, byte for byte
+        run: |
+          bun run --silent build > /dev/null
+          changed=$(git status --porcelain -- packages/action/dist)
+          [ -z "$changed" ] || { echo "packages/action/dist doesn't match its source: run bun run build and commit it." >&2; exit 1; }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24 # the runtime action.yml names
+      - name: The Action bundle runs under Node (read, then write to a local repo)
+        run: node packages/action/scripts/smoke.ts
       - name: commitlint rejects plain messages, unknown types and messages it skips by default
         run: |
           for message in 'Revert "ci: x"' "Merge branch 'x'" 'fixup! ci: x' 'v1.2.3' 'add a check' 'nope: add a check'; do
@@ -155,11 +165,13 @@ jobs:
           for audit in unpinned-uses template-injection; do
             grep -qF "error[$audit]" <<< "$output" || { echo "zizmor didn't report $audit: $output" >&2; exit 1; }
           done
-      - name: actionlint (the workflows, with shellcheck on their run steps)
-        run: '"$RUNNER_TEMP/actionlint" -shellcheck="$RUNNER_TEMP/shellcheck"'
+      - name: actionlint (this repo's workflows and the template's, with shellcheck on their run steps)
+        run: |
+          "$RUNNER_TEMP/actionlint" -shellcheck="$RUNNER_TEMP/shellcheck"
+          "$RUNNER_TEMP/actionlint" -shellcheck="$RUNNER_TEMP/shellcheck" template/.github/workflows/*.yml
       # Offline: the audits that ask GitHub about each action read live data, so the same commit could fail tomorrow.
-      - name: zizmor (the workflows and Dependabot config; a file it can't parse fails the step)
-        run: '"$RUNNER_TEMP/zizmor" --offline --strict-collection --no-progress .github'
+      - name: zizmor (the workflows, Dependabot configs and action.yml; a file it can't parse fails the step)
+        run: '"$RUNNER_TEMP/zizmor" --offline --strict-collection --no-progress .github template action.yml'
 
   secret-scan:
     name: Secret scan
