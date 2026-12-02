@@ -5,7 +5,7 @@ import { type Issue, pointer, repeatIssues } from "./issues.ts";
 
 export interface PublishingSettings {
   readonly sources: readonly string[];
-  readonly anonymousRows: readonly string[];
+  readonly anonymousRows: readonly { readonly id: string; readonly number: number }[];
   readonly namedRepos: readonly string[];
   readonly namedOwners: readonly string[];
 }
@@ -14,6 +14,7 @@ export interface PublishingSettings {
 export interface PublishingPaths {
   readonly source: (index: number) => string;
   readonly anonymousRow: (index: number) => string;
+  readonly anonymousNumber: (index: number) => string;
   readonly namedRepo: (index: number) => string;
   readonly namedOwner: (index: number) => string;
 }
@@ -23,12 +24,19 @@ export function publishingIssues(settings: PublishingSettings, paths: Publishing
   const named = new Set(settings.namedRepos);
   const issues = [
     ...repeatIssues(settings.sources, same, paths.source, "repeats another source"),
-    ...repeatIssues(settings.anonymousRows, same, paths.anonymousRow, "lists this repo twice"),
+    ...repeatIssues(settings.anonymousRows, (row) => row.id, paths.anonymousRow, "lists this repo twice"),
+    // A label stays on its repo, so two rows can't share a number.
+    ...repeatIssues(
+      settings.anonymousRows,
+      (row) => String(row.number),
+      paths.anonymousNumber,
+      "repeats another anonymous row's number",
+    ),
     ...repeatIssues(settings.namedRepos, same, paths.namedRepo, "lists this repo twice"),
     // Logins are case-insensitive on GitHub.
     ...repeatIssues(settings.namedOwners, (o) => o.toLowerCase(), paths.namedOwner, "lists this owner twice"),
   ];
-  settings.anonymousRows.forEach((id, index) => {
+  settings.anonymousRows.forEach(({ id }, index) => {
     if (named.has(id)) {
       issues.push({
         path: paths.anonymousRow(index),

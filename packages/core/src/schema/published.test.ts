@@ -58,13 +58,12 @@ describe("no generated code", () => {
     };
     globalThis.Function = blocked as unknown as FunctionConstructor;
     globalThis.eval = blocked;
-    const config = { schemaVersion: "0.2.0", sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }] };
+    const config = { schemaVersion: "0.3.0", sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }] };
     const dataFile = {
-      schemaVersion: "0.2.0",
+      schemaVersion: "0.3.0",
       generatedAt: "2026-12-01T06:00:00Z",
       timezone: "UTC",
       settings: {
-        privateDetail: "counts",
         sources: [],
         groups: [],
         anonymousRows: [],
@@ -75,7 +74,6 @@ describe("no generated code", () => {
       repos: [],
       days: [],
       repoDays: [],
-      months: [],
     };
     expect(schemaIssues(ConfigSchema, config)).toEqual([]);
     expect(schemaIssues(DataFileSchema, dataFile)).toEqual([]);

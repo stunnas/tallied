@@ -1,17 +1,17 @@
-// The schema of tallied.json, the data file every output reads. Rows are sparse: a day with no activity has no row.
-// It is published, so it must hold only what the private-detail rules allow; publish() (publish/publish.ts) builds it
-// under those rules, and leakTest() (publish/leak-test.ts) checks it.
+// The schema of tallied.json, the data file every output reads: daily rows per group and per shown repo. Rows are
+// sparse: a day with no activity has no row. Private work counts in full in every total; what the file must never hold
+// is a name or identifier the user hasn't chosen to show. publish() (publish/publish.ts) builds it, and leakTest()
+// (publish/leak-test.ts) checks it.
 import Type from "typebox";
 import {
+  AnonymousNumber,
   AnonymousShow,
   Count,
   GroupLabel,
   IsoDate,
   IsoDateTime,
-  IsoMonth,
   OwnerLogin,
   PlainText,
-  PrivateDetail,
   PublicRepoName,
   RepoNodeId,
   SchemaVersion,
@@ -26,7 +26,7 @@ const RepoKey = Type.String({
 
 const LanguageLines = Type.Object(
   {
-    name: PlainText(100, "A language name, as detected; untrusted text, escaped wherever it's shown."),
+    name: PlainText(100, "A language name from GitHub Linguist's list, or Other; still escaped wherever it's shown."),
     added: Count,
     removed: Count,
   },
@@ -55,15 +55,19 @@ const GroupDay = Type.Object(
   { additionalProperties: false },
 );
 
-const RepoDay = Type.Object({ date: IsoDate, repo: RepoKey, ...activity }, { additionalProperties: false });
-
-const GroupMonth = Type.Object(
+// A shown repo's day. An anonymous row whose show level is "counts" has no lines fields at all, so what a row shows is
+// visible in the file's shape.
+const RepoDay = Type.Object(
   {
-    month: IsoMonth,
-    group: Type.Union([GroupLabel, Type.Null()]),
-    linesAdded: Count,
-    linesRemoved: Count,
-    languages: Languages,
+    date: IsoDate,
+    repo: RepoKey,
+    commits: Count,
+    prsOpened: Count,
+    prsMerged: Count,
+    reviews: Count,
+    issuesOpened: Count,
+    linesAdded: Type.Optional(Count),
+    linesRemoved: Type.Optional(Count),
   },
   { additionalProperties: false },
 );
@@ -92,15 +96,12 @@ const Repo = Type.Union([
 // shown; that file is untrusted, so the baseline may only ever narrow what is shown.
 const ApprovedSettings = Type.Object(
   {
-    privateDetail: PrivateDetail,
     sources: Type.Array(SourceLabel, { maxItems: 99 }),
-    groups: Type.Array(
-      Type.Object({ label: GroupLabel, privateDetail: PrivateDetail }, { additionalProperties: false }),
-      { maxItems: 20 },
+    groups: Type.Array(Type.Object({ label: GroupLabel }, { additionalProperties: false }), { maxItems: 20 }),
+    anonymousRows: Type.Array(
+      Type.Object({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }),
+      { maxItems: 500 },
     ),
-    anonymousRows: Type.Array(Type.Object({ id: RepoNodeId, show: AnonymousShow }, { additionalProperties: false }), {
-      maxItems: 500,
-    }),
     namedRepos: Type.Array(RepoNodeId, { maxItems: 500 }),
     namedOwners: Type.Array(OwnerLogin, { maxItems: 100 }),
     showCount: Type.Boolean(),
@@ -124,17 +125,15 @@ export const DataFileSchema = Type.Object(
     repos: Type.Array(Repo, { maxItems: 5000 }),
     days: Type.Array(GroupDay, { maxItems: 400_000 }),
     repoDays: Type.Array(RepoDay, { maxItems: 2_000_000 }),
-    months: Type.Array(GroupMonth, { maxItems: 20_000 }),
   },
   {
     additionalProperties: false,
     title: "Tallied data file",
-    description: "tallied.json: daily activity by group and by shown repo, and monthly lines, as published.",
+    description: "tallied.json: daily activity by group and by shown repo, as published.",
   },
 );
 
 export type DataFile = Type.Static<typeof DataFileSchema>;
 export type GroupDayRow = Type.Static<typeof GroupDay>;
 export type RepoDayRow = Type.Static<typeof RepoDay>;
-export type GroupMonthRow = Type.Static<typeof GroupMonth>;
 export type DataFileRepo = Type.Static<typeof Repo>;

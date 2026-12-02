@@ -48,13 +48,14 @@ function meaningIssues(config: Config): Issue[] {
     ...publishingIssues(
       {
         sources: config.sources.map((s) => s.label),
-        anonymousRows: (config.private?.anonymousRows ?? []).map((row) => (typeof row === "string" ? row : row.id)),
+        anonymousRows: config.private?.anonymousRows ?? [],
         namedRepos: config.named?.repos ?? [],
         namedOwners: config.named?.owners ?? [],
       },
       {
         source: (i) => pointer("sources", i, "label"),
-        anonymousRow: (i) => pointer("private", "anonymousRows", i),
+        anonymousRow: (i) => pointer("private", "anonymousRows", i, "id"),
+        anonymousNumber: (i) => pointer("private", "anonymousRows", i, "number"),
         namedRepo: (i) => pointer("named", "repos", i),
         namedOwner: (i) => pointer("named", "owners", i),
       },

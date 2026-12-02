@@ -35,15 +35,13 @@ function meaningIssues(file: DataFile): Issue[] {
   const repoKeys = new Set(file.repos.map((r) => r.key));
   const issues: Issue[] = [
     // The settings are meant to be the next run's baseline for what may be shown, so they meet the config's rules.
-    ...publishingIssues(
-      { ...settings, anonymousRows: settings.anonymousRows.map((row) => row.id) },
-      {
-        source: (i) => pointer("settings", "sources", i),
-        anonymousRow: (i) => pointer("settings", "anonymousRows", i),
-        namedRepo: (i) => pointer("settings", "namedRepos", i),
-        namedOwner: (i) => pointer("settings", "namedOwners", i),
-      },
-    ),
+    ...publishingIssues(settings, {
+      source: (i) => pointer("settings", "sources", i),
+      anonymousRow: (i) => pointer("settings", "anonymousRows", i, "id"),
+      anonymousNumber: (i) => pointer("settings", "anonymousRows", i, "number"),
+      namedRepo: (i) => pointer("settings", "namedRepos", i),
+      namedOwner: (i) => pointer("settings", "namedOwners", i),
+    }),
     ...repeatIssues(
       settings.groups,
       (g) => g.label,
@@ -74,12 +72,6 @@ function meaningIssues(file: DataFile): Issue[] {
       (i) => pointer("repoDays", i),
       "repeats another row's date and repo",
     ),
-    ...repeatIssues(
-      file.months,
-      (r) => `${r.month} ${r.group ?? ""}`,
-      (i) => pointer("months", i),
-      "repeats another row's month and group",
-    ),
     ...calendarIssues(file.days, "days"),
     ...calendarIssues(file.repoDays, "repoDays"),
   ];
@@ -95,14 +87,16 @@ function meaningIssues(file: DataFile): Issue[] {
       issues.push({ path: pointer("days", index, "group"), message: unknownGroup });
     issues.push(...languageIssues(row.languages, "days", index));
   });
+  // An anonymous row's label must carry a number the settings list, as "Private project N".
+  const numbers = new Set(settings.anonymousRows.map((row) => row.number));
+  file.repos.forEach((row, index) => {
+    if (row.kind === "anonymous" && !numbers.has(Number(row.name.slice("Private project ".length)))) {
+      issues.push({ path: pointer("repos", index, "name"), message: "has a number not in settings.anonymousRows" });
+    }
+  });
   file.repoDays.forEach((row, index) => {
     if (!repoKeys.has(row.repo))
       issues.push({ path: pointer("repoDays", index, "repo"), message: "names a repo key not in repos" });
-  });
-  file.months.forEach((row, index) => {
-    if (row.group !== null && !groups.has(row.group))
-      issues.push({ path: pointer("months", index, "group"), message: unknownGroup });
-    issues.push(...languageIssues(row.languages, "months", index));
   });
   return issues;
 }

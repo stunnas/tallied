@@ -56,12 +56,11 @@ export const PublicRepoName = Type.String({
 
 export const GroupLabel = PlainText(40, "A group's label. It is published, so it shouldn't name a client or employer.");
 
-/** Each level shows everything the level before it shows. */
-export const PRIVATE_DETAIL_LEVELS = ["counts", "monthly", "daily"] as const;
-
-export const PrivateDetail = Type.Enum(PRIVATE_DETAIL_LEVELS, {
-  description:
-    "How finely hidden private work (private repos with no row) is published; anonymous rows follow their own show setting. Each level shows everything the level before it shows.",
+/** The N in an anonymous row's label, "Private project N". Stored in the config so a label stays on its repo. */
+export const AnonymousNumber = Type.Integer({
+  minimum: 1,
+  maximum: 999,
+  description: 'The N in "Private project N", unique within the config, so the label stays on its repo.',
 });
 
 /** What an anonymous "Private project N" row shows; each step shows everything the one before it shows. */
@@ -69,7 +68,7 @@ export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
 
 export const AnonymousShow = Type.Enum(ANONYMOUS_SHOW_LEVELS, {
   description:
-    "What an anonymous row shows: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, with its languages listed as Other), or everything (plus its languages by name, which can identify a project).",
+    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus, once per-repo languages exist, its languages by name, which can identify a project). The repo counts in full in every total either way.",
 });
 
 export const TimeZone = Type.String({
@@ -78,7 +77,6 @@ export const TimeZone = Type.String({
 });
 
 export const IsoDate = Type.String({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" });
-export const IsoMonth = Type.String({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" });
 export const IsoDateTime = Type.String({
   pattern:
     "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,3})?Z$",

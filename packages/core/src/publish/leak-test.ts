@@ -1,21 +1,16 @@
-// The leak test: the text scan over every output file plus the figure check on the data file. It returns every
-// violation it finds; a run is meant to call it on everything it would publish before uploading anything, and stop on
-// any violation. That call isn't wired in yet: it comes with the Action.
+// The leak test: the text scan over every output file plus the shape check on the data file. Private work counts in
+// full by design, so it checks names and identifiers, not figures. It returns every violation it finds; a run is meant
+// to call it on everything it would publish before uploading anything, and stop on any violation. That call isn't
+// wired in yet: it comes with the Action.
 import type { TSchema } from "typebox";
+import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import { type DataFile, DataFileSchema } from "../schema/data-file.ts";
 import { type Collected, ownerOf, shortName } from "./collected.ts";
-import {
-  checkFigures,
-  type FigureViolation,
-  hiddenRepos,
-  type Publisher,
-  unnamedPrivateRepos,
-} from "./leak-figures.ts";
+import { checkShape, type ShapeViolation, unlistedPrivateRepos, unnamedPrivateRepos } from "./leak-shape.ts";
 import { type LeakTerms, type OutputFile, scanText, type TextViolation } from "./leak-text.ts";
-import { OTHER_LANGUAGE, publish } from "./publish.ts";
 
-export type LeakViolation = TextViolation | FigureViolation;
+export type LeakViolation = TextViolation | ShapeViolation;
 
 export interface LeakInput {
   readonly collected: Collected;
@@ -25,14 +20,12 @@ export interface LeakInput {
   readonly files: readonly OutputFile[];
   /**
    * Terms beyond what `collected` and `config` give. The leak test already scans for unnamed private repos' names,
-   * the owners of unnamed private repos and hidden repos' node IDs; add the user's emails, owners of sources with no
-   * private repos, and any forbidden words here.
+   * the owners of every counted private repo and the IDs of private repos that aren't opted in or listed; add the
+   * user's emails, source owners (logins and node IDs), and any forbidden words here.
    */
-  readonly terms: Omit<LeakTerms, "privateRepoNames" | "publishedWords">;
+  readonly terms: Omit<LeakTerms, "privateRepoNames" | "privateRepoIds" | "publishedWords">;
   /** The account that owns the user's Tallied repo: always named, since it's in the repo's own address. */
   readonly talliedOwner?: string;
-  /** The filter under test; defaults to publish(). Tests pass a broken one to prove the check catches it. */
-  readonly publisher?: Publisher;
 }
 
 export function leakTest(input: LeakInput): LeakViolation[] {
@@ -44,8 +37,9 @@ export function leakTest(input: LeakInput): LeakViolation[] {
   // Everything below comes from the config and the collected input, never from the output under test, so a broken
   // filter can't exempt its own leak.
   const shownRepos = collected.repos.filter((r) => !unnamedIds.has(r.id));
-  // Owners of unnamed private repos are unnamed too, unless they're shown anyway: the owner of a shown repo, an owner
-  // in named.owners, or the account that owns the Tallied repo.
+  // The owner of any counted private repo, a source or not, is unnamed unless it's shown anyway: the owner of a shown
+  // repo (its name is in the repo's own), an owner in named.owners, or the account that owns the Tallied repo. A named
+  // private repo is a shown repo, so only unnamed ones can add an owner here.
   const shownOwners = new Set(
     [...shownRepos.map((r) => ownerOf(r.name)), ...config.named.owners, input.talliedOwner ?? ""].map((o) =>
       o.toLowerCase(),
@@ -54,13 +48,16 @@ export function leakTest(input: LeakInput): LeakViolation[] {
   const derivedOwners = [...new Set(unnamed.map((r) => ownerOf(r.name)))]
     .filter((o) => o !== "" && !shownOwners.has(o.toLowerCase()))
     .map((login) => ({ login }));
-  const hiddenIds = hiddenRepos(collected, config).map((r) => r.id);
+  const privateRepoIds = unlistedPrivateRepos(collected, config).flatMap((r) =>
+    r.databaseId === undefined ? [r.id] : [r.id, r.databaseId],
+  );
   const publishedWords = [
     ...shownRepos.map((r) => shortName(r.name)),
     ...config.groups.map((g) => g.label),
     ...config.sources.map((s) => s.label),
     ...collected.timezone.split("/"),
-    ...collected.days.flatMap((d) => d.languages.map((l) => l.name)),
+    // Only the languages that can be published: a name off Linguist's list is published as Other, so it's still a leak.
+    ...collected.days.flatMap((d) => d.languages.map((l) => l.name)).filter(isKnownLanguage),
     OTHER_LANGUAGE,
     ...ANONYMOUS_LABEL_WORDS,
     ...DATA_FILE_WORDS,
@@ -69,11 +66,11 @@ export function leakTest(input: LeakInput): LeakViolation[] {
     ...scanText(input.files, {
       ...input.terms,
       unnamedOwners: [...input.terms.unnamedOwners, ...derivedOwners],
-      forbidden: [...(input.terms.forbidden ?? []), ...hiddenIds],
       privateRepoNames,
+      privateRepoIds,
       publishedWords,
     }),
-    ...checkFigures(collected, config, file, input.publisher ?? publish),
+    ...checkShape(collected, config, file),
   ];
 }
 

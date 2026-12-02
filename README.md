@@ -47,32 +47,35 @@ that never contains a value read from the file. The published copies in `package
 Both files carry a `schemaVersion`; which versions a reader accepts is set out in
 `packages/core/src/schema/version.ts`.
 
-## Private work: the filter and the leak test
+## Private work: what's published and the leak test
 
-`publish()` (`packages/core/src/publish/publish.ts`) turns what a run collected into the data file under the
-`private.detail` rules; its header has the table of what each level publishes. Which private repos are shown, kept or
-held back is decided in `exposure.ts`, the one home of that rule. What this means for a user:
+Private work counts in full in every total: commits, PRs, reviews, issues, lines and languages, overall and per group.
+That shows more than GitHub's own private-contributions setting does (private lines and languages). What Tallied never
+publishes is a name or identifier you haven't chosen to show. To leave a repo out of the counts entirely, leave it out
+of the source token's repo selection; for repos you don't own, set `countReposYouDontOwn: false`.
 
-- A private repo gets a row only when the user names it or gives it an anonymous row. What an anonymous row shows
-  (counts, lines, or everything including language names) is set per row, or for all rows with
-  `private.anonymousShow`; the default is everything.
-- Apart from the next two points, every other private repo is hidden, and feeds figures only as part of a block: the
-  hidden repos in exactly the same groups, at least three of them (`MIN_HIDDEN`). Repos with no activity count toward
-  a block's size, so a figure can be one hidden repo's work, without saying which repo it is.
-- The all-groups daily commits, active days and streaks always include every private commit. So when a group
-  combination holds back a single hidden repo, that repo's exact daily commit counts can often be worked out from the
-  rest.
+`publish()` (`packages/core/src/publish/publish.ts`) turns what a run collected into the data file. Which repos get
+their own rows is decided in `exposure.ts`, the one home of that rule:
+
+- Public repos and private repos you name in `named.repos` appear by name.
+- A private repo in `private.anonymousRows` appears as "Private project N", with the number N stored in its config
+  entry, so a label stays on its repo. Its `show` level (counts, lines or everything, default everything, or set for
+  all rows with `private.anonymousShow`) limits only that row's own figures; at counts its daily rows have no lines
+  fields. Opting a repo in publishes its whole history.
+- Every other private repo has no row of its own.
+- Language names come from GitHub Linguist's list (`packages/core/src/languages/`, pinned to one release); a language
+  not on it is published as Other, so a project- or client-named file extension is never published as a language.
 - How many private repos were counted is published only when `private.showCount` is on.
 
 `leakTest()` (`leak-test.ts`) returns every violation it finds; a run is meant to call it on everything it would
 publish and stop on any violation, which comes with the Action. It scans every output file for unnamed private repos'
 names (the full name always; the short name unless it's a word the output may contain anyway, such as a shown repo's
-name, a label or any collected language), their owners (unless the output already shows them or they own the Tallied
-repo), hidden repos' node IDs, the user's emails and other forbidden terms, in escaped, encoded and case-changed forms
-(each kind of decoding repeated, but not mixed; owner node IDs as written), and reports only the
-rule, file and line. It also checks the data file without trusting the filter (`leak-figures.ts`): the file must be
-exactly what the filter makes; each hidden repo must be indistinguishable from others in its block, or reach only the
-all-groups commit figures; and each anonymous row must hide what its setting says.
+name, a label or a published language), the owners of counted private repos (unless the output already shows them or
+they own the Tallied repo), the node and numeric IDs of private repos that aren't opted in or listed in the config,
+the user's emails and other forbidden terms, in escaped, encoded and case-changed forms (each kind of decoding
+repeated, but not mixed; IDs as written), and reports only the rule, file and line. It also checks the data file's
+shape (`leak-shape.ts`): every repo row is one the config allows, the private-repo count is there only with
+`showCount`, a counts-only anonymous row has no lines fields, and every language is on Linguist's list or is Other.
 
 ## Cards: escaping and the card check
 
@@ -113,4 +116,6 @@ commit.
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE). `packages/core/src/languages/linguist-languages.json` holds the language names from
+[GitHub Linguist](https://github.com/github-linguist/linguist), under the MIT license in
+`packages/core/src/languages/LINGUIST-LICENSE`.
