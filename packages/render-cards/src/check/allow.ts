@@ -2,9 +2,10 @@
 // attributes, CSS properties, functions, units, selector parts, at-rules and media features) and every size limit;
 // anything not on a list is refused. The grammar of each value form is written where it's read: numbers in css.ts;
 // path data, class names and timing in check-card.ts; selectors, keyframe selectors and CSS value tokens in
-// css-check.ts; and namespaces and the rest of XML's syntax in xml.ts. Adding to a list is a security change: each
-// entry must be unable to run code, load anything from outside the card, or react to what the viewer does. Cards
-// may animate, but only on load or on a timer.
+// css-check.ts; and namespaces and the rest of XML's syntax in xml.ts. Ids, language tags and font `data:` URLs
+// are defined here, since more than one file reads them or they act as an allow-list. Adding to a list is a security
+// change: each entry must be unable to run code, load anything from outside the card, or react to what the viewer
+// does. Cards may animate, but only on load or on a timer.
 
 const set = (...names: string[]): ReadonlySet<string> => new Set(names);
 

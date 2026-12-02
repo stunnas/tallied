@@ -27,6 +27,7 @@ const MALFORMED: [string, string, CardRule][] = [
   ["an unclosed root", `<svg ${SVG}><g/>`, "xml-syntax"],
   ["a raw carriage return", card("<text>a\rb</text>"), "xml-character"],
   ["& with no ;", card("<text>a & b</text>"), "xml-entity"],
+  ["a hex reference with seven digits", card("<text>&#x0000041;</text>"), "xml-entity"],
   ["a reference that runs on", card("<text>&#00000000000000065;</text>"), "xml-entity"],
   ["a reference to a surrogate", card("<text>&#xD800;</text>"), "xml-character"],
   ["a reference beyond Unicode", card("<text>&#x110000;</text>"), "xml-character"],
