@@ -1,10 +1,11 @@
 // The escaping module: every piece of outside text (repo names, language names, labels, user template output) goes
-// into SVG through these two functions, so it's shown as text and never read as markup. The five special characters
-// become entities, line breaks and tabs in attributes become character references (an XML parser would otherwise
-// turn them into spaces), and characters XML can't hold at all (most C0 controls, unpaired surrogates, U+FFFE and
-// U+FFFF) become U+FFFD, the replacement character. Core's published-text check refuses the C0 controls but not
-// the rest, and this module doesn't rely on it. The output is also safe in HTML text and quoted HTML attributes,
-// though not in HTML's raw-text elements (`<style>` and `<script>` outside SVG), which don't decode entities.
+// into SVG through these two functions, so it's shown as text and never read as markup. escapeText escapes `&`, `<`
+// and `>`, and a carriage return as a character reference; escapeAttribute also escapes both quotes, and tabs and
+// line feeds as character references (an XML parser would otherwise turn them into spaces). Characters XML can't
+// hold at all (most C0 controls, unpaired surrogates, U+FFFE and U+FFFF) become U+FFFD, the replacement character.
+// Core's published-text check refuses the C0 controls but not the rest, and this module doesn't rely on it. The
+// output is also safe in HTML text and quoted HTML attributes, though not in HTML's raw-text elements (`<style>` and
+// `<script>` outside SVG), which don't decode entities.
 
 const TEXT: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\r": "&#13;" };
 const ATTRIBUTE: Record<string, string> = {

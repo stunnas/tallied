@@ -25,7 +25,9 @@ export function parseCss(text: string, line: number): CssComponent[] {
   return group(tokenize(text, line), line);
 }
 
-const NUMBER = /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/y;
+/** CSS's number grammar: digits after a decimal point, and an optional exponent. The card check reuses it. */
+export const NUMBER_PATTERN = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
+const NUMBER = new RegExp(NUMBER_PATTERN, "y");
 
 export function tokenize(input: string, line: number): CssToken[] {
   const s = input.replace(/\r\n|[\r\f]/g, "\n").replace(/\0/g, "�");

@@ -1,5 +1,6 @@
 // What CSS a card may hold: properties and the values each takes, units, selector parts, at-rules and media
-// features. With allow.ts, this is the whole of what the card check accepts; everything else is refused.
+// features. With allow.ts, these are every list of names the card check accepts; the grammar of selectors and values
+// is in css-check.ts.
 
 const set = (...names: string[]): ReadonlySet<string> => new Set(names);
 

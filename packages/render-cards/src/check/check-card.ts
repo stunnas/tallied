@@ -27,7 +27,7 @@ import {
   TRANSFORM_ATTRIBUTES,
 } from "./allow.ts";
 import { PRESENTATION_ATTRIBUTES, PROPERTIES, type ValueSpec } from "./allow-css.ts";
-import { parseCss } from "./css.ts";
+import { NUMBER_PATTERN, parseCss } from "./css.ts";
 import { checkDeclarations, checkStylesheet, checkValue, type Report } from "./css-check.ts";
 import { type CardRule, CardSyntaxError, type CardViolation } from "./violations.ts";
 import { parseXml, writeXml, type XmlAttribute, type XmlElement } from "./xml.ts";
@@ -41,8 +41,8 @@ export type CardCheck =
   | { readonly ok: true; readonly svg: string }
   | { readonly ok: false; readonly violations: readonly CardViolation[] };
 
-// The same number grammar as CSS's (digits after a decimal point), with the units a geometry attribute may have.
-const NUMBER = `[-+]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][-+]?\\d+)?(?:${ATTRIBUTE_UNITS.join("|")})?`;
+/** A number in a geometry attribute: CSS's number grammar, with the units ATTRIBUTE_UNITS lists. */
+const NUMBER = `${NUMBER_PATTERN}(?:${ATTRIBUTE_UNITS.join("|")})?`;
 const NUMERIC = new RegExp(`^\\s*${NUMBER}(?:(?:\\s*,\\s*|\\s+)${NUMBER})*\\s*$`);
 const NUMERIC_LIST = new RegExp(`^\\s*${NUMBER}(?:(?:\\s*[,;]\\s*|\\s+)${NUMBER})*\\s*;?\\s*$`);
 const PATH_DATA = /^[MmZzLlHhVvCcSsQqTtAa0-9eE.,+\-\s]+$/;
@@ -84,6 +84,7 @@ export function checkCard(svg: string, options: CheckOptions = {}): CardCheck {
   // Writing out escapes again, so the card that ships can be larger than the card given: both are capped.
   const out = writeXml(root);
   if (new TextEncoder().encode(out).length > MAX_CARD_BYTES) return failed("size", 0);
+  // No input is known to reach this: it guards the writer and reader against drifting apart.
   try {
     if (writeXml(parseXml(out)) !== out) return failed("rewrite", 0);
   } catch (error) {
@@ -96,7 +97,7 @@ export function checkCard(svg: string, options: CheckOptions = {}): CardCheck {
 /**
  * Checks a user's own CSS on its own, before it goes into a card: the card check can't tell it from the build's CSS
  * once it's there. On top of the card rules, user CSS may not declare a font at all, not even one the build embedded.
- * References to ids are checked later, with the card. Lines are counted from the start of the CSS.
+ * References to ids are checked later, with the card. Every violation is reported at line 1, the start of the CSS.
  */
 export function checkUserCss(css: string): CardViolation[] {
   const violations: CardViolation[] = [];
@@ -196,6 +197,7 @@ function valueMatches(name: string, value: string): boolean | undefined {
   if (name === "class") return CLASS.test(value);
   if (name === "d") return PATH_DATA.test(value);
   if (name === "role") return ROLES.has(value.trim());
+  if (name === "aria-hidden") return value === "true" || value === "false";
   if (name === "lang") return LANGUAGE_TAG.test(value);
   if (NUMERIC_ATTRIBUTES.has(name)) return NUMERIC.test(value);
   if (KEYWORD_ATTRIBUTES.has(name)) return KEYWORDS.test(value);
@@ -217,7 +219,7 @@ function checkAnimation(element: XmlElement, report: Report): void {
   for (const a of element.attributes) {
     const { name, value, line } = a;
     if (a.xlink || name === "href") {
-      if (name === "href") checkFragment(value, line, report);
+      if (name === "href" && HREF_ELEMENTS.has(element.name)) checkFragment(value, line, report);
       else report.add("attribute", line);
       continue;
     }

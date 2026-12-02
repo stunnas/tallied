@@ -1,7 +1,9 @@
-// What a card may hold: every element, attribute, value form, CSS property, function, selector part, at-rule and
-// limit the card check accepts is listed here or, for CSS, in allow-css.ts, and everything else is refused. Adding to a list is a security change:
-// each entry must be unable to run code, load anything from outside the card, or react to the viewer. Cards may
-// animate, but only on load or on a timer.
+// What a card may hold. This file and allow-css.ts hold every list of names the card check accepts (elements,
+// attributes, CSS properties, functions, units, selector parts, at-rules and media features) and every limit;
+// anything not on a list is refused. The grammar of each value form (numbers, path data, class names, timing,
+// selectors, keyframe selectors and CSS value tokens) is written in check-card.ts and css-check.ts. Adding to a list
+// is a security change: each entry must be unable to run code, load anything from outside the card, or react to what
+// the viewer does. Cards may animate, but only on load or on a timer.
 
 const set = (...names: string[]): ReadonlySet<string> => new Set(names);
 
@@ -125,8 +127,11 @@ export const KEYWORD_ATTRIBUTES = set(
   "mode",
   "operator",
   "type",
-  "aria-hidden",
 );
+
+// Attributes handled by name in check-card.ts, each with its own form: `id` (see ID), `class` (class names), `d`
+// (path data), `style` (declarations, as PROPERTIES allows), `href` (see HREF_ELEMENTS), `role` (see ROLES), `lang`
+// (see LANGUAGE_TAG) and `aria-hidden` (`true` or `false`).
 
 /** Attributes whose value is shown or read as text and never parsed as a reference. */
 export const TEXT_ATTRIBUTES = set("aria-label");

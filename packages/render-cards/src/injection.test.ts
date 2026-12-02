@@ -1,11 +1,12 @@
-// The injection test. Crafted repo names and user CSS go through a throwaway stub layout, the escaping module and the
-// card check: names must come out as plain text and bad CSS must be refused with its rule. The card renderer will
-// replace the stub and must pass those layout cases unchanged. The test also feeds the card check hand-written cards,
-// each of which must fail with its rule, and cards built the way real cards will be, each of which must pass. The
-// rules themselves are in check/allow.ts and check/allow-css.ts.
+// The injection test, and the one description of it. Crafted repo names and user CSS go through a throwaway stub
+// layout (stub-layout.ts), the escaping module and the card check: names must come out as plain text, and bad CSS
+// must be refused with its rule. The card renderer will replace the stub and must pass those layout cases unchanged.
+// The test also feeds the card check hand-written cards, each of which must fail with its rule or pass; one of the
+// passing cards is shaped like a real card, from the default theme's values. The lists the check applies are in
+// check/allow.ts and check/allow-css.ts.
 
 import { describe, expect, test } from "bun:test";
-import { card, expectPassed, expectRefused, FONT, OPTIONS, rules, XLINK } from "./card-test-support.ts";
+import { card, expectPassed, expectRefused, FONT, OPTIONS, rules, SVG, XLINK } from "./card-test-support.ts";
 import { MAX_CARD_BYTES, MAX_DEPTH, MAX_ELEMENTS, MAX_FONT_URL_CHARS } from "./check/allow.ts";
 import { checkCard } from "./check/check-card.ts";
 import type { CardRule } from "./check/violations.ts";
@@ -86,6 +87,7 @@ describe("a crafted template (user CSS) can't get out of its style sheet", () =>
     ["reuses the font the build embedded", `@font-face { font-family: x; src: url("${FONT}") }`, "font-source"],
     ["starts an animation on hover", ".row:hover { animation: k 1s }", "css-selector"],
     ["loads an outside image", ".row { fill: url(https://example.com/a.png) }", "css-url"],
+    ["points at an id the card doesn't have", ".row { fill: url(#nope) }", "reference"],
   ])("refused when it %s", (_, css, rule) => {
     const result = renderStubCard({ title: "t", rows: [], css }, OPTIONS);
     expect(result.ok).toBe(false);
@@ -270,6 +272,11 @@ const REFUSED: [string, string, CardRule][] = [
   ["@media on hover", card("<style>@media (hover: hover) { rect { fill: red } }</style>"), "css-at-rule"],
   ["@media print", card("<style>@media print { rect { fill: red } }</style>"), "css-at-rule"],
   [
+    "a listed media feature with a value off its list",
+    card("<style>@media (prefers-color-scheme: blue) { rect { fill: red } }</style>"),
+    "css-at-rule",
+  ],
+  [
     "@font-face inside @media",
     card(`<style>@media (prefers-color-scheme: dark) { @font-face { src: url("${FONT}") } }</style>`),
     "css-at-rule",
@@ -316,6 +323,21 @@ const REFUSED: [string, string, CardRule][] = [
   ["a bad lang", card("", ' lang="en_US!"'), "attribute-value"],
   ["aria-labelledby a missing id", card("", ' aria-labelledby="nope"'), "reference"],
   ["aria-describedby a non-id", card("", ' aria-describedby="#t"'), "attribute-value"],
+  ["aria-labelledby with one id missing", card("", ' aria-labelledby="t nope"'), "reference"],
+  ["aria-hidden that isn't true or false", card('<rect aria-hidden="yes"/>'), "attribute-value"],
+  ["a shape inside tspan", card("<text><tspan><rect/></tspan></text>"), "element"],
+  [
+    "an xlink attribute other than href on an animation",
+    card('<set xlink:title="x" attributeName="opacity" to="0"/>', ` ${XLINK}`),
+    "attribute",
+  ],
+  ["an href on an element that isn't listed for it", card('<g href="#t"/>'), "attribute"],
+  // The reader accepts the root's xlink declaration after its first use, so this fails on the attribute, not the namespace.
+  [
+    "an xlink attribute before its declaration on the root",
+    `<svg xlink:href="#t" ${SVG} ${XLINK}><rect id="t"/></svg>`,
+    "attribute",
+  ],
   // CSS checker paths
   ["an @font-face with a prelude", card(`<style>@font-face x { src: url("${FONT}") }</style>`), "css-at-rule"],
   [
@@ -362,9 +384,12 @@ describe("the card check refuses what a card may not hold", () => {
     expectPassed(card(nested(MAX_DEPTH - 1)));
   });
 
-  test("CSS brackets nested too deep", () => {
-    const deep = `${"(".repeat(MAX_DEPTH + 1)}${")".repeat(MAX_DEPTH + 1)}`;
-    expectRefused(card(`<style>rect { fill: ${deep} }</style>`), "nesting");
+  test("CSS brackets nested too deep, and exactly the limit", () => {
+    // The declaration block is depth 1, so MAX_DEPTH - 1 parentheses inside it reach the limit.
+    const brackets = (n: number) => `${"(".repeat(n)}${")".repeat(n)}`;
+    expectRefused(card(`<style>rect { fill: ${brackets(MAX_DEPTH)} }</style>`), "nesting");
+    const atLimit = checkCard(card(`<style>rect { fill: ${brackets(MAX_DEPTH - 1)} }</style>`), OPTIONS);
+    expect(rules(atLimit)).not.toContain("nesting");
   });
 
   test("an oversized embedded font, and one at the limit", () => {
@@ -438,18 +463,29 @@ describe("what a card may hold passes", () => {
       ),
     ],
     [
-      "a card built from theme values",
+      // Signal light, with Signal dark under the dark media query: the card's surface, its border, and a badge that
+      // floats on it with shadow 2 ("raised"). The surface is flat, with a border and no shadow.
+      "a card shaped like a real one, from the default theme's values",
       card(
-        '<defs><radialGradient id="glow"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eaeef2" stop-opacity="0"/></radialGradient>' +
-          '<filter id="shadow"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#1f2328" flood-opacity="0.12"/></filter></defs>' +
+        '<defs><radialGradient id="glow"><stop offset="0" stop-color="#eef1ff"/><stop offset="1" stop-color="#eef1ff" stop-opacity="0"/></radialGradient>' +
+          '<filter id="raised"><feDropShadow class="raised" dx="0" dy="4" stdDeviation="6" flood-color="#0c1030" flood-opacity="0.12"/></filter></defs>' +
           "<style>@keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } } " +
-          ".surface { fill: #ffffff; stroke: #d1d9e0; filter: url(#shadow) } " +
-          "@media (prefers-reduced-motion: no-preference) { .surface { animation: rise 200ms cubic-bezier(0.2, 0, 0, 1) both } } " +
-          "@media (prefers-color-scheme: dark) { .surface { fill: #151b23; stroke: #3d444d } } " +
-          "@media (prefers-contrast: more) { .surface { stroke: #1f2328 } }</style>" +
-          '<rect class="surface" width="10" height="10" fill="url(#glow)"/>',
+          ".surface { fill: #ffffff; stroke: #dcdff0 } .badge { fill: #2f4fe0; filter: url(#raised) } " +
+          "@media (prefers-reduced-motion: no-preference) { .badge { animation: rise 200ms cubic-bezier(0.2, 0, 0, 1) both } } " +
+          "@media (prefers-color-scheme: dark) { .surface { fill: #0b0e24; stroke: #262b5c } .badge { fill: #8ea2ff } " +
+          ".raised { flood-color: #000000; flood-opacity: 0.5 } } " +
+          "@media (prefers-contrast: more) { .surface { stroke: #0c1030 } } " +
+          "@media (forced-colors: active) { .badge { filter: none } }</style>" +
+          '<rect class="surface" width="10" height="10"/><circle class="badge" cx="5" cy="5" r="2"/><circle cx="5" cy="5" r="4" fill="url(#glow)"/>',
       ),
     ],
+    [
+      "text and tspan holding animations",
+      card(
+        '<text>a<set attributeName="opacity" to="0"/><tspan>b<animate attributeName="opacity" to="1"/></tspan></text>',
+      ),
+    ],
+    ["aria-labelledby with two ids", card('<title id="n">Stats</title>', ' aria-labelledby="n t" aria-hidden="false"')],
   ])("%s", (_, svg) => {
     expectPassed(svg);
   });

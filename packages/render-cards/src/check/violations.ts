@@ -37,7 +37,7 @@ export interface CardViolation {
   readonly rule: CardRule;
   /**
    * The line in the card as given of the element or attribute that broke the rule (for CSS, the `<style>` element or
-   * `style` attribute holding it); 0 when the rule is about the whole card.
+   * `style` attribute holding it); 1 for user CSS checked on its own; 0 when the rule is about the whole card.
    */
   readonly line: number;
 }

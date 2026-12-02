@@ -82,20 +82,20 @@ Cards will hold outside text (repo and language names, labels) and, later, a use
 - **Escaping** (`packages/render-cards/src/escape.ts`): outside text goes into a card only through `escapeText` or
   `escapeAttribute`, so it shows as text and never as markup.
 - **The card check** (`checkCard`, in `packages/render-cards/src/check/`): reads a card the way a browser would and
-  refuses anything not in its allow-lists (`check/allow.ts` and `check/allow-css.ts`). No card can run script, load
-  anything from outside itself, link anywhere, or react to the viewer; animations start only on load or on a timer.
-  What ships is the checked card written back out, never the input. A user's own CSS is also checked on its own
-  first (`checkUserCss`), and may not declare fonts. A violation gives only its rule and the line of the element or
-  attribute that holds it, so the report can't leak the text.
+  refuses anything not on its lists (`check/allow.ts` and `check/allow-css.ts`; the value grammars are in
+  `check/check-card.ts` and `check/css-check.ts`). No card can run script, load anything from outside itself, link
+  anywhere, or react to what the viewer does; it can follow their color scheme, motion and contrast settings, and
+  its animations start only on load or on a timer. What ships is the checked card written back out, never the
+  input. A user's own CSS is also checked on its own first (`checkUserCss`), and may not declare fonts. A violation
+  gives only its rule and a line, so the report can't leak the text.
 
 Cards can't use CSS custom properties, so a renderer resolves design tokens when it renders: each role becomes a
 class with plain values, restated under `prefers-color-scheme: dark`. The check reads cards as standalone SVG, the
-way an `<img>` loads them; a page that inlines cards in its own HTML would need user CSS scoped to the card first.
+way an `<img>` loads them; a page that inlined cards in its own HTML would first need user CSS scoped to the card,
+and ids made unique to it, since the page resolves selectors, `url(#id)` and `aria-labelledby` across the whole
+document.
 
-The injection test (`packages/render-cards/src/injection.test.ts`) runs crafted repo names and user CSS through a
-throwaway stub layout (`packages/render-cards/src/stub-layout.ts`) and both guards: names must come out as plain text,
-and bad CSS must be refused with its rule. It also feeds the check hand-written cards, each of which must fail with
-its rule or pass. The card renderer will replace the stub and must pass the layout cases unchanged.
+The injection test, `packages/render-cards/src/injection.test.ts`, says in its header what it runs.
 
 ## Design tokens
 
