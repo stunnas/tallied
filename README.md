@@ -104,8 +104,9 @@ The injection test, `packages/render-cards/src/injection.test.ts`, says in its h
 no browser and nothing installed at run time. A user's workflow (`template/.github/workflows/tallied.yml`, which sets
 each job's permissions) calls it pinned to a commit SHA, once per job, so each job holds only what it needs:
 
-- `read` holds the source tokens and can only read. `command: read` reads the config, publishes, and runs the leak
-  test, the card check and the data file's size limit; the job uploads the files only if all pass.
+- `read` holds the source tokens and can only read. `command: read` reads the config and the deployed baseline,
+  applies the widening gate, publishes, and runs the leak test, the card check and the data file's size limit; the
+  job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
@@ -114,11 +115,23 @@ Problems are reported by rule and place, never by the text that matched. Private
 registered with the runner as secrets before anything about the run is logged, so the public log masks them. Sources
 aren't built yet, so a run publishes a data file with no activity in it.
 
+**The widening gate** (`packages/core/src/publish/widening.ts`, whose header lists the widening changes). A config
+change that would show more is published only on a run the owner of the Tallied repo starts or re-runs by hand on the
+default branch with the workflow's "Approve waiting changes" box ticked (`packages/action/src/approval.ts`). The
+approved settings are the `settings` of the `tallied.json` deployed to Pages, which the `read` job finds through the
+Pages API (`baseline.ts`, with `pages: read`) and reads as untrusted input: it can only narrow the config, never add to
+it. Until a change is approved, each run publishes with the config narrowed to the approved settings and lists what's
+waiting in its job summary, by its place in `tallied.yml`, never by an ID or login. A first setup, with no Pages site or
+no `tallied.json` yet, has nothing approved, so it collects nothing until its owner approves the sources. A baseline
+that exists but can't be read stops any run without approval, so a passing failure never resets what was approved.
+Approval is only as safe as the default branch and the Pages site; `template/README.md` says how to protect both.
+
 The bundle is committed, with the license notices of the third-party code inside it
 (`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
 `dist/`; CI rebuilds both files and fails on any byte difference, then runs the bundle under Node. Dependabot can't
-rebuild, so its PRs for `typebox` or `yaml` fail CI until someone runs `bun run build` on the branch and commits. It uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself
-(`packages/action/src/workflow.ts`) rather than bundling the Actions toolkit and its HTTP client.
+rebuild, so its PRs for `typebox` or `yaml` fail CI until someone runs `bun run build` on the branch and commits. It
+uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
+rather than bundling the Actions toolkit and its HTTP client.
 
 ## Design tokens
 
