@@ -20,10 +20,9 @@ describe("the pinned Linguist list", () => {
   });
 
   test("holds 833 distinct names, each one a valid published language name", () => {
-    const name = LanguageName;
     expect(linguist.names).toHaveLength(833);
     expect(new Set(linguist.names).size).toBe(linguist.names.length);
-    for (const n of linguist.names) expect(Value.Check(name, n)).toBe(true);
+    for (const name of linguist.names) expect(Value.Check(LanguageName, name)).toBe(true);
   });
 
   test("doesn't list Other, so Other is only ever Tallied's own bucket", () => {
