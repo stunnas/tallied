@@ -19,5 +19,5 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["packages/*/src/**/*.ts", "tokens/**/*.ts", "*.mts"]
+  "include": ["packages/*/src/**/*.ts", "packages/*/scripts/**/*.ts", "tokens/**/*.ts", "*.mts"]
 }
