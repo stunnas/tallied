@@ -8,3 +8,6 @@
 bun.lock text eol=lf
 # Extensionless files a test hashes byte for byte.
 packages/core/src/languages/LINGUIST-LICENSE text eol=lf
+# The Action bundle: built by `bun run build`, checked byte for byte by CI, and hidden from diffs and language stats.
+packages/action/dist/index.js text eol=lf linguist-generated=true -diff
+packages/action/dist/THIRD-PARTY-LICENSES.txt text eol=lf

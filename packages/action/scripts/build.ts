@@ -1,0 +1,70 @@
+// Builds the Action bundle, dist/index.js, and the license notices of the third-party code inside it,
+// dist/THIRD-PARTY-LICENSES.txt: each bundled npm package, and each vendored file listed in VENDORED. CI runs it and fails if either file differs from what's committed.
+//
+// Usage: bun run build (from the repo root)
+
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const DIST = "packages/action/dist";
+
+/** Third-party files kept in this repo rather than installed, each with the license file that covers it. */
+const VENDORED = [
+  {
+    file: "packages/core/src/languages/linguist-languages.json",
+    name: "GitHub Linguist language names",
+    license: "packages/core/src/languages/LINGUIST-LICENSE",
+  },
+];
+
+const result = await Bun.build({
+  entrypoints: ["packages/action/src/entry.ts"],
+  target: "node",
+  format: "esm",
+  outdir: DIST,
+  naming: "index.js",
+});
+if (!result.success) {
+  for (const log of result.logs) console.error(log);
+  process.exit(1);
+}
+
+// Bun marks each bundled module with a `// <path>` comment; a package's path starts with its folder in node_modules.
+const bundle = readFileSync(join(DIST, "index.js"), "utf8");
+const PACKAGE = /^\/\/ (node_modules\/\.bun\/[^/]+\/node_modules\/(?:@[^/]+\/)?[^/]+)\//gm;
+const folders = [...new Set([...bundle.matchAll(PACKAGE)].map((m) => m[1] ?? ""))].sort();
+// Every module comment under node_modules must name a package, so a change in Bun's comments or the install layout
+// fails the build instead of leaving a package's notice out.
+const moduleComments = bundle.match(/^\/\/ node_modules\//gm)?.length ?? 0;
+const packageComments = [...bundle.matchAll(PACKAGE)].length;
+// The bundle always holds core's yaml and typebox, so finding no package at all means the comments changed.
+if (moduleComments !== packageComments || folders.length === 0) {
+  console.error(`${moduleComments - packageComments} bundled module(s) under node_modules don't name a package.`);
+  process.exit(1);
+}
+
+const notices = folders.map((folder) => {
+  const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as {
+    name: string;
+    version: string;
+    license?: string;
+  };
+  const licenseFile = readdirSync(folder).find((name) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(name));
+  if (licenseFile === undefined) throw new Error(`${manifest.name} has no license file to copy into the notices.`);
+  const text = readFileSync(join(folder, licenseFile), "utf8").trim();
+  return `${manifest.name} ${manifest.version} (${manifest.license ?? "see below"})\n\n${text}\n`;
+});
+
+// A vendored file shows up in the bundle as its own `// <path>` module comment.
+const vendored = VENDORED.map((v) => {
+  if (!bundle.includes(`\n// ${v.file}\n`)) {
+    console.error(`${v.file} isn't in the bundle: remove it from VENDORED, or check Bun's module comments.`);
+    process.exit(1);
+  }
+  return `${v.name} (${v.file})\n\n${readFileSync(v.license, "utf8").trim()}\n`;
+});
+
+const header = "Third-party code bundled into dist/index.js, with each part's license.\n";
+const parts = [header, ...notices, ...vendored];
+writeFileSync(join(DIST, "THIRD-PARTY-LICENSES.txt"), parts.join(`\n${"-".repeat(80)}\n\n`));
+console.log(`Built ${DIST}/index.js with ${folders.length} package(s) and ${vendored.length} vendored file(s).`);
