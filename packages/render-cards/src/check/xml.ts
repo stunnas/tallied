@@ -40,6 +40,8 @@ export interface XmlText {
 export type XmlNode = XmlElement | XmlText;
 
 const NAME = /[A-Za-z_][A-Za-z0-9_.-]*(?::[A-Za-z_][A-Za-z0-9_.-]*)?/y;
+/** How far to look for a reference's `;`: a scan bound, longer than any reference the patterns below accept. */
+const REFERENCE_SCAN = 12;
 const PREDEFINED: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
 
 /** Reads a whole card. Throws CardSyntaxError on anything outside the language above. */
@@ -184,7 +186,7 @@ class Reader {
 
   private reference(): string {
     const end = this.s.indexOf(";", this.i);
-    if (end < 0 || end - this.i > 12) this.fail("xml-entity");
+    if (end < 0 || end - this.i > REFERENCE_SCAN) this.fail("xml-entity");
     const body = this.s.slice(this.i + 1, end);
     this.i = end + 1;
     const named = PREDEFINED[body];

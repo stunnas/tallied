@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { card, expectPassed, expectRefused, FONT, OPTIONS, rules, SVG, XLINK } from "./card-test-support.ts";
 import { MAX_CARD_BYTES, MAX_DEPTH, MAX_ELEMENTS, MAX_FONT_URL_CHARS } from "./check/allow.ts";
-import { checkCard } from "./check/check-card.ts";
+import { checkCard, checkUserCss } from "./check/check-card.ts";
 import type { CardRule } from "./check/violations.ts";
 import { parseXml, type XmlElement } from "./check/xml.ts";
 import { isXmlChar } from "./escape.ts";
@@ -92,6 +92,10 @@ describe("a crafted template (user CSS) can't get out of its style sheet", () =>
     const result = renderStubCard({ title: "t", rows: [], css }, OPTIONS);
     expect(result.ok).toBe(false);
     expect(rules(result)).toContain(rule);
+  });
+
+  test("user CSS checked on its own reports line 1, whatever line the problem is on", () => {
+    expect(checkUserCss("\n\nrect:hover { fill: red }")).toEqual([{ rule: "css-selector", line: 1 }]);
   });
 
   test("a plain user rule passes", () => {
@@ -324,6 +328,10 @@ const REFUSED: [string, string, CardRule][] = [
   ["aria-labelledby a missing id", card("", ' aria-labelledby="nope"'), "reference"],
   ["aria-describedby a non-id", card("", ' aria-describedby="#t"'), "attribute-value"],
   ["aria-labelledby with one id missing", card("", ' aria-labelledby="t nope"'), "reference"],
+  ["a number ending in a point", card('<rect width="1."/>'), "attribute-value"],
+  ["a number with a bare exponent", card('<rect width="1e"/>'), "attribute-value"],
+  ["a number with a unit off the list", card('<rect width="1in"/>'), "attribute-value"],
+  ["a number split from its unit", card('<rect width="1 px"/>'), "attribute-value"],
   ["aria-hidden that isn't true or false", card('<rect aria-hidden="yes"/>'), "attribute-value"],
   ["a shape inside tspan", card("<text><tspan><rect/></tspan></text>"), "element"],
   [
@@ -463,21 +471,30 @@ describe("what a card may hold passes", () => {
       ),
     ],
     [
-      // Signal light, with Signal dark under the dark media query: the card's surface, its border, and a badge that
-      // floats on it with shadow 2 ("raised"). The surface is flat, with a border and no shadow.
+      // Signal light, with Signal dark under the dark media query: the card's surface and its border, a soft accent
+      // glow, and a badge carrying shadow 2 ("raised") to exercise feDropShadow; a real card's badges sit flat. The
+      // surface is flat, with a border and no shadow. More contrast darkens the border in light and lightens it in dark.
       "a card shaped like a real one, from the default theme's values",
       card(
-        '<defs><radialGradient id="glow"><stop offset="0" stop-color="#eef1ff"/><stop offset="1" stop-color="#eef1ff" stop-opacity="0"/></radialGradient>' +
-          '<filter id="raised"><feDropShadow class="raised" dx="0" dy="4" stdDeviation="6" flood-color="#0c1030" flood-opacity="0.12"/></filter></defs>' +
+        '<defs><radialGradient id="glow"><stop class="glow" offset="0"/><stop class="glow" offset="1" stop-opacity="0"/></radialGradient>' +
+          '<filter id="raised"><feDropShadow class="raised" dx="0" dy="4" stdDeviation="6"/></filter></defs>' +
           "<style>@keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } } " +
-          ".surface { fill: #ffffff; stroke: #dcdff0 } .badge { fill: #2f4fe0; filter: url(#raised) } " +
+          ".surface { fill: #ffffff; stroke: #dcdff0 } .glow { stop-color: #eef1ff } .badge { fill: #2f4fe0; filter: url(#raised) } " +
+          ".raised { flood-color: #0c1030; flood-opacity: 0.12 } " +
           "@media (prefers-reduced-motion: no-preference) { .badge { animation: rise 200ms cubic-bezier(0.2, 0, 0, 1) both } } " +
-          "@media (prefers-color-scheme: dark) { .surface { fill: #0b0e24; stroke: #262b5c } .badge { fill: #8ea2ff } " +
-          ".raised { flood-color: #000000; flood-opacity: 0.5 } } " +
-          "@media (prefers-contrast: more) { .surface { stroke: #0c1030 } } " +
+          "@media (prefers-color-scheme: dark) { .surface { fill: #0b0e24; stroke: #262b5c } .glow { stop-color: #1a2058 } " +
+          ".badge { fill: #8ea2ff } .raised { flood-color: #000000; flood-opacity: 0.5 } } " +
+          "@media (prefers-contrast: more) and (prefers-color-scheme: light) { .surface { stroke: #0c1030 } } " +
+          "@media (prefers-contrast: more) and (prefers-color-scheme: dark) { .surface { stroke: #eef0ff } } " +
           "@media (forced-colors: active) { .badge { filter: none } }</style>" +
-          '<rect class="surface" width="10" height="10"/><circle class="badge" cx="5" cy="5" r="2"/><circle cx="5" cy="5" r="4" fill="url(#glow)"/>',
+          '<rect class="surface" width="10" height="10"/><circle cx="5" cy="5" r="4" fill="url(#glow)"/><circle class="badge" cx="5" cy="5" r="2"/>',
       ),
+    ],
+    ["numbers in every form CSS allows", card('<rect width="1e1" height=".5" x="-1.5px" y="+2e-1" rx="10%"/>')],
+    ["aria-hidden true", card('<rect aria-hidden="true"/>')],
+    [
+      "an animateTransform pointing at an element",
+      card('<animateTransform href="#t" attributeName="transform" type="rotate" to="45"/>'),
     ],
     [
       "text and tspan holding animations",

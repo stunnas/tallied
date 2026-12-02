@@ -164,11 +164,7 @@ function checkStyleElement(element: XmlElement, report: Report): void {
 
 function checkAttribute(element: XmlElement, a: XmlAttribute, report: Report): void {
   const { name, value, line } = a;
-  if (a.xlink || name === "href") {
-    if (name !== "href" || !HREF_ELEMENTS.has(element.name)) report.add("attribute", line);
-    else checkFragment(value, line, report);
-    return;
-  }
+  if (checkHref(element, a, report)) return;
   if (name === "id") return; // checked with the others in collectIds
   const presentation = PRESENTATION_ATTRIBUTES.get(name);
   if (presentation !== undefined || TRANSFORM_ATTRIBUTES.has(name)) {
@@ -192,7 +188,21 @@ function checkAttribute(element: XmlElement, a: XmlAttribute, report: Report): v
   else if (!ok) report.add("attribute-value", line);
 }
 
-/** Whether a plain attribute's value has its attribute's form, or undefined when the attribute isn't allowed. */
+/**
+ * Checks `href` and every `xlink:` attribute: only `href` is allowed, only on HREF_ELEMENTS, and only as a same-card
+ * fragment. Returns false for any other attribute, which the caller checks.
+ */
+function checkHref(element: XmlElement, a: XmlAttribute, report: Report): boolean {
+  if (!a.xlink && a.name !== "href") return false;
+  if (a.name === "href" && HREF_ELEMENTS.has(element.name)) checkFragment(a.value, a.line, report);
+  else report.add("attribute", a.line);
+  return true;
+}
+
+/**
+ * Whether a plain attribute's value has its attribute's form, or undefined when the attribute isn't allowed. The
+ * attributes handled by name here are listed in a comment in allow.ts: keep the two in step.
+ */
 function valueMatches(name: string, value: string): boolean | undefined {
   if (name === "class") return CLASS.test(value);
   if (name === "d") return PATH_DATA.test(value);
@@ -218,11 +228,7 @@ function checkAnimation(element: XmlElement, report: Report): void {
 
   for (const a of element.attributes) {
     const { name, value, line } = a;
-    if (a.xlink || name === "href") {
-      if (name === "href" && HREF_ELEMENTS.has(element.name)) checkFragment(value, line, report);
-      else report.add("attribute", line);
-      continue;
-    }
+    if (checkHref(element, a, report)) continue;
     if (name === "id") continue;
     const kind = ANIMATION_ATTRIBUTES.get(name);
     if (kind === undefined) {

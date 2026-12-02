@@ -82,8 +82,8 @@ Cards will hold outside text (repo and language names, labels) and, later, a use
 - **Escaping** (`packages/render-cards/src/escape.ts`): outside text goes into a card only through `escapeText` or
   `escapeAttribute`, so it shows as text and never as markup.
 - **The card check** (`checkCard`, in `packages/render-cards/src/check/`): reads a card the way a browser would and
-  refuses anything not on its lists (`check/allow.ts` and `check/allow-css.ts`; the value grammars are in
-  `check/check-card.ts` and `check/css-check.ts`). No card can run script, load anything from outside itself, link
+  refuses anything not on its lists (`check/allow.ts` and `check/allow-css.ts`; each value's grammar is in the
+  file that reads it, as `check/allow.ts` says). No card can run script, load anything from outside itself, link
   anywhere, or react to what the viewer does; it can follow their color scheme, motion and contrast settings, and
   its animations start only on load or on a timer. What ships is the checked card written back out, never the
   input. A user's own CSS is also checked on its own first (`checkUserCss`), and may not declare fonts. A violation

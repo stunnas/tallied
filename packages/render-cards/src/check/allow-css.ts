@@ -119,7 +119,7 @@ export const PRESENTATION_ATTRIBUTES: ReadonlyMap<string, ValueSpec> = new Map(
 /** Units a dimension may have, lowercased. */
 export const UNITS = set("px", "em", "rem", "ex", "ch", "pt", "deg", "rad", "grad", "turn", "s", "ms", "fr");
 
-/** Pseudo-classes a selector may use: structural ones only, so no style reacts to the viewer. */
+/** Pseudo-classes a selector may use: structural ones only, so no style reacts to what the viewer does. */
 export const PSEUDO_CLASSES = set(
   "root",
   "first-child",

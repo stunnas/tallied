@@ -1,9 +1,10 @@
 // What a card may hold. This file and allow-css.ts hold every list of names the card check accepts (elements,
-// attributes, CSS properties, functions, units, selector parts, at-rules and media features) and every limit;
-// anything not on a list is refused. The grammar of each value form (numbers, path data, class names, timing,
-// selectors, keyframe selectors and CSS value tokens) is written in check-card.ts and css-check.ts. Adding to a list
-// is a security change: each entry must be unable to run code, load anything from outside the card, or react to what
-// the viewer does. Cards may animate, but only on load or on a timer.
+// attributes, CSS properties, functions, units, selector parts, at-rules and media features) and every size limit;
+// anything not on a list is refused. The grammar of each value form is written where it's read: numbers in css.ts;
+// path data, class names and timing in check-card.ts; selectors, keyframe selectors and CSS value tokens in
+// css-check.ts; and namespaces and the rest of XML's syntax in xml.ts. Adding to a list is a security change: each
+// entry must be unable to run code, load anything from outside the card, or react to what the viewer does. Cards
+// may animate, but only on load or on a timer.
 
 const set = (...names: string[]): ReadonlySet<string> => new Set(names);
 
