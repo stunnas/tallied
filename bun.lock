@@ -14,6 +14,10 @@
     },
     "packages/action": {
       "name": "@tallied/action",
+      "dependencies": {
+        "@tallied/core": "workspace:*",
+        "@tallied/render-cards": "workspace:*",
+      },
     },
     "packages/core": {
       "name": "@tallied/core",

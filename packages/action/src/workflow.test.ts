@@ -1,0 +1,64 @@
+import { describe, expect, test } from "bun:test";
+import { EOL } from "node:os";
+import { escapeData, workflow } from "./workflow.ts";
+
+function capture(env: Record<string, string> = {}) {
+  const lines: string[] = [];
+  let failed = false;
+  const wf = workflow(
+    env,
+    (text) => lines.push(text),
+    () => {
+      failed = true;
+    },
+  );
+  return { wf, lines, failed: () => failed };
+}
+
+describe("escapeData", () => {
+  // The toolkit's own cases (@actions/core command tests): percent first, so an escape can't be double-read.
+  test.each([
+    ["percent %25 sign", "percent %2525 sign"],
+    ["line\nbreak", "line%0Abreak"],
+    ["carriage\rreturn", "carriage%0Dreturn"],
+    ["%0A is text", "%250A is text"],
+    ["::error::nope", "::error::nope"],
+  ])("%j", (value, escaped) => {
+    expect(escapeData(value)).toBe(escaped);
+  });
+});
+
+describe("workflow", () => {
+  test("setSecret writes one add-mask command, so a value with a newline can't start a second command", () => {
+    const { wf, lines } = capture();
+    wf.setSecret("acme/billing\n::stop-commands::x");
+    expect(lines).toEqual([`::add-mask::acme/billing%0A::stop-commands::x${EOL}`]);
+  });
+
+  test("error escapes its message; info writes Tallied's own text as it is", () => {
+    const { wf, lines } = capture();
+    wf.error("100% broken\nsecond line");
+    wf.info("Wrote 1 file.");
+    expect(lines).toEqual([`::error::100%25 broken%0Asecond line${EOL}`, `Wrote 1 file.${EOL}`]);
+  });
+
+  test("setFailed fails the step and logs the error", () => {
+    const { wf, lines, failed } = capture();
+    wf.setFailed("Nothing was written.");
+    expect(failed()).toBe(true);
+    expect(lines).toEqual([`::error::Nothing was written.${EOL}`]);
+  });
+
+  test("getInput reads INPUT_<NAME>, upper-cased with spaces as underscores, and trims it", () => {
+    const { wf } = capture({ "INPUT_OUT-DIR": "  out  ", INPUT_MY_INPUT: "x" });
+    expect(wf.getInput("out-dir")).toBe("out");
+    expect(wf.getInput("my input")).toBe("x");
+    expect(wf.getInput("missing")).toBe("");
+  });
+
+  test("a required input that's missing or blank throws", () => {
+    const { wf } = capture({ INPUT_COMMAND: "   " });
+    expect(() => wf.getInput("command", true)).toThrow("Input required and not supplied: command");
+    expect(() => wf.getInput("config", true)).toThrow("Input required and not supplied: config");
+  });
+});

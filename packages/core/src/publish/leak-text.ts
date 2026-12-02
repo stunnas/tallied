@@ -6,7 +6,8 @@
 //
 // Private repos' numeric IDs are matched as whole numbers. A count that happens to equal one fails the test too, which
 // is safe: such IDs are large, so it's rare. Not covered here: owners' numeric IDs, which aren't collected; logs and
-// other outputs will need masking at the source, which isn't built yet.
+// the run's log, where packages/action/src/mask.ts masks private names instead; sources will need to mask what they
+// learn while collecting.
 
 import { shortName } from "./collected.ts";
 

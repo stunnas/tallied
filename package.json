@@ -12,7 +12,8 @@
     "typecheck": "tsc --project tsconfig.json",
     "test": "bun test",
     "schemas": "bun packages/core/src/schema/published.ts",
-    "commitlint": "commitlint --config commitlint.config.mts"
+    "commitlint": "commitlint --config commitlint.config.mts",
+    "build": "bun packages/action/scripts/build.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",

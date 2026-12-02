@@ -6,6 +6,8 @@ export {
   type CollectedDay,
   type CollectedRepo,
   type LanguageLines,
+  ownerOf,
+  shortName,
 } from "./publish/collected.ts";
 export { type Exposure, planExposure } from "./publish/exposure.ts";
 export { checkShape, type ShapeRule, type ShapeViolation } from "./publish/leak-shape.ts";

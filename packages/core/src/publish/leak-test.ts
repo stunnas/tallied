@@ -1,7 +1,7 @@
 // The leak test: the text scan over every output file plus the shape check on the data file. It checks names and
-// identifiers, not figures (exposure.ts has the rule). It returns every violation it finds; a run is meant
-// to call it on everything it would publish before uploading anything, and stop on any violation. That call isn't
-// wired in yet: it comes with the Action.
+// identifiers, not figures (exposure.ts has the rule). It returns every violation it finds. The Action's
+// read command (packages/action/src/read-run.ts) calls it on everything it would publish before uploading anything,
+// and stops on any violation.
 import type { TSchema } from "typebox";
 import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";

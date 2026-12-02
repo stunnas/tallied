@@ -1,0 +1,32 @@
+# The Tallied Action. A user's workflow (template/.github/workflows/tallied.yml) calls it pinned to a commit SHA, once
+# per job: `read` in the job that holds the source tokens, `write` in the job that may push to the tallied branch.
+name: Tallied
+description: Counts your coding activity, private work included without naming it, and writes your stats data file.
+branding:
+  icon: bar-chart-2
+  color: green
+
+inputs:
+  command:
+    description: >-
+      read: read the config, publish the data file and check it with the leak test, the card check and the size
+      limit, writing the files to out-dir only if every check passes. write: commit the files in out-dir to the tallied branch, only
+      when something changed.
+    required: true
+  out-dir:
+    description: The folder the read command writes the files to, and the write command commits from.
+    required: true
+  config:
+    description: The path to the config file (used by read only).
+    required: false
+    default: tallied.yml
+  token:
+    description: >-
+      A token that can push to this repo's tallied branch (used by write only). The workflow's own GITHUB_TOKEN, with
+      contents: write on the write job alone.
+    required: false
+    default: ""
+
+runs:
+  using: node24
+  main: packages/action/dist/index.js
