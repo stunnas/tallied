@@ -2,12 +2,13 @@
 // a browser could read more than one way, or that can pull in other content, is refused rather than interpreted.
 // Refused: comments, CDATA sections, processing instructions (the XML declaration included), DOCTYPE and so entity
 // declarations, entities other than XML's five and character references, characters XML can't hold, a raw carriage
-// return, and every namespace but two. The root declares `xmlns` as the SVG namespace and may declare `xlink` as the
+// return, nesting deeper than MAX_DEPTH, and every namespace but two. The root declares `xmlns` as the SVG namespace and may declare `xlink` as the
 // XLink namespace; no other element declares anything, elements take no prefix (so all are SVG), and an attribute's
 // only prefix is `xlink`. `xml:` attributes are refused. Text and attribute values come back with references decoded,
 // and attribute values have literal tabs and line breaks turned into spaces, as an XML parser does.
 
-import { escapeAttribute, escapeText } from "../escape.ts";
+import { escapeAttribute, escapeText, isXmlChar } from "../escape.ts";
+import { MAX_DEPTH } from "./allow.ts";
 import { CardSyntaxError } from "./violations.ts";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
@@ -61,7 +62,7 @@ class Reader {
     this.whitespace();
     if (!this.s.startsWith("<", this.i)) this.fail("xml-syntax");
     this.refuseMarkupDeclarations();
-    const root = this.element(true);
+    const root = this.element(1);
     this.whitespace();
     if (this.i < this.s.length) {
       this.refuseMarkupDeclarations();
@@ -70,7 +71,9 @@ class Reader {
     return root;
   }
 
-  private element(isRoot: boolean): XmlElement {
+  private element(depth: number): XmlElement {
+    const isRoot = depth === 1;
+    if (depth > MAX_DEPTH) this.fail("nesting");
     const line = this.line;
     this.expect("<");
     const qname = this.name();
@@ -126,7 +129,7 @@ class Reader {
       if (this.s.startsWith("</", this.i)) break;
       if (this.s.startsWith("<", this.i)) {
         this.refuseMarkupDeclarations();
-        children.push(this.element(false));
+        children.push(this.element(depth + 1));
       } else {
         children.push(this.text());
       }
@@ -234,18 +237,6 @@ class Reader {
   private fail(rule: ConstructorParameters<typeof CardSyntaxError>[0]): never {
     throw new CardSyntaxError(rule, this.line);
   }
-}
-
-/** XML 1.0's Char production. */
-export function isXmlChar(code: number): boolean {
-  return (
-    code === 0x9 ||
-    code === 0xa ||
-    code === 0xd ||
-    (code >= 0x20 && code <= 0xd7ff) ||
-    (code >= 0xe000 && code <= 0xfffd) ||
-    (code >= 0x10000 && code <= 0x10ffff)
-  );
 }
 
 /**

@@ -2,19 +2,18 @@
 // attributes, and animation values that set a property. Everything is judged on parsed components, so an escape or
 // an odd spelling can't slip a name past a list.
 
+import { ELEMENTS, FONT_DATA_URL, ID, MAX_FONT_URL_CHARS } from "./allow.ts";
 import {
-  ELEMENTS,
-  FONT_DATA_URL,
+  AT_RULES,
   FONT_FACE_PROPERTIES,
-  ID,
-  MAX_FONT_URL_CHARS,
   MEDIA_FEATURES,
   PROPERTIES,
   PSEUDO_CLASS_FUNCTIONS,
   PSEUDO_CLASSES,
+  SELECTOR_DELIMS,
   UNITS,
   type ValueSpec,
-} from "./allow.ts";
+} from "./allow-css.ts";
 import type { CssComponent } from "./css.ts";
 import type { CardRule } from "./violations.ts";
 
@@ -24,6 +23,8 @@ export interface Report {
   reference(id: string, line: number): void;
   /** The `data:` URLs of the fonts the build embedded; no other font source is allowed. */
   readonly embeddedFonts: ReadonlySet<string>;
+  /** False for a user's own CSS, which may not declare fonts at all, not even one the build embedded. */
+  readonly fontFaces: boolean;
 }
 
 type Items = readonly CssComponent[];
@@ -56,17 +57,20 @@ export function checkStylesheet(items: Items, report: Report, line: number, inMe
 }
 
 function atRule(name: string, prelude: Items, block: Items, report: Report, line: number, inMedia: boolean): void {
-  if (name === "font-face" && !inMedia) {
+  if (!AT_RULES.has(name) || inMedia) {
+    report.add("css-at-rule", line);
+  } else if (name === "font-face") {
+    if (!report.fontFaces) report.add("font-source", line);
     if (prelude.some((c) => c.type !== "whitespace")) report.add("css-at-rule", line);
     checkDeclarations(block, FONT_FACE_PROPERTIES, report, line);
-  } else if (name === "keyframes" && !inMedia) {
+  } else if (name === "keyframes") {
     const named = prelude.filter((c) => c.type !== "whitespace");
     if (named.length !== 1 || named[0]?.type !== "ident") report.add("css-at-rule", line);
     checkKeyframes(block, report, line);
-  } else if (name === "media" && !inMedia) {
+  } else {
     if (!isMediaQuery(prelude)) report.add("css-at-rule", line);
     checkStylesheet(block, report, line, true);
-  } else report.add("css-at-rule", line);
+  }
 }
 
 /** `(feature: value)` conditions from MEDIA_FEATURES, joined by `and`. */
@@ -133,7 +137,7 @@ function isAllowedSelector(prelude: Items): boolean {
     } else if (c.type === "delim" && c.value === ".") {
       if (next?.type !== "ident" || !ID.test(next.value)) return false;
       k++;
-    } else if (c.type === "delim" && ["*", ">", "+", "~"].includes(c.value)) {
+    } else if (c.type === "delim" && SELECTOR_DELIMS.has(c.value)) {
       // the universal selector, and combinators that don't depend on the viewer
     } else if (c.type === "colon") {
       const structural =

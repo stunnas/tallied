@@ -1,7 +1,7 @@
 // A throwaway layout whose only job is to run the injection test through the real escaping module and the real card
-// check. The card renderer replaces it, and must pass the same injection cases unchanged.
+// check. The card renderer replaces it, and must pass the same layout cases (crafted names and user CSS) unchanged.
 
-import { type CardCheck, type CheckOptions, checkCard } from "./check/check-card.ts";
+import { type CardCheck, type CheckOptions, checkCard, checkUserCss } from "./check/check-card.ts";
 import { SVG_NS } from "./check/xml.ts";
 import { escapeAttribute, escapeText } from "./escape.ts";
 
@@ -45,7 +45,9 @@ export function renderStubLayout(input: StubCardInput): string {
   ].join("\n");
 }
 
-/** The layout, checked: what a run would ship, or the violations that stop it. */
+/** The user's CSS checked on its own, then the layout checked whole: what a run would ship, or what stops it. */
 export function renderStubCard(input: StubCardInput, options: CheckOptions = {}): CardCheck {
+  const userCss = checkUserCss(input.css ?? "");
+  if (userCss.length > 0) return { ok: false, violations: userCss };
   return checkCard(renderStubLayout(input), options);
 }

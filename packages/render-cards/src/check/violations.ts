@@ -4,6 +4,7 @@
 export type CardRule =
   | "size"
   | "element-count"
+  | "nesting"
   | "xml-syntax"
   | "xml-comment"
   | "xml-cdata"
@@ -34,7 +35,10 @@ export type CardRule =
 
 export interface CardViolation {
   readonly rule: CardRule;
-  /** The line in the card as given; 0 when the rule is about the whole card. */
+  /**
+   * The line in the card as given of the element or attribute that broke the rule (for CSS, the `<style>` element or
+   * `style` attribute holding it); 0 when the rule is about the whole card.
+   */
   readonly line: number;
 }
 

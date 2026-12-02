@@ -76,24 +76,26 @@ all-groups commit figures; and each anonymous row must hide what its setting say
 
 ## Cards: escaping and the card check
 
-Cards will hold outside text (repo and language names, labels) and, later, a user's own CSS, so `render-cards` has
-two guards, both in place before any real card exists:
+Cards will hold outside text (repo and language names, labels) and, later, a user's own CSS, so
+`packages/render-cards` has two guards, in place before any real card exists:
 
-- **Escaping** (`packages/render-cards/src/escape.ts`): every piece of outside text goes into SVG or HTML through
-  `escapeText` or `escapeAttribute`, so it shows as text and never as markup. Characters XML can't hold become U+FFFD.
-- **The card check** (`checkCard`, in `src/check/`): reads a card the way a browser would, with entities and CSS
-  escapes decoded, and refuses anything outside an allow-list (`src/check/allow.ts`). A card has SVG elements only,
-  with no scripts, event handlers, links, images or `<foreignObject>`. It has no comments, CDATA, processing
-  instructions or DOCTYPE, and no namespace but SVG and XLink. Its only references are to elements in the same card,
-  plus the `data:` URLs of the fonts the build itself embeds. Its CSS is limited to listed properties, functions,
-  selectors and at-rules, with no custom properties, `var()` or `attr()`. Cards may animate, but only on load or on a
-  timer, never on hover, focus, a click or another user event. What ships is the checked tree written back out, never
-  the input, and reading and writing it again must give the same bytes. A violation names its rule and line, never
-  the text, so a public log can't leak anything.
+- **Escaping** (`packages/render-cards/src/escape.ts`): outside text goes into a card only through `escapeText` or
+  `escapeAttribute`, so it shows as text and never as markup.
+- **The card check** (`checkCard`, in `packages/render-cards/src/check/`): reads a card the way a browser would and
+  refuses anything not in its allow-lists (`check/allow.ts` and `check/allow-css.ts`). No card can run script, load
+  anything from outside itself, link anywhere, or react to the viewer; animations start only on load or on a timer.
+  What ships is the checked card written back out, never the input. A user's own CSS is also checked on its own
+  first (`checkUserCss`), and may not declare fonts. A violation gives only its rule and the line of the element or
+  attribute that holds it, so the report can't leak the text.
 
-A throwaway stub layout (`stub-layout.ts`) runs the injection test (`injection.test.ts`) through both guards: crafted
-repo names must come out as plain text, and every refused case must fail with its rule. The card renderer will
-replace the stub and must pass the same cases unchanged.
+Cards can't use CSS custom properties, so a renderer resolves design tokens when it renders: each role becomes a
+class with plain values, restated under `prefers-color-scheme: dark`. The check reads cards as standalone SVG, the
+way an `<img>` loads them; a page that inlines cards in its own HTML would need user CSS scoped to the card first.
+
+The injection test (`packages/render-cards/src/injection.test.ts`) runs crafted repo names and user CSS through a
+throwaway stub layout (`packages/render-cards/src/stub-layout.ts`) and both guards: names must come out as plain text,
+and bad CSS must be refused with its rule. It also feeds the check hand-written cards, each of which must fail with
+its rule or pass. The card renderer will replace the stub and must pass the layout cases unchanged.
 
 ## Design tokens
 

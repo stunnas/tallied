@@ -1,6 +1,7 @@
-// What a card may hold. Everything not listed here is refused, so adding to a list is a security change: each entry
-// must be unable to run code, load anything from outside the card, or react to the viewer. Cards may animate, but only
-// on load or on a timer.
+// What a card may hold: every element, attribute, value form, CSS property, function, selector part, at-rule and
+// limit the card check accepts is listed here or, for CSS, in allow-css.ts, and everything else is refused. Adding to a list is a security change:
+// each entry must be unable to run code, load anything from outside the card, or react to the viewer. Cards may
+// animate, but only on load or on a timer.
 
 const set = (...names: string[]): ReadonlySet<string> => new Set(names);
 
@@ -46,6 +47,18 @@ export const ELEMENTS = set(
 
 /** Elements that may hold text other than whitespace. */
 export const TEXT_ELEMENTS = set("text", "tspan", "title", "desc", "style");
+
+/**
+ * Elements whose children are limited: `<title>`, `<desc>` and `<style>` hold text only (an HTML page that inlines
+ * a card reads elements inside `<title>` and `<desc>` as HTML), and text holds only text, `<tspan>` and animations.
+ */
+export const ALLOWED_CHILDREN: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["title", set()],
+  ["desc", set()],
+  ["style", set()],
+  ["text", set("tspan", "animate", "animateTransform", "set")],
+  ["tspan", set("tspan", "animate", "animateTransform", "set")],
+]);
 
 export const ANIMATION_ELEMENTS = set("animate", "animateTransform", "set");
 
@@ -112,16 +125,66 @@ export const KEYWORD_ATTRIBUTES = set(
   "mode",
   "operator",
   "type",
-  "role",
   "aria-hidden",
-  "aria-labelledby",
 );
 
 /** Attributes whose value is shown or read as text and never parsed as a reference. */
 export const TEXT_ATTRIBUTES = set("aria-label");
 
+/** Attributes holding a space-separated list of ids in the same card, each of which must exist. */
+export const ID_LIST_ATTRIBUTES = set("aria-labelledby", "aria-describedby");
+
+/** `role` values a static card can truthfully have: no widgets such as `button` or `link`. */
+export const ROLES = set(
+  "img",
+  "none",
+  "presentation",
+  "group",
+  "list",
+  "listitem",
+  "graphics-document",
+  "graphics-symbol",
+);
+
+/** A language tag for `lang`, in BCP 47's general shape. */
+export const LANGUAGE_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
+/** Units a number in a geometry attribute may have. */
+export const ATTRIBUTE_UNITS = ["px", "em", "rem", "ex", "%"] as const;
+
 /** Attributes holding a transform list, checked as the CSS `transform` property. */
 export const TRANSFORM_ATTRIBUTES = set("transform", "gradientTransform", "patternTransform");
+
+/**
+ * Attributes of `<animate>`, `<animateTransform>` and `<set>`, besides `id` and `href`: what each holds. Timing values
+ * are offsets from load or another animation's begin or end, never an event; `values`, `from`, `to` and `by` are
+ * checked as the attribute being animated.
+ */
+export const ANIMATION_ATTRIBUTES: ReadonlyMap<string, "target" | "timing" | "duration" | "count" | "list" | "value"> =
+  new Map([
+    ["attributeName", "target"],
+    ["begin", "timing"],
+    ["end", "timing"],
+    ["dur", "duration"],
+    ["repeatDur", "duration"],
+    ["repeatCount", "count"],
+    ["keyTimes", "list"],
+    ["keySplines", "list"],
+    ["from", "value"],
+    ["to", "value"],
+    ["by", "value"],
+    ["values", "value"],
+  ]);
+
+/** Keyword attributes of animation elements and the values each may take. */
+export const ANIMATION_KEYWORDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["fill", set("freeze", "remove")],
+  ["calcMode", set("discrete", "linear", "paced", "spline")],
+  ["additive", set("replace", "sum")],
+  ["accumulate", set("none", "sum")],
+  ["restart", set("always", "whenNotActive", "never")],
+  ["type", set("translate", "scale", "rotate", "skewX", "skewY")],
+]);
 
 /** What `attributeName` may name on `<animate>` and `<set>`. Never `href`, `style`, `class` or an event handler. */
 export const ANIMATABLE = set(
@@ -156,151 +219,17 @@ export const ANIMATABLE = set(
   "d",
 );
 
-// CSS values
-
-export type UrlRule = "none" | "fragment" | "font";
-
-export interface ValueSpec {
-  /** Function names, lowercased. `url()` is never listed: `urls` decides it. */
-  readonly functions: ReadonlySet<string>;
-  readonly urls: UrlRule;
-  readonly strings: boolean;
-}
-
-const COLOR = ["rgb", "rgba", "hsl", "hsla"];
-const TRANSFORM = [
-  "matrix",
-  "translate",
-  "translatex",
-  "translatey",
-  "scale",
-  "scalex",
-  "scaley",
-  "rotate",
-  "skew",
-  "skewx",
-  "skewy",
-];
-const TIMING = ["cubic-bezier", "steps"];
-const FILTER = ["blur", "brightness", "contrast", "drop-shadow", "grayscale", "opacity", "saturate", ...COLOR];
-
-const spec = (functions: string[], urls: UrlRule = "none", strings = false): ValueSpec => ({
-  functions: new Set(functions),
-  urls,
-  strings,
-});
-
-const PLAIN = spec([]);
-const PAINT = spec(COLOR, "fragment");
-const COLOR_VALUE = spec(COLOR);
-const REFERENCE = spec([], "fragment");
-
-const plain = (...names: string[]) => names.map((n) => [n, PLAIN] as const);
-
-/** Properties allowed in style rules, `style` attributes and keyframes. No custom properties, no `transition`. */
-export const PROPERTIES: ReadonlyMap<string, ValueSpec> = new Map([
-  ["fill", PAINT],
-  ["stroke", PAINT],
-  ["color", COLOR_VALUE],
-  ["stop-color", COLOR_VALUE],
-  ["flood-color", COLOR_VALUE],
-  ["lighting-color", COLOR_VALUE],
-  ["filter", spec(FILTER, "fragment")],
-  ["mask", REFERENCE],
-  ["clip-path", REFERENCE],
-  ["marker-start", REFERENCE],
-  ["marker-mid", REFERENCE],
-  ["marker-end", REFERENCE],
-  ["font-family", spec([], "none", true)],
-  ["transform", spec(TRANSFORM)],
-  ["animation", spec(TIMING)],
-  ["animation-timing-function", spec(TIMING)],
-  ...plain(
-    "opacity",
-    "fill-opacity",
-    "stroke-opacity",
-    "stop-opacity",
-    "flood-opacity",
-    "stroke-width",
-    "stroke-dasharray",
-    "stroke-dashoffset",
-    "stroke-miterlimit",
-    "stroke-linecap",
-    "stroke-linejoin",
-    "fill-rule",
-    "clip-rule",
-    "font-size",
-    "font-weight",
-    "font-style",
-    "font-variant-numeric",
-    "letter-spacing",
-    "word-spacing",
-    "text-anchor",
-    "dominant-baseline",
-    "alignment-baseline",
-    "baseline-shift",
-    "text-decoration",
-    "visibility",
-    "display",
-    "overflow",
-    "paint-order",
-    "vector-effect",
-    "shape-rendering",
-    "text-rendering",
-    "color-interpolation-filters",
-    "mix-blend-mode",
-    "isolation",
-    "transform-origin",
-    "transform-box",
-    "animation-name",
-    "animation-duration",
-    "animation-delay",
-    "animation-iteration-count",
-    "animation-direction",
-    "animation-fill-mode",
-  ),
-]);
-
-/** Properties allowed in `@font-face`. `src` may only name a font the build embedded (see the check's options). */
-export const FONT_FACE_PROPERTIES: ReadonlyMap<string, ValueSpec> = new Map([
-  ["font-family", spec([], "none", true)],
-  ["src", spec(["format"], "font", true)],
-  ...plain("font-weight", "font-style", "font-display"),
-]);
-
-/** Properties that are also SVG presentation attributes: the attribute is checked as the property. */
-export const PRESENTATION_ATTRIBUTES: ReadonlyMap<string, ValueSpec> = new Map(
-  [...PROPERTIES].filter(([name]) => !name.startsWith("animation") && name !== "transform"),
-);
-
-/** Units a dimension may have, lowercased. */
-export const UNITS = set("px", "em", "rem", "ex", "ch", "pt", "deg", "rad", "grad", "turn", "s", "ms", "fr");
-
-/** Pseudo-classes a selector may use: structural ones only, so no style reacts to the viewer. */
-export const PSEUDO_CLASSES = set(
-  "root",
-  "first-child",
-  "last-child",
-  "only-child",
-  "first-of-type",
-  "last-of-type",
-  "only-of-type",
-);
-export const PSEUDO_CLASS_FUNCTIONS = set("nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type");
-
-/** `@media` features and the values each may take. */
-export const MEDIA_FEATURES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-  ["prefers-reduced-motion", set("reduce", "no-preference")],
-  ["prefers-color-scheme", set("light", "dark")],
-]);
-
 // Limits
 
-/** A whole card, in bytes as UTF-8. */
+/** A whole card, in bytes as UTF-8, both as given and as written out. */
 export const MAX_CARD_BYTES = 1_048_576;
 export const MAX_ELEMENTS = 4_000;
+/** How deep elements, or CSS brackets, may nest. */
+export const MAX_DEPTH = 32;
 /** One embedded font's `data:` URL, in characters (about 300 KB of font). */
 export const MAX_FONT_URL_CHARS = 400_000;
 export const FONT_DATA_URL = /^data:font\/(?:woff2|woff|ttf|otf);base64,[A-Za-z0-9+/]+={0,2}$/;
 
-export const ID = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+/** An id, a class name, or the name an animation's timing refers to. */
+export const ID_BODY = "[A-Za-z_][A-Za-z0-9_-]*";
+export const ID = new RegExp(`^${ID_BODY}$`);

@@ -1,39 +1,17 @@
-// The injection test: outside text can't become markup, and nothing a card may not hold gets through the check. It
-// runs against the stub layout now; the card renderer that replaces the stub must pass the same cases unchanged.
+// The injection test. Crafted repo names and user CSS go through a throwaway stub layout, the escaping module and the
+// card check: names must come out as plain text and bad CSS must be refused with its rule. The card renderer will
+// replace the stub and must pass those layout cases unchanged. The test also feeds the card check hand-written cards,
+// each of which must fail with its rule, and cards built the way real cards will be, each of which must pass. The
+// rules themselves are in check/allow.ts and check/allow-css.ts.
 
 import { describe, expect, test } from "bun:test";
-import { MAX_CARD_BYTES, MAX_ELEMENTS } from "./check/allow.ts";
-import { type CardCheck, type CheckOptions, checkCard } from "./check/check-card.ts";
+import { card, expectPassed, expectRefused, FONT, OPTIONS, rules, XLINK } from "./card-test-support.ts";
+import { MAX_CARD_BYTES, MAX_DEPTH, MAX_ELEMENTS, MAX_FONT_URL_CHARS } from "./check/allow.ts";
+import { checkCard } from "./check/check-card.ts";
 import type { CardRule } from "./check/violations.ts";
-import { isXmlChar, parseXml, type XmlElement } from "./check/xml.ts";
+import { parseXml, type XmlElement } from "./check/xml.ts";
+import { isXmlChar } from "./escape.ts";
 import { renderStubCard, renderStubLayout } from "./stub-layout.ts";
-
-const SVG = 'xmlns="http://www.w3.org/2000/svg"';
-const XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
-const FONT = "data:font/woff2;base64,d09GMgABAAAAAA==";
-const OPTIONS: CheckOptions = { embeddedFonts: [FONT] };
-
-/** A card with `body` inside the root, and an element with id "t" for animations and references to point at. */
-function card(body: string, rootAttributes = ""): string {
-  return `<svg ${SVG}${rootAttributes} viewBox="0 0 10 10"><rect id="t" width="10" height="10"/>${body}</svg>`;
-}
-
-function rules(result: CardCheck): CardRule[] {
-  return result.ok ? [] : result.violations.map((v) => v.rule);
-}
-
-function expectRefused(svg: string, rule: CardRule, options: CheckOptions = OPTIONS) {
-  const result = checkCard(svg, options);
-  expect(result.ok).toBe(false);
-  expect(rules(result)).toContain(rule);
-}
-
-function expectPassed(svg: string, options: CheckOptions = OPTIONS): string {
-  const result = checkCard(svg, options);
-  expect(rules(result)).toEqual([]);
-  if (!result.ok) throw new Error("unreachable");
-  return result.svg;
-}
 
 /** A name as a card shows it: characters XML can't hold become U+FFFD, as escape.ts says. */
 function asShown(name: string): string {
@@ -61,12 +39,13 @@ const CRAFTED_NAMES = [
   "]]><!-- x -->",
   "{}</style><style>*{fill:url(https://example.com)}",
   "line\nbreak\ttab\rreturn",
-  "control\u0000\u001b￾ chars",
+  "control\u0000\u001b\ufffe chars",
   "lone \ud800 surrogate",
-  "emoji \u{1f600} and ‮ override",
+  "emoji \u{1f600} and \u202e override",
 ];
 
 describe("outside text stays text", () => {
+  // Checks where the name lands as text, not the shape of the card's accessible name, which is the renderer's call.
   test.each(CRAFTED_NAMES)("a repo name %p passes the check and shows exactly as text", (name) => {
     const svg = expectPassed(renderStubLayout({ title: name, rows: [{ label: name, value: name }] }));
     const root = parseXml(svg);
@@ -74,10 +53,12 @@ describe("outside text stays text", () => {
     expect(find(root, "image")).toEqual([]);
     expect(find(root, "style")).toHaveLength(1);
     const shown = asShown(name);
-    const title = find(root, "title")[0];
-    expect(title === undefined ? undefined : textOf(title)).toBe(shown);
+    const texts = [...find(root, "title"), ...find(root, "text"), ...find(root, "tspan")];
+    expect(texts).toHaveLength(4);
+    for (const t of find(root, "tspan")) expect(textOf(t)).toBe(shown);
+    for (const t of [...find(root, "title"), ...find(root, "text")]) expect(textOf(t)).toStartWith(shown);
     const label = root.attributes.find((a) => a.name === "aria-label");
-    expect(label?.value).toBe(shown);
+    expect(label?.value).toContain(shown);
   });
 
   test("the stub layout's own card passes, with its animation, gradient and reduced-motion rule", () => {
@@ -92,13 +73,23 @@ describe("outside text stays text", () => {
 });
 
 describe("a crafted template (user CSS) can't get out of its style sheet", () => {
-  test.each([
-    ["closes the style element and opens a script", "</style><script>alert(1)</script><style>"],
-    ["closes the style element with an entity", "&lt;/style&gt;"],
-    ["opens a CDATA section", "<![CDATA[ x ]]>"],
-  ])("refused when it %s", (_, css) => {
+  test.each<[string, string, CardRule]>([
+    ["closes the style element and opens a script", "</style><script>alert(1)</script><style>", "css-syntax"],
+    ["closes the style element with an entity", "&lt;/style&gt;", "css-syntax"],
+    ["opens a CDATA section", "<![CDATA[ x ]]>", "css-syntax"],
+    ["opens an HTML comment", "<!-- rect { fill: red } -->", "css-comment"],
+    [
+      "declares a font the build didn't embed",
+      '@font-face { font-family: x; src: url("data:font/woff2;base64,AAAA") }',
+      "font-source",
+    ],
+    ["reuses the font the build embedded", `@font-face { font-family: x; src: url("${FONT}") }`, "font-source"],
+    ["starts an animation on hover", ".row:hover { animation: k 1s }", "css-selector"],
+    ["loads an outside image", ".row { fill: url(https://example.com/a.png) }", "css-url"],
+  ])("refused when it %s", (_, css, rule) => {
     const result = renderStubCard({ title: "t", rows: [], css }, OPTIONS);
     expect(result.ok).toBe(false);
+    expect(rules(result)).toContain(rule);
   });
 
   test("a plain user rule passes", () => {
@@ -106,7 +97,7 @@ describe("a crafted template (user CSS) can't get out of its style sheet", () =>
   });
 });
 
-/** Cases the check must refuse, from the card rules: [what, card, rule]. */
+/** Cases the check must refuse: [what, card, rule]. */
 const REFUSED: [string, string, CardRule][] = [
   // Animations that target what they may not
   ["an animation of href", card('<set href="#t" attributeName="href" to="https://example.com"/>'), "animation-target"],
@@ -224,18 +215,16 @@ const REFUSED: [string, string, CardRule][] = [
   ["an unterminated string in CSS", card("<style>@font-face { font-family: 'x }</style>"), "css-syntax"],
   ["unbalanced braces", card("<style>rect { fill: red</style>"), "css-syntax"],
   // Outside or non-font data URLs in presentation attributes and inline styles
-  ...["fill", "stroke", "filter", "mask", "clip-path", "marker-start", "marker-mid", "marker-end"].flatMap(
-    (name): [string, string, CardRule][] => [
-      [`an outside URL in ${name}`, card(`<path d="M0 0" ${name}="url(https://example.com/a#x)"/>`), "css-url"],
-      [`a data URL in ${name}`, card(`<path d="M0 0" ${name}="url(data:image/svg+xml;base64,PHN2Zz4=)"/>`), "css-url"],
-      [
-        `an outside URL in a style attribute's ${name}`,
-        card(`<path d="M0 0" style="${name}: url(https://example.com/a)"/>`),
-        "css-url",
-      ],
-      [`a font data URL in ${name}`, card(`<path d="M0 0" ${name}="url(${FONT})"/>`), "css-url"],
+  ...["fill", "stroke", "filter", "mask", "clip-path"].flatMap((name): [string, string, CardRule][] => [
+    [`an outside URL in ${name}`, card(`<path d="M0 0" ${name}="url(https://example.com/a#x)"/>`), "css-url"],
+    [`a data URL in ${name}`, card(`<path d="M0 0" ${name}="url(data:image/svg+xml;base64,PHN2Zz4=)"/>`), "css-url"],
+    [
+      `an outside URL in a style attribute's ${name}`,
+      card(`<path d="M0 0" style="${name}: url(https://example.com/a)"/>`),
+      "css-url",
     ],
-  ),
+    [`a font data URL in ${name}`, card(`<path d="M0 0" ${name}="url(${FONT})"/>`), "css-url"],
+  ]),
   // Elements that point at other documents or link out
   ["<use> pointing at another document", card('<use href="https://example.com/a.svg#x"/>'), "reference"],
   ["<use> pointing at a relative file", card('<use href="a.svg#x"/>'), "reference"],
@@ -285,6 +274,60 @@ const REFUSED: [string, string, CardRule][] = [
     card(`<style>@media (prefers-color-scheme: dark) { @font-face { src: url("${FONT}") } }</style>`),
     "css-at-rule",
   ],
+  // Markers: no <marker> element exists for them to point at
+  ["marker-start", card('<path d="M0 0" marker-start="url(#t)"/>'), "attribute"],
+  ["marker-end in a style", card('<path d="M0 0" style="marker-end: url(#t)"/>'), "css-property"],
+  // Elements that an HTML page inlining the card would read differently
+  ["a style inside a title", card("<title><style>rect { fill: red }</style></title>"), "element"],
+  ["an svg inside a desc", card("<desc><svg/></desc>"), "element"],
+  ["a shape inside text", card("<text>a<rect/></text>"), "element"],
+  ["an element inside a style", card("<style><g/></style>"), "element"],
+  // Namespaces, by element prefix alone
+  ["a prefixed element with no declaration", card("<x:rect/>"), "namespace"],
+  ["an element with the xlink prefix", card("<xlink:rect/>", ` ${XLINK}`), "namespace"],
+  // Animation hrefs
+  [
+    "an animation pointing at another document",
+    card('<animate href="https://example.com/a.svg#x" attributeName="opacity" to="0"/>'),
+    "reference",
+  ],
+  ["an animation pointing at a missing id", card('<set href="#nope" attributeName="opacity" to="0"/>'), "reference"],
+  [
+    "an animation timed from a missing id",
+    card('<animate attributeName="opacity" to="0" begin="nope.end"/>'),
+    "reference",
+  ],
+  // Animation values and keywords
+  ["a bad dur", card('<animate attributeName="opacity" to="0" dur="soon"/>'), "animation-timing"],
+  ["a bad repeatCount", card('<animate attributeName="opacity" to="0" repeatCount="many"/>'), "animation-timing"],
+  ["bad keyTimes", card('<animate attributeName="opacity" values="0;1" keyTimes="a;b"/>'), "attribute-value"],
+  ["an unknown calcMode", card('<animate attributeName="opacity" to="0" calcMode="x"/>'), "attribute-value"],
+  ["an unknown animation attribute", card('<animate attributeName="opacity" to="0" foo="1"/>'), "attribute"],
+  [
+    "a URL in animateTransform values",
+    card('<animateTransform attributeName="transform" type="rotate" values="url(#t)"/>'),
+    "attribute-value",
+  ],
+  ["text animating d", card('<animate attributeName="d" to="hello"/>'), "attribute-value"],
+  ["an empty entry inside values", card('<animate attributeName="opacity" values="0;;1"/>'), "attribute-value"],
+  // Attribute forms
+  ["a keyword attribute holding a URL", card('<linearGradient id="g" gradientUnits="url(#t)"/>'), "attribute-value"],
+  ["a widget role", card("", ' role="button"'), "attribute-value"],
+  ["a bad lang", card("", ' lang="en_US!"'), "attribute-value"],
+  ["aria-labelledby a missing id", card("", ' aria-labelledby="nope"'), "reference"],
+  ["aria-describedby a non-id", card("", ' aria-describedby="#t"'), "attribute-value"],
+  // CSS checker paths
+  ["an @font-face with a prelude", card(`<style>@font-face x { src: url("${FONT}") }</style>`), "css-at-rule"],
+  [
+    "a media query ending in and",
+    card("<style>@media (prefers-color-scheme: dark) and { rect { fill: red } }</style>"),
+    "css-at-rule",
+  ],
+  ["a bare number as a keyframe selector", card("<style>@keyframes k { 50 { opacity: 0 } }</style>"), "css-selector"],
+  ["keyframe selectors with no comma", card("<style>@keyframes k { from to { opacity: 0 } }</style>"), "css-selector"],
+  ["a unit not on the list", card("<style>rect { stroke-width: 1in }</style>"), "css-value"],
+  ["url() with two arguments", card('<style>rect { fill: url("#t" "#t") }</style>'), "css-url"],
+  ["format() with an ident", card(`<style>@font-face { src: url("${FONT}") format(woff2) }</style>`), "css-value"],
   // Text where it doesn't belong, and the wrong root
   ["text directly in a group", card("<g>hello</g>"), "text-outside-text"],
   ["a root that isn't svg", '<g xmlns="http://www.w3.org/2000/svg"/>', "element"],
@@ -299,15 +342,39 @@ describe("the card check refuses what a card may not hold", () => {
     expectRefused(card(`<text>${"x".repeat(MAX_CARD_BYTES)}</text>`), "size");
   });
 
-  test("too many elements", () => {
-    expectRefused(card("<g/>".repeat(MAX_ELEMENTS)), "element-count");
+  test("a card that grows past the limit when written out", () => {
+    // A ' inside a double-quoted attribute is one byte as given and six (&apos;) as written.
+    const svg = card("", ` aria-label="${"'".repeat(Math.ceil(MAX_CARD_BYTES / 5))}"`);
+    expect(new TextEncoder().encode(svg).length).toBeLessThan(MAX_CARD_BYTES);
+    expectRefused(svg, "size");
   });
 
-  test("an oversized embedded font", () => {
-    const big = `data:font/woff2;base64,${"A".repeat(400_000)}`;
-    expectRefused(card(`<style>@font-face { font-family: x; src: url("${big}") }</style>`), "font-source", {
-      embeddedFonts: [big],
-    });
+  test("too many elements, and exactly the limit", () => {
+    expectRefused(card("<g/>".repeat(MAX_ELEMENTS)), "element-count");
+    // card() adds the root and one rect.
+    expectPassed(card("<g/>".repeat(MAX_ELEMENTS - 2)));
+  });
+
+  test("elements nested too deep, and exactly the limit", () => {
+    // card()'s root is depth 1.
+    const nested = (n: number) => `${"<g>".repeat(n)}${"</g>".repeat(n)}`;
+    expectRefused(card(nested(MAX_DEPTH)), "nesting");
+    expectPassed(card(nested(MAX_DEPTH - 1)));
+  });
+
+  test("CSS brackets nested too deep", () => {
+    const deep = `${"(".repeat(MAX_DEPTH + 1)}${")".repeat(MAX_DEPTH + 1)}`;
+    expectRefused(card(`<style>rect { fill: ${deep} }</style>`), "nesting");
+  });
+
+  test("an oversized embedded font, and one at the limit", () => {
+    const prefix = "data:font/woff2;base64,";
+    const font = (chars: number) => `${prefix}${"A".repeat(chars - prefix.length)}`;
+    const atLimit = font(MAX_FONT_URL_CHARS);
+    const over = font(MAX_FONT_URL_CHARS + 4);
+    const face = (url: string) => card(`<style>@font-face { font-family: x; src: url("${url}") }</style>`);
+    expectRefused(face(over), "font-source", { embeddedFonts: [over] });
+    expectPassed(face(atLimit), { embeddedFonts: [atLimit] });
   });
 
   test("a violation names the rule and the line, never the text", () => {
@@ -363,6 +430,26 @@ describe("what a card may hold passes", () => {
     ],
     ["xlink:href, declared", card('<use xlink:href="#t"/>', ` ${XLINK}`)],
     ["text with every escaped character", card("<text>&lt;&gt;&amp;&quot;&apos;&#x1F600;&#169;</text>")],
+    [
+      "accessible names and language",
+      card(
+        '<title id="n">Stats</title><desc id="d">Totals</desc>',
+        ' role="img" aria-labelledby="n" aria-describedby="d" lang="en-US"',
+      ),
+    ],
+    [
+      "a card built from theme values",
+      card(
+        '<defs><radialGradient id="glow"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eaeef2" stop-opacity="0"/></radialGradient>' +
+          '<filter id="shadow"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#1f2328" flood-opacity="0.12"/></filter></defs>' +
+          "<style>@keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } } " +
+          ".surface { fill: #ffffff; stroke: #d1d9e0; filter: url(#shadow) } " +
+          "@media (prefers-reduced-motion: no-preference) { .surface { animation: rise 200ms cubic-bezier(0.2, 0, 0, 1) both } } " +
+          "@media (prefers-color-scheme: dark) { .surface { fill: #151b23; stroke: #3d444d } } " +
+          "@media (prefers-contrast: more) { .surface { stroke: #1f2328 } }</style>" +
+          '<rect class="surface" width="10" height="10" fill="url(#glow)"/>',
+      ),
+    ],
   ])("%s", (_, svg) => {
     expectPassed(svg);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { escapeAttribute, escapeText, hasNonXmlCharacter } from "./escape.ts";
+import { escapeAttribute, escapeText, isXmlChar } from "./escape.ts";
 
 describe("escapeText", () => {
   test("escapes the characters that start markup", () => {
@@ -37,11 +37,23 @@ describe("escapeAttribute", () => {
   });
 });
 
-describe("hasNonXmlCharacter", () => {
-  test("finds a character XML can't hold, and nothing in plain text", () => {
-    expect(hasNonXmlCharacter("plain\ttext\n")).toBe(false);
-    expect(hasNonXmlCharacter("bad\u0001")).toBe(true);
-    // A second call isn't thrown off by the global pattern's last position.
-    expect(hasNonXmlCharacter("bad\u0001")).toBe(true);
+describe("isXmlChar", () => {
+  test.each([
+    [0x08, false],
+    [0x09, true],
+    [0x0d, true],
+    [0x1f, false],
+    [0x20, true],
+    [0xd7ff, true],
+    [0xd800, false],
+    [0xdfff, false],
+    [0xe000, true],
+    [0xfffd, true],
+    [0xfffe, false],
+    [0x10000, true],
+    [0x10ffff, true],
+    [0x110000, false],
+  ])("U+%s is %p", (code, expected) => {
+    expect(isXmlChar(code)).toBe(expected);
   });
 });

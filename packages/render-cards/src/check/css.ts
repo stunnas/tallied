@@ -1,8 +1,10 @@
 // Reads CSS the way a browser does (CSS Syntax Level 3), so the card check judges what a browser would see: escapes
 // are decoded before any name is compared, and `url(` is found however it's spelled (`u\72l(` is still a URL). Where
 // a browser would recover from bad input, this reader refuses instead: comments, `<!--` and `-->`, strings or URLs
-// that break or don't end, a backslash before a line break outside a string, and brackets that don't match.
+// that break or don't end, a backslash before a line break outside a string, brackets that don't match, and brackets
+// nested deeper than MAX_DEPTH.
 
+import { MAX_DEPTH } from "./allow.ts";
 import { CardSyntaxError } from "./violations.ts";
 
 export type CssToken =
@@ -159,7 +161,8 @@ export function tokenize(input: string, line: number): CssToken[] {
     tokens.push({ type: "function", value });
   };
 
-  const singles: Record<string, CssToken["type"]> = {
+  type Single = "colon" | "semicolon" | "comma" | "(" | ")" | "[" | "]" | "{" | "}";
+  const singles: Record<string, Single> = {
     ":": "colon",
     ";": "semicolon",
     ",": "comma",
@@ -195,7 +198,7 @@ export function tokenize(input: string, line: number): CssToken[] {
       const single = singles[c];
       const char = String.fromCodePoint(s.codePointAt(i) ?? 0xfffd);
       i += char.length;
-      tokens.push(single === undefined ? { type: "delim", value: char } : ({ type: single } as CssToken));
+      tokens.push(single === undefined ? { type: "delim", value: char } : { type: single });
     }
   }
   return tokens;
@@ -205,10 +208,11 @@ const CLOSE: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 
 function group(tokens: readonly CssToken[], line: number): CssComponent[] {
   let i = 0;
-  const fail = (): never => {
-    throw new CardSyntaxError("css-syntax", line);
+  const fail = (rule: "css-syntax" | "nesting" = "css-syntax"): never => {
+    throw new CardSyntaxError(rule, line);
   };
-  const until = (close: string | undefined): CssComponent[] => {
+  const until = (close: string | undefined, depth: number): CssComponent[] => {
+    if (depth > MAX_DEPTH) fail("nesting");
     const items: CssComponent[] = [];
     for (;;) {
       const t = tokens[i++];
@@ -218,13 +222,13 @@ function group(tokens: readonly CssToken[], line: number): CssComponent[] {
         return items;
       }
       if (t.type === "(" || t.type === "[" || t.type === "{") {
-        items.push({ type: "block", open: t.type, items: until(CLOSE[t.type]) });
+        items.push({ type: "block", open: t.type, items: until(CLOSE[t.type], depth + 1) });
       } else if (t.type === "function") {
-        items.push({ type: "call", name: t.value, items: until(")") });
+        items.push({ type: "call", name: t.value, items: until(")", depth + 1) });
       } else items.push(t);
     }
   };
-  return until(undefined);
+  return until(undefined, 0);
 }
 
 /** CSS's non-printable code points, which end a URL as a bad one. */

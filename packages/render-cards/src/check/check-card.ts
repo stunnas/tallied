@@ -1,33 +1,39 @@
-// The card check: every card a run renders passes through here before it's written anywhere. It reads the card as
-// a browser would (escapes and references decoded), applies the allow-lists in allow.ts to the tree, and on success
-// returns the card written back out from the checked tree, which is the only form that may ship. Reading that output
+// The card check: every card a run renders must pass through here before it's written anywhere. It reads the card as
+// a browser would (escapes and references decoded), applies the allow-lists in allow.ts and allow-css.ts to the tree,
+// and on success returns the card written back out from the checked tree, which is the only form that may ship. Reading that output
 // and writing it again must give the same bytes; if it doesn't, the check fails rather than ship something it didn't
 // read. Violations name a rule and a line, never the text that broke it.
 
 import {
+  ALLOWED_CHILDREN,
   ANIMATABLE,
+  ANIMATION_ATTRIBUTES,
   ANIMATION_ELEMENTS,
+  ANIMATION_KEYWORDS,
+  ATTRIBUTE_UNITS,
   ELEMENTS,
   HREF_ELEMENTS,
   ID,
+  ID_BODY,
+  ID_LIST_ATTRIBUTES,
   KEYWORD_ATTRIBUTES,
+  LANGUAGE_TAG,
   MAX_CARD_BYTES,
   MAX_ELEMENTS,
   NUMERIC_ATTRIBUTES,
-  PRESENTATION_ATTRIBUTES,
-  PROPERTIES,
+  ROLES,
   TEXT_ATTRIBUTES,
   TEXT_ELEMENTS,
   TRANSFORM_ATTRIBUTES,
-  type ValueSpec,
 } from "./allow.ts";
+import { PRESENTATION_ATTRIBUTES, PROPERTIES, type ValueSpec } from "./allow-css.ts";
 import { parseCss } from "./css.ts";
 import { checkDeclarations, checkStylesheet, checkValue, type Report } from "./css-check.ts";
 import { type CardRule, CardSyntaxError, type CardViolation } from "./violations.ts";
 import { parseXml, writeXml, type XmlAttribute, type XmlElement } from "./xml.ts";
 
 export interface CheckOptions {
-  /** The `data:` URLs of the font subsets the build embedded. A font from anywhere else, user CSS included, fails. */
+  /** The `data:` URLs of the font subsets the build embedded. A font from anywhere else fails. */
   readonly embeddedFonts?: readonly string[];
 }
 
@@ -35,27 +41,18 @@ export type CardCheck =
   | { readonly ok: true; readonly svg: string }
   | { readonly ok: false; readonly violations: readonly CardViolation[] };
 
-const NUMBER = "[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?(?:px|em|rem|ex|%)?";
+// The same number grammar as CSS's (digits after a decimal point), with the units a geometry attribute may have.
+const NUMBER = `[-+]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][-+]?\\d+)?(?:${ATTRIBUTE_UNITS.join("|")})?`;
 const NUMERIC = new RegExp(`^\\s*${NUMBER}(?:(?:\\s*,\\s*|\\s+)${NUMBER})*\\s*$`);
 const NUMERIC_LIST = new RegExp(`^\\s*${NUMBER}(?:(?:\\s*[,;]\\s*|\\s+)${NUMBER})*\\s*;?\\s*$`);
 const PATH_DATA = /^[MmZzLlHhVvCcSsQqTtAa0-9eE.,+\-\s]+$/;
 const KEYWORDS = /^\s*[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z][A-Za-z0-9-]*)*\s*$/;
-const CLASS = /^\s*[A-Za-z_][A-Za-z0-9_-]*(?:\s+[A-Za-z_][A-Za-z0-9_-]*)*\s*$/;
+const CLASS = new RegExp(`^\\s*${ID_BODY}(?:\\s+${ID_BODY})*\\s*$`);
 const CLOCK = "(?:(?:\\d+:)?\\d+:\\d{2}(?:\\.\\d+)?|\\d+(?:\\.\\d+)?(?:h|min|s|ms)?)";
 /** A begin or end time: an offset from load, or another animation's begin or end. Never an event. */
-const TIMING_VALUE = new RegExp(
-  `^(?:[+-]?\\s*${CLOCK}|([A-Za-z_][A-Za-z0-9_-]*)\\.(?:begin|end)(?:\\s*[+-]\\s*${CLOCK})?)$`,
-);
+const TIMING_VALUE = new RegExp(`^(?:[+-]?\\s*${CLOCK}|(${ID_BODY})\\.(?:begin|end)(?:\\s*[+-]\\s*${CLOCK})?)$`);
 const DURATION = new RegExp(`^\\s*(?:${CLOCK}|indefinite)\\s*$`);
 const REPEAT_COUNT = /^\s*(?:\d+(?:\.\d+)?|\.\d+|indefinite)\s*$/;
-const ANIMATION_KEYWORDS: ReadonlyMap<string, RegExp> = new Map([
-  ["fill", /^(?:freeze|remove)$/],
-  ["calcMode", /^(?:discrete|linear|paced|spline)$/],
-  ["additive", /^(?:replace|sum)$/],
-  ["accumulate", /^(?:none|sum)$/],
-  ["restart", /^(?:always|whenNotActive|never)$/],
-  ["type", /^(?:translate|scale|rotate|skewX|skewY)$/],
-]);
 
 export function checkCard(svg: string, options: CheckOptions = {}): CardCheck {
   if (new TextEncoder().encode(svg).length > MAX_CARD_BYTES) return failed("size", 0);
@@ -73,6 +70,7 @@ export function checkCard(svg: string, options: CheckOptions = {}): CardCheck {
     add: (rule, line) => violations.push({ rule, line }),
     reference: (id, line) => references.push({ id, line }),
     embeddedFonts: new Set(options.embeddedFonts ?? []),
+    fontFaces: true,
   };
 
   const elements = allElements(root);
@@ -83,13 +81,33 @@ export function checkCard(svg: string, options: CheckOptions = {}): CardCheck {
   for (const r of references) if (!ids.has(r.id)) report.add("reference", r.line);
   if (violations.length > 0) return { ok: false, violations };
 
+  // Writing out escapes again, so the card that ships can be larger than the card given: both are capped.
   const out = writeXml(root);
+  if (new TextEncoder().encode(out).length > MAX_CARD_BYTES) return failed("size", 0);
   try {
     if (writeXml(parseXml(out)) !== out) return failed("rewrite", 0);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof CardSyntaxError)) throw error;
     return failed("rewrite", 0);
   }
   return { ok: true, svg: out };
+}
+
+/**
+ * Checks a user's own CSS on its own, before it goes into a card: the card check can't tell it from the build's CSS
+ * once it's there. On top of the card rules, user CSS may not declare a font at all, not even one the build embedded.
+ * References to ids are checked later, with the card. Lines are counted from the start of the CSS.
+ */
+export function checkUserCss(css: string): CardViolation[] {
+  const violations: CardViolation[] = [];
+  const report: Report = {
+    add: (rule, line) => violations.push({ rule, line }),
+    reference: () => {},
+    embeddedFonts: new Set(),
+    fontFaces: false,
+  };
+  withCss(report, 1, () => checkStylesheet(parseCss(css, 1), report, 1));
+  return violations;
 }
 
 function failed(rule: CardRule, line: number): CardCheck {
@@ -124,26 +142,22 @@ function checkElement(element: XmlElement, report: Report): void {
     report.add("element", element.line);
     return;
   }
-  if (element.name === "style") checkStyleElement(element, report);
-  else {
-    for (const child of element.children) {
-      if (child.kind === "element") checkElement(child, report);
-      else if (!TEXT_ELEMENTS.has(element.name) && child.text.trim() !== "") {
-        report.add("text-outside-text", child.line);
-      }
-    }
+  const allowedChildren = ALLOWED_CHILDREN.get(element.name);
+  for (const child of element.children) {
+    if (child.kind === "text") {
+      if (!TEXT_ELEMENTS.has(element.name) && child.text.trim() !== "") report.add("text-outside-text", child.line);
+    } else if (allowedChildren !== undefined && !allowedChildren.has(child.name)) {
+      report.add("element", child.line);
+    } else checkElement(child, report);
   }
+  if (element.name === "style") checkStyleElement(element, report);
   if (ANIMATION_ELEMENTS.has(element.name)) checkAnimation(element, report);
   else for (const a of element.attributes) checkAttribute(element, a, report);
 }
 
 function checkStyleElement(element: XmlElement, report: Report): void {
   if (element.attributes.length > 0) report.add("attribute", element.line);
-  let css = "";
-  for (const child of element.children) {
-    if (child.kind === "element") report.add("element", child.line);
-    else css += child.text;
-  }
+  const css = element.children.map((c) => (c.kind === "text" ? c.text : "")).join("");
   withCss(report, element.line, () => checkStylesheet(parseCss(css, element.line), report, element.line));
 }
 
@@ -164,20 +178,29 @@ function checkAttribute(element: XmlElement, a: XmlAttribute, report: Report): v
     withCss(report, line, () => checkDeclarations(parseCss(value, line), PROPERTIES, report, line));
     return;
   }
-  const ok =
-    name === "class"
-      ? CLASS.test(value)
-      : name === "d"
-        ? PATH_DATA.test(value)
-        : NUMERIC_ATTRIBUTES.has(name)
-          ? NUMERIC.test(value)
-          : KEYWORD_ATTRIBUTES.has(name)
-            ? KEYWORDS.test(value)
-            : TEXT_ATTRIBUTES.has(name)
-              ? true
-              : undefined;
+  if (ID_LIST_ATTRIBUTES.has(name)) {
+    const ids = value.trim().split(/\s+/);
+    for (const id of ids) {
+      if (ID.test(id)) report.reference(id, line);
+      else report.add("attribute-value", line);
+    }
+    return;
+  }
+  const ok = valueMatches(name, value);
   if (ok === undefined) report.add("attribute", line);
   else if (!ok) report.add("attribute-value", line);
+}
+
+/** Whether a plain attribute's value has its attribute's form, or undefined when the attribute isn't allowed. */
+function valueMatches(name: string, value: string): boolean | undefined {
+  if (name === "class") return CLASS.test(value);
+  if (name === "d") return PATH_DATA.test(value);
+  if (name === "role") return ROLES.has(value.trim());
+  if (name === "lang") return LANGUAGE_TAG.test(value);
+  if (NUMERIC_ATTRIBUTES.has(name)) return NUMERIC.test(value);
+  if (KEYWORD_ATTRIBUTES.has(name)) return KEYWORDS.test(value);
+  if (TEXT_ATTRIBUTES.has(name)) return true;
+  return undefined;
 }
 
 /**
@@ -198,36 +221,21 @@ function checkAnimation(element: XmlElement, report: Report): void {
       else report.add("attribute", line);
       continue;
     }
-    switch (name) {
-      case "attributeName":
-      case "id":
-        break;
-      case "begin":
-      case "end":
-        checkTiming(value, line, report);
-        break;
-      case "dur":
-      case "repeatDur":
-        if (!DURATION.test(value)) report.add("animation-timing", line);
-        break;
-      case "repeatCount":
-        if (!REPEAT_COUNT.test(value)) report.add("animation-timing", line);
-        break;
-      case "keyTimes":
-      case "keySplines":
-        if (!NUMERIC_LIST.test(value)) report.add("attribute-value", line);
-        break;
-      case "from":
-      case "to":
-      case "by":
-      case "values":
-        if (targetOk && target !== undefined) checkAnimationValues(target.value, isTransform, value, line, report);
-        break;
-      default: {
-        const keywords = ANIMATION_KEYWORDS.get(name);
-        if (keywords === undefined) report.add("attribute", line);
-        else if (!keywords.test(value)) report.add("attribute-value", line);
-      }
+    if (name === "id") continue;
+    const kind = ANIMATION_ATTRIBUTES.get(name);
+    if (kind === undefined) {
+      const keywords = ANIMATION_KEYWORDS.get(name);
+      if (keywords === undefined) report.add("attribute", line);
+      else if (!keywords.has(value.trim())) report.add("attribute-value", line);
+    } else if (kind === "timing") checkTiming(value, line, report);
+    else if (kind === "duration") {
+      if (!DURATION.test(value)) report.add("animation-timing", line);
+    } else if (kind === "count") {
+      if (!REPEAT_COUNT.test(value)) report.add("animation-timing", line);
+    } else if (kind === "list") {
+      if (!NUMERIC_LIST.test(value)) report.add("attribute-value", line);
+    } else if (kind === "value" && targetOk && target !== undefined) {
+      checkAnimationValues(target.value, isTransform, value, line, report);
     }
   }
 }
@@ -241,8 +249,13 @@ function checkTiming(value: string, line: number, report: Report): void {
 }
 
 function checkAnimationValues(target: string, isTransform: boolean, value: string, line: number, report: Report) {
-  for (const part of value.split(";")) {
-    if (part.trim() === "" && value.trim().endsWith(";")) continue;
+  const parts = value.split(";");
+  for (const [k, part] of parts.entries()) {
+    // A list may end with ";"; an empty entry anywhere else is refused.
+    if (part.trim() === "") {
+      if (k !== parts.length - 1 || k === 0) report.add("attribute-value", line);
+      continue;
+    }
     if (isTransform) {
       if (!NUMERIC.test(part)) report.add("attribute-value", line);
       continue;
@@ -268,7 +281,7 @@ function checkCssValue(value: string, spec: ValueSpec, line: number, report: Rep
 
 function transformSpec(): ValueSpec {
   const spec = PROPERTIES.get("transform");
-  if (spec === undefined) throw new Error("allow.ts must list the transform property");
+  if (spec === undefined) throw new Error("allow-css.ts must list the transform property");
   return spec;
 }
 

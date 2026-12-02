@@ -1,13 +1,10 @@
 // The escaping module: every piece of outside text (repo names, language names, labels, user template output) goes
-// into SVG or HTML through these two functions, so it's shown as text and never read as markup. The output is valid
-// in both XML and HTML: the five special characters become entities, line breaks and tabs in attributes become
-// character references (an XML parser would otherwise turn them into spaces), and characters XML can't hold at all
-// (most C0 controls, unpaired surrogates, U+FFFE and U+FFFF) become U+FFFD, the replacement character. Text that
-// passed core's published-text check has none of those, but this module doesn't rely on that check.
-
-const NOT_XML =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: finding control characters is this pattern's job.
-  /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+// into SVG through these two functions, so it's shown as text and never read as markup. The five special characters
+// become entities, line breaks and tabs in attributes become character references (an XML parser would otherwise
+// turn them into spaces), and characters XML can't hold at all (most C0 controls, unpaired surrogates, U+FFFE and
+// U+FFFF) become U+FFFD, the replacement character. Core's published-text check refuses the C0 controls but not
+// the rest, and this module doesn't rely on it. The output is also safe in HTML text and quoted HTML attributes,
+// though not in HTML's raw-text elements (`<style>` and `<script>` outside SVG), which don't decode entities.
 
 const TEXT: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\r": "&#13;" };
 const ATTRIBUTE: Record<string, string> = {
@@ -18,7 +15,7 @@ const ATTRIBUTE: Record<string, string> = {
   "\n": "&#10;",
 };
 
-/** Text that may go between tags: `<text>`, `<title>`, `<style>` and HTML elements alike. */
+/** Text that may go between tags, such as in `<text>`, `<title>` or `<style>`. */
 export function escapeText(text: string): string {
   return replaceable(text).replace(/[&<>\r]/g, (c) => TEXT[c] ?? c);
 }
@@ -28,12 +25,21 @@ export function escapeAttribute(text: string): string {
   return replaceable(text).replace(/[&<>"'\t\n\r]/g, (c) => ATTRIBUTE[c] ?? c);
 }
 
-/** True when the text holds a character XML can't represent at all. */
-export function hasNonXmlCharacter(text: string): boolean {
-  NOT_XML.lastIndex = 0;
-  return NOT_XML.test(text);
+/** XML 1.0's Char production: the characters an XML document can hold. */
+export function isXmlChar(code: number): boolean {
+  return (
+    code === 0x9 ||
+    code === 0xa ||
+    code === 0xd ||
+    (code >= 0x20 && code <= 0xd7ff) ||
+    (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff)
+  );
 }
 
+/** Replaces each character XML can't hold with U+FFFD. Iterating by code point yields an unpaired surrogate alone. */
 function replaceable(text: string): string {
-  return text.replace(NOT_XML, "�");
+  let out = "";
+  for (const c of text) out += isXmlChar(c.codePointAt(0) ?? 0) ? c : "�";
+  return out;
 }
