@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readDataFile, SCHEMA_VERSION } from "@tallied/core";
-import { cardProblems, DATA_FILE_PATH, leakProblem, readRun, toSeconds } from "./read-run.ts";
+import { DATA_FILE_PATH } from "./paths.ts";
+import { cardProblems, leakProblem, readRun, runSummary, toSeconds } from "./read-run.ts";
 
 const NOW = new Date("2026-12-02T06:00:00.123Z");
 
@@ -15,8 +16,26 @@ function config(extra = ""): string {
   ].join("\n");
 }
 
-const run = (configText: string, extra: { maxDataFileBytes?: number } = {}) =>
-  readRun({ configText, configName: "stats/tallied.yml", now: NOW, talliedOwner: "octo-cat", ...extra });
+type Extra = Partial<
+  Pick<Parameters<typeof readRun>[0], "maxDataFileBytes" | "approved" | "approveWidening" | "activity" | "baseline">
+>;
+const run = (configText: string, extra: Extra = {}) =>
+  readRun({
+    configText,
+    configName: "stats/tallied.yml",
+    now: NOW,
+    talliedOwner: "octo-cat",
+    approved: undefined,
+    approveWidening: false,
+    ...extra,
+  });
+
+/** The settings a run publishes when everything in config() is approved. */
+function approvedSettings() {
+  const result = run(config(), { approveWidening: true });
+  if (!result.ok) throw new Error(result.problems.join("\n"));
+  return JSON.parse(result.files[0]?.text ?? "{}").settings;
+}
 
 describe("readRun", () => {
   test("a valid config gives one compact data file that the data-file reader accepts", () => {
@@ -54,6 +73,91 @@ describe("readRun", () => {
       expect.stringMatching(/^tallied\.json is \d+ bytes, over the 10-byte/),
     ]);
     expect(result.ok || result.collected?.repos).toEqual([]);
+  });
+});
+
+describe("readRun and the widening gate", () => {
+  test("no baseline and no approval: the source waits, nothing is collected, and the summary says so", () => {
+    const result = run(config());
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(result.wideningApproved).toBe(false);
+    expect(result.changes).toEqual([{ kind: "source", path: "/sources/0" }]);
+    expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources).toEqual([]);
+    expect(result.summary).toContain("No approved settings yet");
+    expect(result.summary).toContain("/sources/0: a new source");
+    expect(result.summary).toContain("waiting for your approval");
+  });
+
+  test("approved by hand: the config is published as written, and the summary lists what was approved", () => {
+    const result = run(config(), { approveWidening: true });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources.map((s: { label: string }) => s.label)).toEqual([
+      "s1",
+    ]);
+    expect(result.summary).toContain("Published 1 change(s) you approved");
+  });
+
+  test("with the approved settings as baseline, nothing waits on a scheduled run", () => {
+    const result = run(config(), { approved: approvedSettings() });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(result.changes).toEqual([]);
+    expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources.map((s: { label: string }) => s.label)).toEqual([
+      "s1",
+    ]);
+    expect(result.summary).toContain("nothing is waiting");
+  });
+
+  test("a change made since the baseline is held back until approved", () => {
+    const withCount = config("private:\n  showCount: true");
+    const held = run(withCount, { approved: approvedSettings() });
+    if (!held.ok) throw new Error(held.problems.join("\n"));
+    expect(JSON.parse(held.files[0]?.text ?? "{}").settings.showCount).toBe(false);
+    expect(held.summary).toContain("/private/showCount: the private-repo count turned on");
+    const approved = run(withCount, { approved: approvedSettings(), approveWidening: true });
+    expect(approved.ok && JSON.parse(approved.files[0]?.text ?? "{}").settings.showCount).toBe(true);
+  });
+});
+
+describe("runSummary", () => {
+  test("says why there's no baseline", () => {
+    expect(runSummary([], false, { outcome: "absent", reason: "this repo has no Pages site yet" })).toContain(
+      "No approved settings yet (this repo has no Pages site yet)",
+    );
+  });
+
+  test("on the first approved run, doesn't call the approved changes unapproved", () => {
+    const summary = runSummary([{ kind: "source", path: "/sources/0" }], true, {
+      outcome: "absent",
+      reason: "no deployed tallied.json",
+    });
+    expect(summary).toContain("No approved settings before this run");
+    expect(summary).not.toContain("nothing counts as approved");
+    expect(summary).toContain("Published 1 change(s) you approved");
+  });
+
+  test("on an approved run past a baseline that couldn't be read, says so", () => {
+    expect(runSummary([], true, { outcome: "failed", reason: "the Pages API answered 500" })).toContain(
+      "couldn't be read (the Pages API answered 500); this run approved the config as written",
+    );
+  });
+
+  test("names changes only by their place in the config, and says how to approve them", () => {
+    const summary = runSummary([{ kind: "named-repo", path: "/named/repos/2" }], false, { outcome: "found" });
+    expect(summary).toContain("- /named/repos/2: a new named repo");
+    expect(summary).toContain('on the default branch with "Approve waiting changes" ticked');
+  });
+});
+
+describe("the run summary goes through the leak test", () => {
+  test("a private name in the summary stops the run, and the problem doesn't repeat it", () => {
+    const result = run(config(), {
+      activity: { repos: [{ id: "R_kgDOsecret", name: "acme/secret-app", private: true, groups: [] }], days: [] },
+      baseline: { outcome: "absent", reason: "acme/secret-app" },
+    });
+    expect(result.ok).toBe(false);
+    const problems = result.ok ? [] : result.problems;
+    expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in run summary"))).toBe(true);
+    expect(problems.join("\n")).not.toContain("secret-app");
   });
 });
 
