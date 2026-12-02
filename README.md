@@ -15,6 +15,7 @@ show them.
 | `.github/`        | CI workflow and Dependabot config                                                                                                                                    |
 | `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does |
 | `template/`       | The files a user copies to set Tallied up                                                                                                                            |
+| `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                         |
 | `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                |
 | `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                 |
 
@@ -24,15 +25,18 @@ Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/wor
 which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); and, for
 the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
 
-| Command                                          | What it does                                                          |
-| ------------------------------------------------ | --------------------------------------------------------------------- |
-| `bun install --frozen-lockfile --ignore-scripts` | Installs the dependencies from the lockfile, with install scripts off |
-| `bun run lint`                                   | Checks formatting and lint rules (Biome)                              |
-| `bun run format`                                 | Fixes formatting and safe lint issues                                 |
-| `bun run typecheck`                              | Type-checks everything in strict mode                                 |
-| `bun run test`                                   | Runs the tests                                                        |
-| `bun run schemas`                                | Rewrites the published JSON Schema files from their TypeBox source    |
-| `gitleaks git --redact`                          | Scans the history for secrets                                         |
+| Command                                          | What it does                                                                  |
+| ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts` | Installs the dependencies from the lockfile, with install scripts off         |
+| `bun run lint`                                   | Checks formatting and lint rules (Biome)                                      |
+| `bun run format`                                 | Fixes formatting and safe lint issues                                         |
+| `bun run typecheck`                              | Type-checks everything in strict mode                                         |
+| `bun run test`                                   | Runs the tests                                                                |
+| `bun run schemas`                                | Rewrites the published JSON Schema files from their TypeBox source            |
+| `bun run build`                                  | Rebuilds the Action bundle and its license notices in `packages/action/dist/` |
+| `node packages/action/scripts/smoke.ts`          | Runs the bundle under Node 24, as GitHub does                                 |
+| `bun packages/core/scripts/leak-test-size.ts`    | Times the leak test at a real account's size and checks the data file's size  |
+| `gitleaks git --redact`                          | Scans the history for secrets                                                 |
 
 ## Config and data file schemas
 
@@ -68,8 +72,8 @@ with `countReposYouDontOwn: false`.
 The rule lives in `packages/core/src/publish/exposure.ts`, and `publish()` (`publish.ts`) applies it. `leakTest()`
 (`leak-test.ts`) checks everything a run would publish without trusting `publish()`: a text scan for names, IDs,
 owners and emails in escaped and encoded forms (`leak-text.ts`), and a shape check on the data file
-(`leak-shape.ts`). A run is meant to call it and stop on any violation; that call comes with the Action. The Linguist
-list is in `packages/core/src/languages/`, and `extract-linguist.ts` there says how to update it.
+(`leak-shape.ts`). The Action's `read` command calls it on every file it would publish, and writes nothing if it
+finds a problem. The Linguist list is in `packages/core/src/languages/`, and `extract-linguist.ts` there says how to update it.
 
 ## Cards: escaping and the card check
 
@@ -93,6 +97,28 @@ and ids made unique to it, since the page resolves selectors, `url(#id)` and `ar
 document.
 
 The injection test, `packages/render-cards/src/injection.test.ts`, says in its header what it runs.
+
+## The Action
+
+`action.yml` runs `packages/action/dist/index.js` on the runner's own Node 24: one JavaScript file, with no container,
+no browser and nothing installed at run time. A user's workflow (`template/.github/workflows/tallied.yml`, which sets
+each job's permissions) calls it pinned to a commit SHA, once per job, so each job holds only what it needs:
+
+- `read` holds the source tokens and can only read. `command: read` reads the config, publishes, and runs the leak
+  test, the card check and the data file's size limit; the job uploads the files only if all pass.
+- `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
+  with the Actions bot's address.
+- `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
+
+Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are
+registered with the runner as secrets before anything about the run is logged, so the public log masks them. Sources
+aren't built yet, so a run publishes a data file with no activity in it.
+
+The bundle is committed, with the license notices of the third-party code inside it
+(`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
+`dist/`; CI rebuilds both files and fails on any byte difference, then runs the bundle under Node. Dependabot can't
+rebuild, so its PRs for `typebox` or `yaml` fail CI until someone runs `bun run build` on the branch and commits. It uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself
+(`packages/action/src/workflow.ts`) rather than bundling the Actions toolkit and its HTTP client.
 
 ## Design tokens
 
