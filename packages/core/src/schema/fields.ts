@@ -56,21 +56,27 @@ export const PublicRepoName = Type.String({
 
 export const GroupLabel = PlainText(40, "A group's label. It is published, so it shouldn't name a client or employer.");
 
-/** An anonymous row's label. Built and read only here, so its format has one home. */
+// An anonymous row's label, "Private project N": its words, its largest N and its pattern are defined here only, and
+// the data file's schema, the label helpers and the leak test's published words all use them.
+export const ANONYMOUS_LABEL_PREFIX = "Private project";
+export const MAX_ANONYMOUS_NUMBER = 999;
+export const ANONYMOUS_LABEL_PATTERN = `^${ANONYMOUS_LABEL_PREFIX} ([1-9][0-9]{0,${String(MAX_ANONYMOUS_NUMBER).length - 1}})$`;
+
 export function anonymousLabel(n: number): string {
-  return `Private project ${n}`;
+  return `${ANONYMOUS_LABEL_PREFIX} ${n}`;
 }
 
 /** The N in an anonymous row's label, or undefined when the text isn't one. */
 export function anonymousLabelNumber(label: string): number | undefined {
-  const match = /^Private project ([1-9][0-9]{0,2})$/.exec(label);
-  return match?.[1] === undefined ? undefined : Number(match[1]);
+  const match = new RegExp(ANONYMOUS_LABEL_PATTERN).exec(label);
+  const n = match?.[1] === undefined ? undefined : Number(match[1]);
+  return n !== undefined && n <= MAX_ANONYMOUS_NUMBER ? n : undefined;
 }
 
 /** The N in an anonymous row's label, "Private project N". Stored in the config so a label stays on its repo. */
 export const AnonymousNumber = Type.Integer({
   minimum: 1,
-  maximum: 999,
+  maximum: MAX_ANONYMOUS_NUMBER,
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.',
 });
 

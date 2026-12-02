@@ -1,12 +1,12 @@
 // The shape half of the leak test: what the data file holds, checked from the collected input and the config, never
-// from the publisher. Figures aren't checked (exposure.ts says why); what's checked is which rows, fields and names
+// from the publisher. Figures aren't checked (exposure.ts has the rule); what's checked is which rows, fields and names
 // are present:
 // - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
 //   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
 // - the private-repo count is present only with private.showCount;
 // - an anonymous row at show level "counts" has no lines fields in its repoDays rows;
 // - every language name is on GitHub Linguist's list, or is Other.
-import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
+import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { anonymousLabelNumber } from "../schema/fields.ts";
@@ -74,6 +74,6 @@ export function checkShape(
     add("anonymous-row-shows-more");
   }
   const names = file.days.flatMap((r) => r.languages.map((l) => l.name));
-  if (names.some((name) => name !== OTHER_LANGUAGE && !isKnownLanguage(name))) add("language-not-known");
+  if (names.some((name) => !isPublishableLanguage(name))) add("language-not-known");
   return violations;
 }

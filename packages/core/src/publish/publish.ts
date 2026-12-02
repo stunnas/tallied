@@ -14,7 +14,11 @@ import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity } fro
 import { planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
 
-const COUNT_FIELDS = ["commits", "prsOpened", "prsMerged", "reviews", "issuesOpened"] as const;
+/** The figures a counts-only row keeps: every activity field but the two lines fields. */
+const COUNT_FIELDS = ACTIVITY_FIELDS.filter(
+  (f): f is Exclude<(typeof ACTIVITY_FIELDS)[number], "linesAdded" | "linesRemoved"> =>
+    f !== "linesAdded" && f !== "linesRemoved",
+);
 
 export function publish(collected: Collected, config: ResolvedConfig): DataFile {
   const exposure = planExposure(collected, {

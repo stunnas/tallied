@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Value } from "typebox/value";
 import { PlainText } from "../schema/fields.ts";
-import { isKnownLanguage, OTHER_LANGUAGE, publishedLanguage } from "./languages.ts";
+import { gitBlobSha } from "./extract-linguist.ts";
+import { isKnownLanguage, isPublishableLanguage, OTHER_LANGUAGE, publishedLanguage } from "./languages.ts";
 import linguist from "./linguist-languages.json" with { type: "json" };
 
 describe("the pinned Linguist list", () => {
@@ -16,9 +16,7 @@ describe("the pinned Linguist list", () => {
   });
 
   test("LINGUIST-LICENSE is the file the license blob names", () => {
-    const text = readFileSync(new URL("./LINGUIST-LICENSE", import.meta.url));
-    const blob = createHash("sha1").update(`blob ${text.length}\0`).update(text).digest("hex");
-    expect(blob).toBe(linguist.licenseBlob);
+    expect(gitBlobSha(readFileSync(new URL("./LINGUIST-LICENSE", import.meta.url)))).toBe(linguist.licenseBlob);
   });
 
   test("holds 833 distinct names, each one a valid published language name", () => {
@@ -46,5 +44,13 @@ describe("publishedLanguage", () => {
     ["a name that looks like a repo", "acme/alpha"],
   ])("turns %s into Other", (_, name) => {
     expect(publishedLanguage(name)).toBe(OTHER_LANGUAGE);
+  });
+});
+
+describe("isPublishableLanguage", () => {
+  test("is true for a Linguist name and for Other, and false for anything else", () => {
+    expect(isPublishableLanguage("TypeScript")).toBe(true);
+    expect(isPublishableLanguage(OTHER_LANGUAGE)).toBe(true);
+    expect(isPublishableLanguage("AcmeScript")).toBe(false);
   });
 });

@@ -1,21 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import type { AnonymousShowLevel } from "../schema/config.ts";
+import type { AnonymousShowLevel, ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
+import { readDataFile } from "../schema/read-data-file.ts";
 import { checkShape, type ShapeRule } from "./leak-shape.ts";
 import { leakTest } from "./leak-test.ts";
 import type { TextRule } from "./leak-text.ts";
 import { publish } from "./publish.ts";
-import {
-  ACME_OWNER_ID,
-  collected,
-  config,
-  DATABASE_ID,
-  day,
-  EXPOSE,
-  ID,
-  P3_DATABASE_ID,
-  REPOS,
-} from "./publish-test-data.ts";
+import { ACME_OWNER_ID, collected, config, DATABASE_ID, day, EXPOSE, ID, REPOS, repo } from "./publish-test-data.ts";
 
 const D = "2026-03-02";
 const DAYS = [
@@ -50,6 +41,14 @@ describe("checkShape passes the real publisher", () => {
     expect(checkShape(c, cfg, publish(c, cfg))).toEqual([]);
   });
 
+  test("with the highest number, 999, which the reader and the shape check both accept", () => {
+    const cfg = config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 999 }] } });
+    const file = publish(c, cfg);
+    expect(file.repos.map((r) => r.name)).toContain("Private project 999");
+    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
+    expect(checkShape(c, cfg, file)).toEqual([]);
+  });
+
   test("when a listed row wasn't collected, leaving a gap in the numbers", () => {
     const cfg = config({
       ...EXPOSE,
@@ -68,7 +67,19 @@ describe("checkShape passes the real publisher", () => {
 
 describe("checkShape catches a file with the wrong shape", () => {
   const { cfg, file } = setup("counts");
-  const cases: [string, (f: DataFile) => DataFile, ShapeRule][] = [
+  // A config whose row number 2 names a repo that wasn't collected.
+  const withGap = config({
+    ...EXPOSE,
+    private: {
+      anonymousRows: [
+        { id: ID.anon, number: 1, show: "counts" },
+        { id: "R_kgDOgone00", number: 2 },
+      ],
+    },
+  });
+  // The cases build files the schema would refuse (an anonymous row with a real name); checkShape must catch them
+  // anyway, since it doesn't rely on the schema. A case may name the config it runs with.
+  const cases: [string, (f: DataFile) => DataFile, ShapeRule, ResolvedConfig?][] = [
     [
       "a private repo with no row given one by name",
       (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "named", name: "acme/alpha" }] }),
@@ -88,6 +99,7 @@ describe("checkShape catches a file with the wrong shape", () => {
       "a label whose number belongs to a row that wasn't collected",
       (f) => ({ ...f, repos: [...f.repos, { key: "r9", kind: "anonymous", name: "Private project 2" }] }),
       "row-not-opted-in",
+      withGap,
     ],
     [
       "Private project 0",
@@ -141,19 +153,7 @@ describe("checkShape catches a file with the wrong shape", () => {
     ],
   ];
 
-  // The cases build files the schema would refuse (an anonymous row with a real name); checkShape must catch them
-  // anyway, since it doesn't rely on the schema.
-  const withGap = config({
-    ...EXPOSE,
-    private: {
-      anonymousRows: [
-        { id: ID.anon, number: 1, show: "counts" },
-        { id: "R_kgDOgone00", number: 2 },
-      ],
-    },
-  });
-  test.each(cases)("%s", (name, change, rule) => {
-    const cfgFor = name.includes("wasn't collected") ? withGap : cfg;
+  test.each(cases)("%s", (_, change, rule, cfgFor = cfg) => {
     expect(checkShape(c, cfgFor, change(file as DataFile)).map((v) => v.rule)).toEqual([rule]);
   });
 
@@ -205,7 +205,7 @@ describe("leakTest scans the published text", () => {
   test.each<[string, string, TextRule]>([
     ["the owner of a private repo, found without being passed in", "made by acme", "unnamed-owner"],
     ["a private repo's node ID", `id ${ID.p1}`, "private-repo-id"],
-    ["a private repo's numeric ID", `"id": ${P3_DATABASE_ID},`, "private-repo-id"],
+    ["a private repo's numeric ID", `"id": ${DATABASE_ID.p3},`, "private-repo-id"],
     ["a second private repo's numeric ID", `#${DATABASE_ID.p2}`, "private-repo-id"],
     ["a legacy node ID as written", `id ${ID.legacy}`, "private-repo-id"],
     ["a legacy node ID, URL-encoded", `?id=${encodeURIComponent(ID.legacy)}`, "private-repo-id"],
@@ -224,7 +224,7 @@ describe("leakTest scans the published text", () => {
     ["a listed repo's node ID, which the config already publishes", ID.listed],
     ["a listed repo's numeric ID", `${DATABASE_ID.listed}`],
     ["an anonymous-row repo's numeric ID", `${DATABASE_ID.anon}`],
-    ["a number that merely contains a numeric ID", `${P3_DATABASE_ID}0 and 9${P3_DATABASE_ID}`],
+    ["a number that merely contains a numeric ID", `${DATABASE_ID.p3}0 and 9${DATABASE_ID.p3}`],
     ["a private repo's node ID in another case", ID.p1.toLowerCase()],
     ["an entity outside Unicode's range", "&#x110000; and &#99999999;"],
     ["a malformed URL escape", "%E0%A4%A"],
@@ -276,6 +276,33 @@ describe("leakTest scans the published text", () => {
       }).map((v) => v.rule);
     expect(scan("id O_kgDOxyz123")).toContain("unnamed-owner");
     expect(scan("id o_kgdoxyz123")).toEqual([]);
+  });
+
+  test("an owner's node ID is found when only a later repo of theirs carries it", () => {
+    const repos = [repo("R_kgDOnorow9", "acme/omega", true, ["Client"]), ...REPOS];
+    const col = collected(repos, DAYS);
+    const found = leakTest({
+      collected: col,
+      config: cfg,
+      dataFile: publish(col, cfg),
+      files: [{ path: "x", text: ACME_OWNER_ID }],
+      terms,
+    });
+    expect(found.map((v) => v.rule)).toEqual(["unnamed-owner"]);
+  });
+
+  test("a shown owner's node ID isn't flagged", () => {
+    const shownId = "O_kgDOocto01";
+    const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, ownerId: shownId } : r));
+    const col = collected(repos, DAYS);
+    const found = leakTest({
+      collected: col,
+      config: cfg,
+      dataFile: publish(col, cfg),
+      files: [{ path: "x", text: shownId }],
+      terms,
+    });
+    expect(found).toEqual([]);
   });
 
   test("an owner listed in named.owners isn't an unnamed owner", () => {

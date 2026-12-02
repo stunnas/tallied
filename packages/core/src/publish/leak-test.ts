@@ -1,11 +1,12 @@
 // The leak test: the text scan over every output file plus the shape check on the data file. It checks names and
-// identifiers, not figures (exposure.ts says why). It returns every violation it finds; a run is meant
+// identifiers, not figures (exposure.ts has the rule). It returns every violation it finds; a run is meant
 // to call it on everything it would publish before uploading anything, and stop on any violation. That call isn't
 // wired in yet: it comes with the Action.
 import type { TSchema } from "typebox";
 import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import { type DataFile, DataFileSchema } from "../schema/data-file.ts";
+import { ANONYMOUS_LABEL_PREFIX } from "../schema/fields.ts";
 import { type Collected, ownerOf, shortName } from "./collected.ts";
 import { checkShape, type ShapeViolation, unlistedPrivateRepos, unnamedPrivateRepos } from "./leak-shape.ts";
 import { type LeakTerms, type OutputFile, scanText, type TextViolation } from "./leak-text.ts";
@@ -20,7 +21,7 @@ export interface LeakInput {
   readonly files: readonly OutputFile[];
   /**
    * Terms beyond what `collected` and `config` give. The leak test already scans for unnamed private repos' names,
-   * the owners of every counted private repo and the IDs of private repos that aren't opted in or listed; add the
+   * their owners (unless shown anyway) and the IDs of private repos that aren't opted in or listed; add the
    * user's emails, source owners (logins and node IDs), and any forbidden words here.
    */
   readonly terms: Omit<
@@ -84,7 +85,7 @@ export function leakTest(input: LeakInput): LeakViolation[] {
 }
 
 /** The words of an anonymous row's label ("Private project N"). */
-const ANONYMOUS_LABEL_WORDS = ["private", "project"];
+const ANONYMOUS_LABEL_WORDS = ANONYMOUS_LABEL_PREFIX.toLowerCase().split(" ");
 
 /** Every field name and fixed value the data file's schema defines: Tallied writes these into every file. */
 const DATA_FILE_WORDS = schemaWords(DataFileSchema);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Value } from "typebox/value";
-import { PlainText } from "./fields.ts";
+import { anonymousLabel, anonymousLabelNumber, PlainText } from "./fields.ts";
 
 const Label = PlainText(40, "a test label");
 
@@ -59,5 +59,21 @@ describe("PlainText accepts", () => {
     ],
   ])("%s", (_, text) => {
     expect(Value.Check(Label, text)).toBe(true);
+  });
+});
+
+describe("the anonymous label", () => {
+  test.each([1, 7, 999])("reads back the number it was built with (%i)", (n) => {
+    expect(anonymousLabelNumber(anonymousLabel(n))).toBe(n);
+  });
+
+  test.each([
+    "Private project 0",
+    "Private project 01",
+    "Private project 1000",
+    "Private project",
+    "private project 1",
+  ])("isn't read from %p", (label) => {
+    expect(anonymousLabelNumber(label)).toBeUndefined();
   });
 });

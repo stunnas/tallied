@@ -13,6 +13,11 @@ export function isKnownLanguage(name: string): boolean {
   return KNOWN.has(name);
 }
 
+/** True for a name that may appear in a published language list: one on Linguist's list, or Other. */
+export function isPublishableLanguage(name: string): boolean {
+  return name === OTHER_LANGUAGE || isKnownLanguage(name);
+}
+
 /** The name as it may be published: itself when it's on the list, otherwise Other. */
 export function publishedLanguage(name: string): string {
   return isKnownLanguage(name) ? name : OTHER_LANGUAGE;

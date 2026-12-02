@@ -59,14 +59,13 @@ export const ID = {
   legacy: "MDEwOlJlcG9zaXRvcnkxMjM+NDU2/w==",
 } as const;
 
-/** Numeric IDs, as a source gives them: two of repos with no row and no listing, and two of repos already public. */
+/** Numeric IDs, as a source gives them: two of repos with no row and no listing, and two the public config lists. */
 export const DATABASE_ID = {
   p2: 734_000_201,
   p3: 812_345_678,
   anon: 650_000_101,
   listed: 650_000_202,
 } as const;
-export const P3_DATABASE_ID = DATABASE_ID.p3;
 
 /** The node ID of acme, the owner of two private repos, as its source gives it. */
 export const ACME_OWNER_ID = "O_kgDOacme01";

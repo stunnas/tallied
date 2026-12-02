@@ -1,7 +1,8 @@
 // Decides how each collected repo may appear: the one home of Tallied's rule for private work. Every repo, public or
 // private, with a row or not, counts in full in every total; what's held back is names and identifiers. Public repos and
 // private repos the user named appear by name, a private repo with an anonymous row appears as "Private project N"
-// with the number its config entry stores, and every other private repo has no row of its own.
+// with the number its config entry stores, and every other private repo has no row of its own. Aggregate figures are
+// published by design, so the leak test checks names, identifiers and the file's shape, never figures.
 import type { AnonymousRow, AnonymousShowLevel } from "../schema/config.ts";
 import type { DataFileRepo } from "../schema/data-file.ts";
 import { anonymousLabel } from "../schema/fields.ts";

@@ -3,6 +3,7 @@
 // publish/exposure.ts, and leakTest() (publish/leak-test.ts) checks it.
 import Type from "typebox";
 import {
+  ANONYMOUS_LABEL_PATTERN,
   AnonymousNumber,
   AnonymousShow,
   Count,
@@ -80,7 +81,7 @@ const Repo = Type.Union([
     {
       key: RepoKey,
       kind: Type.Literal("anonymous"),
-      name: Type.String({ pattern: "^Private project [1-9][0-9]{0,2}$" }),
+      name: Type.String({ pattern: ANONYMOUS_LABEL_PATTERN }),
     },
     { additionalProperties: false },
   ),

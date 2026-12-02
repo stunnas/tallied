@@ -1,8 +1,8 @@
 // The text half of the leak test: scans every output file for things that must never be published, in the forms a
 // renderer or encoder could turn them into (JSON escapes, URL encoding, HTML or XML entities, a change of case; node
-// IDs, owners' and private repos', are matched as written). Each kind of decoding is repeated up to four rounds (double encoding and more),
-// but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the rule, the file and the line,
-// never the text that matched, so reporting it can't leak it.
+// IDs, owners' and private repos', are matched as written). Each kind of decoding is repeated up to four rounds
+// (double encoding and more), but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the
+// rule, the file and the line, never the text that matched, so reporting it can't leak it.
 //
 // Private repos' numeric IDs are matched as whole numbers. A count that happens to equal one fails the test too, which
 // is safe: such IDs are large, so it's rare. Not covered here: owners' numeric IDs, which aren't collected; logs and
@@ -34,8 +34,8 @@ export interface LeakTerms {
   /**
    * Words the output may contain without leaking anything, such as shown repos' short names, group and source labels,
    * the time zone, every collected language name that's on GitHub Linguist's list, "Other", the anonymous label's
-   * words, and the data file's own field names and values. A private repo whose short name is one of these is still checked by its full owner/name, but not by its short name, which
-   * would otherwise match the word.
+   * words, and the data file's own field names and values. A private repo whose short name is one of these is still
+   * checked by its full owner/name, but not by its short name, which would otherwise match the word.
    */
   readonly publishedWords: readonly string[];
 }

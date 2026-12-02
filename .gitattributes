@@ -6,3 +6,5 @@
 *.mts text eol=lf
 *.toml text eol=lf
 bun.lock text eol=lf
+# Extensionless files a test hashes byte for byte.
+packages/core/src/languages/LINGUIST-LICENSE text eol=lf

@@ -2,7 +2,7 @@
 // who can push could have changed it, so it's treated as untrusted input: size-limited, version-checked, schema-checked
 // and cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
 // stages run.
-import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
+import { isPublishableLanguage } from "../languages/languages.ts";
 import { type DataFile, DataFileSchema } from "./data-file.ts";
 import { anonymousLabelNumber } from "./fields.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
@@ -111,7 +111,7 @@ function languageIssues(languages: readonly { name: string }[], table: string, r
     "repeats another language in this row",
   );
   languages.forEach((l, i) => {
-    if (l.name !== OTHER_LANGUAGE && !isKnownLanguage(l.name)) {
+    if (!isPublishableLanguage(l.name)) {
       issues.push({ path: pointer(table, row, "languages", i, "name"), message: "is not on GitHub Linguist's list" });
     }
   });

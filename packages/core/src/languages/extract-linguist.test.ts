@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { extractLanguageNames, linguistFile } from "./extract-linguist.ts";
+import { extractLanguageNames, gitBlobSha, linguistFile, parseArguments } from "./extract-linguist.ts";
 
 const SAMPLE = `# Comment at the top
 ---
@@ -20,6 +20,15 @@ describe("extractLanguageNames", () => {
     expect(extractLanguageNames(SAMPLE)).toEqual(["1C Enterprise", "Cap'n Proto", "Quoted: Name"]);
   });
 
+  test("keeps the file's order, even for names that look like numbers", () => {
+    expect(extractLanguageNames("Zig:\n  a: 1\n'4D':\n  a: 1\nAda:\n  a: 1\n")).toEqual(["Zig", "4D", "Ada"]);
+  });
+
+  test("refuses a name that isn't a valid published language name", () => {
+    expect(() => extractLanguageNames('"Bad\\u0007Name":\n  a: 1\n')).toThrow(/isn't a valid language name/);
+    expect(() => extractLanguageNames("123:\n  a: 1\n")).toThrow(/isn't a valid language name/);
+  });
+
   test("refuses a file whose top level isn't a mapping", () => {
     expect(() => extractLanguageNames("- a\n- b\n")).toThrow(/isn't a mapping/);
   });
@@ -29,7 +38,7 @@ describe("extractLanguageNames", () => {
   });
 
   test("refuses a language listed twice", () => {
-    expect(() => extractLanguageNames("Go:\n  type: programming\nGo:\n  type: programming\n")).toThrow();
+    expect(() => extractLanguageNames("Go:\n  type: programming\nGo:\n  type: programming\n")).toThrow(/didn't parse/);
   });
 });
 
@@ -52,5 +61,28 @@ describe("linguistFile", () => {
       license: "MIT, see LINGUIST-LICENSE",
       names: ["Go"],
     });
+  });
+});
+
+describe("gitBlobSha", () => {
+  test("gives what git hash-object gives", () => {
+    // git hash-object of a file holding "hello\n".
+    expect(gitBlobSha(Buffer.from("hello\n"))).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
+  });
+});
+
+describe("parseArguments", () => {
+  const sha = "a".repeat(40);
+  test("accepts a path, a release and three full SHAs", () => {
+    expect(parseArguments(["l.yml", "v9.7.0", sha, sha, sha])?.source.release).toBe("v9.7.0");
+  });
+
+  test.each([
+    ["a missing argument", ["l.yml", "v9.7.0", sha, sha]],
+    ["a release that isn't vX.Y.Z", ["l.yml", "latest", sha, sha, sha]],
+    ["a short SHA", ["l.yml", "v9.7.0", "abc123", sha, sha]],
+    ["an uppercase SHA", ["l.yml", "v9.7.0", "A".repeat(40), sha, sha]],
+  ])("refuses %s", (_, args) => {
+    expect(parseArguments(args)).toBeUndefined();
   });
 });
