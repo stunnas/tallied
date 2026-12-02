@@ -74,6 +74,29 @@ rule, file and line. It also checks the data file without trusting the filter (`
 exactly what the filter makes; each hidden repo must be indistinguishable from others in its block, or reach only the
 all-groups commit figures; and each anonymous row must hide what its setting says.
 
+## Cards: escaping and the card check
+
+Cards will hold outside text (repo and language names, labels) and, later, a user's own CSS, so
+`packages/render-cards` has two guards, in place before any real card exists:
+
+- **Escaping** (`packages/render-cards/src/escape.ts`): outside text goes into a card only through `escapeText` or
+  `escapeAttribute`, so it shows as text and never as markup.
+- **The card check** (`checkCard`, in `packages/render-cards/src/check/`): reads a card the way a browser would and
+  refuses anything not on its lists (`check/allow.ts` and `check/allow-css.ts`; each value's grammar is in the
+  file that reads it, as `check/allow.ts` says). No card can run script, load anything from outside itself, link
+  anywhere, or react to what the viewer does; it can follow their color scheme, motion and contrast settings, and
+  its animations start only on load or on a timer. What ships is the checked card written back out, never the
+  input. A user's own CSS is also checked on its own first (`checkUserCss`), and may not declare fonts. A violation
+  gives only its rule and a line, so the report can't leak the text.
+
+Cards can't use CSS custom properties, so a renderer resolves design tokens when it renders: each role becomes a
+class with plain values, restated under `prefers-color-scheme: dark`. The check reads cards as standalone SVG, the
+way an `<img>` loads them; a page that inlined cards in its own HTML would first need user CSS scoped to the card,
+and ids made unique to it, since the page resolves selectors, `url(#id)` and `aria-labelledby` across the whole
+document.
+
+The injection test, `packages/render-cards/src/injection.test.ts`, says in its header what it runs.
+
 ## Design tokens
 
 `tokens/tallied.tokens.json` is the source for every output's colors, shadows, spacing, radius, type and motion: the
