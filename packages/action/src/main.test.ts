@@ -68,6 +68,7 @@ async function read(site: Site, env: Record<string, string> = {}, approve = "") 
     GITHUB_EVENT_NAME: "schedule",
     GITHUB_TRIGGERING_ACTOR: "octo-cat",
     GITHUB_REF: "refs/heads/main",
+    GITHUB_RUN_ATTEMPT: "1",
     GITHUB_EVENT_PATH: join(root, "event.json"),
     GITHUB_STEP_SUMMARY: "summary.md",
     ...env,
@@ -129,6 +130,14 @@ describe("main read", () => {
     const { error, summary } = await read("broken", { ...byHand, GITHUB_REF: "refs/heads/try" }, "true");
     expect(error).toBeDefined();
     expect(summary).toContain("was ticked, but this run isn't on the default branch");
+  });
+
+  test("a re-run of the owner's approved run approves nothing, and the summary says to start a new run", async () => {
+    const { written, summary } = await read("no-pages", { ...byHand, GITHUB_RUN_ATTEMPT: "2" }, "true");
+    expect(labels(written)).toEqual([]);
+    expect(summary).toContain(
+      "can't approve this run: this run is a re-run, which keeps its first attempt's tallied.yml: start a new run",
+    );
   });
 
   test("with no event payload to name the default branch, nothing is approved, and the summary says why", async () => {

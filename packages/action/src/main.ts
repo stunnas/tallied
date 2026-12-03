@@ -56,6 +56,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     repositoryOwner: env.GITHUB_REPOSITORY_OWNER ?? "",
     ref: env.GITHUB_REF ?? "",
     defaultBranch: defaultBranchOf(await readEvent(env.GITHUB_EVENT_PATH)),
+    runAttempt: env.GITHUB_RUN_ATTEMPT ?? "",
     approveInput: wf.getInput("approve"),
   };
   const approveWidening = approvesWidening(approval);
@@ -73,8 +74,8 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     const ticked = refusal === undefined ? "" : `"Approve waiting changes" was ticked, but ${refusal}. `;
     wf.appendSummary(
       `## Tallied\n\nNothing was published: the approved settings couldn't be read (${baseline.reason}). The last ` +
-        `deploy stays. ${ticked}If this keeps happening, run this workflow by hand on the default branch with ` +
-        '"Approve waiting changes" ticked.\n',
+        `deploy stays. ${ticked}If this keeps happening, start a new run of this workflow (Run workflow, not ` +
+        'Re-run) on the default branch with "Approve waiting changes" ticked.\n',
     );
     throw new Error(`Nothing was written: the approved settings couldn't be read (${baseline.reason}).`);
   }

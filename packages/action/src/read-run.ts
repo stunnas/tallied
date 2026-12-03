@@ -46,7 +46,7 @@ export interface ReadRunInput {
   readonly approved: ApprovedSettings | undefined;
   /** How the baseline was found, for the summary. Defaults to found or absent, by `approved`. */
   readonly baseline?: BaselineState;
-  /** True only on a run the owner started by hand with the approval box ticked (approval.ts decides). */
+  /** True only on a new run the owner started by hand with the approval box ticked (approval.ts decides). */
   readonly approveWidening: boolean;
   /** Why a ticked approval box didn't approve this run (approval.ts), for the summary. */
   readonly approvalRefusal?: string;
@@ -148,8 +148,8 @@ export function runSummary(
     for (const change of changes) lines.push(`- ${describeChange(change)}`);
     lines.push(
       "",
-      "Everything else was published. To publish these too, check the config, then run this workflow by hand from " +
-        'the Actions tab on the default branch with "Approve waiting changes" ticked.',
+      "Everything else was published. To publish these too, check the config, then start a new run of this workflow " +
+        'from the Actions tab (Run workflow, not Re-run) on the default branch with "Approve waiting changes" ticked.',
     );
   }
   return `${lines.join("\n")}\n`;
