@@ -135,8 +135,9 @@ describe("main read", () => {
   test("a re-run of the owner's approved run approves nothing, and the summary says to start a new run", async () => {
     const { written, summary } = await read("no-pages", { ...byHand, GITHUB_RUN_ATTEMPT: "2" }, "true");
     expect(labels(written)).toEqual([]);
-    expect(summary).toContain("this run is a re-run");
-    expect(summary).toContain("start a new run");
+    expect(summary).toContain(
+      "can't approve this run: this run is a re-run, which keeps its first attempt's tallied.yml: start a new run",
+    );
   });
 
   test("with no event payload to name the default branch, nothing is approved, and the summary says why", async () => {

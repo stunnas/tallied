@@ -40,7 +40,7 @@ export function approvalRefusal(input: ApprovalInput): string | undefined {
   if (input.ref !== `refs/heads/${input.defaultBranch}`) return "this run isn't on the default branch";
   if (input.runAttempt === "") return "the run's attempt number (GITHUB_RUN_ATTEMPT) isn't set";
   if (input.runAttempt !== "1") {
-    return "this run is a re-run, which keeps an older commit's tallied.yml: start a new run";
+    return "this run is a re-run, which keeps its first attempt's tallied.yml: start a new run";
   }
   return undefined;
 }
