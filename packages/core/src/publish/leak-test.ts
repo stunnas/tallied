@@ -13,12 +13,16 @@ import { type LeakTerms, type OutputFile, scanText, type TextViolation } from ".
 
 export type LeakViolation = TextViolation | ShapeViolation;
 
+const DATA_FILE_NAME = "tallied.json";
+
 export interface LeakInput {
   readonly collected: Collected;
   readonly config: ResolvedConfig;
   readonly dataFile: DataFile;
   /** Every file that would be published, the data file's own text included. */
   readonly files: readonly OutputFile[];
+  /** The data file's path among `files`, where its own field names may appear as JSON keys. Default tallied.json. */
+  readonly dataFilePath?: string;
   /**
    * Terms beyond what `collected` and `config` give. The leak test already scans for unnamed private repos' names,
    * their owners (unless shown anyway) and the IDs of private repos that aren't opted in or listed; add the
@@ -26,7 +30,7 @@ export interface LeakInput {
    */
   readonly terms: Omit<
     LeakTerms,
-    "privateRepoNames" | "privateRepoNodeIds" | "privateRepoDatabaseIds" | "publishedWords" | "publishedKeys"
+    "privateRepoNames" | "privateRepoNodeIds" | "privateRepoDatabaseIds" | "publishedWords" | "dataFileKeys"
   >;
   /** The account that owns the user's Tallied repo: always named, since it's in the repo's own address. */
   readonly talliedOwner?: string;
@@ -79,7 +83,7 @@ export function leakTest(input: LeakInput): LeakViolation[] {
       privateRepoNodeIds,
       privateRepoDatabaseIds,
       publishedWords,
-      publishedKeys: DATA_FILE_KEYS,
+      dataFileKeys: { path: input.dataFilePath ?? DATA_FILE_NAME, keys: DATA_FILE_KEYS },
     }),
     ...checkShape(collected, config, file),
   ];

@@ -309,22 +309,27 @@ describe("leakTest scans the published text", () => {
   );
 
   test.each(["feat", "commits", "sessions", "date"])(
-    "a private repo named like a data-file field (%s) passes where the word is a key, and fails anywhere else",
+    "a private repo named like a data-file field (%s) passes where the word is a key in the data file, and fails anywhere else",
     (word) => {
       const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: `acme/${word}` } : r));
       const col = collected(repos, DAYS);
       const file = publish(col, cfg);
-      const scan = (t: string) =>
-        leakTest({ collected: col, config: cfg, dataFile: file, files: [{ path: "x", text: t }], terms })
+      const scan = (t: string, path = "tallied.json") =>
+        leakTest({ collected: col, config: cfg, dataFile: file, files: [{ path, text: t }], terms })
           .filter((v) => v.rule === "private-repo-name")
           .map((v) => v.rule);
       const text = JSON.stringify(file, null, 2);
       expect(text).toContain(`"${word}": `);
       expect(scan(text)).toEqual([]);
       expect(scan(JSON.stringify(file))).toEqual([]);
-      expect(scan(`<text>${word}</text>`)).toEqual(["private-repo-name"]);
+      // In the data file, the word anywhere but a key, and its full name anywhere, still fail.
       expect(scan(`{"name": "${word}"}`)).toEqual(["private-repo-name"]);
-      expect(scan(`Worked on ${word} today`)).toEqual(["private-repo-name"]);
+      expect(scan(`{"${word} x": 1}`)).toEqual(["private-repo-name"]);
+      expect(scan(`{"name": "acme/${word}"}`)).toContain("private-repo-name");
+      // In any other output, even as a key.
+      expect(scan(`{"${word}": 1}`, "summary.md")).toEqual(["private-repo-name"]);
+      expect(scan(`<text>${word}</text>`, "cards/a.svg")).toEqual(["private-repo-name"]);
+      expect(scan(`Worked on ${word} today`, "summary.md")).toEqual(["private-repo-name"]);
     },
   );
 

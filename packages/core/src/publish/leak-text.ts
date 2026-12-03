@@ -40,11 +40,11 @@ export interface LeakTerms {
    */
   readonly publishedWords: readonly string[];
   /**
-   * The data file's field names, such as "commits" or "docs" (a commit type). A private repo whose short name is one of
-   * these is matched by its short name everywhere except as a JSON key ("docs": 2), where the file writes the word
-   * itself; so a repo named docs still fails the test in a card, a summary or a value.
+   * The data file's path and field names, such as "commits" or "docs" (a commit type). A private repo whose short name
+   * is one of these is matched by its short name everywhere except as a JSON key ("docs": 2) in that one file, where
+   * every key is a schema field; so a repo named docs still fails the test anywhere else, keys in other files included.
    */
-  readonly publishedKeys?: readonly string[];
+  readonly dataFileKeys?: { readonly path: string; readonly keys: readonly string[] };
 }
 
 export interface OutputFile {
@@ -65,11 +65,12 @@ interface Check {
 const WORD = "a-z0-9_-";
 
 export function scanText(files: readonly OutputFile[], terms: LeakTerms): TextViolation[] {
-  const checks = buildChecks(terms);
+  const checks = buildChecks(terms, false);
+  const dataFileChecks = terms.dataFileKeys === undefined ? checks : buildChecks(terms, true);
   const violations: TextViolation[] = [];
   for (const file of files) {
     const variants = readings(file.text).map((original) => ({ original, lower: original.toLowerCase() }));
-    for (const check of checks) {
+    for (const check of file.path === terms.dataFileKeys?.path ? dataFileChecks : checks) {
       for (const { original, lower } of variants) {
         const text = check.caseSensitive ? original : lower;
         const at = text.search(check.pattern);
@@ -84,9 +85,9 @@ export function scanText(files: readonly OutputFile[], terms: LeakTerms): TextVi
 }
 
 /** One pattern per rule, so each reading of each file is scanned a handful of times however many terms there are. */
-function buildChecks(terms: LeakTerms): Check[] {
+function buildChecks(terms: LeakTerms, inDataFile: boolean): Check[] {
   const published = new Set(terms.publishedWords.map((w) => w.toLowerCase()));
-  const keys = new Set((terms.publishedKeys ?? []).map((w) => w.toLowerCase()));
+  const keys = new Set(inDataFile ? (terms.dataFileKeys?.keys ?? []).map((w) => w.toLowerCase()) : []);
   const repoWords: string[] = [];
   const keyWords: string[] = [];
   for (const full of terms.privateRepoNames) {
