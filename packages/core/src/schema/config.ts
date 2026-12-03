@@ -59,7 +59,8 @@ const Group = Type.Object(
     repos: Type.Optional(
       Type.Array(RepoRef, {
         maxItems: 2000,
-        description: "Single repos that count here, with your commits, PRs, reviews and issues in them. Not forks.",
+        description:
+          "Single repos that count here, with your commits, PRs, reviews and issues in them (only commits for a private repo only a later source's token can see). Not forks.",
       }),
     ),
     countReposYouDontOwn: Type.Optional(
