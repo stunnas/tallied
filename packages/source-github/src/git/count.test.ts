@@ -215,6 +215,34 @@ describe("readRepo", () => {
     await expect(readRepo({ remote })).rejects.toThrow(/must be an https:\/\/github\.com/);
   });
 
+  test("reports a log it can't parse as a read error that names nothing", async () => {
+    await history("bots");
+    const repo = built.get("bots") as BuiltRepo;
+    // A shell on PATH named git that answers every log with output that isn't Tallied's format.
+    const bin = await mkdtemp(join(tmpdir(), "tallied-fakegit-"));
+    try {
+      const real = execFileSync("sh", ["-c", "command -v git"]).toString().trim();
+      await Bun.write(
+        join(bin, "git"),
+        `#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && { printf 'not a log'; exit 0; }; done\nexec "${real}" "$@"\n`,
+      );
+      execFileSync("chmod", ["+x", join(bin, "git")]);
+      const path = process.env.PATH;
+      process.env.PATH = `${bin}:${path}`;
+      try {
+        const error = await readRepo({ remote: `file://${repo.dir}`, allowLocal: true }).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(ReadRepoError);
+        expect(String((error as Error).message)).toBe(
+          "couldn't read a repo's history (log: git log output has a commit without its header's end)",
+        );
+      } finally {
+        process.env.PATH = path;
+      }
+    } finally {
+      await rm(bin, { recursive: true, force: true });
+    }
+  });
+
   test("refuses a local path with a token, even for a test's own read", async () => {
     await expect(readRepo({ remote: "/tmp/repo", token: "dummy", allowLocal: true })).rejects.toThrow(
       /must be an https:\/\/github\.com/,

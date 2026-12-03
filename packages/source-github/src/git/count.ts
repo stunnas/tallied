@@ -63,17 +63,23 @@ function trailerPerson(value: string): { name: string; email: string } {
   return match === null ? { name: "", email: value.trim() } : { name: match[1] ?? "", email: (match[2] ?? "").trim() };
 }
 
+/** True for the user's GitHub noreply address: `<login>@` or `<id>+<login>@users.noreply.github.com`, any case. */
+export function isOwnNoreply(email: string, login: string): boolean {
+  const lower = email.trim().toLowerCase();
+  const at = lower.lastIndexOf("@");
+  if (at === -1 || lower.slice(at) !== "@users.noreply.github.com") return false;
+  const local = lower.slice(0, at);
+  const user = login.toLowerCase();
+  return local === user || local.replace(/^\d+\+/, "") === user;
+}
+
 function mineTest(identity: Identity): (email: string) => boolean {
   const emails = new Set(identity.emails.map((email) => email.trim().toLowerCase()));
   const login = identity.login.toLowerCase();
   return (email) => {
     const lower = email.trim().toLowerCase();
     if (lower === "" || BOT_EMAIL.test(lower)) return false;
-    if (emails.has(lower)) return true;
-    const at = lower.lastIndexOf("@");
-    if (lower.slice(at) !== "@users.noreply.github.com") return false;
-    const local = lower.slice(0, at);
-    return local === login || local.replace(/^\d+\+/, "") === login;
+    return emails.has(lower) || isOwnNoreply(lower, login);
   };
 }
 

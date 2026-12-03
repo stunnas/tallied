@@ -1,8 +1,9 @@
 // Turns the config's GitHub sources into what core publishes: the repos that count, each with its groups, and one row
 // per repo per day with commits and lines from git and PRs, reviews and issues from the API. The rules:
 //
-// - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label.
-//   Every token must act for the same account, the user, and no two may read the same owner.
+// - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
+//   missing, repeated or unknown token stops the collect. Every token must act for the same account, the user, and no
+//   two may read the same owner.
 // - Repos: every repo a source's owner owns counts in the groups that list that source, forks left out (as on
 //   GitHub's contribution graph). A group that counts repos you don't own (countReposYouDontOwn, and at least one
 //   source) also gets the repos, outside every source owner, where the user opened a PR, reviewed or opened an issue,
@@ -17,7 +18,8 @@
 //   own. Only the user's own commits have their files read. Lines of a commit over the import threshold aren't
 //   published yet.
 // - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
-//   own, those outside every source owner; each counts only in a collected repo.
+//   own, those outside every source owner, read with the first source's token (so a private repo only a later source
+//   sees gets its commits but not these); each counts only in a collected repo.
 // - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config.
 //   A failed read of GitHub or of a repo's history stops the collect, naming only the source's label.
 //
@@ -27,13 +29,13 @@
 import { type CollectedDay, type CollectedRepo, DEFAULTS, type LeakTerms, type ResolvedConfig } from "@tallied/core";
 import type { ActivityLists } from "./api/activity.ts";
 import { type Client, createClient } from "./api/client.ts";
-import { checkNamedRepos, type NamedRepoRef } from "./api/config-repos.ts";
+import { checkNamedRepos, type NamedRepoRef, shownOwnerLogins } from "./api/config-repos.ts";
 import { apiDays } from "./api/daily.ts";
 import { SourceError } from "./api/errors.ts";
 import { readElsewhere, readSource, type SourceRead } from "./api/read-source.ts";
 import { type GithubRepo, reposById } from "./api/repos.ts";
 import type { SourceIdentity } from "./api/source.ts";
-import { countCommits, type Identity, usersCommit } from "./git/count.ts";
+import { countCommits, type Identity, isOwnNoreply, usersCommit } from "./git/count.ts";
 import type { LogCommit } from "./git/log.ts";
 import { ReadRepoError, type ReadRepoInput, readRepo } from "./git/read-repo.ts";
 
@@ -99,7 +101,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
   const firstRead = checkIdentities(reads.map(({ read }) => read));
   const owners = reads.map(({ read }) => read.identity.owner);
   const identity: Identity = { emails: input.emails, login: firstRead.identity.viewer.login };
-  const shownOwners = new Set([...config.named.owners, input.talliedOwner].map((login) => login.toLowerCase()));
+  const shownOwners = shownOwnerLogins(config.named.owners, input.talliedOwner);
 
   const entries = new Map<string, Entry>();
   const lists: ActivityLists[] = reads.map(({ read }) => read);
@@ -298,17 +300,12 @@ function leakTerms(
   shownOwners: ReadonlySet<string>,
   viewer: SourceIdentity["viewer"],
 ): CollectTerms {
-  const login = viewer.login.toLowerCase();
-  const noreply = new Set([
-    `${login}@users.noreply.github.com`,
-    `${viewer.databaseId}+${login}@users.noreply.github.com`,
-  ]);
   return {
     unnamedOwners: owners
       .filter((owner) => !shownOwners.has(owner.login.toLowerCase()))
       .map((owner) => ({ login: owner.login, nodeId: owner.id })),
     emails: input.emails
       .map((email) => email.trim())
-      .filter((email) => email !== "" && !noreply.has(email.toLowerCase())),
+      .filter((email) => email !== "" && !isOwnNoreply(email, viewer.login)),
   };
 }

@@ -71,9 +71,10 @@ export async function readRepo(input: ReadRepoInput): Promise<LogCommit[]> {
       const output = await git("log", repo, logArgs(nonce, scope));
       try {
         return parseLog(output, nonce);
-      } catch {
-        // Its message could only describe git's output; it names nothing, but it isn't the read's error either.
-        throw new ReadRepoError("couldn't read a repo's history (log: its output didn't parse)");
+      } catch (error) {
+        // parseLog's messages describe the output's shape and name nothing, so the reason is kept.
+        const reason = error instanceof Error ? error.message : "its output didn't parse";
+        throw new ReadRepoError(`couldn't read a repo's history (log: ${reason})`);
       }
     };
     if (input.select === undefined) return await log();

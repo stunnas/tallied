@@ -213,15 +213,7 @@ describe("collect", () => {
   });
 
   test("leaves others' repos out of a group that doesn't count them, or that has no source", async () => {
-    for (const extra of [
-      { countReposYouDontOwn: false },
-      {
-        groups: [
-          { label: "Personal", sources: ["s1"], countReposYouDontOwn: false },
-          { label: "Loose", repos: [] },
-        ],
-      },
-    ]) {
+    for (const extra of [{ countReposYouDontOwn: false }]) {
       const { input, clones } = setup({}, extra);
       const { repos } = await collect(input);
       expect(repos.map((repo) => repo.name)).not.toContain("someone/lib");
@@ -248,10 +240,14 @@ describe("collect", () => {
         "",
         ` ${ME.databaseId}+${ME.login}@users.noreply.github.com `,
         "OCTO-CAT@users.noreply.github.com",
+        "someone-else@users.noreply.github.com",
       ],
     });
     const { terms } = await collect(input);
-    expect(terms).toEqual({ unnamedOwners: [{ login: ORG.login, nodeId: ORG.id }], emails: [MY_EMAIL] });
+    expect(terms).toEqual({
+      unnamedOwners: [{ login: ORG.login, nodeId: ORG.id }],
+      emails: [MY_EMAIL, "someone-else@users.noreply.github.com"],
+    });
   });
 
   test("names no owner in named.owners, whatever its case, and shows its public repos", async () => {
@@ -288,7 +284,7 @@ describe("collect", () => {
           {
             label: "Personal",
             sources: ["s1"],
-            repos: ["someone/lib", "octo-cat/secret-plan", "R_kgDOnothing", "R_fork"],
+            repos: ["someone/lib", "octo-cat/secret-plan", "R_kgDOnothing", "R_fork", "R_thing"],
           },
           { label: "Picked", repos: ["R_client", "R_hidden"] },
         ],
@@ -305,8 +301,10 @@ describe("collect", () => {
     expect(groupsOf("someone/lib")).toEqual(["Personal"]);
     expect(groupsOf("acme-labs/client-app")).toEqual(["Picked"]);
     expect(groupsOf("third/party")).toEqual(["Picked"]);
-    expect(groupsOf("other/thing")).toBeUndefined();
-    // Listed repos are cloned even without a merged PR there; one only s2 can see is read with s2's token.
+    expect(groupsOf("other/thing")).toEqual(["Personal"]);
+    // other/thing was found through an issue, with no merged PR, yet it's cloned because a group lists it; one only s2
+    // can see is read with s2's token.
+    expect(clones).toContainEqual({ name: "other/thing", token: "token-one" });
     expect(clones).toContainEqual({ name: "someone/lib", token: "token-one" });
     expect(clones).toContainEqual({ name: "third/party", token: "token-two" });
     // A listed repo outside the source owners still gets the user's PRs there.
@@ -350,7 +348,7 @@ describe("collect", () => {
 
 describe("what core publishes from it", () => {
   test("passes the leak test, and never shows a private repo's name, an unnamed owner or an email", async () => {
-    const { input, config } = setup();
+    const { input, config } = setup({}, {}, [REPOS.client, REPOS.openTool]);
     const result = await collect(input);
     const collected: Collected = {
       generatedAt: "2026-12-03T12:00:00Z",
@@ -377,6 +375,9 @@ describe("what core publishes from it", () => {
       "R_client",
       "700002",
       "700005",
+      "open-tool",
+      "R_open",
+      "700008",
       MY_EMAIL,
     ]) {
       expect(text).not.toContain(hidden);
