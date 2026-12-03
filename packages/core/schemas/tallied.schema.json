@@ -59,7 +59,7 @@
               "secret": {
                 "type": "string",
                 "pattern": "^TALLIED_SOURCE_[1-9][0-9]?$",
-                "description": "The name of the repository secret holding this source's read-only token. Never a value."
+                "description": "The name of the secret holding this source's read-only token, in the tallied-sources environment. Never a value."
               }
             },
             "additionalProperties": false
