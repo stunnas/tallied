@@ -3,9 +3,10 @@
 //
 // - Rate limits: a 403 or 429 with `retry-after`, or with `x-ratelimit-remaining: 0`, waits as long as GitHub asks
 //   (until the reset time it gives); a wait longer than MAX_WAIT_MS fails the read instead. A 429 with neither header
-//   waits a minute; a 403 with neither header is a refusal and fails. Each HTTP request sits through at most
-//   RATE_LIMIT_WAITS of these waits, counted apart from the retries below. A GraphQL answer with a RATE_LIMITED error
-//   gives no reset time, so the query waits one minute, then two, then three (each try a new HTTP request), then fails.
+//   waits a minute; a 403 with neither header is a refusal and fails. Each call to GitHub (one REST read, or one GraphQL
+//   try, its retries included) sits through at most RATE_LIMIT_WAITS of these waits, counted apart from the retries
+//   below. A GraphQL answer with a RATE_LIMITED error gives no reset time, so the query waits one minute, then two, then
+//   three (each try a new call), then fails.
 // - Passing failures: a 5xx answer, a network error, or a timeout or failure before or while the answer is read, is
 //   tried again, up to RETRIES times, with growing waits.
 // - Errors: a ClientError says what failed (the HTTP status, or the GraphQL error types) and never the response body,

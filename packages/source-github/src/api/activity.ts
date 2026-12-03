@@ -249,7 +249,6 @@ async function search<T>(
   options: ReadOptions,
   fields: string,
 ): Promise<T[]> {
-  checkLogins(label, options);
   const results: T[] = [];
   const seen = new Set<string>();
   const windows: [Date, Date][] = [[options.from, options.to]];

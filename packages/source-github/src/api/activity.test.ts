@@ -276,13 +276,18 @@ describe("search's edges", () => {
     ]);
   });
 
-  test("refuses an error with no type, and a RATE_LIMITED error that still comes with data", async () => {
-    for (const errors of [[{ message: "something" }], [{ type: "RATE_LIMITED" }]]) {
-      const queue = Array.from({ length: 5 }, () => ({ body: { ...searchPage([pr("PR_1")]), errors } }));
-      const github = fakeGithub({ queue });
-      await expect(pullRequests(fakeClient(github), "s1", MINE)).rejects.toThrow(
-        /GitHub returned (UNKNOWN|RATE_LIMITED)$/,
-      );
-    }
+  test.each([
+    ["an error with no type", [{ message: "something" }], "GitHub returned UNKNOWN", []],
+    [
+      "a RATE_LIMITED error that still comes with data",
+      [{ type: "RATE_LIMITED" }],
+      "GitHub returned RATE_LIMITED",
+      [60_000, 120_000, 180_000],
+    ],
+  ])("refuses %s", async (_, errors, message, waits) => {
+    const queue = Array.from({ length: 5 }, () => ({ body: { ...searchPage([pr("PR_1")]), errors } }));
+    const github = fakeGithub({ queue });
+    await expect(pullRequests(fakeClient(github), "s1", MINE)).rejects.toThrow(new RegExp(`${message}$`));
+    expect(github.waits).toEqual(waits);
   });
 });

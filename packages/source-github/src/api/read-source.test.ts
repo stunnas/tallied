@@ -306,6 +306,37 @@ describe("repo list edges", () => {
     await expect(ownedRepos(fakeClient(endless), "s1", "octo-cat")).rejects.toThrow("more repos than a read lists");
   });
 
+  test("leaves out a repo deleted before its releases are read, and keeps the others'", async () => {
+    const github = fakeGithub({
+      graphql: {
+        Releases: () => ({
+          data: {
+            nodes: [
+              {
+                id: "R_1",
+                releases: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: [
+                    {
+                      publishedAt: "2026-01-01T00:00:00Z",
+                      isDraft: false,
+                      isPrerelease: false,
+                      author: { login: "octo-cat" },
+                    },
+                  ],
+                },
+              },
+              null,
+            ],
+          },
+          errors: [{ type: "NOT_FOUND", path: ["nodes", 1] }],
+        }),
+      },
+    });
+    const releases = await releasesBy(fakeClient(github), "s1", ["R_1", "R_2"], "octo-cat");
+    expect(releases).toEqual([{ repo: "R_1", publishedAt: "2026-01-01T00:00:00Z", prerelease: false }]);
+  });
+
   test("keeps the releases already read from a repo deleted between pages", async () => {
     const github = fakeGithub({
       graphql: {
