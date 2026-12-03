@@ -4,11 +4,12 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
-import { type CountOptions, countCommits, dayFormatter, type GitDay, IMPORT_THRESHOLD } from "./count.ts";
+import { dayFormatter } from "../day.ts";
+import { type CountOptions, countCommits, type GitDay, IMPORT_THRESHOLD, usersCommit } from "./count.ts";
 import type { LogCommit } from "./log.ts";
-import { cloneArgs, failureReason, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
+import { cloneArgs, failureReason, gitOptions, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
 
 const IDENTITY = { emails: [...ME.emails], login: ME.login };
 const OPTIONS: CountOptions = { timezone: "UTC", coAuthoredLines: "none", exclude: [] };
@@ -22,7 +23,7 @@ async function history(name: ScenarioName): Promise<LogCommit[]> {
   built.set(name, repo);
   // A fixture serves partial clones only when asked to, as GitHub always does.
   repo.git("config", "uploadpack.allowFilter", "true");
-  const commits = await readRepo({ remote: `file://${repo.dir}` });
+  const commits = await readRepo({ remote: `file://${repo.dir}`, allowLocal: true });
   histories.set(name, commits);
   return commits;
 }
@@ -184,9 +185,11 @@ describe("readRepo", () => {
     const root = await mkdtemp(join(tmpdir(), "tallied-root-"));
     try {
       const repo = built.get("bots") as BuiltRepo;
-      await readRepo({ remote: `file://${repo.dir}`, workRoot: root });
+      await readRepo({ remote: `file://${repo.dir}`, workRoot: root, allowLocal: true });
       expect(await readdir(root)).toEqual([]);
-      await expect(readRepo({ remote: join(root, "no-such-repo"), workRoot: root })).rejects.toThrow(ReadRepoError);
+      await expect(readRepo({ remote: join(root, "no-such-repo"), workRoot: root, allowLocal: true })).rejects.toThrow(
+        ReadRepoError,
+      );
       expect(await readdir(root)).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -195,7 +198,7 @@ describe("readRepo", () => {
 
   test("reports a failure without the remote or git's output", async () => {
     const remote = join(tmpdir(), "acme-secret-project-does-not-exist");
-    const error = await readRepo({ remote }).catch((e: unknown) => e);
+    const error = await readRepo({ remote, allowLocal: true }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ReadRepoError);
     expect(String((error as Error).message)).not.toContain("acme-secret-project");
     expect(Object.keys(error as object)).not.toContain("stderr");
@@ -207,8 +210,88 @@ describe("readRepo", () => {
     ["ssh", "git@github.com:octo/repo.git"],
     ["a path that starts with a dash", "-uhttps://github.com/octo/repo"],
     ["a github.com address with extra parts", "https://github.com/octo/repo/tree/main"],
-  ])("refuses a token with %s, before running git", async (_, remote) => {
+  ])("refuses %s, with a token or without, before running git", async (_, remote) => {
     await expect(readRepo({ remote, token: "dummy" })).rejects.toThrow(/must be an https:\/\/github\.com/);
+    await expect(readRepo({ remote })).rejects.toThrow(/must be an https:\/\/github\.com/);
+  });
+
+  // A POSIX shell stands in for git here, so this one test doesn't run on Windows.
+  test.skipIf(process.platform === "win32")(
+    "reports a log it can't parse as a read error that names nothing",
+    async () => {
+      await history("bots");
+      const repo = built.get("bots") as BuiltRepo;
+      // A shell on PATH named git that answers every log with output that isn't Tallied's format.
+      const bin = await mkdtemp(join(tmpdir(), "tallied-fakegit-"));
+      try {
+        const real = execFileSync("sh", ["-c", "command -v git"]).toString().trim();
+        await Bun.write(
+          join(bin, "git"),
+          `#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && { printf 'not a log'; exit 0; }; done\nexec "${real}" "$@"\n`,
+        );
+        execFileSync("chmod", ["+x", join(bin, "git")]);
+        const path = process.env.PATH;
+        process.env.PATH = `${bin}${delimiter}${path}`;
+        try {
+          const error = await readRepo({ remote: `file://${repo.dir}`, allowLocal: true }).catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(ReadRepoError);
+          expect(String((error as Error).message)).toBe(
+            "couldn't read a repo's history (log: git log output has a commit without its header's end)",
+          );
+        } finally {
+          process.env.PATH = path;
+        }
+      } finally {
+        await rm(bin, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test("refuses a local path with a token, even for a test's own read", async () => {
+    await expect(readRepo({ remote: "/tmp/repo", token: "dummy", allowLocal: true })).rejects.toThrow(
+      /must be an https:\/\/github\.com/,
+    );
+  });
+
+  test.each(Object.keys(SCENARIOS) as ScenarioName[])(
+    "on %p, reading files only for the user's commits, one commit per call, counts the same as reading them all",
+    async (name) => {
+      await history(name);
+      const repo = built.get(name) as BuiltRepo;
+      const selected = await readRepo({
+        remote: `file://${repo.dir}`,
+        allowLocal: true,
+        select: usersCommit(IDENTITY),
+        commitsPerCall: 1,
+      });
+      for (const options of [
+        OPTIONS,
+        { ...OPTIONS, coAuthoredLines: "split" as const },
+        { ...OPTIONS, coAuthoredLines: "full" as const, exclude: ["docs/**", "*.md"] },
+      ]) {
+        expect(countCommits(selected, IDENTITY, options)).toEqual(await count(name, options));
+      }
+      expect(selected.every((commit) => usersCommit(IDENTITY)(commit))).toBe(true);
+    },
+  );
+
+  test.each([
+    ["a token", true, false],
+    ["no token", false, false],
+    ["a token, even asked for local", true, true],
+  ])("with %s, git may use https alone, and never runs hooks", (_, withToken, local) => {
+    const options = gitOptions(withToken, local);
+    expect(options).toContain("protocol.allow=never");
+    expect(options).toContain("protocol.https.allow=always");
+    expect(options).not.toContain("protocol.file.allow=always");
+    expect(options).toContain("core.hooksPath=/dev/null");
+    expect(options.some((option) => option.startsWith("credential.https://github.com.helper="))).toBe(withToken);
+  });
+
+  test("a test's own local read may also use file, and gets no credential helper", () => {
+    const options = gitOptions(false, true);
+    expect(options).toContain("protocol.file.allow=always");
+    expect(options.some((option) => option.startsWith("credential"))).toBe(false);
   });
 });
 

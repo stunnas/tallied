@@ -20,6 +20,7 @@
 // anyone who can push to a counted repo can commit under the user's address.
 
 import { type LanguageLines, languageOfPath, MAX_CHECKED_PATH, type ResolvedConfig, skippedPath } from "@tallied/core";
+import { dayFormatter } from "../day.ts";
 import { compileExclude } from "./exclude.ts";
 import type { LogCommit, LogFile } from "./log.ts";
 
@@ -62,35 +63,43 @@ function trailerPerson(value: string): { name: string; email: string } {
   return match === null ? { name: "", email: value.trim() } : { name: match[1] ?? "", email: (match[2] ?? "").trim() };
 }
 
+/** True for the user's GitHub noreply address: `<login>@` or `<id>+<login>@users.noreply.github.com`, any case. */
+export function isOwnNoreply(email: string, login: string): boolean {
+  const lower = email.trim().toLowerCase();
+  const at = lower.lastIndexOf("@");
+  if (at === -1 || lower.slice(at) !== "@users.noreply.github.com") return false;
+  const local = lower.slice(0, at);
+  const user = login.toLowerCase();
+  return local === user || local.replace(/^\d+\+/, "") === user;
+}
+
 function mineTest(identity: Identity): (email: string) => boolean {
   const emails = new Set(identity.emails.map((email) => email.trim().toLowerCase()));
   const login = identity.login.toLowerCase();
   return (email) => {
     const lower = email.trim().toLowerCase();
     if (lower === "" || BOT_EMAIL.test(lower)) return false;
-    if (emails.has(lower)) return true;
-    const at = lower.lastIndexOf("@");
-    if (lower.slice(at) !== "@users.noreply.github.com") return false;
-    const local = lower.slice(0, at);
-    return local === login || local.replace(/^\d+\+/, "") === login;
+    return emails.has(lower) || isOwnNoreply(lower, login);
   };
 }
 
-/** A function giving the calendar day, as YYYY-MM-DD, that an instant falls on in a time zone. */
-export function dayFormatter(timezone: string): (isoDate: string) => string | undefined {
-  const format = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  return (isoDate) => {
-    const instant = new Date(isoDate);
-    if (Number.isNaN(instant.getTime())) return undefined;
-    const parts = format.formatToParts(instant);
-    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-    return `${part("year")}-${part("month")}-${part("day")}`;
-  };
+/** Everyone on a commit, by lowercased address: its author and co-authors, bots and empty addresses left out. */
+function peopleOn(commit: LogCommit): Set<string> {
+  const people = new Set<string>();
+  for (const { name, email } of [
+    { name: commit.authorName, email: commit.authorEmail },
+    ...commit.coAuthors.map(trailerPerson),
+  ]) {
+    const lower = email.trim().toLowerCase();
+    if (lower !== "" && !isBot(name, lower)) people.add(lower);
+  }
+  return people;
+}
+
+/** A test for the commits countCommits counts: not a bot's, and with the user as author or co-author. */
+export function usersCommit(identity: Identity): (commit: LogCommit) => boolean {
+  const isMine = mineTest(identity);
+  return (commit) => !isBot(commit.authorName, commit.authorEmail) && [...peopleOn(commit)].some(isMine);
 }
 
 type CountedFile = LogFile & { readonly added: number; readonly removed: number };
@@ -110,14 +119,7 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
 
   for (const commit of commits) {
     if (isBot(commit.authorName, commit.authorEmail)) continue;
-    const people = new Set<string>();
-    for (const { name, email } of [
-      { name: commit.authorName, email: commit.authorEmail },
-      ...commit.coAuthors.map(trailerPerson),
-    ]) {
-      const lower = email.trim().toLowerCase();
-      if (lower !== "" && !isBot(name, lower)) people.add(lower);
-    }
+    const people = peopleOn(commit);
     const mine = [...people].filter(isMine);
     if (mine.length === 0) continue;
 

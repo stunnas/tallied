@@ -92,6 +92,7 @@ export function repoNode(id: string, name: string, extra: Record<string, unknown
     isPrivate: false,
     isFork: false,
     isArchived: false,
+    isEmpty: false,
     stargazerCount: 0,
     forkCount: 0,
     createdAt: "2024-01-01T00:00:00Z",

@@ -32,13 +32,18 @@ function ownerLogin(name: string): string {
   return (name.split("/")[0] ?? "").toLowerCase();
 }
 
+/** The owners that may be shown by name: named.owners and the Tallied repo's owner, lowercased. */
+export function shownOwnerLogins(namedOwners: readonly string[], talliedOwner: string): Set<string> {
+  return new Set([...namedOwners, talliedOwner].map((login) => login.toLowerCase()));
+}
+
 export async function checkNamedRepos(
   client: Client,
   label: string,
   refs: readonly NamedRepoRef[],
   rules: NamedRepoRules,
 ): Promise<{ readonly repos: readonly CheckedRepo[]; readonly problems: readonly string[] }> {
-  const named = new Set([...rules.namedOwners, rules.talliedOwner].map((login) => login.toLowerCase()));
+  const named = shownOwnerLogins(rules.namedOwners, rules.talliedOwner);
   const sourceOwners = new Set(rules.sourceOwners);
   const repos: CheckedRepo[] = [];
   const problems: string[] = [];

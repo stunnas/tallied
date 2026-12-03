@@ -3,7 +3,8 @@
 // format, and its trailer values come from commit messages, which can hold any control character; so each read uses a
 // random nonce in every separator, which no commit written beforehand can contain. Renames are detected (-M) and
 // counted under the new path, so moving a file isn't counted as rewriting it. Needs a git with partial clone and
-// `%(trailers:key=…,valueonly,separator=…)`, as GitHub's runners have.
+// `%(trailers:key=…,valueonly,separator=…)`, as GitHub's runners have. A read can also list commits without their files,
+// which fetches no file contents, or read only given commits (logArgs's scope).
 
 import { randomBytes } from "node:crypto";
 
@@ -37,9 +38,23 @@ function separators(nonce: string) {
   return { record: `\x1e${nonce}`, field: `\x1f${nonce}`, trailer: `\x1d${nonce}` };
 }
 
-/** The arguments `git log` runs with, from the newest commit of HEAD down, with this read's nonce in its separators. */
-export function logArgs(nonce: string): string[] {
+export interface LogScope {
+  /** List each commit's changed files and line counts. Without them git fetches no file contents. Default true. */
+  readonly files?: boolean;
+  /** Read only these commits (full SHAs), not HEAD's history. */
+  readonly commits?: readonly string[];
+}
+
+/**
+ * The arguments `git log` runs with, with this read's nonce in its separators: by default HEAD's whole history, newest
+ * first, with each commit's files; or only the given commits.
+ */
+export function logArgs(nonce: string, scope: LogScope = {}): string[] {
   if (!/^[0-9a-f]{32}$/.test(nonce)) throw new Error("the separator nonce must be 32 hex digits");
+  const commits = scope.commits;
+  if (commits !== undefined && (commits.length === 0 || !commits.every((sha) => /^[0-9a-f]{40}$/.test(sha)))) {
+    throw new Error("commits to read must be full SHAs, at least one");
+  }
   const record = `%x1e${nonce}`;
   const field = `%x1f${nonce}`;
   const trailers = `%(trailers:key=Co-authored-by,valueonly,separator=%x1d${nonce})`;
@@ -48,16 +63,17 @@ export function logArgs(nonce: string): string[] {
     "core.quotePath=false",
     "log",
     "-z",
-    "-M",
-    "--numstat",
+    ...(scope.files === false ? [] : ["-M", "--numstat"]),
     `--format=${record}%H${field}%P${field}%ae${field}%an${field}%aI${field}${trailers}${field}`,
-    "HEAD",
+    ...(commits === undefined ? ["HEAD"] : ["--no-walk=unsorted", ...commits]),
   ];
 }
 
 /** Strict ISO 8601 with an offset, as %aI prints it. */
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
 
+// Its error messages reach the run's log (read-repo.ts passes them on), so each is a fixed string: never put anything
+// from git's output in one.
 export function parseLog(output: string, nonce: string): LogCommit[] {
   const { record: RECORD, field: FIELD, trailer: TRAILER } = separators(nonce);
   const commits: LogCommit[] = [];

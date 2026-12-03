@@ -1,7 +1,7 @@
 // The API half's daily counts per repo: PRs opened and merged, reviews and issues opened, each on the day it happened
 // in the configured time zone. These are the count fields of core's daily rows; lines and commits come from git.
 
-import { dayFormatter } from "../git/count.ts";
+import { dayFormatter } from "../day.ts";
 import type { ActivityLists } from "./activity.ts";
 
 export interface ApiDay {

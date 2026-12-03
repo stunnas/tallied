@@ -24,6 +24,8 @@ import {
 
 export const DEFAULTS = {
   countReposYouDontOwn: true,
+  /** The time zone days are counted in until the config sets one. */
+  timezone: "UTC",
   coAuthoredLines: "none",
   languagesTop: 5,
   languagesMinShare: 0.01,
@@ -52,10 +54,18 @@ const Group = Type.Object(
   {
     label: GroupLabel,
     sources: Type.Optional(
-      Type.Array(SourceLabel, { maxItems: 99, description: "Sources whose repos all count here." }),
+      Type.Array(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." }),
     ),
-    repos: Type.Optional(Type.Array(RepoRef, { maxItems: 2000, description: "Single repos that count here." })),
-    countReposYouDontOwn: Type.Optional(Type.Boolean()),
+    repos: Type.Optional(
+      Type.Array(RepoRef, {
+        maxItems: 2000,
+        description:
+          "Single repos that count here, with your commits, PRs, reviews and issues in them (for a private repo outside every source owner that only a source after the first can see, only its commits and lines). Not forks.",
+      }),
+    ),
+    countReposYouDontOwn: Type.Optional(
+      Type.Boolean({ description: "This group's own countReposYouDontOwn; it needs at least one source." }),
+    ),
   },
   { additionalProperties: false },
 );
@@ -108,7 +118,7 @@ export const ConfigSchema = Type.Object(
     ),
     countReposYouDontOwn: Type.Optional(
       Type.Boolean({
-        description: `Count your commits in repos you don't own. Default ${DEFAULTS.countReposYouDontOwn}.`,
+        description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`,
       }),
     ),
     coAuthoredLines: Type.Optional(

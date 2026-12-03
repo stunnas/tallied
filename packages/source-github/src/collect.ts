@@ -1,0 +1,311 @@
+// Turns the config's GitHub sources into what core publishes: the repos that count, each with its groups, and one row
+// per repo per day with commits and lines from git and PRs, reviews and issues from the API. The rules:
+//
+// - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
+//   missing, repeated or unknown token stops the collect. Every token must act for the same account, the user, and no
+//   two may read the same owner.
+// - Repos: every repo a source's owner owns counts in the groups that list that source, forks left out (as on
+//   GitHub's contribution graph). A group that counts repos you don't own (countReposYouDontOwn, and at least one
+//   source) also gets the repos, outside every source owner, where the user opened a PR, reviewed or opened an issue,
+//   forks left out; they're found with the first source's token, so a private repo only another source's token sees
+//   isn't found. A group's own `repos` add theirs: by owner/name only when public (api/config-repos.ts), or by node
+//   ID, looked up with each source's token in turn; a fork there is reported as a problem. A repo in no group isn't
+//   collected.
+// - Names: a public repo of a source owner that isn't in named.owners (and doesn't own the Tallied repo) is collected
+//   as private, so it counts in every total but its name, which shows the owner, is never published.
+// - Lines: a repo's history is cloned and counted (git/count.ts) when the repo isn't empty and is a source owner's,
+//   one a group lists in `repos`, or one where the user has a merged PR, since only merged work is in a repo you don't
+//   own. Only the user's own commits have their files read. Lines of a commit over the import threshold aren't
+//   published yet.
+// - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
+//   own, those outside every source owner, read with the first source's token (so a private repo only a later source
+//   sees gets its commits but not these); each counts only in a collected repo.
+// - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config.
+//   A failed read of GitHub or of a repo's history stops the collect, naming only the source's label.
+//
+// It also returns the terms the leak test needs beyond what the repos give: the sources' owners that aren't named,
+// and the user's emails other than their own GitHub noreply address.
+
+import { type CollectedDay, type CollectedRepo, DEFAULTS, type LeakTerms, type ResolvedConfig } from "@tallied/core";
+import type { ActivityLists } from "./api/activity.ts";
+import { type Client, createClient } from "./api/client.ts";
+import { checkNamedRepos, type NamedRepoRef, shownOwnerLogins } from "./api/config-repos.ts";
+import { apiDays } from "./api/daily.ts";
+import { SourceError } from "./api/errors.ts";
+import { readElsewhere, readSource, type SourceRead } from "./api/read-source.ts";
+import { type GithubRepo, reposById } from "./api/repos.ts";
+import type { SourceIdentity } from "./api/source.ts";
+import { countCommits, type Identity, isOwnNoreply, usersCommit } from "./git/count.ts";
+import type { LogCommit } from "./git/log.ts";
+import { ReadRepoError, type ReadRepoInput, readRepo } from "./git/read-repo.ts";
+
+export interface SourceToken {
+  readonly label: string;
+  readonly token: string;
+  /** The `<secret>_OWNER` value, when set. */
+  readonly ownerLogin?: string | undefined;
+}
+
+export interface CollectInput {
+  readonly config: ResolvedConfig;
+  /** One per source in the config, matched by label. */
+  readonly sources: readonly SourceToken[];
+  /** TALLIED_EMAILS: the addresses the user commits with. */
+  readonly emails: readonly string[];
+  /** The account that owns the user's Tallied repo, which is always named. */
+  readonly talliedOwner: string;
+  readonly now: Date;
+  /** Tests stand in for GitHub and for git. */
+  readonly clientFor?: (token: string) => Client;
+  readonly readHistory?: (input: ReadRepoInput) => Promise<LogCommit[]>;
+}
+
+export type CollectTerms = Pick<LeakTerms, "unnamedOwners" | "emails">;
+
+export interface CollectResult {
+  readonly repos: readonly CollectedRepo[];
+  readonly days: readonly CollectedDay[];
+  readonly terms: CollectTerms;
+  /** Repos the config names that can't be used, by their place in the config. Any problem should stop the run. */
+  readonly problems: readonly string[];
+}
+
+/** One source with what's read through it. */
+interface Source {
+  readonly token: SourceToken;
+  readonly client: Client;
+}
+
+interface Entry {
+  readonly repo: GithubRepo;
+  /** The source whose token reads it. */
+  readonly source: Source;
+  readonly groups: Set<string>;
+  clone: boolean;
+}
+
+export async function collect(input: CollectInput): Promise<CollectResult> {
+  const { config } = input;
+  const sources = matchSources(input);
+  const first = sources[0] as Source;
+  const reads: { source: Source; read: SourceRead }[] = [];
+  for (const source of sources) {
+    const read = await readSource({
+      client: source.client,
+      label: source.token.label,
+      ownerLogin: source.token.ownerLogin,
+      now: input.now,
+    });
+    reads.push({ source, read });
+  }
+  const firstRead = checkIdentities(reads.map(({ read }) => read));
+  const owners = reads.map(({ read }) => read.identity.owner);
+  const identity: Identity = { emails: input.emails, login: firstRead.identity.viewer.login };
+  const shownOwners = shownOwnerLogins(config.named.owners, input.talliedOwner);
+
+  const entries = new Map<string, Entry>();
+  const lists: ActivityLists[] = reads.map(({ read }) => read);
+  for (const { source, read } of reads) {
+    const groups = config.groups.filter((group) => group.sources.includes(read.label)).map((group) => group.label);
+    for (const repo of read.repos) {
+      if (!repo.fork) entries.set(repo.id, { repo, source, groups: new Set(groups), clone: !repo.empty });
+    }
+  }
+
+  const elsewhereGroups = config.groups
+    .filter((group) => group.countReposYouDontOwn && group.sources.length > 0)
+    .map((group) => group.label);
+  const listsRepos = config.groups.some((group) => group.repos.length > 0);
+  if (elsewhereGroups.length > 0 || listsRepos) {
+    const elsewhere = await readElsewhere(first.client, first.token.label, firstRead.identity, owners, input.now);
+    lists.push(elsewhere);
+    const merged = new Set(elsewhere.pullRequests.filter((pr) => pr.state === "MERGED").map((pr) => pr.repo));
+    for (const repo of elsewhere.repos) {
+      if (repo.fork || entries.has(repo.id)) continue;
+      const clone = merged.has(repo.id) && !repo.empty;
+      entries.set(repo.id, { repo, source: first, groups: new Set(elsewhereGroups), clone });
+    }
+  }
+
+  const problems = await addGroupRepos(input, sources, entries, owners);
+
+  const counted = [...entries.values()].filter((entry) => entry.groups.size > 0);
+  const timezone = config.timezone ?? DEFAULTS.timezone;
+  const days = new Map<string, Row>();
+  const row = (date: string, repo: string): Row => {
+    const key = `${date} ${repo}`;
+    let existing = days.get(key);
+    if (existing === undefined) {
+      existing = { date, repo, ...zeroActivity(), languages: [] };
+      days.set(key, existing);
+    }
+    return existing;
+  };
+  const ids = new Set(counted.map((entry) => entry.repo.id));
+  const inCounted = <T extends { repo: string }>(items: readonly T[]) => items.filter((item) => ids.has(item.repo));
+  const apiLists: ActivityLists = {
+    pullRequests: inCounted(lists.flatMap((list) => list.pullRequests)),
+    reviews: inCounted(lists.flatMap((list) => list.reviews)),
+    issues: inCounted(lists.flatMap((list) => list.issues)),
+  };
+  for (const day of apiDays(apiLists, timezone)) {
+    const target = row(day.date, day.repo);
+    target.prsOpened += day.prsOpened;
+    target.prsMerged += day.prsMerged;
+    target.reviews += day.reviews;
+    target.issuesOpened += day.issuesOpened;
+  }
+
+  const readHistory = input.readHistory ?? readRepo;
+  const options = { timezone, coAuthoredLines: config.coAuthoredLines, exclude: config.exclude };
+  for (const entry of counted) {
+    if (!entry.clone) continue;
+    let commits: LogCommit[];
+    try {
+      commits = await readHistory({
+        remote: `https://github.com/${entry.repo.name}.git`,
+        token: entry.source.token.token,
+        select: usersCommit(identity),
+      });
+    } catch (error) {
+      if (error instanceof ReadRepoError) throw new SourceError(`source ${entry.source.token.label}: ${error.message}`);
+      throw error;
+    }
+    for (const day of countCommits(commits, identity, options)) {
+      const target = row(day.date, entry.repo.id);
+      target.commits += day.commits;
+      target.linesAdded += day.linesAdded;
+      target.linesRemoved += day.linesRemoved;
+      target.languages = day.languages;
+    }
+  }
+
+  const unnamedOwnerIds = new Set(
+    owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
+  );
+  return {
+    repos: counted.map(({ repo, groups }) => ({
+      id: repo.id,
+      databaseId: repo.databaseId,
+      name: repo.name,
+      ownerId: repo.ownerId,
+      private: repo.private || unnamedOwnerIds.has(repo.ownerDatabaseId),
+      groups: config.groups.map((group) => group.label).filter((label) => groups.has(label)),
+    })),
+    days: [...days.values()].sort((a, b) => compareText(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
+    terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer),
+    problems,
+  };
+}
+
+type Row = { -readonly [K in keyof CollectedDay]: CollectedDay[K] };
+
+function zeroActivity() {
+  return { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, linesAdded: 0, linesRemoved: 0 };
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Each of the config's sources with its token and client, in the config's order. A missing or extra token stops. */
+function matchSources(input: CollectInput): Source[] {
+  const labels = input.config.sources.map((source) => source.label);
+  if (labels.length === 0) throw new SourceError("no source to read");
+  const byLabel = new Map<string, SourceToken>();
+  for (const token of input.sources) {
+    if (byLabel.has(token.label)) throw new SourceError(`source ${token.label}: given twice`);
+    if (!labels.includes(token.label)) throw new SourceError(`source ${token.label}: not in the config`);
+    byLabel.set(token.label, token);
+  }
+  const clientFor = input.clientFor ?? ((token: string) => createClient({ token }));
+  return labels.map((label) => {
+    const token = byLabel.get(label);
+    if (token === undefined) throw new SourceError(`source ${label}: no token given`);
+    return { token, client: clientFor(token.token) };
+  });
+}
+
+/** The first source's read. Sources acting for different accounts, or reading the same owner, stop the read. */
+function checkIdentities(reads: readonly SourceRead[]): SourceRead {
+  const [first, ...rest] = reads;
+  if (first === undefined) throw new SourceError("no source to read");
+  for (const read of rest) {
+    if (read.identity.viewer.databaseId !== first.identity.viewer.databaseId) {
+      throw new SourceError(`source ${read.label}: its token acts for another account than source ${first.label}'s`);
+    }
+  }
+  const seen = new Map<number, string>();
+  for (const read of reads) {
+    const other = seen.get(read.identity.owner.databaseId);
+    if (other !== undefined) throw new SourceError(`sources ${other} and ${read.label} read the same owner`);
+    seen.set(read.identity.owner.databaseId, read.label);
+  }
+  return first;
+}
+
+/** Adds each group's own repos to it: names checked to be public, node IDs looked up with each source in turn. */
+async function addGroupRepos(
+  input: CollectInput,
+  sources: readonly Source[],
+  entries: Map<string, Entry>,
+  owners: readonly SourceIdentity["owner"][],
+): Promise<string[]> {
+  const first = sources[0] as Source;
+  const groupAt = new Map<string, string>();
+  const named: NamedRepoRef[] = [];
+  const byId: { place: string; id: string }[] = [];
+  input.config.groups.forEach((group, g) => {
+    group.repos.forEach((ref, r) => {
+      const place = `groups[${g}].repos[${r}]`;
+      groupAt.set(place, group.label);
+      if (ref.includes("/")) named.push({ place, name: ref });
+      else byId.push({ place, id: ref });
+    });
+  });
+  const checked = await checkNamedRepos(first.client, first.token.label, named, {
+    sourceOwners: owners.map((owner) => owner.databaseId),
+    namedOwners: input.config.named.owners,
+    talliedOwner: input.talliedOwner,
+  });
+  const problems = [...checked.problems];
+  for (const want of [...checked.repos, ...byId]) {
+    let entry = entries.get(want.id);
+    let fork = false;
+    for (const source of sources) {
+      if (entry !== undefined) break;
+      const [repo] = await reposById(source.client, source.token.label, [want.id]);
+      if (repo === undefined) continue;
+      if (repo.fork) {
+        fork = true;
+        break;
+      }
+      entry = { repo, source, groups: new Set(), clone: false };
+      entries.set(repo.id, entry);
+    }
+    const group = groupAt.get(want.place);
+    if (entry === undefined || group === undefined) {
+      problems.push(`${want.place}: ${fork ? "that repo is a fork" : "no source can see a repo with that ID"}`);
+      continue;
+    }
+    entry.groups.add(group);
+    entry.clone = !entry.repo.empty;
+  }
+  return problems;
+}
+
+function leakTerms(
+  input: CollectInput,
+  owners: readonly SourceIdentity["owner"][],
+  shownOwners: ReadonlySet<string>,
+  viewer: SourceIdentity["viewer"],
+): CollectTerms {
+  return {
+    unnamedOwners: owners
+      .filter((owner) => !shownOwners.has(owner.login.toLowerCase()))
+      .map((owner) => ({ login: owner.login, nodeId: owner.id })),
+    emails: input.emails
+      .map((email) => email.trim())
+      .filter((email) => email !== "" && !isOwnNoreply(email, viewer.login)),
+  };
+}

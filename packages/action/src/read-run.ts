@@ -13,6 +13,7 @@
 import {
   type ApprovedSettings,
   type Collected,
+  DEFAULTS,
   describeChange,
   type Issue,
   type LeakViolation,
@@ -83,7 +84,7 @@ export function readRun(input: ReadRunInput): ReadRunResult {
   const config = input.approveWidening ? parsed.value : narrowToApproved(parsed.value, input.approved);
   const collected: Collected = {
     generatedAt: toSeconds(input.now),
-    timezone: config.timezone ?? "UTC",
+    timezone: config.timezone ?? DEFAULTS.timezone,
     repos: input.activity?.repos ?? [],
     days: input.activity?.days ?? [],
   };

@@ -19,6 +19,8 @@ export {
 } from "./api/read-source.ts";
 export { type GithubRelease, type GithubRepo, repoByName, reposById } from "./api/repos.ts";
 export { type Account, identifySource, type SourceIdentity } from "./api/source.ts";
+export { type CollectInput, type CollectResult, type CollectTerms, collect, type SourceToken } from "./collect.ts";
+export { dayFormatter } from "./day.ts";
 export {
   type CoAuthoredLines,
   type CountOptions,
@@ -26,6 +28,7 @@ export {
   type GitDay,
   type Identity,
   IMPORT_THRESHOLD,
+  usersCommit,
 } from "./git/count.ts";
 export { type LogCommit, type LogFile, logArgs, newNonce, parseLog } from "./git/log.ts";
 export { cloneArgs, isGithubRemote, ReadRepoError, type ReadRepoInput, readRepo } from "./git/read-repo.ts";

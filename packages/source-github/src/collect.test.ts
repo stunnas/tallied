@@ -1,0 +1,419 @@
+// The collect step end to end against a fake GitHub per token and a stand-in for git, then the leak test on what core
+// publishes from it.
+import { describe, expect, test } from "bun:test";
+import { type Collected, leakTest, publish, resolveConfig, SCHEMA_VERSION } from "@tallied/core";
+import { fakeClient, fakeGithub, ME, ORG, repoNode, repoRef, searchPage } from "./api/fake-github.ts";
+import { type CollectInput, collect, type SourceToken } from "./collect.ts";
+import type { LogCommit } from "./git/log.ts";
+import type { ReadRepoInput } from "./git/read-repo.ts";
+
+const NOW = new Date("2026-12-03T12:00:00Z");
+const MY_EMAIL = "octo@example.com";
+
+const REPOS = {
+  tool: repoNode("R_tool", "octo-cat/tool", { databaseId: 700001 }),
+  plan: repoNode("R_plan", "octo-cat/secret-plan", { isPrivate: true, databaseId: 700002 }),
+  fork: repoNode("R_fork", "octo-cat/someones-fork", { isFork: true, databaseId: 700003 }),
+  empty: repoNode("R_empty", "octo-cat/nothing-yet", { isEmpty: true, databaseId: 700004 }),
+  client: repoNode("R_client", "acme-labs/client-app", { isPrivate: true, databaseId: 700005 }),
+  lib: { ...repoNode("R_lib", "someone/lib", { databaseId: 700006 }), owner: { id: "U_someone", databaseId: 77 } },
+  thing: { ...repoNode("R_thing", "other/thing", { databaseId: 700007 }), owner: { id: "U_other", databaseId: 78 } },
+  openTool: repoNode("R_open", "acme-labs/open-tool", { databaseId: 700008 }),
+  hidden: { ...repoNode("R_hidden", "third/party", { databaseId: 700009 }), owner: { id: "U_third", databaseId: 79 } },
+};
+const BY_ID = new Map(Object.values(REPOS).map((repo) => [repo.id, repo] as const));
+
+const pr = (id: string, repo: string, ownerId: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  createdAt: "2026-03-02T10:00:00Z",
+  mergedAt: "2026-03-02T12:00:00Z",
+  closedAt: "2026-03-02T12:00:00Z",
+  state: "MERGED",
+  isDraft: false,
+  additions: 3,
+  deletions: 1,
+  changedFiles: 1,
+  ...repoRef(repo, ownerId, repo === "R_plan" || repo === "R_client"),
+  reviews: { totalCount: 0, nodes: [] },
+  comments: { totalCount: 0 },
+  ...extra,
+});
+
+/** A fake GitHub as one source's token sees it. */
+function github(
+  owner: { login: string; id: string; databaseId: number },
+  kind: "User" | "Organization",
+  repos: object[],
+  viewer = ME,
+  unseen: readonly string[] = [],
+) {
+  const privateRepo = repos.find((repo) => (repo as { isPrivate: boolean }).isPrivate);
+  return fakeGithub({
+    rest: {
+      "/user/repos?per_page=100&page=1":
+        privateRepo === undefined ? [] : [{ private: true, owner: { id: owner.databaseId } }],
+      [`/user/${owner.databaseId}`]: { login: owner.login },
+    },
+    graphql: {
+      Viewer: () => ({ data: { viewer } }),
+      Owner: () => ({ data: { repositoryOwner: { __typename: kind, ...owner } } }),
+      OwnedRepos: () => ({
+        data: {
+          repositoryOwner: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: repos } },
+        },
+      }),
+      Releases: () => ({ data: { nodes: [] } }),
+      Followers: () => ({ data: { viewer: { followers: { totalCount: 3 } } } }),
+      ReposById: (variables) => ({
+        data: {
+          nodes: (variables.ids as string[]).map((id) =>
+            BY_ID.has(id) && !unseen.includes(id) ? { __typename: "Repository", ...BY_ID.get(id) } : null,
+          ),
+        },
+        errors: (variables.ids as string[])
+          .filter((id) => !BY_ID.has(id) || unseen.includes(id))
+          .map(() => ({ type: "NOT_FOUND" })),
+      }),
+      RepoByName: (variables) => {
+        const repo = Object.values(REPOS).find((r) => r.nameWithOwner === `${variables.owner}/${variables.name}`);
+        return repo === undefined
+          ? { data: { repository: null }, errors: [{ type: "NOT_FOUND" }] }
+          : { data: { repository: repo } };
+      },
+      Search: (variables) => {
+        const query = String(variables.query);
+        const elsewhere = query.includes(" -user:");
+        if (query.includes("reviewed-by")) return searchPage([]);
+        if (query.startsWith("is:issue")) {
+          return searchPage(
+            elsewhere
+              ? [{ id: "I_1", createdAt: "2026-03-04T09:00:00Z", closedAt: null, ...repoRef("R_thing", 78) }]
+              : [],
+          );
+        }
+        if (elsewhere) return searchPage([pr("PR_lib", "R_lib", 77)]);
+        if (query.includes(`user:${ME.login}`)) return searchPage([pr("PR_tool", "R_tool", ME.databaseId)]);
+        return searchPage([
+          pr("PR_client", "R_client", ORG.databaseId, { state: "OPEN", mergedAt: null, closedAt: null }),
+        ]);
+      },
+    },
+  });
+}
+
+const commit = (sha: string, extra: Partial<LogCommit> = {}): LogCommit => ({
+  sha: sha.padEnd(40, "0"),
+  parents: ["b".repeat(40)],
+  authorEmail: MY_EMAIL,
+  authorName: "Octo",
+  authorDate: "2026-03-02T09:00:00Z",
+  coAuthors: [],
+  files: [{ path: "src/a.ts", added: 10, removed: 2 }],
+  ...extra,
+});
+
+function setup(
+  overrides: Partial<CollectInput> = {},
+  configExtra: Record<string, unknown> = {},
+  orgRepos: object[] = [REPOS.client],
+) {
+  const s1 = github(ME, "User", [REPOS.tool, REPOS.plan, REPOS.fork, REPOS.empty], ME, ["R_hidden"]);
+  const s2 = github(ORG, "Organization", orgRepos);
+  const sources: SourceToken[] = [
+    { label: "s1", token: "token-one" },
+    { label: "s2", token: "token-two" },
+  ];
+  const clones: { name: string; token: string | undefined }[] = [];
+  const history: Record<string, LogCommit[]> = {
+    "octo-cat/tool": [commit("a1"), commit("a2", { authorEmail: "mona@example.com" })],
+    "octo-cat/secret-plan": [commit("b1", { authorDate: "2026-03-05T09:00:00Z" })],
+    "acme-labs/client-app": [commit("c1")],
+    "someone/lib": [commit("d1", { files: [{ path: "lib.py", added: 4, removed: 0 }] })],
+    "third/party": [commit("e1")],
+    "acme-labs/open-tool": [commit("f1")],
+  };
+  const config = resolveConfig({
+    schemaVersion: SCHEMA_VERSION,
+    sources: [
+      { label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" },
+      { label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" },
+    ],
+    groups: [
+      { label: "Personal", sources: ["s1"] },
+      { label: "Work", sources: ["s2"], countReposYouDontOwn: false },
+    ],
+    ...configExtra,
+  } as never);
+  const input: CollectInput = {
+    config,
+    sources,
+    emails: [MY_EMAIL, `${ME.databaseId}+${ME.login}@users.noreply.github.com`],
+    talliedOwner: ME.login,
+    now: NOW,
+    clientFor: (token) => fakeClient(token === "token-one" ? s1 : s2),
+    readHistory: async (read: ReadRepoInput) => {
+      const name = /^https:\/\/github\.com\/(.+)\.git$/.exec(read.remote)?.[1] ?? "";
+      clones.push({ name, token: read.token });
+      return (history[name] ?? []).filter((c) => read.select?.(c) ?? true);
+    },
+    ...overrides,
+  };
+  return { input, clones, config };
+}
+
+describe("collect", () => {
+  test("counts each source owner's repos in its groups, and others' repos where the user worked, forks left out", async () => {
+    const { input } = setup();
+    const result = await collect(input);
+    expect(result.repos.map((repo) => [repo.name, repo.private, repo.groups])).toEqual([
+      ["octo-cat/tool", false, ["Personal"]],
+      ["octo-cat/secret-plan", true, ["Personal"]],
+      ["octo-cat/nothing-yet", false, ["Personal"]],
+      ["acme-labs/client-app", true, ["Work"]],
+      ["someone/lib", false, ["Personal"]],
+      ["other/thing", false, ["Personal"]],
+    ]);
+    expect(result.problems).toEqual([]);
+  });
+
+  test("clones what has history to count, each with its source's token: not an empty repo, nor one with no merged PR", async () => {
+    const { input, clones } = setup();
+    await collect(input);
+    expect(clones).toEqual([
+      { name: "octo-cat/tool", token: "token-one" },
+      { name: "octo-cat/secret-plan", token: "token-one" },
+      { name: "acme-labs/client-app", token: "token-two" },
+      { name: "someone/lib", token: "token-one" },
+    ]);
+  });
+
+  test("puts git's commits and lines and the API's PRs, reviews and issues on one row per repo per day", async () => {
+    const { input } = setup();
+    const { days } = await collect(input);
+    const row = (repo: string, date: string) => days.find((day) => day.repo === repo && day.date === date);
+    expect(row("R_tool", "2026-03-02")).toEqual({
+      date: "2026-03-02",
+      repo: "R_tool",
+      commits: 1,
+      prsOpened: 1,
+      prsMerged: 1,
+      reviews: 0,
+      issuesOpened: 0,
+      linesAdded: 10,
+      linesRemoved: 2,
+      languages: [{ name: "TypeScript", added: 10, removed: 2 }],
+    });
+    expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });
+    expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
+    expect(row("R_thing", "2026-03-04")).toMatchObject({ commits: 0, issuesOpened: 1 });
+    expect(row("R_plan", "2026-03-05")).toMatchObject({ commits: 1 });
+    expect(days.map((day) => `${day.date} ${day.repo}`)).toEqual(
+      [...days.map((day) => `${day.date} ${day.repo}`)].sort(),
+    );
+  });
+
+  test("leaves others' repos out of a group that doesn't count them, or that has no source", async () => {
+    const off = setup({}, { countReposYouDontOwn: false });
+    const offRepos = (await collect(off.input)).repos.map((repo) => repo.name);
+    expect(offRepos).not.toContain("someone/lib");
+    expect(offRepos).not.toContain("other/thing");
+    expect(off.clones.map((clone) => clone.name)).not.toContain("someone/lib");
+    const noSource = setup(
+      {},
+      {
+        groups: [
+          { label: "Personal", sources: ["s1"] },
+          { label: "Loose", repos: ["R_tool"], countReposYouDontOwn: true },
+        ],
+      },
+    );
+    const { repos } = await collect(noSource.input);
+    expect(repos.find((repo) => repo.name === "someone/lib")?.groups).toEqual(["Personal"]);
+  });
+
+  test("gives the leak test the unnamed source owners and the user's emails, trimmed, without their own noreply", async () => {
+    const { input } = setup({
+      emails: [
+        ` ${MY_EMAIL} `,
+        "",
+        ` ${ME.databaseId}+${ME.login}@users.noreply.github.com `,
+        "OCTO-CAT@users.noreply.github.com",
+        "someone-else@users.noreply.github.com",
+      ],
+    });
+    const { terms } = await collect(input);
+    expect(terms).toEqual({
+      unnamedOwners: [{ login: ORG.login, nodeId: ORG.id }],
+      emails: [MY_EMAIL, "someone-else@users.noreply.github.com"],
+    });
+  });
+
+  test("names no owner in named.owners, whatever its case, and shows its public repos", async () => {
+    const { input } = setup({}, { named: { owners: ["ACME-Labs"] } }, [REPOS.client, REPOS.openTool]);
+    const result = await collect(input);
+    expect(result.terms.unnamedOwners).toEqual([]);
+    expect(result.repos.find((repo) => repo.name === "acme-labs/open-tool")?.private).toBe(false);
+  });
+
+  test("collects an unnamed source owner's public repo as private, so its name isn't published", async () => {
+    const { input } = setup({}, {}, [REPOS.client, REPOS.openTool]);
+    const result = await collect(input);
+    expect(result.repos.find((repo) => repo.name === "acme-labs/open-tool")?.private).toBe(true);
+    expect(result.repos.find((repo) => repo.name === "octo-cat/tool")?.private).toBe(false);
+  });
+
+  test("stops on a token for no source, a source given twice, or a source with no token", async () => {
+    const { input } = setup();
+    const [s1, s2] = input.sources as SourceToken[];
+    await expect(collect({ ...input, sources: [s1 as SourceToken] })).rejects.toThrow("source s2: no token given");
+    await expect(collect({ ...input, sources: [s1 as SourceToken, s1 as SourceToken] })).rejects.toThrow(
+      "source s1: given twice",
+    );
+    await expect(
+      collect({ ...input, sources: [s1 as SourceToken, s2 as SourceToken, { label: "s9", token: "x" }] }),
+    ).rejects.toThrow("source s9: not in the config");
+  });
+
+  test("adds a group's own repos and clones them, and reports one it can't use by its place in the config", async () => {
+    const { input, clones } = setup(
+      {},
+      {
+        groups: [
+          {
+            label: "Personal",
+            sources: ["s1"],
+            repos: ["someone/lib", "octo-cat/secret-plan", "R_kgDOnothing", "R_fork", "R_thing"],
+          },
+          { label: "Picked", repos: ["R_client", "R_hidden"] },
+        ],
+        countReposYouDontOwn: false,
+      },
+    );
+    const result = await collect(input);
+    expect(result.problems).toEqual([
+      "groups[0].repos[1]: that repo is private; give it by its node ID so its name stays out of the config",
+      "groups[0].repos[2]: no source can see a repo with that ID",
+      "groups[0].repos[3]: that repo is a fork",
+    ]);
+    const groupsOf = (name: string) => result.repos.find((repo) => repo.name === name)?.groups;
+    expect(groupsOf("someone/lib")).toEqual(["Personal"]);
+    expect(groupsOf("acme-labs/client-app")).toEqual(["Picked"]);
+    expect(groupsOf("third/party")).toEqual(["Picked"]);
+    expect(groupsOf("other/thing")).toEqual(["Personal"]);
+    // other/thing was found through an issue, with no merged PR, yet it's cloned because a group lists it; one only s2
+    // can see is read with s2's token.
+    expect(clones).toContainEqual({ name: "other/thing", token: "token-one" });
+    expect(clones).toContainEqual({ name: "someone/lib", token: "token-one" });
+    expect(clones).toContainEqual({ name: "third/party", token: "token-two" });
+    // A listed repo outside the source owners still gets the user's PRs there.
+    expect(result.days.find((day) => day.repo === "R_lib")).toMatchObject({ prsOpened: 1, commits: 1 });
+    // third/party is seen only by s2, and others' PRs are read with s1's token: commits, but no PRs or issues.
+    expect(result.days.find((day) => day.repo === "R_hidden")).toMatchObject({
+      commits: 1,
+      prsOpened: 0,
+      issuesOpened: 0,
+    });
+  });
+
+  test("stops when two tokens act for different accounts, or read the same owner", async () => {
+    const other = { ...ME, login: "someone-else", databaseId: 9 };
+    const s2 = github(ORG, "Organization", [REPOS.client], other);
+    const { input } = setup();
+    await expect(
+      collect({
+        ...input,
+        clientFor: (token) => fakeClient(token === "token-one" ? github(ME, "User", [REPOS.tool, REPOS.plan]) : s2),
+      }),
+    ).rejects.toThrow("source s2: its token acts for another account than source s1's");
+    await expect(
+      collect({ ...input, clientFor: () => fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan])) }),
+    ).rejects.toThrow("sources s1 and s2 read the same owner");
+  });
+
+  test("passes on any other failure as it is", async () => {
+    const { input } = setup({
+      readHistory: async () => {
+        throw new TypeError("something else");
+      },
+    });
+    await expect(collect(input)).rejects.toThrow(TypeError);
+  });
+
+  test("stops on a repo whose history can't be read, naming only the source", async () => {
+    const { ReadRepoError } = await import("./git/read-repo.ts");
+    const { input } = setup({
+      readHistory: async () => {
+        throw new ReadRepoError("couldn't read a repo's history (clone: git exited 128)");
+      },
+    });
+    await expect(collect(input)).rejects.toThrow("source s1: couldn't read a repo's history (clone: git exited 128)");
+  });
+});
+
+describe("what core publishes from it", () => {
+  test("passes the leak test, and never shows a private repo's name, an unnamed owner or an email", async () => {
+    const { input, config } = setup({}, {}, [REPOS.client, REPOS.openTool]);
+    const result = await collect(input);
+    const collected: Collected = {
+      generatedAt: "2026-12-03T12:00:00Z",
+      timezone: "UTC",
+      repos: result.repos,
+      days: result.days,
+    };
+    const dataFile = publish(collected, config);
+    const text = `${JSON.stringify(dataFile)}\n`;
+    const violations = leakTest({
+      collected,
+      config,
+      dataFile,
+      files: [{ path: "tallied.json", text }],
+      terms: result.terms,
+      talliedOwner: input.talliedOwner,
+    });
+    expect(violations).toEqual([]);
+    for (const hidden of [
+      "secret-plan",
+      "acme-labs",
+      "client-app",
+      "R_plan",
+      "R_client",
+      "700002",
+      "700005",
+      "open-tool",
+      "R_open",
+      "700008",
+      MY_EMAIL,
+    ]) {
+      expect(text).not.toContain(hidden);
+    }
+    expect(text).toContain("octo-cat/tool");
+    expect(text).toContain("someone/lib");
+  });
+
+  test("its terms alone catch an unnamed source owner and an email, if they were published", async () => {
+    // s2's repos are in no group, so nothing collected shows its owner: only collect's terms know it.
+    const { input, config } = setup({}, { groups: [{ label: "Personal", sources: ["s1"] }] });
+    const result = await collect(input);
+    expect(result.repos.some((repo) => repo.name.startsWith(`${ORG.login}/`))).toBe(false);
+    const collected: Collected = {
+      generatedAt: "2026-12-03T12:00:00Z",
+      timezone: "UTC",
+      repos: result.repos,
+      days: result.days,
+    };
+    const dataFile = publish(collected, config);
+    const leak = (terms: typeof result.terms) =>
+      leakTest({
+        collected,
+        config,
+        dataFile,
+        files: [{ path: "tallied.json", text: `${JSON.stringify(dataFile)}\n${ORG.login} ${ORG.id} ${MY_EMAIL}\n` }],
+        terms,
+        talliedOwner: input.talliedOwner,
+      })
+        .map((violation) => violation.rule)
+        .sort();
+    expect(leak(result.terms)).toEqual(["email", "unnamed-owner", "unnamed-owner"]);
+    expect(leak({ unnamedOwners: [], emails: [] })).toEqual([]);
+  });
+});

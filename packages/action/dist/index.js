@@ -16042,6 +16042,7 @@ function rank(level) {
 // packages/core/src/schema/config.ts
 var DEFAULTS = {
   countReposYouDontOwn: true,
+  timezone: "UTC",
   coAuthoredLines: "none",
   languagesTop: 5,
   languagesMinShare: 0.01,
@@ -16059,9 +16060,12 @@ var RepoRef = Union([RepoNodeId, PublicRepoName], {
 });
 var Group = _Object_({
   label: GroupLabel,
-  sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos all count here." })),
-  repos: Optional(_Array_(RepoRef, { maxItems: 2000, description: "Single repos that count here." })),
-  countReposYouDontOwn: Optional(Boolean2())
+  sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
+  repos: Optional(_Array_(RepoRef, {
+    maxItems: 2000,
+    description: "Single repos that count here, with your commits, PRs, reviews and issues in them (for a private repo outside every source owner that only a source after the first can see, only its commits and lines). Not forks."
+  })),
+  countReposYouDontOwn: Optional(Boolean2({ description: "This group's own countReposYouDontOwn; it needs at least one source." }))
 }, { additionalProperties: false });
 var ConfigSchema = _Object_({
   schemaVersion: SchemaVersion,
@@ -16086,7 +16090,7 @@ var ConfigSchema = _Object_({
     owners: Optional(_Array_(OwnerLogin, { maxItems: 100, description: "Owners shown by name." }))
   }, { additionalProperties: false })),
   countReposYouDontOwn: Optional(Boolean2({
-    description: `Count your commits in repos you don't own. Default ${DEFAULTS.countReposYouDontOwn}.`
+    description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`
   })),
   coAuthoredLines: Optional(Enum(["none", "split", "full"], {
     description: `Lines from a commit someone else is also on (another author, or a Co-authored-by trailer that isn't a bot or empty): none, split equally between them, or full. Such commits still count as commits. Default ${DEFAULTS.coAuthoredLines}.`
@@ -20447,7 +20451,7 @@ function readRun(input) {
   const config = input.approveWidening ? parsed.value : narrowToApproved(parsed.value, input.approved);
   const collected = {
     generatedAt: toSeconds(input.now),
-    timezone: config.timezone ?? "UTC",
+    timezone: config.timezone ?? DEFAULTS.timezone,
     repos: input.activity?.repos ?? [],
     days: input.activity?.days ?? []
   };
