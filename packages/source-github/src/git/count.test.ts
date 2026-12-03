@@ -9,7 +9,7 @@ import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@ta
 import { dayFormatter } from "../day.ts";
 import { type CountOptions, countCommits, type GitDay, IMPORT_THRESHOLD, usersCommit } from "./count.ts";
 import type { LogCommit } from "./log.ts";
-import { cloneArgs, failureReason, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
+import { cloneArgs, failureReason, gitOptions, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
 
 const IDENTITY = { emails: [...ME.emails], login: ME.login };
 const OPTIONS: CountOptions = { timezone: "UTC", coAuthoredLines: "none", exclude: [] };
@@ -215,14 +215,14 @@ describe("readRepo", () => {
     await expect(readRepo({ remote })).rejects.toThrow(/must be an https:\/\/github\.com/);
   });
 
-  test("lets a local path through only for a test's own read, without a token", async () => {
+  test("refuses a local path with a token, even for a test's own read", async () => {
     await expect(readRepo({ remote: "/tmp/repo", token: "dummy", allowLocal: true })).rejects.toThrow(
       /must be an https:\/\/github\.com/,
     );
   });
 
   test.each(Object.keys(SCENARIOS) as ScenarioName[])(
-    "on %p, reading files only for the user's commits counts the same as reading them all",
+    "on %p, reading files only for the user's commits, one commit per call, counts the same as reading them all",
     async (name) => {
       await history(name);
       const repo = built.get(name) as BuiltRepo;
@@ -230,13 +230,37 @@ describe("readRepo", () => {
         remote: `file://${repo.dir}`,
         allowLocal: true,
         select: usersCommit(IDENTITY),
+        commitsPerCall: 1,
       });
-      for (const options of [OPTIONS, { ...OPTIONS, coAuthoredLines: "split" as const }]) {
+      for (const options of [
+        OPTIONS,
+        { ...OPTIONS, coAuthoredLines: "split" as const },
+        { ...OPTIONS, coAuthoredLines: "full" as const, exclude: ["docs/**", "*.md"] },
+      ]) {
         expect(countCommits(selected, IDENTITY, options)).toEqual(await count(name, options));
       }
       expect(selected.every((commit) => usersCommit(IDENTITY)(commit))).toBe(true);
     },
   );
+
+  test.each([
+    ["a token", true, false],
+    ["no token", false, false],
+    ["a token, even asked for local", true, true],
+  ])("with %s, git may use https alone, and never runs hooks", (_, withToken, local) => {
+    const options = gitOptions(withToken, local);
+    expect(options).toContain("protocol.allow=never");
+    expect(options).toContain("protocol.https.allow=always");
+    expect(options).not.toContain("protocol.file.allow=always");
+    expect(options).toContain("core.hooksPath=/dev/null");
+    expect(options.some((option) => option.startsWith("credential.https://github.com.helper="))).toBe(withToken);
+  });
+
+  test("a test's own local read may also use file, and gets no credential helper", () => {
+    const options = gitOptions(false, true);
+    expect(options).toContain("protocol.file.allow=always");
+    expect(options.some((option) => option.startsWith("credential"))).toBe(false);
+  });
 });
 
 describe("dayFormatter", () => {

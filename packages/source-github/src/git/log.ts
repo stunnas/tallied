@@ -3,7 +3,8 @@
 // format, and its trailer values come from commit messages, which can hold any control character; so each read uses a
 // random nonce in every separator, which no commit written beforehand can contain. Renames are detected (-M) and
 // counted under the new path, so moving a file isn't counted as rewriting it. Needs a git with partial clone and
-// `%(trailers:key=…,valueonly,separator=…)`, as GitHub's runners have.
+// `%(trailers:key=…,valueonly,separator=…)`, as GitHub's runners have. A read can also list commits without their files,
+// which fetches no file contents, or read only given commits (logArgs's scope).
 
 import { randomBytes } from "node:crypto";
 
