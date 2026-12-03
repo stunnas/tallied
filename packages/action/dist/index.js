@@ -20269,6 +20269,9 @@ async function collect(input) {
     reads.push({ source, read });
   }
   const firstRead = checkIdentities(reads.map(({ read }) => read));
+  if (firstRead.identity.viewer.login.toLowerCase() !== input.talliedOwner.toLowerCase()) {
+    throw new SourceError(`source ${firstRead.label}: its token acts for another account than the Tallied repo's owner`);
+  }
   const owners = reads.map(({ read }) => read.identity.owner);
   const identity = { emails: input.emails, login: firstRead.identity.viewer.login };
   const shownOwners = shownOwnerLogins(config.named.owners, input.talliedOwner);
@@ -21749,7 +21752,7 @@ function readRun(input) {
     }).map(leakProblem),
     ...files.flatMap(cardProblems)
   ];
-  return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, collected, problems };
+  return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
 function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
   const lines = ["## Tallied", ""];
@@ -22024,7 +22027,8 @@ async function collectSources(wf, env, outside, now, input) {
   } catch (error) {
     if (error instanceof SourceError)
       return { sourceProblems: [error.message] };
-    throw new Error("Collecting from the sources failed unexpectedly; nothing was written.");
+    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    throw new Error(`Collecting from the sources failed unexpectedly${kind}; nothing was written.`);
   }
 }
 async function readEvent(path) {

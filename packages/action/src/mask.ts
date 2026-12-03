@@ -11,7 +11,7 @@
 import { type Collected, ownerOf, shortName } from "@tallied/core";
 
 /** Masking a one- or two-character term would hide ordinary log text without protecting anything. */
-export const MIN_MASKED_LENGTH = 3;
+const MIN_MASKED_LENGTH = 3;
 
 /** Every private identifier in what was collected, each once, longest first (ties in code-point order). */
 export function privateTerms(collected: Pick<Collected, "repos">): string[] {

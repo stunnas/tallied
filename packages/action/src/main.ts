@@ -190,7 +190,9 @@ async function collectSources(
     };
   } catch (error) {
     if (error instanceof SourceError) return { sourceProblems: [error.message] };
-    throw new Error("Collecting from the sources failed unexpectedly; nothing was written.");
+    // The error's class is set by code, never by outside data, so it can be named; its message can't.
+    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    throw new Error(`Collecting from the sources failed unexpectedly${kind}; nothing was written.`);
   }
 }
 

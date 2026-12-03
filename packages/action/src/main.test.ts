@@ -234,9 +234,18 @@ describe("main read", () => {
     expect(written).toBeUndefined();
   });
 
+  test("collects nothing for a config that doesn't read", async () => {
+    await writeFile(join(root, "tallied.yml"), "schemaVersion: nope\n");
+    const calls: CollectInput[] = [];
+    const { error, written } = await read("deployed", {}, "", fakeCollect(calls));
+    expect(error).toBeDefined();
+    expect(calls).toHaveLength(0);
+    expect(written).toBeUndefined();
+  });
+
   test("replaces any other failure of the sources with a fixed message", async () => {
     const { error, log } = await read("deployed", {}, "", fakeCollect([], new TypeError("acme-labs/client-app broke")));
-    expect(error?.message).toBe("Collecting from the sources failed unexpectedly; nothing was written.");
+    expect(error?.message).toBe("Collecting from the sources failed unexpectedly (TypeError); nothing was written.");
     expect(log).not.toContain("client-app");
   });
 

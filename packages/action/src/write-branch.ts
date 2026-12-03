@@ -3,7 +3,8 @@
 // source-github's shared runner, which isolates it, limits it to https, hands it the token through a credential helper
 // and bounds each command's time; a failure names the git step and how it failed, never the remote. A file:// remote,
 // which only GITHUB_SERVER_URL can give (a workflow can't change it; the smoke test uses one), is written over the
-// file protocol and never gets the token. The token is offered to github.com only, so the Action writes only there.
+// file protocol and never gets the token. The token is offered to github.com only, so a push to any other https
+// server fails for want of it.
 
 import { cp, lstat, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

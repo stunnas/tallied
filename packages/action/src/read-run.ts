@@ -62,10 +62,7 @@ export interface ReadRunInput {
   readonly maxDataFileBytes?: number;
 }
 
-/**
- * What the run produced. `collected` comes back on failure too, whenever the config was read, so the caller can mask
- * every private name before it logs a single problem.
- */
+/** What the run produced. The caller has already masked everything private the sources returned (main.ts). */
 export type ReadRunResult =
   | {
       readonly ok: true;
@@ -80,7 +77,7 @@ export type ReadRunResult =
       /** Markdown for the job summary, leak-tested like the files. */
       readonly summary: string;
     }
-  | { readonly ok: false; readonly collected?: Collected; readonly problems: readonly string[] };
+  | { readonly ok: false; readonly problems: readonly string[] };
 
 /** The config a run publishes with: as written when it approves, otherwise narrowed to the approved settings. */
 export function publishingConfig(
@@ -132,7 +129,7 @@ export function readRun(input: ReadRunInput): ReadRunResult {
   ];
   return problems.length === 0
     ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary }
-    : { ok: false, collected, problems };
+    : { ok: false, problems };
 }
 
 /** The job summary: what the run published against what was approved. Places in the config only, never values. */

@@ -1,7 +1,7 @@
-// Runs the committed bundle the way GitHub runs it: under Node, with inputs as INPUT_* variables. It checks `read` on
+// Runs the committed bundle the way GitHub runs it: under Node, with inputs as INPUT_* variables and a local server
+// standing in for the Pages API. It checks `read` on
 // a broken config, without a token, then on the template's config as a scheduled run (the source waits for approval),
-// as a scheduled run with the box ticked and as a re-run with it ticked (still nothing approved), with a local server
-// standing in for the Pages API, and as a new run the owner approved by hand on the default branch, which must then
+// as a scheduled run with the box ticked and as a re-run with it ticked (still nothing approved), and as a new run the owner approved by hand on the default branch, which must then
 // read the source and so stops on its unset token (the smoke test never calls GitHub). Then it runs `write` against a bare repo in a
 // temporary folder, and checks that a missing GITHUB_REPOSITORY and an unknown command fail the step. Node 24 runs
 // this file as it is (it strips the types).

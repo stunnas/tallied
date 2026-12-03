@@ -69,13 +69,12 @@ describe("readRun", () => {
     expect(result.ok || result.problems.join("\n")).not.toContain("acme-client");
   });
 
-  test("a data file over the size limit stops the run, and what was collected still comes back for masking", () => {
+  test("a data file over the size limit stops the run", () => {
     const result = run(config(), { maxDataFileBytes: 10 });
     expect(result.ok).toBe(false);
     expect(result.ok || result.problems).toEqual([
       expect.stringMatching(/^tallied\.json is \d+ bytes, over the 10-byte/),
     ]);
-    expect(result.ok || result.collected?.repos).toEqual([]);
   });
 });
 
@@ -184,11 +183,16 @@ describe("the sources' leak terms reach the leak test", () => {
 
   test("a source's own failure stands as it is; a place in the config names the file", () => {
     const result = run(config(), {
-      sourceProblems: ["source s1: a GraphQL query failed: GitHub answered 401", "named.repos[0]: a fork"],
+      sourceProblems: [
+        "source s1: a GraphQL query failed: GitHub answered 401",
+        "named.repos[0]: a fork",
+        "private.anonymousRows[0]: a fork",
+      ],
     });
-    expect(result.ok ? [] : result.problems.slice(0, 2)).toEqual([
+    expect(result.ok ? [] : result.problems.slice(0, 3)).toEqual([
       "source s1: a GraphQL query failed: GitHub answered 401",
       "stats/tallied.yml named.repos[0]: a fork",
+      "stats/tallied.yml private.anonymousRows[0]: a fork",
     ]);
   });
 });
