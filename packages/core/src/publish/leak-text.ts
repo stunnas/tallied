@@ -35,10 +35,16 @@ export interface LeakTerms {
   /**
    * Words the output may contain without leaking anything, such as shown repos' short names, group and source labels,
    * the time zone, every collected language name that's on GitHub Linguist's list, "Other", the anonymous label's
-   * words, and the data file's own field names and values. A private repo whose short name is one of these is still
-   * checked by its full owner/name, but not by its short name, which would otherwise match the word.
+   * words, and the data file's own fixed values. A private repo whose short name is one of these is still checked by
+   * its full owner/name, but not by its short name, which would otherwise match the word.
    */
   readonly publishedWords: readonly string[];
+  /**
+   * The data file's field names, such as "commits" or "docs" (a commit type). A private repo whose short name is one of
+   * these is matched by its short name everywhere except as a JSON key ("docs": 2), where the file writes the word
+   * itself; so a repo named docs still fails the test in a card, a summary or a value.
+   */
+  readonly publishedKeys?: readonly string[];
 }
 
 export interface OutputFile {
@@ -80,11 +86,18 @@ export function scanText(files: readonly OutputFile[], terms: LeakTerms): TextVi
 /** One pattern per rule, so each reading of each file is scanned a handful of times however many terms there are. */
 function buildChecks(terms: LeakTerms): Check[] {
   const published = new Set(terms.publishedWords.map((w) => w.toLowerCase()));
-  const repoWords = terms.privateRepoNames.flatMap((full) => {
-    const short = shortName(full);
-    return published.has(short.toLowerCase()) ? [full] : [full, short];
-  });
+  const keys = new Set((terms.publishedKeys ?? []).map((w) => w.toLowerCase()));
+  const repoWords: string[] = [];
+  const keyWords: string[] = [];
+  for (const full of terms.privateRepoNames) {
+    const short = shortName(full).toLowerCase();
+    repoWords.push(full);
+    if (published.has(short)) continue;
+    (keys.has(short) ? keyWords : repoWords).push(short);
+  }
   const checks: Check[] = [];
+  const notAsKey = notAsJsonKey(keyWords);
+  if (notAsKey !== undefined) checks.push({ rule: "private-repo-name", caseSensitive: false, pattern: notAsKey });
   const add = (rule: TextRule, words: readonly string[], wholeWord: boolean, caseSensitive = false) => {
     const pattern = alternation(words, wholeWord, caseSensitive);
     if (pattern !== undefined) checks.push({ rule, caseSensitive, pattern });
@@ -124,6 +137,14 @@ function alternation(words: readonly string[], wholeWord: boolean, caseSensitive
     .map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
     .join("|");
   return wholeWord ? new RegExp(`(?<![${WORD}])(?:${body})(?![${WORD}])`) : new RegExp(`(?:${body})`);
+}
+
+/** A pattern matching any of `words` as a whole word, except where it's a JSON key: in quotes followed by a colon. */
+function notAsJsonKey(words: readonly string[]): RegExp | undefined {
+  const any = alternation(words, false, false);
+  if (any === undefined) return undefined;
+  const body = any.source;
+  return new RegExp(`(?<!["${WORD}])${body}(?![${WORD}])|(?<=")${body}(?![${WORD}])(?!"\\s*:)`);
 }
 
 /** The file as written, and as each kind of decoding shows it, each repeated up to four rounds (see `repeated`). */

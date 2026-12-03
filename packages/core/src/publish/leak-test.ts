@@ -26,7 +26,7 @@ export interface LeakInput {
    */
   readonly terms: Omit<
     LeakTerms,
-    "privateRepoNames" | "privateRepoNodeIds" | "privateRepoDatabaseIds" | "publishedWords"
+    "privateRepoNames" | "privateRepoNodeIds" | "privateRepoDatabaseIds" | "publishedWords" | "publishedKeys"
   >;
   /** The account that owns the user's Tallied repo: always named, since it's in the repo's own address. */
   readonly talliedOwner?: string;
@@ -79,6 +79,7 @@ export function leakTest(input: LeakInput): LeakViolation[] {
       privateRepoNodeIds,
       privateRepoDatabaseIds,
       publishedWords,
+      publishedKeys: DATA_FILE_KEYS,
     }),
     ...checkShape(collected, config, file),
   ];
@@ -87,11 +88,12 @@ export function leakTest(input: LeakInput): LeakViolation[] {
 /** The words of an anonymous row's label ("Private project N"). */
 const ANONYMOUS_LABEL_WORDS = ANONYMOUS_LABEL_PREFIX.toLowerCase().split(" ");
 
-/** Every field name and fixed value the data file's schema defines: Tallied writes these into every file. */
-const DATA_FILE_WORDS = schemaWords(DataFileSchema);
+/** Every fixed value the data file's schema defines, and every field name: Tallied writes these into every file. */
+const { values: DATA_FILE_WORDS, keys: DATA_FILE_KEYS } = schemaWords(DataFileSchema);
 
-function schemaWords(schema: TSchema): string[] {
+function schemaWords(schema: TSchema): { values: string[]; keys: string[] } {
   const words = new Set<string>();
+  const keys = new Set<string>();
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) {
       for (const item of node) visit(item);
@@ -100,12 +102,12 @@ function schemaWords(schema: TSchema): string[] {
     if (typeof node !== "object" || node === null) return;
     const record = node as Record<string, unknown>;
     if (typeof record.properties === "object" && record.properties !== null) {
-      for (const key of Object.keys(record.properties)) words.add(key);
+      for (const key of Object.keys(record.properties)) keys.add(key);
     }
     if (typeof record.const === "string") words.add(record.const);
     if (Array.isArray(record.enum)) for (const value of record.enum) if (typeof value === "string") words.add(value);
     for (const value of Object.values(record)) visit(value);
   };
   visit(schema);
-  return [...words];
+  return { values: [...words], keys: [...keys] };
 }

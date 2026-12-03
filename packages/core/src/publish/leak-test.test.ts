@@ -132,7 +132,7 @@ describe("checkShape catches a file with the wrong shape", () => {
             prsMerged: 0,
             reviews: 0,
             issuesOpened: 0,
-            commitHours: Array(24).fill(0),
+            commitHours: {},
             commitTypes: {},
             sessions: 0,
             sessionMinutes: 0,
@@ -305,6 +305,26 @@ describe("leakTest scans the published text", () => {
           .map((v) => v.rule);
       expect(scan(text)).toEqual([]);
       expect(scan(`acme/${word}`)).toEqual(["private-repo-name"]);
+    },
+  );
+
+  test.each(["feat", "commits", "sessions", "date"])(
+    "a private repo named like a data-file field (%s) passes where the word is a key, and fails anywhere else",
+    (word) => {
+      const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: `acme/${word}` } : r));
+      const col = collected(repos, DAYS);
+      const file = publish(col, cfg);
+      const scan = (t: string) =>
+        leakTest({ collected: col, config: cfg, dataFile: file, files: [{ path: "x", text: t }], terms })
+          .filter((v) => v.rule === "private-repo-name")
+          .map((v) => v.rule);
+      const text = JSON.stringify(file, null, 2);
+      expect(text).toContain(`"${word}": `);
+      expect(scan(text)).toEqual([]);
+      expect(scan(JSON.stringify(file))).toEqual([]);
+      expect(scan(`<text>${word}</text>`)).toEqual(["private-repo-name"]);
+      expect(scan(`{"name": "${word}"}`)).toEqual(["private-repo-name"]);
+      expect(scan(`Worked on ${word} today`)).toEqual(["private-repo-name"]);
     },
   );
 
