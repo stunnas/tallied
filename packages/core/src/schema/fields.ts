@@ -32,7 +32,8 @@ export const SourceLabel = Type.String({
 
 export const SourceSecret = Type.String({
   pattern: "^TALLIED_SOURCE_[1-9][0-9]?$",
-  description: "The name of the secret holding this source's read-only token, in the tallied-sources environment. Never a value.",
+  description:
+    "The name of the secret holding this source's read-only token, in the tallied-sources environment. Never a value.",
 });
 
 // GitHub repository node IDs only: the current form (R_...) and the legacy base64 form of "010:Repository...".
