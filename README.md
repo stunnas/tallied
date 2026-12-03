@@ -145,7 +145,7 @@ belongs on is in the token file's `$description`. Spacing and sizes are in px, t
 ## Deploy
 
 Nothing deploys from this repo. Releases are tagged, and a user's own workflow pins the Action to a release's commit:
-`template/README.md` says which release the template uses.
+the comments in `template/.github/workflows/tallied.yml` say which release the template uses.
 
 ## License
 
