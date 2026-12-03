@@ -25,9 +25,13 @@ in it.
 3. Add each source's token as the repository secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first). Each is a
    read-only token; the `read` job is the only one that sees it. For each source after the first, also add its line
    under the `read` step's `env:` in the workflow, such as `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
-4. Recommended: add a ruleset on the default branch, so only you can change `tallied.yml` and the workflow, and one
-   that lets only GitHub Actions push to the `tallied` branch, which will hold your data file's history.
-5. Run the workflow from the Actions tab. Nothing is approved yet, so this first run publishes no activity: its job
+4. Recommended: add a ruleset on the default branch that requires a pull request and blocks force pushes and
+   deletion, so `tallied.yml` and the workflow change only through a merged PR. Add one on the `tallied` branch, which
+   will hold your data file's history, that blocks force pushes and deletion; the Action only adds commits to it. A
+   personal repo can't make GitHub Actions the only one allowed to push to the `tallied` branch.
+5. Recommended: Settings → Actions → General: allow only actions by GitHub and `stunnas/tallied@*`, and require actions
+   to be pinned to a full-length commit SHA.
+6. Run the workflow from the Actions tab. Nothing is approved yet, so this first run publishes no activity: its job
    summary lists what's waiting, by its place in `tallied.yml` (such as `/sources/0: a new source`). Check those
    entries, then start a new run (**Run workflow**, not **Re-run**) with **Approve waiting changes** ticked. From then
    on it runs daily.
