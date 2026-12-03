@@ -109,8 +109,8 @@ no browser and nothing installed at run time. A user's workflow (`template/.gith
 each job's permissions) calls it pinned to a commit SHA, once per job, so each job holds only what it needs:
 
 - `read` holds the source tokens and can only read. `command: read` reads the config and the deployed baseline,
-  applies the widening gate, publishes, and runs the leak test, the card check and the data file's size limit; the
-  job uploads the files only if all pass.
+  applies the widening gate, collects from the sources the approved config lists, publishes, and runs the leak test,
+  the card check and the data file's size limit; the job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
@@ -118,8 +118,8 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
 Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
 with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`
 says which, and why very short ones aren't). On a public repo, anyone can read the log. Each run collects from the
-sources the approved config lists, with each source's token, `<secret>_OWNER` when set, and `TALLIED_EMAILS`, all masked
-in the log too. The rules for which commits and lines will count are in the header of
+sources the approved config lists, with each source's token, `<secret>_OWNER` when set, and `TALLIED_EMAILS`, masked in
+the log too (except very short ones, as above). The rules for which commits and lines will count are in the header of
 `packages/source-github/src/git/count.ts`, and how a source's owner, repos, releases, followers, PRs, reviews and issues
 are read from GitHub's API is in the headers under `packages/source-github/src/api/`; which repos count in which group,
 and which are cloned, is in the header of `packages/source-github/src/collect.ts`.
