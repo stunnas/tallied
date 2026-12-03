@@ -67,13 +67,13 @@ describe("parseLog", () => {
   });
 
   test.each([
-    ["a header that never ends", `${R}${A}${F}${B}`],
-    ["a SHA that isn't one", header("nope", B)],
-    ["a line count that isn't a number", `${header(A, B)}\nx\t1\ta.ts\0`],
-    ["a file line without a path", `${header(A, B)}\n1\t1\0`],
-    ["a rename without its new path", `${header(A, B)}\n1\t0\t\0old.ts\0`],
-  ])("refuses %s", (_, output) => {
-    expect(() => parseLog(output, N)).toThrow();
+    ["a header that never ends", `${R}${A}${F}${B}`, /without its header's end/],
+    ["a SHA that isn't one", header("nope", B), /header that doesn't parse/],
+    ["a line count that isn't a number", `${header(A, B)}\nx\t1\ta.ts\0`, /isn't a number/],
+    ["a file line without a path", `${header(A, B)}\n1\t1\0`, /file line that doesn't parse/],
+    ["a rename without its new path", `${header(A, B)}\n1\t0\t\0old.ts\0`, /rename without its new path/],
+  ])("refuses %s", (_, output, message) => {
+    expect(() => parseLog(output, N)).toThrow(message);
   });
 });
 
@@ -92,7 +92,7 @@ describe("logArgs and newNonce", () => {
   });
 
   test("refuses a nonce that isn't 32 hex digits", () => {
-    expect(() => logArgs("abc")).toThrow();
-    expect(() => logArgs(`${N.slice(0, 31)})`)).toThrow();
+    expect(() => logArgs("abc")).toThrow(/32 hex digits/);
+    expect(() => logArgs(`${N.slice(0, 31)})`)).toThrow(/32 hex digits/);
   });
 });

@@ -6,7 +6,8 @@
 //   which also leaves out Tallied's own commits.
 // - Commits: each of the user's commits counts once, merges included, on the day of its author date in the configured
 //   time zone (a rebase changes the committer date, not the author date). A commit whose date won't parse is skipped.
-// - Lines: merges give none. A co-authored commit gives none, all, or an equal share, as coAuthoredLines says; it's
+// - Lines: merges give none. A co-authored commit gives none, all, or an equal share, as coAuthoredLines says (its
+//   description in core's schema/config.ts tells users the same; keep the two in step); it's
 //   co-authored when someone besides the user is on it: another author or co-author address, not counting bots or
 //   empty addresses. Files skippedPath leaves out (vendored, generated, lockfiles), files matching an `exclude` glob,
 //   binary files, and paths longer than MAX_CHECKED_PATH give none either. The rest count by languageOfPath.

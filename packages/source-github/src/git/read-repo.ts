@@ -19,6 +19,16 @@ const run = promisify(execFile);
 // git runs this as a shell snippet; it prints the token from the environment the run gives git, and nothing else.
 const CREDENTIAL_HELPER = '!f() { echo username=x-access-token; echo "password=$TALLIED_GIT_TOKEN"; }; f';
 const GITHUB_REMOTE = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(?:\.git)?$/;
+
+/** True for an https://github.com/<owner>/<repo> address, the only kind a token is sent to. */
+export function isGithubRemote(remote: string): boolean {
+  return GITHUB_REMOTE.test(remote);
+}
+
+/** The clone's arguments: blobless and with no checkout, so only the file versions git log needs are fetched. */
+export function cloneArgs(remote: string): string[] {
+  return ["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", remote, "repo"];
+}
 /** git log of a large repo can run past Node's default output buffer. */
 const MAX_LOG_BYTES = 256 * 1024 * 1024;
 /** Each git command's limit: a clone or a log that stalls fails instead of holding the run. */
@@ -35,15 +45,15 @@ export interface ReadRepoInput {
 export class ReadRepoError extends Error {}
 
 export async function readRepo(input: ReadRepoInput): Promise<LogCommit[]> {
-  if (input.token !== undefined && !GITHUB_REMOTE.test(input.remote)) {
+  if (input.token !== undefined && !isGithubRemote(input.remote)) {
     throw new ReadRepoError("a repo read with a token must be an https://github.com/<owner>/<repo> address");
   }
   const work = await mkdtemp(join(input.workRoot ?? tmpdir(), "tallied-read-"));
   try {
     const git = gitIn(work, input.token);
-    await git(work, "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", input.remote, "repo");
+    await git("clone", work, cloneArgs(input.remote));
     const nonce = newNonce();
-    return parseLog(await git(join(work, "repo"), ...logArgs(nonce)), nonce);
+    return parseLog(await git("log", join(work, "repo"), logArgs(nonce)), nonce);
   } finally {
     await rm(work, { recursive: true, force: true });
   }
@@ -71,7 +81,7 @@ function gitIn(work: string, token: string | undefined) {
           "-c",
           "protocol.https.allow=always",
         ];
-  return async (cwd: string, ...args: string[]): Promise<string> => {
+  return async (step: "clone" | "log", cwd: string, args: readonly string[]): Promise<string> => {
     try {
       const { stdout } = await run("git", [...options, "-c", "core.hooksPath=/dev/null", ...args], {
         cwd,
@@ -83,8 +93,13 @@ function gitIn(work: string, token: string | undefined) {
       return stdout;
     } catch (error) {
       const code = (error as { code?: unknown }).code;
-      const reason = typeof code === "number" ? `git exited ${code}` : "git didn't finish";
-      throw new ReadRepoError(`couldn't read a repo's history (${args[0] === "clone" ? "clone" : "log"}: ${reason})`);
+      const reason =
+        typeof code === "number"
+          ? `git exited ${code}`
+          : code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+            ? "its output was too large"
+            : "git didn't finish in time";
+      throw new ReadRepoError(`couldn't read a repo's history (${step}: ${reason})`);
     }
   };
 }

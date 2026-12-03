@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
 import { type CountOptions, countCommits, dayFormatter, type GitDay, IMPORT_THRESHOLD } from "./count.ts";
 import type { LogCommit } from "./log.ts";
-import { ReadRepoError, readRepo } from "./read-repo.ts";
+import { cloneArgs, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
 
 const IDENTITY = { emails: [...ME.emails], login: ME.login };
 const OPTIONS: CountOptions = { timezone: "UTC", coAuthoredLines: "none", exclude: [] };
@@ -142,17 +142,26 @@ describe("imports", () => {
 });
 
 describe("readRepo", () => {
-  test("clones over file:// as a partial clone, the way the fixtures are read", async () => {
+  test("clones blobless and without a checkout", () => {
+    expect(cloneArgs("x")).toEqual(["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", "x", "repo"]);
+  });
+
+  test.each([
+    "https://github.com/octo/repo",
+    "https://github.com/octo/repo.git",
+    "https://github.com/octo-org/my.repo_x-1",
+  ])("accepts %p for a token", (remote) => {
+    expect(isGithubRemote(remote)).toBe(true);
+  });
+
+  test("clones over file:// as a partial clone, with readRepo's own arguments", async () => {
     await history("bots");
     const repo = built.get("bots") as BuiltRepo;
     const scratch = await mkdtemp(join(tmpdir(), "tallied-partial-"));
     try {
       const env = { PATH: process.env.PATH, HOME: scratch, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
-      execFileSync("git", ["clone", "--quiet", "--filter=blob:none", "--no-checkout", `file://${repo.dir}`, "c"], {
-        cwd: scratch,
-        env,
-      });
-      const promisor = execFileSync("git", ["config", "remote.origin.promisor"], { cwd: join(scratch, "c"), env });
+      execFileSync("git", cloneArgs(`file://${repo.dir}`), { cwd: scratch, env });
+      const promisor = execFileSync("git", ["config", "remote.origin.promisor"], { cwd: join(scratch, "repo"), env });
       expect(promisor.toString().trim()).toBe("true");
     } finally {
       await rm(scratch, { recursive: true, force: true });
@@ -292,6 +301,21 @@ describe("countCommits on hand-written history", () => {
       coAuthors: ["helper[bot] <1+helper[bot]@users.noreply.github.com>", "Some Tool[bot] <tool@example.com>", "<>"],
     });
     expect(run([tooled])[0]?.linesAdded).toBe(3);
+  });
+
+  test("takes a co-author value with no angle brackets as the email", () => {
+    expect(
+      run([commit({ authorEmail: "mona@example.com", coAuthors: [ME.emails[0]] })], { coAuthoredLines: "full" }),
+    ).toHaveLength(1);
+  });
+
+  test("leaves out a bot's commit even when the user is a co-author", () => {
+    const bot = commit({
+      authorName: "dependabot[bot]",
+      authorEmail: "49699333+dependabot[bot]@users.noreply.github.com",
+      coAuthors: [`Octo <${ME.emails[0]}>`],
+    });
+    expect(run([bot])).toEqual([]);
   });
 
   test("skips a commit whose date won't parse, and counts the rest", () => {
