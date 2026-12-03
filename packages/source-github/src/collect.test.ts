@@ -283,7 +283,8 @@ describe("collect", () => {
     ]);
     const named = setup({}, { named: { owners: ["acme-labs"], repos: ["R_open"] } }, [REPOS.client, REPOS.openTool]);
     expect((await collect(named.input)).problems).toEqual([]);
-    const own = setup({ talliedOwner: "acme-labs" }, { named: { repos: ["R_open"] } }, [REPOS.client, REPOS.openTool]);
+    // The Tallied repo's owner is always named, so its own public repo may be listed by node ID.
+    const own = setup({}, { named: { repos: ["R_tool"] } }, [REPOS.client, REPOS.openTool]);
     expect((await collect(own.input)).problems).toEqual([]);
   });
 
@@ -354,6 +355,13 @@ describe("collect", () => {
       prsOpened: 0,
       issuesOpened: 0,
     });
+  });
+
+  test("stops when the tokens act for another account than the Tallied repo's owner", async () => {
+    const { input } = setup({ talliedOwner: "someone-else" });
+    await expect(collect(input)).rejects.toThrow(
+      "source s1: its token acts for another account than the Tallied repo's owner",
+    );
   });
 
   test("stops when two tokens act for different accounts, or read the same owner", async () => {

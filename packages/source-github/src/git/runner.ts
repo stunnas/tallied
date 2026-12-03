@@ -75,7 +75,7 @@ function runGit(
   limits: { readonly timeoutMs: number; readonly maxBytes: number },
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    // Its own process group, so a timeout can kill git and every child it started.
+    // Its own process group, so a timeout or the output limit can kill git and every child it started (not on Windows; see the header).
     const child = spawn("git", args, { cwd, env, detached: true, stdio: ["ignore", "pipe", "ignore"] });
     const chunks: Buffer[] = [];
     let size = 0;

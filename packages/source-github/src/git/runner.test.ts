@@ -133,7 +133,8 @@ describe("gitRunner", () => {
       try {
         await body(home);
       } finally {
-        process.env.PATH = path;
+        if (path === undefined) delete process.env.PATH;
+        else process.env.PATH = path;
       }
     });
   }

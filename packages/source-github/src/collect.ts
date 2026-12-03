@@ -2,8 +2,8 @@
 // per repo per day with commits and lines from git and PRs, reviews and issues from the API. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
-//   missing, repeated or unknown token stops the collect. Every token must act for the same account, the user, and no
-//   two may read the same owner.
+//   missing, repeated or unknown token stops the collect. Every token must act for the user, the account that owns the
+//   Tallied repo, and no two may read the same owner.
 // - Repos: every repo a source's owner owns counts in the groups that list that source, forks left out (as on
 //   GitHub's contribution graph). A group that counts repos you don't own (countReposYouDontOwn, and at least one
 //   source) also gets the repos, outside every source owner, where the user opened a PR, reviewed or opened an issue,
@@ -22,8 +22,9 @@
 // - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
 //   own, those outside every source owner, read with the first source's token (so a private repo only a later source
 //   sees gets its commits but not these); each counts only in a collected repo.
-// - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config.
-//   A failed read of GitHub or of a repo's history stops the collect, naming only the source's label.
+// - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config;
+//   then no history is read and no repos or rows come back, since the run stops anyway. A failed read of GitHub or of
+//   a repo's history stops the collect, naming only the source's label.
 //
 // It also returns the terms the leak test needs beyond what the repos give: the sources' owners that aren't named,
 // and the user's emails other than their own GitHub noreply address.
@@ -101,6 +102,11 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     reads.push({ source, read });
   }
   const firstRead = checkIdentities(reads.map(({ read }) => read));
+  if (firstRead.identity.viewer.login.toLowerCase() !== input.talliedOwner.toLowerCase()) {
+    throw new SourceError(
+      `source ${firstRead.label}: its token acts for another account than the Tallied repo's owner`,
+    );
+  }
   const owners = reads.map(({ read }) => read.identity.owner);
   const identity: Identity = { emails: input.emails, login: firstRead.identity.viewer.login };
   const shownOwners = shownOwnerLogins(config.named.owners, input.talliedOwner);
