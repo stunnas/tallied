@@ -72,8 +72,8 @@ for (let d = 0; d < years * 365; d++) {
       importedAdded: 0,
       importedRemoved: 0,
       languages: [{ name: languages[n % languages.length] ?? "Other", added: 40 * n, removed: 10 * n }],
-      commitHours: Array.from({ length: 24 }, (_, hour) => (hour === 8 + (d % 10) ? n : 0)),
-      commitTypes: { feat: n - 1, fix: 1 },
+      commitHours: { [String(8 + (d % 10))]: n },
+      commitTypes: n > 1 ? { feat: n - 1, fix: 1 } : { fix: 1 },
       commitSizes: [0, 0, n, 0, 0, 0],
       commitTimes: Array.from(
         { length: n },

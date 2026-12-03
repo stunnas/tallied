@@ -41,8 +41,8 @@ export interface LanguageLines {
 
 /** How a day's commits are described beyond their count (commits/commit-style.ts has the rules). */
 export interface CommitStyle {
-  /** Commits by hour of the day, 24 entries from midnight. */
-  readonly commitHours: readonly number[];
+  /** Commits by hour of the day, keyed "0" to "23"; an hour with none is left out. */
+  readonly commitHours: Readonly<Record<string, number>>;
   /** Commits by Conventional Commit type; a type with none is left out. */
   readonly commitTypes: Readonly<Partial<Record<CommitType, number>>>;
   /** Non-merge commits by size, one entry per COMMIT_SIZE_BINS bin. */
@@ -85,23 +85,23 @@ export const LINE_FIELDS = [
   "importedRemoved",
 ] as const satisfies readonly (keyof Activity)[];
 
-/** A day's commit style with no commits. */
 /** A commit style that can be added to. */
 export interface CommitStyleTotals {
-  commitHours: number[];
+  commitHours: Record<string, number>;
   commitTypes: Partial<Record<CommitType, number>>;
   commitSizes: number[];
 }
 
+/** A day's commit style with no commits. */
 export function emptyCommitStyle(): CommitStyleTotals {
-  return { commitHours: Array(24).fill(0), commitTypes: {}, commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0) };
+  return { commitHours: {}, commitTypes: {}, commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0) };
 }
 
 /** Adds one commit style into another, in place. */
 export function addCommitStyle(into: CommitStyleTotals, from: CommitStyle): void {
-  from.commitHours.forEach((n, hour) => {
+  for (const [hour, n] of Object.entries(from.commitHours)) {
     into.commitHours[hour] = (into.commitHours[hour] ?? 0) + n;
-  });
+  }
   for (const [type, n] of Object.entries(from.commitTypes) as [CommitType, number][]) {
     into.commitTypes[type] = (into.commitTypes[type] ?? 0) + n;
   }

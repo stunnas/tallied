@@ -89,7 +89,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         repo: shown.key,
         ...counts,
         ...(shows.lines ? lines : {}),
-        commitHours: [...row.commitHours],
+        commitHours: { ...row.commitHours },
         commitTypes: { ...row.commitTypes },
         ...sessionsOn(repoSessions.get(row.repo), date),
         ...(shows.lines ? { commitSizes: [...row.commitSizes] } : {}),
@@ -151,7 +151,7 @@ function publishedLanguages(rows: readonly CollectedDay[]) {
   );
 }
 
-/** Adds a row that has any activity: a figure above zero anywhere in it (commit hours and sizes are always there). */
+/** Adds a row that has any activity: a figure above zero anywhere in it (commit sizes are always there, as zeros). */
 function pushIfActive<T extends object>(list: T[], row: T): void {
   if (Object.values(row).some(hasActivity)) list.push(row);
 }

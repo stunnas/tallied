@@ -1,10 +1,12 @@
 export {
+  COMMIT_SIZE_BIN_TEXT,
   COMMIT_SIZE_BINS,
   COMMIT_TYPE_KEYS,
   COMMIT_TYPES,
   type CommitTime,
   type CommitType,
   commitTypeOf,
+  IMPORT_THRESHOLD,
   SESSION_GAP_MINUTES,
   sessionsByDate,
   sizeBin,

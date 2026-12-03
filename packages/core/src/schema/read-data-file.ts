@@ -114,7 +114,7 @@ function meaningIssues(file: DataFile): Issue[] {
 function commitIssues(
   row: {
     commits: number;
-    commitHours: readonly number[];
+    commitHours: Readonly<Record<string, number>>;
     commitTypes: Readonly<Record<string, number | undefined>>;
     commitSizes?: readonly number[];
     sessions: number;
@@ -125,7 +125,7 @@ function commitIssues(
 ): Issue[] {
   const sum = (values: readonly (number | undefined)[]) => values.reduce<number>((total, n) => total + (n ?? 0), 0);
   const issues: Issue[] = [];
-  if (sum(row.commitHours) !== row.commits) {
+  if (sum(Object.values(row.commitHours)) !== row.commits) {
     issues.push({ path: pointer(table, index, "commitHours"), message: "doesn't add up to the row's commits" });
   }
   if (sum(Object.values(row.commitTypes)) !== row.commits) {

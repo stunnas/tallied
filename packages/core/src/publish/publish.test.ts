@@ -196,7 +196,7 @@ describe("publish and what an anonymous row's own figures show", () => {
       prsMerged: 4,
       reviews: 4,
       issuesOpened: 4,
-      commitHours: Array.from({ length: 24 }, (_, hour) => (hour === 9 ? 4 : 0)),
+      commitHours: { "9": 4 },
       commitTypes: { feat: 4 },
       sessions: 1,
       sessionMinutes: 30,
@@ -261,8 +261,7 @@ describe("commit style and sessions", () => {
     // are one session.
     const all = dayRow(D, null);
     expect(all?.commits).toBe(177);
-    expect(all?.commitHours[9]).toBe(177);
-    expect(all?.commitHours.reduce((sum, n) => sum + n, 0)).toBe(177);
+    expect(all?.commitHours).toEqual({ "9": 177 });
     expect(all?.commitTypes).toEqual({ feat: 177 });
     expect(all?.commitSizes).toEqual([0, 177, 0, 0, 0, 0]);
     expect(all).toMatchObject({ sessions: 1, sessionMinutes: 990 });
@@ -284,7 +283,7 @@ describe("commit style and sessions", () => {
     ]);
   });
 
-  test("a group with no activity that day still gets no row, though hours and sizes are always there", () => {
+  test("a group with no activity that day still gets no row, though sizes are always there", () => {
     const out = publish(collected(REPOS, [day(D, ID.pub, 1)]), cfg);
     expect(out.days.map((r) => r.group)).toEqual([null, "Studio"]);
   });

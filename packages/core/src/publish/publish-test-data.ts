@@ -32,7 +32,7 @@ export function day(date: string, repoId: string, n: number, language = "TypeScr
     importedAdded: 0,
     importedRemoved: 0,
     languages: [{ name: language, added: 10 * n, removed: n }],
-    commitHours: Array.from({ length: 24 }, (_, hour) => (hour === 9 ? n : 0)),
+    commitHours: { "9": n },
     commitTypes: n > 0 ? { feat: n } : {},
     commitSizes: [0, n, 0, 0, 0, 0],
     commitTimes: Array.from({ length: n }, (_, i) => Date.parse(`${date}T09:00:00Z`) + i * 600_000),

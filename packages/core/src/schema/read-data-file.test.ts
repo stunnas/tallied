@@ -16,7 +16,7 @@ const activity = {
 };
 
 const style = {
-  commitHours: Array.from({ length: 24 }, (_, hour) => (hour === 10 ? 3 : 0)),
+  commitHours: { "10": 3 },
   commitTypes: { feat: 2, none: 1 },
   commitSizes: [1, 2, 0, 0, 0, 0],
   sessions: 1,
@@ -218,7 +218,7 @@ describe("readDataFile accepts what the publisher writes", () => {
       prsMerged: 0,
       reviews: 0,
       issuesOpened: 0,
-      commitHours: Array.from({ length: 24 }, (_, hour) => (hour === 0 ? 1 : 0)),
+      commitHours: { "0": 1 },
       commitTypes: { none: 1 },
       sessions: 1,
       sessionMinutes: 0,
@@ -229,7 +229,7 @@ describe("readDataFile accepts what the publisher writes", () => {
   test.each<[string, (row: DataFile["days"][number]) => DataFile["days"][number], string, string]>([
     [
       "hours that don't add up to the commits",
-      (row) => ({ ...row, commitHours: Array(24).fill(0) }),
+      (row) => ({ ...row, commitHours: {} }),
       "/days/0/commitHours",
       "doesn't add up to the row's commits",
     ],
@@ -266,14 +266,19 @@ describe("readDataFile accepts what the publisher writes", () => {
     });
   });
 
-  test("the same check on a repo row, and hours that aren't 24 entries", () => {
+  test("the same checks on a repo row, and an hour outside 0 to 23", () => {
     const file = sample();
     const repoDays = [{ ...file.repoDays[0], commitTypes: {} } as DataFile["repoDays"][number]];
     expect(issuesOf(read({ ...file, repoDays }))).toContainEqual({
       path: "/repoDays/0/commitTypes",
       message: "doesn't add up to the row's commits",
     });
-    const days = [{ ...file.days[0], commitHours: [3] } as DataFile["days"][number]];
+    const sized = [{ ...file.repoDays[0], commitSizes: [2, 2, 0, 0, 0, 0] } as DataFile["repoDays"][number]];
+    expect(issuesOf(read({ ...file, repoDays: sized }))).toContainEqual({
+      path: "/repoDays/0/commitSizes",
+      message: "adds up to more than the row's commits",
+    });
+    const days = [{ ...file.days[0], commitHours: { "24": 3 } } as DataFile["days"][number]];
     expect(read({ ...file, days }).ok).toBe(false);
     const typo = [{ ...file.days[0], commitTypes: { feature: 3 } } as unknown as DataFile["days"][number]];
     expect(read({ ...file, days: typo }).ok).toBe(false);

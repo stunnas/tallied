@@ -4,7 +4,7 @@ import { SCHEMA_VERSION } from "../schema/version.ts";
 import { activityCounts, languagesOverTime, linesAndLanguages } from "./core-metrics.ts";
 
 const ZERO = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
-const STYLE = { commitHours: Array(24).fill(0), commitTypes: {}, sessions: 0, sessionMinutes: 0 };
+const STYLE = { commitHours: {}, commitTypes: {}, sessions: 0, sessionMinutes: 0 };
 const SIZES = { commitSizes: [0, 0, 0, 0, 0, 0] };
 const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
 const DEFAULT = { top: 5, minShare: 0.01 };

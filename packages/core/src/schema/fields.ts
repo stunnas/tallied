@@ -118,4 +118,7 @@ export const IsoDateTime = Type.String({
     "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,3})?Z$",
 });
 
-export const Count = Type.Integer({ minimum: 0, maximum: 1_000_000_000 });
+/** The bounds of every count in the data file. */
+export const COUNT_BOUNDS = { minimum: 0, maximum: 1_000_000_000 } as const;
+
+export const Count = Type.Integer(COUNT_BOUNDS);

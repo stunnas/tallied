@@ -2,11 +2,18 @@
 // sparse: a day with no activity has no row. publish() (publish/publish.ts) builds it under the rule in
 // publish/exposure.ts, and leakTest() (publish/leak-test.ts) checks it.
 import Type from "typebox";
-import { COMMIT_SIZE_BINS } from "../commits/commit-style.ts";
+import {
+  COMMIT_SIZE_BIN_TEXT,
+  COMMIT_SIZE_BINS,
+  COMMIT_TYPE_KEYS,
+  type CommitType,
+  SESSION_GAP_MINUTES,
+} from "../commits/commit-style.ts";
 import {
   ANONYMOUS_LABEL_PATTERN,
   AnonymousNumber,
   AnonymousShow,
+  COUNT_BOUNDS,
   Count,
   GroupLabel,
   IsoDate,
@@ -49,37 +56,27 @@ const lines = { linesAdded: Count, linesRemoved: Count, importedAdded: Count, im
 
 const activity = { ...counts, ...lines };
 
-const CommitHours = Type.Array(Count, {
-  minItems: 24,
-  maxItems: 24,
-  description: "Commits by hour of the day in the file's time zone, from midnight.",
+const CommitHours = Type.Record(Type.String({ pattern: "^(?:[0-9]|1[0-9]|2[0-3])$" }), Count, {
+  additionalProperties: false,
+  description: 'Commits by hour of the day in the file\'s time zone, keyed "0" to "23"; an hour with none is left out.',
 });
 
 const CommitTypes = Type.Object(
-  {
-    feat: Type.Optional(Count),
-    fix: Type.Optional(Count),
-    docs: Type.Optional(Count),
-    style: Type.Optional(Count),
-    refactor: Type.Optional(Count),
-    perf: Type.Optional(Count),
-    test: Type.Optional(Count),
-    build: Type.Optional(Count),
-    ci: Type.Optional(Count),
-    chore: Type.Optional(Count),
-    revert: Type.Optional(Count),
-    none: Type.Optional(Count),
-  },
+  Object.fromEntries(COMMIT_TYPE_KEYS.map((type) => [type, Type.Optional(Count)])) as Record<
+    CommitType,
+    Type.TOptional<typeof Count>
+  >,
   {
     additionalProperties: false,
-    description: "Commits by Conventional Commit type, none for any other subject; a type with no commits is left out.",
+    description:
+      "Commits by Conventional Commit type, none for any other subject and every merge; a type with no commits is left out.",
   },
 );
 
 const CommitSizes = Type.Array(Count, {
   minItems: COMMIT_SIZE_BINS.length,
   maxItems: COMMIT_SIZE_BINS.length,
-  description: "Non-merge commits by lines changed: 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000.",
+  description: `Non-merge commits by counted lines changed (a commit with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`,
 });
 
 // Commit style a row at every show level carries.
@@ -87,13 +84,11 @@ const commitCounts = {
   commitHours: CommitHours,
   commitTypes: CommitTypes,
   sessions: Type.Integer({
-    minimum: 0,
-    maximum: 1_000_000_000,
-    description: "Sessions starting this day: runs of commits with no gap over two hours.",
+    ...COUNT_BOUNDS,
+    description: `Sessions starting this day: runs of commits with no gap over ${SESSION_GAP_MINUTES} minutes.`,
   }),
   sessionMinutes: Type.Integer({
-    minimum: 0,
-    maximum: 1_000_000_000,
+    ...COUNT_BOUNDS,
     description: "The minutes from each of those sessions' first commit to its last, summed.",
   }),
 };

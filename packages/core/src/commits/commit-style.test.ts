@@ -9,6 +9,7 @@ describe("commitTypeOf", () => {
     ["chore(deps)!: bump typebox", "chore"],
     ["Docs: say what a level shows", "docs"],
     ["revert: feat: add a card", "revert"],
+    ["feat(): an empty scope", "feat"],
   ])("reads %j as %s", (subject, type) => {
     expect(commitTypeOf(subject)).toBe(type as ReturnType<typeof commitTypeOf>);
   });
@@ -20,6 +21,8 @@ describe("commitTypeOf", () => {
     "feat:no space after the colon",
     "feat: ",
     "feat(core: an unclosed scope",
+    "feat((a)): a nested scope",
+    "fixup! fix: round shares",
     "update the readme",
     "",
   ])("reads %j as none", (subject) => {

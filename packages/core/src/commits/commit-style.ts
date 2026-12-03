@@ -1,19 +1,19 @@
 // How a day's commits are described beyond their count: the hour each was made, its Conventional Commit type, its size
-// in lines changed, and the sessions they form. Shared by the collector, which fills these in, and the publisher, which
-// works out sessions across repos.
+// in lines changed, and the sessions they form. The collector fills these in, the publisher works out sessions across
+// repos, and the data file's schema takes its keys, bins and descriptions from here.
 //
 // - Hour: the hour of the commit's author date in the configured time zone, 0 to 23.
 // - Type: the type before the colon of a Conventional Commit subject ("feat: …", "fix(scope)!: …"), in any letter
-//   case, when it's one of COMMIT_TYPES; any other subject, merges included, is "none". Only the type is kept, never
-//   the subject.
+//   case, when it's one of COMMIT_TYPES; any other subject is "none", and so is every merge, whatever its subject (a
+//   merge titled like its PR would otherwise count that type a second time). Only the type is kept, never the subject.
 // - Size: a non-merge commit's counted lines, added plus removed, before any co-author share, in COMMIT_SIZE_BINS. A
-//   commit over the import threshold falls in the last bin; one with no counted lines (binary or skipped files only)
-//   falls in none.
+//   commit over IMPORT_THRESHOLD falls in the last bin; one with no counted lines (binary, skipped or excluded files
+//   only) falls in none.
 // - Sessions: the user's commits, across every repo a row covers, sorted by time; a gap of more than
 //   SESSION_GAP_MINUTES starts a new session. A session belongs to the day of its first commit, and its length is the
 //   minutes from its first commit to its last, so a lone commit is a session of 0 minutes.
 
-/** Conventional Commit types, as the Conventional Commits spec and commitlint's conventional config list them. */
+/** Conventional Commit types: commitlint's conventional config's list (the spec itself defines feat and fix). */
 export const COMMIT_TYPES = [
   "feat",
   "fix",
@@ -42,10 +42,21 @@ export function commitTypeOf(subject: string): CommitType {
 }
 
 /**
- * Each size bin's smallest commit, in lines changed: 1-9, 10-49, 50-199, 200-999, 1,000-5,000, and over 5,000 (the
- * import threshold, so the last bin holds the imports).
+ * A commit whose counted lines, added plus removed, are over this is an import: its lines are counted apart from the
+ * user's own, in no language.
  */
-export const COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, 5001] as const;
+export const IMPORT_THRESHOLD = 5000;
+
+/** Each size bin's smallest commit, in lines changed; the last bin holds the imports. */
+export const COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, IMPORT_THRESHOLD + 1] as const;
+
+/** The size bins as text, such as "1-9, 10-49, …, over 5,000". */
+export const COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_BINS.map((low, index) => {
+  const next = COMMIT_SIZE_BINS[index + 1];
+  return next === undefined
+    ? `over ${(low - 1).toLocaleString("en-US")}`
+    : `${low.toLocaleString("en-US")}-${(next - 1).toLocaleString("en-US")}`;
+}).join(", ");
 
 /** The bin a commit of this many lines changed falls in, or undefined for none. */
 export function sizeBin(lines: number): number | undefined {
