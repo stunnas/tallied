@@ -116,7 +116,8 @@ with the runner as secrets before anything about the run is logged, so the log m
 says which, and why very short ones aren't). On a public repo, anyone can read the log. Sources aren't wired into the
 Action yet, so a run publishes a data file with no activity in it. The rules for which commits and lines will count are
 in the header of `packages/source-github/src/git/count.ts`, and how a source's owner, repos, releases, followers, PRs,
-reviews and issues are read from GitHub's API is in the headers under `packages/source-github/src/api/`.
+reviews and issues are read from GitHub's API is in the headers under `packages/source-github/src/api/`; which repos
+count in which group, and which are cloned, is in the header of `packages/source-github/src/collect.ts`.
 
 **The widening gate** (`packages/core/src/publish/widening.ts`, whose header lists the widening changes). A config
 change that would show more is published only on a new run (never a re-run) the owner of the Tallied repo starts by hand

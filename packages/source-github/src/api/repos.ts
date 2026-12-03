@@ -19,6 +19,8 @@ export interface GithubRepo {
   readonly private: boolean;
   readonly fork: boolean;
   readonly archived: boolean;
+  /** No commits at all, so there's no history to read. */
+  readonly empty: boolean;
   readonly stars: number;
   readonly forks: number;
   readonly createdAt: string;
@@ -37,7 +39,7 @@ const MAX_REPO_PAGES = 100;
 /** The most release pages read for one repo after its first: so the first page plus 100 more, of 100 each. */
 const MAX_RELEASE_PAGES = 100;
 
-const REPO_FIELDS = `id databaseId nameWithOwner isPrivate isFork isArchived stargazerCount forkCount createdAt pushedAt
+const REPO_FIELDS = `id databaseId nameWithOwner isPrivate isFork isArchived isEmpty stargazerCount forkCount createdAt pushedAt
   owner { id ... on User { databaseId } ... on Organization { databaseId } }`;
 
 interface RepoNode {
@@ -48,6 +50,7 @@ interface RepoNode {
   isPrivate: boolean | null | undefined;
   isFork: boolean;
   isArchived: boolean;
+  isEmpty: boolean;
   stargazerCount: number;
   forkCount: number;
   createdAt: string;
@@ -212,6 +215,7 @@ function repoFrom(node: RepoNode): GithubRepo {
     private: node.isPrivate !== false,
     fork: node.isFork,
     archived: node.isArchived,
+    empty: node.isEmpty,
     stars: node.stargazerCount,
     forks: node.forkCount,
     createdAt: node.createdAt,
