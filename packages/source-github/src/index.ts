@@ -21,7 +21,6 @@ export {
 export { type GithubRelease, type GithubRepo, repoByName, reposById } from "./api/repos.ts";
 export { type Account, identifySource, type SourceIdentity } from "./api/source.ts";
 export { type CollectInput, type CollectResult, type CollectTerms, collect, type SourceToken } from "./collect.ts";
-export { dayFormatter } from "./day.ts";
 export {
   type CoAuthoredLines,
   type CountOptions,
