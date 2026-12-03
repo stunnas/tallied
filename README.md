@@ -55,21 +55,26 @@ Both files carry a `schemaVersion`; which versions a reader accepts is set out i
 ## Private work: what's published and the leak test
 
 Private work counts in full in every total: commits, PRs, reviews, issues, lines (with imported lines, from commits over
-5,000 lines, counted apart) and languages, overall and per group. What Tallied never publishes is a name or identifier
-you haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
-choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
-the source token's repo selection keeps it out of the counts; a public repo can't be left out yet, since every token can
-read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
-them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
+5,000 lines, counted apart) and languages, overall and per group. Each daily row also holds that day's commits by hour
+and by Conventional Commit type (`feat`, `fix` and so on, or none), commits by size in lines, and coding sessions (runs
+of commits with no gap over two hours), worked out across all the repos the row covers; a commit's message is read only
+for its type. What Tallied never publishes is a name or identifier you haven't chosen to show. A group whose only active
+repo is a private one shows that repo's figures and languages, so choose groups with that in mind. A source counts every
+repo its owner owns except forks. Leaving a private repo out of the source token's repo selection keeps it out of the
+counts; a public repo can't be left out yet, since every token can read all public repos. Repos no source owns count
+only with `countReposYouDontOwn` (on by default) or when a group lists them in its `repos`. The rules are in the header
+of `packages/source-github/src/collect.ts`.
 
 - Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
   that isn't in `named.owners` (and doesn't own your Tallied repo): they count like private ones, since their names
   would show the owner.
 - A private repo in `private.anonymousRows` appears as "Private project N", with the number stored in its entry so the
   label stays on its repo. Its `show` level limits only that row's own figures: `counts` publishes its daily commits,
-  PRs, reviews and issues; `lines` adds its lines and imported lines; `everything`, the default, adds its languages by
-  name too, which can identify a project. Before schema version 0.5.0 (the `schemaVersion` in `tallied.yml`), `everything` published the same as `lines`, so check each row's
-  `show` before approving the first run after updating. Opting a repo in publishes its whole history.
+  PRs, reviews and issues, its commits by hour and type, and its sessions; `lines` adds its lines, imported lines and
+  commits by size; `everything`, the default, adds its languages by name too, which can identify a project. Before
+  schema version 0.5.0 (the `schemaVersion` in `tallied.yml`), `everything` published the same as `lines`, and before
+  0.6.0 no level published hours, types, sizes or sessions, so check each row's `show` before approving the first run
+  after updating. Opting a repo in publishes its whole history.
 - Every other private repo has no row of its own.
 - Language names come from GitHub Linguist's list; anything else is published as Other, so a project- or client-named
   file extension is never published as a language.
