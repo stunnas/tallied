@@ -4,7 +4,7 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited] # edited: a title change re-runs CI for the commit-message check (body edits re-run it too)
+    types: [opened, synchronize, reopened, edited] # edited: a title change re-runs CI for the commit-message check (body edits re-run it too); closed PRs skip every job
   push:
     branches: [main]
   schedule:
@@ -28,6 +28,7 @@ env:
 jobs:
   checks:
     name: Checks
+    if: github.event_name != 'pull_request' || github.event.pull_request.state == 'open' # see Commit messages
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -90,7 +91,9 @@ jobs:
   # and is checked; so is every commit on the branch, since they're what reviewers read.
   commit-messages:
     name: Commit messages
-    if: github.event_name == 'pull_request'
+    # Every job skips a closed PR (merged or not; reopening runs them again): editing a merged PR's text still fires
+    # `edited`, but its branch is usually deleted, so the commit range may not be readable and this check would fail.
+    if: github.event_name == 'pull_request' && github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -115,6 +118,7 @@ jobs:
 
   workflow-lint:
     name: Workflow lint
+    if: github.event_name != 'pull_request' || github.event.pull_request.state == 'open' # see Commit messages
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Release archives, fetched by exact version and checked against these hashes, so a replaced file can't run here.
@@ -175,6 +179,7 @@ jobs:
 
   secret-scan:
     name: Secret scan
+    if: github.event_name != 'pull_request' || github.event.pull_request.state == 'open' # see Commit messages
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
