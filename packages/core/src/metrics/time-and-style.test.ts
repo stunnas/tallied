@@ -1,0 +1,228 @@
+import { describe, expect, test } from "bun:test";
+import type { DataFile } from "../schema/data-file.ts";
+import { SCHEMA_VERSION } from "../schema/version.ts";
+import { generatedDay } from "./scope.ts";
+import { calendar, commitStyle, sessions, streaks, timePatterns } from "./time-and-style.ts";
+
+const NONE = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
+const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
+const QUIET = { commitHours: {}, commitTypes: {}, sessions: 0, sessionMinutes: 0 };
+const NO_SIZES = [0, 0, 0, 0, 0, 0];
+
+/** An all-groups row: activity, then commit style, with lines, sizes and languages filled in. */
+function day(date: string, extra: Partial<DataFile["days"][number]>): DataFile["days"][number] {
+  return { date, group: null, ...NONE, ...LINES, ...QUIET, commitSizes: NO_SIZES, languages: [], ...extra };
+}
+
+// Monday 2 March 2026 to Monday 9 March, generated on Tuesday the 10th (UTC). Active: 2, 3, 4, 6, 8 and 9 March.
+const DAYS = [
+  day("2026-03-02", {
+    commits: 2,
+    commitHours: { "9": 1, "14": 1 },
+    commitTypes: { feat: 1, fix: 1 },
+    commitSizes: [1, 1, 0, 0, 0, 0],
+    sessions: 2,
+  }),
+  day("2026-03-03", { prsOpened: 1 }),
+  day("2026-03-04", {
+    commits: 3,
+    commitHours: { "23": 3 },
+    commitTypes: { none: 2, docs: 1 },
+    commitSizes: [0, 0, 2, 0, 0, 1],
+    sessions: 1,
+    sessionMinutes: 45,
+  }),
+  day("2026-03-06", { reviews: 1 }),
+  day("2026-03-08", {
+    commits: 1,
+    commitHours: { "0": 1 },
+    commitTypes: { feat: 1 },
+    commitSizes: [1, 0, 0, 0, 0, 0],
+    sessions: 1,
+  }),
+  day("2026-03-09", { issuesOpened: 1 }),
+  day("2026-03-04", { group: "Work", commits: 3, commitHours: { "23": 3 }, commitTypes: { none: 2, docs: 1 } }),
+];
+
+function file(extra: Partial<DataFile> = {}): DataFile {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAt: "2026-03-10T12:00:00Z",
+    timezone: "UTC",
+    settings: {
+      sources: [],
+      groups: [{ label: "Work" }],
+      anonymousRows: [],
+      namedRepos: [],
+      namedOwners: [],
+      showCount: false,
+    },
+    repos: [],
+    days: DAYS,
+    repoDays: [
+      // r1 shows lines and so sizes; r2 is an anonymous row at counts, with neither.
+      {
+        date: "2026-03-02",
+        repo: "r1",
+        ...NONE,
+        commits: 1,
+        ...LINES,
+        ...QUIET,
+        commitHours: { "9": 1 },
+        commitTypes: { feat: 1 },
+        commitSizes: [1, 0, 0, 0, 0, 0],
+      },
+      {
+        date: "2026-03-02",
+        repo: "r2",
+        ...NONE,
+        commits: 1,
+        ...QUIET,
+        commitHours: { "14": 1 },
+        commitTypes: { fix: 1 },
+      },
+    ],
+    ...extra,
+  };
+}
+
+describe("generatedDay", () => {
+  test("gives the day the file was made in its own time zone", () => {
+    expect(generatedDay(file())).toBe("2026-03-10");
+    expect(generatedDay(file({ timezone: "Asia/Tokyo", generatedAt: "2026-03-09T20:00:00Z" }))).toBe("2026-03-10");
+    expect(generatedDay(file({ timezone: "America/Los_Angeles", generatedAt: "2026-03-10T05:00:00Z" }))).toBe(
+      "2026-03-09",
+    );
+  });
+});
+
+describe("streaks", () => {
+  test("counts the current streak back from yesterday while today has nothing yet, and finds the longest", () => {
+    // Today, the 10th, is empty; the 9th and 8th are active and the 7th isn't.
+    expect(streaks(file())).toEqual({ current: 2, longest: 3, longestFrom: "2026-03-02", longestTo: "2026-03-04" });
+  });
+
+  test("counts a day with only a PR, a review or an issue as active", () => {
+    // The 3rd has only a PR: without it, the 2nd to the 4th would be two runs.
+    expect(streaks(file(), { to: "2026-03-04" }).current).toBe(3);
+    expect(streaks(file(), { to: "2026-03-07" }).current).toBe(1);
+  });
+
+  test("ends the current streak after a whole day without activity, and ignores days after the span", () => {
+    expect(streaks(file(), { to: "2026-03-05" }).current).toBe(3);
+    expect(streaks(file({ generatedAt: "2026-03-11T12:00:00Z" })).current).toBe(0);
+    expect(streaks(file(), { to: "2026-03-02" })).toEqual({
+      current: 1,
+      longest: 1,
+      longestFrom: "2026-03-02",
+      longestTo: "2026-03-02",
+    });
+  });
+
+  test("keeps the earliest of two equal longest runs, and gives nothing for no activity", () => {
+    expect(streaks(file(), { from: "2026-03-06" })).toMatchObject({ longest: 2, longestFrom: "2026-03-08" });
+    // From the 3rd to the 9th: runs of 2 (3rd-4th), 1 (6th) and 2 (8th-9th); the first of the two 2s wins.
+    expect(streaks(file(), { from: "2026-03-03", to: "2026-03-09" })).toMatchObject({
+      longest: 2,
+      longestFrom: "2026-03-03",
+    });
+    expect(streaks(file({ days: [] }))).toEqual({
+      current: 0,
+      longest: 0,
+      longestFrom: undefined,
+      longestTo: undefined,
+    });
+  });
+
+  test("works for a group and a repo", () => {
+    expect(streaks(file(), { group: "Work" })).toMatchObject({ current: 0, longest: 1 });
+    expect(streaks(file(), { repo: "r1", to: "2026-03-03" })).toMatchObject({ current: 1, longest: 1 });
+  });
+});
+
+describe("calendar", () => {
+  test("gives every day of the span with its commits, PRs opened, reviews and issues", () => {
+    const span = calendar(file(), { from: "2026-03-01", to: "2026-03-10" });
+    expect(span.days.map((d) => d.contributions)).toEqual([0, 2, 1, 3, 0, 1, 0, 1, 1, 0]);
+    expect(span).toMatchObject({ from: "2026-03-01", to: "2026-03-10", max: 3 });
+  });
+
+  test("leaves out merged PRs, so a PR opened and merged counts once", () => {
+    const merged = file({ days: [day("2026-03-10", { prsOpened: 1, prsMerged: 1 })] });
+    expect(calendar(merged, { from: "2026-03-10" }).days).toEqual([{ date: "2026-03-10", contributions: 1 }]);
+  });
+
+  test("covers the 365 days up to the generated day by default, across a leap day", () => {
+    const year = calendar(file({ generatedAt: "2028-03-01T12:00:00Z", days: [] }));
+    expect(year.days).toHaveLength(365);
+    expect(year).toMatchObject({ from: "2027-03-03", to: "2028-03-01", max: 0 });
+    expect(year.days.map((d) => d.date)).toContain("2028-02-29");
+  });
+});
+
+describe("timePatterns", () => {
+  test("counts commits by hour, by weekday from Monday, and by both", () => {
+    const patterns = timePatterns(file());
+    expect(patterns.byHour.flatMap((n, hour) => (n > 0 ? [[hour, n]] : []))).toEqual([
+      [0, 1],
+      [9, 1],
+      [14, 1],
+      [23, 3],
+    ]);
+    // Monday the 2nd: 2; Wednesday the 4th: 3; Sunday the 8th: 1.
+    expect(patterns.byWeekday).toEqual([2, 0, 3, 0, 0, 0, 1]);
+    expect(patterns.byWeekdayHour[0]?.[9]).toBe(1);
+    expect(patterns.byWeekdayHour[2]?.[23]).toBe(3);
+    expect(patterns.byWeekdayHour[6]?.[0]).toBe(1);
+    expect(patterns.byWeekdayHour.flat().reduce((sum, n) => sum + n, 0)).toBe(6);
+  });
+
+  test("gives zeros for no commits", () => {
+    expect(timePatterns(file({ days: [] }))).toEqual({
+      byHour: Array(24).fill(0),
+      byWeekday: Array(7).fill(0),
+      byWeekdayHour: Array.from({ length: 7 }, () => Array(24).fill(0)),
+    });
+  });
+});
+
+describe("sessions", () => {
+  test("adds up sessions and their minutes, and gives the average", () => {
+    expect(sessions(file())).toEqual({ sessions: 4, minutes: 45, averageMinutes: 45 / 4 });
+    expect(sessions(file({ days: [] }))).toEqual({ sessions: 0, minutes: 0, averageMinutes: 0 });
+  });
+});
+
+describe("commitStyle", () => {
+  test("gives types largest first and none last, the conventional share, and sizes by bin", () => {
+    expect(commitStyle(file())).toEqual({
+      commits: 6,
+      types: [
+        { type: "feat", commits: 2, share: 2 / 6 },
+        { type: "docs", commits: 1, share: 1 / 6 },
+        { type: "fix", commits: 1, share: 1 / 6 },
+        { type: "none", commits: 2, share: 2 / 6 },
+      ],
+      conventionalShare: 4 / 6,
+      sizes: [
+        { from: 1, to: 9, commits: 2 },
+        { from: 10, to: 49, commits: 1 },
+        { from: 50, to: 199, commits: 2 },
+        { from: 200, to: 999, commits: 0 },
+        { from: 1000, to: 5000, commits: 0 },
+        { from: 5001, to: undefined, commits: 1 },
+      ],
+    });
+  });
+
+  test("says a repo shown at counts has no sizes with undefined, and gives zero shares for no commits", () => {
+    expect(commitStyle(file(), { repo: "r1" }).sizes?.[0]).toEqual({ from: 1, to: 9, commits: 1 });
+    expect(commitStyle(file(), { repo: "r2" })).toEqual({
+      commits: 1,
+      types: [{ type: "fix", commits: 1, share: 1 }],
+      conventionalShare: 1,
+      sizes: undefined,
+    });
+    expect(commitStyle(file({ days: [] }))).toMatchObject({ commits: 0, types: [], conventionalShare: 0 });
+  });
+});

@@ -26,6 +26,18 @@ export {
 } from "./metrics/core-metrics.ts";
 export type { MetricScope } from "./metrics/scope.ts";
 export {
+  type Calendar,
+  type CommitStyleSummary,
+  calendar,
+  commitStyle,
+  type Sessions,
+  type Streaks,
+  sessions,
+  streaks,
+  type TimePatterns,
+  timePatterns,
+} from "./metrics/time-and-style.ts";
+export {
   ACTIVITY_FIELDS,
   type Activity,
   addCommitStyle,
