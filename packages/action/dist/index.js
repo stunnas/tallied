@@ -16063,7 +16063,7 @@ var Group = _Object_({
   sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
   repos: Optional(_Array_(RepoRef, {
     maxItems: 2000,
-    description: "Single repos that count here, with your commits, PRs, reviews and issues in them (only commits for a private repo only a later source's token can see). Not forks."
+    description: "Single repos that count here, with your commits, PRs, reviews and issues in them (for a private repo outside every source owner that only a source after the first can see, only its commits and lines). Not forks."
   })),
   countReposYouDontOwn: Optional(Boolean2({ description: "This group's own countReposYouDontOwn; it needs at least one source." }))
 }, { additionalProperties: false });
