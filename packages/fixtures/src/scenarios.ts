@@ -1,7 +1,7 @@
 // The standard fixture repos. Each covers one thing the git half must get right, and its commits are chosen so the
-// right answer is obvious from the spec; the metric tests are meant to build these and assert exact numbers. Where a
-// description names a rule (bots, lockfiles, the import threshold), it's the rule the metric code is meant to follow;
-// that code (source-github's src/git/count.ts), not this file, is the rule's home.
+// right answer is obvious from the spec; the counting tests build these and assert exact numbers. Where a description
+// names a rule (bots, lockfiles, the import threshold), it's the rule source-github's src/git/count.ts follows; that
+// code, not this file, is the rule's home.
 import type { RepoSpec } from "./git-repo.ts";
 import { PEOPLE } from "./people.ts";
 
@@ -87,7 +87,7 @@ export const SCENARIOS = {
 
   noise: {
     description:
-      "One commit mixing real code with lockfiles, vendored and generated files, and docs. The metric code is meant to leave out the lockfiles, vendor/ and dist/ by itself, count src/ and docs/, and drop docs/ when an exclude glob such as docs/** says so.",
+      "One commit mixing real code with lockfiles, vendored and generated files, and docs. The counting code leaves out the lockfiles, vendor/ and dist/ by itself, count src/ and docs/, and drop docs/ when an exclude glob such as docs/** says so.",
     spec: {
       commits: [
         {
@@ -111,7 +111,7 @@ export const SCENARIOS = {
 
   merges: {
     description:
-      "A feature branch with two commits merged into main with a merge commit; the merge itself is meant to count as no lines.",
+      "A feature branch with two commits merged into main with a merge commit; the merge itself counts as no lines.",
     spec: {
       commits: [
         { message: "chore: base", author: meAtWork, date: "2026-03-05T09:00:00Z", files: { "README.md": "base\n" } },
