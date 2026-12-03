@@ -2,7 +2,8 @@
 // repo, counted, published by core and measured, and every expected number below is fixed from the scenarios' specs,
 // never worked out from what was counted. The fixtures' commits all fall in March 2026, so the gap-free monthly series
 // is proven by core's own metric tests, not here; so are streaks across days, since the fixtures' active days aren't
-// next to each other.
+// next to each other. The PR-flow and review-depth metrics read figures from GitHub's API, not git, so core's
+// metrics/pr-and-review.test.ts proves them.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   activityCounts,
@@ -152,12 +153,12 @@ describe("the v1 core metrics on the fixture repos", () => {
       // a 10, b 20, c 30 and noise's 21 counted lines; e 50 and f 60 (sized before the co-author share); imports'
       // 5,000, and two of 5,001.
       sizes: [
-        { from: 1, to: 9, commits: 0 },
-        { from: 10, to: 49, commits: 4 },
-        { from: 50, to: 199, commits: 2 },
-        { from: 200, to: 999, commits: 0 },
-        { from: 1000, to: 5000, commits: 1 },
-        { from: 5001, to: undefined, commits: 2 },
+        { from: 1, to: 9, count: 0 },
+        { from: 10, to: 49, count: 4 },
+        { from: 50, to: 199, count: 2 },
+        { from: 200, to: 999, count: 0 },
+        { from: 1000, to: 5000, count: 1 },
+        { from: 5001, to: undefined, count: 2 },
       ],
     });
   });
