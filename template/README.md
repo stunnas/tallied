@@ -5,7 +5,9 @@ commit SHA, a config file, a Dependabot config that keeps the pins current, and 
 
 **Status:** pre-release. The workflow pins the Action to a release's commit, and the comment on each `uses:` line names
 the release. Your repo can be public or private; Pages on a private repo needs a paid plan, and the site itself is
-always public. The run collects nothing yet: it publishes a data file with no activity in it.
+always public. On a public repo, `tallied.yml` is public too: it names private repos only by node ID, but don't put a
+name or an email in a free-text label such as a group's. The run collects nothing yet: it publishes a data file with no
+activity in it.
 
 | File                            | Job                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -55,4 +57,5 @@ change either could approve changes for you.
 
 The `read` job runs the leak test on everything it would publish, the job summary of every run that publishes
 included, and stops the run before uploading anything if a name or ID you haven't chosen to show would appear. Private
-names it learns are masked in the run's log, which anyone can read when your repo is public.
+names and IDs it learns, of three characters or more, are masked in the run's log, which anyone can read when your repo
+is public.
