@@ -4,6 +4,8 @@ import { SCHEMA_VERSION } from "../schema/version.ts";
 import { activityCounts, languagesOverTime, linesAndLanguages } from "./core-metrics.ts";
 
 const ZERO = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
+const STYLE = { commitHours: {}, commitTypes: {}, sessions: 0, sessionMinutes: 0 };
+const SIZES = { commitSizes: [0, 0, 0, 0, 0, 0] };
 const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
 const DEFAULT = { top: 5, minShare: 0.01 };
 const lang = (name: string, added: number, removed = 0) => ({ name, added, removed });
@@ -20,6 +22,8 @@ function file(extra: Partial<DataFile> = {}): DataFile {
         date: "2026-01-10",
         group: null,
         ...ZERO,
+        ...STYLE,
+        ...SIZES,
         commits: 3,
         ...LINES,
         linesAdded: 100,
@@ -30,6 +34,8 @@ function file(extra: Partial<DataFile> = {}): DataFile {
         date: "2026-01-10",
         group: "Work",
         ...ZERO,
+        ...STYLE,
+        ...SIZES,
         commits: 1,
         ...LINES,
         linesAdded: 10,
@@ -39,6 +45,8 @@ function file(extra: Partial<DataFile> = {}): DataFile {
         date: "2026-03-02",
         group: null,
         ...ZERO,
+        ...STYLE,
+        ...SIZES,
         prsOpened: 2,
         prsMerged: 1,
         reviews: 4,
@@ -51,6 +59,8 @@ function file(extra: Partial<DataFile> = {}): DataFile {
         date: "2026-03-05",
         group: null,
         ...ZERO,
+        ...STYLE,
+        ...SIZES,
         commits: 2,
         ...LINES,
         linesAdded: 50,
@@ -63,14 +73,15 @@ function file(extra: Partial<DataFile> = {}): DataFile {
         date: "2026-01-10",
         repo: "r1",
         ...ZERO,
+        ...STYLE,
         commits: 2,
         ...LINES,
         linesAdded: 90,
         linesRemoved: 10,
         languages: [lang("TypeScript", 90, 10)],
       },
-      { date: "2026-01-10", repo: "r2", ...ZERO, commits: 1 },
-      { date: "2026-03-05", repo: "r3", ...ZERO, commits: 2, ...LINES, linesAdded: 50, linesRemoved: 5 },
+      { date: "2026-01-10", repo: "r2", ...ZERO, ...STYLE, commits: 1 },
+      { date: "2026-03-05", repo: "r3", ...ZERO, ...STYLE, commits: 2, ...LINES, linesAdded: 50, linesRemoved: 5 },
     ],
     ...extra,
   };
@@ -138,6 +149,8 @@ describe("linesAndLanguages", () => {
           date: "2026-01-01",
           group: null,
           ...ZERO,
+          ...STYLE,
+          ...SIZES,
           commits: 1,
           ...LINES,
           languages: [lang("Rust", 1), lang("Go", 1), lang("C", 2)],
@@ -158,6 +171,8 @@ describe("linesAndLanguages", () => {
           date: "2026-01-01",
           group: null,
           ...ZERO,
+          ...STYLE,
+          ...SIZES,
           commits: 1,
           ...LINES,
           languages: [lang("Other", 5), lang("TypeScript", 20), lang("Python", 1)],
@@ -203,10 +218,37 @@ describe("languagesOverTime", () => {
   test("doesn't start a series at a month with no language lines, and fills a gap across a year end", () => {
     const span = file({
       days: [
-        { date: "2025-10-02", group: null, ...ZERO, prsOpened: 1, ...LINES, languages: [] },
-        { date: "2025-10-15", group: null, ...ZERO, commits: 1, ...LINES, languages: [lang("Go", 0)] },
-        { date: "2025-11-30", group: null, ...ZERO, commits: 1, ...LINES, languages: [lang("Go", 1)] },
-        { date: "2026-02-01", group: null, ...ZERO, commits: 1, ...LINES, languages: [lang("Go", 2)] },
+        { date: "2025-10-02", group: null, ...ZERO, ...STYLE, ...SIZES, prsOpened: 1, ...LINES, languages: [] },
+        {
+          date: "2025-10-15",
+          group: null,
+          ...ZERO,
+          ...STYLE,
+          ...SIZES,
+          commits: 1,
+          ...LINES,
+          languages: [lang("Go", 0)],
+        },
+        {
+          date: "2025-11-30",
+          group: null,
+          ...ZERO,
+          ...STYLE,
+          ...SIZES,
+          commits: 1,
+          ...LINES,
+          languages: [lang("Go", 1)],
+        },
+        {
+          date: "2026-02-01",
+          group: null,
+          ...ZERO,
+          ...STYLE,
+          ...SIZES,
+          commits: 1,
+          ...LINES,
+          languages: [lang("Go", 2)],
+        },
       ],
     });
     expect(languagesOverTime(span, DEFAULT).months).toEqual([

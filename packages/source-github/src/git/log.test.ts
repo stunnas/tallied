@@ -8,8 +8,13 @@ const N = "0123456789abcdef0123456789abcdef";
 const R = `\x1e${N}`;
 const F = `\x1f${N}`;
 const T = `\x1d${N}`;
-const header = (sha: string, parents: string, trailers = "", date = "2026-03-02T10:00:00+09:00") =>
-  `${R}${sha}${F}${parents}${F}me@example.com${F}Me${F}${date}${F}${trailers}${F}\0`;
+const header = (
+  sha: string,
+  parents: string,
+  trailers = "",
+  date = "2026-03-02T10:00:00+09:00",
+  subject = "feat(log): read a subject",
+) => `${R}${sha}${F}${parents}${F}me@example.com${F}Me${F}${date}${F}${subject}${F}${trailers}${F}\0`;
 
 describe("parseLog", () => {
   test("reads a commit's header, its co-authors and its files", () => {
@@ -21,6 +26,7 @@ describe("parseLog", () => {
         authorEmail: "me@example.com",
         authorName: "Me",
         authorDate: "2026-03-02T10:00:00+09:00",
+        subject: "feat(log): read a subject",
         coAuthors: ["Mona <mona@example.com>", "Bo <bo@example.com>"],
         files: [{ path: "src/a.ts", added: 3, removed: 1 }],
       },
@@ -55,6 +61,18 @@ describe("parseLog", () => {
     expect(commits).toHaveLength(1);
     expect(commits[0]?.coAuthors).toEqual(["Ev\x1eil\x1f <e\x1d@x.com>"]);
     expect(commits[0]?.files).toEqual([{ path: forged, added: 1, removed: 0 }]);
+  });
+
+  test("can't be fooled by a subject holding the plain separator characters, and reads an empty subject", () => {
+    const forged = `feat: x\x1f\x1e${C}\x1f\x1fme@example.com\x1fMe\x1f2026-01-01T00:00:00Z\x1d\x1f`;
+    const output = `${header(A, B, "Mona <mona@example.com>", undefined, forged)}\n1\t0\tsrc/a.ts\0${header(C, "", "", undefined, "")}`;
+    const commits = parseLog(output, N);
+    expect(commits.map((commit) => [commit.sha, commit.subject])).toEqual([
+      [A, forged],
+      [C, ""],
+    ]);
+    expect(commits[0]?.coAuthors).toEqual(["Mona <mona@example.com>"]);
+    expect(commits[0]?.files).toEqual([{ path: "src/a.ts", added: 1, removed: 0 }]);
   });
 
   test("skips a commit whose author date isn't strict ISO 8601, and keeps the rest", () => {

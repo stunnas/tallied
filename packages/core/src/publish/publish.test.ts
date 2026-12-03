@@ -186,9 +186,21 @@ describe("publish and what an anonymous row's own figures show", () => {
     expect(out.repoDays.find((r) => r.repo === key)?.languages).toEqual([{ name: "Other", added: 40, removed: 4 }]);
   });
 
-  test("counts: its own rows have no lines fields at all", () => {
+  test("counts: its own rows have no lines fields or commit sizes, but their hours, types and sessions", () => {
     const row = withShow("counts").repoDays.find((r) => r.repo === "r3");
-    expect(row).toEqual({ date: D, repo: "r3", commits: 4, prsOpened: 4, prsMerged: 4, reviews: 4, issuesOpened: 4 });
+    expect(row).toEqual({
+      date: D,
+      repo: "r3",
+      commits: 4,
+      prsOpened: 4,
+      prsMerged: 4,
+      reviews: 4,
+      issuesOpened: 4,
+      commitHours: { "9": 4 },
+      commitTypes: { feat: 4 },
+      sessions: 1,
+      sessionMinutes: 30,
+    });
   });
 
   test.each<AnonymousShowLevel>(["counts", "lines", "everything"])(
@@ -240,5 +252,64 @@ describe("publish with little or nothing to publish", () => {
     expect(() => publish(collected(REPOS, [day(D, "R_kgDOnotseen", 1)]), cfg)).toThrow(
       /names a repo that wasn't collected/,
     );
+  });
+});
+
+describe("commit style and sessions", () => {
+  test("a daily row adds up its repos' hours, types and sizes, and joins their commits into sessions", () => {
+    // Every repo's commits start at 09:00, 10 minutes apart: delta's 100 run to 09:00 + 990 minutes, so all of them
+    // are one session.
+    const all = dayRow(D, null);
+    expect(all?.commits).toBe(177);
+    expect(all?.commitHours).toEqual({ "9": 177 });
+    expect(all?.commitTypes).toEqual({ feat: 177 });
+    expect(all?.commitSizes).toEqual([0, 177, 0, 0, 0, 0]);
+    expect(all).toMatchObject({ sessions: 1, sessionMinutes: 990 });
+    // Client is acme/alpha (10 commits) and acme/beta (20): one session of 190 minutes.
+    expect(dayRow(D, "Client")).toMatchObject({ commits: 30, sessions: 1, sessionMinutes: 190 });
+  });
+
+  test("a session across midnight and across repos belongs to its first day, in the group and the repo rows", () => {
+    const late = { ...day(D, ID.pub, 1), commitTimes: [Date.parse(`${D}T23:30:00Z`)] };
+    const early = { ...day(D2, ID.named, 1), commitTimes: [Date.parse(`${D2}T00:30:00Z`)] };
+    const out = publish(collected(REPOS, [late, early]), cfg);
+    const row = (date: string, group: string | null) => out.days.find((r) => r.date === date && r.group === group);
+    expect(row(D, "Studio")).toMatchObject({ sessions: 1, sessionMinutes: 60 });
+    expect(row(D2, "Studio")).toMatchObject({ commits: 1, sessions: 0, sessionMinutes: 0 });
+    // Each repo's own rows see only its own commits: a lone commit each.
+    expect(out.repoDays.map((r) => [r.date, r.repo, r.sessions, r.sessionMinutes])).toEqual([
+      [D, "r1", 1, 0],
+      [D2, "r2", 1, 0],
+    ]);
+  });
+
+  test("adds up hours from repos that worked at different hours", () => {
+    const morning = day(D, ID.pub, 1);
+    const afternoon = {
+      ...day(D, ID.named, 2),
+      commitHours: { "14": 2 },
+      commitTimes: [Date.parse(`${D}T14:00:00Z`), Date.parse(`${D}T14:10:00Z`)],
+    };
+    const out = publish(collected(REPOS, [morning, afternoon]), cfg);
+    const row = (group: string | null) => out.days.find((r) => r.group === group);
+    expect(row(null)?.commitHours).toEqual({ "9": 1, "14": 2 });
+    expect(row("Studio")?.commitHours).toEqual({ "9": 1, "14": 2 });
+    // 09:00 and 14:00 are five hours apart: two sessions, of 0 and 10 minutes.
+    expect(row("Studio")).toMatchObject({ sessions: 2, sessionMinutes: 10 });
+  });
+
+  test("a group with no activity that day still gets no row, though sizes are always there", () => {
+    const out = publish(collected(REPOS, [day(D, ID.pub, 1)]), cfg);
+    expect(out.days.map((r) => r.group)).toEqual([null, "Studio"]);
+  });
+
+  test("lines: its own rows have commit sizes; counts: none", () => {
+    const atLevel = (show: AnonymousShowLevel) =>
+      publish(
+        collected(REPOS, DAYS),
+        config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show }] } }),
+      ).repoDays.find((r) => r.repo === "r3");
+    expect(atLevel("lines")?.commitSizes).toEqual([0, 4, 0, 0, 0, 0]);
+    expect(atLevel("counts")).not.toHaveProperty("commitSizes");
   });
 });

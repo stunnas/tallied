@@ -107,6 +107,7 @@ const commit = (sha: string, extra: Partial<LogCommit> = {}): LogCommit => ({
   authorEmail: MY_EMAIL,
   authorName: "Octo",
   authorDate: "2026-03-02T09:00:00Z",
+  subject: "feat: a change",
   coAuthors: [],
   files: [{ path: "src/a.ts", added: 10, removed: 2 }],
   ...extra,
@@ -210,6 +211,10 @@ describe("collect", () => {
       importedAdded: 0,
       importedRemoved: 0,
       languages: [{ name: "TypeScript", added: 10, removed: 2 }],
+      commitHours: { "9": 1 },
+      commitTypes: { feat: 1 },
+      commitSizes: [0, 1, 0, 0, 0, 0],
+      commitTimes: [Date.parse("2026-03-02T09:00:00Z")],
     });
     expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });
     // A commit over the import threshold counts as a commit, with its lines as imported lines in no language.
@@ -220,9 +225,17 @@ describe("collect", () => {
       importedAdded: 6000,
       importedRemoved: 2,
       languages: [],
+      commitSizes: [0, 0, 0, 0, 0, 1],
     });
     expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
-    expect(row("R_thing", "2026-03-04")).toMatchObject({ commits: 0, issuesOpened: 1 });
+    expect(row("R_thing", "2026-03-04")).toMatchObject({
+      commits: 0,
+      issuesOpened: 1,
+      commitHours: {},
+      commitTypes: {},
+      commitSizes: [0, 0, 0, 0, 0, 0],
+      commitTimes: [],
+    });
     expect(row("R_plan", "2026-03-05")).toMatchObject({ commits: 1 });
     expect(days.map((day) => `${day.date} ${day.repo}`)).toEqual(
       [...days.map((day) => `${day.date} ${day.repo}`)].sort(),

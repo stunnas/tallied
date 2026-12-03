@@ -1,5 +1,6 @@
 // Turns the config's GitHub sources into what core publishes: the repos that count, each with its groups, and one row
-// per repo per day with commits and lines from git and PRs, reviews and issues from the API. The rules:
+// per repo per day with commits, lines and commit style from git (core's commits/commit-style.ts) and PRs, reviews and
+// issues from the API. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
 //   missing, repeated or unknown token stops the collect. Every token must act for the user, the account that owns the
@@ -30,10 +31,13 @@
 // and the user's emails other than their own GitHub noreply address.
 
 import {
+  addCommitStyle,
   type CollectedDay,
   type CollectedRepo,
+  type CommitStyleTotals,
   DEFAULTS,
   emptyActivity,
+  emptyCommitStyle,
   type LeakTerms,
   type ResolvedConfig,
 } from "@tallied/core";
@@ -159,7 +163,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     const key = `${date} ${repo}`;
     let existing = days.get(key);
     if (existing === undefined) {
-      existing = { date, repo, ...emptyActivity(), languages: [] };
+      existing = { date, repo, ...emptyActivity(), ...emptyCommitStyle(), languages: [], commitTimes: [] };
       days.set(key, existing);
     }
     return existing;
@@ -202,6 +206,8 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       target.importedAdded += day.importedAdded;
       target.importedRemoved += day.importedRemoved;
       target.languages = day.languages;
+      addCommitStyle(target, day);
+      target.commitTimes = [...target.commitTimes, ...day.commitTimes];
     }
   }
 
@@ -220,7 +226,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
   };
 }
 
-type Row = { -readonly [K in keyof CollectedDay]: CollectedDay[K] };
+type Row = Omit<{ -readonly [K in keyof CollectedDay]: CollectedDay[K] }, keyof CommitStyleTotals> & CommitStyleTotals;
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;

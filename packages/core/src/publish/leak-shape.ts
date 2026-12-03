@@ -4,8 +4,8 @@
 // - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
 //   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
 // - the private-repo count is present only with private.showCount;
-// - an anonymous row at show level "counts" has no lines fields (imported lines included) in its repoDays rows, and
-//   one at "counts" or "lines" has no languages there;
+// - an anonymous row at show level "counts" has no lines fields (imported lines included) or commit sizes in its
+//   repoDays rows, and one at "counts" or "lines" has no languages there;
 // - every language name, in daily and per-repo rows, is on GitHub Linguist's list, or is Other.
 import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
@@ -77,7 +77,7 @@ export function checkShape(
   if (file.repoDays.some((r) => !keys.has(r.repo))) add("row-not-opted-in");
   if (file.privateRepos !== undefined && !config.private.showCount) add("private-count");
   const showsMore = (r: DataFile["repoDays"][number]) =>
-    (countsOnlyKeys.has(r.repo) && LINE_FIELDS.some((field) => field in r)) ||
+    (countsOnlyKeys.has(r.repo) && (LINE_FIELDS.some((field) => field in r) || "commitSizes" in r)) ||
     (noLanguageKeys.has(r.repo) && "languages" in r);
   if (file.repoDays.some(showsMore)) add("anonymous-row-shows-more");
   const names = [

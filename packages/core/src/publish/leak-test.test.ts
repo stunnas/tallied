@@ -124,7 +124,19 @@ describe("checkShape catches a file with the wrong shape", () => {
         ...f,
         repoDays: [
           ...f.repoDays,
-          { date: D, repo: "r9", commits: 1, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 },
+          {
+            date: D,
+            repo: "r9",
+            commits: 1,
+            prsOpened: 0,
+            prsMerged: 0,
+            reviews: 0,
+            issuesOpened: 0,
+            commitHours: {},
+            commitTypes: {},
+            sessions: 0,
+            sessionMinutes: 0,
+          },
         ],
       }),
       "row-not-opted-in",
@@ -165,6 +177,14 @@ describe("checkShape catches a file with the wrong shape", () => {
       }),
       "anonymous-row-shows-more",
       atLines,
+    ],
+    [
+      "commit sizes on a counts-only anonymous row",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, commitSizes: [0, 1, 0, 0, 0, 0] } : r)),
+      }),
+      "anonymous-row-shows-more",
     ],
     [
       "languages on a counts-only anonymous row",
@@ -285,6 +305,31 @@ describe("leakTest scans the published text", () => {
           .map((v) => v.rule);
       expect(scan(text)).toEqual([]);
       expect(scan(`acme/${word}`)).toEqual(["private-repo-name"]);
+    },
+  );
+
+  test.each(["feat", "commits", "sessions", "date"])(
+    "a private repo named like a data-file field (%s) passes where the word is a key in the data file, and fails anywhere else",
+    (word) => {
+      const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: `acme/${word}` } : r));
+      const col = collected(repos, DAYS);
+      const file = publish(col, cfg);
+      const scan = (t: string, path = "tallied.json") =>
+        leakTest({ collected: col, config: cfg, dataFile: file, files: [{ path, text: t }], terms })
+          .filter((v) => v.rule === "private-repo-name")
+          .map((v) => v.rule);
+      const text = JSON.stringify(file, null, 2);
+      expect(text).toContain(`"${word}": `);
+      expect(scan(text)).toEqual([]);
+      expect(scan(JSON.stringify(file))).toEqual([]);
+      // In the data file, the word anywhere but a key, and its full name anywhere, still fail.
+      expect(scan(`{"name": "${word}"}`)).toEqual(["private-repo-name"]);
+      expect(scan(`{"${word} x": 1}`)).toEqual(["private-repo-name"]);
+      expect(scan(`{"name": "acme/${word}"}`)).toContain("private-repo-name");
+      // In any other output, even as a key.
+      expect(scan(`{"${word}": 1}`, "summary.md")).toEqual(["private-repo-name"]);
+      expect(scan(`<text>${word}</text>`, "cards/a.svg")).toEqual(["private-repo-name"]);
+      expect(scan(`Worked on ${word} today`, "summary.md")).toEqual(["private-repo-name"]);
     },
   );
 

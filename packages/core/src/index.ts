@@ -1,3 +1,16 @@
+export {
+  COMMIT_SIZE_BIN_TEXT,
+  COMMIT_SIZE_BINS,
+  COMMIT_TYPE_KEYS,
+  COMMIT_TYPES,
+  type CommitTime,
+  type CommitType,
+  commitTypeOf,
+  IMPORT_THRESHOLD,
+  SESSION_GAP_MINUTES,
+  sessionsByDate,
+  sizeBin,
+} from "./commits/commit-style.ts";
 export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";
 export { isKnownLanguage, languageOfPath, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
 export { MAX_CHECKED_PATH, type SkippedPath, skippedPath } from "./languages/paths.ts";
@@ -15,10 +28,14 @@ export {
 export {
   ACTIVITY_FIELDS,
   type Activity,
+  addCommitStyle,
   type Collected,
   type CollectedDay,
   type CollectedRepo,
+  type CommitStyle,
+  type CommitStyleTotals,
   emptyActivity,
+  emptyCommitStyle,
   type LanguageLines,
   LINE_FIELDS,
   ownerOf,

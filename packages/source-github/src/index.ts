@@ -28,7 +28,6 @@ export {
   countCommits,
   type GitDay,
   type Identity,
-  IMPORT_THRESHOLD,
   usersCommit,
 } from "./git/count.ts";
 export { type LogCommit, type LogFile, logArgs, newNonce, parseLog } from "./git/log.ts";

@@ -72,6 +72,13 @@ for (let d = 0; d < years * 365; d++) {
       importedAdded: 0,
       importedRemoved: 0,
       languages: [{ name: languages[n % languages.length] ?? "Other", added: 40 * n, removed: 10 * n }],
+      commitHours: { [String(8 + (d % 10))]: n },
+      commitTypes: n > 1 ? { feat: n - 1, fix: 1 } : { fix: 1 },
+      commitSizes: [0, 0, n, 0, 0, 0],
+      commitTimes: Array.from(
+        { length: n },
+        (_, i) => start + d * 86_400_000 + (8 + (d % 10)) * 3_600_000 + i * 900_000,
+      ),
     });
   }
 }

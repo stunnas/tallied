@@ -6948,6 +6948,67 @@ var require_public_api = __commonJS(function(exports) {
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
 
+// packages/core/src/commits/commit-style.ts
+var COMMIT_TYPES = [
+  "feat",
+  "fix",
+  "docs",
+  "style",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "revert"
+];
+var COMMIT_TYPE_KEYS = [...COMMIT_TYPES, "none"];
+var KNOWN_TYPES = new Set(COMMIT_TYPES);
+var CONVENTIONAL = /^([a-z]+)(?:\([^()\r\n]*\))?!?: \S/i;
+function commitTypeOf(subject) {
+  const type = CONVENTIONAL.exec(subject)?.[1]?.toLowerCase();
+  return type !== undefined && KNOWN_TYPES.has(type) ? type : "none";
+}
+var IMPORT_THRESHOLD = 5000;
+var COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, IMPORT_THRESHOLD + 1];
+var COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_BINS.map((low, index) => {
+  const next = COMMIT_SIZE_BINS[index + 1];
+  return next === undefined ? `over ${(low - 1).toLocaleString("en-US")}` : `${low.toLocaleString("en-US")}-${(next - 1).toLocaleString("en-US")}`;
+}).join(", ");
+function sizeBin(lines) {
+  if (!(lines >= 1))
+    return;
+  let bin = 0;
+  for (let index = 0;index < COMMIT_SIZE_BINS.length; index++) {
+    if (lines >= (COMMIT_SIZE_BINS[index] ?? Number.POSITIVE_INFINITY))
+      bin = index;
+  }
+  return bin;
+}
+var SESSION_GAP_MINUTES = 120;
+function sessionsByDate(times) {
+  const sorted = [...times].sort((a, b) => a.at - b.at);
+  const result = new Map;
+  let start;
+  let last = 0;
+  const close = () => {
+    if (start === undefined)
+      return;
+    const day = result.get(start.date) ?? { sessions: 0, minutes: 0 };
+    day.sessions += 1;
+    day.minutes += Math.round((last - start.at) / 60000);
+    result.set(start.date, day);
+  };
+  for (const time of sorted) {
+    if (start === undefined || time.at - last > SESSION_GAP_MINUTES * 60000) {
+      close();
+      start = time;
+    }
+    last = time.at;
+  }
+  close();
+  return result;
+}
 // packages/core/src/languages/language-lines.ts
 function byLinesChanged(a, b) {
   return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -12220,6 +12281,7 @@ function skippedPath(path) {
   return;
 }
 // packages/core/src/publish/collected.ts
+var COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
 var ACTIVITY_FIELDS = [
   "commits",
   "prsOpened",
@@ -12237,6 +12299,20 @@ var LINE_FIELDS = [
   "importedAdded",
   "importedRemoved"
 ];
+function emptyCommitStyle() {
+  return { commitHours: {}, commitTypes: {}, commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0) };
+}
+function addCommitStyle(into, from) {
+  for (const [hour, n] of Object.entries(from.commitHours)) {
+    into.commitHours[hour] = (into.commitHours[hour] ?? 0) + n;
+  }
+  for (const [type, n] of Object.entries(from.commitTypes)) {
+    into.commitTypes[type] = (into.commitTypes[type] ?? 0) + n;
+  }
+  from.commitSizes.forEach((n, bin) => {
+    into.commitSizes[bin] = (into.commitSizes[bin] ?? 0) + n;
+  });
+}
 function emptyActivity() {
   return {
     commits: 0,
@@ -15501,7 +15577,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.5.0";
+var SCHEMA_VERSION = "0.6.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -15602,7 +15678,7 @@ var SHOW_LEVEL_FIELDS = {
   everything: { lines: true, languages: true }
 };
 var AnonymousShow = Enum(ANONYMOUS_SHOW_LEVELS, {
-  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, imported lines included), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, and commits by hour and Conventional Commit type, and sessions), lines (plus lines added and removed, imported lines included, and commits by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
 });
 var TimeZone = String2({
   pattern: "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
@@ -15612,7 +15688,8 @@ var IsoDate = String2({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[
 var IsoDateTime = String2({
   pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,3})?Z$"
 });
-var Count = Integer({ minimum: 0, maximum: 1e9 });
+var COUNT_BOUNDS = { minimum: 0, maximum: 1e9 };
+var Count = Integer(COUNT_BOUNDS);
 
 // packages/core/src/publish/exposure.ts
 function planExposure(collected, settings) {
@@ -15690,7 +15767,7 @@ function checkShape(collected, config, file, path = "tallied.json") {
     add("row-not-opted-in");
   if (file.privateRepos !== undefined && !config.private.showCount)
     add("private-count");
-  const showsMore = (r) => countsOnlyKeys.has(r.repo) && LINE_FIELDS.some((field) => (field in r)) || noLanguageKeys.has(r.repo) && ("languages" in r);
+  const showsMore = (r) => countsOnlyKeys.has(r.repo) && (LINE_FIELDS.some((field) => (field in r)) || ("commitSizes" in r)) || noLanguageKeys.has(r.repo) && ("languages" in r);
   if (file.repoDays.some(showsMore))
     add("anonymous-row-shows-more");
   const names = [
@@ -15721,10 +15798,37 @@ var counts = {
 };
 var lines = { linesAdded: Count, linesRemoved: Count, importedAdded: Count, importedRemoved: Count };
 var activity = { ...counts, ...lines };
+var CommitHours = Record(String2({ pattern: "^(?:[0-9]|1[0-9]|2[0-3])$" }), Count, {
+  additionalProperties: false,
+  description: `Commits by hour of the day in the file's time zone, keyed "0" to "23"; an hour with none is left out.`
+});
+var CommitTypes = _Object_(Object.fromEntries(COMMIT_TYPE_KEYS.map((type) => [type, Optional(Count)])), {
+  additionalProperties: false,
+  description: "Commits by Conventional Commit type, none for any other subject and every merge; a type with no commits is left out."
+});
+var CommitSizes = _Array_(Count, {
+  minItems: COMMIT_SIZE_BINS.length,
+  maxItems: COMMIT_SIZE_BINS.length,
+  description: `Non-merge commits by counted lines changed (a commit with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`
+});
+var commitCounts = {
+  commitHours: CommitHours,
+  commitTypes: CommitTypes,
+  sessions: Integer({
+    ...COUNT_BOUNDS,
+    description: `Sessions starting this day: runs of commits with no gap over ${SESSION_GAP_MINUTES} minutes.`
+  }),
+  sessionMinutes: Integer({
+    ...COUNT_BOUNDS,
+    description: "The minutes from each of those sessions' first commit to its last, summed."
+  })
+};
 var GroupDay = _Object_({
   date: IsoDate,
   group: Union([GroupLabel, Null()], { description: "A group's label, or null for all groups together." }),
   ...activity,
+  ...commitCounts,
+  commitSizes: CommitSizes,
   languages: Languages
 }, { additionalProperties: false });
 var RepoDay = _Object_({
@@ -15735,6 +15839,8 @@ var RepoDay = _Object_({
   linesRemoved: Optional(Count),
   importedAdded: Optional(Count),
   importedRemoved: Optional(Count),
+  ...commitCounts,
+  commitSizes: Optional(CommitSizes),
   languages: Optional(Languages)
 }, { additionalProperties: false });
 var Repo = Union([
@@ -15779,11 +15885,12 @@ var DataFileSchema = _Object_({
 // packages/core/src/publish/leak-text.ts
 var WORD = "a-z0-9_-";
 function scanText(files, terms) {
-  const checks = buildChecks(terms);
+  const checks = buildChecks(terms, false);
+  const dataFileChecks = terms.dataFileKeys === undefined ? checks : buildChecks(terms, true);
   const violations = [];
   for (const file of files) {
     const variants = readings(file.text).map((original) => ({ original, lower: original.toLowerCase() }));
-    for (const check of checks) {
+    for (const check of file.path === terms.dataFileKeys?.path ? dataFileChecks : checks) {
       for (const { original, lower } of variants) {
         const text = check.caseSensitive ? original : lower;
         const at = text.search(check.pattern);
@@ -15796,13 +15903,22 @@ function scanText(files, terms) {
   }
   return violations;
 }
-function buildChecks(terms) {
+function buildChecks(terms, inDataFile) {
   const published = new Set(terms.publishedWords.map((w) => w.toLowerCase()));
-  const repoWords = terms.privateRepoNames.flatMap((full) => {
-    const short = shortName(full);
-    return published.has(short.toLowerCase()) ? [full] : [full, short];
-  });
+  const keys = new Set(inDataFile ? (terms.dataFileKeys?.keys ?? []).map((w) => w.toLowerCase()) : []);
+  const repoWords = [];
+  const keyWords = [];
+  for (const full of terms.privateRepoNames) {
+    const short = shortName(full).toLowerCase();
+    repoWords.push(full);
+    if (published.has(short))
+      continue;
+    (keys.has(short) ? keyWords : repoWords).push(short);
+  }
   const checks = [];
+  const notAsKey = notAsJsonKey(keyWords);
+  if (notAsKey !== undefined)
+    checks.push({ rule: "private-repo-name", caseSensitive: false, pattern: notAsKey });
   const add = (rule, words, wholeWord, caseSensitive = false) => {
     const pattern = alternation(words, wholeWord, caseSensitive);
     if (pattern !== undefined)
@@ -15830,6 +15946,13 @@ function alternation(words, wholeWord, caseSensitive) {
     return;
   const body = unique.sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|");
   return wholeWord ? new RegExp(`(?<![${WORD}])(?:${body})(?![${WORD}])`) : new RegExp(`(?:${body})`);
+}
+function notAsJsonKey(words) {
+  const any = alternation(words, false, false);
+  if (any === undefined)
+    return;
+  const body = any.source;
+  return new RegExp(`(?<!["${WORD}])${body}(?![${WORD}])|(?<=")${body}(?![${WORD}])(?!"\\s*:)`);
 }
 function readings(text) {
   return [...new Set([text, ...[jsonUnescaped, urlDecoded, entitiesDecoded].map((decode) => repeated(decode, text))])];
@@ -15892,6 +16015,7 @@ function lineOf(text, index) {
 }
 
 // packages/core/src/publish/leak-test.ts
+var DATA_FILE_NAME = "tallied.json";
 function leakTest(input) {
   const { collected, config } = input;
   const file = input.dataFile;
@@ -15928,15 +16052,17 @@ function leakTest(input) {
       privateRepoNames,
       privateRepoNodeIds,
       privateRepoDatabaseIds,
-      publishedWords
+      publishedWords,
+      dataFileKeys: { path: input.dataFilePath ?? DATA_FILE_NAME, keys: DATA_FILE_KEYS }
     }),
     ...checkShape(collected, config, file)
   ];
 }
 var ANONYMOUS_LABEL_WORDS = ANONYMOUS_LABEL_PREFIX.toLowerCase().split(" ");
-var DATA_FILE_WORDS = schemaWords(DataFileSchema);
+var { values: DATA_FILE_WORDS, keys: DATA_FILE_KEYS } = schemaWords(DataFileSchema);
 function schemaWords(schema) {
   const words = new Set;
+  const keys = new Set;
   const visit = (node) => {
     if (Array.isArray(node)) {
       for (const item of node)
@@ -15948,7 +16074,7 @@ function schemaWords(schema) {
     const record = node;
     if (typeof record.properties === "object" && record.properties !== null) {
       for (const key of Object.keys(record.properties))
-        words.add(key);
+        keys.add(key);
     }
     if (typeof record.const === "string")
       words.add(record.const);
@@ -15961,7 +16087,7 @@ function schemaWords(schema) {
       visit(value);
   };
   visit(schema);
-  return [...words];
+  return { values: [...words], keys: [...keys] };
 }
 // packages/core/src/publish/group-by.ts
 function groupBy(items, key) {
@@ -15990,12 +16116,21 @@ function publish(collected, config) {
       throw new Error(`Collected activity on ${d.date} names a repo that wasn't collected`);
   }
   const byDate = sortedEntries(groupBy(collected.days, (d) => d.date));
+  const inGroup = (label) => (r) => groupsOf.get(r.repo)?.has(label) === true;
+  const allSessions = sessionsOf(collected.days);
+  const groupSessions = new Map(config.groups.map((g) => [g.label, sessionsOf(collected.days.filter(inGroup(g.label)))]));
+  const repoSessions = new Map([...groupBy(collected.days, (d) => d.repo).entries()].map(([repo, rows]) => [repo, sessionsOf(rows)]));
   const days = [];
   for (const [date, rows] of byDate) {
-    pushIfActive(days, { date, group: null, ...totals(rows) });
+    pushIfActive(days, { date, group: null, ...totals(rows), ...sessionsOn(allSessions, date) });
     for (const group of config.groups) {
-      const members = rows.filter((r) => groupsOf.get(r.repo)?.has(group.label));
-      pushIfActive(days, { date, group: group.label, ...totals(members) });
+      const members = rows.filter(inGroup(group.label));
+      pushIfActive(days, {
+        date,
+        group: group.label,
+        ...totals(members),
+        ...sessionsOn(groupSessions.get(group.label), date)
+      });
     }
   }
   const repoDays = [];
@@ -16012,6 +16147,10 @@ function publish(collected, config) {
         repo: shown.key,
         ...counts,
         ...shows.lines ? lines : {},
+        commitHours: { ...row.commitHours },
+        commitTypes: { ...row.commitTypes },
+        ...sessionsOn(repoSessions.get(row.repo), date),
+        ...shows.lines ? { commitSizes: [...row.commitSizes] } : {},
         ...shows.languages ? { languages: publishedLanguages([row]) } : {}
       });
     }
@@ -16040,20 +16179,36 @@ function publish(collected, config) {
 }
 function totals(rows) {
   const figures = emptyActivity();
+  const style = emptyCommitStyle();
   for (const row of rows) {
     for (const field of ACTIVITY_FIELDS)
       figures[field] += row[field];
+    addCommitStyle(style, row);
   }
-  return { ...figures, languages: publishedLanguages(rows) };
+  return { ...figures, ...style, languages: publishedLanguages(rows) };
+}
+function sessionsOf(rows) {
+  return sessionsByDate(rows.flatMap((row) => row.commitTimes.map((at) => ({ date: row.date, at }))));
+}
+function sessionsOn(sessions, date) {
+  const day = sessions?.get(date);
+  return { sessions: day?.sessions ?? 0, sessionMinutes: day?.minutes ?? 0 };
 }
 function publishedLanguages(rows) {
   return sumLanguageLines(rows.map((row) => row.languages), publishedLanguage);
 }
 function pushIfActive(list, row) {
-  const values = Object.values(row);
-  const active = values.some((v) => typeof v === "number" ? v > 0 : Array.isArray(v) && v.length > 0);
-  if (active)
+  if (Object.values(row).some(hasActivity))
     list.push(row);
+}
+function hasActivity(value) {
+  if (typeof value === "number")
+    return value > 0;
+  if (Array.isArray(value))
+    return value.some(hasActivity);
+  if (typeof value === "object" && value !== null)
+    return Object.values(value).some(hasActivity);
+  return false;
 }
 function sortedEntries(map) {
   return [...map.entries()].sort(([a], [b]) => compare2(a, b));
@@ -19312,6 +19467,7 @@ function meaningIssues2(file) {
     if (row.group !== null && !groups.has(row.group))
       issues.push({ path: pointer3("days", index, "group"), message: unknownGroup });
     issues.push(...languageIssues(row.languages, "days", index));
+    issues.push(...commitIssues(row, "days", index));
   });
   const numbers = new Set(settings.anonymousRows.map((row) => row.number));
   file.repos.forEach((row, index) => {
@@ -19323,7 +19479,28 @@ function meaningIssues2(file) {
     if (!repoKeys.has(row.repo))
       issues.push({ path: pointer3("repoDays", index, "repo"), message: "names a repo key not in repos" });
     issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
+    issues.push(...commitIssues(row, "repoDays", index));
   });
+  return issues;
+}
+function commitIssues(row, table, index) {
+  const sum = (values) => values.reduce((total, n) => total + (n ?? 0), 0);
+  const issues = [];
+  if (sum(Object.values(row.commitHours)) !== row.commits) {
+    issues.push({ path: pointer3(table, index, "commitHours"), message: "doesn't add up to the row's commits" });
+  }
+  if (sum(Object.values(row.commitTypes)) !== row.commits) {
+    issues.push({ path: pointer3(table, index, "commitTypes"), message: "doesn't add up to the row's commits" });
+  }
+  if (row.commitSizes !== undefined && sum(row.commitSizes) > row.commits) {
+    issues.push({ path: pointer3(table, index, "commitSizes"), message: "adds up to more than the row's commits" });
+  }
+  if (row.sessions > row.commits) {
+    issues.push({ path: pointer3(table, index, "sessions"), message: "is more than the row's commits" });
+  }
+  if (row.sessions === 0 && row.sessionMinutes > 0) {
+    issues.push({ path: pointer3(table, index, "sessionMinutes"), message: "is above zero with no sessions" });
+  }
   return issues;
 }
 function languageIssues(languages, table, row) {
@@ -19671,6 +19848,16 @@ function dayFormatter(timezone) {
     return `${part("year")}-${part("month")}-${part("day")}`;
   };
 }
+function hourFormatter(timezone) {
+  const format = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", hourCycle: "h23" });
+  return (isoDate) => {
+    const instant = new Date(isoDate);
+    if (Number.isNaN(instant.getTime()))
+      return;
+    const hour = Number(format.formatToParts(instant).find((p) => p.type === "hour")?.value);
+    return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : undefined;
+  };
+}
 
 // packages/source-github/src/api/daily.ts
 function apiDays(lists, timezone) {
@@ -19974,7 +20161,6 @@ function compileExclude(globs) {
 }
 
 // packages/source-github/src/git/count.ts
-var IMPORT_THRESHOLD = 5000;
 var BOT_EMAIL = /\[bot\]@users\.noreply\.github\.com$/i;
 function isBot(name, email) {
   return BOT_EMAIL.test(email) || /\[bot\]$/i.test(name.trim());
@@ -20022,6 +20208,7 @@ function countCommits(commits, identity, options) {
   const isMine = mineTest(identity);
   const excluded = compileExclude(options.exclude);
   const dayOf = dayFormatter(options.timezone);
+  const hourOf = hourFormatter(options.timezone);
   const days = new Map;
   for (const commit of commits) {
     if (isBot(commit.authorName, commit.authorEmail))
@@ -20033,17 +20220,34 @@ function countCommits(commits, identity, options) {
     const date = dayOf(commit.authorDate);
     if (date === undefined)
       continue;
-    const day = days.get(date) ?? { commits: 0, languages: new Map, importedAdded: 0, importedRemoved: 0 };
+    const hour = hourOf(commit.authorDate);
+    if (hour === undefined)
+      throw new Error("couldn't read a commit's hour in the configured time zone");
+    const day = days.get(date) ?? {
+      commits: 0,
+      languages: new Map,
+      importedAdded: 0,
+      importedRemoved: 0,
+      commitTimes: [],
+      ...emptyCommitStyle()
+    };
     days.set(date, day);
     day.commits += 1;
+    day.commitTimes.push(new Date(commit.authorDate).getTime());
+    day.commitHours[String(hour)] = (day.commitHours[String(hour)] ?? 0) + 1;
+    const type = commit.parents.length > 1 ? "none" : commitTypeOf(commit.subject);
+    day.commitTypes[type] = (day.commitTypes[type] ?? 0) + 1;
     if (commit.parents.length > 1)
       continue;
+    const counted = commit.files.filter((file) => file.added !== undefined && file.removed !== undefined && file.path.length <= MAX_CHECKED_PATH && skippedPath(file.path) === undefined && !excluded(file.path));
+    const total = counted.reduce((sum, file) => sum + file.added + file.removed, 0);
+    const bin = sizeBin(total);
+    if (bin !== undefined)
+      day.commitSizes[bin] = (day.commitSizes[bin] ?? 0) + 1;
     const others = people.size - mine.length;
     const share = others === 0 ? 1 : { none: 0, split: 1 / (others + 1), full: 1 }[options.coAuthoredLines];
     if (share === 0)
       continue;
-    const counted = commit.files.filter((file) => file.added !== undefined && file.removed !== undefined && file.path.length <= MAX_CHECKED_PATH && skippedPath(file.path) === undefined && !excluded(file.path));
-    const total = counted.reduce((sum, file) => sum + file.added + file.removed, 0);
     if (total > IMPORT_THRESHOLD) {
       for (const file of counted) {
         day.importedAdded += file.added * share;
@@ -20068,7 +20272,11 @@ function countCommits(commits, identity, options) {
       linesRemoved: languages.reduce((sum, l) => sum + l.removed, 0),
       languages,
       importedAdded: Math.round(day.importedAdded),
-      importedRemoved: Math.round(day.importedRemoved)
+      importedRemoved: Math.round(day.importedRemoved),
+      commitHours: day.commitHours,
+      commitTypes: day.commitTypes,
+      commitSizes: day.commitSizes,
+      commitTimes: day.commitTimes
     };
   });
 }
@@ -20102,7 +20310,7 @@ function logArgs(nonce, scope = {}) {
     "log",
     "-z",
     ...scope.files === false ? [] : ["-M", "--numstat"],
-    `--format=${record}%H${field}%P${field}%ae${field}%an${field}%aI${field}${trailers}${field}`,
+    `--format=${record}%H${field}%P${field}%ae${field}%an${field}%aI${field}%s${field}${trailers}${field}`,
     ...commits === undefined ? ["HEAD"] : ["--no-walk=unsorted", ...commits]
   ];
 }
@@ -20116,7 +20324,7 @@ function parseLog(output, nonce) {
     const headerEnd = record.indexOf(`${FIELD}\x00`);
     if (headerEnd === -1)
       throw new Error("git log output has a commit without its header's end");
-    const [sha, parents, authorEmail, authorName, authorDate, trailers] = record.slice(0, headerEnd).split(FIELD);
+    const [sha, parents, authorEmail, authorName, authorDate, subject, trailers] = record.slice(0, headerEnd).split(FIELD);
     if (sha === undefined || !/^[0-9a-f]{40}$/.test(sha) || authorDate === undefined) {
       throw new Error("git log output has a commit header that doesn't parse");
     }
@@ -20128,6 +20336,7 @@ function parseLog(output, nonce) {
       authorEmail: authorEmail ?? "",
       authorName: authorName ?? "",
       authorDate,
+      subject: subject ?? "",
       coAuthors: (trailers ?? "").split(TRAILER).filter((value) => value.trim() !== ""),
       files: parseFiles(record.slice(headerEnd + FIELD.length + 1))
     });
@@ -20362,7 +20571,7 @@ async function collect(input) {
     const key = `${date} ${repo}`;
     let existing = days.get(key);
     if (existing === undefined) {
-      existing = { date, repo, ...emptyActivity(), languages: [] };
+      existing = { date, repo, ...emptyActivity(), ...emptyCommitStyle(), languages: [], commitTimes: [] };
       days.set(key, existing);
     }
     return existing;
@@ -20406,6 +20615,8 @@ async function collect(input) {
       target.importedAdded += day.importedAdded;
       target.importedRemoved += day.importedRemoved;
       target.languages = day.languages;
+      addCommitStyle(target, day);
+      target.commitTimes = [...target.commitTimes, ...day.commitTimes];
     }
   }
   return {
@@ -21798,6 +22009,7 @@ function readRun(input) {
       config,
       dataFile,
       files: [...files, { path: SUMMARY_PATH, text: summary }],
+      dataFilePath: DATA_FILE_PATH,
       terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner
     }).map(leakProblem),

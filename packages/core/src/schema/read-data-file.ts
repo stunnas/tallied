@@ -92,6 +92,7 @@ function meaningIssues(file: DataFile): Issue[] {
     if (row.group !== null && !groups.has(row.group))
       issues.push({ path: pointer("days", index, "group"), message: unknownGroup });
     issues.push(...languageIssues(row.languages, "days", index));
+    issues.push(...commitIssues(row, "days", index));
   });
   // An anonymous row's label must carry a number the settings list, as "Private project N".
   const numbers = new Set(settings.anonymousRows.map((row) => row.number));
@@ -104,7 +105,41 @@ function meaningIssues(file: DataFile): Issue[] {
     if (!repoKeys.has(row.repo))
       issues.push({ path: pointer("repoDays", index, "repo"), message: "names a repo key not in repos" });
     issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
+    issues.push(...commitIssues(row, "repoDays", index));
   });
+  return issues;
+}
+
+/** A row's commit style must agree with its commits: every commit has one hour and one type, at most one size. */
+function commitIssues(
+  row: {
+    commits: number;
+    commitHours: Readonly<Record<string, number>>;
+    commitTypes: Readonly<Record<string, number | undefined>>;
+    commitSizes?: readonly number[];
+    sessions: number;
+    sessionMinutes: number;
+  },
+  table: string,
+  index: number,
+): Issue[] {
+  const sum = (values: readonly (number | undefined)[]) => values.reduce<number>((total, n) => total + (n ?? 0), 0);
+  const issues: Issue[] = [];
+  if (sum(Object.values(row.commitHours)) !== row.commits) {
+    issues.push({ path: pointer(table, index, "commitHours"), message: "doesn't add up to the row's commits" });
+  }
+  if (sum(Object.values(row.commitTypes)) !== row.commits) {
+    issues.push({ path: pointer(table, index, "commitTypes"), message: "doesn't add up to the row's commits" });
+  }
+  if (row.commitSizes !== undefined && sum(row.commitSizes) > row.commits) {
+    issues.push({ path: pointer(table, index, "commitSizes"), message: "adds up to more than the row's commits" });
+  }
+  if (row.sessions > row.commits) {
+    issues.push({ path: pointer(table, index, "sessions"), message: "is more than the row's commits" });
+  }
+  if (row.sessions === 0 && row.sessionMinutes > 0) {
+    issues.push({ path: pointer(table, index, "sessionMinutes"), message: "is above zero with no sessions" });
+  }
   return issues;
 }
 

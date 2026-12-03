@@ -1,6 +1,6 @@
 // Reads a repo's history with `git log` and parses it into commits with their changed files. File entries are
 // NUL-separated (-z), so no file name can be mistaken for a separator. The commit header's separators come from the
-// format, and its trailer values come from commit messages, which can hold any control character; so each read uses a
+// format, and its subject and trailer values come from commit messages, which can hold any control character; so each read uses a
 // random nonce in every separator, which no commit written beforehand can contain. Renames are detected (-M) and
 // counted under the new path, so moving a file isn't counted as rewriting it. Needs a git with partial clone and
 // `%(trailers:key=…,valueonly,separator=…)`, as GitHub's runners have. A read can also list commits without their files,
@@ -17,6 +17,8 @@ export interface LogCommit {
   readonly authorName: string;
   /** The author date in strict ISO 8601, with the author's own offset. */
   readonly authorDate: string;
+  /** The message's first line, read only for its Conventional Commit type. */
+  readonly subject: string;
   /** Each Co-authored-by trailer's value, such as "Mona Lisa <mona@example.com>". */
   readonly coAuthors: readonly string[];
   readonly files: readonly LogFile[];
@@ -64,7 +66,7 @@ export function logArgs(nonce: string, scope: LogScope = {}): string[] {
     "log",
     "-z",
     ...(scope.files === false ? [] : ["-M", "--numstat"]),
-    `--format=${record}%H${field}%P${field}%ae${field}%an${field}%aI${field}${trailers}${field}`,
+    `--format=${record}%H${field}%P${field}%ae${field}%an${field}%aI${field}%s${field}${trailers}${field}`,
     ...(commits === undefined ? ["HEAD"] : ["--no-walk=unsorted", ...commits]),
   ];
 }
@@ -81,7 +83,9 @@ export function parseLog(output: string, nonce: string): LogCommit[] {
     if (record === "") continue;
     const headerEnd = record.indexOf(`${FIELD}\0`);
     if (headerEnd === -1) throw new Error("git log output has a commit without its header's end");
-    const [sha, parents, authorEmail, authorName, authorDate, trailers] = record.slice(0, headerEnd).split(FIELD);
+    const [sha, parents, authorEmail, authorName, authorDate, subject, trailers] = record
+      .slice(0, headerEnd)
+      .split(FIELD);
     if (sha === undefined || !/^[0-9a-f]{40}$/.test(sha) || authorDate === undefined) {
       throw new Error("git log output has a commit header that doesn't parse");
     }
@@ -93,6 +97,7 @@ export function parseLog(output: string, nonce: string): LogCommit[] {
       authorEmail: authorEmail ?? "",
       authorName: authorName ?? "",
       authorDate,
+      subject: subject ?? "",
       coAuthors: (trailers ?? "").split(TRAILER).filter((value) => value.trim() !== ""),
       files: parseFiles(record.slice(headerEnd + FIELD.length + 1)),
     });
