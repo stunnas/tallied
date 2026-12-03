@@ -23,7 +23,7 @@ permissions:
 # Pinned, at least two weeks old, and bumped by hand; test locally with the same Bun. setup-bun downloads this release
 # from Bun's own GitHub releases by version.
 env:
-  BUN_VERSION: 1.4.3 # released 2026-10-10
+  BUN_VERSION: 1.4.4 # released 2026-10-22
 
 jobs:
   checks:
