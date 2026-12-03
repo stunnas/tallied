@@ -54,5 +54,5 @@ again, so approve again if it does. Approval is only as safe as your default bra
 change either could approve changes for you.
 
 The `read` job runs the leak test on everything it would publish, the job summary of every run that publishes
-included, and stops the run before uploading anything if a name or ID you haven't chosen to show would appear. The run's log is public, so private names
-it learns are masked there.
+included, and stops the run before uploading anything if a name or ID you haven't chosen to show would appear. Private
+names it learns are masked in the run's log, which anyone can read when your repo is public.
