@@ -95,6 +95,9 @@ describe("languageOfPath", () => {
     ["grammar.yy", "Yacc"],
     // Linguist's order alone: neither lists .hh first, both are programming, and C++ comes before Hack.
     ["src/a.hh", "C++"],
+    ["setup.cfg", "INI"],
+    ["build.sc", "Scala"],
+    [".github/workflows/ci.yml", "YAML"],
   ])("puts %p in %p", (path, language) => {
     expect(languageOfPath(path)).toBe(language);
   });

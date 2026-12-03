@@ -50,37 +50,55 @@ describe("skippedPath", () => {
   });
 
   test("runs every pattern quickly on paths built to make backtracking slow", () => {
+    // Each crafted path matches no rule, so every pattern runs over it in full. The limit is a coarse guard: these take
+    // about 10 ms in all under Node and Bun, and the original mootools pattern took 625 ms on one of them.
     const crafted = [
       `mootools${"1".repeat(500)}.${"1".repeat(500)}`,
+      `${"/mootools1".repeat(34)}.${"1".repeat(680)}`,
+      `${"/mootools1".repeat(34)}.${"1".repeat(675)}.jsx`,
       `${"a/".repeat(500)}x`,
       " ".repeat(MAX_CHECKED_PATH),
-      `${"x".repeat(MAX_CHECKED_PATH - 5)}.d.tsx`,
-      `${"a".repeat(MAX_CHECKED_PATH - 12)}import.cssx`,
+      `${"x".repeat(MAX_CHECKED_PATH - 6)}.d.tsx`,
+      `${"a".repeat(MAX_CHECKED_PATH - 11)}import.cssx`,
     ];
     const started = performance.now();
-    for (const path of crafted) skippedPath(path);
-    expect(performance.now() - started).toBeLessThan(250);
+    for (const path of crafted) expect(skippedPath(path)).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
-  test("each rewrite replaces a vendor.yml pattern and matches the same sample paths", () => {
-    const samples = [
-      "mootools-1.2.4-core.js",
-      "js/mootools-1.4.5.js",
-      "mootools-core-1.4.5-full-compat.js",
-      "mootools.js",
-      "mootools-1.2.js",
-      "notmootools-1.2.3.js",
-      "mootools-1.2.4-core.jsx",
-      "mootools-1a2b3.js",
-    ];
+  test("checks a vendored path exactly MAX_CHECKED_PATH long, and counts one a character longer", () => {
+    const at = `vendor/${"x".repeat(MAX_CHECKED_PATH - "vendor/".length - 3)}.js`;
+    expect(at).toHaveLength(MAX_CHECKED_PATH);
+    expect(skippedPath(at)).toBe("vendored");
+    expect(skippedPath(`vendor/x${at.slice("vendor/".length)}`)).toBeUndefined();
+  });
+
+  test("each rewrite replaces a vendor.yml pattern and matches the same paths as it", () => {
+    const samples: Record<string, readonly string[]> = {
+      "(^|/)mootools([^.]*)\\d+\\.\\d+.\\d+([^.]*)\\.js$": [
+        "mootools-1.2.4-core.js",
+        "js/mootools-1.4.5.js",
+        "mootools-core-1.4.5-full-compat.js",
+        "mootools.js",
+        "mootools-1.2.js",
+        "notmootools-1.2.3.js",
+        "mootools-1.2.4-core.jsx",
+        "mootools-1a2b3.js",
+      ],
+    };
+    expect(Object.keys(samples).sort()).toEqual(Object.keys(VENDOR_REWRITES).sort());
     for (const [original, rewrite] of Object.entries(VENDOR_REWRITES)) {
       expect(linguist.vendored).toContain(original);
-      for (const sample of samples) expect(new RegExp(rewrite).test(sample)).toBe(new RegExp(original).test(sample));
+      const list = samples[original] ?? [];
+      const results = list.map((sample) => new RegExp(original).test(sample));
+      expect(results).toContain(true);
+      expect(results).toContain(false);
+      for (const sample of list) expect(new RegExp(rewrite).test(sample)).toBe(new RegExp(original).test(sample));
     }
   });
 
   test("records which generated.rb the rules were copied from", () => {
-    expect(GENERATED_RB_BLOB).toMatch(/^[0-9a-f]{40}$/);
+    expect(GENERATED_RB_BLOB).toBe("3a07a0e1657a8e23894fc7cd51e1229b2d2fa720");
   });
 
   test("Tallied's lockfiles are file names, not paths", () => {

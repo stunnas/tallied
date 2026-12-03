@@ -167,6 +167,8 @@ describe("parseArguments", () => {
     ["a short vendor blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, "abc123", sha]],
     ["a short license blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, sha, "abc123"]],
     ["an uppercase vendor blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, "A".repeat(40), sha]],
+    ["an uppercase languages blob", ["l.yml", "v.yml", "v9.7.0", sha, "A".repeat(40), sha, sha]],
+    ["an uppercase license blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, sha, "A".repeat(40)]],
   ])("refuses %s", (_, args) => {
     expect(parseArguments(args)).toBeUndefined();
   });

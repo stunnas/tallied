@@ -11,9 +11,9 @@
 //    rewrites linguist-languages.json. Replace LINGUIST-LICENSE with the fetched LICENSE.
 // 4. Update the release, the commit, the blob SHAs and the counts in languages.test.ts. When generated.rb's blob
 //    differs from GENERATED_RB_BLOB in paths.ts, re-read its path-only methods and update GENERATED, its tests and the
-//    blob. Check new or changed vendor patterns for overlapping repeats that backtrack badly (paths.test.ts times
-//    them all on crafted paths), and list any rewrite in VENDOR_REWRITES. Send it all in one PR, reviewed as
-//    third-party code.
+//    blob. Check new or changed vendor patterns by hand for overlapping repeats that backtrack badly, and list any
+//    rewrite in VENDOR_REWRITES; paths.test.ts only times them all on paths crafted for the known slow shapes. Send
+//    it all in one PR, reviewed as third-party code.
 //
 // From languages.yml it keeps each language's name (the top-level keys, in file order), its type, and the extensions
 // and file names that identify its files; aliases and the rest are left out. Every name must be a valid published

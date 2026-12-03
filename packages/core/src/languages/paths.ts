@@ -7,8 +7,8 @@
 // - Generated: the checks in Linguist's lib/linguist/generated.rb that look at the path alone, copied by hand from the
 //   pinned release, one regular expression per Ruby method, named after it. The checks that read a file's contents
 //   (minified files, source maps by content, protocol buffers and the like) are left out: the git half doesn't read
-//   file contents. GENERATED_RB_BLOB records which generated.rb this was copied from: when an update's generated.rb
-//   has another blob, re-read its path-only methods and update this list, its tests and the blob.
+//   file contents. GENERATED_RB_BLOB records which generated.rb this was copied from; extract-linguist.ts says how to
+//   update it.
 // - Lockfiles: package managers' lockfiles that generated.rb doesn't list, added by Tallied.
 //
 // Paths come from repos anyone with push access can write to, and JavaScript's regex engine, unlike Ruby's, doesn't
@@ -21,7 +21,7 @@ export type SkippedPath = "vendored" | "generated" | "lockfile";
 
 /** vendor.yml patterns that backtrack badly in JavaScript, each with an equivalent that doesn't. */
 export const VENDOR_REWRITES: Readonly<Record<string, string>> = {
-  // Cubic in the run of digits: [^.]* overlaps \d+, and the unescaped . matches a digit too.
+  // Polynomial in the runs of digits (about N^4): [^.]* overlaps \d+, and the unescaped . matches a digit too.
   "(^|/)mootools([^.]*)\\d+\\.\\d+.\\d+([^.]*)\\.js$": "(^|/)mootools[^.]*\\d\\.\\d+.\\d[^.]*\\.js$",
 };
 
@@ -91,7 +91,7 @@ export const LOCKFILES: readonly string[] = [
 
 const LOCKFILE_NAMES: ReadonlySet<string> = new Set(LOCKFILES);
 
-/** Why a changed file doesn't count toward lines, or undefined when it counts. */
+/** Why a changed file won't count toward lines, or undefined when it counts. */
 export function skippedPath(path: string): SkippedPath | undefined {
   const base = path.slice(path.lastIndexOf("/") + 1);
   if (LOCKFILE_NAMES.has(base)) return "lockfile";
