@@ -14,9 +14,9 @@
 // - Imports: a commit whose counted lines, added plus removed, are over IMPORT_THRESHOLD (before any co-author share)
 //   still counts as a commit, but its lines, shared the same way, go to importedAdded and importedRemoved instead of the
 //   language totals.
-// - Commit style: each commit's hour and Conventional Commit type, and each non-merge commit's size, by the rules in
-//   core's commits/commit-style.ts; a commit's size is its counted lines before any share, so a co-authored commit has
-//   a size even when it gives no lines. Each commit's instant is kept for sessions.
+// - Commit style: each commit's hour and Conventional Commit type (a merge's is none), and each non-merge commit's size,
+//   by the rules in core's commits/commit-style.ts. A commit's size is its counted lines before any share, so a
+//   co-authored commit has a size even when it gives no lines. Each commit's instant is kept for sessions.
 //
 // Shares are kept exact until the end, and each day's language totals are rounded then summed, so a day's lines are
 // always the sum of its languages. No email, name, message or path is ever returned; of a message, only its type. Git doesn't verify authorship:
@@ -28,6 +28,7 @@ import {
   type CommitStyleTotals,
   commitTypeOf,
   emptyCommitStyle,
+  IMPORT_THRESHOLD,
   type LanguageLines,
   languageOfPath,
   MAX_CHECKED_PATH,
@@ -39,7 +40,7 @@ import { dayFormatter, hourFormatter } from "../day.ts";
 import { compileExclude } from "./exclude.ts";
 import type { LogCommit, LogFile } from "./log.ts";
 
-export const IMPORT_THRESHOLD = 5000;
+export { IMPORT_THRESHOLD };
 
 export type CoAuthoredLines = ResolvedConfig["coAuthoredLines"];
 
@@ -143,8 +144,11 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
     if (mine.length === 0) continue;
 
     const date = dayOf(commit.authorDate);
+    if (date === undefined) continue;
     const hour = hourOf(commit.authorDate);
-    if (date === undefined || hour === undefined) continue;
+    // The date parsed, so an hour that doesn't is the runtime's time zone data failing, not the commit: stop rather than
+    // drop the commit from every total.
+    if (hour === undefined) throw new Error("couldn't read a commit's hour in the configured time zone");
     const day: DayTotals = days.get(date) ?? {
       commits: 0,
       languages: new Map(),
@@ -156,8 +160,8 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
     days.set(date, day);
     day.commits += 1;
     day.commitTimes.push(new Date(commit.authorDate).getTime());
-    day.commitHours[hour] = (day.commitHours[hour] ?? 0) + 1;
-    const type = commitTypeOf(commit.subject);
+    day.commitHours[String(hour)] = (day.commitHours[String(hour)] ?? 0) + 1;
+    const type = commit.parents.length > 1 ? "none" : commitTypeOf(commit.subject);
     day.commitTypes[type] = (day.commitTypes[type] ?? 0) + 1;
 
     if (commit.parents.length > 1) continue;

@@ -122,7 +122,7 @@ describe("merges", () => {
 describe("bots", () => {
   test("leaves out Dependabot, the Actions bot and Tallied's own commits", async () => {
     const result = await count("bots");
-    expect(result).toMatchObject([
+    expect(result).toEqual([
       {
         date: "2026-03-06",
         commits: 1,
@@ -131,6 +131,11 @@ describe("bots", () => {
         languages: [{ name: "TypeScript", added: 5, removed: 0 }],
         importedAdded: 0,
         importedRemoved: 0,
+        // The bots' chore and ci commits are left out before their types are read.
+        commitHours: { "9": 1 },
+        commitTypes: { feat: 1 },
+        commitSizes: [1, 0, 0, 0, 0, 0],
+        commitTimes: [Date.parse("2026-03-06T09:00:00Z")],
       },
     ]);
   });
@@ -284,7 +289,7 @@ describe("dayFormatter", () => {
 });
 
 describe("commit style on the fixtures", () => {
-  const hours = (entries: Record<number, number>) => Array.from({ length: 24 }, (_, hour) => entries[hour] ?? 0);
+  const hours = (entries: Record<number, number>): Record<string, number> => ({ ...entries });
 
   test("puts each commit in its hour and day in the configured zone, with its type", async () => {
     // Tokyo: 00:30 and 16:30 on 2 March (the second is 23:30 in LA on the 1st), and 18:00 on the 3rd.
@@ -293,9 +298,16 @@ describe("commit style on the fixtures", () => {
       ["2026-03-02", hours({ 0: 1, 16: 1 }), { feat: 2 }, [2, 0, 0, 0, 0, 0]],
       ["2026-03-03", hours({ 18: 1 }), { fix: 1 }, [1, 0, 0, 0, 0, 0]],
     ]);
-    expect(days[0]?.commitTimes).toEqual(
-      [Date.parse("2026-03-01T23:30:00-08:00"), Date.parse("2026-03-02T00:30:00+09:00")].sort((a, b) => b - a),
+    expect([...(days[0]?.commitTimes ?? [])].sort()).toEqual(
+      [Date.parse("2026-03-02T00:30:00+09:00"), Date.parse("2026-03-01T23:30:00-08:00")].sort(),
     );
+  });
+
+  test("sizes a commit by its counted lines only: no lockfiles, vendor/ or dist/, and no excluded paths", async () => {
+    // 12 lines of src/ and 9 of docs/ count; the lockfiles, vendor/ and dist/ lines would put it in the 1,000-5,000 bin.
+    expect((await count("noise"))[0]?.commitSizes).toEqual([0, 1, 0, 0, 0, 0]);
+    expect((await count("noise", { exclude: ["docs/**"] }))[0]?.commitSizes).toEqual([0, 1, 0, 0, 0, 0]);
+    expect((await count("noise", { exclude: ["src/**", "docs/**"] }))[0]?.commitSizes).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   test("types a merge as none and gives it no size, and sizes the branch's commits by their lines", async () => {
@@ -354,6 +366,11 @@ describe("countCommits on hand-written history", () => {
 
   test("leaves out a bot by its name even with the user's email", () => {
     expect(run([commit({ authorName: "helper[bot]" })])).toEqual([]);
+  });
+
+  test("types every merge as none, even one whose subject is a Conventional Commit", () => {
+    const merge = commit({ parents: ["b".repeat(40), "c".repeat(40)], subject: "feat: add cards (#12)" });
+    expect(run([merge])[0]?.commitTypes).toEqual({ none: 1 });
   });
 
   test("sizes a co-authored commit that gives no lines, and gives a binary-only commit no size", () => {

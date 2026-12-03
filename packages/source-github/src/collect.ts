@@ -1,5 +1,6 @@
 // Turns the config's GitHub sources into what core publishes: the repos that count, each with its groups, and one row
-// per repo per day with commits and lines from git and PRs, reviews and issues from the API. The rules:
+// per repo per day with commits, lines and commit style from git (core's commits/commit-style.ts) and PRs, reviews and
+// issues from the API. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
 //   missing, repeated or unknown token stops the collect. Every token must act for the user, the account that owns the

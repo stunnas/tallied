@@ -211,7 +211,7 @@ describe("collect", () => {
       importedAdded: 0,
       importedRemoved: 0,
       languages: [{ name: "TypeScript", added: 10, removed: 2 }],
-      commitHours: Array.from({ length: 24 }, (_, hour) => (hour === 9 ? 1 : 0)),
+      commitHours: { "9": 1 },
       commitTypes: { feat: 1 },
       commitSizes: [0, 1, 0, 0, 0, 0],
       commitTimes: [Date.parse("2026-03-02T09:00:00Z")],
@@ -228,7 +228,14 @@ describe("collect", () => {
       commitSizes: [0, 0, 0, 0, 0, 1],
     });
     expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
-    expect(row("R_thing", "2026-03-04")).toMatchObject({ commits: 0, issuesOpened: 1 });
+    expect(row("R_thing", "2026-03-04")).toMatchObject({
+      commits: 0,
+      issuesOpened: 1,
+      commitHours: {},
+      commitTypes: {},
+      commitSizes: [0, 0, 0, 0, 0, 0],
+      commitTimes: [],
+    });
     expect(row("R_plan", "2026-03-05")).toMatchObject({ commits: 1 });
     expect(days.map((day) => `${day.date} ${day.repo}`)).toEqual(
       [...days.map((day) => `${day.date} ${day.repo}`)].sort(),

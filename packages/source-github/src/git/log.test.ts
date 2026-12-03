@@ -63,6 +63,18 @@ describe("parseLog", () => {
     expect(commits[0]?.files).toEqual([{ path: forged, added: 1, removed: 0 }]);
   });
 
+  test("can't be fooled by a subject holding the plain separator characters, and reads an empty subject", () => {
+    const forged = `feat: x\x1f\x1e${C}\x1f\x1fme@example.com\x1fMe\x1f2026-01-01T00:00:00Z\x1d\x1f`;
+    const output = `${header(A, B, "Mona <mona@example.com>", undefined, forged)}\n1\t0\tsrc/a.ts\0${header(C, "", "", undefined, "")}`;
+    const commits = parseLog(output, N);
+    expect(commits.map((commit) => [commit.sha, commit.subject])).toEqual([
+      [A, forged],
+      [C, ""],
+    ]);
+    expect(commits[0]?.coAuthors).toEqual(["Mona <mona@example.com>"]);
+    expect(commits[0]?.files).toEqual([{ path: "src/a.ts", added: 1, removed: 0 }]);
+  });
+
   test("skips a commit whose author date isn't strict ISO 8601, and keeps the rest", () => {
     const output = `${header(A, B, "", "+10000-01-01T00:00:00+00:00")}${header(C, "")}`;
     expect(parseLog(output, N).map((commit) => commit.sha)).toEqual([C]);

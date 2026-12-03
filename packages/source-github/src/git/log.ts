@@ -1,6 +1,6 @@
 // Reads a repo's history with `git log` and parses it into commits with their changed files. File entries are
 // NUL-separated (-z), so no file name can be mistaken for a separator. The commit header's separators come from the
-// format, and its trailer values come from commit messages, which can hold any control character; so each read uses a
+// format, and its subject and trailer values come from commit messages, which can hold any control character; so each read uses a
 // random nonce in every separator, which no commit written beforehand can contain. Renames are detected (-M) and
 // counted under the new path, so moving a file isn't counted as rewriting it. Needs a git with partial clone and
 // `%(trailers:key=…,valueonly,separator=…)`, as GitHub's runners have. A read can also list commits without their files,

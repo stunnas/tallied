@@ -1,4 +1,5 @@
-// The calendar day, and the hour, an instant falls on in the configured time zone, shared by the git and API halves.
+// The calendar day an instant falls on in the configured time zone, shared by the git and API halves, and its hour,
+// for the git half.
 
 /** A function giving the calendar day, as YYYY-MM-DD, that an instant falls on in a time zone. */
 export function dayFormatter(timezone: string): (isoDate: string) => string | undefined {
