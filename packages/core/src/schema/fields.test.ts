@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Value } from "typebox/value";
-import { anonymousLabel, anonymousLabelNumber, MAX_ANONYMOUS_NUMBER, PlainText } from "./fields.ts";
+import { anonymousLabel, anonymousLabelNumber, GITHUB_LOGIN, MAX_ANONYMOUS_NUMBER, PlainText } from "./fields.ts";
 
 const Label = PlainText(40, "a test label");
 
@@ -79,5 +79,22 @@ describe("the anonymous label", () => {
     "private project 1",
   ])("isn't read from %p", (label) => {
     expect(anonymousLabelNumber(label)).toBeUndefined();
+  });
+});
+
+describe("GITHUB_LOGIN", () => {
+  test.each([
+    ["octo-cat", true],
+    ["a", true],
+    ["a".repeat(39), true],
+    ["a".repeat(40), false],
+    ["-octo", false],
+    ["octo-", false],
+    ["octo--cat", false],
+    ["octo cat", false],
+    ["octo_cat", false],
+    ["", false],
+  ])("%p is a login: %p", (login, expected) => {
+    expect(GITHUB_LOGIN.test(login)).toBe(expected);
   });
 });

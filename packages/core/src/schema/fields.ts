@@ -45,6 +45,9 @@ export const RepoNodeId = Type.String({
 
 const ownerLogin = "[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}";
 
+/** A GitHub account or organization login, the same rule the config's owner fields use. */
+export const GITHUB_LOGIN = new RegExp(`^${ownerLogin}$`);
+
 export const OwnerLogin = Type.String({
   pattern: `^${ownerLogin}$`,
   description: "A GitHub account or organization login the user chose to show by name.",
