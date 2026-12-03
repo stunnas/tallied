@@ -126,7 +126,7 @@ describe("prFlow", () => {
     expect(prFlow(file({}, { firstReviewTimes: false })).firstReviewWait).toBeUndefined();
   });
 
-  test("says a repo shown at counts has no sizes with undefined, and works for a group", () => {
+  test("says a repo shown at counts has no sizes with undefined, adds up a repo's own sizes, and works for a group", () => {
     expect(prFlow(file(), { repo: "r2" })).toMatchObject({ opened: 1, merged: 1, sizes: undefined });
     expect(prFlow(file(), { repo: "r2" }).timeToMerge.medianBin).toBe(6);
     expect(prFlow(file(), { group: "Work" })).toMatchObject({ opened: 1, merged: 1, closed: 0, mergedRate: 1 });
@@ -168,8 +168,12 @@ describe("reviewDepth", () => {
   });
 
   test("orders a tie with dismissed reviews after the others", () => {
+    // Dismissed comes first by date, so only the tie-break puts approved ahead.
     const tie = file({
-      days: [day("2026-03-02", { reviews: 2, reviewOutcomes: { dismissed: 1, approved: 1 } })],
+      days: [
+        day("2026-03-02", { reviews: 1, reviewOutcomes: { dismissed: 1 } }),
+        day("2026-03-03", { reviews: 1, reviewOutcomes: { approved: 1 } }),
+      ],
     });
     expect(reviewDepth(tie).outcomes.map((o) => o.outcome)).toEqual(["approved", "dismissed"]);
   });

@@ -19,6 +19,7 @@
 // ready is timed from its opening.
 
 import { COMMIT_SIZE_BINS, sizeBin } from "../commits/commit-style.ts";
+import type { DataFile } from "../schema/data-file.ts";
 
 /** Each time bin's lower bound in hours; DURATION_HOUR_BIN_TEXT names them. */
 export const DURATION_HOUR_BINS = [0, 1, 4, 24, 72, 168, 720] as const;
@@ -55,7 +56,7 @@ export function hourBin(from: string, to: string): string | undefined {
  */
 export function firstReviewsPublished(
   firstReviewTimes: boolean,
-  kind: "public" | "named" | "anonymous" | undefined,
+  kind: DataFile["repos"][number]["kind"] | undefined,
 ): boolean {
   return firstReviewTimes && (kind === undefined || kind === "public");
 }

@@ -6,10 +6,11 @@
 //   PR still open counts in neither); times to merge by bin and their median bin; PRs by size, undefined for a repo
 //   whose show level has no lines; and how long the user's PRs waited for someone else's first review, undefined
 //   unless the file was published with firstReviewTimes, and always undefined for a repo that isn't public.
-//
-// A rate with nothing to divide (no PRs merged or closed) is undefined; a per-review figure with no reviews is 0.
+
 // - Review depth: the user's reviews, by outcome with each outcome's share; their comments, in all and per review; and
 //   the user's response times by bin and their median bin.
+//
+// A rate with nothing to divide (no PRs merged or closed) is undefined; a per-review figure with no reviews is 0.
 
 import { DURATION_HOUR_RANGES, firstReviewsPublished, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
 import type { DataFile } from "../schema/data-file.ts";
