@@ -30,6 +30,10 @@ jobs:
     permissions:
       contents: read # reads tallied.yml; the source tokens below do the collecting
       pages: read # finds this repo's Pages site, whose tallied.json holds the approved settings
+    # Which attempt checked and approved the files. Re-running only the failed jobs reuses an earlier attempt's files,
+    # approved against an older tallied.yml, so write and pages publish only files this attempt's read job checked.
+    outputs:
+      attempt: ${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +67,7 @@ jobs:
   write:
     name: Commit to the tallied branch
     needs: read
+    if: needs.read.outputs.attempt == github.run_attempt
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -82,6 +87,7 @@ jobs:
   pages:
     name: Publish to Pages
     needs: read
+    if: needs.read.outputs.attempt == github.run_attempt
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
