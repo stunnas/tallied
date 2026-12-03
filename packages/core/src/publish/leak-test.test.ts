@@ -77,6 +77,8 @@ describe("checkShape catches a file with the wrong shape", () => {
       ],
     },
   });
+  // The same anonymous row at show level "lines", which may publish lines but not languages.
+  const atLines = config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show: "lines" }] } });
   // The cases build files the schema would refuse (an anonymous row with a real name); checkShape must catch them
   // anyway, since it doesn't rely on the schema. A case may name the config it runs with.
   const cases: [string, (f: DataFile) => DataFile, ShapeRule, ResolvedConfig?][] = [
@@ -147,6 +149,22 @@ describe("checkShape catches a file with the wrong shape", () => {
       "imported lines on a counts-only anonymous row",
       (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, importedAdded: 0 } : r)) }),
       "anonymous-row-shows-more",
+    ],
+    [
+      "imported lines removed only, on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, importedRemoved: 1 } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    [
+      "languages on an anonymous row at show level lines",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) =>
+          r.repo === "r3" ? { ...r, languages: [{ name: "Go", added: 1, removed: 0 }] } : r,
+        ),
+      }),
+      "anonymous-row-shows-more",
+      atLines,
     ],
     [
       "languages on a counts-only anonymous row",

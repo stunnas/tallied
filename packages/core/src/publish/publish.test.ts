@@ -161,7 +161,9 @@ describe("publish and what an anonymous row's own figures show", () => {
     const shown = withShow("counts").repoDays.filter((r) => r.repo !== "r3");
     expect(shown.length).toBeGreaterThan(0);
     for (const row of shown) {
-      expect(Object.keys(row)).toEqual(expect.arrayContaining(["linesAdded", "importedAdded", "languages"]));
+      expect(Object.keys(row)).toEqual(
+        expect.arrayContaining(["linesAdded", "linesRemoved", "importedAdded", "importedRemoved", "languages"]),
+      );
     }
   });
 
@@ -171,6 +173,17 @@ describe("publish and what an anonymous row's own figures show", () => {
     expect(out.days.find((r) => r.group === null)).toMatchObject({ importedAdded: 6000, importedRemoved: 7 });
     const key = out.repos.find((r) => r.kind === "public")?.key;
     expect(out.repoDays.find((r) => r.repo === key)).toMatchObject({ importedAdded: 6000, importedRemoved: 7 });
+    const lines = imported.languages.map((l) => ({ ...l }));
+    expect(out.repoDays.find((r) => r.repo === key)?.languages).toEqual(lines);
+  });
+
+  test("a language off Linguist's list in a shown repo's own row is published as Other", () => {
+    const out = publish(
+      collected(REPOS, [day(D, ID.anon, 4, "AcmeScript")]),
+      config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show: "everything" }] } }),
+    );
+    const key = out.repos.find((r) => r.name === "Private project 1")?.key;
+    expect(out.repoDays.find((r) => r.repo === key)?.languages).toEqual([{ name: "Other", added: 40, removed: 4 }]);
   });
 
   test("counts: its own rows have no lines fields at all", () => {

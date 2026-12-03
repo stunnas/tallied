@@ -103,6 +103,7 @@ function meaningIssues(file: DataFile): Issue[] {
   file.repoDays.forEach((row, index) => {
     if (!repoKeys.has(row.repo))
       issues.push({ path: pointer("repoDays", index, "repo"), message: "names a repo key not in repos" });
+    issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
   });
   return issues;
 }

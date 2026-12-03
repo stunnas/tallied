@@ -8,9 +8,11 @@
 // Imported lines (commits over the import threshold) are counted apart from linesAdded and linesRemoved and in no
 // language.
 
+import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
+import { SHOW_LEVEL_FIELDS } from "../schema/fields.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity, LINE_FIELDS } from "./collected.ts";
 import { planExposure } from "./exposure.ts";
@@ -55,14 +57,14 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         number
       >;
       const lines = Object.fromEntries(LINE_FIELDS.map((field) => [field, row[field]])) as Record<LineField, number>;
-      // Undefined for a public or named repo, which shows everything.
-      const show = exposure.anonymousShow.get(row.repo) ?? "everything";
+      // A public or named repo has no show level of its own and shows everything.
+      const shows = SHOW_LEVEL_FIELDS[exposure.anonymousShow.get(row.repo) ?? "everything"];
       pushIfActive(repoDays, {
         date,
         repo: shown.key,
         ...counts,
-        ...(show === "counts" ? {} : lines),
-        ...(show === "everything" ? { languages: publishedLanguages([row]) } : {}),
+        ...(shows.lines ? lines : {}),
+        ...(shows.languages ? { languages: publishedLanguages([row]) } : {}),
       });
     }
   }
@@ -101,18 +103,10 @@ function totals(rows: readonly CollectedDay[]) {
 
 /** The lines by language of a set of repo-days, each named from Linguist's list or as Other, largest first. */
 function publishedLanguages(rows: readonly CollectedDay[]) {
-  const languages = new Map<string, { added: number; removed: number }>();
-  for (const row of rows) {
-    for (const language of row.languages) {
-      const name = publishedLanguage(language.name);
-      const t = languages.get(name) ?? { added: 0, removed: 0 };
-      languages.set(name, { added: t.added + language.added, removed: t.removed + language.removed });
-    }
-  }
-  return [...languages.entries()]
-    .filter(([, t]) => t.added + t.removed > 0)
-    .map(([name, t]) => ({ name, added: t.added, removed: t.removed }))
-    .sort((a, b) => b.added + b.removed - (a.added + a.removed) || compare(a.name, b.name));
+  return sumLanguageLines(
+    rows.map((row) => row.languages),
+    publishedLanguage,
+  );
 }
 
 function pushIfActive<T extends object>(list: T[], row: T): void {

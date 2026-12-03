@@ -331,6 +331,28 @@ describe("readDataFile refuses rows that don't fit together", () => {
     expect(issuesOf(read(change(sample())))).toContainEqual({ path, message: "must not have additional properties" });
   });
 
+  test("a language off GitHub Linguist's list, or one repeated, in a shown repo's own row", () => {
+    const file = sample();
+    const repoDays = [
+      {
+        ...file.repoDays[0],
+        languages: [
+          { name: "AcmeScript", added: 1, removed: 0 },
+          { name: "Go", added: 1, removed: 0 },
+          { name: "Go", added: 2, removed: 0 },
+        ],
+      },
+    ];
+    const issues = issuesOf(read({ ...file, repoDays } as DataFile));
+    expect(issues).toContainEqual({
+      path: "/repoDays/0/languages/0/name",
+      message: "is not on GitHub Linguist's list",
+    });
+    expect(
+      issues.some((issue) => issue.path.startsWith("/repoDays/0/languages/") && issue.message.startsWith("repeats")),
+    ).toBe(true);
+  });
+
   test("a language off GitHub Linguist's list", () => {
     const file = sample();
     const days = [{ ...file.days[0], languages: [{ name: "AcmeScript", added: 1, removed: 0 }] }];

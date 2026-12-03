@@ -11,7 +11,9 @@
 //
 // The widening changes: a new source (or an approved source's label given another kind or secret), a new named repo or
 // owner, a new anonymous row, a row's `show` level raised, and `showCount` turned on. Everything else only adds work to
-// totals or regroups it, and isn't gated.
+// totals or regroups it, and isn't gated. A release that makes a show level publish more (as 0.5.0 did, adding
+// languages at `everything`) must bump `schemaVersion`, so the old baseline doesn't read and the next run needs the
+// owner's approval.
 
 import type { AnonymousShowLevel, ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
