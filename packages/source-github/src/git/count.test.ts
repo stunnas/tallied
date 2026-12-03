@@ -5,8 +5,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { COMMIT_SIZE_BINS } from "@tallied/core";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
-import { dayFormatter } from "../day.ts";
+import { dayFormatter, hourFormatter } from "../day.ts";
 import { type CountOptions, countCommits, type GitDay, IMPORT_THRESHOLD, usersCommit } from "./count.ts";
 import type { LogCommit } from "./log.ts";
 import { cloneArgs, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
@@ -83,7 +84,10 @@ describe("time zones", () => {
       importedAdded: 0,
       importedRemoved: 0,
     });
-    expect(await count("timeZones", { timezone: "Asia/Tokyo" })).toEqual([day("2026-03-02", 2), day("2026-03-03", 1)]);
+    expect(await count("timeZones", { timezone: "Asia/Tokyo" })).toMatchObject([
+      day("2026-03-02", 2),
+      day("2026-03-03", 1),
+    ]);
   });
 });
 
@@ -118,7 +122,7 @@ describe("merges", () => {
 describe("bots", () => {
   test("leaves out Dependabot, the Actions bot and Tallied's own commits", async () => {
     const result = await count("bots");
-    expect(result).toEqual([
+    expect(result).toMatchObject([
       {
         date: "2026-03-06",
         commits: 1,
@@ -279,6 +283,44 @@ describe("dayFormatter", () => {
   });
 });
 
+describe("commit style on the fixtures", () => {
+  const hours = (entries: Record<number, number>) => Array.from({ length: 24 }, (_, hour) => entries[hour] ?? 0);
+
+  test("puts each commit in its hour and day in the configured zone, with its type", async () => {
+    // Tokyo: 00:30 and 16:30 on 2 March (the second is 23:30 in LA on the 1st), and 18:00 on the 3rd.
+    const days = await count("timeZones", { timezone: "Asia/Tokyo" });
+    expect(days.map((day) => [day.date, day.commitHours, day.commitTypes, day.commitSizes])).toEqual([
+      ["2026-03-02", hours({ 0: 1, 16: 1 }), { feat: 2 }, [2, 0, 0, 0, 0, 0]],
+      ["2026-03-03", hours({ 18: 1 }), { fix: 1 }, [1, 0, 0, 0, 0, 0]],
+    ]);
+    expect(days[0]?.commitTimes).toEqual(
+      [Date.parse("2026-03-01T23:30:00-08:00"), Date.parse("2026-03-02T00:30:00+09:00")].sort((a, b) => b - a),
+    );
+  });
+
+  test("types a merge as none and gives it no size, and sizes the branch's commits by their lines", async () => {
+    const [day] = await count("merges");
+    expect(day?.commitTypes).toEqual({ chore: 1, feat: 2, none: 1 });
+    expect(day?.commitSizes).toEqual([1, 2, 0, 0, 0, 0]);
+    expect(day?.commitHours).toEqual(hours({ 9: 1, 10: 1, 11: 1, 12: 1 }));
+  });
+
+  test("puts a commit at the import line in the 1,000-5,000 bin and the ones over it in the last", async () => {
+    const [day] = await count("imports");
+    expect(day?.commitSizes).toEqual([0, 0, 0, 0, 1, 2]);
+    expect(day?.commitTypes).toEqual({ feat: 1, chore: 1, refactor: 1 });
+    expect<number | undefined>(COMMIT_SIZE_BINS.at(-1)).toBe(IMPORT_THRESHOLD + 1);
+  });
+});
+
+describe("hourFormatter", () => {
+  test("gives the hour in the zone, midnight as 0, and undefined for a date that won't parse", () => {
+    expect(hourFormatter("Asia/Tokyo")("2026-03-01T15:30:00Z")).toBe(0);
+    expect(hourFormatter("America/Los_Angeles")("2026-03-02T07:59:00Z")).toBe(23);
+    expect(hourFormatter("UTC")("not a date")).toBeUndefined();
+  });
+});
+
 describe("countCommits on hand-written history", () => {
   const commit = (overrides: Partial<LogCommit>): LogCommit => ({
     sha: "a".repeat(40),
@@ -286,6 +328,7 @@ describe("countCommits on hand-written history", () => {
     authorEmail: ME.emails[0],
     authorName: "Octo Cat",
     authorDate: "2026-03-02T10:00:00Z",
+    subject: "fix: a change",
     coAuthors: [],
     files: [{ path: "src/a.ts", added: 3, removed: 1 }],
     ...overrides,
@@ -311,6 +354,16 @@ describe("countCommits on hand-written history", () => {
 
   test("leaves out a bot by its name even with the user's email", () => {
     expect(run([commit({ authorName: "helper[bot]" })])).toEqual([]);
+  });
+
+  test("sizes a co-authored commit that gives no lines, and gives a binary-only commit no size", () => {
+    const paired = commit({ coAuthors: ["Mona <mona@example.com>"] });
+    const binary = commit({
+      sha: "c".repeat(40),
+      files: [{ path: "img/logo.png", added: undefined, removed: undefined }],
+    });
+    const [day] = run([paired, binary]);
+    expect(day).toMatchObject({ commits: 2, linesAdded: 0, commitSizes: [1, 0, 0, 0, 0, 0], commitTypes: { fix: 2 } });
   });
 
   test("counts the user once when two of their addresses are on one commit", () => {

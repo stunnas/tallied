@@ -14,20 +14,28 @@
 // - Imports: a commit whose counted lines, added plus removed, are over IMPORT_THRESHOLD (before any co-author share)
 //   still counts as a commit, but its lines, shared the same way, go to importedAdded and importedRemoved instead of the
 //   language totals.
+// - Commit style: each commit's hour and Conventional Commit type, and each non-merge commit's size, by the rules in
+//   core's commits/commit-style.ts; a commit's size is its counted lines before any share, so a co-authored commit has
+//   a size even when it gives no lines. Each commit's instant is kept for sessions.
 //
 // Shares are kept exact until the end, and each day's language totals are rounded then summed, so a day's lines are
-// always the sum of its languages. No email, name, message or path is ever returned. Git doesn't verify authorship:
+// always the sum of its languages. No email, name, message or path is ever returned; of a message, only its type. Git doesn't verify authorship:
 // anyone who can push to a counted repo can commit under the user's address.
 
 import {
   byLinesChanged,
+  type CommitStyle,
+  type CommitStyleTotals,
+  commitTypeOf,
+  emptyCommitStyle,
   type LanguageLines,
   languageOfPath,
   MAX_CHECKED_PATH,
   type ResolvedConfig,
+  sizeBin,
   skippedPath,
 } from "@tallied/core";
-import { dayFormatter } from "../day.ts";
+import { dayFormatter, hourFormatter } from "../day.ts";
 import { compileExclude } from "./exclude.ts";
 import type { LogCommit, LogFile } from "./log.ts";
 
@@ -48,8 +56,10 @@ export interface CountOptions {
   readonly exclude: readonly string[];
 }
 
-export interface GitDay {
+export interface GitDay extends CommitStyle {
   readonly date: string;
+  /** Each commit's instant, in ms, for sessions. */
+  readonly commitTimes: readonly number[];
   readonly commits: number;
   readonly linesAdded: number;
   readonly linesRemoved: number;
@@ -111,7 +121,8 @@ export function usersCommit(identity: Identity): (commit: LogCommit) => boolean 
 
 type CountedFile = LogFile & { readonly added: number; readonly removed: number };
 
-interface DayTotals {
+interface DayTotals extends CommitStyleTotals {
+  commitTimes: number[];
   commits: number;
   languages: Map<string, { added: number; removed: number }>;
   importedAdded: number;
@@ -122,6 +133,7 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
   const isMine = mineTest(identity);
   const excluded = compileExclude(options.exclude);
   const dayOf = dayFormatter(options.timezone);
+  const hourOf = hourFormatter(options.timezone);
   const days = new Map<string, DayTotals>();
 
   for (const commit of commits) {
@@ -131,17 +143,24 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
     if (mine.length === 0) continue;
 
     const date = dayOf(commit.authorDate);
-    if (date === undefined) continue;
-    const day = days.get(date) ?? { commits: 0, languages: new Map(), importedAdded: 0, importedRemoved: 0 };
+    const hour = hourOf(commit.authorDate);
+    if (date === undefined || hour === undefined) continue;
+    const day: DayTotals = days.get(date) ?? {
+      commits: 0,
+      languages: new Map(),
+      importedAdded: 0,
+      importedRemoved: 0,
+      commitTimes: [],
+      ...emptyCommitStyle(),
+    };
     days.set(date, day);
     day.commits += 1;
+    day.commitTimes.push(new Date(commit.authorDate).getTime());
+    day.commitHours[hour] = (day.commitHours[hour] ?? 0) + 1;
+    const type = commitTypeOf(commit.subject);
+    day.commitTypes[type] = (day.commitTypes[type] ?? 0) + 1;
 
     if (commit.parents.length > 1) continue;
-    // Each of the user's addresses is one person, however many of them appear.
-    const others = people.size - mine.length;
-    const share = others === 0 ? 1 : { none: 0, split: 1 / (others + 1), full: 1 }[options.coAuthoredLines];
-    if (share === 0) continue;
-
     const counted = commit.files.filter(
       (file): file is CountedFile =>
         file.added !== undefined &&
@@ -151,6 +170,14 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
         !excluded(file.path),
     );
     const total = counted.reduce((sum, file) => sum + file.added + file.removed, 0);
+    const bin = sizeBin(total);
+    if (bin !== undefined) day.commitSizes[bin] = (day.commitSizes[bin] ?? 0) + 1;
+
+    // Each of the user's addresses is one person, however many of them appear.
+    const others = people.size - mine.length;
+    const share = others === 0 ? 1 : { none: 0, split: 1 / (others + 1), full: 1 }[options.coAuthoredLines];
+    if (share === 0) continue;
+
     if (total > IMPORT_THRESHOLD) {
       for (const file of counted) {
         day.importedAdded += file.added * share;
@@ -182,6 +209,10 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
         languages,
         importedAdded: Math.round(day.importedAdded),
         importedRemoved: Math.round(day.importedRemoved),
+        commitHours: day.commitHours,
+        commitTypes: day.commitTypes,
+        commitSizes: day.commitSizes,
+        commitTimes: day.commitTimes,
       };
     });
 }

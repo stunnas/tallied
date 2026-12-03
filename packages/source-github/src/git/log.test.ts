@@ -8,8 +8,13 @@ const N = "0123456789abcdef0123456789abcdef";
 const R = `\x1e${N}`;
 const F = `\x1f${N}`;
 const T = `\x1d${N}`;
-const header = (sha: string, parents: string, trailers = "", date = "2026-03-02T10:00:00+09:00") =>
-  `${R}${sha}${F}${parents}${F}me@example.com${F}Me${F}${date}${F}${trailers}${F}\0`;
+const header = (
+  sha: string,
+  parents: string,
+  trailers = "",
+  date = "2026-03-02T10:00:00+09:00",
+  subject = "feat(log): read a subject",
+) => `${R}${sha}${F}${parents}${F}me@example.com${F}Me${F}${date}${F}${subject}${F}${trailers}${F}\0`;
 
 describe("parseLog", () => {
   test("reads a commit's header, its co-authors and its files", () => {
@@ -21,6 +26,7 @@ describe("parseLog", () => {
         authorEmail: "me@example.com",
         authorName: "Me",
         authorDate: "2026-03-02T10:00:00+09:00",
+        subject: "feat(log): read a subject",
         coAuthors: ["Mona <mona@example.com>", "Bo <bo@example.com>"],
         files: [{ path: "src/a.ts", added: 3, removed: 1 }],
       },
