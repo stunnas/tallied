@@ -23,8 +23,8 @@ export {
   type LinesAndLanguages,
   languagesOverTime,
   linesAndLanguages,
-  type MetricScope,
 } from "./metrics/core-metrics.ts";
+export type { MetricScope } from "./metrics/scope.ts";
 export {
   ACTIVITY_FIELDS,
   type Activity,

@@ -8,26 +8,14 @@
 // - languages over time: the same languages' lines changed in each calendar month, every month from the first with any
 //   language lines to the last, so a series has no gaps.
 //
-// A scope picks the rows: all groups together (the default), one group by label, or one shown repo by its key, and an
-// optional span of dates, both ends included. A repo row shows what its show level allows: an anonymous row at
-// "counts" has no lines and one at "counts" or "lines" no languages, and the metrics say so with undefined rather than
-// report zero.
+// A scope picks the rows (scope.ts). A repo row shows what its show level allows: an anonymous row at "counts" has no
+// lines and one at "counts" or "lines" no languages, and the metrics say so with undefined rather than report zero.
 
 import { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "../languages/language-lines.ts";
 import { OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
-import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
-
-/** Which rows a metric reads: all groups (no target), one group, or one shown repo, and an optional span of days. */
-export type MetricScope = (
-  | { readonly group?: string | null; readonly repo?: never }
-  | { readonly repo: string; readonly group?: never }
-) & {
-  /** The first day counted, as YYYY-MM-DD; the whole file when left out. */
-  readonly from?: string;
-  /** The last day counted, as YYYY-MM-DD. */
-  readonly to?: string;
-};
+import type { DataFile } from "../schema/data-file.ts";
+import { type MetricScope, rowsIn, shows } from "./scope.ts";
 
 /** The user's language settings, as the resolved config holds them. */
 export type LanguageSettings = ResolvedConfig["languages"];
@@ -67,20 +55,6 @@ export interface LanguagesOverTime {
   readonly months: readonly { readonly month: string; readonly lines: Readonly<Record<string, number>> }[];
 }
 
-type Row = GroupDayRow | RepoDayRow;
-
-/** The rows a scope picks, in date order. */
-function rowsIn(file: DataFile, scope: MetricScope): Row[] {
-  const inSpan = (date: string) =>
-    (scope.from === undefined || date >= scope.from) && (scope.to === undefined || date <= scope.to);
-  if (scope.repo !== undefined) {
-    const key = scope.repo;
-    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date));
-  }
-  const group = scope.group ?? null;
-  return file.days.filter((row) => row.group === group && inSpan(row.date));
-}
-
 export function activityCounts(file: DataFile, scope: MetricScope = {}): ActivityCounts {
   const result = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, activeDays: 0 };
   for (const row of rowsIn(file, scope)) {
@@ -92,14 +66,6 @@ export function activityCounts(file: DataFile, scope: MetricScope = {}): Activit
     if (row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0) result.activeDays += 1;
   }
   return result;
-}
-
-/** Whether the scope's rows can show lines and languages: always for groups, by the row's level for a repo. */
-function shows(file: DataFile, scope: MetricScope): { lines: boolean; languages: boolean } {
-  if (scope.repo === undefined) return { lines: true, languages: true };
-  const rows = file.repoDays.filter((row) => row.repo === scope.repo);
-  // A repo's rows all share its show level, so any row tells; a repo with no rows shows nothing either way.
-  return { lines: rows.some((row) => "linesAdded" in row), languages: rows.some((row) => "languages" in row) };
 }
 
 export function linesAndLanguages(
