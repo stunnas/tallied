@@ -56,6 +56,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     repositoryOwner: env.GITHUB_REPOSITORY_OWNER ?? "",
     ref: env.GITHUB_REF ?? "",
     defaultBranch: defaultBranchOf(await readEvent(env.GITHUB_EVENT_PATH)),
+    runAttempt: env.GITHUB_RUN_ATTEMPT ?? "",
     approveInput: wf.getInput("approve"),
   };
   const approveWidening = approvesWidening(approval);

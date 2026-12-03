@@ -74,6 +74,7 @@ try {
     GITHUB_EVENT_NAME: "workflow_dispatch",
     GITHUB_TRIGGERING_ACTOR: "octo-cat",
     GITHUB_REF: "refs/heads/main",
+    GITHUB_RUN_ATTEMPT: "1",
     GITHUB_EVENT_PATH: event,
   };
 

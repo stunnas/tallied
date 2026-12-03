@@ -6964,6 +6964,9 @@ function approvalRefusal(input) {
     return "the run's event payload doesn't name the default branch";
   if (input.ref !== `refs/heads/${input.defaultBranch}`)
     return "this run isn't on the default branch";
+  if (input.runAttempt !== "1") {
+    return "this run is a re-run, which keeps an older commit's tallied.yml: start a new run";
+  }
   return;
 }
 function defaultBranchOf(payload) {
@@ -16343,6 +16346,7 @@ async function read(wf, env, outside, now, inputs) {
     repositoryOwner: env.GITHUB_REPOSITORY_OWNER ?? "",
     ref: env.GITHUB_REF ?? "",
     defaultBranch: defaultBranchOf(await readEvent(env.GITHUB_EVENT_PATH)),
+    runAttempt: env.GITHUB_RUN_ATTEMPT ?? "",
     approveInput: wf.getInput("approve")
   };
   const approveWidening = approvesWidening(approval);
