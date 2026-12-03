@@ -12,7 +12,7 @@ export {
   sessionsByDate,
   sizeBin,
 } from "./commits/commit-style.ts";
-export { addDays, dayFormatter, hourFormatter, weekdayOf } from "./dates/day.ts";
+export { dayFormatter, hourFormatter } from "./dates/day.ts";
 export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";
 export { isKnownLanguage, languageOfPath, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
 export { MAX_CHECKED_PATH, type SkippedPath, skippedPath } from "./languages/paths.ts";

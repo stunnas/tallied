@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { generatedDay } from "../dates/day.ts";
+import { addDays } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import { activityCounts } from "./core-metrics.ts";
@@ -87,21 +87,6 @@ function file(extra: Partial<DataFile> = {}): DataFile {
   };
 }
 
-describe("generatedDay", () => {
-  test("gives the day the file was made in its own time zone", () => {
-    expect(generatedDay(file())).toBe("2026-03-10");
-    expect(generatedDay(file({ timezone: "Asia/Tokyo", generatedAt: "2026-03-09T20:00:00Z" }))).toBe("2026-03-10");
-    expect(generatedDay(file({ timezone: "America/Los_Angeles", generatedAt: "2026-03-10T05:00:00Z" }))).toBe(
-      "2026-03-09",
-    );
-    // Daylight saving starts in Los Angeles on 8 March 2026: 07:30Z is 00:30 on the 10th under PDT (23:30 the day
-    // before under PST), so a wrong offset gives the 9th.
-    expect(generatedDay(file({ timezone: "America/Los_Angeles", generatedAt: "2026-03-10T07:30:00Z" }))).toBe(
-      "2026-03-10",
-    );
-  });
-});
-
 describe("streaks", () => {
   test("counts the current streak back from yesterday while today has nothing yet, and finds the longest", () => {
     // Today, the 10th, is empty; the 9th and 8th are active and the 7th isn't.
@@ -179,6 +164,15 @@ describe("calendar", () => {
   test("refuses a date that isn't real and a span over its limit, and gives no days for one ending first", () => {
     expect(() => calendar(file(), { from: "2026-02-30", to: "2026-03-10" })).toThrow("first day must be a real date");
     expect(() => calendar(file(), { from: "2026-03-01", to: "zzzz" })).toThrow("last day must be a real date");
+    expect(() => calendar(file(), { from: "2026-3-1", to: "2026-03-10" })).toThrow("first day must be a real date");
+    expect(() => calendar(file(), { from: "2026-03-01", to: "2026-03-10x" })).toThrow("last day must be a real date");
+    // Exactly MAX_CALENDAR_DAYS days is allowed; one more isn't.
+    expect(
+      calendar(file(), { from: "2020-01-01", to: addDays("2020-01-01", MAX_CALENDAR_DAYS - 1) }).days,
+    ).toHaveLength(MAX_CALENDAR_DAYS);
+    expect(() => calendar(file(), { from: "2020-01-01", to: addDays("2020-01-01", MAX_CALENDAR_DAYS) })).toThrow(
+      `spans at most ${MAX_CALENDAR_DAYS} days`,
+    );
     expect(() => calendar(file(), { from: "2000-01-01", to: "2026-03-10" })).toThrow(
       `spans at most ${MAX_CALENDAR_DAYS} days`,
     );

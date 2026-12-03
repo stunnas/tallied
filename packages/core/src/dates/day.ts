@@ -52,5 +52,7 @@ export function weekdayOf(date: string): number {
 
 /** Throws unless `date` is a real YYYY-MM-DD date; `what` names it in the message. */
 export function requireDate(date: string, what: string): void {
-  if (!isCalendarDate(date)) throw new Error(`${what} must be a real date as YYYY-MM-DD`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isCalendarDate(date)) {
+    throw new Error(`${what} must be a real date as YYYY-MM-DD`);
+  }
 }

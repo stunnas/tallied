@@ -61,14 +61,12 @@ export interface Sessions {
 
 export interface CommitStyleSummary {
   readonly commits: number;
-  /** Each type with commits, largest first (ties by name) and none last, with its share of all commits. */
+  /** Each type with commits, largest first (ties by name) and none last, with its share of the typed commits (all of them in a file the reader accepts). */
   readonly types: readonly { readonly type: CommitType; readonly commits: number; readonly share: number }[];
   /** The share of commits with a Conventional Commit type, from 0 to 1; 0 with no commits. */
   readonly conventionalShare: number;
   /** One entry per size bin; `to` is undefined for the last. Undefined for a repo whose show level has no lines. */
-  readonly sizes:
-    | readonly { readonly from: number; readonly to: number | undefined; readonly commits: number }[]
-    | undefined;
+  readonly sizes: readonly ((typeof COMMIT_SIZE_RANGES)[number] & { readonly commits: number })[] | undefined;
 }
 
 export function streaks(file: DataFile, scope: MetricScope = {}): Streaks {
