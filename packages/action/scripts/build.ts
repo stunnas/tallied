@@ -12,7 +12,12 @@ const DIST = "packages/action/dist";
 const VENDORED = [
   {
     file: "packages/core/src/languages/linguist-languages.json",
-    name: "GitHub Linguist language names",
+    name: "GitHub Linguist language data and vendored-path patterns",
+    license: "packages/core/src/languages/LINGUIST-LICENSE",
+  },
+  {
+    file: "packages/core/src/languages/paths.ts",
+    name: "GitHub Linguist generated.rb path rules",
     license: "packages/core/src/languages/LINGUIST-LICENSE",
   },
 ];

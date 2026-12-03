@@ -88,6 +88,7 @@ describe("extractVendorPatterns", () => {
   test.each([
     ["a mapping", "a: b\n", /isn't a list/],
     ["an empty entry", "- ''\n", /isn't a pattern/],
+    ["an entry that isn't a string", "- {a: b}\n", /isn't a pattern/],
     ["a pattern JavaScript can't compile", "- '(unclosed'\n", /valid JavaScript regular expression/],
   ])("refuses %s", (_, yaml, error) => {
     expect(() => extractVendorPatterns(yaml)).toThrow(error);
@@ -100,7 +101,7 @@ describe("linguistFile", () => {
     expect(
       linguistFile(
         {
-          Go: { type: "programming", extensions: [".go"], filenames: [] },
+          Go: { type: "programming", extensions: [".go"], filenames: ["go.work"] },
           Text: { type: "prose", extensions: [], filenames: [] },
         },
         ["(^|/)vendor/"],
@@ -121,7 +122,7 @@ describe("linguistFile", () => {
       licenseBlob: "c".repeat(40),
       license: "MIT, see LINGUIST-LICENSE",
       names: ["Go", "Text"],
-      files: { Go: { type: "programming", extensions: [".go"] }, Text: { type: "prose" } },
+      files: { Go: { type: "programming", extensions: [".go"], filenames: ["go.work"] }, Text: { type: "prose" } },
       vendored: ["(^|/)vendor/"],
     });
   });
@@ -165,6 +166,7 @@ describe("parseArguments", () => {
     ["a short languages blob", ["l.yml", "v.yml", "v9.7.0", sha, "abc123", sha, sha]],
     ["a short vendor blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, "abc123", sha]],
     ["a short license blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, sha, "abc123"]],
+    ["an uppercase vendor blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, "A".repeat(40), sha]],
   ])("refuses %s", (_, args) => {
     expect(parseArguments(args)).toBeUndefined();
   });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { GENERATED, LOCKFILES, skippedPath } from "./paths.ts";
+import linguist from "./linguist-languages.json" with { type: "json" };
+import { GENERATED, GENERATED_RB_BLOB, LOCKFILES, MAX_CHECKED_PATH, skippedPath, VENDOR_REWRITES } from "./paths.ts";
 
 describe("skippedPath", () => {
   // The files of the noise scenario in packages/fixtures (which depends on core, so core can't import it).
@@ -37,6 +38,50 @@ describe("skippedPath", () => {
       expect(skippedPath(path)).toBeUndefined();
     },
   );
+
+  test("counts an empty path", () => {
+    expect(skippedPath("")).toBeUndefined();
+  });
+
+  test("still skips a lockfile by name past MAX_CHECKED_PATH, and counts any other path that long", () => {
+    const deep = `${"a/".repeat(MAX_CHECKED_PATH)}`;
+    expect(skippedPath(`${deep}yarn.lock`)).toBe("lockfile");
+    expect(skippedPath(`${deep}vendor/x.js`)).toBeUndefined();
+  });
+
+  test("runs every pattern quickly on paths built to make backtracking slow", () => {
+    const crafted = [
+      `mootools${"1".repeat(500)}.${"1".repeat(500)}`,
+      `${"a/".repeat(500)}x`,
+      " ".repeat(MAX_CHECKED_PATH),
+      `${"x".repeat(MAX_CHECKED_PATH - 5)}.d.tsx`,
+      `${"a".repeat(MAX_CHECKED_PATH - 12)}import.cssx`,
+    ];
+    const started = performance.now();
+    for (const path of crafted) skippedPath(path);
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  test("each rewrite replaces a vendor.yml pattern and matches the same sample paths", () => {
+    const samples = [
+      "mootools-1.2.4-core.js",
+      "js/mootools-1.4.5.js",
+      "mootools-core-1.4.5-full-compat.js",
+      "mootools.js",
+      "mootools-1.2.js",
+      "notmootools-1.2.3.js",
+      "mootools-1.2.4-core.jsx",
+      "mootools-1a2b3.js",
+    ];
+    for (const [original, rewrite] of Object.entries(VENDOR_REWRITES)) {
+      expect(linguist.vendored).toContain(original);
+      for (const sample of samples) expect(new RegExp(rewrite).test(sample)).toBe(new RegExp(original).test(sample));
+    }
+  });
+
+  test("records which generated.rb the rules were copied from", () => {
+    expect(GENERATED_RB_BLOB).toMatch(/^[0-9a-f]{40}$/);
+  });
 
   test("Tallied's lockfiles are file names, not paths", () => {
     for (const name of LOCKFILES) expect(name).not.toContain("/");
@@ -77,6 +122,12 @@ describe("skippedPath", () => {
       mise_lock: "mise.lock",
       secrets_baseline: ".secrets.baseline",
       julia_manifest: "Manifest.toml",
+      generated_graphql_relay: "src/__generated__/q.graphql.ts",
+      generated_net_designer_file: "Form1.Designer.cs",
+      generated_net_specflow_feature_file: "Login.feature.cs",
+      generated_by_zephir: "ext/a.zep.c",
+      generated_pascal_tlb: "Lib_TLB.pas",
+      generated_sqlx_query: `.sqlx/query-${"a".repeat(64)}.json`,
     };
     expect(Object.keys(examples).sort()).toEqual(Object.keys(GENERATED).sort());
     for (const [method, example] of Object.entries(examples)) expect(GENERATED[method]?.test(example)).toBe(true);

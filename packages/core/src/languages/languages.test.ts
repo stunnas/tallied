@@ -84,6 +84,17 @@ describe("languageOfPath", () => {
     ["Makefile", "Makefile"],
     ["build/Dockerfile", "Dockerfile"],
     ["types/index.d.ts", "TypeScript"],
+    // The longest extension first: Blade lists .blade.php, PHP lists .php.
+    ["resources/views/home.blade.php", "Blade"],
+    // A file name before an extension: CMake lists CMakeLists.txt, and .txt alone would be Text.
+    ["CMakeLists.txt", "CMake"],
+    [".gitignore", "Ignore List"],
+    // The first-extension rule alone: both are programming, and AGS Script comes first in Linguist's order.
+    ["scripts/a.ash", "KoLmafia ASH"],
+    // The type rule alone: neither lists .yy first, and Yacc (programming) beats JSON (data), which comes first.
+    ["grammar.yy", "Yacc"],
+    // Linguist's order alone: neither lists .hh first, both are programming, and C++ comes before Hack.
+    ["src/a.hh", "C++"],
   ])("puts %p in %p", (path, language) => {
     expect(languageOfPath(path)).toBe(language);
   });
@@ -92,6 +103,7 @@ describe("languageOfPath", () => {
     ["a file with no extension Linguist knows", "data/blob.acmescript"],
     ["a file with no extension", "LICENSE-NOTES"],
     ["a dotfile Linguist doesn't name", "src/.acmerc"],
+    ["a dotfile named like an extension, which is a name", "src/.sql"],
     ["an empty path", ""],
   ])("gives Other for %s", (_, path) => {
     expect(languageOfPath(path)).toBe(OTHER_LANGUAGE);

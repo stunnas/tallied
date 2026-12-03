@@ -4,10 +4,11 @@
 // source commit) and updated by hand.
 //
 // A file's language comes from its name only, never its contents: an exact file name Linguist lists (Makefile,
-// Dockerfile), then the longest extension it lists (".d.ts" before ".ts"), compared without case. When several
+// Dockerfile), then the longest extension it lists (".blade.php" before ".php"), compared without case. When several
 // languages list that extension, Linguist reads the file to choose; Tallied doesn't, so it takes the language in
 // EXTENSION_OVERRIDES when there is one, then the language whose first extension it is, then a programming language
-// before markup, data or prose, then the first in Linguist's order.
+// before markup, data or prose, then the first in Linguist's order. When several list the same file name, the last two
+// rules settle it.
 
 import linguist from "./linguist-languages.json" with { type: "json" };
 
@@ -31,8 +32,8 @@ export function publishedLanguage(name: string): string {
 }
 
 /**
- * Common extensions several Linguist languages share, where the rule above would pick a rare one. Each value is the
- * language most files with that extension are in.
+ * Common extensions several Linguist languages share, where the rule above would pick a rare one (and ".yml", which it
+ * gets right, kept beside ".yaml"). Each value is the language most files with that extension are in.
  */
 export const EXTENSION_OVERRIDES: Readonly<Record<string, string>> = {
   ".md": "Markdown",
@@ -72,7 +73,8 @@ function choose(candidates: readonly string[], extension?: string): string {
     const override = EXTENSION_OVERRIDES[extension];
     if (override !== undefined && candidates.includes(override)) return override;
   }
-  const isPrimary = (name: string) => FILES[name]?.extensions?.[0]?.toLowerCase() === extension;
+  const isPrimary = (name: string) =>
+    extension !== undefined && FILES[name]?.extensions?.[0]?.toLowerCase() === extension;
   return [...candidates].sort(
     (a, b) =>
       Number(isPrimary(b)) - Number(isPrimary(a)) ||

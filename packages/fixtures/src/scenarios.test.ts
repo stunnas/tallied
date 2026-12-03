@@ -1,5 +1,6 @@
 // Each standard scenario builds, and git reports exactly the history its spec describes, so metric tests can trust it.
 import { afterAll, describe, expect, test } from "bun:test";
+import { skippedPath } from "@tallied/core";
 import { type BuiltRepo, buildRepo, utcAsZ } from "./git-repo.ts";
 import { SCENARIOS, type ScenarioName } from "./scenarios.ts";
 
@@ -110,5 +111,13 @@ describe("scenario fixtures", () => {
       [5001, 0],
       [0, 5001],
     ]);
+  });
+});
+
+describe("the noise scenario and core's path rules", () => {
+  test("core skips its lockfiles, vendor/ and dist/, and counts src/ and docs/", () => {
+    const files = Object.keys(SCENARIOS.noise.spec.commits[0].files);
+    const counted = files.filter((path) => skippedPath(path) === undefined);
+    expect(counted.sort()).toEqual(["docs/guide.md", "src/app.ts"]);
   });
 });

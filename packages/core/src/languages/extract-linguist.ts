@@ -3,14 +3,17 @@
 // files only; fetching them is a separate, read-only step. To update the list:
 //
 // 1. Pick a Linguist release at least 14 days old, and resolve its tag to a full commit SHA.
-// 2. Fetch lib/linguist/languages.yml, lib/linguist/vendor.yml and LICENSE at that SHA, for example with
+// 2. Fetch lib/linguist/languages.yml, lib/linguist/vendor.yml, lib/linguist/generated.rb and LICENSE at that SHA, e.g. with
 //    `gh api "repos/github-linguist/linguist/contents/<path>?ref=<sha>" -H "Accept: application/vnd.github.raw"`,
 //    and note each file's blob SHA (the `sha` field, from the same call without the raw header).
 // 3. Run `bun packages/core/src/languages/extract-linguist.ts <languages.yml> <vendor.yml> <release> <commit>
 //    <languages-blob> <vendor-blob> <license-blob>`. It refuses a file whose git blob SHA isn't the one given, then
 //    rewrites linguist-languages.json. Replace LINGUIST-LICENSE with the fetched LICENSE.
-// 4. Update the release, the commit, the blob SHAs and the counts in languages.test.ts, check the path rules in
-//    paths.ts against that release's lib/linguist/generated.rb, and send it all in one PR, reviewed as third-party code.
+// 4. Update the release, the commit, the blob SHAs and the counts in languages.test.ts. When generated.rb's blob
+//    differs from GENERATED_RB_BLOB in paths.ts, re-read its path-only methods and update GENERATED, its tests and the
+//    blob. Check new or changed vendor patterns for overlapping repeats that backtrack badly (paths.test.ts times
+//    them all on crafted paths), and list any rewrite in VENDOR_REWRITES. Send it all in one PR, reviewed as
+//    third-party code.
 //
 // From languages.yml it keeps each language's name (the top-level keys, in file order), its type, and the extensions
 // and file names that identify its files; aliases and the rest are left out. Every name must be a valid published

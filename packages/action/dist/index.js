@@ -12130,7 +12130,10 @@ function buildIndexes() {
 }
 var { byFilename, byExtension } = buildIndexes();
 // packages/core/src/languages/paths.ts
-var VENDORED = linguist_languages_default.vendored.map((pattern) => new RegExp(pattern));
+var VENDOR_REWRITES = {
+  "(^|/)mootools([^.]*)\\d+\\.\\d+.\\d+([^.]*)\\.js$": "(^|/)mootools[^.]*\\d\\.\\d+.\\d[^.]*\\.js$"
+};
+var VENDORED = linguist_languages_default.vendored.map((pattern) => new RegExp(VENDOR_REWRITES[pattern] ?? pattern));
 var LOCKFILES = [
   "yarn.lock",
   "Gemfile.lock",

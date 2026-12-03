@@ -150,6 +150,7 @@ the comments in `template/.github/workflows/tallied.yml` say which release the t
 
 ## License
 
-[Apache-2.0](LICENSE). `packages/core/src/languages/linguist-languages.json` holds the language names from
-[GitHub Linguist](https://github.com/github-linguist/linguist), under the MIT license in
-`packages/core/src/languages/LINGUIST-LICENSE`.
+[Apache-2.0](LICENSE). From [GitHub Linguist](https://github.com/github-linguist/linguist), under the MIT license in
+`packages/core/src/languages/LINGUIST-LICENSE`: `packages/core/src/languages/linguist-languages.json` holds language
+names, types, extensions and file names and its vendored-path patterns, and `paths.ts` beside it copies the path rules
+of its `generated.rb`.
