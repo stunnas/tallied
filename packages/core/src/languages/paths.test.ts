@@ -51,7 +51,8 @@ describe("skippedPath", () => {
 
   test("runs every pattern quickly on paths built to make backtracking slow", () => {
     // Each crafted path matches no rule, so every pattern runs over it in full. The limit is a coarse guard: these take
-    // about 10 ms in all under Node and Bun, and the original mootools pattern took 625 ms on one of them.
+    // about 15-30 ms in all under Bun and Node, and the original mootools pattern took 625 ms on a shorter version of
+    // the first (250 digits each side).
     const crafted = [
       `mootools${"1".repeat(500)}.${"1".repeat(500)}`,
       `${"/mootools1".repeat(34)}.${"1".repeat(680)}`,

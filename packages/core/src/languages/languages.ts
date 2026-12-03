@@ -4,7 +4,7 @@
 // source commit) and updated by hand.
 //
 // A file's language comes from its name only, never its contents: an exact file name Linguist lists (Makefile,
-// Dockerfile), then the longest extension it lists (".blade.php" before ".php"), compared without case. When several
+// Dockerfile, case-sensitive), then the longest extension it lists (".blade.php" before ".php"), compared without case. When several
 // languages list that extension, Linguist reads the file to choose; Tallied doesn't, so it takes the language in
 // EXTENSION_OVERRIDES when there is one, then the language whose first extension it is, then a programming language
 // before markup, data or prose, then the first in Linguist's order. When several list the same file name, the last two
