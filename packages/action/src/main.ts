@@ -1,18 +1,22 @@
 // The Action's work, started by entry.ts. It reads the step's inputs and runs one command:
 //
-// - `read`: reads the config and the deployed baseline, applies the widening gate, publishes, runs the leak test, the
-//   card check and the data file's size limit, and writes the files to `out-dir` only when every check passes. The
-//   workflow then uploads that folder. The job summary lists what was approved or is waiting.
+// - `read`: reads the config and the deployed baseline, applies the widening gate, collects from the sources the
+//   published config lists (each source's token from the env var its config entry names, `<secret>_OWNER` when set,
+//   and TALLIED_EMAILS), publishes, runs the leak test, the card check and the data file's size limit, and writes the
+//   files to `out-dir` only when every check passes. The workflow then uploads that folder. The job summary lists what
+//   was approved or is waiting. Every token, email, owner and private name the run learns is masked in the log before
+//   anything about the run is logged.
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
+import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { fetchBaseline } from "./baseline.ts";
 import { maskAll, privateTerms } from "./mask.ts";
-import { readRun } from "./read-run.ts";
+import { publishingConfig, readRun } from "./read-run.ts";
 import { type Workflow, workflow } from "./workflow.ts";
 import { writeBranch } from "./write-branch.ts";
 
@@ -20,6 +24,8 @@ import { writeBranch } from "./write-branch.ts";
 export interface Outside {
   readonly fetch?: typeof fetch;
   readonly now?: () => Date;
+  /** Stands in for the sources in tests. */
+  readonly collect?: (input: CollectInput) => Promise<CollectResult>;
 }
 
 export async function main(
@@ -79,12 +85,22 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     );
     throw new Error(`Nothing was written: the approved settings couldn't be read (${baseline.reason}).`);
   }
+  const configText = await readFile(inputs.configPath, "utf8");
+  const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
+  const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
+  const sources = await collectSources(wf, env, outside, now, {
+    configText,
+    approved,
+    approveWidening,
+    talliedOwner,
+  });
   const result = readRun({
-    configText: await readFile(inputs.configPath, "utf8"),
+    configText,
     configName: inputs.configPath,
     now,
-    talliedOwner: env.GITHUB_REPOSITORY_OWNER ?? "",
-    approved: baseline.outcome === "found" ? baseline.file.settings : undefined,
+    talliedOwner,
+    approved,
+    ...sources,
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,
     ...(refusal === undefined ? {} : { approvalRefusal: refusal }),
@@ -108,6 +124,79 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     `Wrote ${result.files.length} file(s); every check passed.` +
       (waiting > 0 ? ` ${waiting} change(s) are waiting for approval: see the job summary.` : ""),
   );
+}
+
+interface SourcesInput {
+  readonly configText: string;
+  readonly approved: Parameters<typeof publishingConfig>[1];
+  readonly approveWidening: boolean;
+  readonly talliedOwner: string;
+}
+
+/**
+ * Collects from the sources the published config lists. Every secret value is masked before anything is logged, and
+ * so is every private name, owner and ID collected. A source's failure names only its label, and becomes a problem
+ * that stops the run, like a missing token. An invalid config collects nothing; readRun reports it.
+ */
+async function collectSources(
+  wf: Workflow,
+  env: NodeJS.ProcessEnv,
+  outside: Outside,
+  now: Date,
+  input: SourcesInput,
+): Promise<{
+  activity?: Pick<CollectResult, "repos" | "days">;
+  terms?: CollectResult["terms"];
+  sourceProblems: string[];
+}> {
+  const config = publishingConfig(input.configText, input.approved, input.approveWidening);
+  if (config === undefined || config.sources.length === 0) return { sourceProblems: [] };
+  const emails = (env.TALLIED_EMAILS ?? "")
+    .split(/[,\n]/)
+    .map((email) => email.trim())
+    .filter((email) => email !== "");
+  const sources = config.sources.map((source) => ({
+    label: source.label,
+    secret: source.secret,
+    token: env[source.secret] ?? "",
+    ownerLogin: env[`${source.secret}_OWNER`]?.trim() || undefined,
+  }));
+  maskAll(
+    [...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails].filter((term) => term.length >= 3),
+    wf.setSecret,
+  );
+  const missing = sources.filter((source) => source.token === "");
+  if (missing.length > 0) {
+    return {
+      sourceProblems: missing.map(
+        (source) => `source ${source.label}: ${source.secret} isn't set; add it to the read step's env`,
+      ),
+    };
+  }
+  try {
+    const result = await (outside.collect ?? collect)({
+      config,
+      sources: sources.map(({ label, token, ownerLogin }) => ({ label, token, ownerLogin })),
+      emails,
+      talliedOwner: input.talliedOwner,
+      now,
+    });
+    maskAll(
+      [
+        ...privateTerms({ generatedAt: "", timezone: "", repos: result.repos, days: [] }),
+        ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""]),
+      ].filter((term) => term.length >= 3),
+      wf.setSecret,
+    );
+    return {
+      activity: { repos: result.repos, days: result.days },
+      terms: result.terms,
+      sourceProblems: [...result.problems],
+    };
+  } catch (error) {
+    if (error instanceof SourceError) return { sourceProblems: [error.message] };
+    throw error;
+  }
 }
 
 /**

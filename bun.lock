@@ -17,6 +17,7 @@
       "dependencies": {
         "@tallied/core": "workspace:*",
         "@tallied/render-cards": "workspace:*",
+        "@tallied/source-github": "workspace:*",
       },
     },
     "packages/core": {

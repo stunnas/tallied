@@ -9,6 +9,7 @@
 // decides.
 
 import { type DataFile, MAX_DATA_FILE_BYTES, readDataFile } from "@tallied/core";
+import { readCapped } from "@tallied/source-github";
 import { DATA_FILE_PATH } from "./paths.ts";
 
 export interface BaselineInput {
@@ -94,17 +95,4 @@ function requestError(error: unknown): string {
   if (name === "TimeoutError") return "timed out";
   if (name === "SyntaxError") return "answer wasn't JSON";
   return `request failed (${name || "unknown error"})`;
-}
-
-/** The body as text, or undefined once it passes maxBytes, without reading further. */
-async function readCapped(response: Response, maxBytes: number): Promise<string | undefined> {
-  if (response.body === null) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    if (size > maxBytes) return undefined;
-    chunks.push(chunk);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
 }

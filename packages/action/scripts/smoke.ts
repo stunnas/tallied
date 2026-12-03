@@ -1,7 +1,8 @@
 // Runs the committed bundle the way GitHub runs it: under Node, with inputs as INPUT_* variables. It checks `read` on
 // a broken config, without a token, then on the template's config as a scheduled run (the source waits for approval),
 // as a scheduled run with the box ticked and as a re-run with it ticked (still nothing approved), and as a new run the
-// owner approved by hand on the default branch, with a local server standing in for the Pages API. Then it runs `write` against a bare repo in a
+// owner approved by hand on the default branch, which must then read the source and so stops on its unset token (the
+// smoke test never calls GitHub), with a local server standing in for the Pages API. Then it runs `write` against a bare repo in a
 // temporary folder, and checks that a missing GITHUB_REPOSITORY and an unknown command fail the step. Node 24 runs
 // this file as it is (it strips the types).
 //
@@ -114,9 +115,11 @@ try {
     { command: "read", config: templateConfig, "out-dir": out, token, approve: "true" },
     byHand,
   );
-  check(approved.ok, `an approved read failed: ${approved.output}`);
-  const sources = settingsIn(out).sources as { label: string }[];
-  check(sources.map((s) => s.label).join() === "s1", "the owner's approved run didn't publish the source");
+  check(!approved.ok, "the owner's approved run published without reading its source");
+  check(
+    approved.output.includes("source s1: TALLIED_SOURCE_1 isn't set; add it to the read step's env"),
+    `the approved run didn't say which token is missing: ${approved.output}`,
+  );
 
   const remote = join(root, "remote.git");
   execFileSync("git", ["init", "--quiet", "--bare", remote]);

@@ -6,6 +6,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SCHEMA_VERSION } from "@tallied/core";
+import type { CollectInput, CollectResult } from "@tallied/source-github";
+import { SourceError } from "@tallied/source-github";
 import { main } from "./main.ts";
 import { readRun } from "./read-run.ts";
 import { workflow } from "./workflow.ts";
@@ -53,7 +55,46 @@ function fakeFetch(site: Site): typeof fetch {
   }) as typeof fetch;
 }
 
-async function read(site: Site, env: Record<string, string> = {}, approve = "") {
+/** A stand-in for the sources: one public repo, one private repo of an unnamed org, and what it was called with. */
+function fakeCollect(calls: CollectInput[], fail?: Error) {
+  return async (input: CollectInput): Promise<CollectResult> => {
+    calls.push(input);
+    if (fail !== undefined) throw fail;
+    return {
+      repos: [
+        { id: "R_kgDOpublic1", name: "octo-cat/tool", private: false, groups: ["All"] },
+        {
+          id: "R_kgDOsecret1",
+          databaseId: 700002,
+          name: "acme-labs/client-app",
+          ownerId: "O_acme",
+          private: true,
+          groups: ["All"],
+        },
+      ],
+      days: [
+        {
+          date: "2026-12-01",
+          repo: "R_kgDOsecret1",
+          commits: 2,
+          prsOpened: 1,
+          prsMerged: 0,
+          reviews: 0,
+          issuesOpened: 0,
+          linesAdded: 10,
+          linesRemoved: 1,
+          languages: [{ name: "TypeScript", added: 10, removed: 1 }],
+        },
+      ],
+      terms: { unnamedOwners: [{ login: "acme-labs", nodeId: "O_acme" }], emails: ["octo@example.com"] },
+      problems: [],
+    };
+  };
+}
+
+const TOKENS = { TALLIED_SOURCE_1: "github_pat_test1", TALLIED_EMAILS: "octo@example.com, ,other@example.com" };
+
+async function read(site: Site, env: Record<string, string> = {}, approve = "", collect = fakeCollect([])) {
   const summary: string[] = [];
   const log: string[] = [];
   const fullEnv = {
@@ -71,6 +112,7 @@ async function read(site: Site, env: Record<string, string> = {}, approve = "") 
     GITHUB_RUN_ATTEMPT: "1",
     GITHUB_EVENT_PATH: join(root, "event.json"),
     GITHUB_STEP_SUMMARY: "summary.md",
+    ...TOKENS,
     ...env,
   };
   const wf = workflow(
@@ -81,7 +123,7 @@ async function read(site: Site, env: Record<string, string> = {}, approve = "") 
   );
   let error: Error | undefined;
   try {
-    await main(wf, fullEnv, { fetch: fakeFetch(site), now: () => new Date("2026-12-02T06:00:00Z") });
+    await main(wf, fullEnv, { fetch: fakeFetch(site), now: () => new Date("2026-12-02T06:00:00Z"), collect });
   } catch (e) {
     error = e as Error;
   }
@@ -148,6 +190,72 @@ describe("main read", () => {
     );
     expect(labels(written)).toEqual([]);
     expect(summary).toContain("can't approve this run: the run's event payload doesn't name the default branch");
+  });
+
+  test("collects with each approved source's token, its _OWNER and the emails, and publishes the activity", async () => {
+    const calls: CollectInput[] = [];
+    const { error, written } = await read(
+      "deployed",
+      { TALLIED_SOURCE_1_OWNER: " acme-labs " },
+      "",
+      fakeCollect(calls),
+    );
+    expect(error).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: "acme-labs" }]);
+    expect(calls[0]?.emails).toEqual(["octo@example.com", "other@example.com"]);
+    expect(calls[0]?.talliedOwner).toBe("octo-cat");
+    const total = written.days.find((day: { group: string | null }) => day.group === null);
+    expect(total).toMatchObject({ date: "2026-12-01", commits: 2, linesAdded: 10 });
+    expect(JSON.stringify(written)).not.toContain("acme");
+  });
+
+  test("reads no source that isn't approved yet", async () => {
+    const calls: CollectInput[] = [];
+    const { written } = await read("no-pages", {}, "", fakeCollect(calls));
+    expect(calls).toHaveLength(0);
+    expect(labels(written)).toEqual([]);
+  });
+
+  test("stops when an approved source's token isn't set, naming only the secret", async () => {
+    const { error, log, written } = await read("deployed", { TALLIED_SOURCE_1: "" });
+    expect(error?.message).toContain("1 problem(s) found");
+    expect(log).toContain("source s1: TALLIED_SOURCE_1 isn't set; add it to the read step's env");
+    expect(written).toBeUndefined();
+  });
+
+  test("stops on a source's failure, naming only its label", async () => {
+    const failing = fakeCollect([], new SourceError("source s1: a GraphQL query failed: GitHub answered 401"));
+    const { error, log, written } = await read("deployed", {}, "", failing);
+    expect(error).toBeDefined();
+    expect(log).toContain("source s1: a GraphQL query failed: GitHub answered 401");
+    expect(written).toBeUndefined();
+  });
+
+  test("masks the tokens, emails, owner and private names before anything about the run is logged", async () => {
+    const { log } = await read("deployed", { TALLIED_SOURCE_1_OWNER: "acme-labs" });
+    const masks = log.split("\n").filter((line) => line.startsWith("::add-mask::"));
+    const firstOther = log.split("\n").findIndex((line) => line !== "" && !line.startsWith("::add-mask::"));
+    expect(masks.length).toBeGreaterThan(0);
+    for (const term of [
+      "github_pat_test1",
+      "octo@example.com",
+      "other@example.com",
+      "acme-labs",
+      "acme-labs/client-app",
+      "client-app",
+      "R_kgDOsecret1",
+      "O_acme",
+      "700002",
+    ]) {
+      expect(masks).toContain(`::add-mask::${term}`);
+    }
+    expect(
+      log
+        .split("\n")
+        .slice(0, firstOther === -1 ? undefined : firstOther)
+        .every((line) => line === "" || line.startsWith("::add-mask::")),
+    ).toBe(true);
   });
 
   test("the token is masked before anything else is logged", async () => {

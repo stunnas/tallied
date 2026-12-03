@@ -6,6 +6,7 @@
   "exports": "./src/index.ts",
   "dependencies": {
     "@tallied/core": "workspace:*",
-    "@tallied/render-cards": "workspace:*"
+    "@tallied/render-cards": "workspace:*",
+    "@tallied/source-github": "workspace:*"
   }
 }

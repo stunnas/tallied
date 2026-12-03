@@ -1,14 +1,14 @@
 // The `write` command: commits the leak-tested files from the `read` job to the orphan `tallied` branch, only when
-// something changed. The branch is history: each commit replaces the whole tree with the new files. The token reaches
-// git through a credential helper that reads it from the environment, never in a remote URL or a command line.
+// something changed. The branch is history: each commit replaces the whole tree with the new files. git runs through
+// source-github's shared runner, which isolates it, limits it to https, hands it the token through a credential helper
+// and bounds each command's time; a failure names the git step and how it failed, never the remote. A file:// remote,
+// which only GITHUB_SERVER_URL can give (a workflow can't change it; the smoke test uses one), is written over the
+// file protocol and never gets the token.
 
-import { execFile } from "node:child_process";
 import { cp, lstat, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
-
-const run = promisify(execFile);
+import { GitError, gitRunner } from "@tallied/source-github";
 
 export const BRANCH = "tallied";
 // Written with the Actions bot's address, so GitHub counts these commits as the bot's, never as the user's own work.
@@ -16,19 +16,18 @@ const AUTHOR_NAME = "Tallied";
 const AUTHOR_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com";
 export const AUTHOR = `${AUTHOR_NAME} <${AUTHOR_EMAIL}>`;
 
-// git runs this as a shell snippet; it prints the token from the environment the run gives git, and nothing else.
-const CREDENTIAL_HELPER = '!f() { echo username=x-access-token; echo "password=$TALLIED_GIT_TOKEN"; }; f';
-
 export interface WriteInput {
   /** The folder holding the files to publish, as the `read` job uploaded them. */
   readonly filesDir: string;
-  /** The repo's https address, or a local path in tests. */
+  /** The repo's https address on github.com, or a file:// URL (see the header). */
   readonly remote: string;
   readonly token?: string;
   /** The run's date in UTC, for the commit message. */
   readonly date: string;
   /** Where the temporary work folder goes. Tests give their own. */
   readonly workRoot?: string;
+  /** Tests only: a local path as the remote, without a token. */
+  readonly allowLocal?: boolean;
 }
 
 export type WriteResult = { readonly changed: false } | { readonly changed: true; readonly commit: string };
@@ -37,7 +36,8 @@ export async function writeBranch(input: WriteInput): Promise<WriteResult> {
   const entries = await publishableEntries(input.filesDir);
   const work = await mkdtemp(join(input.workRoot ?? tmpdir(), "tallied-write-"));
   try {
-    const git = gitIn(work, input.token);
+    const local = input.allowLocal === true || input.remote.startsWith("file://");
+    const git = gitIn(work, local ? undefined : input.token, local);
     await git("init", "--quiet");
     await git("remote", "add", "origin", input.remote);
     const exists = (await git("ls-remote", "--heads", "origin", `refs/heads/${BRANCH}`)).trim() !== "";
@@ -94,24 +94,17 @@ async function refuseUnsafe(dir: string): Promise<void> {
   }
 }
 
-/** The git options that replace any credential helper with one that reads the token from TALLIED_GIT_TOKEN. */
-export function credentialArgs(): string[] {
-  return ["-c", "credential.helper=", "-c", `credential.helper=${CREDENTIAL_HELPER}`];
-}
-
-function gitIn(cwd: string, token: string | undefined) {
-  // The user's and the system's git config are left out, so neither can add hooks, helpers or rewrites to this run.
-  const env: NodeJS.ProcessEnv = {
-    PATH: process.env.PATH,
-    HOME: cwd,
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_TERMINAL_PROMPT: "0",
-    ...(token === undefined ? {} : { TALLIED_GIT_TOKEN: token }),
-  };
-  const helper = token === undefined ? [] : credentialArgs();
+function gitIn(cwd: string, token: string | undefined, allowLocal: boolean) {
+  const run = gitRunner({ home: cwd, token, allowLocal });
   return async (...args: string[]): Promise<string> => {
-    const { stdout } = await run("git", [...helper, "-c", "core.hooksPath=/dev/null", ...args], { cwd, env });
-    return stdout;
+    try {
+      return await run(cwd, args);
+    } catch (error) {
+      if (error instanceof GitError)
+        throw new Error(
+          `Couldn't write the tallied branch (${args.find((a) => !a.startsWith("-") && !a.includes("=")) ?? "git"}: ${error.message}).`,
+        );
+      throw error;
+    }
   };
 }
