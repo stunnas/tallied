@@ -24,6 +24,9 @@ export interface Activity {
   readonly issuesOpened: number;
   readonly linesAdded: number;
   readonly linesRemoved: number;
+  /** Lines of commits over the import threshold: counted apart, in no language and in neither lines field above. */
+  readonly importedAdded: number;
+  readonly importedRemoved: number;
 }
 
 export interface LanguageLines {
@@ -54,10 +57,30 @@ export const ACTIVITY_FIELDS = [
   "issuesOpened",
   "linesAdded",
   "linesRemoved",
+  "importedAdded",
+  "importedRemoved",
+] as const satisfies readonly (keyof Activity)[];
+
+/** The activity fields that are lines, which an anonymous row at show level "counts" leaves out. */
+export const LINE_FIELDS = [
+  "linesAdded",
+  "linesRemoved",
+  "importedAdded",
+  "importedRemoved",
 ] as const satisfies readonly (keyof Activity)[];
 
 export function emptyActivity(): { -readonly [K in keyof Activity]: number } {
-  return { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, linesAdded: 0, linesRemoved: 0 };
+  return {
+    commits: 0,
+    prsOpened: 0,
+    prsMerged: 0,
+    reviews: 0,
+    issuesOpened: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+    importedAdded: 0,
+    importedRemoved: 0,
+  };
 }
 
 /** The owner part of "owner/name". */

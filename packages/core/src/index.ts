@@ -1,12 +1,24 @@
 export { isKnownLanguage, languageOfPath, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
 export { MAX_CHECKED_PATH, type SkippedPath, skippedPath } from "./languages/paths.ts";
 export {
+  type Counts,
+  counts,
+  type LanguageOptions,
+  type LanguageShare,
+  type LanguagesOverTime,
+  type LinesAndLanguages,
+  languagesOverTime,
+  linesAndLanguages,
+  type Scope,
+} from "./metrics/core-metrics.ts";
+export {
   ACTIVITY_FIELDS,
   type Activity,
   type Collected,
   type CollectedDay,
   type CollectedRepo,
   type LanguageLines,
+  LINE_FIELDS,
   ownerOf,
   shortName,
 } from "./publish/collected.ts";

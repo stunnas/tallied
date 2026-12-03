@@ -4,13 +4,14 @@
 // - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
 //   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
 // - the private-repo count is present only with private.showCount;
-// - an anonymous row at show level "counts" has no lines fields in its repoDays rows;
-// - every language name is on GitHub Linguist's list, or is Other.
+// - an anonymous row at show level "counts" has no lines fields (imported lines included) in its repoDays rows, and
+//   one at "counts" or "lines" has no languages there;
+// - every language name, in daily and per-repo rows, is on GitHub Linguist's list, or is Other.
 import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { anonymousLabelNumber } from "../schema/fields.ts";
-import type { Collected, CollectedRepo } from "./collected.ts";
+import { type Collected, type CollectedRepo, LINE_FIELDS } from "./collected.ts";
 
 export type ShapeRule = "row-not-opted-in" | "private-count" | "anonymous-row-shows-more" | "language-not-known";
 
@@ -54,13 +55,16 @@ export function checkShape(
   const unnamedNames = new Set(unnamed.map((r) => r.name.toLowerCase()));
   const labelsSeen = new Set<number>();
   const countsOnlyKeys = new Set<string>();
+  const noLanguageKeys = new Set<string>();
   for (const row of file.repos) {
     let valid: boolean;
     if (row.kind === "anonymous") {
       const n = anonymousLabelNumber(row.name) ?? 0;
       valid = showByNumber.has(n) && !labelsSeen.has(n);
       labelsSeen.add(n);
-      if (showByNumber.get(n) === "counts") countsOnlyKeys.add(row.key);
+      const show = showByNumber.get(n);
+      if (show === "counts") countsOnlyKeys.add(row.key);
+      if (show === "counts" || show === "lines") noLanguageKeys.add(row.key);
     } else {
       valid = !unnamedNames.has(row.name.toLowerCase());
     }
@@ -70,10 +74,14 @@ export function checkShape(
   const keys = new Set(file.repos.map((r) => r.key));
   if (file.repoDays.some((r) => !keys.has(r.repo))) add("row-not-opted-in");
   if (file.privateRepos !== undefined && !config.private.showCount) add("private-count");
-  if (file.repoDays.some((r) => countsOnlyKeys.has(r.repo) && ("linesAdded" in r || "linesRemoved" in r))) {
-    add("anonymous-row-shows-more");
-  }
-  const names = file.days.flatMap((r) => r.languages.map((l) => l.name));
+  const showsMore = (r: DataFile["repoDays"][number]) =>
+    (countsOnlyKeys.has(r.repo) && LINE_FIELDS.some((field) => field in r)) ||
+    (noLanguageKeys.has(r.repo) && "languages" in r);
+  if (file.repoDays.some(showsMore)) add("anonymous-row-shows-more");
+  const names = [
+    ...file.days.flatMap((r) => r.languages.map((l) => l.name)),
+    ...file.repoDays.flatMap((r) => (r.languages ?? []).map((l) => l.name)),
+  ];
   if (names.some((name) => !isPublishableLanguage(name))) add("language-not-known");
   return violations;
 }

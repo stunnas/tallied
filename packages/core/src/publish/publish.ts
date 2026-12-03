@@ -3,21 +3,24 @@
 // their own. A language not on GitHub Linguist's list is published as Other, and the private-repo count appears only
 // with private.showCount.
 //
-// An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines
-// fields. Per-repo rows carry no languages yet; when they do, a "lines" row will leave them out.
+// An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines fields
+// (imported lines included) and no languages, and at "lines" no languages. Public and named repos' rows show all three.
+// Imported lines (commits over the import threshold) are counted apart from linesAdded and linesRemoved and in no
+// language.
 
 import { publishedLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
-import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity } from "./collected.ts";
+import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity, LINE_FIELDS } from "./collected.ts";
 import { planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
 
-/** The figures a counts-only row keeps: every activity field but the two lines fields. */
+type LineField = (typeof LINE_FIELDS)[number];
+
+/** The figures a counts-only row keeps: every activity field but the lines fields. */
 const COUNT_FIELDS = ACTIVITY_FIELDS.filter(
-  (f): f is Exclude<(typeof ACTIVITY_FIELDS)[number], "linesAdded" | "linesRemoved"> =>
-    f !== "linesAdded" && f !== "linesRemoved",
+  (f): f is Exclude<(typeof ACTIVITY_FIELDS)[number], LineField> => !(LINE_FIELDS as readonly string[]).includes(f),
 );
 
 export function publish(collected: Collected, config: ResolvedConfig): DataFile {
@@ -51,13 +54,16 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         (typeof COUNT_FIELDS)[number],
         number
       >;
-      const withLines = exposure.anonymousShow.get(row.repo) !== "counts";
-      pushIfActive(
-        repoDays,
-        withLines
-          ? { date, repo: shown.key, ...counts, linesAdded: row.linesAdded, linesRemoved: row.linesRemoved }
-          : { date, repo: shown.key, ...counts },
-      );
+      const lines = Object.fromEntries(LINE_FIELDS.map((field) => [field, row[field]])) as Record<LineField, number>;
+      // Undefined for a public or named repo, which shows everything.
+      const show = exposure.anonymousShow.get(row.repo) ?? "everything";
+      pushIfActive(repoDays, {
+        date,
+        repo: shown.key,
+        ...counts,
+        ...(show === "counts" ? {} : lines),
+        ...(show === "everything" ? { languages: publishedLanguages([row]) } : {}),
+      });
     }
   }
   repoDays.sort((a, b) => compare(a.date, b.date) || keyNumber(a.repo) - keyNumber(b.repo));
@@ -87,22 +93,26 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
 /** Every figure for a set of repo-days, in full, with languages named only from Linguist's list. */
 function totals(rows: readonly CollectedDay[]) {
   const figures = emptyActivity();
-  const languages = new Map<string, { added: number; removed: number }>();
   for (const row of rows) {
     for (const field of ACTIVITY_FIELDS) figures[field] += row[field];
+  }
+  return { ...figures, languages: publishedLanguages(rows) };
+}
+
+/** The lines by language of a set of repo-days, each named from Linguist's list or as Other, largest first. */
+function publishedLanguages(rows: readonly CollectedDay[]) {
+  const languages = new Map<string, { added: number; removed: number }>();
+  for (const row of rows) {
     for (const language of row.languages) {
       const name = publishedLanguage(language.name);
       const t = languages.get(name) ?? { added: 0, removed: 0 };
       languages.set(name, { added: t.added + language.added, removed: t.removed + language.removed });
     }
   }
-  return {
-    ...figures,
-    languages: [...languages.entries()]
-      .filter(([, t]) => t.added + t.removed > 0)
-      .map(([name, t]) => ({ name, added: t.added, removed: t.removed }))
-      .sort((a, b) => b.added + b.removed - (a.added + a.removed) || compare(a.name, b.name)),
-  };
+  return [...languages.entries()]
+    .filter(([, t]) => t.added + t.removed > 0)
+    .map(([name, t]) => ({ name, added: t.added, removed: t.removed }))
+    .sort((a, b) => b.added + b.removed - (a.added + a.removed) || compare(a.name, b.name));
 }
 
 function pushIfActive<T extends object>(list: T[], row: T): void {

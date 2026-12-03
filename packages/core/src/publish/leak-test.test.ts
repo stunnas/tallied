@@ -144,6 +144,26 @@ describe("checkShape catches a file with the wrong shape", () => {
       "anonymous-row-shows-more",
     ],
     [
+      "imported lines on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, importedAdded: 0 } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    [
+      "languages on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, languages: [] } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    [
+      "a language off Linguist's list in a shown repo's row",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) =>
+          r.repo === "r3" ? r : { ...r, languages: [{ name: "AcmeScript", added: 1, removed: 0 }] },
+        ),
+      }),
+      "language-not-known",
+    ],
+    [
       "a language off Linguist's list",
       (f) => ({
         ...f,

@@ -95,7 +95,7 @@ export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
 
 export const AnonymousShow = Type.Enum(ANONYMOUS_SHOW_LEVELS, {
   description:
-    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way.",
+    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way.",
 });
 
 export const TimeZone = Type.String({
