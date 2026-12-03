@@ -213,13 +213,11 @@ describe("collect", () => {
   });
 
   test("leaves others' repos out of a group that doesn't count them, or that has no source", async () => {
-    for (const extra of [{ countReposYouDontOwn: false }]) {
-      const { input, clones } = setup({}, extra);
-      const { repos } = await collect(input);
-      expect(repos.map((repo) => repo.name)).not.toContain("someone/lib");
-      expect(repos.map((repo) => repo.name)).not.toContain("other/thing");
-      expect(clones.map((clone) => clone.name)).not.toContain("someone/lib");
-    }
+    const off = setup({}, { countReposYouDontOwn: false });
+    const offRepos = (await collect(off.input)).repos.map((repo) => repo.name);
+    expect(offRepos).not.toContain("someone/lib");
+    expect(offRepos).not.toContain("other/thing");
+    expect(off.clones.map((clone) => clone.name)).not.toContain("someone/lib");
     const noSource = setup(
       {},
       {
@@ -309,6 +307,12 @@ describe("collect", () => {
     expect(clones).toContainEqual({ name: "third/party", token: "token-two" });
     // A listed repo outside the source owners still gets the user's PRs there.
     expect(result.days.find((day) => day.repo === "R_lib")).toMatchObject({ prsOpened: 1, commits: 1 });
+    // third/party is seen only by s2, and others' PRs are read with s1's token: commits, but no PRs or issues.
+    expect(result.days.find((day) => day.repo === "R_hidden")).toMatchObject({
+      commits: 1,
+      prsOpened: 0,
+      issuesOpened: 0,
+    });
   });
 
   test("stops when two tokens act for different accounts, or read the same owner", async () => {

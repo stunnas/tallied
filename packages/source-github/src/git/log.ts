@@ -72,6 +72,8 @@ export function logArgs(nonce: string, scope: LogScope = {}): string[] {
 /** Strict ISO 8601 with an offset, as %aI prints it. */
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
 
+// Its error messages reach the run's log (read-repo.ts passes them on), so each is a fixed string: never put anything
+// from git's output in one.
 export function parseLog(output: string, nonce: string): LogCommit[] {
   const { record: RECORD, field: FIELD, trailer: TRAILER } = separators(nonce);
   const commits: LogCommit[] = [];
