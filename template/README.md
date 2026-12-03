@@ -75,10 +75,11 @@ nothing is published, and if `read` runs again, it approves nothing, like a sche
 What you approved is read back from your deployed `tallied.json`, so the `read` job needs `pages: read` to find your
 Pages site. If that read fails (GitHub is down, the site isn't HTTPS, or the file is damaged or from an older version of
 Tallied), a run without approval stops without publishing, and your last deploy stays as it was. A new run by hand with
-the box ticked publishes again, so after an update that changes the data file's version, approve one new run. Right
-after you approve, the site can take a few minutes to serve the new file; a run in that window may hold the changes back
-again, so approve again if it does. Approval is only as safe as your default branch and your Pages site: anyone who can
-change either could approve changes for you.
+the box ticked publishes again, so after an update that changes the data file's version, approve one new run. An update
+can also make a `show` level publish more (its release notes say so), so check each anonymous row's `show` before you
+do. Right after you approve, the site can take a few minutes to serve the new file; a run in that window may hold the
+changes back again, so approve again if it does. Approval is only as safe as your default branch and your Pages site:
+anyone who can change either could approve changes for you.
 
 The `read` job runs the leak test on everything it would publish, the job summary of every run that publishes
 included, and stops the run before uploading anything if a name or ID you haven't chosen to show would appear. Private
