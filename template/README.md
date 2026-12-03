@@ -34,15 +34,16 @@ reviews and issues through the source tokens; which repos count is set out in th
      each source after the first, also add its line under the `read` step's `env:` in the workflow, such as
      `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`. Each is a read-only token, and the `read` job is the only one
      that sees it.
-   - Add `TALLIED_EMAILS` there too: the addresses you commit with, separated by commas. Commits from your GitHub
+   - Add `TALLIED_EMAILS` there too: the addresses you commit with, separated by commas or new lines. Commits from your GitHub
      noreply address count without it. It's a secret so your addresses stay out of the public config.
    - A run learns each source's owner from the private repos its token can see. If a token can see none, add the
      environment secret `<secret>_OWNER` (`TALLIED_SOURCE_1_OWNER` for the first source) holding that owner's login,
      and its line under `env:` as the workflow's comment shows; a mistyped login would read the wrong owner's public
      repos, so check it.
-   - Every token must act for you, and no two sources may read the same owner; a run stops otherwise. A source owner
-     you don't list in `named.owners` is never named: its public repos count like private ones, so don't list one of
-     them by node ID in `tallied.yml` either (its ID would show its name), which a run also refuses.
+   - Every token must act for you, the account that owns this repo, and no two sources may read the same owner; a run
+     stops otherwise. A source owner other than you that you don't list in `named.owners` is never named: its public
+     repos count like private ones, so don't list one of them by node ID in `tallied.yml` either (its ID would show its
+     name), which a run also refuses.
    - A run started from any other branch then stops before `read` starts. This only protects the tokens if none is also
      a repository secret, which a workflow on any branch can read (if you added one before, move it here and delete the
      repository secret), and if the environment has that branch limit: one GitHub creates for a run has none, so if a
