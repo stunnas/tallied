@@ -1,14 +1,14 @@
 // The git half against the standard fixture repos: each scenario is built, cloned over file:// as a blobless partial
 // clone, as a run clones over https, and counted; every number is the one its spec makes obvious.
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { COMMIT_SIZE_BINS } from "@tallied/core";
+import { IMPORT_THRESHOLD, sizeBin } from "@tallied/core";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
 import { dayFormatter, hourFormatter } from "../day.ts";
-import { type CountOptions, countCommits, type GitDay, IMPORT_THRESHOLD, usersCommit } from "./count.ts";
+import { type CountOptions, countCommits, type GitDay, usersCommit } from "./count.ts";
 import type { LogCommit } from "./log.ts";
 import { cloneArgs, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
 
@@ -306,7 +306,8 @@ describe("commit style on the fixtures", () => {
   test("sizes a commit by its counted lines only: no lockfiles, vendor/ or dist/, and no excluded paths", async () => {
     // 12 lines of src/ and 9 of docs/ count; the lockfiles, vendor/ and dist/ lines would put it in the 1,000-5,000 bin.
     expect((await count("noise"))[0]?.commitSizes).toEqual([0, 1, 0, 0, 0, 0]);
-    expect((await count("noise", { exclude: ["docs/**"] }))[0]?.commitSizes).toEqual([0, 1, 0, 0, 0, 0]);
+    // Without src/, 9 lines of docs/ are left: the 1-9 bin.
+    expect((await count("noise", { exclude: ["src/**"] }))[0]?.commitSizes).toEqual([1, 0, 0, 0, 0, 0]);
     expect((await count("noise", { exclude: ["src/**", "docs/**"] }))[0]?.commitSizes).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
@@ -321,7 +322,7 @@ describe("commit style on the fixtures", () => {
     const [day] = await count("imports");
     expect(day?.commitSizes).toEqual([0, 0, 0, 0, 1, 2]);
     expect(day?.commitTypes).toEqual({ feat: 1, chore: 1, refactor: 1 });
-    expect<number | undefined>(COMMIT_SIZE_BINS.at(-1)).toBe(IMPORT_THRESHOLD + 1);
+    expect([sizeBin(IMPORT_THRESHOLD), sizeBin(IMPORT_THRESHOLD + 1)]).toEqual([4, 5]);
   });
 });
 
@@ -366,6 +367,22 @@ describe("countCommits on hand-written history", () => {
 
   test("leaves out a bot by its name even with the user's email", () => {
     expect(run([commit({ authorName: "helper[bot]" })])).toEqual([]);
+  });
+
+  test("stops when the zone gives no hour for a date it can place on a day", () => {
+    const original = Intl.DateTimeFormat.prototype.formatToParts;
+    const spy = spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockImplementation(function (
+      this: Intl.DateTimeFormat,
+      date?: Date | number,
+    ) {
+      const parts = original.call(this, date);
+      return this.resolvedOptions().hour === undefined ? parts : parts.filter((part) => part.type !== "hour");
+    });
+    try {
+      expect(() => run([commit({})])).toThrow("couldn't read a commit's hour in the configured time zone");
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test("types every merge as none, even one whose subject is a Conventional Commit", () => {

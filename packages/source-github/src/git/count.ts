@@ -5,7 +5,8 @@
 //   author is a bot ([bot] noreply addresses, or a name ending in [bot]) is left out entirely, co-authors included,
 //   which also leaves out Tallied's own commits.
 // - Commits: each of the user's commits counts once, merges included, on the day of its author date in the configured
-//   time zone (a rebase changes the committer date, not the author date). A commit whose date won't parse is skipped.
+//   time zone (a rebase changes the committer date, not the author date). A commit whose date won't parse is skipped;
+//   one whose date parses but whose hour the zone can't give stops the count, since that's the runtime, not the commit.
 // - Lines: merges give none. A co-authored commit gives none, all, or an equal share, as coAuthoredLines says (its
 //   description in core's schema/config.ts tells users the same; keep the two in step); it's
 //   co-authored when someone besides the user is on it: another author or co-author address, not counting bots or
@@ -39,8 +40,6 @@ import {
 import { dayFormatter, hourFormatter } from "../day.ts";
 import { compileExclude } from "./exclude.ts";
 import type { LogCommit, LogFile } from "./log.ts";
-
-export { IMPORT_THRESHOLD };
 
 export type CoAuthoredLines = ResolvedConfig["coAuthoredLines"];
 
