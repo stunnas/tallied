@@ -81,8 +81,12 @@ jobs:
             echo "commitlint accepted the update merge without COMMITLINT_UPDATE_MERGES=skip (a PR title)" >&2; exit 1
           fi
           printf '%s\n' "$update" | COMMITLINT_UPDATE_MERGES=skip bun run --silent commitlint
-          for message in "Merge branch 'feature' into main" 'Merge pull request #1 from x/y' \
-            "Merge branch 'main' into feat/x; rm -rf" "$(printf '%s\n\n%s' "$update" 'extra body')"; do
+          if printf '%s\n' "$update" | COMMITLINT_UPDATE_MERGES=1 bun run --silent commitlint > /dev/null 2>&1; then
+            echo "commitlint skipped the update merge with COMMITLINT_UPDATE_MERGES=1, not skip" >&2; exit 1
+          fi
+          for message in "Merge branch 'feature' into main" 'Merge pull request #1 from x/y' 'fixup! ci: x' \
+            "Merge branch 'main' into " "Merge branch 'main' into feat/x; rm -rf" \
+            "$(printf '%s\n\n%s' "$update" 'extra body')"; do
             if printf '%s\n' "$message" | COMMITLINT_UPDATE_MERGES=skip bun run --silent commitlint > /dev/null 2>&1; then
               echo "commitlint skipped a message it must check: $message" >&2; exit 1
             fi
@@ -101,8 +105,8 @@ jobs:
           done
 
   # The repo allows squash merges only, with the PR title as the commit message, so the title becomes the commit on main
-  # and is checked; so is every commit on the branch, since they're what reviewers read, except the merges GitHub's
-  # Update branch button adds (commitlint.config.mts).
+  # and is checked; so is every commit on the branch, since they're what reviewers read, except the update-branch merges
+  # GitHub's Update branch button adds (commitlint.config.mts).
   commit-messages:
     name: Commit messages
     # Every job skips a closed PR (merged or not; reopening runs them again): editing a merged PR's text still fires
@@ -123,8 +127,9 @@ jobs:
       - name: The PR title is a Conventional Commit
         env: # passed through env, never put into the script, so the title can't run as shell
           PR_TITLE: ${{ github.event.pull_request.title }}
+          COMMITLINT_UPDATE_MERGES: check # set, so no committed .env file can turn the skip on for the title
         run: printf '%s\n' "$PR_TITLE" | bun run --silent commitlint
-      - name: Every commit on the branch is a Conventional Commit, except Update-branch merges
+      - name: Every commit on the branch is a Conventional Commit, except update-branch merges
         env:
           COMMITLINT_UPDATE_MERGES: skip # GitHub's update-branch merges only; see commitlint.config.mts
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
