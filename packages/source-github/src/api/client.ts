@@ -1,9 +1,13 @@
 // Tallied's own small GitHub client: GraphQL and a few REST reads over plain fetch, always to https://api.github.com,
 // with the source's token in a header. What it handles:
 //
-// - Rate limits: a 403 or 429 with `retry-after`, or with `x-ratelimit-remaining: 0`, waits as long as GitHub asks,
-//   up to MAX_WAIT_MS at a time; a GraphQL answer with a RATE_LIMITED error waits until the limit resets.
-// - Passing failures: a 5xx answer, a network error or a timeout is tried again, up to RETRIES times, with growing waits.
+// - Rate limits: a 403 or 429 with `retry-after`, or with `x-ratelimit-remaining: 0`, waits as long as GitHub asks
+//   (until the reset time it gives), up to MAX_WAIT_MS at a time; a 429 with neither header waits a minute. A 403 with
+//   neither header is a refusal and fails. A GraphQL answer with a RATE_LIMITED error gives no reset time, so it waits
+//   one minute, then two, then three, and then fails. Rate-limit waits are counted apart from the retries below, up to
+//   RATE_LIMIT_WAITS of them.
+// - Passing failures: a 5xx answer, a network error, or a timeout or failure before or while the answer is read, is
+//   tried again, up to RETRIES times, with growing waits.
 // - Errors: a ClientError says what failed (the HTTP status, or the GraphQL error types) and never the response body,
 //   the URL, the query's variables or GitHub's message, since those can hold a private repo's or owner's name.
 //
@@ -12,11 +16,13 @@
 
 const API = "https://api.github.com";
 export const RETRIES = 3;
+/** How many rate-limit waits one request sits through before it fails. */
+export const RATE_LIMIT_WAITS = 5;
 /** The longest single wait for a rate limit; a longer one fails the read instead of holding the run. */
 export const MAX_WAIT_MS = 15 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 60_000;
 /** Biggest answer read: a page of 100 search results with their reviews fits well inside it. */
-const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
+export const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 export class ClientError extends Error {
   override readonly name = "ClientError";
@@ -28,6 +34,8 @@ export interface ClientOptions {
   /** Waits, in milliseconds. Tests pass one that records the wait and returns at once. */
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
+  /** The biggest answer read, in bytes. Tests lower it. */
+  readonly maxResponseBytes?: number;
 }
 
 export interface GraphqlError {
@@ -54,6 +62,7 @@ export function createClient(options: ClientOptions): Client {
   const get = options.fetch ?? fetch;
   const sleep = options.sleep ?? defaultSleep;
   const now = options.now ?? Date.now;
+  const maxBytes = options.maxResponseBytes ?? MAX_RESPONSE_BYTES;
   const headers = {
     authorization: `Bearer ${options.token}`,
     accept: "application/vnd.github+json",
@@ -62,7 +71,9 @@ export function createClient(options: ClientOptions): Client {
   };
 
   async function request(what: string, path: string, init: RequestInit): Promise<unknown> {
-    for (let attempt = 0; ; attempt++) {
+    let attempt = 0;
+    let waits = 0;
+    for (;;) {
       let response: Response;
       try {
         response = await get(`${API}${path}`, {
@@ -73,7 +84,7 @@ export function createClient(options: ClientOptions): Client {
         });
       } catch {
         if (attempt < RETRIES) {
-          await sleep(backoff(attempt));
+          await sleep(backoff(attempt++));
           continue;
         }
         throw new ClientError(`${what} failed: no answer from GitHub after ${RETRIES + 1} tries`);
@@ -82,7 +93,8 @@ export function createClient(options: ClientOptions): Client {
       if (wait !== undefined) {
         await response.body?.cancel();
         if (wait > MAX_WAIT_MS) throw new ClientError(`${what} failed: rate limited for longer than the run waits`);
-        if (attempt < RETRIES + 2) {
+        if (waits < RATE_LIMIT_WAITS) {
+          waits++;
           await sleep(wait);
           continue;
         }
@@ -90,14 +102,25 @@ export function createClient(options: ClientOptions): Client {
       }
       if (response.status >= 500 && attempt < RETRIES) {
         await response.body?.cancel();
-        await sleep(backoff(attempt));
+        await sleep(backoff(attempt++));
         continue;
       }
       if (response.status !== 200) {
         await response.body?.cancel();
         throw new ClientError(`${what} failed: GitHub answered ${response.status}`);
       }
-      const text = await readCapped(response, what);
+      let text: string;
+      try {
+        text = await readCapped(response, what, maxBytes);
+      } catch (error) {
+        if (error instanceof ClientError) throw error;
+        // The answer was cut off, or timed out, while it was read.
+        if (attempt < RETRIES) {
+          await sleep(backoff(attempt++));
+          continue;
+        }
+        throw new ClientError(`${what} failed: GitHub's answer was cut off ${RETRIES + 1} times`);
+      }
       try {
         return JSON.parse(text) as unknown;
       } catch {
@@ -160,13 +183,17 @@ export function rateLimitWait(response: Response, nowMs: number): number | undef
     if (reset !== null && /^\d{1,12}$/.test(reset)) return Math.max(1000, Number(reset) * 1000 - nowMs + 1000);
     return 60_000;
   }
-  // GitHub's secondary limits can answer 403 with neither header: wait a minute, as its docs advise.
+  // A 429 is always a rate limit, so with neither header it waits a minute, as GitHub's docs advise. A 403 with neither
+  // header is a refusal (a missing permission, say), so it isn't waited out.
   return response.status === 429 ? 60_000 : undefined;
 }
 
-async function readCapped(response: Response, what: string): Promise<string> {
+async function readCapped(response: Response, what: string, maxBytes: number): Promise<string> {
   const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > MAX_RESPONSE_BYTES) throw new ClientError(`${what} failed: GitHub's answer was too large`);
+  if (declared > maxBytes) {
+    await response.body?.cancel();
+    throw new ClientError(`${what} failed: GitHub's answer was too large`);
+  }
   const reader = response.body?.getReader();
   if (reader === undefined) return "";
   const chunks: Uint8Array[] = [];
@@ -175,7 +202,7 @@ async function readCapped(response: Response, what: string): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_RESPONSE_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
       throw new ClientError(`${what} failed: GitHub's answer was too large`);
     }

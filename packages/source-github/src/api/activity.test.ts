@@ -213,3 +213,64 @@ describe("issues", () => {
     ]);
   });
 });
+
+describe("search's edges", () => {
+  test("fails on an error GitHub sends with a page of results, rather than count short", async () => {
+    const github = fakeGithub({
+      graphql: { Search: () => ({ ...searchPage([pr("PR_1")]), errors: [{ type: "FORBIDDEN" }] }) },
+    });
+    await expect(pullRequests(fakeClient(github), "s1", MINE)).rejects.toThrow(
+      "source s1: a GraphQL query failed: GitHub returned FORBIDDEN",
+    );
+  });
+
+  test("skips empty results, and fails on a search that keeps giving pages", async () => {
+    const skipped = fakeGithub({ graphql: { Search: () => searchPage([null, pr("PR_1")]) } });
+    expect((await pullRequests(fakeClient(skipped), "s1", MINE)).map((item) => item.id)).toEqual(["PR_1"]);
+    let page = 0;
+    const endless = fakeGithub({ graphql: { Search: () => searchPage([pr(`PR_${page}`)], 900, `c${page++}`) } });
+    await expect(pullRequests(fakeClient(endless), "s1", MINE)).rejects.toThrow(
+      "source s1: a search kept giving more pages",
+    );
+  });
+
+  test("names the source when a scope's owner login isn't a login", async () => {
+    const bad: ReadOptions = { ...MINE, scope: { owner: { login: "octo--cat", kind: "User" } } };
+    await expect(pullRequests(fakeClient(fakeGithub({})), "s2", bad)).rejects.toThrow(
+      "source s2: a login in a search isn't a GitHub login",
+    );
+  });
+
+  test("counts a result GitHub doesn't plainly mark public as private", async () => {
+    const node = pr("PR_1", { repository: { id: "R_1", owner: { databaseId: ME.databaseId } } });
+    const github = fakeGithub({ graphql: { Search: () => searchPage([node]) } });
+    expect((await pullRequests(fakeClient(github), "s1", MINE))[0]?.repoPrivate).toBe(true);
+  });
+
+  test("times a review from when the PR was opened when it was never marked ready, and skips unknown states", async () => {
+    const github = fakeGithub({
+      graphql: {
+        Search: () =>
+          searchPage([
+            {
+              id: "PR_8",
+              createdAt: "2026-03-01T08:00:00Z",
+              author: { login: "mona" },
+              ...repoRef("R_2"),
+              reviews: {
+                nodes: [
+                  { submittedAt: "2026-03-01T09:00:00Z", state: "COMMENTED", comments: { totalCount: 1 } },
+                  { submittedAt: "2026-03-01T10:00:00Z", state: "PENDING", comments: { totalCount: 1 } },
+                ],
+              },
+              timelineItems: { nodes: [] },
+            },
+          ]),
+      },
+    });
+    const result = await reviews(fakeClient(github), "s1", MINE);
+    expect(result.map((review) => [review.state, review.pullRequestReadyAt])).toEqual([
+      ["COMMENTED", "2026-03-01T08:00:00Z"],
+    ]);
+  });
+});

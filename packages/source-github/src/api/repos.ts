@@ -1,15 +1,17 @@
 // Repos: the ones a source owns, with what the v1 metrics read from them (stars, forks, dates, the user's releases),
 // and the repos a config names, looked up so the run can check them. A repo the token can't see doesn't come back,
-// whatever the reason, so a missing repo never reveals whether it exists.
+// whatever the reason, so a missing repo never reveals whether it exists, and a repo GitHub doesn't plainly mark
+// public counts as private. A repo deleted while it's read (GitHub answers NOT_FOUND for it) is left out; any other
+// error GitHub sends with the data, and running past a list's page limit, fails the read.
 
 import type { Client } from "./client.ts";
-import { guarded, SourceError } from "./source.ts";
+import { query, SourceError } from "./errors.ts";
 
 export interface GithubRepo {
   /** The node ID. */
   readonly id: string;
   readonly databaseId: number;
-  /** owner/name. Never published for a private repo the user hasn't named. */
+  /** owner/name, as GitHub gives it now. What may be published is core's rule (CollectedRepo.name). */
   readonly name: string;
   readonly ownerId: string;
   readonly ownerDatabaseId: number;
@@ -30,7 +32,9 @@ export interface GithubRelease {
 }
 
 /** The most repos one owner's list is read for: 100 pages of 100. */
-const MAX_PAGES = 100;
+const MAX_REPO_PAGES = 100;
+/** The most releases one repo's list is read for: 100 pages of 100. */
+const MAX_RELEASE_PAGES = 100;
 
 const REPO_FIELDS = `id databaseId nameWithOwner isPrivate isFork isArchived stargazerCount forkCount createdAt pushedAt
   owner { id ... on User { databaseId } ... on Organization { databaseId } }`;
@@ -58,8 +62,8 @@ interface Page<T> {
 export async function ownedRepos(client: Client, label: string, ownerLogin: string): Promise<GithubRepo[]> {
   const repos: GithubRepo[] = [];
   let after: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const { data } = await guarded(label, () =>
+  for (let page = 0; page < MAX_REPO_PAGES; page++) {
+    const data = await query(label, () =>
       client.graphql<{ repositoryOwner: { repositories: Page<RepoNode> } | null }>(
         `query OwnedRepos($login: String!, $after: String) {
           repositoryOwner(login: $login) {
@@ -86,11 +90,14 @@ export async function reposById(client: Client, label: string, ids: readonly str
   const repos: GithubRepo[] = [];
   for (let start = 0; start < ids.length; start += 100) {
     const batch = ids.slice(start, start + 100);
-    const { data } = await guarded(label, () =>
-      client.graphql<{ nodes: ((RepoNode & { __typename: string }) | null)[] }>(
-        `query ReposById($ids: [ID!]!) { nodes(ids: $ids) { __typename ... on Repository { ${REPO_FIELDS} } } }`,
-        { ids: batch },
-      ),
+    const data = await query(
+      label,
+      () =>
+        client.graphql<{ nodes: ((RepoNode & { __typename: string }) | null)[] }>(
+          `query ReposById($ids: [ID!]!) { nodes(ids: $ids) { __typename ... on Repository { ${REPO_FIELDS} } } }`,
+          { ids: batch },
+        ),
+      ["NOT_FOUND"],
     );
     for (const node of data.nodes) if (node?.__typename === "Repository") repos.push(repoFrom(node));
   }
@@ -101,11 +108,14 @@ export async function reposById(client: Client, label: string, ids: readonly str
 export async function repoByName(client: Client, label: string, name: string): Promise<GithubRepo | undefined> {
   const [owner, repo, extra] = name.split("/");
   if (owner === undefined || repo === undefined || extra !== undefined) return undefined;
-  const { data } = await guarded(label, () =>
-    client.graphql<{ repository: RepoNode | null }>(
-      `query RepoByName($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${REPO_FIELDS} } }`,
-      { owner, name: repo },
-    ),
+  const data = await query(
+    label,
+    () =>
+      client.graphql<{ repository: RepoNode | null }>(
+        `query RepoByName($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${REPO_FIELDS} } }`,
+        { owner, name: repo },
+      ),
+    ["NOT_FOUND"],
   );
   return data.repository === null ? undefined : repoFrom(data.repository);
 }
@@ -133,13 +143,16 @@ export async function releasesBy(
     }
   };
   for (let start = 0; start < repoIds.length; start += 100) {
-    const { data } = await guarded(label, () =>
-      client.graphql<{ nodes: ({ id: string; releases: Page<ReleaseNode> } | null)[] }>(
-        `query Releases($ids: [ID!]!) { nodes(ids: $ids) { ... on Repository { id
+    const data = await query(
+      label,
+      () =>
+        client.graphql<{ nodes: ({ id: string; releases: Page<ReleaseNode> } | null)[] }>(
+          `query Releases($ids: [ID!]!) { nodes(ids: $ids) { ... on Repository { id
           releases(first: 100, orderBy: { field: CREATED_AT, direction: ASC }) {
             pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`,
-        { ids: repoIds.slice(start, start + 100) },
-      ),
+          { ids: repoIds.slice(start, start + 100) },
+        ),
+      ["NOT_FOUND"],
     );
     for (const node of data.nodes) {
       if (node?.releases === undefined) continue;
@@ -162,20 +175,26 @@ async function moreReleases(
   keep: (repo: string, nodes: (ReleaseNode | null)[]) => void,
 ): Promise<void> {
   let after: string | null = cursor;
-  for (let page = 0; page < MAX_PAGES && after !== null; page++) {
-    const { data } = await guarded(label, () =>
-      client.graphql<{ node: { releases: Page<ReleaseNode> } | null }>(
-        `query MoreReleases($id: ID!, $after: String) { node(id: $id) { ... on Repository {
+  for (let page = 0; page < MAX_RELEASE_PAGES; page++) {
+    const data = await query(
+      label,
+      () =>
+        client.graphql<{ node: { releases: Page<ReleaseNode> } | null }>(
+          `query MoreReleases($id: ID!, $after: String) { node(id: $id) { ... on Repository {
           releases(first: 100, after: $after, orderBy: { field: CREATED_AT, direction: ASC }) {
             pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`,
-        { id: repo, after },
-      ),
+          { id: repo, after },
+        ),
+      ["NOT_FOUND"],
     );
+    // Deleted since its first page was read: what was read stays, as for any repo deleted mid-run.
     const list = data.node?.releases;
     if (list === undefined) return;
     keep(repo, list.nodes);
     after = list.pageInfo.hasNextPage ? list.pageInfo.endCursor : null;
+    if (after === null) return;
   }
+  throw new SourceError(`source ${label}: a repo has more releases than a read lists`);
 }
 
 function repoFrom(node: RepoNode): GithubRepo {
@@ -185,7 +204,7 @@ function repoFrom(node: RepoNode): GithubRepo {
     name: node.nameWithOwner,
     ownerId: node.owner.id,
     ownerDatabaseId: node.owner.databaseId,
-    private: node.isPrivate,
+    private: node.isPrivate !== false,
     fork: node.isFork,
     archived: node.isArchived,
     stars: node.stargazerCount,

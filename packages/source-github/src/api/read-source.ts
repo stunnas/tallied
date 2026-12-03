@@ -1,12 +1,13 @@
 // One source's read from GitHub's API: who it is, the owner's repos with their releases, and the user's PRs, reviews
-// and issues in those repos, plus the user's follower count. Repos the user doesn't own are read once per run with
-// readElsewhere, which leaves out every source owner's repos so nothing is read twice. Nothing here is published as it
-// is: the metrics turn it into daily rows, and the leak test checks what they publish.
+// and issues in those repos, plus the user's follower count. Repos no source owns are meant to be read once per run
+// with readElsewhere, which leaves out every source owner's repos so nothing is read twice. Nothing calls these yet:
+// wiring them into the Action, which turns the reads into daily rows and leak-tests what it publishes, comes next.
 
 import { type ActivityLists, issues, pullRequests, type ReadOptions, reviews, type Scope } from "./activity.ts";
 import type { Client } from "./client.ts";
+import { query } from "./errors.ts";
 import { type GithubRelease, type GithubRepo, ownedRepos, releasesBy, reposById } from "./repos.ts";
-import { guarded, identifySource, type SourceIdentity } from "./source.ts";
+import { identifySource, type SourceIdentity } from "./source.ts";
 
 export interface SourceRead extends ActivityLists {
   readonly label: string;
@@ -43,7 +44,7 @@ export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
     repos.map((repo) => repo.id),
     identity.viewer.login,
   );
-  const { data } = await guarded(label, () =>
+  const data = await query(label, () =>
     client.graphql<{ viewer: { followers: { totalCount: number } } }>(
       "query Followers { viewer { followers { totalCount } } }",
       {},

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ClientError, createClient, MAX_WAIT_MS, RETRIES, rateLimitWait } from "./client.ts";
+import { ClientError, createClient, MAX_WAIT_MS, RATE_LIMIT_WAITS, RETRIES, rateLimitWait } from "./client.ts";
 import { fakeClient, fakeGithub } from "./fake-github.ts";
 
 const SECRET_NAME = "acme-secret-project";
@@ -124,6 +124,69 @@ describe("the client", () => {
     const client = createClient({ token: "t", fetch: fakeGithub({}).fetch });
     await expect(client.rest("//evil.example/x")).rejects.toThrow("must start with one /");
     await expect(client.rest("user")).rejects.toThrow("must start with one /");
+  });
+});
+
+describe("the client's limits", () => {
+  test("fails once a rate limit outlasts its waits, without using up the other retries", async () => {
+    const limited = { status: 429, headers: { "retry-after": "1" }, body: {} };
+    const github = fakeGithub({ queue: Array.from({ length: RATE_LIMIT_WAITS + 1 }, () => limited) });
+    await expect(fakeClient(github).rest("/user")).rejects.toThrow(
+      "a REST read failed: still rate limited after waiting",
+    );
+    expect(github.waits).toEqual(Array.from({ length: RATE_LIMIT_WAITS }, () => 1000));
+  });
+
+  test("fails with the type once GraphQL stays RATE_LIMITED, after waiting one, two and three minutes", async () => {
+    const github = fakeGithub({
+      queue: Array.from({ length: RETRIES + 1 }, () => ({ body: { errors: [{ type: "RATE_LIMITED" }] } })),
+    });
+    await expect(fakeClient(github).graphql("query X { x }", {})).rejects.toThrow(
+      "a GraphQL query failed: GitHub returned RATE_LIMITED",
+    );
+    expect(github.waits).toEqual([60_000, 120_000, 180_000]);
+  });
+
+  test("stops reading an answer that passes the size limit without saying its size", async () => {
+    const body = new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < 10; i++) controller.enqueue(new TextEncoder().encode("x".repeat(100)));
+        controller.close();
+      },
+    });
+    const client = createClient({
+      token: "t",
+      fetch: (async () => new Response(body)) as unknown as typeof fetch,
+      maxResponseBytes: 500,
+    });
+    await expect(client.rest("/user")).rejects.toThrow("a REST read failed: GitHub's answer was too large");
+  });
+
+  test("tries again when an answer is cut off while it's read, and names no URL when it gives up", async () => {
+    let calls = 0;
+    const cutOff = (async () => {
+      calls++;
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{"));
+          controller.error(new Error("socket closed reading https://api.github.com/user/2002"));
+        },
+      });
+      return new Response(body);
+    }) as unknown as typeof fetch;
+    const waits: number[] = [];
+    const client = createClient({ token: "t", fetch: cutOff, sleep: async (ms) => void waits.push(ms) });
+    const error = await client.rest("/user/2002").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ClientError);
+    expect(String(error)).toBe(`ClientError: a REST read failed: GitHub's answer was cut off ${RETRIES + 1} times`);
+    expect(calls).toBe(RETRIES + 1);
+    expect(waits).toEqual([1000, 2000, 4000]);
+  });
+
+  test("treats a bare 403 as a refusal, not a rate limit", async () => {
+    const github = fakeGithub({ queue: [{ status: 403, body: { message: "Resource not accessible" } }] });
+    await expect(fakeClient(github).rest("/user")).rejects.toThrow("GitHub answered 403");
+    expect(github.waits).toEqual([]);
   });
 });
 

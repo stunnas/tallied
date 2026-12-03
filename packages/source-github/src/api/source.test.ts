@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { SourceError } from "./errors.ts";
 import { fakeClient, fakeGithub, ME, ORG } from "./fake-github.ts";
-import { identifySource, SourceError } from "./source.ts";
+import { identifySource } from "./source.ts";
 
 const viewer = () => ({ data: { viewer: ME } });
 const owner = (account: typeof ME | typeof ORG, kind: "User" | "Organization") => () => ({
@@ -82,6 +83,80 @@ describe("identifySource", () => {
     const github = fakeGithub({ queue: [{ status: 401, body: {} }] });
     await expect(identifySource(fakeClient(github), "s2", undefined)).rejects.toThrow(
       "source s2: a GraphQL query failed: GitHub answered 401",
+    );
+  });
+
+  test("counts a repo GitHub doesn't plainly mark public as private", async () => {
+    const github = fakeGithub({
+      graphql: { Viewer: viewer, Owner: owner(ORG, "Organization") },
+      rest: {
+        "/user/repos?per_page=100&page=1": [{ owner: { id: ORG.databaseId } }],
+        [`/user/${ORG.databaseId}`]: { login: ORG.login },
+      },
+    });
+    expect((await identifySource(fakeClient(github), "s1", undefined)).owner.login).toBe(ORG.login);
+  });
+
+  const broken: [string, Record<string, unknown>, Record<string, () => unknown>, RegExp][] = [
+    ["a repo list that isn't a list", { "/user/repos?per_page=100&page=1": { message: "x" } }, {}, /wasn't a list/],
+    [
+      "a private repo with no owner number",
+      { "/user/repos?per_page=100&page=1": [{ private: true, owner: {} }] },
+      {},
+      /was malformed/,
+    ],
+    [
+      "an account lookup with no login",
+      { "/user/repos?per_page=100&page=1": [restRepo(ORG.databaseId, true)], [`/user/${ORG.databaseId}`]: {} },
+      {},
+      /didn't name the token's owner/,
+    ],
+    [
+      "an owner lookup that names another account",
+      {
+        "/user/repos?per_page=100&page=1": [restRepo(ORG.databaseId, true)],
+        [`/user/${ORG.databaseId}`]: { login: ORG.login },
+      },
+      { Owner: owner(ME, "User") },
+      /named a different owner/,
+    ],
+    [
+      "an owner that isn't found",
+      { "/user/repos?per_page=100&page=1": [] },
+      { Owner: () => ({ data: { repositoryOwner: null }, errors: [{ type: "NOT_FOUND" }] }) },
+      /the owner wasn't found/,
+    ],
+    [
+      "an error GitHub sends with the viewer",
+      { "/user/repos?per_page=100&page=1": [] },
+      { Viewer: () => ({ data: { viewer: ME }, errors: [{ type: "FORBIDDEN" }] }) },
+      /GitHub returned FORBIDDEN/,
+    ],
+  ];
+  test.each(broken)("stops on %s", async (_, rest, graphql, message) => {
+    const github = fakeGithub({ graphql: { Viewer: viewer, Owner: owner(ORG, "Organization"), ...graphql }, rest });
+    const given = message.source.includes("wasn't found") ? "nobody-here" : undefined;
+    await expect(identifySource(fakeClient(github), "s4", given)).rejects.toThrow(message);
+  });
+
+  test("stops when the token sees more repos than a read lists", async () => {
+    const page = Array.from({ length: 100 }, () => restRepo(ME.databaseId, false));
+    const rest = Object.fromEntries(
+      Array.from({ length: 100 }, (_, i) => [`/user/repos?per_page=100&page=${i + 1}`, page]),
+    );
+    const github = fakeGithub({ graphql: { Viewer: viewer }, rest });
+    await expect(identifySource(fakeClient(github), "s1", undefined)).rejects.toThrow(
+      "sees more repos than a read lists",
+    );
+  });
+
+  test("names the source when the repo list fails", async () => {
+    const github = fakeGithub({
+      graphql: { Viewer: viewer },
+      queue: [{ body: { data: { viewer: ME } } }, { status: 401, body: {} }],
+    });
+    await expect(identifySource(fakeClient(github), "s5", undefined)).rejects.toThrow(
+      "source s5: a REST read failed: GitHub answered 401",
     );
   });
 });

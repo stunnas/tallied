@@ -1,14 +1,19 @@
 // The user's PRs, reviews and issues, read with GitHub's search, which sees every repo the token can. Each record keeps
-// only what a v1 metric reads: times, states, sizes and counts, plus the repo's node ID and privacy. No title, body,
-// number, branch, comment text or other person's login is kept.
+// only what a v1 metric reads: times, states, sizes and counts, plus identifiers: the repo's node ID, privacy and
+// owner's account number, and the PR's or issue's own node ID. These identify private work, so they stay in memory and
+// only core's publishing rules decide what of them is shown. No title, body, number, branch, comment text or other
+// person's login is kept.
 //
 // Search gives at most 1,000 results for one query, so a read splits its time span: a window whose count is over 1,000
-// is halved, down to one hour, and a window that still has more fails the read rather than leaving results out. Where
+// is halved, down to one hour, and a window that still has more fails the read rather than leaving results out. Within
+// one PR, lists are capped: at most REVIEWS_PER_PR of the user's reviews are kept, and the first other reviewer is
+// looked for among its first FIRST_REVIEWS reviews. Any error GitHub sends with a page of results fails the read. Where
 // a read looks: one owner's repos (`user:` or `org:`), or every repo except the given owners', for repos the user
 // doesn't own; the caller makes sure each repo is read once.
 
+import { GITHUB_LOGIN } from "@tallied/core";
 import type { Client } from "./client.ts";
-import { guarded, SourceError } from "./source.ts";
+import { query, SourceError } from "./errors.ts";
 
 export interface RepoRef {
   readonly repo: string;
@@ -26,7 +31,7 @@ export interface GithubPullRequest extends RepoRef {
   readonly additions: number;
   readonly deletions: number;
   readonly changedFiles: number;
-  /** When someone other than the user first reviewed it, if anyone has. */
+  /** When someone other than the user first reviewed it, looked for among its first FIRST_REVIEWS reviews. */
   readonly firstReviewAt: string | undefined;
   readonly reviews: number;
   readonly comments: number;
@@ -68,7 +73,10 @@ export interface ReadOptions {
 
 const SEARCH_LIMIT = 1000;
 const SMALLEST_WINDOW_MS = 60 * 60 * 1000;
-const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+/** How many of a PR's reviews are read to find the first one by someone other than the user. */
+const FIRST_REVIEWS = 20;
+/** How many of the user's own reviews on one PR are kept. */
+const REVIEWS_PER_PR = 100;
 
 const REPO_REF = "repository { id isPrivate owner { ... on User { databaseId } ... on Organization { databaseId } } }";
 
@@ -99,7 +107,7 @@ export async function pullRequests(client: Client, label: string, options: ReadO
     options,
     `
     ... on PullRequest { id createdAt mergedAt closedAt state isDraft additions deletions changedFiles ${REPO_REF}
-      reviews(first: 20) { totalCount nodes { submittedAt author { login } } }
+      reviews(first: ${FIRST_REVIEWS}) { totalCount nodes { submittedAt author { login } } }
       comments { totalCount } }`,
   );
   return nodes.map((node) => ({
@@ -132,7 +140,7 @@ export async function reviews(client: Client, label: string, options: ReadOption
   };
   const login = options.login;
   // The login goes into the query text as the reviews' author, so it's checked first.
-  if (!LOGIN.test(login)) throw new SourceError(`source ${label}: the user's login isn't a GitHub login`);
+  checkLogins(label, options);
   const nodes = await search<Node>(
     client,
     label,
@@ -141,7 +149,7 @@ export async function reviews(client: Client, label: string, options: ReadOption
     options,
     `
     ... on PullRequest { id createdAt author { login } ${REPO_REF}
-      reviews(first: 100, author: "${login}") { nodes { submittedAt state comments { totalCount } } }
+      reviews(first: ${REVIEWS_PER_PR}, author: "${login}") { nodes { submittedAt state comments { totalCount } } }
       timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } } }`,
   );
   const result: GithubReview[] = [];
@@ -189,7 +197,7 @@ function isReviewState(state: string): state is GithubReview["state"] {
 function refOf(node: RepoRefNode): RepoRef {
   return {
     repo: node.repository.id,
-    repoPrivate: node.repository.isPrivate,
+    repoPrivate: node.repository.isPrivate !== false,
     ownerDatabaseId: node.repository.owner.databaseId,
   };
 }
@@ -200,12 +208,21 @@ export function searchQuery(kind: string, who: string, options: ReadOptions, fro
     options.login,
     ...("owner" in options.scope ? [options.scope.owner] : options.scope.exceptOwners).map((o) => o.login),
   ];
-  for (const login of logins) if (!LOGIN.test(login)) throw new Error("a login in a search isn't a GitHub login");
+  for (const login of logins)
+    if (!GITHUB_LOGIN.test(login)) throw new Error("a login in a search isn't a GitHub login");
   const where =
     "owner" in options.scope
       ? `${qualifier(options.scope.owner.kind)}:${options.scope.owner.login}`
       : options.scope.exceptOwners.map((owner) => `-${qualifier(owner.kind)}:${owner.login}`).join(" ");
   return `${kind} ${who} ${where} created:${stamp(from)}..${stamp(to)}`.replace(/ +/g, " ").trim();
+}
+
+/** Every login a search puts in its query, checked before any query is built. */
+function checkLogins(label: string, options: ReadOptions): void {
+  const owners = "owner" in options.scope ? [options.scope.owner] : options.scope.exceptOwners;
+  for (const login of [options.login, ...owners.map((owner) => owner.login)]) {
+    if (!GITHUB_LOGIN.test(login)) throw new SourceError(`source ${label}: a login in a search isn't a GitHub login`);
+  }
 }
 
 function qualifier(kind: "User" | "Organization"): string {
@@ -229,20 +246,20 @@ async function search<T>(
   options: ReadOptions,
   fields: string,
 ): Promise<T[]> {
-  if (!LOGIN.test(options.login)) throw new SourceError(`source ${label}: the user's login isn't a GitHub login`);
+  checkLogins(label, options);
   const results: T[] = [];
   const seen = new Set<string>();
   const windows: [Date, Date][] = [[options.from, options.to]];
   while (windows.length > 0) {
     const [from, to] = windows.shift() as [Date, Date];
-    const query = searchQuery(kind, who, options, from, to);
+    const text = searchQuery(kind, who, options, from, to);
     let after: string | null = null;
     for (let page = 0; ; page++) {
-      const { data } = await guarded(label, () =>
+      const data = await query(label, () =>
         client.graphql<SearchPage<T>>(
           `query Search($query: String!, $after: String) { search(type: ISSUE, query: $query, first: 100, after: $after) {
             issueCount pageInfo { hasNextPage endCursor } nodes { ${fields} } } }`,
-          { query, after },
+          { query: text, after },
         ),
       );
       if (page === 0 && data.search.issueCount > SEARCH_LIMIT) {

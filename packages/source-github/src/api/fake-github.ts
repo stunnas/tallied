@@ -1,6 +1,6 @@
 // A stand-in for api.github.com in tests: it answers GraphQL queries by operation name and REST reads by path, from
-// saved answers shaped like GitHub's real ones (checked against the live API on public repos on 2026-12-03), and
-// records every request. Only tests import it.
+// saved answers shaped like GitHub's real ones (the code's queries were run against the live API on public data on
+// 2026-12-03, and the answers here follow the shapes that came back), and records every request. Only tests import it.
 
 import { createClient } from "./client.ts";
 

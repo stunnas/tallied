@@ -3,12 +3,18 @@
 // requires: a fine-grained token covers exactly one owner, so the owners of the private repos `GET /user/repos` lists
 // are that owner. When the token sees no private repo, the optional `<secret>_OWNER` secret names the owner by login.
 // A read stops, naming only the source's label, when the token sees private repos of more than one owner, when it sees
-// none and no owner is given, or when the given owner isn't the one detected.
+// none and no owner is given, or when the given owner isn't the one detected. When the token sees no private repo,
+// the given owner can't be checked against anything, so it's trusted as given: a wrong one makes this source read
+// another account's public repos, never anything private.
 //
+// A repo GitHub doesn't plainly mark public counts as private, and a private repo listed without its owner's account
+// number stops the read, so a malformed answer can't hide a second owner.
 // Owners are compared by their numeric account ID: REST and GraphQL can give the same account different node IDs
 // (GitHub is moving accounts to a new ID format), but the number is stable.
 
-import { type Client, ClientError } from "./client.ts";
+import { GITHUB_LOGIN } from "@tallied/core";
+import type { Client } from "./client.ts";
+import { guarded, query, SourceError } from "./errors.ts";
 
 export interface Account {
   readonly login: string;
@@ -22,10 +28,6 @@ export interface SourceIdentity {
   readonly viewer: Account & { readonly createdAt: string };
   /** The one owner whose repos this source reads. */
   readonly owner: Account & { readonly kind: "User" | "Organization" };
-}
-
-export class SourceError extends Error {
-  override readonly name = "SourceError";
 }
 
 /** Most repos read from `GET /user/repos`: 100 pages of 100. */
@@ -44,11 +46,13 @@ export async function identifySource(
   const viewer = await readViewer(client, label);
   const privateOwners = new Set<number>();
   for (let page = 1; page <= MAX_REPO_PAGES; page++) {
-    const repos = await client.rest<RestRepo[]>(`/user/repos?per_page=100&page=${page}`);
+    const repos = await guarded(label, () => client.rest<RestRepo[]>(`/user/repos?per_page=100&page=${page}`));
     if (!Array.isArray(repos)) throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
     for (const repo of repos) {
+      if (repo.private === false) continue;
       const ownerId = repo.owner?.id;
-      if (repo.private === true && typeof ownerId === "number") privateOwners.add(ownerId);
+      if (typeof ownerId !== "number") throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
+      privateOwners.add(ownerId);
     }
     if (repos.length < 100) break;
     if (page === MAX_REPO_PAGES) throw new SourceError(`source ${label}: the token sees more repos than a read lists`);
@@ -74,7 +78,7 @@ export async function identifySource(
 }
 
 async function readViewer(client: Client, label: string): Promise<SourceIdentity["viewer"]> {
-  const { data } = await guarded(label, () =>
+  const data = await query(label, () =>
     client.graphql<{ viewer: { login: string; id: string; databaseId: number; createdAt: string } }>(
       "query Viewer { viewer { login id databaseId createdAt } }",
       {},
@@ -88,14 +92,17 @@ const OWNER_FIELDS = "__typename login id ... on User { databaseId } ... on Orga
 type OwnerNode = { __typename: string; login: string; id: string; databaseId: number } | null;
 
 async function readOwner(client: Client, label: string, login: string): Promise<SourceIdentity["owner"]> {
-  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)) {
+  if (!GITHUB_LOGIN.test(login)) {
     throw new SourceError(`source ${label}: the owner given in _OWNER isn't a GitHub login`);
   }
-  const { data } = await guarded(label, () =>
-    client.graphql<{ repositoryOwner: OwnerNode }>(
-      `query Owner($login: String!) { repositoryOwner(login: $login) { ${OWNER_FIELDS} } }`,
-      { login },
-    ),
+  const data = await query(
+    label,
+    () =>
+      client.graphql<{ repositoryOwner: OwnerNode }>(
+        `query Owner($login: String!) { repositoryOwner(login: $login) { ${OWNER_FIELDS} } }`,
+        { login },
+      ),
+    ["NOT_FOUND"],
   );
   return ownerFrom(data.repositoryOwner, label);
 }
@@ -113,14 +120,4 @@ function ownerFrom(node: OwnerNode, label: string): SourceIdentity["owner"] {
     throw new SourceError(`source ${label}: the owner wasn't found`);
   }
   return { login: node.login, id: node.id, databaseId: node.databaseId, kind: node.__typename };
-}
-
-/** Runs a call, turning a client failure into one that names the source. */
-export async function guarded<T>(label: string, call: () => Promise<T>): Promise<T> {
-  try {
-    return await call();
-  } catch (error) {
-    if (error instanceof ClientError) throw new SourceError(`source ${label}: ${error.message}`);
-    throw error;
-  }
 }
