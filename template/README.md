@@ -4,7 +4,9 @@ The files a user copies into their own account to run Tallied: one workflow that
 commit SHA, a config file, a Dependabot config that keeps the pins current, and this README.
 
 **Status:** pre-release. The workflow pins the Action to v0.1.0. While `stunnas/tallied` is private, only private repos
-in the same account can use it, and the run collects nothing yet: it publishes a data file with no activity in it.
+in the same account can use it, once its Settings → Actions → General → Access allows repos owned by that account, and
+Pages on a private repo needs a paid plan (the site itself is public). The run collects nothing yet: it publishes a data
+file with no activity in it.
 
 | File                            | Job                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- |
