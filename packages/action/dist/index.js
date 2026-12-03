@@ -18620,13 +18620,9 @@ function addPrFlow(into, from) {
 }
 function addPrFlowInto(target, flow) {
   const sum = addPrFlow(target, flow);
-  const fields = target;
-  for (const field of [...COUNT_FIELDS, ...RECORD_FIELDS, "prSizes"]) {
-    if (sum[field] === undefined)
-      delete fields[field];
-    else
-      fields[field] = sum[field];
-  }
+  for (const field of [...COUNT_FIELDS, ...RECORD_FIELDS, "prSizes"])
+    delete target[field];
+  Object.assign(target, sum);
 }
 // packages/core/src/publish/collected.ts
 var COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
@@ -18761,7 +18757,7 @@ function checkShape(collected, config, file, path = "tallied.json") {
     add("anonymous-row-shows-more");
   const publicNames = new Set(collected.repos.filter((r) => !r.private).map((r) => r.name.toLowerCase()));
   const publicKeys = new Set(file.repos.filter((r) => r.kind !== "anonymous" && publicNames.has(r.name.toLowerCase())).map((r) => r.key));
-  const firstReviews = (r) => r.prFirstReviewHours !== undefined;
+  const firstReviews = (r) => ("prFirstReviewHours" in r);
   if (!config.firstReviewTimes && file.days.some(firstReviews) || file.repoDays.some((r) => firstReviews(r) && (!config.firstReviewTimes || !publicKeys.has(r.repo)))) {
     add("first-review-times");
   }
