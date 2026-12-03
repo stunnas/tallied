@@ -15,6 +15,8 @@
 // GitHub's 202 answer ("still computing") comes only from REST statistics endpoints, which Tallied doesn't call: lines
 // come from git. A 202 is an error here.
 
+import { readCapped } from "./body.ts";
+
 const API = "https://api.github.com";
 export const RETRIES = 3;
 /** How many rate-limit waits one request sits through before it fails. */
@@ -112,7 +114,9 @@ export function createClient(options: ClientOptions): Client {
       }
       let text: string;
       try {
-        text = await readCapped(response, what, maxBytes);
+        const body = await readCapped(response, maxBytes);
+        if (body === undefined) throw new ClientError(`${what} failed: GitHub's answer was too large`);
+        text = body;
       } catch (error) {
         if (error instanceof ClientError) throw error;
         // The answer was cut off, or timed out, while it was read.
@@ -187,27 +191,4 @@ export function rateLimitWait(response: Response, nowMs: number): number | undef
   // A 429 is always a rate limit, so with neither header it waits a minute, as GitHub's docs advise. A 403 with neither
   // header is a refusal (a missing permission, say), so it isn't waited out.
   return response.status === 429 ? 60_000 : undefined;
-}
-
-async function readCapped(response: Response, what: string, maxBytes: number): Promise<string> {
-  const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > maxBytes) {
-    await response.body?.cancel();
-    throw new ClientError(`${what} failed: GitHub's answer was too large`);
-  }
-  const reader = response.body?.getReader();
-  if (reader === undefined) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      throw new ClientError(`${what} failed: GitHub's answer was too large`);
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }

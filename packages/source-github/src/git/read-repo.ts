@@ -3,24 +3,17 @@
 // (which fetches no file contents at all), then reads files only for the selected commits that aren't merges, so a
 // large repo with many other authors costs only what the user's own commits changed.
 //
-// Only https://github.com/<owner>/<repo> remotes are read, over https alone; `allowLocal` (tests only, and only
-// without a token) also lets a local path or file:// URL through. The token reaches git through a credential helper registered for
-// https://github.com only, which reads it from the environment, never from a remote URL or a command line. The
-// machine's own git config is shut out, so it can't add hooks, helpers or URL rewrites to the run. Each git command has
-// a time limit. A failure is reported without the remote or git's own output, which would name the repo in the run's
-// log.
+// Only https://github.com/<owner>/<repo> remotes are read; `allowLocal` (tests only, and only without a token) also
+// lets a local path or file:// URL through. git runs through the shared runner (runner.ts), which isolates it, limits
+// it to https, hands it the token through a credential helper and bounds each command's time and output. A failure is
+// reported without the remote or git's own output, which would name the repo in the run's log.
 
-import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { type LogCommit, type LogFile, type LogScope, logArgs, newNonce, parseLog } from "./log.ts";
+import { GitError, gitRunner } from "./runner.ts";
 
-const run = promisify(execFile);
-
-// git runs this as a shell snippet; it prints the token from the environment the run gives git, and nothing else.
-const CREDENTIAL_HELPER = '!f() { echo username=x-access-token; echo "password=$TALLIED_GIT_TOKEN"; }; f';
 const GITHUB_REMOTE = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(?:\.git)?$/;
 
 /** True for an https://github.com/<owner>/<repo> address, the only kind a token is sent to. */
@@ -32,10 +25,6 @@ export function isGithubRemote(remote: string): boolean {
 export function cloneArgs(remote: string): string[] {
   return ["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", remote, "repo"];
 }
-/** Each git command's output limit: a large repo's log runs past Node's default buffer. */
-const MAX_GIT_OUTPUT_BYTES = 256 * 1024 * 1024;
-/** Each git command's limit: a clone or a log that stalls fails instead of holding the run. */
-const GIT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export interface ReadRepoInput {
   /** The repo's https address on github.com. */
@@ -63,7 +52,16 @@ export async function readRepo(input: ReadRepoInput): Promise<LogCommit[]> {
   }
   const work = await mkdtemp(join(input.workRoot ?? tmpdir(), "tallied-read-"));
   try {
-    const git = gitIn(work, input.token, local);
+    const runGit = gitRunner({ home: work, token: input.token, allowLocal: local });
+    const git = async (step: "clone" | "log", cwd: string, args: readonly string[]) => {
+      try {
+        return await runGit(cwd, args);
+      } catch (error) {
+        if (error instanceof GitError)
+          throw new ReadRepoError(`couldn't read a repo's history (${step}: ${error.message})`);
+        throw error;
+      }
+    };
     await git("clone", work, cloneArgs(input.remote));
     const repo = join(work, "repo");
     const nonce = newNonce();
@@ -91,57 +89,4 @@ export async function readRepo(input: ReadRepoInput): Promise<LogCommit[]> {
   } finally {
     await rm(work, { recursive: true, force: true });
   }
-}
-
-/** The `-c` options every git command in a read runs with: protocols, and the credential helper when there's a token. */
-export function gitOptions(withToken: boolean, local: boolean): string[] {
-  return [
-    "-c",
-    "protocol.allow=never",
-    "-c",
-    "protocol.https.allow=always",
-    ...(local && !withToken ? ["-c", "protocol.file.allow=always"] : []),
-    ...(withToken
-      ? ["-c", "credential.helper=", "-c", `credential.https://github.com.helper=${CREDENTIAL_HELPER}`]
-      : []),
-    "-c",
-    "core.hooksPath=/dev/null",
-  ];
-}
-
-function gitIn(work: string, token: string | undefined, local: boolean) {
-  const env: NodeJS.ProcessEnv = {
-    PATH: process.env.PATH,
-    HOME: work,
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_TERMINAL_PROMPT: "0",
-    ...(token === undefined ? {} : { TALLIED_GIT_TOKEN: token }),
-  };
-  const options = gitOptions(token !== undefined, local);
-  return async (step: "clone" | "log", cwd: string, args: readonly string[]): Promise<string> => {
-    try {
-      const { stdout } = await run("git", [...options, ...args], {
-        cwd,
-        env,
-        maxBuffer: MAX_GIT_OUTPUT_BYTES,
-        timeout: GIT_TIMEOUT_MS,
-        killSignal: "SIGKILL",
-      });
-      return stdout;
-    } catch (error) {
-      throw new ReadRepoError(`couldn't read a repo's history (${step}: ${failureReason(error)})`);
-    }
-  };
-}
-
-/** Why git failed, in words that name no repo: an exit code, a known Node error code, or a signal. */
-export function failureReason(error: unknown): string {
-  const { code, signal, killed } = (error ?? {}) as { code?: unknown; signal?: unknown; killed?: unknown };
-  if (typeof code === "number") return `git exited ${code}`;
-  if (code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return "its output was too large";
-  if (killed === true && signal === "SIGKILL") return "git didn't finish in time";
-  if (typeof code === "string" && /^[A-Z0-9_]+$/.test(code)) return `couldn't run git (${code})`;
-  if (typeof signal === "string" && /^SIG[A-Z0-9]+$/.test(signal)) return `git was stopped (${signal})`;
-  return "git failed";
 }

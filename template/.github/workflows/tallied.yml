@@ -52,9 +52,12 @@ jobs:
           out-dir: ${{ runner.temp }}/tallied
           token: ${{ github.token }}
           approve: ${{ inputs.approve }}
-        # Each source's token, named in tallied.yml, is listed here, and only here.
+        # Each source's token, named in tallied.yml, is listed here, and only here, with the addresses you commit with.
+        # Add `TALLIED_SOURCE_1_OWNER: ${{ secrets.TALLIED_SOURCE_1_OWNER }}` only if that token can see no private repo
+        # (README step 3).
         env:
           TALLIED_SOURCE_1: ${{ secrets.TALLIED_SOURCE_1 }}
+          TALLIED_EMAILS: ${{ secrets.TALLIED_EMAILS }}
       - name: Upload the checked files for the tallied branch
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -7,8 +7,8 @@
 // approved this run, otherwise the config narrowed to the baseline's approved settings, with what's held back listed
 // in the run summary by its place in the config.
 //
-// Sources aren't wired into the Action yet, so a run collects nothing and publishes an empty data file; the source packages fill in
-// `collected` and the leak terms.
+// What the sources collected comes in as `activity`, with the leak terms and problems the collect step found; main.ts
+// collects with publishingConfig's config, so a source that isn't approved yet is never read.
 
 import {
   type ApprovedSettings,
@@ -16,6 +16,7 @@ import {
   DEFAULTS,
   describeChange,
   type Issue,
+  type LeakTerms,
   type LeakViolation,
   leakTest,
   MAX_DATA_FILE_BYTES,
@@ -51,16 +52,17 @@ export interface ReadRunInput {
   readonly approveWidening: boolean;
   /** Why a ticked approval box didn't approve this run (approval.ts), for the summary. */
   readonly approvalRefusal?: string;
-  /** What the sources collected. Sources aren't wired into the Action yet, so a run collects nothing; tests pass their own. */
+  /** What the sources collected, with the config publishingConfig gave. Without it the data file has no activity. */
   readonly activity?: Pick<Collected, "repos" | "days">;
+  /** The leak terms the sources found: unnamed source owners and the user's emails. */
+  readonly terms?: Pick<LeakTerms, "unnamedOwners" | "emails">;
+  /** Problems the sources found, such as a repo the config names that can't be used. Any stops the run. */
+  readonly sourceProblems?: readonly string[];
   /** The largest data file allowed, in bytes. Tests lower it. */
   readonly maxDataFileBytes?: number;
 }
 
-/**
- * What the run produced. `collected` comes back on failure too, whenever the config was read, so the caller can mask
- * every private name before it logs a single problem.
- */
+/** What the run produced. The caller has already masked everything private the sources returned (main.ts). */
 export type ReadRunResult =
   | {
       readonly ok: true;
@@ -75,13 +77,22 @@ export type ReadRunResult =
       /** Markdown for the job summary, leak-tested like the files. */
       readonly summary: string;
     }
-  | { readonly ok: false; readonly collected?: Collected; readonly problems: readonly string[] };
+  | { readonly ok: false; readonly problems: readonly string[] };
+
+/** The config a run publishes with: as written when it approves, otherwise narrowed to the approved settings. */
+export function publishingConfig(
+  config: ResolvedConfig,
+  approved: ApprovedSettings | undefined,
+  approveWidening: boolean,
+): ResolvedConfig {
+  return approveWidening ? config : narrowToApproved(config, approved);
+}
 
 export function readRun(input: ReadRunInput): ReadRunResult {
   const parsed = readConfig(input.configText);
   if (!parsed.ok) return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
   const changes = wideningChanges(parsed.value, input.approved);
-  const config = input.approveWidening ? parsed.value : narrowToApproved(parsed.value, input.approved);
+  const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected: Collected = {
     generatedAt: toSeconds(input.now),
     timezone: config.timezone ?? DEFAULTS.timezone,
@@ -99,6 +110,10 @@ export function readRun(input: ReadRunInput): ReadRunResult {
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
+    // A problem at a place in the config names the file; a source's own failure stands as it is.
+    ...(input.sourceProblems ?? []).map((problem) =>
+      /^(groups|private|named)\b/.test(problem) ? `${input.configName} ${problem}` : problem,
+    ),
     ...(bytes > maxBytes
       ? [`${DATA_FILE_PATH} is ${bytes} bytes, over the ${maxBytes}-byte limit its readers accept`]
       : []),
@@ -107,14 +122,14 @@ export function readRun(input: ReadRunInput): ReadRunResult {
       config,
       dataFile,
       files: [...files, { path: SUMMARY_PATH, text: summary }],
-      terms: { unnamedOwners: [], emails: [] },
+      terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner,
     }).map(leakProblem),
     ...files.flatMap(cardProblems),
   ];
   return problems.length === 0
     ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary }
-    : { ok: false, collected, problems };
+    : { ok: false, problems };
 }
 
 /** The job summary: what the run published against what was approved. Places in the config only, never values. */

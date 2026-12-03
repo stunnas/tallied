@@ -109,19 +109,20 @@ no browser and nothing installed at run time. A user's workflow (`template/.gith
 each job's permissions) calls it pinned to a commit SHA, once per job, so each job holds only what it needs:
 
 - `read` holds the source tokens and can only read. `command: read` reads the config and the deployed baseline,
-  applies the widening gate, publishes, and runs the leak test, the card check and the data file's size limit; the
-  job uploads the files only if all pass.
+  applies the widening gate, collects from the sources the approved config lists, publishes, and runs the leak test,
+  the card check and the data file's size limit; the job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
 
 Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
 with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`
-says which, and why very short ones aren't). On a public repo, anyone can read the log. Sources aren't wired into the
-Action yet, so a run publishes a data file with no activity in it. The rules for which commits and lines will count are
-in the header of `packages/source-github/src/git/count.ts`, and how a source's owner, repos, releases, followers, PRs,
-reviews and issues are read from GitHub's API is in the headers under `packages/source-github/src/api/`; which repos
-count in which group, and which are cloned, is in the header of `packages/source-github/src/collect.ts`.
+says which, and why very short ones aren't). On a public repo, anyone can read the log. Each source's token,
+`<secret>_OWNER` when set, and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above). The rules
+for which commits and lines will count are in the header of `packages/source-github/src/git/count.ts`, and how a
+source's owner, repos, releases, followers, PRs, reviews and issues are read from GitHub's API is in the headers under
+`packages/source-github/src/api/`; which repos count in which group, and which are cloned, is in the header of
+`packages/source-github/src/collect.ts`.
 
 **The widening gate** (`packages/core/src/publish/widening.ts`, whose header lists the widening changes). A config
 change that would show more is published only on a new run (never a re-run) the owner of the Tallied repo starts by hand

@@ -17,7 +17,10 @@ function config(extra = ""): string {
 }
 
 type Extra = Partial<
-  Pick<Parameters<typeof readRun>[0], "maxDataFileBytes" | "approved" | "approveWidening" | "activity" | "baseline">
+  Pick<
+    Parameters<typeof readRun>[0],
+    "maxDataFileBytes" | "approved" | "approveWidening" | "activity" | "baseline" | "terms" | "sourceProblems"
+  >
 >;
 const run = (configText: string, extra: Extra = {}) =>
   readRun({
@@ -66,13 +69,12 @@ describe("readRun", () => {
     expect(result.ok || result.problems.join("\n")).not.toContain("acme-client");
   });
 
-  test("a data file over the size limit stops the run, and what was collected still comes back for masking", () => {
+  test("a data file over the size limit stops the run", () => {
     const result = run(config(), { maxDataFileBytes: 10 });
     expect(result.ok).toBe(false);
     expect(result.ok || result.problems).toEqual([
       expect.stringMatching(/^tallied\.json is \d+ bytes, over the 10-byte/),
     ]);
-    expect(result.ok || result.collected?.repos).toEqual([]);
   });
 });
 
@@ -158,6 +160,40 @@ describe("the run summary goes through the leak test", () => {
     const problems = result.ok ? [] : result.problems;
     expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in run summary"))).toBe(true);
     expect(problems.join("\n")).not.toContain("secret-app");
+  });
+});
+
+describe("the sources' leak terms reach the leak test", () => {
+  const activity = {
+    repos: [{ id: "R_kgDOpublic9", name: "octo-cat/acme-labs.io", private: false, groups: ["All"] }],
+    days: [],
+  };
+
+  test("an unnamed source owner's login in a published name stops the run, but only with the terms", () => {
+    const withTerms = run(config(), {
+      approveWidening: true,
+      activity,
+      terms: { unnamedOwners: [{ login: "acme-labs" }], emails: [] },
+    });
+    expect(withTerms.ok).toBe(false);
+    const problems = withTerms.ok ? [] : withTerms.problems;
+    expect(problems.some((p) => p.startsWith("Leak test: unnamed-owner in tallied.json"))).toBe(true);
+    expect(run(config(), { approveWidening: true, activity }).ok).toBe(true);
+  });
+
+  test("a source's own failure stands as it is; a place in the config names the file", () => {
+    const result = run(config(), {
+      sourceProblems: [
+        "source s1: a GraphQL query failed: GitHub answered 401",
+        "named.repos[0]: a fork",
+        "private.anonymousRows[0]: a fork",
+      ],
+    });
+    expect(result.ok ? [] : result.problems.slice(0, 3)).toEqual([
+      "source s1: a GraphQL query failed: GitHub answered 401",
+      "stats/tallied.yml named.repos[0]: a fork",
+      "stats/tallied.yml private.anonymousRows[0]: a fork",
+    ]);
   });
 });
 

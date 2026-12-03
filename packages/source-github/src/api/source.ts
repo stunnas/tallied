@@ -6,7 +6,7 @@
 // none and no owner is given, or when the given owner isn't the one detected. When the token sees no private repo,
 // the given owner can't be checked against anything, so it's trusted as given: a wrong one makes this source read
 // another account's public repos, never anything private, as long as `GET /user/repos` lists every private repo the
-// token sees (as a test with one token showed on 2026-11-27; a live test checks it again once sources are wired in).
+// token sees (as a test with one token showed on 2026-11-27; a live test with a real fine-grained token is to check it again).
 //
 // A repo GitHub doesn't plainly mark public counts as private, and a private repo listed without its owner's account
 // number stops the read, so a malformed answer can't hide a second owner.

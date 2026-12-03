@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AUTHOR, BRANCH, credentialArgs, type WriteInput, writeBranch } from "./write-branch.ts";
+import { AUTHOR, BRANCH, commandOf, type WriteInput, writeBranch } from "./write-branch.ts";
 
 let root = "";
 let remote = "";
@@ -27,7 +27,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const write = (input: WriteInput) => writeBranch({ ...input, workRoot: work });
+const write = (input: WriteInput) => writeBranch({ ...input, workRoot: work, allowLocal: true });
 const git = (...args: string[]) => execFileSync("git", ["-C", remote, ...args], { encoding: "utf8" }).trim();
 
 describe("writeBranch", () => {
@@ -80,9 +80,28 @@ describe("writeBranch", () => {
     expect(git("rev-list", "--max-parents=0", BRANCH)).toBe(git("rev-parse", BRANCH));
   });
 
+  test("a file:// remote is written without the token, even when one is given", async () => {
+    const result = await writeBranch({
+      filesDir: files,
+      remote: `file://${remote}`,
+      token: "t0ken",
+      date: "2026-12-02",
+      workRoot: work,
+    });
+    expect(result.changed).toBe(true);
+    expect(git("ls-tree", "--name-only", BRANCH)).toContain("tallied.json");
+  });
+
+  test("a local path is refused outside tests, so the token only ever goes over https", async () => {
+    await expect(
+      writeBranch({ filesDir: files, remote, token: "t0ken", date: "2026-12-02", workRoot: work }),
+    ).rejects.toThrow("Couldn't write the tallied branch (ls-remote: git exited 128).");
+    expect(git("branch", "--list", BRANCH)).toBe("");
+  });
+
   test("a remote it can't reach stops the run and leaves no work folder behind", async () => {
     await expect(write({ filesDir: files, remote: join(root, "missing.git"), date: "2026-12-02" })).rejects.toThrow(
-      /ls-remote/,
+      "Couldn't write the tallied branch (ls-remote: git exited 128).",
     );
     expect(await readdir(work)).toEqual([]);
   });
@@ -114,30 +133,12 @@ describe("writeBranch", () => {
   });
 });
 
-describe("credentialArgs", () => {
-  test("replace any helper set before them, and answer with the token from TALLIED_GIT_TOKEN", () => {
-    const answer = execFileSync(
-      "git",
-      [
-        "-c",
-        "credential.helper=!f() { echo username=someone; echo password=wrong; }; f",
-        ...credentialArgs(),
-        "credential",
-        "fill",
-      ],
-      {
-        input: "protocol=https\nhost=github.com\n\n",
-        encoding: "utf8",
-        env: {
-          PATH: process.env.PATH,
-          GIT_CONFIG_NOSYSTEM: "1",
-          GIT_CONFIG_GLOBAL: "/dev/null",
-          TALLIED_GIT_TOKEN: "t0ken",
-        },
-      },
-    );
-    expect(answer).toContain("username=x-access-token\n");
-    expect(answer).toContain("password=t0ken\n");
-    expect(answer).not.toContain("wrong");
+describe("commandOf", () => {
+  test.each([
+    [["ls-remote", "--heads", "origin"], "ls-remote"],
+    [["-c", "user.name=Tallied", "-c", "user.email=x@y", "commit", "--quiet"], "commit"],
+    [["-c", "a=b"], "git"],
+  ])("names the step of %p as %p", (args, step) => {
+    expect(commandOf(args)).toBe(step);
   });
 });

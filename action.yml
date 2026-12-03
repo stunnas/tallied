@@ -10,8 +10,9 @@ inputs:
   command:
     description: >-
       read: read the config and the deployed baseline, hold back changes that would show more until they're approved,
-      publish the data file and check it with the leak test, the card check and the size limit, writing the files to
-      out-dir only if every check passes. write: commit the files in out-dir to the tallied branch, only
+      collect from the sources the approved config lists (each source's token, its <secret>_OWNER and TALLIED_EMAILS
+      come from the step's env, not from inputs), publish the data file and check it with the leak test, the card check
+      and the size limit, writing the files to out-dir only if every check passes. write: commit the files in out-dir to the tallied branch, only
       when something changed.
     required: true
   out-dir:

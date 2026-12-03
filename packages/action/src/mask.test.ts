@@ -63,4 +63,10 @@ describe("maskAll", () => {
     maskAll(["acme/billing", "acme"], (t) => seen.push(t));
     expect(seen).toEqual(["acme/billing", "acme"]);
   });
+
+  test("leaves out terms too short to mask, and registers each term once", () => {
+    const seen: string[] = [];
+    maskAll(["", "ab", "abc", "abc", "abcd"], (t) => seen.push(t));
+    expect(seen).toEqual(["abc", "abcd"]);
+  });
 });

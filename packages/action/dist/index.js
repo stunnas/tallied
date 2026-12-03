@@ -6947,39 +6947,6 @@ var require_public_api = __commonJS(function(exports) {
 // packages/action/src/main.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
-
-// packages/action/src/approval.ts
-function approvesWidening(input) {
-  return input.approveInput === "true" && approvalRefusal(input) === undefined;
-}
-function approvalRefusal(input) {
-  if (input.approveInput !== "true")
-    return;
-  if (input.eventName !== "workflow_dispatch")
-    return "this run wasn't started by hand";
-  if (input.triggeringActor === "" || input.triggeringActor.toLowerCase() !== input.repositoryOwner.toLowerCase()) {
-    return "this run wasn't started by the repo's owner";
-  }
-  if (input.defaultBranch === "")
-    return "the run's event payload doesn't name the default branch";
-  if (input.ref !== `refs/heads/${input.defaultBranch}`)
-    return "this run isn't on the default branch";
-  if (input.runAttempt === "")
-    return "the run's attempt number (GITHUB_RUN_ATTEMPT) isn't set";
-  if (input.runAttempt !== "1") {
-    return "this run is a re-run, which keeps its first attempt's tallied.yml: start a new run";
-  }
-  return;
-}
-function defaultBranchOf(payload) {
-  if (typeof payload !== "object" || payload === null)
-    return "";
-  const repository = payload.repository;
-  if (typeof repository !== "object" || repository === null)
-    return "";
-  const branch = repository.default_branch;
-  return typeof branch === "string" ? branch : "";
-}
 // packages/core/src/languages/linguist-languages.json
 var linguist_languages_default = {
   source: "https://github.com/github-linguist/linguist/tree/e0c78d62c42abae6122235d8e68a7aa43eef89da/lib/linguist",
@@ -12113,7 +12080,20 @@ function isPublishableLanguage(name) {
 function publishedLanguage(name) {
   return isKnownLanguage(name) ? name : OTHER_LANGUAGE;
 }
+var EXTENSION_OVERRIDES = {
+  ".md": "Markdown",
+  ".rs": "Rust",
+  ".m": "Objective-C",
+  ".yaml": "YAML",
+  ".yml": "YAML",
+  ".sql": "SQL",
+  ".html": "HTML",
+  ".txt": "Text",
+  ".cfg": "INI",
+  ".sc": "Scala"
+};
 var FILES = linguist_languages_default.files;
+var TYPE_RANK = { programming: 0, markup: 1, data: 2, prose: 3 };
 var ORDER = new Map(linguist_languages_default.names.map((name, index) => [name, index]));
 function buildIndexes() {
   const byFilename = new Map;
@@ -12129,11 +12109,76 @@ function buildIndexes() {
   return { byFilename, byExtension };
 }
 var { byFilename, byExtension } = buildIndexes();
+function choose(candidates, extension) {
+  if (extension !== undefined) {
+    const override = EXTENSION_OVERRIDES[extension];
+    if (override !== undefined && candidates.includes(override))
+      return override;
+  }
+  const isPrimary = (name) => extension !== undefined && FILES[name]?.extensions?.[0]?.toLowerCase() === extension;
+  return [...candidates].sort((a, b) => Number(isPrimary(b)) - Number(isPrimary(a)) || (TYPE_RANK[FILES[a]?.type ?? ""] ?? 4) - (TYPE_RANK[FILES[b]?.type ?? ""] ?? 4) || (ORDER.get(a) ?? 0) - (ORDER.get(b) ?? 0))[0];
+}
+function languageOfPath(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const named = byFilename.get(base);
+  if (named !== undefined)
+    return choose(named);
+  const lower = base.toLowerCase();
+  for (let dot = lower.indexOf(".", 1);dot !== -1; dot = lower.indexOf(".", dot + 1)) {
+    const extension = lower.slice(dot);
+    const candidates = byExtension.get(extension);
+    if (candidates !== undefined)
+      return choose(candidates, extension);
+  }
+  return OTHER_LANGUAGE;
+}
 // packages/core/src/languages/paths.ts
 var VENDOR_REWRITES = {
   "(^|/)mootools([^.]*)\\d+\\.\\d+.\\d+([^.]*)\\.js$": "(^|/)mootools[^.]*\\d\\.\\d+.\\d[^.]*\\.js$"
 };
+var MAX_CHECKED_PATH = 1024;
 var VENDORED = linguist_languages_default.vendored.map((pattern) => new RegExp(VENDOR_REWRITES[pattern] ?? pattern));
+var GENERATED = {
+  xcode_file: /\.(nib|xcworkspacedata|xcuserstate)$/,
+  intellij_file: /(?:^|\/)\.idea\//,
+  generated_graphql_relay: /__generated__\//,
+  generated_net_designer_file: /\.designer\.(cs|vb)$/i,
+  generated_net_specflow_feature_file: /\.feature\.cs$/i,
+  cocoapods: /(^Pods|\/Pods)\//,
+  carthage_build: /(^|\/)Carthage\/Build\//,
+  composer_lock: /composer\.lock/,
+  cargo_lock: /Cargo\.lock/,
+  cargo_orig: /Cargo\.toml\.orig/,
+  deno_lock: /deno\.lock/,
+  flake_lock: /(^|\/)flake\.lock$/,
+  bazel_lock: /(^|\/)MODULE\.bazel\.lock$/,
+  node_modules: /node_modules\//,
+  go_vendor: /vendor\/((?!-)[-0-9A-Za-z]+(?<!-)\.)+(com|edu|gov|in|me|net|org|fm|io)/,
+  go_lock: /(Gopkg|glide)\.lock/,
+  package_resolved: /Package\.resolved/,
+  poetry_lock: /poetry\.lock/,
+  pdm_lock: /pdm\.lock/,
+  uv_lock: /uv\.lock/,
+  pixi_lock: /pixi\.lock/,
+  esy_lock: /(^|\/)(\w+\.)?esy.lock$/,
+  npm_shrinkwrap_or_package_lock: /npm-shrinkwrap\.json|package-lock\.json/,
+  pnpm_lock: /pnpm-lock\.yaml/,
+  bun_lock: /(?:^|\/)bun\.lockb?$/,
+  terraform_lock: /(?:^|\/)\.terraform\.lock\.hcl$/,
+  generated_yarn_plugnplay: /(^|\/)\.pnp\..*$/,
+  godeps: /Godeps\//,
+  generated_by_zephir: /.\.zep\.(?:c|h|php)$/,
+  htmlcov: /(?:^|\/)htmlcov\//,
+  source_map: /(\.css|\.js)\.map$/i,
+  pipenv_lock: /Pipfile\.lock/,
+  gradle_wrapper: /(?:^|\/)gradlew(?:\.bat)?$/i,
+  maven_wrapper: /(?:^|\/)mvnw(?:\.cmd)?$/i,
+  mise_lock: /(?:^|\/)mise(?:\.[^/]+)?\.lock$/,
+  secrets_baseline: /(?:^|\/)\.secrets\.baseline$/,
+  julia_manifest: /(?:^|\/)(Julia)?Manifest(-v\d+\.\d+)?\.toml$/,
+  generated_pascal_tlb: /_tlb\.pas$/i,
+  generated_sqlx_query: /(?:^|\/)\.sqlx\/query-[a-f\d]{64}\.json$/
+};
 var LOCKFILES = [
   "yarn.lock",
   "Gemfile.lock",
@@ -12146,6 +12191,18 @@ var LOCKFILES = [
   "shard.lock"
 ];
 var LOCKFILE_NAMES = new Set(LOCKFILES);
+function skippedPath(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  if (LOCKFILE_NAMES.has(base))
+    return "lockfile";
+  if (path.length > MAX_CHECKED_PATH)
+    return;
+  if (Object.values(GENERATED).some((pattern) => pattern.test(path)))
+    return "generated";
+  if (VENDORED.some((pattern) => pattern.test(path)))
+    return "vendored";
+  return;
+}
 // packages/core/src/publish/collected.ts
 var ACTIVITY_FIELDS = [
   "commits",
@@ -19226,6 +19283,1233 @@ function languageIssues(languages, table, row) {
   });
   return issues;
 }
+// packages/source-github/src/api/body.ts
+async function readCapped(response, maxBytes) {
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  if (declared > maxBytes) {
+    await response.body?.cancel();
+    return;
+  }
+  const reader = response.body?.getReader();
+  if (reader === undefined)
+    return "";
+  const chunks = [];
+  let size = 0;
+  for (;; ) {
+    const { done, value } = await reader.read();
+    if (done)
+      break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+// packages/source-github/src/api/client.ts
+var API = "https://api.github.com";
+var RETRIES = 3;
+var RATE_LIMIT_WAITS = 5;
+var MAX_WAIT_MS = 15 * 60 * 1000;
+var REQUEST_TIMEOUT_MS = 60000;
+var MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
+
+class ClientError extends Error {
+  name = "ClientError";
+}
+var defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function createClient(options) {
+  const get = options.fetch ?? fetch;
+  const sleep = options.sleep ?? defaultSleep;
+  const now = options.now ?? Date.now;
+  const maxBytes = options.maxResponseBytes ?? MAX_RESPONSE_BYTES;
+  const headers = {
+    authorization: `Bearer ${options.token}`,
+    accept: "application/vnd.github+json",
+    "x-github-api-version": "2022-11-28",
+    "user-agent": "tallied"
+  };
+  async function request(what, path, init) {
+    let attempt = 0;
+    let waits = 0;
+    for (;; ) {
+      let response;
+      try {
+        response = await get(`${API}${path}`, {
+          ...init,
+          headers: { ...headers, ...init.headers },
+          redirect: "error",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        });
+      } catch {
+        if (attempt < RETRIES) {
+          await sleep(backoff(attempt++));
+          continue;
+        }
+        throw new ClientError(`${what} failed: no answer from GitHub after ${RETRIES + 1} tries`);
+      }
+      const wait = rateLimitWait(response, now());
+      if (wait !== undefined) {
+        await response.body?.cancel();
+        if (wait > MAX_WAIT_MS)
+          throw new ClientError(`${what} failed: rate limited for longer than the run waits`);
+        if (waits < RATE_LIMIT_WAITS) {
+          waits++;
+          await sleep(wait);
+          continue;
+        }
+        throw new ClientError(`${what} failed: still rate limited after waiting`);
+      }
+      if (response.status >= 500 && attempt < RETRIES) {
+        await response.body?.cancel();
+        await sleep(backoff(attempt++));
+        continue;
+      }
+      if (response.status !== 200) {
+        await response.body?.cancel();
+        throw new ClientError(`${what} failed: GitHub answered ${response.status}`);
+      }
+      let text;
+      try {
+        const body = await readCapped(response, maxBytes);
+        if (body === undefined)
+          throw new ClientError(`${what} failed: GitHub's answer was too large`);
+        text = body;
+      } catch (error) {
+        if (error instanceof ClientError)
+          throw error;
+        if (attempt < RETRIES) {
+          await sleep(backoff(attempt++));
+          continue;
+        }
+        throw new ClientError(`${what} failed: GitHub's answer was cut off ${RETRIES + 1} times`);
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new ClientError(`${what} failed: GitHub's answer wasn't JSON`);
+      }
+    }
+  }
+  return {
+    async graphql(query, variables) {
+      for (let attempt = 0;; attempt++) {
+        const body = await request("a GraphQL query", "/graphql", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ query, variables })
+        });
+        const errors = Array.isArray(body.errors) ? body.errors.map(errorShape) : [];
+        if (errors.some((error) => error.type === "RATE_LIMITED") && attempt < RETRIES) {
+          await sleep(Math.min(MAX_WAIT_MS, 60000 * (attempt + 1)));
+          continue;
+        }
+        if (body.data === undefined || body.data === null) {
+          throw new ClientError(`a GraphQL query failed: ${describeErrors(errors)}`);
+        }
+        return { data: body.data, errors };
+      }
+    },
+    async rest(path) {
+      if (!path.startsWith("/") || path.startsWith("//"))
+        throw new ClientError("a REST path must start with one /");
+      return await request("a REST read", path, { method: "GET" });
+    }
+  };
+}
+function errorShape(error) {
+  const { type, path } = error ?? {};
+  return {
+    ...typeof type === "string" && /^[A-Z_]{1,40}$/.test(type) ? { type } : {},
+    ...Array.isArray(path) ? { path: path.filter((p) => typeof p === "number" || typeof p === "string") } : {}
+  };
+}
+function describeErrors(errors) {
+  const types = [...new Set(errors.map((error) => error.type ?? "UNKNOWN"))];
+  return types.length === 0 ? "no data and no error" : `GitHub returned ${types.join(", ")}`;
+}
+function backoff(attempt) {
+  return 1000 * 2 ** attempt;
+}
+function rateLimitWait(response, nowMs) {
+  if (response.status !== 403 && response.status !== 429)
+    return;
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter !== null && /^\d{1,6}$/.test(retryAfter))
+    return Number(retryAfter) * 1000;
+  if (response.headers.get("x-ratelimit-remaining") === "0") {
+    const reset = response.headers.get("x-ratelimit-reset");
+    if (reset !== null && /^\d{1,12}$/.test(reset))
+      return Math.max(1000, Number(reset) * 1000 - nowMs + 1000);
+    return 60000;
+  }
+  return response.status === 429 ? 60000 : undefined;
+}
+// packages/source-github/src/api/errors.ts
+class SourceError extends Error {
+  name = "SourceError";
+}
+async function guarded(label, call) {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof ClientError)
+      throw new SourceError(`source ${label}: ${error.message}`);
+    throw error;
+  }
+}
+async function query(label, call, allowed = []) {
+  const answer = await guarded(label, call);
+  const refused = answer.errors.filter((error) => !allowed.includes(error.type ?? ""));
+  if (refused.length > 0)
+    throw new SourceError(`source ${label}: a GraphQL query failed: ${describeErrors(refused)}`);
+  return answer.data;
+}
+
+// packages/source-github/src/api/repos.ts
+var MAX_REPO_PAGES = 100;
+var MAX_RELEASE_PAGES = 100;
+var REPO_FIELDS = `id databaseId nameWithOwner isPrivate isFork isArchived isEmpty stargazerCount forkCount createdAt pushedAt
+  owner { id ... on User { databaseId } ... on Organization { databaseId } }`;
+async function ownedRepos(client, label, ownerLogin) {
+  const repos = [];
+  let after = null;
+  for (let page = 0;page < MAX_REPO_PAGES; page++) {
+    const data = await query(label, () => client.graphql(`query OwnedRepos($login: String!, $after: String) {
+          repositoryOwner(login: $login) {
+            repositories(first: 100, after: $after, ownerAffiliations: [OWNER], orderBy: { field: CREATED_AT, direction: ASC }) {
+              pageInfo { hasNextPage endCursor }
+              nodes { ${REPO_FIELDS} }
+            }
+          }
+        }`, { login: ownerLogin, after }), ["NOT_FOUND"]);
+    const list = data.repositoryOwner?.repositories;
+    if (list === undefined)
+      throw new SourceError(`source ${label}: the owner wasn't found`);
+    for (const node of list.nodes)
+      if (node !== null)
+        repos.push(repoFrom(node));
+    if (!list.pageInfo.hasNextPage)
+      return repos;
+    after = list.pageInfo.endCursor;
+  }
+  throw new SourceError(`source ${label}: the owner has more repos than a read lists`);
+}
+async function reposById(client, label, ids) {
+  const repos = [];
+  for (let start = 0;start < ids.length; start += 100) {
+    const batch = ids.slice(start, start + 100);
+    const data = await query(label, () => client.graphql(`query ReposById($ids: [ID!]!) { nodes(ids: $ids) { __typename ... on Repository { ${REPO_FIELDS} } } }`, { ids: batch }), ["NOT_FOUND"]);
+    for (const node of data.nodes)
+      if (node?.__typename === "Repository")
+        repos.push(repoFrom(node));
+  }
+  return repos;
+}
+async function repoByName(client, label, name) {
+  const [owner, repo, extra] = name.split("/");
+  if (owner === undefined || repo === undefined || extra !== undefined)
+    return;
+  const data = await query(label, () => client.graphql(`query RepoByName($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${REPO_FIELDS} } }`, { owner, name: repo }), ["NOT_FOUND"]);
+  return data.repository === null ? undefined : repoFrom(data.repository);
+}
+async function releasesBy(client, label, repoIds, login) {
+  const releases = [];
+  const keep = (repo, nodes) => {
+    for (const node of nodes) {
+      if (node === null || node.isDraft || node.publishedAt === null)
+        continue;
+      if (node.author?.login.toLowerCase() !== login.toLowerCase())
+        continue;
+      releases.push({ repo, publishedAt: node.publishedAt, prerelease: node.isPrerelease });
+    }
+  };
+  for (let start = 0;start < repoIds.length; start += 100) {
+    const data = await query(label, () => client.graphql(`query Releases($ids: [ID!]!) { nodes(ids: $ids) { ... on Repository { id
+          releases(first: 100, orderBy: { field: CREATED_AT, direction: ASC }) {
+            pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`, { ids: repoIds.slice(start, start + 100) }), ["NOT_FOUND"]);
+    for (const node of data.nodes) {
+      if (node?.releases === undefined)
+        continue;
+      keep(node.id, node.releases.nodes);
+      if (node.releases.pageInfo.hasNextPage && node.releases.pageInfo.endCursor !== null) {
+        await moreReleases(client, label, node.id, node.releases.pageInfo.endCursor, keep);
+      }
+    }
+  }
+  return releases;
+}
+var RELEASE_FIELDS = "publishedAt isDraft isPrerelease author { login }";
+async function moreReleases(client, label, repo, cursor, keep) {
+  let after = cursor;
+  for (let page = 0;page < MAX_RELEASE_PAGES; page++) {
+    const data = await query(label, () => client.graphql(`query MoreReleases($id: ID!, $after: String) { node(id: $id) { ... on Repository {
+          releases(first: 100, after: $after, orderBy: { field: CREATED_AT, direction: ASC }) {
+            pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`, { id: repo, after }), ["NOT_FOUND"]);
+    const list = data.node?.releases;
+    if (list === undefined)
+      return;
+    keep(repo, list.nodes);
+    after = list.pageInfo.hasNextPage ? list.pageInfo.endCursor : null;
+    if (after === null)
+      return;
+  }
+  throw new SourceError(`source ${label}: a repo has more releases than a read lists`);
+}
+function repoFrom(node) {
+  return {
+    id: node.id,
+    databaseId: node.databaseId,
+    name: node.nameWithOwner,
+    ownerId: node.owner.id,
+    ownerDatabaseId: node.owner.databaseId,
+    private: node.isPrivate !== false,
+    fork: node.isFork,
+    archived: node.isArchived,
+    empty: node.isEmpty,
+    stars: node.stargazerCount,
+    forks: node.forkCount,
+    createdAt: node.createdAt,
+    pushedAt: node.pushedAt ?? undefined
+  };
+}
+
+// packages/source-github/src/api/config-repos.ts
+function ownerLogin2(name) {
+  return (name.split("/")[0] ?? "").toLowerCase();
+}
+function shownOwnerLogins(namedOwners, talliedOwner) {
+  return new Set([...namedOwners, talliedOwner].map((login) => login.toLowerCase()));
+}
+async function checkNamedRepos(client, label, refs, rules) {
+  const named = shownOwnerLogins(rules.namedOwners, rules.talliedOwner);
+  const sourceOwners = new Set(rules.sourceOwners);
+  const repos = [];
+  const problems = [];
+  for (const ref of refs) {
+    const repo = await repoByName(client, label, ref.name);
+    if (repo === undefined) {
+      problems.push(`${ref.place}: no public repo by that name; give a private repo by its node ID`);
+    } else if (repo.private) {
+      problems.push(`${ref.place}: that repo is private; give it by its node ID so its name stays out of the config`);
+    } else if (sourceOwners.has(repo.ownerDatabaseId) && !named.has(ownerLogin2(repo.name))) {
+      problems.push(`${ref.place}: its owner is a source owner that isn't in named.owners`);
+    } else {
+      repos.push({ place: ref.place, id: repo.id });
+    }
+  }
+  return { repos, problems };
+}
+// packages/source-github/src/day.ts
+function dayFormatter(timezone) {
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  return (isoDate) => {
+    const instant = new Date(isoDate);
+    if (Number.isNaN(instant.getTime()))
+      return;
+    const parts = format.formatToParts(instant);
+    const part = (type) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  };
+}
+
+// packages/source-github/src/api/daily.ts
+function apiDays(lists, timezone) {
+  const dayOf = dayFormatter(timezone);
+  const days = new Map;
+  const add = (repo, at, field) => {
+    if (at === undefined)
+      return;
+    const date = dayOf(at);
+    if (date === undefined)
+      return;
+    const key = `${date} ${repo}`;
+    const day = days.get(key) ?? { date, repo, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
+    day[field] += 1;
+    days.set(key, day);
+  };
+  for (const pr of lists.pullRequests) {
+    add(pr.repo, pr.createdAt, "prsOpened");
+    add(pr.repo, pr.mergedAt, "prsMerged");
+  }
+  for (const review of lists.reviews)
+    add(review.repo, review.submittedAt, "reviews");
+  for (const issue of lists.issues)
+    add(issue.repo, issue.createdAt, "issuesOpened");
+  return [...days.values()].sort((a, b) => a.date === b.date ? a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0 : a.date < b.date ? -1 : 1);
+}
+// packages/source-github/src/api/activity.ts
+var SEARCH_LIMIT = 1000;
+var SMALLEST_WINDOW_MS = 60 * 60 * 1000;
+var FIRST_REVIEWS = 20;
+var REVIEWS_PER_PR = 100;
+var REPO_REF = "repository { id isPrivate owner { ... on User { databaseId } ... on Organization { databaseId } } }";
+async function pullRequests(client, label, options) {
+  const login = options.login.toLowerCase();
+  const nodes = await search(client, label, "is:pr", `author:${options.login}`, options, `
+    ... on PullRequest { id createdAt mergedAt closedAt state isDraft additions deletions changedFiles ${REPO_REF}
+      reviews(first: ${FIRST_REVIEWS}) { totalCount nodes { submittedAt author { login } } }
+      comments { totalCount } }`);
+  return nodes.map((node) => ({
+    ...refOf(node),
+    id: node.id,
+    createdAt: node.createdAt,
+    mergedAt: node.mergedAt ?? undefined,
+    closedAt: node.closedAt ?? undefined,
+    state: node.state,
+    draft: node.isDraft,
+    additions: node.additions,
+    deletions: node.deletions,
+    changedFiles: node.changedFiles,
+    firstReviewAt: node.reviews.nodes.find((review) => review?.submittedAt && review.author?.login.toLowerCase() !== login)?.submittedAt ?? undefined,
+    reviews: node.reviews.totalCount,
+    comments: node.comments.totalCount
+  }));
+}
+async function reviews(client, label, options) {
+  const login = options.login;
+  checkLogins(label, options);
+  const nodes = await search(client, label, "is:pr", `reviewed-by:${login} -author:${login}`, options, `
+    ... on PullRequest { id createdAt author { login } ${REPO_REF}
+      reviews(first: ${REVIEWS_PER_PR}, author: "${login}") { nodes { submittedAt state comments { totalCount } } }
+      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } } }`);
+  const result = [];
+  for (const node of nodes) {
+    if (node.author?.login.toLowerCase() === login.toLowerCase())
+      continue;
+    const readyAt = node.timelineItems.nodes.find((item) => item !== null)?.createdAt ?? node.createdAt;
+    for (const review of node.reviews.nodes) {
+      if (review === null || review.submittedAt === null || !isReviewState(review.state))
+        continue;
+      result.push({
+        ...refOf(node),
+        pullRequest: node.id,
+        submittedAt: review.submittedAt,
+        state: review.state,
+        comments: review.comments.totalCount,
+        pullRequestReadyAt: readyAt
+      });
+    }
+  }
+  return result;
+}
+async function issues(client, label, options) {
+  const nodes = await search(client, label, "is:issue", `author:${options.login}`, options, `
+    ... on Issue { id createdAt closedAt ${REPO_REF} }`);
+  return nodes.map((node) => ({
+    ...refOf(node),
+    id: node.id,
+    createdAt: node.createdAt,
+    closedAt: node.closedAt ?? undefined
+  }));
+}
+function isReviewState(state) {
+  return state === "APPROVED" || state === "CHANGES_REQUESTED" || state === "COMMENTED" || state === "DISMISSED";
+}
+function refOf(node) {
+  return {
+    repo: node.repository.id,
+    repoPrivate: node.repository.isPrivate !== false,
+    ownerDatabaseId: node.repository.owner.databaseId
+  };
+}
+function searchQuery(label, kind, who, options, from, to) {
+  checkLogins(label, options);
+  const where = "owner" in options.scope ? `${qualifier(options.scope.owner.kind)}:${options.scope.owner.login}` : options.scope.exceptOwners.map((owner) => `-${qualifier(owner.kind)}:${owner.login}`).join(" ");
+  return `${kind} ${who} ${where} created:${stamp(from)}..${stamp(to)}`.replace(/ +/g, " ").trim();
+}
+function checkLogins(label, options) {
+  const owners = "owner" in options.scope ? [options.scope.owner] : options.scope.exceptOwners;
+  for (const login of [options.login, ...owners.map((owner) => owner.login)]) {
+    if (!GITHUB_LOGIN.test(login))
+      throw new SourceError(`source ${label}: a login in a search isn't a GitHub login`);
+  }
+}
+function qualifier(kind) {
+  return kind === "User" ? "user" : "org";
+}
+function stamp(date) {
+  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+async function search(client, label, kind, who, options, fields) {
+  const results = [];
+  const seen = new Set;
+  const windows = [[options.from, options.to]];
+  while (windows.length > 0) {
+    const [from, to] = windows.shift();
+    const text = searchQuery(label, kind, who, options, from, to);
+    let after = null;
+    for (let page = 0;; page++) {
+      const data = await query(label, () => client.graphql(`query Search($query: String!, $after: String) { search(type: ISSUE, query: $query, first: 100, after: $after) {
+            issueCount pageInfo { hasNextPage endCursor } nodes { ${fields} } } }`, { query: text, after }));
+      if (page === 0 && data.search.issueCount > SEARCH_LIMIT) {
+        const span = to.getTime() - from.getTime();
+        if (span <= SMALLEST_WINDOW_MS) {
+          throw new SourceError(`source ${label}: more than ${SEARCH_LIMIT} results in one hour; GitHub can't list them all`);
+        }
+        const middle = new Date(from.getTime() + Math.floor(span / 2 / 1000) * 1000);
+        windows.unshift([from, middle], [new Date(middle.getTime() + 1000), to]);
+        break;
+      }
+      for (const node of data.search.nodes) {
+        if (node === null)
+          continue;
+        const id = node.id;
+        if (id !== undefined) {
+          if (seen.has(id))
+            continue;
+          seen.add(id);
+        }
+        results.push(node);
+      }
+      if (!data.search.pageInfo.hasNextPage)
+        break;
+      after = data.search.pageInfo.endCursor;
+      if (page >= SEARCH_LIMIT / 100)
+        throw new SourceError(`source ${label}: a search kept giving more pages`);
+    }
+  }
+  return results;
+}
+
+// packages/source-github/src/api/source.ts
+var MAX_REPO_PAGES2 = 100;
+async function identifySource(client, label, ownerLogin) {
+  const viewer = await readViewer(client, label);
+  const privateOwners = new Set;
+  for (let page = 1;page <= MAX_REPO_PAGES2; page++) {
+    const repos = await guarded(label, () => client.rest(`/user/repos?per_page=100&page=${page}`));
+    if (!Array.isArray(repos))
+      throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
+    for (const repo of repos) {
+      if (repo.private === false)
+        continue;
+      const ownerId = repo.owner?.id;
+      if (typeof ownerId !== "number")
+        throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
+      privateOwners.add(ownerId);
+    }
+    if (repos.length < 100)
+      break;
+    if (page === MAX_REPO_PAGES2)
+      throw new SourceError(`source ${label}: the token sees more repos than a read lists`);
+  }
+  if (privateOwners.size > 1) {
+    throw new SourceError(`source ${label}: the token sees private repos of more than one owner; use one token per owner`);
+  }
+  const given = ownerLogin?.trim();
+  const givenOwner = given === undefined || given === "" ? undefined : await readOwner(client, label, given);
+  const [detected] = [...privateOwners];
+  if (detected === undefined) {
+    if (givenOwner === undefined) {
+      throw new SourceError(`source ${label}: the token sees no private repo, so its owner must be given in _OWNER`);
+    }
+    return { viewer, owner: givenOwner };
+  }
+  if (givenOwner !== undefined && givenOwner.databaseId !== detected) {
+    throw new SourceError(`source ${label}: the owner given in _OWNER isn't the owner the token reads`);
+  }
+  return { viewer, owner: givenOwner ?? await readOwnerById(client, label, detected) };
+}
+async function readViewer(client, label) {
+  const data = await query(label, () => client.graphql("query Viewer { viewer { login id databaseId createdAt } }", {}));
+  return data.viewer;
+}
+var OWNER_FIELDS = "__typename login id ... on User { databaseId } ... on Organization { databaseId }";
+async function readOwner(client, label, login) {
+  if (!GITHUB_LOGIN.test(login)) {
+    throw new SourceError(`source ${label}: the owner given in _OWNER isn't a GitHub login`);
+  }
+  const data = await query(label, () => client.graphql(`query Owner($login: String!) { repositoryOwner(login: $login) { ${OWNER_FIELDS} } }`, { login }), ["NOT_FOUND"]);
+  return ownerFrom(data.repositoryOwner, label);
+}
+async function readOwnerById(client, label, databaseId) {
+  const account = await guarded(label, () => client.rest(`/user/${databaseId}`));
+  if (typeof account.login !== "string")
+    throw new SourceError(`source ${label}: GitHub didn't name the token's owner`);
+  const owner = await readOwner(client, label, account.login);
+  if (owner.databaseId !== databaseId)
+    throw new SourceError(`source ${label}: GitHub named a different owner`);
+  return owner;
+}
+function ownerFrom(node, label) {
+  if (node === null || node.__typename !== "User" && node.__typename !== "Organization") {
+    throw new SourceError(`source ${label}: the owner wasn't found`);
+  }
+  return { login: node.login, id: node.id, databaseId: node.databaseId, kind: node.__typename };
+}
+
+// packages/source-github/src/api/read-source.ts
+async function readSource(input) {
+  const { client, label } = input;
+  const identity = await identifySource(client, label, input.ownerLogin);
+  const repos = await ownedRepos(client, label, identity.owner.login);
+  const scope = { owner: { login: identity.owner.login, kind: identity.owner.kind } };
+  const options = readOptions(identity, scope, input.now);
+  const releases = await releasesBy(client, label, repos.map((repo) => repo.id), identity.viewer.login);
+  const data = await query(label, () => client.graphql("query Followers { viewer { followers { totalCount } } }", {}));
+  return {
+    label,
+    identity,
+    repos,
+    releases,
+    followers: data.viewer.followers.totalCount,
+    ...await activityIn(client, label, options)
+  };
+}
+async function readElsewhere(client, label, identity, owners, now) {
+  const scope = { exceptOwners: owners.map((owner) => ({ login: owner.login, kind: owner.kind })) };
+  const lists = await activityIn(client, label, readOptions(identity, scope, now));
+  const ids = [...new Set([...lists.pullRequests, ...lists.reviews, ...lists.issues].map((item) => item.repo))];
+  return { ...lists, repos: await reposById(client, label, ids) };
+}
+function readOptions(identity, scope, now) {
+  return { login: identity.viewer.login, scope, from: new Date(identity.viewer.createdAt), to: now };
+}
+async function activityIn(client, label, options) {
+  return {
+    pullRequests: await pullRequests(client, label, options),
+    reviews: await reviews(client, label, options),
+    issues: await issues(client, label, options)
+  };
+}
+// packages/source-github/src/git/exclude.ts
+function wildcard(pattern, text, isStar, matchOne) {
+  let p = 0;
+  let t = 0;
+  let starP = -1;
+  let starT = 0;
+  while (t < text.length) {
+    const current = pattern[p];
+    if (current !== undefined && isStar(current)) {
+      starP = p++;
+      starT = t;
+    } else if (current !== undefined && matchOne(current, text[t])) {
+      p++;
+      t++;
+    } else if (starP !== -1) {
+      p = starP + 1;
+      t = ++starT;
+    } else {
+      return false;
+    }
+  }
+  while (p < pattern.length && isStar(pattern[p]))
+    p++;
+  return p === pattern.length;
+}
+function segmentMatches(glob, segment) {
+  return wildcard([...glob], [...segment], (c) => c === "*", (c, s) => c === "?" || c === s);
+}
+function pathMatches(glob, path) {
+  return wildcard(glob, path, (g) => g === "**", segmentMatches);
+}
+function compileExclude(globs) {
+  const byPath = globs.filter((glob) => glob.includes("/")).map((glob) => glob.replace(/^\/+/, "").replace(/\/$/, "/**").split("/")).map((segments) => segments.at(-1) === "**" ? [...segments, "*"] : segments);
+  const byName = globs.filter((glob) => !glob.includes("/"));
+  return (path) => {
+    const segments = path.split("/");
+    const name = segments.at(-1) ?? "";
+    return byPath.some((glob) => pathMatches(glob, segments)) || byName.some((glob) => segmentMatches(glob, name));
+  };
+}
+
+// packages/source-github/src/git/count.ts
+var IMPORT_THRESHOLD = 5000;
+var BOT_EMAIL = /\[bot\]@users\.noreply\.github\.com$/i;
+function isBot(name, email) {
+  return BOT_EMAIL.test(email) || /\[bot\]$/i.test(name.trim());
+}
+function trailerPerson(value) {
+  const match = /^(.*?)<([^<>]*)>\s*$/.exec(value);
+  return match === null ? { name: "", email: value.trim() } : { name: match[1] ?? "", email: (match[2] ?? "").trim() };
+}
+function isOwnNoreply(email, login) {
+  const lower = email.trim().toLowerCase();
+  const at = lower.lastIndexOf("@");
+  if (at === -1 || lower.slice(at) !== "@users.noreply.github.com")
+    return false;
+  const local = lower.slice(0, at);
+  const user = login.toLowerCase();
+  return local === user || local.replace(/^\d+\+/, "") === user;
+}
+function mineTest(identity) {
+  const emails = new Set(identity.emails.map((email) => email.trim().toLowerCase()));
+  const login = identity.login.toLowerCase();
+  return (email) => {
+    const lower = email.trim().toLowerCase();
+    if (lower === "" || BOT_EMAIL.test(lower))
+      return false;
+    return emails.has(lower) || isOwnNoreply(lower, login);
+  };
+}
+function peopleOn(commit) {
+  const people = new Set;
+  for (const { name, email } of [
+    { name: commit.authorName, email: commit.authorEmail },
+    ...commit.coAuthors.map(trailerPerson)
+  ]) {
+    const lower = email.trim().toLowerCase();
+    if (lower !== "" && !isBot(name, lower))
+      people.add(lower);
+  }
+  return people;
+}
+function usersCommit(identity) {
+  const isMine = mineTest(identity);
+  return (commit) => !isBot(commit.authorName, commit.authorEmail) && [...peopleOn(commit)].some(isMine);
+}
+function countCommits(commits, identity, options) {
+  const isMine = mineTest(identity);
+  const excluded = compileExclude(options.exclude);
+  const dayOf = dayFormatter(options.timezone);
+  const days = new Map;
+  for (const commit of commits) {
+    if (isBot(commit.authorName, commit.authorEmail))
+      continue;
+    const people = peopleOn(commit);
+    const mine = [...people].filter(isMine);
+    if (mine.length === 0)
+      continue;
+    const date = dayOf(commit.authorDate);
+    if (date === undefined)
+      continue;
+    const day = days.get(date) ?? { commits: 0, languages: new Map, importedAdded: 0, importedRemoved: 0 };
+    days.set(date, day);
+    day.commits += 1;
+    if (commit.parents.length > 1)
+      continue;
+    const others = people.size - mine.length;
+    const share = others === 0 ? 1 : { none: 0, split: 1 / (others + 1), full: 1 }[options.coAuthoredLines];
+    if (share === 0)
+      continue;
+    const counted = commit.files.filter((file) => file.added !== undefined && file.removed !== undefined && file.path.length <= MAX_CHECKED_PATH && skippedPath(file.path) === undefined && !excluded(file.path));
+    const total = counted.reduce((sum, file) => sum + file.added + file.removed, 0);
+    if (total > IMPORT_THRESHOLD) {
+      for (const file of counted) {
+        day.importedAdded += file.added * share;
+        day.importedRemoved += file.removed * share;
+      }
+      continue;
+    }
+    for (const file of counted) {
+      const name = languageOfPath(file.path);
+      const language = day.languages.get(name) ?? { added: 0, removed: 0 };
+      language.added += file.added * share;
+      language.removed += file.removed * share;
+      day.languages.set(name, language);
+    }
+  }
+  return [...days.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([date, day]) => {
+    const languages = [...day.languages.entries()].map(([name, lines]) => ({ name, added: Math.round(lines.added), removed: Math.round(lines.removed) })).filter((language) => language.added > 0 || language.removed > 0).sort((a, b) => b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : 1));
+    return {
+      date,
+      commits: day.commits,
+      linesAdded: languages.reduce((sum, l) => sum + l.added, 0),
+      linesRemoved: languages.reduce((sum, l) => sum + l.removed, 0),
+      languages,
+      importedAdded: Math.round(day.importedAdded),
+      importedRemoved: Math.round(day.importedRemoved)
+    };
+  });
+}
+
+// packages/source-github/src/git/read-repo.ts
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// packages/source-github/src/git/log.ts
+import { randomBytes } from "node:crypto";
+function newNonce() {
+  return randomBytes(16).toString("hex");
+}
+function separators(nonce) {
+  return { record: `\x1E${nonce}`, field: `\x1F${nonce}`, trailer: `\x1D${nonce}` };
+}
+function logArgs(nonce, scope = {}) {
+  if (!/^[0-9a-f]{32}$/.test(nonce))
+    throw new Error("the separator nonce must be 32 hex digits");
+  const commits = scope.commits;
+  if (commits !== undefined && (commits.length === 0 || !commits.every((sha) => /^[0-9a-f]{40}$/.test(sha)))) {
+    throw new Error("commits to read must be full SHAs, at least one");
+  }
+  const record = `%x1e${nonce}`;
+  const field = `%x1f${nonce}`;
+  const trailers = `%(trailers:key=Co-authored-by,valueonly,separator=%x1d${nonce})`;
+  return [
+    "-c",
+    "core.quotePath=false",
+    "log",
+    "-z",
+    ...scope.files === false ? [] : ["-M", "--numstat"],
+    `--format=${record}%H${field}%P${field}%ae${field}%an${field}%aI${field}${trailers}${field}`,
+    ...commits === undefined ? ["HEAD"] : ["--no-walk=unsorted", ...commits]
+  ];
+}
+var ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
+function parseLog(output, nonce) {
+  const { record: RECORD, field: FIELD, trailer: TRAILER } = separators(nonce);
+  const commits = [];
+  for (const record of output.split(RECORD)) {
+    if (record === "")
+      continue;
+    const headerEnd = record.indexOf(`${FIELD}\x00`);
+    if (headerEnd === -1)
+      throw new Error("git log output has a commit without its header's end");
+    const [sha, parents, authorEmail, authorName, authorDate, trailers] = record.slice(0, headerEnd).split(FIELD);
+    if (sha === undefined || !/^[0-9a-f]{40}$/.test(sha) || authorDate === undefined) {
+      throw new Error("git log output has a commit header that doesn't parse");
+    }
+    if (!ISO_DATE.test(authorDate))
+      continue;
+    commits.push({
+      sha,
+      parents: parents === "" || parents === undefined ? [] : parents.split(" "),
+      authorEmail: authorEmail ?? "",
+      authorName: authorName ?? "",
+      authorDate,
+      coAuthors: (trailers ?? "").split(TRAILER).filter((value) => value.trim() !== ""),
+      files: parseFiles(record.slice(headerEnd + FIELD.length + 1))
+    });
+  }
+  return commits;
+}
+function parseFiles(body) {
+  const tokens = body.replace(/^\n/, "").split("\x00");
+  const files = [];
+  for (let index = 0;index < tokens.length; index++) {
+    const token = tokens[index] ?? "";
+    if (token === "")
+      continue;
+    const first = token.indexOf("\t");
+    const second = first === -1 ? -1 : token.indexOf("\t", first + 1);
+    if (second === -1)
+      throw new Error("git log output has a file line that doesn't parse");
+    const added = token.slice(0, first);
+    const removed = token.slice(first + 1, second);
+    const path = token.slice(second + 1);
+    let finalPath = path;
+    if (path === "") {
+      index += 2;
+      finalPath = tokens[index] ?? "";
+      if (finalPath === "")
+        throw new Error("git log output has a rename without its new path");
+    }
+    files.push({ path: finalPath, added: lineCount(added), removed: lineCount(removed) });
+  }
+  return files;
+}
+function lineCount(text) {
+  if (text === "-")
+    return;
+  if (!/^\d+$/.test(text))
+    throw new Error("git log output has a line count that isn't a number");
+  return Number(text);
+}
+
+// packages/source-github/src/git/runner.ts
+import { spawn } from "node:child_process";
+var CREDENTIAL_HELPER = '!f() { echo username=x-access-token; echo "password=$TALLIED_GIT_TOKEN"; }; f';
+var MAX_GIT_OUTPUT_BYTES = 256 * 1024 * 1024;
+var GIT_TIMEOUT_MS = 10 * 60 * 1000;
+
+class GitError extends Error {
+  name = "GitError";
+}
+function gitOptions(withToken, local) {
+  return [
+    "-c",
+    "protocol.allow=never",
+    "-c",
+    "protocol.https.allow=always",
+    ...local && !withToken ? ["-c", "protocol.file.allow=always"] : [],
+    ...withToken ? ["-c", "credential.helper=", "-c", `credential.https://github.com.helper=${CREDENTIAL_HELPER}`] : [],
+    "-c",
+    "core.hooksPath=/dev/null"
+  ];
+}
+function gitRunner(options) {
+  const withToken = options.token !== undefined;
+  const env = {
+    PATH: process.env.PATH,
+    HOME: options.home,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_TERMINAL_PROMPT: "0",
+    ...withToken ? { TALLIED_GIT_TOKEN: options.token } : {}
+  };
+  const prefix = gitOptions(withToken, options.allowLocal === true);
+  const limits = {
+    timeoutMs: options.timeoutMs ?? GIT_TIMEOUT_MS,
+    maxBytes: options.maxOutputBytes ?? MAX_GIT_OUTPUT_BYTES
+  };
+  return (cwd, args) => runGit([...prefix, ...args], cwd, env, limits);
+}
+function runGit(args, cwd, env, limits) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("git", args, { cwd, env, detached: true, stdio: ["ignore", "pipe", "ignore"] });
+    const chunks = [];
+    let size = 0;
+    let failure;
+    const killGroup = (reason) => {
+      failure ??= reason;
+      try {
+        if (child.pid !== undefined)
+          process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    };
+    const timer = setTimeout(() => killGroup("git didn't finish in time"), limits.timeoutMs);
+    child.stdout.on("data", (chunk) => {
+      size += chunk.byteLength;
+      if (size > limits.maxBytes)
+        killGroup("its output was too large");
+      else
+        chunks.push(chunk);
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      const code = typeof error.code === "string" && /^[A-Z0-9_]+$/.test(error.code) ? error.code : "unknown";
+      reject(new GitError(`couldn't run git (${code})`));
+    });
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      if (failure !== undefined)
+        reject(new GitError(failure));
+      else if (code === 0)
+        resolve(Buffer.concat(chunks).toString("utf8"));
+      else if (code !== null)
+        reject(new GitError(`git exited ${code}`));
+      else
+        reject(new GitError(`git was stopped (${signal ?? "unknown"})`));
+    });
+  });
+}
+
+// packages/source-github/src/git/read-repo.ts
+var GITHUB_REMOTE = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(?:\.git)?$/;
+function isGithubRemote(remote) {
+  return GITHUB_REMOTE.test(remote);
+}
+function cloneArgs(remote) {
+  return ["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", remote, "repo"];
+}
+
+class ReadRepoError extends Error {
+}
+var COMMITS_PER_CALL = 1000;
+async function readRepo(input) {
+  const local = input.allowLocal === true && input.token === undefined;
+  if (!local && !isGithubRemote(input.remote)) {
+    throw new ReadRepoError("a repo read must be an https://github.com/<owner>/<repo> address");
+  }
+  const work = await mkdtemp(join(input.workRoot ?? tmpdir(), "tallied-read-"));
+  try {
+    const runGit = gitRunner({ home: work, token: input.token, allowLocal: local });
+    const git = async (step, cwd, args) => {
+      try {
+        return await runGit(cwd, args);
+      } catch (error) {
+        if (error instanceof GitError)
+          throw new ReadRepoError(`couldn't read a repo's history (${step}: ${error.message})`);
+        throw error;
+      }
+    };
+    await git("clone", work, cloneArgs(input.remote));
+    const repo = join(work, "repo");
+    const nonce = newNonce();
+    const log = async (scope) => {
+      const output = await git("log", repo, logArgs(nonce, scope));
+      try {
+        return parseLog(output, nonce);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "its output didn't parse";
+        throw new ReadRepoError(`couldn't read a repo's history (log: ${reason})`);
+      }
+    };
+    if (input.select === undefined)
+      return await log();
+    const selected = (await log({ files: false })).filter(input.select);
+    const wanted = selected.filter((commit) => commit.parents.length <= 1).map((commit) => commit.sha);
+    const files = new Map;
+    const perCall = input.commitsPerCall ?? COMMITS_PER_CALL;
+    for (let start = 0;start < wanted.length; start += perCall) {
+      for (const commit of await log({ commits: wanted.slice(start, start + perCall) })) {
+        files.set(commit.sha, commit.files);
+      }
+    }
+    return selected.map((commit) => ({ ...commit, files: files.get(commit.sha) ?? [] }));
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+// packages/source-github/src/collect.ts
+async function collect(input) {
+  const { config } = input;
+  const sources = matchSources(input);
+  const first = sources[0];
+  const reads = [];
+  for (const source of sources) {
+    const read = await readSource({
+      client: source.client,
+      label: source.token.label,
+      ownerLogin: source.token.ownerLogin,
+      now: input.now
+    });
+    reads.push({ source, read });
+  }
+  const firstRead = checkIdentities(reads.map(({ read }) => read));
+  if (firstRead.identity.viewer.login.toLowerCase() !== input.talliedOwner.toLowerCase()) {
+    throw new SourceError(`source ${firstRead.label}: its token acts for another account than the Tallied repo's owner`);
+  }
+  const owners = reads.map(({ read }) => read.identity.owner);
+  const identity = { emails: input.emails, login: firstRead.identity.viewer.login };
+  const shownOwners = shownOwnerLogins(config.named.owners, input.talliedOwner);
+  const entries = new Map;
+  const lists = reads.map(({ read }) => read);
+  for (const { source, read } of reads) {
+    const groups = config.groups.filter((group) => group.sources.includes(read.label)).map((group) => group.label);
+    for (const repo of read.repos) {
+      if (!repo.fork)
+        entries.set(repo.id, { repo, source, groups: new Set(groups), clone: !repo.empty });
+    }
+  }
+  const elsewhereGroups = config.groups.filter((group) => group.countReposYouDontOwn && group.sources.length > 0).map((group) => group.label);
+  const listsRepos = config.groups.some((group) => group.repos.length > 0);
+  if (elsewhereGroups.length > 0 || listsRepos) {
+    const elsewhere = await readElsewhere(first.client, first.token.label, firstRead.identity, owners, input.now);
+    lists.push(elsewhere);
+    const merged = new Set(elsewhere.pullRequests.filter((pr) => pr.state === "MERGED").map((pr) => pr.repo));
+    for (const repo of elsewhere.repos) {
+      if (repo.fork || entries.has(repo.id))
+        continue;
+      const clone = merged.has(repo.id) && !repo.empty;
+      entries.set(repo.id, { repo, source: first, groups: new Set(elsewhereGroups), clone });
+    }
+  }
+  const problems = await addGroupRepos(input, sources, entries, owners);
+  const unnamedOwnerIds = new Set(owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId));
+  problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
+  if (problems.length > 0) {
+    return { repos: [], days: [], terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer), problems };
+  }
+  const counted = [...entries.values()].filter((entry) => entry.groups.size > 0);
+  const timezone = config.timezone ?? DEFAULTS.timezone;
+  const days = new Map;
+  const row = (date, repo) => {
+    const key = `${date} ${repo}`;
+    let existing = days.get(key);
+    if (existing === undefined) {
+      existing = { date, repo, ...zeroActivity(), languages: [] };
+      days.set(key, existing);
+    }
+    return existing;
+  };
+  const ids = new Set(counted.map((entry) => entry.repo.id));
+  const inCounted = (items) => items.filter((item) => ids.has(item.repo));
+  const apiLists = {
+    pullRequests: inCounted(lists.flatMap((list) => list.pullRequests)),
+    reviews: inCounted(lists.flatMap((list) => list.reviews)),
+    issues: inCounted(lists.flatMap((list) => list.issues))
+  };
+  for (const day of apiDays(apiLists, timezone)) {
+    const target = row(day.date, day.repo);
+    target.prsOpened += day.prsOpened;
+    target.prsMerged += day.prsMerged;
+    target.reviews += day.reviews;
+    target.issuesOpened += day.issuesOpened;
+  }
+  const readHistory = input.readHistory ?? readRepo;
+  const options = { timezone, coAuthoredLines: config.coAuthoredLines, exclude: config.exclude };
+  for (const entry of counted) {
+    if (!entry.clone)
+      continue;
+    let commits;
+    try {
+      commits = await readHistory({
+        remote: `https://github.com/${entry.repo.name}.git`,
+        token: entry.source.token.token,
+        select: usersCommit(identity)
+      });
+    } catch (error) {
+      if (error instanceof ReadRepoError)
+        throw new SourceError(`source ${entry.source.token.label}: ${error.message}`);
+      throw error;
+    }
+    for (const day of countCommits(commits, identity, options)) {
+      const target = row(day.date, entry.repo.id);
+      target.commits += day.commits;
+      target.linesAdded += day.linesAdded;
+      target.linesRemoved += day.linesRemoved;
+      target.languages = day.languages;
+    }
+  }
+  return {
+    repos: counted.map(({ repo, groups }) => ({
+      id: repo.id,
+      databaseId: repo.databaseId,
+      name: repo.name,
+      ownerId: repo.ownerId,
+      private: repo.private || unnamedOwnerIds.has(repo.ownerDatabaseId),
+      groups: config.groups.map((group) => group.label).filter((label) => groups.has(label))
+    })),
+    days: [...days.values()].sort((a, b) => compareText2(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
+    terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer),
+    problems
+  };
+}
+function zeroActivity() {
+  return { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, linesAdded: 0, linesRemoved: 0 };
+}
+function compareText2(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function matchSources(input) {
+  const labels = input.config.sources.map((source) => source.label);
+  if (labels.length === 0)
+    throw new SourceError("no source to read");
+  const byLabel = new Map;
+  for (const token of input.sources) {
+    if (byLabel.has(token.label))
+      throw new SourceError(`source ${token.label}: given twice`);
+    if (!labels.includes(token.label))
+      throw new SourceError(`source ${token.label}: not in the config`);
+    byLabel.set(token.label, token);
+  }
+  const clientFor = input.clientFor ?? ((token) => createClient({ token }));
+  return labels.map((label) => {
+    const token = byLabel.get(label);
+    if (token === undefined)
+      throw new SourceError(`source ${label}: no token given`);
+    return { token, client: clientFor(token.token) };
+  });
+}
+function checkIdentities(reads) {
+  const [first, ...rest] = reads;
+  if (first === undefined)
+    throw new SourceError("no source to read");
+  for (const read of rest) {
+    if (read.identity.viewer.databaseId !== first.identity.viewer.databaseId) {
+      throw new SourceError(`source ${read.label}: its token acts for another account than source ${first.label}'s`);
+    }
+  }
+  const seen = new Map;
+  for (const read of reads) {
+    const other = seen.get(read.identity.owner.databaseId);
+    if (other !== undefined)
+      throw new SourceError(`sources ${other} and ${read.label} read the same owner`);
+    seen.set(read.identity.owner.databaseId, read.label);
+  }
+  return first;
+}
+async function addGroupRepos(input, sources, entries, owners) {
+  const first = sources[0];
+  const groupAt = new Map;
+  const named = [];
+  const byId = [];
+  input.config.groups.forEach((group, g) => {
+    group.repos.forEach((ref, r) => {
+      const place = `groups[${g}].repos[${r}]`;
+      groupAt.set(place, group.label);
+      if (ref.includes("/"))
+        named.push({ place, name: ref });
+      else
+        byId.push({ place, id: ref });
+    });
+  });
+  const checked = await checkNamedRepos(first.client, first.token.label, named, {
+    sourceOwners: owners.map((owner) => owner.databaseId),
+    namedOwners: input.config.named.owners,
+    talliedOwner: input.talliedOwner
+  });
+  const problems = [...checked.problems];
+  for (const want of [...checked.repos, ...byId]) {
+    let entry = entries.get(want.id);
+    let fork = false;
+    for (const source of sources) {
+      if (entry !== undefined)
+        break;
+      const [repo] = await reposById(source.client, source.token.label, [want.id]);
+      if (repo === undefined)
+        continue;
+      if (repo.fork) {
+        fork = true;
+        break;
+      }
+      entry = { repo, source, groups: new Set, clone: false };
+      entries.set(repo.id, entry);
+    }
+    const group = groupAt.get(want.place);
+    if (entry === undefined || group === undefined) {
+      problems.push(`${want.place}: ${fork ? "that repo is a fork" : "no source can see a repo with that ID"}`);
+      continue;
+    }
+    entry.groups.add(group);
+    entry.clone = !entry.repo.empty;
+  }
+  return problems;
+}
+function listedPublicIdProblems(config, entries, unnamedOwnerIds) {
+  const hiddenPublic = (id) => {
+    const repo = entries.get(id)?.repo;
+    return repo !== undefined && !repo.private && unnamedOwnerIds.has(repo.ownerDatabaseId);
+  };
+  const listed = [
+    ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
+    ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
+    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id }))
+  ];
+  return listed.filter(({ id }) => hiddenPublic(id)).map(({ place }) => `${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
+}
+function leakTerms(input, owners, shownOwners, viewer) {
+  return {
+    unnamedOwners: owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => ({ login: owner.login, nodeId: owner.id })),
+    emails: input.emails.map((email) => email.trim()).filter((email) => email !== "" && !isOwnNoreply(email, viewer.login))
+  };
+}
+// packages/action/src/approval.ts
+function approvesWidening(input) {
+  return input.approveInput === "true" && approvalRefusal(input) === undefined;
+}
+function approvalRefusal(input) {
+  if (input.approveInput !== "true")
+    return;
+  if (input.eventName !== "workflow_dispatch")
+    return "this run wasn't started by hand";
+  if (input.triggeringActor === "" || input.triggeringActor.toLowerCase() !== input.repositoryOwner.toLowerCase()) {
+    return "this run wasn't started by the repo's owner";
+  }
+  if (input.defaultBranch === "")
+    return "the run's event payload doesn't name the default branch";
+  if (input.ref !== `refs/heads/${input.defaultBranch}`)
+    return "this run isn't on the default branch";
+  if (input.runAttempt === "")
+    return "the run's attempt number (GITHUB_RUN_ATTEMPT) isn't set";
+  if (input.runAttempt !== "1") {
+    return "this run is a re-run, which keeps its first attempt's tallied.yml: start a new run";
+  }
+  return;
+}
+function defaultBranchOf(payload) {
+  if (typeof payload !== "object" || payload === null)
+    return "";
+  const repository = payload.repository;
+  if (typeof repository !== "object" || repository === null)
+    return "";
+  const branch = repository.default_branch;
+  return typeof branch === "string" ? branch : "";
+}
+
 // packages/action/src/paths.ts
 var DATA_FILE_PATH = "tallied.json";
 var SUMMARY_PATH = "run summary";
@@ -19298,21 +20582,9 @@ function requestError(error) {
     return "answer wasn't JSON";
   return `request failed (${name || "unknown error"})`;
 }
-async function readCapped(response, maxBytes) {
-  if (response.body === null)
-    return "";
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    if (size > maxBytes)
-      return;
-    chunks.push(chunk);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
 
 // packages/action/src/mask.ts
+var MIN_MASKED_LENGTH = 3;
 function privateTerms(collected) {
   const terms = new Set;
   for (const repo of collected.repos) {
@@ -19320,15 +20592,16 @@ function privateTerms(collected) {
       continue;
     const ids = [repo.id, repo.ownerId, repo.databaseId?.toString()];
     for (const term of [repo.name, ownerOf(repo.name), shortName(repo.name), ...ids]) {
-      if (term !== undefined && term.length >= 3)
+      if (term !== undefined && term.length >= MIN_MASKED_LENGTH)
         terms.add(term);
     }
   }
   return [...terms].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
 }
 function maskAll(terms, setSecret) {
-  for (const term of terms)
-    setSecret(term);
+  for (const term of new Set(terms))
+    if (term.length >= MIN_MASKED_LENGTH)
+      setSecret(term);
 }
 
 // packages/render-cards/src/check/allow.ts
@@ -20443,12 +21716,15 @@ function withCss(report, line, run) {
   }
 }
 // packages/action/src/read-run.ts
+function publishingConfig(config, approved, approveWidening) {
+  return approveWidening ? config : narrowToApproved(config, approved);
+}
 function readRun(input) {
   const parsed = readConfig(input.configText);
   if (!parsed.ok)
     return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
   const changes = wideningChanges(parsed.value, input.approved);
-  const config = input.approveWidening ? parsed.value : narrowToApproved(parsed.value, input.approved);
+  const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected = {
     generatedAt: toSeconds(input.now),
     timezone: config.timezone ?? DEFAULTS.timezone,
@@ -20464,18 +21740,19 @@ function readRun(input) {
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
+    ...(input.sourceProblems ?? []).map((problem) => /^(groups|private|named)\b/.test(problem) ? `${input.configName} ${problem}` : problem),
     ...bytes > maxBytes ? [`${DATA_FILE_PATH} is ${bytes} bytes, over the ${maxBytes}-byte limit its readers accept`] : [],
     ...leakTest({
       collected,
       config,
       dataFile,
       files: [...files, { path: SUMMARY_PATH, text: summary }],
-      terms: { unnamedOwners: [], emails: [] },
+      terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner
     }).map(leakProblem),
     ...files.flatMap(cardProblems)
   ];
-  return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, collected, problems };
+  return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
 function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
   const lines = ["## Tallied", ""];
@@ -20559,22 +21836,19 @@ function workflow(env = process.env, write = (text) => process.stdout.write(text
 }
 
 // packages/action/src/write-branch.ts
-import { execFile } from "node:child_process";
-import { cp, lstat, mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
-var run = promisify(execFile);
+import { cp, lstat, mkdtemp as mkdtemp2, readdir, rm as rm2 } from "node:fs/promises";
+import { tmpdir as tmpdir2 } from "node:os";
+import { join as join2 } from "node:path";
 var BRANCH = "tallied";
 var AUTHOR_NAME = "Tallied";
 var AUTHOR_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com";
 var AUTHOR = `${AUTHOR_NAME} <${AUTHOR_EMAIL}>`;
-var CREDENTIAL_HELPER = '!f() { echo username=x-access-token; echo "password=$TALLIED_GIT_TOKEN"; }; f';
 async function writeBranch(input) {
   const entries = await publishableEntries(input.filesDir);
-  const work = await mkdtemp(join(input.workRoot ?? tmpdir(), "tallied-write-"));
+  const work = await mkdtemp2(join2(input.workRoot ?? tmpdir2(), "tallied-write-"));
   try {
-    const git = gitIn(work, input.token);
+    const local = input.allowLocal === true || input.remote.startsWith("file://");
+    const git = gitIn(work, local ? undefined : input.token, local);
     await git("init", "--quiet");
     await git("remote", "add", "origin", input.remote);
     const exists = (await git("ls-remote", "--heads", "origin", `refs/heads/${BRANCH}`)).trim() !== "";
@@ -20586,7 +21860,7 @@ async function writeBranch(input) {
       await git("checkout", "--quiet", "--orphan", BRANCH);
     }
     for (const entry of entries) {
-      await cp(join(input.filesDir, entry), join(work, entry), { recursive: true });
+      await cp(join2(input.filesDir, entry), join2(work, entry), { recursive: true });
     }
     await git("add", "--all");
     const staged = (await git("diff", "--cached", "--name-only")).trim();
@@ -20596,7 +21870,7 @@ async function writeBranch(input) {
     await git("push", "--quiet", "origin", `HEAD:refs/heads/${BRANCH}`);
     return { changed: true, commit: (await git("rev-parse", "HEAD")).trim() };
   } finally {
-    await rm(work, { recursive: true, force: true });
+    await rm2(work, { recursive: true, force: true });
   }
 }
 async function publishableEntries(dir) {
@@ -20610,29 +21884,30 @@ async function refuseUnsafe(dir) {
   for (const name of await readdir(dir)) {
     if (name.toLowerCase() === ".git")
       throw new Error("The files folder holds a .git entry; refusing to commit it.");
-    const stat = await lstat(join(dir, name));
+    const stat = await lstat(join2(dir, name));
     if (stat.isSymbolicLink())
       throw new Error("The files folder holds a symlink; refusing to commit it.");
     if (stat.isDirectory())
-      await refuseUnsafe(join(dir, name));
+      await refuseUnsafe(join2(dir, name));
   }
 }
-function credentialArgs() {
-  return ["-c", "credential.helper=", "-c", `credential.helper=${CREDENTIAL_HELPER}`];
+function commandOf(args) {
+  let index = 0;
+  while (args[index] === "-c")
+    index += 2;
+  return args[index] ?? "git";
 }
-function gitIn(cwd, token) {
-  const env = {
-    PATH: process.env.PATH,
-    HOME: cwd,
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_TERMINAL_PROMPT: "0",
-    ...token === undefined ? {} : { TALLIED_GIT_TOKEN: token }
-  };
-  const helper = token === undefined ? [] : credentialArgs();
+function gitIn(cwd, token, allowLocal) {
+  const run = gitRunner({ home: cwd, token, allowLocal });
   return async (...args) => {
-    const { stdout } = await run("git", [...helper, "-c", "core.hooksPath=/dev/null", ...args], { cwd, env });
-    return stdout;
+    try {
+      return await run(cwd, args);
+    } catch (error) {
+      if (error instanceof GitError) {
+        throw new Error(`Couldn't write the tallied branch (${commandOf(args)}: ${error.message}).`);
+      }
+      throw error;
+    }
   };
 }
 
@@ -20682,18 +21957,25 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
 `);
     throw new Error(`Nothing was written: the approved settings couldn't be read (${baseline.reason}).`);
   }
+  const configText = await readFile(inputs.configPath, "utf8");
+  const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
+  const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
+  const parsed = readConfig(configText);
+  const fromSources = parsed.ok ? await collectSources(wf, env, outside, now, {
+    config: publishingConfig(parsed.value, approved, approveWidening),
+    talliedOwner
+  }) : { sourceProblems: [] };
   const result = readRun({
-    configText: await readFile(inputs.configPath, "utf8"),
+    configText,
     configName: inputs.configPath,
     now,
-    talliedOwner: env.GITHUB_REPOSITORY_OWNER ?? "",
-    approved: baseline.outcome === "found" ? baseline.file.settings : undefined,
+    talliedOwner,
+    approved,
+    ...fromSources,
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,
     ...refusal === undefined ? {} : { approvalRefusal: refusal }
   });
-  if (result.collected !== undefined)
-    maskAll(privateTerms(result.collected), wf.setSecret);
   if (!result.ok) {
     for (const problem of result.problems)
       wf.error(problem);
@@ -20709,6 +21991,45 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
   wf.appendSummary(result.summary);
   const waiting = result.wideningApproved ? 0 : result.changes.length;
   wf.info(`Wrote ${result.files.length} file(s); every check passed.` + (waiting > 0 ? ` ${waiting} change(s) are waiting for approval: see the job summary.` : ""));
+}
+async function collectSources(wf, env, outside, now, input) {
+  const { config } = input;
+  if (config.sources.length === 0)
+    return { sourceProblems: [] };
+  const emails = (env.TALLIED_EMAILS ?? "").split(/[,\n]/).map((email) => email.trim()).filter((email) => email !== "");
+  const sources = config.sources.map((source) => ({
+    label: source.label,
+    secret: source.secret,
+    token: env[source.secret] ?? "",
+    ownerLogin: env[`${source.secret}_OWNER`]?.trim() || undefined
+  }));
+  maskAll([...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails], wf.setSecret);
+  const missing = sources.filter((source) => source.token === "");
+  if (missing.length > 0) {
+    return {
+      sourceProblems: missing.map((source) => `source ${source.label}: ${source.secret} isn't set; add it to the read step's env`)
+    };
+  }
+  try {
+    const result = await (outside.collect ?? collect)({
+      config,
+      sources: sources.map(({ label, token, ownerLogin }) => ({ label, token, ownerLogin })),
+      emails,
+      talliedOwner: input.talliedOwner,
+      now
+    });
+    maskAll([...privateTerms(result), ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""])], wf.setSecret);
+    return {
+      activity: { repos: result.repos, days: result.days },
+      terms: result.terms,
+      sourceProblems: [...result.problems]
+    };
+  } catch (error) {
+    if (error instanceof SourceError)
+      return { sourceProblems: [error.message] };
+    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    throw new Error(`Collecting from the sources failed unexpectedly${kind}; nothing was written.`);
+  }
 }
 async function readEvent(path) {
   if (path === undefined || path === "")

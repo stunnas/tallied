@@ -2,8 +2,8 @@
 // per repo per day with commits and lines from git and PRs, reviews and issues from the API. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
-//   missing, repeated or unknown token stops the collect. Every token must act for the same account, the user, and no
-//   two may read the same owner.
+//   missing, repeated or unknown token stops the collect. Every token must act for the user, the account that owns the
+//   Tallied repo, and no two may read the same owner.
 // - Repos: every repo a source's owner owns counts in the groups that list that source, forks left out (as on
 //   GitHub's contribution graph). A group that counts repos you don't own (countReposYouDontOwn, and at least one
 //   source) also gets the repos, outside every source owner, where the user opened a PR, reviewed or opened an issue,
@@ -12,7 +12,9 @@
 //   ID, looked up with each source's token in turn; a fork there is reported as a problem. A repo in no group isn't
 //   collected.
 // - Names: a public repo of a source owner that isn't in named.owners (and doesn't own the Tallied repo) is collected
-//   as private, so it counts in every total but its name, which shows the owner, is never published.
+//   as private, so it counts in every total but its name, which shows the owner, is never published. Its node ID, unlike
+//   a private repo's, resolves to its name for anyone, so the config may not list it by node ID (in a group's `repos`,
+//   `anonymousRows` or `named.repos`): that is reported as a problem.
 // - Lines: a repo's history is cloned and counted (git/count.ts) when the repo isn't empty and is a source owner's,
 //   one a group lists in `repos`, or one where the user has a merged PR, since only merged work is in a repo you don't
 //   own. Only the user's own commits have their files read. Lines of a commit over the import threshold aren't
@@ -20,8 +22,9 @@
 // - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
 //   own, those outside every source owner, read with the first source's token (so a private repo only a later source
 //   sees gets its commits but not these); each counts only in a collected repo.
-// - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config.
-//   A failed read of GitHub or of a repo's history stops the collect, naming only the source's label.
+// - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config;
+//   then no history is read and no repos or rows come back, since the run stops anyway. A failed read of GitHub or of
+//   a repo's history stops the collect, naming only the source's label.
 //
 // It also returns the terms the leak test needs beyond what the repos give: the sources' owners that aren't named,
 // and the user's emails other than their own GitHub noreply address.
@@ -99,6 +102,11 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     reads.push({ source, read });
   }
   const firstRead = checkIdentities(reads.map(({ read }) => read));
+  if (firstRead.identity.viewer.login.toLowerCase() !== input.talliedOwner.toLowerCase()) {
+    throw new SourceError(
+      `source ${firstRead.label}: its token acts for another account than the Tallied repo's owner`,
+    );
+  }
   const owners = reads.map(({ read }) => read.identity.owner);
   const identity: Identity = { emails: input.emails, login: firstRead.identity.viewer.login };
   const shownOwners = shownOwnerLogins(config.named.owners, input.talliedOwner);
@@ -128,6 +136,14 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
   }
 
   const problems = await addGroupRepos(input, sources, entries, owners);
+  const unnamedOwnerIds = new Set(
+    owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
+  );
+  problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
+  // A config that can't be used stops the run anyway, so no history is read for it.
+  if (problems.length > 0) {
+    return { repos: [], days: [], terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer), problems };
+  }
 
   const counted = [...entries.values()].filter((entry) => entry.groups.size > 0);
   const timezone = config.timezone ?? DEFAULTS.timezone;
@@ -180,9 +196,6 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     }
   }
 
-  const unnamedOwnerIds = new Set(
-    owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
-  );
   return {
     repos: counted.map(({ repo, groups }) => ({
       id: repo.id,
@@ -292,6 +305,26 @@ async function addGroupRepos(
     entry.clone = !entry.repo.empty;
   }
   return problems;
+}
+
+/** The config's node-ID entries that point at a public repo of an unnamed source owner, whose ID shows its name. */
+function listedPublicIdProblems(
+  config: ResolvedConfig,
+  entries: ReadonlyMap<string, Entry>,
+  unnamedOwnerIds: ReadonlySet<number>,
+): string[] {
+  const hiddenPublic = (id: string) => {
+    const repo = entries.get(id)?.repo;
+    return repo !== undefined && !repo.private && unnamedOwnerIds.has(repo.ownerDatabaseId);
+  };
+  const listed = [
+    ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
+    ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
+    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id })),
+  ];
+  return listed
+    .filter(({ id }) => hiddenPublic(id))
+    .map(({ place }) => `${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
 }
 
 function leakTerms(
