@@ -3,7 +3,7 @@
 // path or file:// URL only when the caller allows it, and never with a token: in tests, and for the write command's
 // file:// server URL), and the token, when there is one, given through a credential helper registered for
 // https://github.com only, which reads it from the environment, never from a URL or a command line. Each command has a
-// time limit and an output limit; on Linux and macOS a command past its time is killed together with every process it
+// time limit and an output limit; on Linux and macOS a command past either is killed together with every process it
 // started (git runs helpers such as git-remote-https as children), so none outlives the run's cleanup. Windows kills
 // git alone.
 

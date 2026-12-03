@@ -357,6 +357,11 @@ describe("collect", () => {
     });
   });
 
+  test("accepts the Tallied repo's owner in any letter case", async () => {
+    const { input } = setup({ talliedOwner: ME.login.toUpperCase() });
+    expect((await collect(input)).problems).toEqual([]);
+  });
+
   test("stops when the tokens act for another account than the Tallied repo's owner", async () => {
     const { input } = setup({ talliedOwner: "someone-else" });
     await expect(collect(input)).rejects.toThrow(
