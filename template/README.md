@@ -6,9 +6,9 @@ commit SHA, a config file, a Dependabot config that keeps the pins current, and 
 **Status:** pre-release. The workflow pins the Action to a release's commit, and the comment on each `uses:` line names
 the release. Your repo can be public or private; Pages and environments on a private repo need a paid plan, and the site
 itself is always public. On a public repo, `tallied.yml` is public too, so give private repos only by node ID: a group's
-`repos` also accepts `owner/name`, which is for public repos only, and nothing checks yet that such a repo is public.
-Don't put a name or an email in a free-text field (a group's label or an `exclude` glob). The run collects nothing yet:
-it publishes a data file with no activity in it.
+`repos` also accepts `owner/name`, but only for a public repo, and the run refuses a private one given that way. Don't
+put a name or an email in a free-text field (a group's label or an `exclude` glob). Each run reads your commits, PRs,
+reviews and issues through the source tokens; which repos count is set out in the Tallied repo's README.
 
 | File                            | Job                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -27,10 +27,18 @@ it publishes a data file with no activity in it.
 3. Keep the source tokens where only a run on the default branch can read them:
    - Before the first run, Settings → Environments → New environment `tallied-sources`, with Deployment branches and
      tags set as in step 2 (only your default branch) and no required reviewers, which would hold every daily run.
+   - Each source is one account or organization, read with its own fine-grained token: resource owner that account,
+     an expiry within a year, and read-only Contents, Metadata, Pull requests and Issues. Its repository selection keeps
+     private repos out; every token can read all public repos, so a public repo can't be left out yet.
    - Add each source's token there as the environment secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first). For
      each source after the first, also add its line under the `read` step's `env:` in the workflow, such as
      `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`. Each is a read-only token, and the `read` job is the only one
      that sees it.
+   - Add `TALLIED_EMAILS` there too: the addresses you commit with, separated by commas. Commits from your GitHub
+     noreply address count without it. It's a secret so your addresses stay out of the public config.
+   - A run learns each source's owner from the private repos its token can see. If a token can see none, add
+     `TALLIED_SOURCE_1_OWNER` (for the first source) holding that owner's login, and its line under `env:` as the
+     workflow's comment shows; a mistyped login would read the wrong owner's public repos, so check it.
    - A run started from any other branch then stops before `read` starts. This only protects the tokens if none is also
      a repository secret, which a workflow on any branch can read (if you added one before, move it here and delete the
      repository secret), and if the environment has that branch limit: one GitHub creates for a run has none, so if a
