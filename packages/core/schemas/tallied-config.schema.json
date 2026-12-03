@@ -69,7 +69,7 @@
               "description": "A neutral source label (s1, s2, ...). It never encodes who owns the source."
             },
             "maxItems": 99,
-            "description": "Sources whose repos all count here."
+            "description": "Sources whose repos, except forks, count here."
           },
           "repos": {
             "type": "array",
@@ -89,10 +89,11 @@
               "description": "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
             },
             "maxItems": 2000,
-            "description": "Single repos that count here."
+            "description": "Single repos that count here, with your commits, PRs, reviews and issues in them. Not forks."
           },
           "countReposYouDontOwn": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "This group's own countReposYouDontOwn; it needs at least one source."
           }
         },
         "additionalProperties": false
@@ -186,7 +187,7 @@
     },
     "countReposYouDontOwn": {
       "type": "boolean",
-      "description": "Count your commits in repos you don't own. Default true."
+      "description": "Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default true."
     },
     "coAuthoredLines": {
       "enum": [
