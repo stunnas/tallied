@@ -18562,6 +18562,7 @@ var DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
     return `under ${hoursText(next ?? 1)}`;
   return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
 }).join(", ");
+var DURATION_HOUR_RANGES = DURATION_HOUR_BINS.map((low, index) => ({ fromHours: low, toHours: DURATION_HOUR_BINS[index + 1] }));
 function hourBin(from, to) {
   const hours = (Date.parse(to) - Date.parse(from)) / 3600000;
   if (Number.isNaN(hours))
