@@ -63,6 +63,8 @@ export function checkShape(
       valid = showByNumber.has(n) && !labelsSeen.has(n);
       labelsSeen.add(n);
       const show = showByNumber.get(n);
+      // The rule is written out here on purpose, not taken from SHOW_LEVEL_FIELDS, which the publisher uses: the leak
+      // test checks the publisher's output, so it keeps its own copy.
       if (show === "counts") countsOnlyKeys.add(row.key);
       if (show === "counts" || show === "lines") noLanguageKeys.add(row.key);
     } else {

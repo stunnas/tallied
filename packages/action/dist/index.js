@@ -20060,7 +20060,7 @@ function countCommits(commits, identity, options) {
     }
   }
   return [...days.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([date, day]) => {
-    const languages = [...day.languages.entries()].map(([name, lines]) => ({ name, added: Math.round(lines.added), removed: Math.round(lines.removed) })).filter((language) => language.added > 0 || language.removed > 0).sort((a, b) => b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : 1));
+    const languages = [...day.languages.entries()].map(([name, lines]) => ({ name, added: Math.round(lines.added), removed: Math.round(lines.removed) })).filter((language) => language.added > 0 || language.removed > 0).sort(byLinesChanged);
     return {
       date,
       commits: day.commits,

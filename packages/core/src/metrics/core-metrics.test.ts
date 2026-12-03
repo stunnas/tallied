@@ -204,6 +204,7 @@ describe("languagesOverTime", () => {
     const span = file({
       days: [
         { date: "2025-10-02", group: null, ...ZERO, prsOpened: 1, ...LINES, languages: [] },
+        { date: "2025-10-15", group: null, ...ZERO, commits: 1, ...LINES, languages: [lang("Go", 0)] },
         { date: "2025-11-30", group: null, ...ZERO, commits: 1, ...LINES, languages: [lang("Go", 1)] },
         { date: "2026-02-01", group: null, ...ZERO, commits: 1, ...LINES, languages: [lang("Go", 2)] },
       ],

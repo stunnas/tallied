@@ -19,7 +19,10 @@ import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 
 /** Which rows a metric reads: all groups (no target), one group, or one shown repo, and an optional span of days. */
-export type MetricScope = ({ readonly group?: string | null; readonly repo?: never } | { readonly repo: string }) & {
+export type MetricScope = (
+  | { readonly group?: string | null; readonly repo?: never }
+  | { readonly repo: string; readonly group?: never }
+) & {
   /** The first day counted, as YYYY-MM-DD; the whole file when left out. */
   readonly from?: string;
   /** The last day counted, as YYYY-MM-DD. */

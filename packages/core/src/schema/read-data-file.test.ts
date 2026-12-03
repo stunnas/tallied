@@ -348,9 +348,7 @@ describe("readDataFile refuses rows that don't fit together", () => {
       path: "/repoDays/0/languages/0/name",
       message: "is not on GitHub Linguist's list",
     });
-    expect(
-      issues.some((issue) => issue.path.startsWith("/repoDays/0/languages/") && issue.message.startsWith("repeats")),
-    ).toBe(true);
+    expect(issues).toContainEqual({ path: "/repoDays/0/languages/2", message: "repeats another language in this row" });
   });
 
   test("a language off GitHub Linguist's list", () => {
