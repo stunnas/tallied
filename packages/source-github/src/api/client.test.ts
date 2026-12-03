@@ -158,6 +158,7 @@ describe("the client's limits", () => {
       token: "t",
       fetch: (async () => new Response(body)) as unknown as typeof fetch,
       maxResponseBytes: 500,
+      sleep: async () => {},
     });
     await expect(client.rest("/user")).rejects.toThrow("a REST read failed: GitHub's answer was too large");
   });
@@ -181,6 +182,18 @@ describe("the client's limits", () => {
     expect(String(error)).toBe(`ClientError: a REST read failed: GitHub's answer was cut off ${RETRIES + 1} times`);
     expect(calls).toBe(RETRIES + 1);
     expect(waits).toEqual([1000, 2000, 4000]);
+  });
+
+  test("counts rate-limit waits apart from retries, so both run out on their own", async () => {
+    const serverError = { status: 502, body: "" };
+    const limited = { status: 429, headers: { "retry-after": "2" }, body: {} };
+    const queue = [
+      ...Array.from({ length: RETRIES }, () => serverError),
+      ...Array.from({ length: RATE_LIMIT_WAITS }, () => limited),
+    ];
+    const github = fakeGithub({ rest: { "/user": { login: "octo-cat" } }, queue });
+    expect(await fakeClient(github).rest("/user")).toEqual({ login: "octo-cat" });
+    expect(github.waits).toEqual([1000, 2000, 4000, ...Array.from({ length: RATE_LIMIT_WAITS }, () => 2000)]);
   });
 
   test("treats a bare 403 as a refusal, not a rate limit", async () => {

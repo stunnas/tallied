@@ -1,7 +1,8 @@
 // Repos: the ones a source owns, with what the v1 metrics read from them (stars, forks, dates, the user's releases),
 // and the repos a config names, looked up so the run can check them. A repo the token can't see doesn't come back,
 // whatever the reason, so a missing repo never reveals whether it exists, and a repo GitHub doesn't plainly mark
-// public counts as private. A repo deleted while it's read (GitHub answers NOT_FOUND for it) is left out; any other
+// public counts as private. A repo deleted while it's read (GitHub answers NOT_FOUND for it) is left out, though any
+// releases already read from it stay; any other
 // error GitHub sends with the data, and running past a list's page limit, fails the read.
 
 import type { Client } from "./client.ts";
@@ -33,7 +34,7 @@ export interface GithubRelease {
 
 /** The most repos one owner's list is read for: 100 pages of 100. */
 const MAX_REPO_PAGES = 100;
-/** The most releases one repo's list is read for: 100 pages of 100. */
+/** The most release pages read for one repo after its first: so the first page plus 100 more, of 100 each. */
 const MAX_RELEASE_PAGES = 100;
 
 const REPO_FIELDS = `id databaseId nameWithOwner isPrivate isFork isArchived stargazerCount forkCount createdAt pushedAt
@@ -43,7 +44,8 @@ interface RepoNode {
   id: string;
   databaseId: number;
   nameWithOwner: string;
-  isPrivate: boolean;
+  /** Anything but false counts as private. */
+  isPrivate: boolean | null | undefined;
   isFork: boolean;
   isArchived: boolean;
   stargazerCount: number;
@@ -63,9 +65,11 @@ export async function ownedRepos(client: Client, label: string, ownerLogin: stri
   const repos: GithubRepo[] = [];
   let after: string | null = null;
   for (let page = 0; page < MAX_REPO_PAGES; page++) {
-    const data = await query(label, () =>
-      client.graphql<{ repositoryOwner: { repositories: Page<RepoNode> } | null }>(
-        `query OwnedRepos($login: String!, $after: String) {
+    const data = await query(
+      label,
+      () =>
+        client.graphql<{ repositoryOwner: { repositories: Page<RepoNode> } | null }>(
+          `query OwnedRepos($login: String!, $after: String) {
           repositoryOwner(login: $login) {
             repositories(first: 100, after: $after, ownerAffiliations: [OWNER], orderBy: { field: CREATED_AT, direction: ASC }) {
               pageInfo { hasNextPage endCursor }
@@ -73,8 +77,9 @@ export async function ownedRepos(client: Client, label: string, ownerLogin: stri
             }
           }
         }`,
-        { login: ownerLogin, after },
-      ),
+          { login: ownerLogin, after },
+        ),
+      ["NOT_FOUND"],
     );
     const list = data.repositoryOwner?.repositories;
     if (list === undefined) throw new SourceError(`source ${label}: the owner wasn't found`);

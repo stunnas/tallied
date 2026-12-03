@@ -81,7 +81,8 @@ const REVIEWS_PER_PR = 100;
 const REPO_REF = "repository { id isPrivate owner { ... on User { databaseId } ... on Organization { databaseId } } }";
 
 interface RepoRefNode {
-  repository: { id: string; isPrivate: boolean; owner: { databaseId: number } };
+  // Typed as GitHub might send it: anything but false counts as private.
+  repository: { id: string; isPrivate: boolean | null | undefined; owner: { databaseId: number } };
 }
 
 export async function pullRequests(client: Client, label: string, options: ReadOptions): Promise<GithubPullRequest[]> {
@@ -203,13 +204,15 @@ function refOf(node: RepoRefNode): RepoRef {
 }
 
 /** The search's qualifiers, after checking every login in them. */
-export function searchQuery(kind: string, who: string, options: ReadOptions, from: Date, to: Date): string {
-  const logins = [
-    options.login,
-    ...("owner" in options.scope ? [options.scope.owner] : options.scope.exceptOwners).map((o) => o.login),
-  ];
-  for (const login of logins)
-    if (!GITHUB_LOGIN.test(login)) throw new Error("a login in a search isn't a GitHub login");
+export function searchQuery(
+  label: string,
+  kind: string,
+  who: string,
+  options: ReadOptions,
+  from: Date,
+  to: Date,
+): string {
+  checkLogins(label, options);
   const where =
     "owner" in options.scope
       ? `${qualifier(options.scope.owner.kind)}:${options.scope.owner.login}`
@@ -252,7 +255,7 @@ async function search<T>(
   const windows: [Date, Date][] = [[options.from, options.to]];
   while (windows.length > 0) {
     const [from, to] = windows.shift() as [Date, Date];
-    const text = searchQuery(kind, who, options, from, to);
+    const text = searchQuery(label, kind, who, options, from, to);
     let after: string | null = null;
     for (let page = 0; ; page++) {
       const data = await query(label, () =>

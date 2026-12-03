@@ -12,7 +12,12 @@ const REPOS: Record<string, unknown> = {
 const github = () =>
   fakeGithub({
     graphql: {
-      RepoByName: (variables) => ({ data: { repository: REPOS[`${variables.owner}/${variables.name}`] ?? null } }),
+      RepoByName: (variables) => {
+        const repository = REPOS[`${variables.owner}/${variables.name}`];
+        return repository === undefined
+          ? { data: { repository: null }, errors: [{ type: "NOT_FOUND", path: ["repository"] }] }
+          : { data: { repository } };
+      },
     },
   });
 

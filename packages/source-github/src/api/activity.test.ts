@@ -24,11 +24,11 @@ const pr = (id: string, extra: Record<string, unknown> = {}) => ({
 
 describe("searchQuery", () => {
   test("reads one owner's repos with user: or org:", () => {
-    expect(searchQuery("is:pr", `author:${ME.login}`, MINE, SPAN.from, SPAN.to)).toBe(
+    expect(searchQuery("s1", "is:pr", `author:${ME.login}`, MINE, SPAN.from, SPAN.to)).toBe(
       "is:pr author:octo-cat user:octo-cat created:2026-01-01T00:00:00Z..2026-12-03T12:00:00Z",
     );
     const org: ReadOptions = { ...MINE, scope: { owner: { login: ORG.login, kind: "Organization" } } };
-    expect(searchQuery("is:issue", `author:${ME.login}`, org, SPAN.from, SPAN.to)).toContain(" org:acme-labs ");
+    expect(searchQuery("s1", "is:issue", `author:${ME.login}`, org, SPAN.from, SPAN.to)).toContain(" org:acme-labs ");
   });
 
   test("leaves out every source owner when reading elsewhere", () => {
@@ -41,14 +41,16 @@ describe("searchQuery", () => {
         ],
       },
     };
-    expect(searchQuery("is:pr", `author:${ME.login}`, elsewhere, SPAN.from, SPAN.to)).toBe(
+    expect(searchQuery("s1", "is:pr", `author:${ME.login}`, elsewhere, SPAN.from, SPAN.to)).toBe(
       "is:pr author:octo-cat -user:octo-cat -org:acme-labs created:2026-01-01T00:00:00Z..2026-12-03T12:00:00Z",
     );
   });
 
   test("refuses a login that could change the query", () => {
     const bad: ReadOptions = { ...MINE, scope: { owner: { login: "x repo:other/thing", kind: "User" } } };
-    expect(() => searchQuery("is:pr", "author:x", bad, SPAN.from, SPAN.to)).toThrow("isn't a GitHub login");
+    expect(() => searchQuery("s1", "is:pr", "author:x", bad, SPAN.from, SPAN.to)).toThrow(
+      "source s1: a login in a search isn't a GitHub login",
+    );
   });
 });
 
@@ -272,5 +274,15 @@ describe("search's edges", () => {
     expect(result.map((review) => [review.state, review.pullRequestReadyAt])).toEqual([
       ["COMMENTED", "2026-03-01T08:00:00Z"],
     ]);
+  });
+
+  test("refuses an error with no type, and a RATE_LIMITED error that still comes with data", async () => {
+    for (const errors of [[{ message: "something" }], [{ type: "RATE_LIMITED" }]]) {
+      const queue = Array.from({ length: 5 }, () => ({ body: { ...searchPage([pr("PR_1")]), errors } }));
+      const github = fakeGithub({ queue });
+      await expect(pullRequests(fakeClient(github), "s1", MINE)).rejects.toThrow(
+        /GitHub returned (UNKNOWN|RATE_LIMITED)$/,
+      );
+    }
   });
 });

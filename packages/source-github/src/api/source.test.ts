@@ -97,18 +97,26 @@ describe("identifySource", () => {
     expect((await identifySource(fakeClient(github), "s1", undefined)).owner.login).toBe(ORG.login);
   });
 
-  const broken: [string, Record<string, unknown>, Record<string, () => unknown>, RegExp][] = [
-    ["a repo list that isn't a list", { "/user/repos?per_page=100&page=1": { message: "x" } }, {}, /wasn't a list/],
+  const broken: [string, Record<string, unknown>, Record<string, () => unknown>, string | undefined, RegExp][] = [
+    [
+      "a repo list that isn't a list",
+      { "/user/repos?per_page=100&page=1": { message: "x" } },
+      {},
+      undefined,
+      /wasn't a list/,
+    ],
     [
       "a private repo with no owner number",
       { "/user/repos?per_page=100&page=1": [{ private: true, owner: {} }] },
       {},
+      undefined,
       /was malformed/,
     ],
     [
       "an account lookup with no login",
       { "/user/repos?per_page=100&page=1": [restRepo(ORG.databaseId, true)], [`/user/${ORG.databaseId}`]: {} },
       {},
+      undefined,
       /didn't name the token's owner/,
     ],
     [
@@ -118,24 +126,26 @@ describe("identifySource", () => {
         [`/user/${ORG.databaseId}`]: { login: ORG.login },
       },
       { Owner: owner(ME, "User") },
+      undefined,
       /named a different owner/,
     ],
     [
       "an owner that isn't found",
       { "/user/repos?per_page=100&page=1": [] },
       { Owner: () => ({ data: { repositoryOwner: null }, errors: [{ type: "NOT_FOUND" }] }) },
+      "nobody-here",
       /the owner wasn't found/,
     ],
     [
       "an error GitHub sends with the viewer",
       { "/user/repos?per_page=100&page=1": [] },
       { Viewer: () => ({ data: { viewer: ME }, errors: [{ type: "FORBIDDEN" }] }) },
+      undefined,
       /GitHub returned FORBIDDEN/,
     ],
   ];
-  test.each(broken)("stops on %s", async (_, rest, graphql, message) => {
+  test.each(broken)("stops on %s", async (_, rest, graphql, given, message) => {
     const github = fakeGithub({ graphql: { Viewer: viewer, Owner: owner(ORG, "Organization"), ...graphql }, rest });
-    const given = message.source.includes("wasn't found") ? "nobody-here" : undefined;
     await expect(identifySource(fakeClient(github), "s4", given)).rejects.toThrow(message);
   });
 

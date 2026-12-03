@@ -184,10 +184,13 @@ describe("repo lookups", () => {
         ReposById: (variables) => {
           const ids = variables.ids as string[];
           batches.push(ids.length);
+          // GitHub answers null for a node the token can't see, with a NOT_FOUND error beside it.
+          const missing = ids.indexOf("R_7");
           return {
             data: {
               nodes: ids.map((id) => (id === "R_7" ? null : { __typename: "Repository", ...repoNode(id, "a/b") })),
             },
+            errors: missing === -1 ? [] : [{ type: "NOT_FOUND", path: ["nodes", missing] }],
           };
         },
       },
@@ -201,11 +204,10 @@ describe("repo lookups", () => {
   test("by owner/name, or undefined when the token can't see it", async () => {
     const github = fakeGithub({
       graphql: {
-        RepoByName: (variables) => ({
-          data: {
-            repository: variables.name === "real" ? repoNode("R_3", "octo-cat/real", { isPrivate: true }) : null,
-          },
-        }),
+        RepoByName: (variables) =>
+          variables.name === "real"
+            ? { data: { repository: repoNode("R_3", "octo-cat/real", { isPrivate: true }) } }
+            : { data: { repository: null }, errors: [{ type: "NOT_FOUND", path: ["repository"] }] },
       },
     });
     const client = fakeClient(github);
@@ -285,7 +287,14 @@ describe("apiDays", () => {
 
 describe("repo list edges", () => {
   test("fails when the owner isn't found, or has more repos than a read lists", async () => {
-    const gone = fakeGithub({ graphql: { OwnedRepos: () => ({ data: { repositoryOwner: null } }) } });
+    const gone = fakeGithub({
+      graphql: {
+        OwnedRepos: () => ({
+          data: { repositoryOwner: null },
+          errors: [{ type: "NOT_FOUND", path: ["repositoryOwner"] }],
+        }),
+      },
+    });
     await expect(ownedRepos(fakeClient(gone), "s1", "octo-cat")).rejects.toThrow("source s1: the owner wasn't found");
     const endless = fakeGithub({
       graphql: {
@@ -295,6 +304,36 @@ describe("repo list edges", () => {
       },
     });
     await expect(ownedRepos(fakeClient(endless), "s1", "octo-cat")).rejects.toThrow("more repos than a read lists");
+  });
+
+  test("keeps the releases already read from a repo deleted between pages", async () => {
+    const github = fakeGithub({
+      graphql: {
+        Releases: () => ({
+          data: {
+            nodes: [
+              {
+                id: "R_1",
+                releases: {
+                  pageInfo: { hasNextPage: true, endCursor: "c" },
+                  nodes: [
+                    {
+                      publishedAt: "2026-01-01T00:00:00Z",
+                      isDraft: false,
+                      isPrerelease: false,
+                      author: { login: "octo-cat" },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        }),
+        MoreReleases: () => ({ data: { node: null }, errors: [{ type: "NOT_FOUND", path: ["node"] }] }),
+      },
+    });
+    const releases = await releasesBy(fakeClient(github), "s1", ["R_1"], "octo-cat");
+    expect(releases.map((item) => item.publishedAt)).toEqual(["2026-01-01T00:00:00Z"]);
   });
 
   test("fails when a repo has more releases than a read lists", async () => {
