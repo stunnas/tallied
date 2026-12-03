@@ -3,5 +3,11 @@
   "private": true,
   "type": "module",
   "description": "Reads activity from GitHub (GraphQL plus git) and turns it into the daily rows core expects.",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@tallied/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@tallied/fixtures": "workspace:*"
+  }
 }

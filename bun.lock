@@ -40,6 +40,12 @@
     },
     "packages/source-github": {
       "name": "@tallied/source-github",
+      "dependencies": {
+        "@tallied/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@tallied/fixtures": "workspace:*",
+      },
     },
     "packages/widgets": {
       "name": "@tallied/widgets",
