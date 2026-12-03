@@ -61,16 +61,16 @@ and by Conventional Commit type (`feat`, `fix` and so on, or none), commits by s
 of commits with no gap over two hours), worked out across all the repos the row covers; a commit's message is read only
 for its type, and every merge's type is none. The rules are in the header of
 `packages/core/src/commits/commit-style.ts`. Rows also hold your PRs' flow and your reviews as counts by bin: PRs closed
-without merging, hours to merge, PRs by size, and your reviews by outcome, their comments and how many hours after a PR
-was ready you first reviewed it. No record of a single PR or review is kept, but on a day with one PR or review a row's
-bins describe that one. How long your PRs wait for someone else's first review is a collaborator's timing, so it's
-published only with `firstReviewTimes`, and then only in group rows and public repos' own rows. The rules are in the
-header of `packages/core/src/prs/pr-flow.ts`. What Tallied never publishes is a name or identifier you haven't chosen to
-show. A group whose only active repo is a private one shows that repo's figures and languages, so choose groups with
-that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of the source token's
-repo selection keeps it out of the counts; a public repo can't be left out yet, since every token can read all public
-repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists them in its
-`repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
+without merging, hours to merge, PRs by size, and your reviews by outcome, their comments and how many hours after a
+PR's author marked it ready you first reviewed it (so on a quiet day, roughly when they did). No record of a single PR
+or review is kept, but on a day with one PR or review a row's bins describe that one. How long your PRs wait for someone
+else's first review is published only with `firstReviewTimes` (see below). The rules are in the header of
+`packages/core/src/prs/pr-flow.ts`. What Tallied never publishes is a name or identifier you haven't chosen to show. A
+group whose only active repo is a private one shows that repo's figures and languages, so choose groups with that in
+mind. A source counts every repo its owner owns except forks. Leaving a private repo out of the source token's repo
+selection keeps it out of the counts; a public repo can't be left out yet, since every token can read all public repos.
+Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists them in its `repos`.
+The rules are in the header of `packages/source-github/src/collect.ts`.
 
 - Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
   that isn't in `named.owners` (and doesn't own your Tallied repo): they count like private ones, since their names
