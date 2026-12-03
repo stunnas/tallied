@@ -31,6 +31,8 @@ export interface GithubPullRequest extends RepoRef {
   readonly additions: number;
   readonly deletions: number;
   readonly changedFiles: number;
+  /** When it was opened, or last marked ready for review, for time to first review. */
+  readonly readyAt: string;
   /** When someone other than the user first reviewed it, looked for among its first FIRST_REVIEWS reviews. */
   readonly firstReviewAt: string | undefined;
   readonly reviews: number;
@@ -99,6 +101,7 @@ export async function pullRequests(client: Client, label: string, options: ReadO
     changedFiles: number;
     reviews: { totalCount: number; nodes: ({ submittedAt: string | null; author: { login: string } | null } | null)[] };
     comments: { totalCount: number };
+    timelineItems: { nodes: ({ createdAt: string } | null)[] };
   };
   const nodes = await search<Node>(
     client,
@@ -109,7 +112,8 @@ export async function pullRequests(client: Client, label: string, options: ReadO
     `
     ... on PullRequest { id createdAt mergedAt closedAt state isDraft additions deletions changedFiles ${REPO_REF}
       reviews(first: ${FIRST_REVIEWS}) { totalCount nodes { submittedAt author { login } } }
-      comments { totalCount } }`,
+      comments { totalCount }
+      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } } }`,
   );
   return nodes.map((node) => ({
     ...refOf(node),
@@ -122,6 +126,7 @@ export async function pullRequests(client: Client, label: string, options: ReadO
     additions: node.additions,
     deletions: node.deletions,
     changedFiles: node.changedFiles,
+    readyAt: node.timelineItems.nodes.find((item) => item !== null)?.createdAt ?? node.createdAt,
     firstReviewAt:
       node.reviews.nodes.find((review) => review?.submittedAt && review.author?.login.toLowerCase() !== login)
         ?.submittedAt ?? undefined,

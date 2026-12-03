@@ -18,6 +18,7 @@ const pr = (id: string, extra: Record<string, unknown> = {}) => ({
   ...repoRef("R_1"),
   reviews: { totalCount: 0, nodes: [] },
   comments: { totalCount: 2 },
+  timelineItems: { nodes: [] },
   title: "a title that must never be kept",
   ...extra,
 });
@@ -86,10 +87,28 @@ describe("pullRequests", () => {
         additions: 40,
         deletions: 4,
         changedFiles: 3,
+        readyAt: "2026-03-02T10:00:00Z",
         firstReviewAt: "2026-03-02T12:00:00Z",
         reviews: 3,
         comments: 2,
       },
+    ]);
+  });
+
+  test("takes a PR's last ready-for-review time as when it became ready, and its opening otherwise", async () => {
+    const github = fakeGithub({
+      graphql: {
+        Search: () =>
+          searchPage([
+            pr("PR_1", { isDraft: true, timelineItems: { nodes: [null, { createdAt: "2026-03-05T08:00:00Z" }] } }),
+            pr("PR_2"),
+          ]),
+      },
+    });
+    const read = await pullRequests(fakeClient(github), "s1", MINE);
+    expect(read.map((p) => [p.id, p.readyAt])).toEqual([
+      ["PR_1", "2026-03-05T08:00:00Z"],
+      ["PR_2", "2026-03-02T10:00:00Z"],
     ]);
   });
 
