@@ -37,8 +37,8 @@ publishing what you approved, and list the change in their summary until you sta
 branch with the box ticked. Ticking it approves everything in `tallied.yml` on that branch at that moment, so check the
 file first. Only a new run you start yourself can approve; the box does nothing on a re-run (it keeps the first
 attempt's `tallied.yml`, which may be out of date), on a scheduled run, on another branch, or on a run someone else
-starts. Re-running only a run's failed jobs publishes nothing, since its files were checked by an earlier attempt: start
-a new run instead.
+starts. Re-running only a run's failed jobs never publishes an earlier attempt's files: if `read` passed before,
+nothing is published, and if `read` runs again, it approves nothing, like a scheduled run. To approve, start a new run.
 
 What you approved is read back from your deployed `tallied.json`, so the `read` job needs `pages: read` to find your
 Pages site. If that read fails (GitHub is down, the site isn't HTTPS, or the file is damaged or from an older version of
