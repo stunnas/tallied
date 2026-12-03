@@ -91,6 +91,23 @@ describe("logArgs and newNonce", () => {
     expect(format).toContain(`separator=%x1d${N}`);
   });
 
+  test("reads HEAD with files by default, headers only on request, or just the given commits", () => {
+    expect(logArgs(N)).toContain("--numstat");
+    expect(logArgs(N).at(-1)).toBe("HEAD");
+    const headers = logArgs(N, { files: false });
+    expect(headers).not.toContain("--numstat");
+    expect(headers).not.toContain("-M");
+    const some = logArgs(N, { commits: [A, B] });
+    expect(some.slice(-3)).toEqual(["--no-walk=unsorted", A, B]);
+    expect(some).not.toContain("HEAD");
+  });
+
+  test("refuses commits that aren't full SHAs, or none at all", () => {
+    expect(() => logArgs(N, { commits: [] })).toThrow("full SHAs");
+    expect(() => logArgs(N, { commits: ["HEAD"] })).toThrow("full SHAs");
+    expect(() => logArgs(N, { commits: ["--all"] })).toThrow("full SHAs");
+  });
+
   test("refuses a nonce that isn't 32 hex digits", () => {
     expect(() => logArgs("abc")).toThrow(/32 hex digits/);
     expect(() => logArgs(`${N.slice(0, 31)})`)).toThrow(/32 hex digits/);

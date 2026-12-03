@@ -20,6 +20,7 @@
 // anyone who can push to a counted repo can commit under the user's address.
 
 import { type LanguageLines, languageOfPath, MAX_CHECKED_PATH, type ResolvedConfig, skippedPath } from "@tallied/core";
+import { dayFormatter } from "../day.ts";
 import { compileExclude } from "./exclude.ts";
 import type { LogCommit, LogFile } from "./log.ts";
 
@@ -76,21 +77,23 @@ function mineTest(identity: Identity): (email: string) => boolean {
   };
 }
 
-/** A function giving the calendar day, as YYYY-MM-DD, that an instant falls on in a time zone. */
-export function dayFormatter(timezone: string): (isoDate: string) => string | undefined {
-  const format = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  return (isoDate) => {
-    const instant = new Date(isoDate);
-    if (Number.isNaN(instant.getTime())) return undefined;
-    const parts = format.formatToParts(instant);
-    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-    return `${part("year")}-${part("month")}-${part("day")}`;
-  };
+/** Everyone on a commit, by lowercased address: its author and co-authors, bots and empty addresses left out. */
+function peopleOn(commit: LogCommit): Set<string> {
+  const people = new Set<string>();
+  for (const { name, email } of [
+    { name: commit.authorName, email: commit.authorEmail },
+    ...commit.coAuthors.map(trailerPerson),
+  ]) {
+    const lower = email.trim().toLowerCase();
+    if (lower !== "" && !isBot(name, lower)) people.add(lower);
+  }
+  return people;
+}
+
+/** A test for the commits countCommits counts: not a bot's, and with the user as author or co-author. */
+export function usersCommit(identity: Identity): (commit: LogCommit) => boolean {
+  const isMine = mineTest(identity);
+  return (commit) => !isBot(commit.authorName, commit.authorEmail) && [...peopleOn(commit)].some(isMine);
 }
 
 type CountedFile = LogFile & { readonly added: number; readonly removed: number };
@@ -110,14 +113,7 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
 
   for (const commit of commits) {
     if (isBot(commit.authorName, commit.authorEmail)) continue;
-    const people = new Set<string>();
-    for (const { name, email } of [
-      { name: commit.authorName, email: commit.authorEmail },
-      ...commit.coAuthors.map(trailerPerson),
-    ]) {
-      const lower = email.trim().toLowerCase();
-      if (lower !== "" && !isBot(name, lower)) people.add(lower);
-    }
+    const people = peopleOn(commit);
     const mine = [...people].filter(isMine);
     if (mine.length === 0) continue;
 
