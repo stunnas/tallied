@@ -92,7 +92,7 @@ export const LOCKFILES: readonly string[] = [
 
 const LOCKFILE_NAMES: ReadonlySet<string> = new Set(LOCKFILES);
 
-/** Why a changed file won't count toward lines, or undefined when it counts. */
+/** Why a changed file is left out, or undefined when none of these rules applies or the path is too long to check. */
 export function skippedPath(path: string): SkippedPath | undefined {
   const base = path.slice(path.lastIndexOf("/") + 1);
   if (LOCKFILE_NAMES.has(base)) return "lockfile";

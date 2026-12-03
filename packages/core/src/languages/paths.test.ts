@@ -67,7 +67,7 @@ describe("skippedPath", () => {
     expect(performance.now() - started).toBeLessThan(1000);
   });
 
-  test("checks a vendored path exactly MAX_CHECKED_PATH long, and counts one a character longer", () => {
+  test("checks a vendored path exactly MAX_CHECKED_PATH long, and leaves one a character longer unchecked", () => {
     const at = `vendor/${"x".repeat(MAX_CHECKED_PATH - "vendor/".length - 3)}.js`;
     expect(at).toHaveLength(MAX_CHECKED_PATH);
     expect(skippedPath(at)).toBe("vendored");

@@ -1,7 +1,7 @@
 // The standard fixture repos. Each covers one thing the git half must get right, and its commits are chosen so the
 // right answer is obvious from the spec; the metric tests are meant to build these and assert exact numbers. Where a
 // description names a rule (bots, lockfiles, the import threshold), it's the rule the metric code is meant to follow;
-// that code, not this file, will be the rule's home.
+// that code (source-github's src/git/count.ts), not this file, is the rule's home.
 import type { RepoSpec } from "./git-repo.ts";
 import { PEOPLE } from "./people.ts";
 
