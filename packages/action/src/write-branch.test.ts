@@ -92,6 +92,13 @@ describe("writeBranch", () => {
     expect(git("ls-tree", "--name-only", BRANCH)).toContain("tallied.json");
   });
 
+  test("a local path is refused outside tests, so the token only ever goes over https", async () => {
+    await expect(
+      writeBranch({ filesDir: files, remote, token: "t0ken", date: "2026-12-02", workRoot: work }),
+    ).rejects.toThrow("Couldn't write the tallied branch (ls-remote: git exited 128).");
+    expect(git("branch", "--list", BRANCH)).toBe("");
+  });
+
   test("a remote it can't reach stops the run and leaves no work folder behind", async () => {
     await expect(write({ filesDir: files, remote: join(root, "missing.git"), date: "2026-12-02" })).rejects.toThrow(
       "Couldn't write the tallied branch (ls-remote: git exited 128).",

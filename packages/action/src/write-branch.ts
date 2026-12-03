@@ -3,7 +3,7 @@
 // source-github's shared runner, which isolates it, limits it to https, hands it the token through a credential helper
 // and bounds each command's time; a failure names the git step and how it failed, never the remote. A file:// remote,
 // which only GITHUB_SERVER_URL can give (a workflow can't change it; the smoke test uses one), is written over the
-// file protocol and never gets the token.
+// file protocol and never gets the token. The token is offered to github.com only, so the Action writes only there.
 
 import { cp, lstat, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -94,16 +94,22 @@ async function refuseUnsafe(dir: string): Promise<void> {
   }
 }
 
+/** The git command in an argument list, past any leading `-c name=value` pairs: the step a failure names. */
+function commandOf(args: readonly string[]): string {
+  let index = 0;
+  while (args[index] === "-c") index += 2;
+  return args[index] ?? "git";
+}
+
 function gitIn(cwd: string, token: string | undefined, allowLocal: boolean) {
   const run = gitRunner({ home: cwd, token, allowLocal });
   return async (...args: string[]): Promise<string> => {
     try {
       return await run(cwd, args);
     } catch (error) {
-      if (error instanceof GitError)
-        throw new Error(
-          `Couldn't write the tallied branch (${args.find((a) => !a.startsWith("-") && !a.includes("=")) ?? "git"}: ${error.message}).`,
-        );
+      if (error instanceof GitError) {
+        throw new Error(`Couldn't write the tallied branch (${commandOf(args)}: ${error.message}).`);
+      }
       throw error;
     }
   };

@@ -5,13 +5,14 @@
 //   and TALLIED_EMAILS), publishes, runs the leak test, the card check and the data file's size limit, and writes the
 //   files to `out-dir` only when every check passes. The workflow then uploads that folder. The job summary lists what
 //   was approved or is waiting. Every token, email, owner and private name the run learns is masked in the log before
-//   anything about the run is logged.
+//   anything about the run is logged, except terms too short to mask (mask.ts).
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
+import { type ResolvedConfig, readConfig } from "@tallied/core";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { fetchBaseline } from "./baseline.ts";
@@ -88,25 +89,25 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
   const configText = await readFile(inputs.configPath, "utf8");
   const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
   const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
-  const sources = await collectSources(wf, env, outside, now, {
-    configText,
-    approved,
-    approveWidening,
-    talliedOwner,
-  });
+  const parsed = readConfig(configText);
+  // An invalid config collects nothing; readRun reports it.
+  const fromSources = parsed.ok
+    ? await collectSources(wf, env, outside, now, {
+        config: publishingConfig(parsed.value, approved, approveWidening),
+        talliedOwner,
+      })
+    : { sourceProblems: [] };
   const result = readRun({
     configText,
     configName: inputs.configPath,
     now,
     talliedOwner,
     approved,
-    ...sources,
+    ...fromSources,
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,
     ...(refusal === undefined ? {} : { approvalRefusal: refusal }),
   });
-  // Masked before anything about the run is logged, so a failed check can't print a private name either.
-  if (result.collected !== undefined) maskAll(privateTerms(result.collected), wf.setSecret);
   if (!result.ok) {
     for (const problem of result.problems) wf.error(problem);
     throw new Error(`Nothing was written: ${result.problems.length} problem(s) found.`);
@@ -127,16 +128,16 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
 }
 
 interface SourcesInput {
-  readonly configText: string;
-  readonly approved: Parameters<typeof publishingConfig>[1];
-  readonly approveWidening: boolean;
+  /** The config the run publishes with, so a source that isn't approved is never read. */
+  readonly config: ResolvedConfig;
   readonly talliedOwner: string;
 }
 
 /**
  * Collects from the sources the published config lists. Every secret value is masked before anything is logged, and
  * so is every private name, owner and ID collected. A source's failure names only its label, and becomes a problem
- * that stops the run, like a missing token. An invalid config collects nothing; readRun reports it.
+ * that stops the run, like a missing token. Any other failure is replaced by a fixed message, so its text, which this
+ * run didn't write, can't reach the log before the names it might hold are masked.
  */
 async function collectSources(
   wf: Workflow,
@@ -149,8 +150,8 @@ async function collectSources(
   terms?: CollectResult["terms"];
   sourceProblems: string[];
 }> {
-  const config = publishingConfig(input.configText, input.approved, input.approveWidening);
-  if (config === undefined || config.sources.length === 0) return { sourceProblems: [] };
+  const { config } = input;
+  if (config.sources.length === 0) return { sourceProblems: [] };
   const emails = (env.TALLIED_EMAILS ?? "")
     .split(/[,\n]/)
     .map((email) => email.trim())
@@ -161,10 +162,7 @@ async function collectSources(
     token: env[source.secret] ?? "",
     ownerLogin: env[`${source.secret}_OWNER`]?.trim() || undefined,
   }));
-  maskAll(
-    [...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails].filter((term) => term.length >= 3),
-    wf.setSecret,
-  );
+  maskAll([...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails], wf.setSecret);
   const missing = sources.filter((source) => source.token === "");
   if (missing.length > 0) {
     return {
@@ -182,10 +180,7 @@ async function collectSources(
       now,
     });
     maskAll(
-      [
-        ...privateTerms({ generatedAt: "", timezone: "", repos: result.repos, days: [] }),
-        ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""]),
-      ].filter((term) => term.length >= 3),
+      [...privateTerms(result), ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""])],
       wf.setSecret,
     );
     return {
@@ -195,7 +190,7 @@ async function collectSources(
     };
   } catch (error) {
     if (error instanceof SourceError) return { sourceProblems: [error.message] };
-    throw error;
+    throw new Error("Collecting from the sources failed unexpectedly; nothing was written.");
   }
 }
 

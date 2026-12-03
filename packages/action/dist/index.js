@@ -6947,369 +6947,6 @@ var require_public_api = __commonJS(function(exports) {
 // packages/action/src/main.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
-
-// packages/source-github/src/api/body.ts
-async function readCapped(response, maxBytes) {
-  const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > maxBytes) {
-    await response.body?.cancel();
-    return;
-  }
-  const reader = response.body?.getReader();
-  if (reader === undefined)
-    return "";
-  const chunks = [];
-  let size = 0;
-  for (;; ) {
-    const { done, value } = await reader.read();
-    if (done)
-      break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      return;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-// packages/source-github/src/api/client.ts
-var API = "https://api.github.com";
-var RETRIES = 3;
-var RATE_LIMIT_WAITS = 5;
-var MAX_WAIT_MS = 15 * 60 * 1000;
-var REQUEST_TIMEOUT_MS = 60000;
-var MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
-
-class ClientError extends Error {
-  name = "ClientError";
-}
-var defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-function createClient(options) {
-  const get = options.fetch ?? fetch;
-  const sleep = options.sleep ?? defaultSleep;
-  const now = options.now ?? Date.now;
-  const maxBytes = options.maxResponseBytes ?? MAX_RESPONSE_BYTES;
-  const headers = {
-    authorization: `Bearer ${options.token}`,
-    accept: "application/vnd.github+json",
-    "x-github-api-version": "2022-11-28",
-    "user-agent": "tallied"
-  };
-  async function request(what, path, init) {
-    let attempt = 0;
-    let waits = 0;
-    for (;; ) {
-      let response;
-      try {
-        response = await get(`${API}${path}`, {
-          ...init,
-          headers: { ...headers, ...init.headers },
-          redirect: "error",
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        });
-      } catch {
-        if (attempt < RETRIES) {
-          await sleep(backoff(attempt++));
-          continue;
-        }
-        throw new ClientError(`${what} failed: no answer from GitHub after ${RETRIES + 1} tries`);
-      }
-      const wait = rateLimitWait(response, now());
-      if (wait !== undefined) {
-        await response.body?.cancel();
-        if (wait > MAX_WAIT_MS)
-          throw new ClientError(`${what} failed: rate limited for longer than the run waits`);
-        if (waits < RATE_LIMIT_WAITS) {
-          waits++;
-          await sleep(wait);
-          continue;
-        }
-        throw new ClientError(`${what} failed: still rate limited after waiting`);
-      }
-      if (response.status >= 500 && attempt < RETRIES) {
-        await response.body?.cancel();
-        await sleep(backoff(attempt++));
-        continue;
-      }
-      if (response.status !== 200) {
-        await response.body?.cancel();
-        throw new ClientError(`${what} failed: GitHub answered ${response.status}`);
-      }
-      let text;
-      try {
-        const body = await readCapped(response, maxBytes);
-        if (body === undefined)
-          throw new ClientError(`${what} failed: GitHub's answer was too large`);
-        text = body;
-      } catch (error) {
-        if (error instanceof ClientError)
-          throw error;
-        if (attempt < RETRIES) {
-          await sleep(backoff(attempt++));
-          continue;
-        }
-        throw new ClientError(`${what} failed: GitHub's answer was cut off ${RETRIES + 1} times`);
-      }
-      try {
-        return JSON.parse(text);
-      } catch {
-        throw new ClientError(`${what} failed: GitHub's answer wasn't JSON`);
-      }
-    }
-  }
-  return {
-    async graphql(query, variables) {
-      for (let attempt = 0;; attempt++) {
-        const body = await request("a GraphQL query", "/graphql", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ query, variables })
-        });
-        const errors = Array.isArray(body.errors) ? body.errors.map(errorShape) : [];
-        if (errors.some((error) => error.type === "RATE_LIMITED") && attempt < RETRIES) {
-          await sleep(Math.min(MAX_WAIT_MS, 60000 * (attempt + 1)));
-          continue;
-        }
-        if (body.data === undefined || body.data === null) {
-          throw new ClientError(`a GraphQL query failed: ${describeErrors(errors)}`);
-        }
-        return { data: body.data, errors };
-      }
-    },
-    async rest(path) {
-      if (!path.startsWith("/") || path.startsWith("//"))
-        throw new ClientError("a REST path must start with one /");
-      return await request("a REST read", path, { method: "GET" });
-    }
-  };
-}
-function errorShape(error) {
-  const { type, path } = error ?? {};
-  return {
-    ...typeof type === "string" && /^[A-Z_]{1,40}$/.test(type) ? { type } : {},
-    ...Array.isArray(path) ? { path: path.filter((p) => typeof p === "number" || typeof p === "string") } : {}
-  };
-}
-function describeErrors(errors) {
-  const types = [...new Set(errors.map((error) => error.type ?? "UNKNOWN"))];
-  return types.length === 0 ? "no data and no error" : `GitHub returned ${types.join(", ")}`;
-}
-function backoff(attempt) {
-  return 1000 * 2 ** attempt;
-}
-function rateLimitWait(response, nowMs) {
-  if (response.status !== 403 && response.status !== 429)
-    return;
-  const retryAfter = response.headers.get("retry-after");
-  if (retryAfter !== null && /^\d{1,6}$/.test(retryAfter))
-    return Number(retryAfter) * 1000;
-  if (response.headers.get("x-ratelimit-remaining") === "0") {
-    const reset = response.headers.get("x-ratelimit-reset");
-    if (reset !== null && /^\d{1,12}$/.test(reset))
-      return Math.max(1000, Number(reset) * 1000 - nowMs + 1000);
-    return 60000;
-  }
-  return response.status === 429 ? 60000 : undefined;
-}
-// packages/source-github/src/api/errors.ts
-class SourceError extends Error {
-  name = "SourceError";
-}
-async function guarded(label, call) {
-  try {
-    return await call();
-  } catch (error) {
-    if (error instanceof ClientError)
-      throw new SourceError(`source ${label}: ${error.message}`);
-    throw error;
-  }
-}
-async function query(label, call, allowed = []) {
-  const answer = await guarded(label, call);
-  const refused = answer.errors.filter((error) => !allowed.includes(error.type ?? ""));
-  if (refused.length > 0)
-    throw new SourceError(`source ${label}: a GraphQL query failed: ${describeErrors(refused)}`);
-  return answer.data;
-}
-
-// packages/source-github/src/api/repos.ts
-var MAX_REPO_PAGES = 100;
-var MAX_RELEASE_PAGES = 100;
-var REPO_FIELDS = `id databaseId nameWithOwner isPrivate isFork isArchived isEmpty stargazerCount forkCount createdAt pushedAt
-  owner { id ... on User { databaseId } ... on Organization { databaseId } }`;
-async function ownedRepos(client, label, ownerLogin) {
-  const repos = [];
-  let after = null;
-  for (let page = 0;page < MAX_REPO_PAGES; page++) {
-    const data = await query(label, () => client.graphql(`query OwnedRepos($login: String!, $after: String) {
-          repositoryOwner(login: $login) {
-            repositories(first: 100, after: $after, ownerAffiliations: [OWNER], orderBy: { field: CREATED_AT, direction: ASC }) {
-              pageInfo { hasNextPage endCursor }
-              nodes { ${REPO_FIELDS} }
-            }
-          }
-        }`, { login: ownerLogin, after }), ["NOT_FOUND"]);
-    const list = data.repositoryOwner?.repositories;
-    if (list === undefined)
-      throw new SourceError(`source ${label}: the owner wasn't found`);
-    for (const node of list.nodes)
-      if (node !== null)
-        repos.push(repoFrom(node));
-    if (!list.pageInfo.hasNextPage)
-      return repos;
-    after = list.pageInfo.endCursor;
-  }
-  throw new SourceError(`source ${label}: the owner has more repos than a read lists`);
-}
-async function reposById(client, label, ids) {
-  const repos = [];
-  for (let start = 0;start < ids.length; start += 100) {
-    const batch = ids.slice(start, start + 100);
-    const data = await query(label, () => client.graphql(`query ReposById($ids: [ID!]!) { nodes(ids: $ids) { __typename ... on Repository { ${REPO_FIELDS} } } }`, { ids: batch }), ["NOT_FOUND"]);
-    for (const node of data.nodes)
-      if (node?.__typename === "Repository")
-        repos.push(repoFrom(node));
-  }
-  return repos;
-}
-async function repoByName(client, label, name) {
-  const [owner, repo, extra] = name.split("/");
-  if (owner === undefined || repo === undefined || extra !== undefined)
-    return;
-  const data = await query(label, () => client.graphql(`query RepoByName($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${REPO_FIELDS} } }`, { owner, name: repo }), ["NOT_FOUND"]);
-  return data.repository === null ? undefined : repoFrom(data.repository);
-}
-async function releasesBy(client, label, repoIds, login) {
-  const releases = [];
-  const keep = (repo, nodes) => {
-    for (const node of nodes) {
-      if (node === null || node.isDraft || node.publishedAt === null)
-        continue;
-      if (node.author?.login.toLowerCase() !== login.toLowerCase())
-        continue;
-      releases.push({ repo, publishedAt: node.publishedAt, prerelease: node.isPrerelease });
-    }
-  };
-  for (let start = 0;start < repoIds.length; start += 100) {
-    const data = await query(label, () => client.graphql(`query Releases($ids: [ID!]!) { nodes(ids: $ids) { ... on Repository { id
-          releases(first: 100, orderBy: { field: CREATED_AT, direction: ASC }) {
-            pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`, { ids: repoIds.slice(start, start + 100) }), ["NOT_FOUND"]);
-    for (const node of data.nodes) {
-      if (node?.releases === undefined)
-        continue;
-      keep(node.id, node.releases.nodes);
-      if (node.releases.pageInfo.hasNextPage && node.releases.pageInfo.endCursor !== null) {
-        await moreReleases(client, label, node.id, node.releases.pageInfo.endCursor, keep);
-      }
-    }
-  }
-  return releases;
-}
-var RELEASE_FIELDS = "publishedAt isDraft isPrerelease author { login }";
-async function moreReleases(client, label, repo, cursor, keep) {
-  let after = cursor;
-  for (let page = 0;page < MAX_RELEASE_PAGES; page++) {
-    const data = await query(label, () => client.graphql(`query MoreReleases($id: ID!, $after: String) { node(id: $id) { ... on Repository {
-          releases(first: 100, after: $after, orderBy: { field: CREATED_AT, direction: ASC }) {
-            pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`, { id: repo, after }), ["NOT_FOUND"]);
-    const list = data.node?.releases;
-    if (list === undefined)
-      return;
-    keep(repo, list.nodes);
-    after = list.pageInfo.hasNextPage ? list.pageInfo.endCursor : null;
-    if (after === null)
-      return;
-  }
-  throw new SourceError(`source ${label}: a repo has more releases than a read lists`);
-}
-function repoFrom(node) {
-  return {
-    id: node.id,
-    databaseId: node.databaseId,
-    name: node.nameWithOwner,
-    ownerId: node.owner.id,
-    ownerDatabaseId: node.owner.databaseId,
-    private: node.isPrivate !== false,
-    fork: node.isFork,
-    archived: node.isArchived,
-    empty: node.isEmpty,
-    stars: node.stargazerCount,
-    forks: node.forkCount,
-    createdAt: node.createdAt,
-    pushedAt: node.pushedAt ?? undefined
-  };
-}
-
-// packages/source-github/src/api/config-repos.ts
-function ownerLogin(name) {
-  return (name.split("/")[0] ?? "").toLowerCase();
-}
-function shownOwnerLogins(namedOwners, talliedOwner) {
-  return new Set([...namedOwners, talliedOwner].map((login) => login.toLowerCase()));
-}
-async function checkNamedRepos(client, label, refs, rules) {
-  const named = shownOwnerLogins(rules.namedOwners, rules.talliedOwner);
-  const sourceOwners = new Set(rules.sourceOwners);
-  const repos = [];
-  const problems = [];
-  for (const ref of refs) {
-    const repo = await repoByName(client, label, ref.name);
-    if (repo === undefined) {
-      problems.push(`${ref.place}: no public repo by that name; give a private repo by its node ID`);
-    } else if (repo.private) {
-      problems.push(`${ref.place}: that repo is private; give it by its node ID so its name stays out of the config`);
-    } else if (sourceOwners.has(repo.ownerDatabaseId) && !named.has(ownerLogin(repo.name))) {
-      problems.push(`${ref.place}: its owner is a source owner that isn't in named.owners`);
-    } else {
-      repos.push({ place: ref.place, id: repo.id });
-    }
-  }
-  return { repos, problems };
-}
-// packages/source-github/src/day.ts
-function dayFormatter(timezone) {
-  const format = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  });
-  return (isoDate) => {
-    const instant = new Date(isoDate);
-    if (Number.isNaN(instant.getTime()))
-      return;
-    const parts = format.formatToParts(instant);
-    const part = (type) => parts.find((p) => p.type === type)?.value ?? "";
-    return `${part("year")}-${part("month")}-${part("day")}`;
-  };
-}
-
-// packages/source-github/src/api/daily.ts
-function apiDays(lists, timezone) {
-  const dayOf = dayFormatter(timezone);
-  const days = new Map;
-  const add = (repo, at, field) => {
-    if (at === undefined)
-      return;
-    const date = dayOf(at);
-    if (date === undefined)
-      return;
-    const key = `${date} ${repo}`;
-    const day = days.get(key) ?? { date, repo, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
-    day[field] += 1;
-    days.set(key, day);
-  };
-  for (const pr of lists.pullRequests) {
-    add(pr.repo, pr.createdAt, "prsOpened");
-    add(pr.repo, pr.mergedAt, "prsMerged");
-  }
-  for (const review of lists.reviews)
-    add(review.repo, review.submittedAt, "reviews");
-  for (const issue of lists.issues)
-    add(issue.repo, issue.createdAt, "issuesOpened");
-  return [...days.values()].sort((a, b) => a.date === b.date ? a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0 : a.date < b.date ? -1 : 1);
-}
 // packages/core/src/languages/linguist-languages.json
 var linguist_languages_default = {
   source: "https://github.com/github-linguist/linguist/tree/e0c78d62c42abae6122235d8e68a7aa43eef89da/lib/linguist",
@@ -15896,14 +15533,14 @@ var RepoNodeId = String2({
   pattern: "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
   description: "A GitHub repository node ID. Private repos are referred to only this way."
 });
-var ownerLogin2 = "[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}";
-var GITHUB_LOGIN = new RegExp(`^${ownerLogin2}$`);
+var ownerLogin = "[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}";
+var GITHUB_LOGIN = new RegExp(`^${ownerLogin}$`);
 var OwnerLogin = String2({
-  pattern: `^${ownerLogin2}$`,
+  pattern: `^${ownerLogin}$`,
   description: "A GitHub account or organization login the user chose to show by name."
 });
 var PublicRepoName = String2({
-  pattern: `^${ownerLogin2}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$`,
+  pattern: `^${ownerLogin}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$`,
   description: "A repository as owner/name."
 });
 var LanguageName = PlainText(100, "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown.");
@@ -19646,6 +19283,368 @@ function languageIssues(languages, table, row) {
   });
   return issues;
 }
+// packages/source-github/src/api/body.ts
+async function readCapped(response, maxBytes) {
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  if (declared > maxBytes) {
+    await response.body?.cancel();
+    return;
+  }
+  const reader = response.body?.getReader();
+  if (reader === undefined)
+    return "";
+  const chunks = [];
+  let size = 0;
+  for (;; ) {
+    const { done, value } = await reader.read();
+    if (done)
+      break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+// packages/source-github/src/api/client.ts
+var API = "https://api.github.com";
+var RETRIES = 3;
+var RATE_LIMIT_WAITS = 5;
+var MAX_WAIT_MS = 15 * 60 * 1000;
+var REQUEST_TIMEOUT_MS = 60000;
+var MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
+
+class ClientError extends Error {
+  name = "ClientError";
+}
+var defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function createClient(options) {
+  const get = options.fetch ?? fetch;
+  const sleep = options.sleep ?? defaultSleep;
+  const now = options.now ?? Date.now;
+  const maxBytes = options.maxResponseBytes ?? MAX_RESPONSE_BYTES;
+  const headers = {
+    authorization: `Bearer ${options.token}`,
+    accept: "application/vnd.github+json",
+    "x-github-api-version": "2022-11-28",
+    "user-agent": "tallied"
+  };
+  async function request(what, path, init) {
+    let attempt = 0;
+    let waits = 0;
+    for (;; ) {
+      let response;
+      try {
+        response = await get(`${API}${path}`, {
+          ...init,
+          headers: { ...headers, ...init.headers },
+          redirect: "error",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        });
+      } catch {
+        if (attempt < RETRIES) {
+          await sleep(backoff(attempt++));
+          continue;
+        }
+        throw new ClientError(`${what} failed: no answer from GitHub after ${RETRIES + 1} tries`);
+      }
+      const wait = rateLimitWait(response, now());
+      if (wait !== undefined) {
+        await response.body?.cancel();
+        if (wait > MAX_WAIT_MS)
+          throw new ClientError(`${what} failed: rate limited for longer than the run waits`);
+        if (waits < RATE_LIMIT_WAITS) {
+          waits++;
+          await sleep(wait);
+          continue;
+        }
+        throw new ClientError(`${what} failed: still rate limited after waiting`);
+      }
+      if (response.status >= 500 && attempt < RETRIES) {
+        await response.body?.cancel();
+        await sleep(backoff(attempt++));
+        continue;
+      }
+      if (response.status !== 200) {
+        await response.body?.cancel();
+        throw new ClientError(`${what} failed: GitHub answered ${response.status}`);
+      }
+      let text;
+      try {
+        const body = await readCapped(response, maxBytes);
+        if (body === undefined)
+          throw new ClientError(`${what} failed: GitHub's answer was too large`);
+        text = body;
+      } catch (error) {
+        if (error instanceof ClientError)
+          throw error;
+        if (attempt < RETRIES) {
+          await sleep(backoff(attempt++));
+          continue;
+        }
+        throw new ClientError(`${what} failed: GitHub's answer was cut off ${RETRIES + 1} times`);
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new ClientError(`${what} failed: GitHub's answer wasn't JSON`);
+      }
+    }
+  }
+  return {
+    async graphql(query, variables) {
+      for (let attempt = 0;; attempt++) {
+        const body = await request("a GraphQL query", "/graphql", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ query, variables })
+        });
+        const errors = Array.isArray(body.errors) ? body.errors.map(errorShape) : [];
+        if (errors.some((error) => error.type === "RATE_LIMITED") && attempt < RETRIES) {
+          await sleep(Math.min(MAX_WAIT_MS, 60000 * (attempt + 1)));
+          continue;
+        }
+        if (body.data === undefined || body.data === null) {
+          throw new ClientError(`a GraphQL query failed: ${describeErrors(errors)}`);
+        }
+        return { data: body.data, errors };
+      }
+    },
+    async rest(path) {
+      if (!path.startsWith("/") || path.startsWith("//"))
+        throw new ClientError("a REST path must start with one /");
+      return await request("a REST read", path, { method: "GET" });
+    }
+  };
+}
+function errorShape(error) {
+  const { type, path } = error ?? {};
+  return {
+    ...typeof type === "string" && /^[A-Z_]{1,40}$/.test(type) ? { type } : {},
+    ...Array.isArray(path) ? { path: path.filter((p) => typeof p === "number" || typeof p === "string") } : {}
+  };
+}
+function describeErrors(errors) {
+  const types = [...new Set(errors.map((error) => error.type ?? "UNKNOWN"))];
+  return types.length === 0 ? "no data and no error" : `GitHub returned ${types.join(", ")}`;
+}
+function backoff(attempt) {
+  return 1000 * 2 ** attempt;
+}
+function rateLimitWait(response, nowMs) {
+  if (response.status !== 403 && response.status !== 429)
+    return;
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter !== null && /^\d{1,6}$/.test(retryAfter))
+    return Number(retryAfter) * 1000;
+  if (response.headers.get("x-ratelimit-remaining") === "0") {
+    const reset = response.headers.get("x-ratelimit-reset");
+    if (reset !== null && /^\d{1,12}$/.test(reset))
+      return Math.max(1000, Number(reset) * 1000 - nowMs + 1000);
+    return 60000;
+  }
+  return response.status === 429 ? 60000 : undefined;
+}
+// packages/source-github/src/api/errors.ts
+class SourceError extends Error {
+  name = "SourceError";
+}
+async function guarded(label, call) {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof ClientError)
+      throw new SourceError(`source ${label}: ${error.message}`);
+    throw error;
+  }
+}
+async function query(label, call, allowed = []) {
+  const answer = await guarded(label, call);
+  const refused = answer.errors.filter((error) => !allowed.includes(error.type ?? ""));
+  if (refused.length > 0)
+    throw new SourceError(`source ${label}: a GraphQL query failed: ${describeErrors(refused)}`);
+  return answer.data;
+}
+
+// packages/source-github/src/api/repos.ts
+var MAX_REPO_PAGES = 100;
+var MAX_RELEASE_PAGES = 100;
+var REPO_FIELDS = `id databaseId nameWithOwner isPrivate isFork isArchived isEmpty stargazerCount forkCount createdAt pushedAt
+  owner { id ... on User { databaseId } ... on Organization { databaseId } }`;
+async function ownedRepos(client, label, ownerLogin) {
+  const repos = [];
+  let after = null;
+  for (let page = 0;page < MAX_REPO_PAGES; page++) {
+    const data = await query(label, () => client.graphql(`query OwnedRepos($login: String!, $after: String) {
+          repositoryOwner(login: $login) {
+            repositories(first: 100, after: $after, ownerAffiliations: [OWNER], orderBy: { field: CREATED_AT, direction: ASC }) {
+              pageInfo { hasNextPage endCursor }
+              nodes { ${REPO_FIELDS} }
+            }
+          }
+        }`, { login: ownerLogin, after }), ["NOT_FOUND"]);
+    const list = data.repositoryOwner?.repositories;
+    if (list === undefined)
+      throw new SourceError(`source ${label}: the owner wasn't found`);
+    for (const node of list.nodes)
+      if (node !== null)
+        repos.push(repoFrom(node));
+    if (!list.pageInfo.hasNextPage)
+      return repos;
+    after = list.pageInfo.endCursor;
+  }
+  throw new SourceError(`source ${label}: the owner has more repos than a read lists`);
+}
+async function reposById(client, label, ids) {
+  const repos = [];
+  for (let start = 0;start < ids.length; start += 100) {
+    const batch = ids.slice(start, start + 100);
+    const data = await query(label, () => client.graphql(`query ReposById($ids: [ID!]!) { nodes(ids: $ids) { __typename ... on Repository { ${REPO_FIELDS} } } }`, { ids: batch }), ["NOT_FOUND"]);
+    for (const node of data.nodes)
+      if (node?.__typename === "Repository")
+        repos.push(repoFrom(node));
+  }
+  return repos;
+}
+async function repoByName(client, label, name) {
+  const [owner, repo, extra] = name.split("/");
+  if (owner === undefined || repo === undefined || extra !== undefined)
+    return;
+  const data = await query(label, () => client.graphql(`query RepoByName($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${REPO_FIELDS} } }`, { owner, name: repo }), ["NOT_FOUND"]);
+  return data.repository === null ? undefined : repoFrom(data.repository);
+}
+async function releasesBy(client, label, repoIds, login) {
+  const releases = [];
+  const keep = (repo, nodes) => {
+    for (const node of nodes) {
+      if (node === null || node.isDraft || node.publishedAt === null)
+        continue;
+      if (node.author?.login.toLowerCase() !== login.toLowerCase())
+        continue;
+      releases.push({ repo, publishedAt: node.publishedAt, prerelease: node.isPrerelease });
+    }
+  };
+  for (let start = 0;start < repoIds.length; start += 100) {
+    const data = await query(label, () => client.graphql(`query Releases($ids: [ID!]!) { nodes(ids: $ids) { ... on Repository { id
+          releases(first: 100, orderBy: { field: CREATED_AT, direction: ASC }) {
+            pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`, { ids: repoIds.slice(start, start + 100) }), ["NOT_FOUND"]);
+    for (const node of data.nodes) {
+      if (node?.releases === undefined)
+        continue;
+      keep(node.id, node.releases.nodes);
+      if (node.releases.pageInfo.hasNextPage && node.releases.pageInfo.endCursor !== null) {
+        await moreReleases(client, label, node.id, node.releases.pageInfo.endCursor, keep);
+      }
+    }
+  }
+  return releases;
+}
+var RELEASE_FIELDS = "publishedAt isDraft isPrerelease author { login }";
+async function moreReleases(client, label, repo, cursor, keep) {
+  let after = cursor;
+  for (let page = 0;page < MAX_RELEASE_PAGES; page++) {
+    const data = await query(label, () => client.graphql(`query MoreReleases($id: ID!, $after: String) { node(id: $id) { ... on Repository {
+          releases(first: 100, after: $after, orderBy: { field: CREATED_AT, direction: ASC }) {
+            pageInfo { hasNextPage endCursor } nodes { ${RELEASE_FIELDS} } } } } }`, { id: repo, after }), ["NOT_FOUND"]);
+    const list = data.node?.releases;
+    if (list === undefined)
+      return;
+    keep(repo, list.nodes);
+    after = list.pageInfo.hasNextPage ? list.pageInfo.endCursor : null;
+    if (after === null)
+      return;
+  }
+  throw new SourceError(`source ${label}: a repo has more releases than a read lists`);
+}
+function repoFrom(node) {
+  return {
+    id: node.id,
+    databaseId: node.databaseId,
+    name: node.nameWithOwner,
+    ownerId: node.owner.id,
+    ownerDatabaseId: node.owner.databaseId,
+    private: node.isPrivate !== false,
+    fork: node.isFork,
+    archived: node.isArchived,
+    empty: node.isEmpty,
+    stars: node.stargazerCount,
+    forks: node.forkCount,
+    createdAt: node.createdAt,
+    pushedAt: node.pushedAt ?? undefined
+  };
+}
+
+// packages/source-github/src/api/config-repos.ts
+function ownerLogin2(name) {
+  return (name.split("/")[0] ?? "").toLowerCase();
+}
+function shownOwnerLogins(namedOwners, talliedOwner) {
+  return new Set([...namedOwners, talliedOwner].map((login) => login.toLowerCase()));
+}
+async function checkNamedRepos(client, label, refs, rules) {
+  const named = shownOwnerLogins(rules.namedOwners, rules.talliedOwner);
+  const sourceOwners = new Set(rules.sourceOwners);
+  const repos = [];
+  const problems = [];
+  for (const ref of refs) {
+    const repo = await repoByName(client, label, ref.name);
+    if (repo === undefined) {
+      problems.push(`${ref.place}: no public repo by that name; give a private repo by its node ID`);
+    } else if (repo.private) {
+      problems.push(`${ref.place}: that repo is private; give it by its node ID so its name stays out of the config`);
+    } else if (sourceOwners.has(repo.ownerDatabaseId) && !named.has(ownerLogin2(repo.name))) {
+      problems.push(`${ref.place}: its owner is a source owner that isn't in named.owners`);
+    } else {
+      repos.push({ place: ref.place, id: repo.id });
+    }
+  }
+  return { repos, problems };
+}
+// packages/source-github/src/day.ts
+function dayFormatter(timezone) {
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  return (isoDate) => {
+    const instant = new Date(isoDate);
+    if (Number.isNaN(instant.getTime()))
+      return;
+    const parts = format.formatToParts(instant);
+    const part = (type) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  };
+}
+
+// packages/source-github/src/api/daily.ts
+function apiDays(lists, timezone) {
+  const dayOf = dayFormatter(timezone);
+  const days = new Map;
+  const add = (repo, at, field) => {
+    if (at === undefined)
+      return;
+    const date = dayOf(at);
+    if (date === undefined)
+      return;
+    const key = `${date} ${repo}`;
+    const day = days.get(key) ?? { date, repo, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
+    day[field] += 1;
+    days.set(key, day);
+  };
+  for (const pr of lists.pullRequests) {
+    add(pr.repo, pr.createdAt, "prsOpened");
+    add(pr.repo, pr.mergedAt, "prsMerged");
+  }
+  for (const review of lists.reviews)
+    add(review.repo, review.submittedAt, "reviews");
+  for (const issue of lists.issues)
+    add(issue.repo, issue.createdAt, "issuesOpened");
+  return [...days.values()].sort((a, b) => a.date === b.date ? a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0 : a.date < b.date ? -1 : 1);
+}
 // packages/source-github/src/api/activity.ts
 var SEARCH_LIMIT = 1000;
 var SMALLEST_WINDOW_MS = 60 * 60 * 1000;
@@ -20148,10 +20147,13 @@ function gitRunner(options) {
     ...withToken ? { TALLIED_GIT_TOKEN: options.token } : {}
   };
   const prefix = gitOptions(withToken, options.allowLocal === true);
-  const timeoutMs = options.timeoutMs ?? GIT_TIMEOUT_MS;
-  return (cwd, args) => runGit([...prefix, ...args], cwd, env, timeoutMs);
+  const limits = {
+    timeoutMs: options.timeoutMs ?? GIT_TIMEOUT_MS,
+    maxBytes: options.maxOutputBytes ?? MAX_GIT_OUTPUT_BYTES
+  };
+  return (cwd, args) => runGit([...prefix, ...args], cwd, env, limits);
 }
-function runGit(args, cwd, env, timeoutMs) {
+function runGit(args, cwd, env, limits) {
   return new Promise((resolve, reject) => {
     const child = spawn("git", args, { cwd, env, detached: true, stdio: ["ignore", "pipe", "ignore"] });
     const chunks = [];
@@ -20166,10 +20168,10 @@ function runGit(args, cwd, env, timeoutMs) {
         child.kill("SIGKILL");
       }
     };
-    const timer = setTimeout(() => killGroup("git didn't finish in time"), timeoutMs);
+    const timer = setTimeout(() => killGroup("git didn't finish in time"), limits.timeoutMs);
     child.stdout.on("data", (chunk) => {
       size += chunk.byteLength;
-      if (size > MAX_GIT_OUTPUT_BYTES)
+      if (size > limits.maxBytes)
         killGroup("its output was too large");
       else
         chunks.push(chunk);
@@ -20293,6 +20295,11 @@ async function collect(input) {
     }
   }
   const problems = await addGroupRepos(input, sources, entries, owners);
+  const unnamedOwnerIds = new Set(owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId));
+  problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
+  if (problems.length > 0) {
+    return { repos: [], days: [], terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer), problems };
+  }
   const counted = [...entries.values()].filter((entry) => entry.groups.size > 0);
   const timezone = config.timezone ?? DEFAULTS.timezone;
   const days = new Map;
@@ -20342,21 +20349,6 @@ async function collect(input) {
       target.linesAdded += day.linesAdded;
       target.linesRemoved += day.linesRemoved;
       target.languages = day.languages;
-    }
-  }
-  const unnamedOwnerIds = new Set(owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId));
-  const hiddenPublic = (id) => {
-    const repo = entries.get(id)?.repo;
-    return repo !== undefined && !repo.private && unnamedOwnerIds.has(repo.ownerDatabaseId);
-  };
-  const listed = [
-    ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
-    ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
-    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id }))
-  ];
-  for (const { place, id } of listed) {
-    if (hiddenPublic(id)) {
-      problems.push(`${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
     }
   }
   return {
@@ -20463,6 +20455,18 @@ async function addGroupRepos(input, sources, entries, owners) {
     entry.clone = !entry.repo.empty;
   }
   return problems;
+}
+function listedPublicIdProblems(config, entries, unnamedOwnerIds) {
+  const hiddenPublic = (id) => {
+    const repo = entries.get(id)?.repo;
+    return repo !== undefined && !repo.private && unnamedOwnerIds.has(repo.ownerDatabaseId);
+  };
+  const listed = [
+    ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
+    ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
+    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id }))
+  ];
+  return listed.filter(({ id }) => hiddenPublic(id)).map(({ place }) => `${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
 }
 function leakTerms(input, owners, shownOwners, viewer) {
   return {
@@ -20577,6 +20581,7 @@ function requestError(error) {
 }
 
 // packages/action/src/mask.ts
+var MIN_MASKED_LENGTH = 3;
 function privateTerms(collected) {
   const terms = new Set;
   for (const repo of collected.repos) {
@@ -20584,15 +20589,16 @@ function privateTerms(collected) {
       continue;
     const ids = [repo.id, repo.ownerId, repo.databaseId?.toString()];
     for (const term of [repo.name, ownerOf(repo.name), shortName(repo.name), ...ids]) {
-      if (term !== undefined && term.length >= 3)
+      if (term !== undefined && term.length >= MIN_MASKED_LENGTH)
         terms.add(term);
     }
   }
   return [...terms].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
 }
 function maskAll(terms, setSecret) {
-  for (const term of terms)
-    setSecret(term);
+  for (const term of new Set(terms))
+    if (term.length >= MIN_MASKED_LENGTH)
+      setSecret(term);
 }
 
 // packages/render-cards/src/check/allow.ts
@@ -21707,18 +21713,15 @@ function withCss(report, line, run) {
   }
 }
 // packages/action/src/read-run.ts
-function publishingConfig(configText, approved, approveWidening) {
-  const parsed = readConfig(configText);
-  if (!parsed.ok)
-    return;
-  return approveWidening ? parsed.value : narrowToApproved(parsed.value, approved);
+function publishingConfig(config, approved, approveWidening) {
+  return approveWidening ? config : narrowToApproved(config, approved);
 }
 function readRun(input) {
   const parsed = readConfig(input.configText);
   if (!parsed.ok)
     return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
   const changes = wideningChanges(parsed.value, input.approved);
-  const config = publishingConfig(input.configText, input.approved, input.approveWidening);
+  const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected = {
     generatedAt: toSeconds(input.now),
     timezone: config.timezone ?? DEFAULTS.timezone,
@@ -21734,7 +21737,7 @@ function readRun(input) {
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
-    ...(input.sourceProblems ?? []).map((problem) => `${input.configName}: ${problem}`),
+    ...(input.sourceProblems ?? []).map((problem) => /^(groups|private|named)\b/.test(problem) ? `${input.configName} ${problem}` : problem),
     ...bytes > maxBytes ? [`${DATA_FILE_PATH} is ${bytes} bytes, over the ${maxBytes}-byte limit its readers accept`] : [],
     ...leakTest({
       collected,
@@ -21885,14 +21888,21 @@ async function refuseUnsafe(dir) {
       await refuseUnsafe(join2(dir, name));
   }
 }
+function commandOf(args) {
+  let index = 0;
+  while (args[index] === "-c")
+    index += 2;
+  return args[index] ?? "git";
+}
 function gitIn(cwd, token, allowLocal) {
   const run = gitRunner({ home: cwd, token, allowLocal });
   return async (...args) => {
     try {
       return await run(cwd, args);
     } catch (error) {
-      if (error instanceof GitError)
-        throw new Error(`Couldn't write the tallied branch (${args.find((a) => !a.startsWith("-") && !a.includes("=")) ?? "git"}: ${error.message}).`);
+      if (error instanceof GitError) {
+        throw new Error(`Couldn't write the tallied branch (${commandOf(args)}: ${error.message}).`);
+      }
       throw error;
     }
   };
@@ -21947,25 +21957,22 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
   const configText = await readFile(inputs.configPath, "utf8");
   const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
   const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
-  const sources = await collectSources(wf, env, outside, now, {
-    configText,
-    approved,
-    approveWidening,
+  const parsed = readConfig(configText);
+  const fromSources = parsed.ok ? await collectSources(wf, env, outside, now, {
+    config: publishingConfig(parsed.value, approved, approveWidening),
     talliedOwner
-  });
+  }) : { sourceProblems: [] };
   const result = readRun({
     configText,
     configName: inputs.configPath,
     now,
     talliedOwner,
     approved,
-    ...sources,
+    ...fromSources,
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,
     ...refusal === undefined ? {} : { approvalRefusal: refusal }
   });
-  if (result.collected !== undefined)
-    maskAll(privateTerms(result.collected), wf.setSecret);
   if (!result.ok) {
     for (const problem of result.problems)
       wf.error(problem);
@@ -21983,8 +21990,8 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
   wf.info(`Wrote ${result.files.length} file(s); every check passed.` + (waiting > 0 ? ` ${waiting} change(s) are waiting for approval: see the job summary.` : ""));
 }
 async function collectSources(wf, env, outside, now, input) {
-  const config = publishingConfig(input.configText, input.approved, input.approveWidening);
-  if (config === undefined || config.sources.length === 0)
+  const { config } = input;
+  if (config.sources.length === 0)
     return { sourceProblems: [] };
   const emails = (env.TALLIED_EMAILS ?? "").split(/[,\n]/).map((email) => email.trim()).filter((email) => email !== "");
   const sources = config.sources.map((source) => ({
@@ -21993,7 +22000,7 @@ async function collectSources(wf, env, outside, now, input) {
     token: env[source.secret] ?? "",
     ownerLogin: env[`${source.secret}_OWNER`]?.trim() || undefined
   }));
-  maskAll([...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails].filter((term) => term.length >= 3), wf.setSecret);
+  maskAll([...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails], wf.setSecret);
   const missing = sources.filter((source) => source.token === "");
   if (missing.length > 0) {
     return {
@@ -22008,10 +22015,7 @@ async function collectSources(wf, env, outside, now, input) {
       talliedOwner: input.talliedOwner,
       now
     });
-    maskAll([
-      ...privateTerms({ generatedAt: "", timezone: "", repos: result.repos, days: [] }),
-      ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""])
-    ].filter((term) => term.length >= 3), wf.setSecret);
+    maskAll([...privateTerms(result), ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""])], wf.setSecret);
     return {
       activity: { repos: result.repos, days: result.days },
       terms: result.terms,
@@ -22020,7 +22024,7 @@ async function collectSources(wf, env, outside, now, input) {
   } catch (error) {
     if (error instanceof SourceError)
       return { sourceProblems: [error.message] };
-    throw error;
+    throw new Error("Collecting from the sources failed unexpectedly; nothing was written.");
   }
 }
 async function readEvent(path) {

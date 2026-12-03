@@ -56,7 +56,7 @@ function fakeFetch(site: Site): typeof fetch {
 }
 
 /** A stand-in for the sources: one public repo, one private repo of an unnamed org, and what it was called with. */
-function fakeCollect(calls: CollectInput[], fail?: Error) {
+function fakeCollect(calls: CollectInput[], fail?: Error, problems: string[] = []) {
   return async (input: CollectInput): Promise<CollectResult> => {
     calls.push(input);
     if (fail !== undefined) throw fail;
@@ -87,7 +87,7 @@ function fakeCollect(calls: CollectInput[], fail?: Error) {
         },
       ],
       terms: { unnamedOwners: [{ login: "acme-labs", nodeId: "O_acme" }], emails: ["octo@example.com"] },
-      problems: [],
+      problems,
     };
   };
 }
@@ -218,10 +218,38 @@ describe("main read", () => {
   });
 
   test("stops when an approved source's token isn't set, naming only the secret", async () => {
-    const { error, log, written } = await read("deployed", { TALLIED_SOURCE_1: "" });
+    const calls: CollectInput[] = [];
+    const { error, log, written } = await read("deployed", { TALLIED_SOURCE_1: "" }, "", fakeCollect(calls));
     expect(error?.message).toContain("1 problem(s) found");
-    expect(log).toContain("source s1: TALLIED_SOURCE_1 isn't set; add it to the read step's env");
+    expect(log).toContain("::error::source s1: TALLIED_SOURCE_1 isn't set; add it to the read step's env");
     expect(written).toBeUndefined();
+    expect(calls).toHaveLength(0);
+  });
+
+  test("stops on a problem collect finds in the config, naming the file and the place", async () => {
+    const problem = "groups[0].repos[0]: that repo is a fork";
+    const { error, log, written } = await read("deployed", {}, "", fakeCollect([], undefined, [problem]));
+    expect(error?.message).toContain("1 problem(s) found");
+    expect(log).toContain(`::error::${join(root, "tallied.yml")} ${problem}`);
+    expect(written).toBeUndefined();
+  });
+
+  test("replaces any other failure of the sources with a fixed message", async () => {
+    const { error, log } = await read("deployed", {}, "", fakeCollect([], new TypeError("acme-labs/client-app broke")));
+    expect(error?.message).toBe("Collecting from the sources failed unexpectedly; nothing was written.");
+    expect(log).not.toContain("client-app");
+  });
+
+  test("splits TALLIED_EMAILS on commas and new lines, and ignores an _OWNER that's only spaces", async () => {
+    const calls: CollectInput[] = [];
+    await read(
+      "deployed",
+      { TALLIED_EMAILS: "a@example.com\nb@example.com,\n", TALLIED_SOURCE_1_OWNER: "   " },
+      "",
+      fakeCollect(calls),
+    );
+    expect(calls[0]?.emails).toEqual(["a@example.com", "b@example.com"]);
+    expect(calls[0]?.sources[0]?.ownerLogin).toBeUndefined();
   });
 
   test("stops on a source's failure, naming only its label", async () => {
@@ -234,9 +262,9 @@ describe("main read", () => {
 
   test("masks the tokens, emails, owner and private names before anything about the run is logged", async () => {
     const { log } = await read("deployed", { TALLIED_SOURCE_1_OWNER: "acme-labs" });
-    const masks = log.split("\n").filter((line) => line.startsWith("::add-mask::"));
-    const firstOther = log.split("\n").findIndex((line) => line !== "" && !line.startsWith("::add-mask::"));
-    expect(masks.length).toBeGreaterThan(0);
+    const lines = log.split("\n");
+    const firstOther = lines.findIndex((line) => line !== "" && !line.startsWith("::add-mask::"));
+    expect(firstOther).toBeGreaterThan(0);
     for (const term of [
       "github_pat_test1",
       "octo@example.com",
@@ -248,14 +276,10 @@ describe("main read", () => {
       "O_acme",
       "700002",
     ]) {
-      expect(masks).toContain(`::add-mask::${term}`);
+      const at = lines.indexOf(`::add-mask::${term}`);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThan(firstOther);
     }
-    expect(
-      log
-        .split("\n")
-        .slice(0, firstOther === -1 ? undefined : firstOther)
-        .every((line) => line === "" || line.startsWith("::add-mask::")),
-    ).toBe(true);
   });
 
   test("the token is masked before anything else is logged", async () => {

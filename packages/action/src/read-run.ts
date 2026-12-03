@@ -84,20 +84,18 @@ export type ReadRunResult =
 
 /** The config a run publishes with: as written when it approves, otherwise narrowed to the approved settings. */
 export function publishingConfig(
-  configText: string,
+  config: ResolvedConfig,
   approved: ApprovedSettings | undefined,
   approveWidening: boolean,
-): ResolvedConfig | undefined {
-  const parsed = readConfig(configText);
-  if (!parsed.ok) return undefined;
-  return approveWidening ? parsed.value : narrowToApproved(parsed.value, approved);
+): ResolvedConfig {
+  return approveWidening ? config : narrowToApproved(config, approved);
 }
 
 export function readRun(input: ReadRunInput): ReadRunResult {
   const parsed = readConfig(input.configText);
   if (!parsed.ok) return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
   const changes = wideningChanges(parsed.value, input.approved);
-  const config = publishingConfig(input.configText, input.approved, input.approveWidening) as ResolvedConfig;
+  const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected: Collected = {
     generatedAt: toSeconds(input.now),
     timezone: config.timezone ?? DEFAULTS.timezone,
@@ -115,7 +113,10 @@ export function readRun(input: ReadRunInput): ReadRunResult {
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
-    ...(input.sourceProblems ?? []).map((problem) => `${input.configName}: ${problem}`),
+    // A problem at a place in the config names the file; a source's own failure stands as it is.
+    ...(input.sourceProblems ?? []).map((problem) =>
+      /^(groups|private|named)\b/.test(problem) ? `${input.configName} ${problem}` : problem,
+    ),
     ...(bytes > maxBytes
       ? [`${DATA_FILE_PATH} is ${bytes} bytes, over the ${maxBytes}-byte limit its readers accept`]
       : []),
