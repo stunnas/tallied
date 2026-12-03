@@ -131,7 +131,7 @@ function setup(
       commit("c1"),
       commit("c2", {
         authorDate: "2026-03-09T09:00:00Z",
-        files: [{ path: "vendor-import/big.ts", added: 6000, removed: 2 }],
+        files: [{ path: "src/imported/big.ts", added: 6000, removed: 2 }],
       }),
     ],
     "someone/lib": [commit("d1", { files: [{ path: "lib.py", added: 4, removed: 0 }] })],
@@ -216,6 +216,7 @@ describe("collect", () => {
     expect(row("R_client", "2026-03-09")).toMatchObject({
       commits: 1,
       linesAdded: 0,
+      linesRemoved: 0,
       importedAdded: 6000,
       importedRemoved: 2,
       languages: [],
