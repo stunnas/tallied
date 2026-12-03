@@ -34,6 +34,10 @@ export const DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
   return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
 }).join(", ");
 
+/** Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end. */
+export const DURATION_HOUR_RANGES: readonly { readonly fromHours: number; readonly toHours: number | undefined }[] =
+  DURATION_HOUR_BINS.map((low, index) => ({ fromHours: low, toHours: DURATION_HOUR_BINS[index + 1] }));
+
 /** The bin, as a key "0" to "6", for the time from `from` to `to` (ISO instants); undefined if either won't parse. */
 export function hourBin(from: string, to: string): string | undefined {
   const hours = (Date.parse(to) - Date.parse(from)) / 3_600_000;
