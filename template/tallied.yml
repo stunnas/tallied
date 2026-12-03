@@ -4,7 +4,7 @@
 schemaVersion: 0.4.0
 timezone: UTC
 sources:
-  # One source per token. The token lives in the repository secret named here, never in this file.
+  # One source per token. The token lives in the `tallied-sources` environment's secret named here, never in this file.
   - label: s1
     kind: github
     secret: TALLIED_SOURCE_1

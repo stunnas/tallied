@@ -23,9 +23,12 @@ publishes a data file with no activity in it.
 2. Settings → Pages → Source: **GitHub Actions**, with **Enforce HTTPS** on. Then Settings → Environments →
    `github-pages`: limit deployments to the default branch, so only this workflow on that branch can publish. This
    also protects what you approve, which is read back from the deployed site.
-3. Add each source's token as the repository secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first). Each is a
-   read-only token; the `read` job is the only one that sees it. For each source after the first, also add its line
-   under the `read` step's `env:` in the workflow, such as `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
+3. Settings → Environments → New environment `tallied-sources`, with deployments limited to the default branch. Add
+   each source's token there as the environment secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first), not as a
+   repository secret: then a run started from any other branch can't read it. Each is a read-only token; the `read`
+   job is the only one that sees it. Anyone who can merge to the default branch can still change the workflow to read
+   it, so keep write access to yourself. For each source after the first, also add its line under the `read` step's
+   `env:` in the workflow, such as `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
 4. Recommended: add a ruleset on the default branch that requires a pull request and blocks force pushes and
    deletion, so `tallied.yml` and the workflow change only through a merged PR. Add one on the `tallied` branch, which
    will hold your data file's history, that blocks force pushes and deletion; the Action only adds commits to it. A
