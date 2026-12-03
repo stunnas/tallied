@@ -87,7 +87,7 @@ export const SCENARIOS = {
 
   noise: {
     description:
-      "One commit mixing real code with lockfiles, vendored and generated files, and docs. The counting code leaves out the lockfiles, vendor/ and dist/ by itself, count src/ and docs/, and drop docs/ when an exclude glob such as docs/** says so.",
+      "One commit mixing real code with lockfiles, vendored and generated files, and docs. The counting code leaves out the lockfiles, vendor/ and dist/ by itself, counts src/ and docs/, and drops docs/ when an exclude glob such as docs/** says so.",
     spec: {
       commits: [
         {
