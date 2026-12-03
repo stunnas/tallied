@@ -1,4 +1,25 @@
 export {
+  type ActivityLists,
+  type GithubIssue,
+  type GithubPullRequest,
+  type GithubReview,
+  type ReadOptions,
+  type Scope,
+  searchQuery,
+} from "./api/activity.ts";
+export { type Client, ClientError, type ClientOptions, createClient } from "./api/client.ts";
+export { type CheckedRepo, checkNamedRepos, type NamedRepoRef, type NamedRepoRules } from "./api/config-repos.ts";
+export { type ApiDay, apiDays } from "./api/daily.ts";
+export {
+  type ElsewhereRead,
+  type ReadSourceInput,
+  readElsewhere,
+  readSource,
+  type SourceRead,
+} from "./api/read-source.ts";
+export { type GithubRelease, type GithubRepo, repoByName, reposById } from "./api/repos.ts";
+export { type Account, identifySource, SourceError, type SourceIdentity } from "./api/source.ts";
+export {
   type CoAuthoredLines,
   type CountOptions,
   countCommits,
