@@ -17,8 +17,8 @@
 //   `anonymousRows` or `named.repos`): that is reported as a problem.
 // - Lines: a repo's history is cloned and counted (git/count.ts) when the repo isn't empty and is a source owner's,
 //   one a group lists in `repos`, or one where the user has a merged PR, since only merged work is in a repo you don't
-//   own. Only the user's own commits have their files read. Lines of a commit over the import threshold aren't
-//   published yet.
+//   own. Only the user's own commits have their files read. Lines of a commit over the import threshold are counted
+//   apart, as imported lines, in no language.
 // - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
 //   own, those outside every source owner, read with the first source's token (so a private repo only a later source
 //   sees gets its commits but not these); each counts only in a collected repo.
@@ -192,6 +192,8 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       target.commits += day.commits;
       target.linesAdded += day.linesAdded;
       target.linesRemoved += day.linesRemoved;
+      target.importedAdded += day.importedAdded;
+      target.importedRemoved += day.importedRemoved;
       target.languages = day.languages;
     }
   }
@@ -214,7 +216,17 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
 type Row = { -readonly [K in keyof CollectedDay]: CollectedDay[K] };
 
 function zeroActivity() {
-  return { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, linesAdded: 0, linesRemoved: 0 };
+  return {
+    commits: 0,
+    prsOpened: 0,
+    prsMerged: 0,
+    reviews: 0,
+    issuesOpened: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+    importedAdded: 0,
+    importedRemoved: 0,
+  };
 }
 
 function compareText(a: string, b: string): number {

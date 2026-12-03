@@ -201,6 +201,8 @@ describe("collect", () => {
       issuesOpened: 0,
       linesAdded: 10,
       linesRemoved: 2,
+      importedAdded: 0,
+      importedRemoved: 0,
       languages: [{ name: "TypeScript", added: 10, removed: 2 }],
     });
     expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });
