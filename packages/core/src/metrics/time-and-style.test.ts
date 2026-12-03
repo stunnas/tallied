@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { generatedDay } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
-import { generatedDay } from "./scope.ts";
-import { calendar, commitStyle, sessions, streaks, timePatterns } from "./time-and-style.ts";
+import { activityCounts } from "./core-metrics.ts";
+import { calendar, commitStyle, MAX_CALENDAR_DAYS, sessions, streaks, timePatterns } from "./time-and-style.ts";
 
 const NONE = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
 const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
@@ -93,6 +94,11 @@ describe("generatedDay", () => {
     expect(generatedDay(file({ timezone: "America/Los_Angeles", generatedAt: "2026-03-10T05:00:00Z" }))).toBe(
       "2026-03-09",
     );
+    // Daylight saving starts in Los Angeles on 8 March 2026: 07:30Z is 00:30 on the 10th under PDT (23:30 the day
+    // before under PST), so a wrong offset gives the 9th.
+    expect(generatedDay(file({ timezone: "America/Los_Angeles", generatedAt: "2026-03-10T07:30:00Z" }))).toBe(
+      "2026-03-10",
+    );
   });
 });
 
@@ -100,6 +106,13 @@ describe("streaks", () => {
   test("counts the current streak back from yesterday while today has nothing yet, and finds the longest", () => {
     // Today, the 10th, is empty; the 9th and 8th are active and the 7th isn't.
     expect(streaks(file())).toEqual({ current: 2, longest: 3, longestFrom: "2026-03-02", longestTo: "2026-03-04" });
+  });
+
+  test("counts a day with only a merged PR as active, as activityCounts does", () => {
+    const merged = file({ days: [...DAYS, day("2026-03-05", { prsMerged: 1 })] });
+    // The 2nd to the 6th is now one run of five, and activityCounts sees the same seven active days.
+    expect(streaks(merged, { to: "2026-03-06" })).toMatchObject({ current: 5, longest: 5 });
+    expect(activityCounts(merged).activeDays).toBe(7);
   });
 
   test("counts a day with only a PR, a review or an issue as active", () => {
@@ -123,15 +136,16 @@ describe("streaks", () => {
     expect(streaks(file(), { from: "2026-03-06" })).toMatchObject({ longest: 2, longestFrom: "2026-03-08" });
     // From the 3rd to the 9th: runs of 2 (3rd-4th), 1 (6th) and 2 (8th-9th); the first of the two 2s wins.
     expect(streaks(file(), { from: "2026-03-03", to: "2026-03-09" })).toMatchObject({
+      current: 2,
       longest: 2,
       longestFrom: "2026-03-03",
     });
-    expect(streaks(file({ days: [] }))).toEqual({
-      current: 0,
-      longest: 0,
-      longestFrom: undefined,
-      longestTo: undefined,
-    });
+    // `from` cuts the current streak too: the 2nd is outside the span.
+    expect(streaks(file(), { from: "2026-03-03", to: "2026-03-04" }).current).toBe(2);
+    const none = { current: 0, longest: 0, longestFrom: undefined, longestTo: undefined };
+    expect(streaks(file({ days: [] }))).toEqual(none);
+    expect(streaks(file(), { to: "2026-03-01" })).toEqual(none);
+    expect(streaks(file(), { group: "Nobody" })).toEqual(none);
   });
 
   test("works for a group and a repo", () => {
@@ -150,6 +164,25 @@ describe("calendar", () => {
   test("leaves out merged PRs, so a PR opened and merged counts once", () => {
     const merged = file({ days: [day("2026-03-10", { prsOpened: 1, prsMerged: 1 })] });
     expect(calendar(merged, { from: "2026-03-10" }).days).toEqual([{ date: "2026-03-10", contributions: 1 }]);
+  });
+
+  test("works for one repo, and covers the 365 days up to `to` when only `to` is given", () => {
+    expect(calendar(file(), { repo: "r1", from: "2026-03-02", to: "2026-03-03" }).days).toEqual([
+      { date: "2026-03-02", contributions: 1 },
+      { date: "2026-03-03", contributions: 0 },
+    ]);
+    const year = calendar(file(), { to: "2026-03-04" });
+    expect(year).toMatchObject({ from: "2025-03-05", to: "2026-03-04", max: 3 });
+    expect(year.days).toHaveLength(365);
+  });
+
+  test("refuses a date that isn't real and a span over its limit, and gives no days for one ending first", () => {
+    expect(() => calendar(file(), { from: "2026-02-30", to: "2026-03-10" })).toThrow("first day must be a real date");
+    expect(() => calendar(file(), { from: "2026-03-01", to: "zzzz" })).toThrow("last day must be a real date");
+    expect(() => calendar(file(), { from: "2000-01-01", to: "2026-03-10" })).toThrow(
+      `spans at most ${MAX_CALENDAR_DAYS} days`,
+    );
+    expect(calendar(file(), { from: "2026-03-10", to: "2026-03-01" })).toMatchObject({ days: [], max: 0 });
   });
 
   test("covers the 365 days up to the generated day by default, across a leap day", () => {
@@ -177,6 +210,11 @@ describe("timePatterns", () => {
     expect(patterns.byWeekdayHour.flat().reduce((sum, n) => sum + n, 0)).toBe(6);
   });
 
+  test("works for a group and a repo", () => {
+    expect(timePatterns(file(), { group: "Work" }).byWeekday).toEqual([0, 0, 3, 0, 0, 0, 0]);
+    expect(timePatterns(file(), { repo: "r2" }).byHour[14]).toBe(1);
+  });
+
   test("gives zeros for no commits", () => {
     expect(timePatterns(file({ days: [] }))).toEqual({
       byHour: Array(24).fill(0),
@@ -190,6 +228,11 @@ describe("sessions", () => {
   test("adds up sessions and their minutes, and gives the average", () => {
     expect(sessions(file())).toEqual({ sessions: 4, minutes: 45, averageMinutes: 45 / 4 });
     expect(sessions(file({ days: [] }))).toEqual({ sessions: 0, minutes: 0, averageMinutes: 0 });
+    expect(sessions(file(), { from: "2026-03-04", to: "2026-03-04" })).toEqual({
+      sessions: 1,
+      minutes: 45,
+      averageMinutes: 45,
+    });
   });
 });
 

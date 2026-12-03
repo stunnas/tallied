@@ -1,5 +1,5 @@
 // Which rows a metric reads, shared by every metric: all groups together (the default), one group by its label, or one
-// shown repo by its key, and an optional span of dates, both ends included.
+// shown repo by its key, and an optional span of dates, both ends included; and what makes a day active.
 
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 
@@ -36,19 +36,7 @@ export function shows(file: DataFile, scope: MetricScope): { lines: boolean; lan
   return { lines: rows.some((row) => "linesAdded" in row), languages: rows.some((row) => "languages" in row) };
 }
 
-/** The day the file was generated, in its own time zone, as YYYY-MM-DD: the "today" a current streak is counted to. */
-export function generatedDay(file: DataFile): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: file.timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(file.generatedAt));
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-/** The day after (or, with -1, before) a YYYY-MM-DD date. */
-export function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+/** Whether a row has any activity: a commit, PR opened or merged, review or issue opened. Active days count these. */
+export function isActive(row: Row): boolean {
+  return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
 }

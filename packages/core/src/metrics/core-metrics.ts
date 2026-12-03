@@ -15,7 +15,7 @@ import { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "../lan
 import { OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { type MetricScope, rowsIn, shows } from "./scope.ts";
+import { isActive, type MetricScope, rowsIn, shows } from "./scope.ts";
 
 /** The user's language settings, as the resolved config holds them. */
 export type LanguageSettings = ResolvedConfig["languages"];
@@ -63,7 +63,7 @@ export function activityCounts(file: DataFile, scope: MetricScope = {}): Activit
     result.prsMerged += row.prsMerged;
     result.reviews += row.reviews;
     result.issuesOpened += row.issuesOpened;
-    if (row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0) result.activeDays += 1;
+    if (isActive(row)) result.activeDays += 1;
   }
   return result;
 }

@@ -4,17 +4,26 @@
 //   activityCounts counts them). The current streak runs back from the scope's last day, the file's generated day in
 //   its own time zone unless `to` says otherwise; a last day with no activity yet doesn't end it, since the day isn't
 //   over, but a whole day without any does. The longest is the longest run anywhere in the span, the earliest on a tie.
-// - calendar: every day of the span, by default the 365 days up to the generated day, with its contributions: commits,
-//   PRs opened, reviews and issues opened. Merged PRs are left out, so a PR isn't counted twice.
+// - calendar: every day of the span, by default the CALENDAR_DAYS days up to `to` (the generated day unless set), with
+//   its contributions: commits, PRs opened, reviews and issues opened. Merged PRs are left out, so a PR isn't counted
+//   twice; a day with only a merged PR is active for streaks but blank here. Its ends must be real dates and the span
+//   at most MAX_CALENDAR_DAYS; a span that ends before it starts has no days.
 // - time patterns: commits by hour of the day, by weekday (Monday first) and by both, in the file's time zone.
 // - sessions: how many, their minutes, and the average session's length (commits/commit-style.ts defines a session).
 // - commit style: commits by Conventional Commit type, largest first and none last, the share that follow the
-//   convention, and commits by size bin; a repo whose show level has no lines has no sizes, which is undefined rather
-//   than zero.
+//   convention (merges never do: commits/commit-style.ts), and commits by size bin; a repo whose show level has no
+//   lines has no sizes, which is undefined rather than zero.
 
-import { COMMIT_SIZE_BINS, COMMIT_TYPE_KEYS, type CommitType } from "../commits/commit-style.ts";
+import { COMMIT_SIZE_RANGES, COMMIT_TYPE_KEYS, type CommitType } from "../commits/commit-style.ts";
+import { addDays, generatedDay, requireDate, weekdayOf } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { addDays, generatedDay, type MetricScope, type Row, rowsIn, shows } from "./scope.ts";
+import { isActive, type MetricScope, rowsIn, shows } from "./scope.ts";
+
+/** The calendar's span when `from` is left out: a year of days up to `to`. */
+export const CALENDAR_DAYS = 365;
+
+/** The longest span the calendar gives, ten years of days, so a span from a bad date can't run on. */
+export const MAX_CALENDAR_DAYS = 3660;
 
 export interface Streaks {
   /** Active days in a row up to the scope's last day (or the day before, while the last day has none yet). */
@@ -62,11 +71,6 @@ export interface CommitStyleSummary {
     | undefined;
 }
 
-/** Whether a row has any activity: the rule activityCounts uses for an active day. */
-function isActive(row: Row): boolean {
-  return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
-}
-
 export function streaks(file: DataFile, scope: MetricScope = {}): Streaks {
   const last = scope.to ?? generatedDay(file);
   const active = new Set(
@@ -106,7 +110,12 @@ export function streaks(file: DataFile, scope: MetricScope = {}): Streaks {
 
 export function calendar(file: DataFile, scope: MetricScope = {}): Calendar {
   const to = scope.to ?? generatedDay(file);
-  const from = scope.from ?? addDays(to, -364);
+  const from = scope.from ?? addDays(to, -(CALENDAR_DAYS - 1));
+  requireDate(from, "the calendar's first day");
+  requireDate(to, "the calendar's last day");
+  if (from <= to && addDays(from, MAX_CALENDAR_DAYS) <= to) {
+    throw new Error(`the calendar spans at most ${MAX_CALENDAR_DAYS} days`);
+  }
   const byDate = new Map<string, number>();
   for (const row of rowsIn(file, { ...scope, from, to })) {
     const contributions = row.commits + row.prsOpened + row.reviews + row.issuesOpened;
@@ -117,11 +126,6 @@ export function calendar(file: DataFile, scope: MetricScope = {}): Calendar {
     days.push({ date, contributions: byDate.get(date) ?? 0 });
   }
   return { from, to, days, max: days.reduce((most, day) => Math.max(most, day.contributions), 0) };
-}
-
-/** Monday 0 to Sunday 6, for a YYYY-MM-DD date. */
-function weekdayOf(date: string): number {
-  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 }
 
 export function timePatterns(file: DataFile, scope: MetricScope = {}): TimePatterns {
@@ -152,7 +156,7 @@ export function sessions(file: DataFile, scope: MetricScope = {}): Sessions {
 export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyleSummary {
   const rows = rowsIn(file, scope);
   const byType = new Map<CommitType, number>();
-  const sizes = COMMIT_SIZE_BINS.map(() => 0);
+  const sizes = COMMIT_SIZE_RANGES.map(() => 0);
   let commits = 0;
   for (const row of rows) {
     commits += row.commits;
@@ -164,24 +168,23 @@ export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyl
       sizes[bin] = (sizes[bin] ?? 0) + n;
     });
   }
+  // Shares are of the typed commits, which add up to the row's commits in any file the reader accepts.
+  const typed = [...byType.values()].reduce((sum, n) => sum + n, 0);
   const types = [...byType.entries()]
-    .map(([type, n]) => ({ type, commits: n, share: commits === 0 ? 0 : n / commits }))
+    .map(([type, n]) => ({ type, commits: n, share: n / typed }))
     .sort(
       (a, b) =>
         Number(a.type === "none") - Number(b.type === "none") ||
         b.commits - a.commits ||
         (a.type < b.type ? -1 : a.type > b.type ? 1 : 0),
     );
-  const conventional = commits - (byType.get("none") ?? 0);
+  const conventional = typed - (byType.get("none") ?? 0);
   return {
     commits,
     types,
-    conventionalShare: commits === 0 ? 0 : conventional / commits,
+    conventionalShare: typed === 0 ? 0 : conventional / typed,
     sizes: shows(file, scope).lines
-      ? COMMIT_SIZE_BINS.map((low, bin) => {
-          const next = COMMIT_SIZE_BINS[bin + 1];
-          return { from: low, to: next === undefined ? undefined : next - 1, commits: sizes[bin] ?? 0 };
-        })
+      ? COMMIT_SIZE_RANGES.map((range, bin) => ({ ...range, commits: sizes[bin] ?? 0 }))
       : undefined,
   };
 }

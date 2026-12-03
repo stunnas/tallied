@@ -50,13 +50,19 @@ export const IMPORT_THRESHOLD = 5000;
 /** Each size bin's smallest commit, in lines changed; the last bin holds the imports. */
 export const COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, IMPORT_THRESHOLD + 1] as const;
 
+/** Each size bin's range in lines changed, both ends included; the last has no upper end. */
+export const COMMIT_SIZE_RANGES: readonly { readonly from: number; readonly to: number | undefined }[] =
+  COMMIT_SIZE_BINS.map((low, index) => {
+    const next = COMMIT_SIZE_BINS[index + 1];
+    return { from: low, to: next === undefined ? undefined : next - 1 };
+  });
+
 /** The size bins as text, such as "1-9, 10-49, …, over 5,000". */
-export const COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_BINS.map((low, index) => {
-  const next = COMMIT_SIZE_BINS[index + 1];
-  return next === undefined
-    ? `over ${(low - 1).toLocaleString("en-US")}`
-    : `${low.toLocaleString("en-US")}-${(next - 1).toLocaleString("en-US")}`;
-}).join(", ");
+export const COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_RANGES.map(({ from, to }) =>
+  to === undefined
+    ? `over ${(from - 1).toLocaleString("en-US")}`
+    : `${from.toLocaleString("en-US")}-${to.toLocaleString("en-US")}`,
+).join(", ");
 
 /** The bin a commit of this many lines changed falls in, or undefined for none. */
 export function sizeBin(lines: number): number | undefined {
