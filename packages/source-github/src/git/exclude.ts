@@ -4,11 +4,13 @@
 // snapshot. A `**` segment matches any number of folders, none included (`docs/**/x.md` matches `docs/x.md`); within a
 // segment, `*` matches any run of characters and `?` one character, never a slash (a `**` inside a segment acts as `*`).
 // A leading slash anchors to the root, as it does anyway, and a trailing slash means everything in that folder (`docs/`
-// is `docs/**`). Everything else matches itself, so `!`, `{a,b}` and `[abc]` have no special meaning, and case matters,
+// is `docs/**`). A `**` at the end needs at least one name after it, so, as in git, `docs/**` doesn't match a file
+// named `docs`. Everything else matches itself, so `!`, `{a,b}` and `[abc]` have no special meaning, and case matters,
 // as it does in git.
 //
-// Paths come from repos anyone with push access can write to, so matching never backtracks: both levels use the greedy
-// wildcard match that returns to the last star, which takes time proportional to the path times the glob at most.
+// Paths come from repos anyone with push access can write to, so matching can't backtrack without limit: both levels
+// use the greedy wildcard match that returns only to the last star, which takes time proportional to the path times
+// the glob at most. No regular expression is run on a path.
 
 /** Greedy wildcard match with `*` and `?` over two sequences, where `matchOne` compares one item of each. */
 function wildcard<P, T>(
@@ -59,7 +61,9 @@ function pathMatches(glob: readonly string[], path: readonly string[]): boolean 
 export function compileExclude(globs: readonly string[]): (path: string) => boolean {
   const byPath = globs
     .filter((glob) => glob.includes("/"))
-    .map((glob) => glob.replace(/^\/+/, "").replace(/\/$/, "/**").split("/"));
+    .map((glob) => glob.replace(/^\/+/, "").replace(/\/$/, "/**").split("/"))
+    // A trailing ** must match at least one name: `docs/**` is what's inside docs, not docs itself.
+    .map((segments) => (segments.at(-1) === "**" ? [...segments, "*"] : segments));
   const byName = globs.filter((glob) => !glob.includes("/"));
   return (path) => {
     const segments = path.split("/");

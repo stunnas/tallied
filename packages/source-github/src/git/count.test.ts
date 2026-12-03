@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
 import { type CountOptions, countCommits, dayFormatter, type GitDay, IMPORT_THRESHOLD } from "./count.ts";
 import type { LogCommit } from "./log.ts";
-import { cloneArgs, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
+import { cloneArgs, failureReason, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
 
 const IDENTITY = { emails: [...ME.emails], login: ME.login };
 const OPTIONS: CountOptions = { timezone: "UTC", coAuthoredLines: "none", exclude: [] };
@@ -142,6 +142,17 @@ describe("imports", () => {
 });
 
 describe("readRepo", () => {
+  test.each([
+    [{ code: 128 }, "git exited 128"],
+    [{ code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" }, "its output was too large"],
+    [{ code: null, killed: true, signal: "SIGKILL" }, "git didn't finish in time"],
+    [{ code: "ENOENT" }, "couldn't run git (ENOENT)"],
+    [{ code: null, signal: "SIGTERM" }, "git was stopped (SIGTERM)"],
+    [{ code: "not/a code", signal: "x" }, "git failed"],
+  ])("explains a git failure like %p as %p", (error, reason) => {
+    expect(failureReason(error)).toBe(reason);
+  });
+
   test("clones blobless and without a checkout", () => {
     expect(cloneArgs("x")).toEqual(["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", "x", "repo"]);
   });
@@ -304,9 +315,9 @@ describe("countCommits on hand-written history", () => {
   });
 
   test("takes a co-author value with no angle brackets as the email", () => {
-    expect(
-      run([commit({ authorEmail: "mona@example.com", coAuthors: [ME.emails[0]] })], { coAuthoredLines: "full" }),
-    ).toHaveLength(1);
+    const bare = commit({ authorEmail: "mona@example.com", coAuthors: [ME.emails[0] ?? ""] });
+    // Split between Mona and the user: the bare value is read as the user's address, not as a third person.
+    expect(run([bare], { coAuthoredLines: "split" })[0]).toMatchObject({ commits: 1, linesAdded: 2 });
   });
 
   test("leaves out a bot's commit even when the user is a co-author", () => {

@@ -29,8 +29,8 @@ export function isGithubRemote(remote: string): boolean {
 export function cloneArgs(remote: string): string[] {
   return ["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", remote, "repo"];
 }
-/** git log of a large repo can run past Node's default output buffer. */
-const MAX_LOG_BYTES = 256 * 1024 * 1024;
+/** Each git command's output limit: a large repo's log runs past Node's default buffer. */
+const MAX_GIT_OUTPUT_BYTES = 256 * 1024 * 1024;
 /** Each git command's limit: a clone or a log that stalls fails instead of holding the run. */
 const GIT_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -86,20 +86,24 @@ function gitIn(work: string, token: string | undefined) {
       const { stdout } = await run("git", [...options, "-c", "core.hooksPath=/dev/null", ...args], {
         cwd,
         env,
-        maxBuffer: MAX_LOG_BYTES,
+        maxBuffer: MAX_GIT_OUTPUT_BYTES,
         timeout: GIT_TIMEOUT_MS,
         killSignal: "SIGKILL",
       });
       return stdout;
     } catch (error) {
-      const code = (error as { code?: unknown }).code;
-      const reason =
-        typeof code === "number"
-          ? `git exited ${code}`
-          : code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
-            ? "its output was too large"
-            : "git didn't finish in time";
-      throw new ReadRepoError(`couldn't read a repo's history (${step}: ${reason})`);
+      throw new ReadRepoError(`couldn't read a repo's history (${step}: ${failureReason(error)})`);
     }
   };
+}
+
+/** Why git failed, in words that name no repo: an exit code, a known Node error code, or a signal. */
+export function failureReason(error: unknown): string {
+  const { code, signal, killed } = error as { code?: unknown; signal?: unknown; killed?: unknown };
+  if (typeof code === "number") return `git exited ${code}`;
+  if (code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return "its output was too large";
+  if (killed === true && signal === "SIGKILL") return "git didn't finish in time";
+  if (typeof code === "string" && /^[A-Z0-9_]+$/.test(code)) return `couldn't run git (${code})`;
+  if (typeof signal === "string" && /^SIG[A-Z0-9]+$/.test(signal)) return `git was stopped (${signal})`;
+  return "git failed";
 }
