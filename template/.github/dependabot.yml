@@ -1,5 +1,5 @@
-# Keeps the actions pinned in .github/workflows/tallied.yml current, the Tallied Action included once it has a
-# release. Updates wait 14 days after a release, so a bad one has time to be caught; each arrives as a PR to merge.
+# Keeps the actions pinned in .github/workflows/tallied.yml current, the Tallied Action included. Updates wait 14
+# days after a release, so a bad one has time to be caught; each arrives as a PR to merge.
 version: 2
 updates:
   - package-ecosystem: github-actions

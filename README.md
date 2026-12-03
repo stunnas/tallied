@@ -144,8 +144,8 @@ belongs on is in the token file's `$description`. Spacing and sizes are in px, t
 
 ## Deploy
 
-Nothing deploys from this repo yet. Releases will be tagged, and a user's own workflow pins the Action to a release's
-commit.
+Nothing deploys from this repo. Releases are tagged, and a user's own workflow pins the Action to a release's commit:
+the comments in `template/.github/workflows/tallied.yml` say which release the template uses.
 
 ## License
 

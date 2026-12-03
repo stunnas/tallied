@@ -3,8 +3,11 @@
 The files a user copies into their own account to run Tallied: one workflow that calls the Tallied Action pinned to a
 commit SHA, a config file, a Dependabot config that keeps the pins current, and this README.
 
-**Status:** not usable yet. The workflow pins the Action to a placeholder commit until the first release, and the run
-collects nothing yet: it publishes a data file with no activity in it.
+**Status:** pre-release. The workflow pins the Action to a release's commit, and the comment on each `uses:` line names
+the release. While `stunnas/tallied` is private, only private repos in the same account can use it, and only after
+`stunnas/tallied`'s Settings → Actions → General → Access allows repos owned by that account. Pages on a private repo
+needs a paid plan; the site itself is public. The run collects nothing yet: it publishes a data file with no activity
+in it.
 
 | File                            | Job                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -22,9 +25,13 @@ collects nothing yet: it publishes a data file with no activity in it.
 3. Add each source's token as the repository secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first). Each is a
    read-only token; the `read` job is the only one that sees it. For each source after the first, also add its line
    under the `read` step's `env:` in the workflow, such as `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
-4. Recommended: add a ruleset on the default branch, so only you can change `tallied.yml` and the workflow, and one
-   that lets only GitHub Actions push to the `tallied` branch, which will hold your data file's history.
-5. Run the workflow from the Actions tab. Nothing is approved yet, so this first run publishes no activity: its job
+4. Recommended: add a ruleset on the default branch that requires a pull request and blocks force pushes and
+   deletion, so `tallied.yml` and the workflow change only through a merged PR. Add one on the `tallied` branch, which
+   will hold your data file's history, that blocks force pushes and deletion; the Action only adds commits to it. A
+   personal repo can't make GitHub Actions the only one allowed to push to the `tallied` branch.
+5. Recommended: Settings → Actions → General: allow only actions by GitHub and `stunnas/tallied@*`, and require actions
+   to be pinned to a full-length commit SHA.
+6. Run the workflow from the Actions tab. Nothing is approved yet, so this first run publishes no activity: its job
    summary lists what's waiting, by its place in `tallied.yml` (such as `/sources/0: a new source`). Check those
    entries, then start a new run (**Run workflow**, not **Re-run**) with **Approve waiting changes** ticked. From then
    on it runs daily.
