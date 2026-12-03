@@ -99,7 +99,7 @@ function gitIn(work: string, token: string | undefined) {
 
 /** Why git failed, in words that name no repo: an exit code, a known Node error code, or a signal. */
 export function failureReason(error: unknown): string {
-  const { code, signal, killed } = error as { code?: unknown; signal?: unknown; killed?: unknown };
+  const { code, signal, killed } = (error ?? {}) as { code?: unknown; signal?: unknown; killed?: unknown };
   if (typeof code === "number") return `git exited ${code}`;
   if (code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return "its output was too large";
   if (killed === true && signal === "SIGKILL") return "git didn't finish in time";
