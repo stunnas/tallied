@@ -83,6 +83,8 @@ function fakeCollect(calls: CollectInput[], fail?: unknown, problems: string[] =
           issuesOpened: 0,
           linesAdded: 10,
           linesRemoved: 1,
+          importedAdded: 0,
+          importedRemoved: 0,
           languages: [{ name: "TypeScript", added: 10, removed: 1 }],
         },
       ],
