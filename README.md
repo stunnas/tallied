@@ -12,7 +12,7 @@ show them.
 | Folder            | Job                                                                                                                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                             |
-| `.github/`        | CI workflow and Dependabot config                                                                                                                                    |
+| `.github/`        | CI workflow, Dependabot config and the security policy (`SECURITY.md`)                                                                                               |
 | `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does |
 | `template/`       | The files a user copies to set Tallied up                                                                                                                            |
 | `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                         |
@@ -111,9 +111,10 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
 
-Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are
-registered with the runner as secrets before anything about the run is logged, so the public log masks them. Sources
-aren't built yet, so a run publishes a data file with no activity in it.
+Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
+with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`
+says which, and why very short ones aren't). On a public repo, anyone can read the log. Sources aren't built yet, so a
+run publishes a data file with no activity in it.
 
 **The widening gate** (`packages/core/src/publish/widening.ts`, whose header lists the widening changes). A config
 change that would show more is published only on a new run (never a re-run) the owner of the Tallied repo starts by hand

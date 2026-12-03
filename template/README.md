@@ -4,10 +4,11 @@ The files a user copies into their own account to run Tallied: one workflow that
 commit SHA, a config file, a Dependabot config that keeps the pins current, and this README.
 
 **Status:** pre-release. The workflow pins the Action to a release's commit, and the comment on each `uses:` line names
-the release. While `stunnas/tallied` is private, only private repos in the same account can use it, and only after
-`stunnas/tallied`'s Settings → Actions → General → Access allows repos owned by that account. Pages on a private repo
-needs a paid plan; the site itself is public. The run collects nothing yet: it publishes a data file with no activity
-in it.
+the release. Your repo can be public or private; Pages on a private repo needs a paid plan, and the site itself is
+always public. On a public repo, `tallied.yml` is public too, so give private repos only by node ID: a group's `repos`
+also accepts `owner/name`, which is for public repos only, and nothing checks yet that such a repo is public. Don't put
+a name or an email in a free-text field (a group's label or an `exclude` glob). The run collects nothing yet: it
+publishes a data file with no activity in it.
 
 | File                            | Job                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -56,5 +57,6 @@ again, so approve again if it does. Approval is only as safe as your default bra
 change either could approve changes for you.
 
 The `read` job runs the leak test on everything it would publish, the job summary of every run that publishes
-included, and stops the run before uploading anything if a name or ID you haven't chosen to show would appear. The run's log is public, so private names
-it learns are masked there.
+included, and stops the run before uploading anything if a name or ID you haven't chosen to show would appear. Private
+names and IDs it learns, of three characters or more, are masked in the run's log, which anyone can read when your repo
+is public.
