@@ -3,7 +3,10 @@
 // where every day is 24 hours and the machine's own zone can't change a result.
 
 import type { DataFile } from "../schema/data-file.ts";
+import { ISO_DATE_PATTERN } from "../schema/fields.ts";
 import { isCalendarDate } from "../schema/rules.ts";
+
+const ISO_DATE = new RegExp(ISO_DATE_PATTERN);
 
 /** A function giving the calendar day, as YYYY-MM-DD, that an instant falls on in a time zone. */
 export function dayFormatter(timezone: string): (isoDate: string) => string | undefined {
@@ -52,7 +55,7 @@ export function weekdayOf(date: string): number {
 
 /** Throws unless `date` is a real YYYY-MM-DD date; `what` names it in the message. */
 export function requireDate(date: string, what: string): void {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isCalendarDate(date)) {
+  if (!ISO_DATE.test(date) || !isCalendarDate(date)) {
     throw new Error(`${what} must be a real date as YYYY-MM-DD`);
   }
 }
