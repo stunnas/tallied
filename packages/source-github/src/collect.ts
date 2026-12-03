@@ -29,7 +29,14 @@
 // It also returns the terms the leak test needs beyond what the repos give: the sources' owners that aren't named,
 // and the user's emails other than their own GitHub noreply address.
 
-import { type CollectedDay, type CollectedRepo, DEFAULTS, type LeakTerms, type ResolvedConfig } from "@tallied/core";
+import {
+  type CollectedDay,
+  type CollectedRepo,
+  DEFAULTS,
+  emptyActivity,
+  type LeakTerms,
+  type ResolvedConfig,
+} from "@tallied/core";
 import type { ActivityLists } from "./api/activity.ts";
 import { type Client, createClient } from "./api/client.ts";
 import { checkNamedRepos, type NamedRepoRef, shownOwnerLogins } from "./api/config-repos.ts";
@@ -152,7 +159,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     const key = `${date} ${repo}`;
     let existing = days.get(key);
     if (existing === undefined) {
-      existing = { date, repo, ...zeroActivity(), languages: [] };
+      existing = { date, repo, ...emptyActivity(), languages: [] };
       days.set(key, existing);
     }
     return existing;
@@ -214,20 +221,6 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
 }
 
 type Row = { -readonly [K in keyof CollectedDay]: CollectedDay[K] };
-
-function zeroActivity() {
-  return {
-    commits: 0,
-    prsOpened: 0,
-    prsMerged: 0,
-    reviews: 0,
-    issuesOpened: 0,
-    linesAdded: 0,
-    linesRemoved: 0,
-    importedAdded: 0,
-    importedRemoved: 0,
-  };
-}
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
