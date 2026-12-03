@@ -283,6 +283,8 @@ describe("collect", () => {
     ]);
     const named = setup({}, { named: { owners: ["acme-labs"], repos: ["R_open"] } }, [REPOS.client, REPOS.openTool]);
     expect((await collect(named.input)).problems).toEqual([]);
+    const own = setup({ talliedOwner: "acme-labs" }, { named: { repos: ["R_open"] } }, [REPOS.client, REPOS.openTool]);
+    expect((await collect(own.input)).problems).toEqual([]);
   });
 
   test("stops on a token for no source, a source given twice, or a source with no token", async () => {
@@ -297,7 +299,7 @@ describe("collect", () => {
     ).rejects.toThrow("source s9: not in the config");
   });
 
-  test("adds a group's own repos and clones them, and reports one it can't use by its place in the config", async () => {
+  test("reports a group repo it can't use by its place in the config, and then reads no history", async () => {
     const { input, clones } = setup(
       {},
       {
@@ -305,9 +307,8 @@ describe("collect", () => {
           {
             label: "Personal",
             sources: ["s1"],
-            repos: ["someone/lib", "octo-cat/secret-plan", "R_kgDOnothing", "R_fork", "R_thing"],
+            repos: ["someone/lib", "octo-cat/secret-plan", "R_kgDOnothing", "R_fork"],
           },
-          { label: "Picked", repos: ["R_client", "R_hidden"] },
         ],
         countReposYouDontOwn: false,
       },
@@ -318,11 +319,28 @@ describe("collect", () => {
       "groups[0].repos[2]: no source can see a repo with that ID",
       "groups[0].repos[3]: that repo is a fork",
     ]);
+    expect(clones).toEqual([]);
+    expect(result.repos).toEqual([]);
+  });
+
+  test("adds a group's own repos and clones them, with the token of a source that sees them", async () => {
+    const { input, clones } = setup(
+      {},
+      {
+        groups: [
+          { label: "Personal", sources: ["s1"], repos: ["someone/lib", "R_thing"] },
+          { label: "Picked", repos: ["R_client", "R_hidden"] },
+        ],
+        countReposYouDontOwn: false,
+      },
+    );
+    const result = await collect(input);
+    expect(result.problems).toEqual([]);
     const groupsOf = (name: string) => result.repos.find((repo) => repo.name === name)?.groups;
     expect(groupsOf("someone/lib")).toEqual(["Personal"]);
+    expect(groupsOf("other/thing")).toEqual(["Personal"]);
     expect(groupsOf("acme-labs/client-app")).toEqual(["Picked"]);
     expect(groupsOf("third/party")).toEqual(["Picked"]);
-    expect(groupsOf("other/thing")).toEqual(["Personal"]);
     // other/thing was found through an issue, with no merged PR, yet it's cloned because a group lists it; one only s2
     // can see is read with s2's token.
     expect(clones).toContainEqual({ name: "other/thing", token: "token-one" });

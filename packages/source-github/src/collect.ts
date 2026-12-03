@@ -130,6 +130,14 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
   }
 
   const problems = await addGroupRepos(input, sources, entries, owners);
+  const unnamedOwnerIds = new Set(
+    owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
+  );
+  problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
+  // A config that can't be used stops the run anyway, so no history is read for it.
+  if (problems.length > 0) {
+    return { repos: [], days: [], terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer), problems };
+  }
 
   const counted = [...entries.values()].filter((entry) => entry.groups.size > 0);
   const timezone = config.timezone ?? DEFAULTS.timezone;
@@ -182,23 +190,6 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     }
   }
 
-  const unnamedOwnerIds = new Set(
-    owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
-  );
-  const hiddenPublic = (id: string) => {
-    const repo = entries.get(id)?.repo;
-    return repo !== undefined && !repo.private && unnamedOwnerIds.has(repo.ownerDatabaseId);
-  };
-  const listed = [
-    ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
-    ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
-    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id })),
-  ];
-  for (const { place, id } of listed) {
-    if (hiddenPublic(id)) {
-      problems.push(`${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
-    }
-  }
   return {
     repos: counted.map(({ repo, groups }) => ({
       id: repo.id,
@@ -308,6 +299,26 @@ async function addGroupRepos(
     entry.clone = !entry.repo.empty;
   }
   return problems;
+}
+
+/** The config's node-ID entries that point at a public repo of an unnamed source owner, whose ID shows its name. */
+function listedPublicIdProblems(
+  config: ResolvedConfig,
+  entries: ReadonlyMap<string, Entry>,
+  unnamedOwnerIds: ReadonlySet<number>,
+): string[] {
+  const hiddenPublic = (id: string) => {
+    const repo = entries.get(id)?.repo;
+    return repo !== undefined && !repo.private && unnamedOwnerIds.has(repo.ownerDatabaseId);
+  };
+  const listed = [
+    ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
+    ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
+    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id })),
+  ];
+  return listed
+    .filter(({ id }) => hiddenPublic(id))
+    .map(({ place }) => `${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
 }
 
 function leakTerms(

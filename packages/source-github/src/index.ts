@@ -33,4 +33,4 @@ export {
 } from "./git/count.ts";
 export { type LogCommit, type LogFile, logArgs, newNonce, parseLog } from "./git/log.ts";
 export { cloneArgs, isGithubRemote, ReadRepoError, type ReadRepoInput, readRepo } from "./git/read-repo.ts";
-export { GitError, gitOptions, gitRunner, type RunnerOptions } from "./git/runner.ts";
+export { GitError, gitRunner, type RunnerOptions } from "./git/runner.ts";

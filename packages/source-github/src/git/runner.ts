@@ -1,9 +1,11 @@
 // The one way Tallied runs git: in a work folder that is also its HOME, with the machine's own git config shut out
 // (so it can't add hooks, helpers or URL rewrites), hooks off, no prompts, git allowed to use https alone (and a local
-// path only in tests, without a token), and the token, when there is one, given through a credential helper registered
-// for https://github.com only, which reads it from the environment, never from a URL or a command line. Each command
-// has a time limit and an output limit; a command past its time is killed together with every process it started
-// (git runs helpers such as git-remote-https as children), so none outlives the run's cleanup.
+// path or file:// URL only when the caller allows it, and never with a token: in tests, and for the write command's
+// file:// server URL), and the token, when there is one, given through a credential helper registered for
+// https://github.com only, which reads it from the environment, never from a URL or a command line. Each command has a
+// time limit and an output limit; on Linux and macOS a command past its time is killed together with every process it
+// started (git runs helpers such as git-remote-https as children), so none outlives the run's cleanup. Windows kills
+// git alone.
 
 import { spawn } from "node:child_process";
 
@@ -18,10 +20,12 @@ export interface RunnerOptions {
   /** The work folder, also git's HOME. */
   readonly home: string;
   readonly token?: string | undefined;
-  /** Tests only: also let git read a local path or file:// URL, and only without a token. */
+  /** Also let git use a local path or file:// URL; ignored with a token. Tests, and write-branch.ts's file:// remote. */
   readonly allowLocal?: boolean;
   /** Tests only: a shorter time limit. */
   readonly timeoutMs?: number;
+  /** Tests only: a smaller output limit. */
+  readonly maxOutputBytes?: number;
 }
 
 /** A failed git command: how it failed, in words that name no repo, and never git's own output. */
@@ -57,11 +61,19 @@ export function gitRunner(options: RunnerOptions): (cwd: string, args: readonly 
     ...(withToken ? { TALLIED_GIT_TOKEN: options.token } : {}),
   };
   const prefix = gitOptions(withToken, options.allowLocal === true);
-  const timeoutMs = options.timeoutMs ?? GIT_TIMEOUT_MS;
-  return (cwd, args) => runGit([...prefix, ...args], cwd, env, timeoutMs);
+  const limits = {
+    timeoutMs: options.timeoutMs ?? GIT_TIMEOUT_MS,
+    maxBytes: options.maxOutputBytes ?? MAX_GIT_OUTPUT_BYTES,
+  };
+  return (cwd, args) => runGit([...prefix, ...args], cwd, env, limits);
 }
 
-function runGit(args: readonly string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs: number): Promise<string> {
+function runGit(
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  limits: { readonly timeoutMs: number; readonly maxBytes: number },
+): Promise<string> {
   return new Promise((resolve, reject) => {
     // Its own process group, so a timeout can kill git and every child it started.
     const child = spawn("git", args, { cwd, env, detached: true, stdio: ["ignore", "pipe", "ignore"] });
@@ -76,10 +88,10 @@ function runGit(args: readonly string[], cwd: string, env: NodeJS.ProcessEnv, ti
         child.kill("SIGKILL");
       }
     };
-    const timer = setTimeout(() => killGroup("git didn't finish in time"), timeoutMs);
+    const timer = setTimeout(() => killGroup("git didn't finish in time"), limits.timeoutMs);
     child.stdout.on("data", (chunk: Buffer) => {
       size += chunk.byteLength;
-      if (size > MAX_GIT_OUTPUT_BYTES) killGroup("its output was too large");
+      if (size > limits.maxBytes) killGroup("its output was too large");
       else chunks.push(chunk);
     });
     child.on("error", (error: NodeJS.ErrnoException) => {

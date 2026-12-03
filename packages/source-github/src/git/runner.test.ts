@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { GitError, gitOptions, gitRunner } from "./runner.ts";
 
 async function withHome(run: (home: string) => Promise<void>): Promise<void> {
@@ -108,4 +108,47 @@ describe("gitRunner", () => {
       });
     },
   );
+
+  test("stops a command whose output passes its limit", async () => {
+    await withHome(async (home) => {
+      const git = gitRunner({ home, maxOutputBytes: 10 });
+      await git(home, ["init", "--quiet"]).catch(() => undefined);
+      const error = await git(home, ["help", "-a"]).catch((e: unknown) => e);
+      expect(String((error as Error).message)).toBe("its output was too large");
+    });
+  });
+
+  /** Runs `body` with PATH pointing first at a folder holding `git`, as the given shell script (or no git at all). */
+  async function withFakeGit(script: string | undefined, body: (home: string) => Promise<void>) {
+    await withHome(async (home) => {
+      const bin = join(home, "bin");
+      await rm(bin, { recursive: true, force: true });
+      await Bun.write(join(bin, ".keep"), "");
+      if (script !== undefined) {
+        await writeFile(join(bin, "git"), `#!/bin/sh\n${script}\n`);
+        await chmod(join(bin, "git"), 0o755);
+      }
+      const path = process.env.PATH;
+      process.env.PATH = script === undefined ? bin : `${bin}${delimiter}${path}`;
+      try {
+        await body(home);
+      } finally {
+        process.env.PATH = path;
+      }
+    });
+  }
+
+  test.skipIf(process.platform === "win32")("reports a git it can't start by its error code", async () => {
+    await withFakeGit(undefined, async (home) => {
+      const error = await gitRunner({ home })(home, ["status"]).catch((e: unknown) => e);
+      expect(String((error as Error).message)).toBe("couldn't run git (ENOENT)");
+    });
+  });
+
+  test.skipIf(process.platform === "win32")("reports a git stopped by a signal", async () => {
+    await withFakeGit("kill -TERM $$", async (home) => {
+      const error = await gitRunner({ home })(home, ["status"]).catch((e: unknown) => e);
+      expect(String((error as Error).message)).toBe("git was stopped (SIGTERM)");
+    });
+  });
 });
