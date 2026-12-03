@@ -136,7 +136,8 @@ interface SourcesInput {
 /**
  * Collects from the sources the published config lists. Every secret value is masked before anything is logged, and
  * so is every private name, owner and ID collected. A source's failure names only its label, and becomes a problem
- * that stops the run, like a missing token. Any other failure is replaced by a fixed message, so its text, which this
+ * that stops the run, like a missing token. Any other failure is replaced by a fixed message that names only the
+ * error's class, so its text, which this
  * run didn't write, can't reach the log before the names it might hold are masked.
  */
 async function collectSources(

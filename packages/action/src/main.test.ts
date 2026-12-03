@@ -56,7 +56,7 @@ function fakeFetch(site: Site): typeof fetch {
 }
 
 /** A stand-in for the sources: one public repo, one private repo of an unnamed org, and what it was called with. */
-function fakeCollect(calls: CollectInput[], fail?: Error, problems: string[] = []) {
+function fakeCollect(calls: CollectInput[], fail?: unknown, problems: string[] = []) {
   return async (input: CollectInput): Promise<CollectResult> => {
     calls.push(input);
     if (fail !== undefined) throw fail;
@@ -243,10 +243,19 @@ describe("main read", () => {
     expect(written).toBeUndefined();
   });
 
-  test("replaces any other failure of the sources with a fixed message", async () => {
+  test("replaces any other failure of the sources with a fixed message naming its class", async () => {
     const { error, log } = await read("deployed", {}, "", fakeCollect([], new TypeError("acme-labs/client-app broke")));
     expect(error?.message).toBe("Collecting from the sources failed unexpectedly (TypeError); nothing was written.");
     expect(log).not.toContain("client-app");
+  });
+
+  test("names an unexpected error's class only when it's a plain word, and never its text", async () => {
+    const odd = Object.assign(new Error("acme-labs/client-app"), { name: "Bad Name/acme" });
+    for (const thrown of ["acme-labs/client-app", odd]) {
+      const { error, log } = await read("deployed", {}, "", fakeCollect([], thrown));
+      expect(error?.message).toBe("Collecting from the sources failed unexpectedly; nothing was written.");
+      expect(log).not.toContain("client-app");
+    }
   });
 
   test("splits TALLIED_EMAILS on commas and new lines, and ignores an _OWNER that's only spaces", async () => {

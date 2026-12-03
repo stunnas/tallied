@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AUTHOR, BRANCH, type WriteInput, writeBranch } from "./write-branch.ts";
+import { AUTHOR, BRANCH, commandOf, type WriteInput, writeBranch } from "./write-branch.ts";
 
 let root = "";
 let remote = "";
@@ -130,5 +130,15 @@ describe("writeBranch", () => {
     await symlink("/etc/hosts", join(files, "cards", "link.svg"));
     await expect(write({ filesDir: files, remote, date: "2026-12-02" })).rejects.toThrow("symlink");
     expect(git("branch", "--list", BRANCH)).toBe("");
+  });
+});
+
+describe("commandOf", () => {
+  test.each([
+    [["ls-remote", "--heads", "origin"], "ls-remote"],
+    [["-c", "user.name=Tallied", "-c", "user.email=x@y", "commit", "--quiet"], "commit"],
+    [["-c", "a=b"], "git"],
+  ])("names the step of %p as %p", (args, step) => {
+    expect(commandOf(args)).toBe(step);
   });
 });
