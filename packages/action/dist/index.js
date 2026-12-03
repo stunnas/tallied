@@ -11161,7 +11161,7 @@ var SourceLabel = String2({
 });
 var SourceSecret = String2({
   pattern: "^TALLIED_SOURCE_[1-9][0-9]?$",
-  description: "The name of the repository secret holding this source's read-only token. Never a value."
+  description: "The name of the secret holding this source's read-only token, in the tallied-sources environment. Never a value."
 });
 var RepoNodeId = String2({
   pattern: "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",

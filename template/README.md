@@ -21,14 +21,19 @@ publishes a data file with no activity in it.
 1. Make a repo from these files in your personal account. Repos owned by an organization aren't supported: only the
    repo's owner can approve changes, and an organization has no person to do it.
 2. Settings → Pages → Source: **GitHub Actions**, with **Enforce HTTPS** on. Then Settings → Environments →
-   `github-pages`: limit deployments to the default branch, so only this workflow on that branch can publish. This
-   also protects what you approve, which is read back from the deployed site.
-3. Settings → Environments → New environment `tallied-sources`, with deployments limited to the default branch. Add
-   each source's token there as the environment secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first), not as a
-   repository secret: then a run started from any other branch can't read it. Each is a read-only token; the `read`
-   job is the only one that sees it. Anyone who can merge to the default branch can still change the workflow to read
-   it, so keep write access to yourself. For each source after the first, also add its line under the `read` step's
-   `env:` in the workflow, such as `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
+   `github-pages` → Deployment branches and tags: **Selected branches and tags**, with only your default branch, so only
+   this workflow on that branch can publish. This also protects what you approve, which is read back from the deployed
+   site.
+3. Before the first run, Settings → Environments → New environment `tallied-sources`, with Deployment branches and tags
+   set the same way (only your default branch) and no required reviewers, which would hold every daily run. Add each
+   source's token there as the environment secret `tallied.yml` names (`TALLIED_SOURCE_1` for the first). Then a run
+   started from any other branch stops before `read` starts and can't read it. This holds only if no repository secret
+   has the same name, since a job falls back to one, and only if you create the environment yourself: one GitHub creates
+   for a run has no branch limit. If you added a token as a repository secret before, move it here and delete the
+   repository secret. Each is a read-only token; the `read` job is the only one that sees it. Anyone who can push or
+   merge to the default branch can still change the workflow to read it, so keep write access to yourself. On a private
+   repo, environments need a paid plan, as Pages does. For each source after the first, also add its line under the
+   `read` step's `env:` in the workflow, such as `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
 4. Recommended: add a ruleset on the default branch that requires a pull request and blocks force pushes and
    deletion, so `tallied.yml` and the workflow change only through a merged PR. Add one on the `tallied` branch, which
    will hold your data file's history, that blocks force pushes and deletion; the Action only adds commits to it. A
