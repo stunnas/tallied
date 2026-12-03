@@ -36,6 +36,16 @@ describe("checkShape passes the real publisher", () => {
     expect(checkShape(c, cfg, file)).toEqual([]);
   });
 
+  test("with firstReviewTimes on: first-review times in group rows and the public repo's own row", () => {
+    const timed = DAYS.map((d) =>
+      d.repo === ID.pub || d.repo === ID.named || d.repo === ID.anon ? { ...d, prFirstReviewHours: { "2": 1 } } : d,
+    );
+    const cfg = config({ ...EXPOSE, firstReviewTimes: true });
+    const file = publish(collected(REPOS, timed), cfg);
+    expect(file.repoDays.filter((r) => "prFirstReviewHours" in r).map((r) => r.repo)).toEqual(["r1"]);
+    expect(checkShape(collected(REPOS, timed), cfg, file)).toEqual([]);
+  });
+
   test("when a public repo is listed as an anonymous row", () => {
     const cfg = config({ private: { anonymousRows: [{ id: ID.pub, number: 1 }] } });
     expect(checkShape(c, cfg, publish(c, cfg))).toEqual([]);
@@ -150,6 +160,14 @@ describe("checkShape catches a file with the wrong shape", () => {
     [
       "first-review times in a group row while firstReviewTimes is off",
       (f) => ({ ...f, days: f.days.map((r, i) => (i === 0 ? { ...r, prFirstReviewHours: { "1": 1 } } : r)) }),
+      "first-review-times",
+    ],
+    [
+      "first-review times in a public repo's own row while firstReviewTimes is off",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r1" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
       "first-review-times",
     ],
     [

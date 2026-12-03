@@ -6,8 +6,8 @@
 // - PRs closed: the user's PRs closed without being merged, on the day they closed (merged ones are prsMerged).
 // - Time to merge: hours from a PR's opening to its merge, on the merge day, in DURATION_HOUR_BINS.
 // - First review: hours from a PR becoming ready (its opening, or the last time it left draft) to the first review by
-//   someone other than the user, on that review's day. This is a collaborator's timing, so it's published only when
-//   the config's `firstReviewTimes` is on, and then only in group rows and public repos' own rows.
+//   someone other than the user, on that review's day. This is a collaborator's timing, so publish/publish.ts holds it
+//   back unless the config's `firstReviewTimes` is on.
 // - PR size: lines added plus removed, as GitHub counts them (every file, lockfiles included), on the day the PR
 //   opened, in the commit size bins; a PR with no changed lines falls in none. Shown from show level "lines" up.
 // - Review outcomes: each of the user's reviews by its state, on the day it was submitted.
@@ -15,7 +15,8 @@
 // - Response time: hours from a PR the user reviewed becoming ready to the user's first review of it, on that review's
 //   day; later reviews of the same PR aren't timed again.
 //
-// A review before its PR left draft counts in the first bin; a PR never marked ready is timed from its opening.
+// A review from before the PR last became ready (it went back to draft) counts in the first bin; a PR never marked
+// ready is timed from its opening.
 
 import { COMMIT_SIZE_BINS, sizeBin } from "../commits/commit-style.ts";
 
@@ -86,9 +87,12 @@ export function prSizes(lines: number): PrFlow {
   return { prSizes: COMMIT_SIZE_BINS.map((_, index) => (index === bin ? 1 : 0)) };
 }
 
+/** A row's PR figures that can be added to in place. */
+export type MutablePrFlow = { -readonly [K in keyof PrFlow]: PrFlow[K] };
+
 /** Adds `from`'s figures to `into`'s, leaving out what stays empty. */
 export function addPrFlow(into: PrFlow, from: PrFlow): PrFlow {
-  const out: { -readonly [K in keyof PrFlow]: PrFlow[K] } = {};
+  const out: MutablePrFlow = {};
   for (const field of COUNT_FIELDS) {
     const sum = (into[field] ?? 0) + (from[field] ?? 0);
     if (sum > 0) out[field] = sum;
@@ -105,12 +109,9 @@ export function addPrFlow(into: PrFlow, from: PrFlow): PrFlow {
   return out;
 }
 
-/** Adds `flow` into a mutable row's PR figures in place. */
-export function addPrFlowInto(target: PrFlow, flow: PrFlow): void {
+/** Adds `flow` into a row's PR figures in place, leaving out what stays empty. */
+export function addPrFlowInto(target: MutablePrFlow, flow: PrFlow): void {
   const sum = addPrFlow(target, flow);
-  const fields = target as Record<string, unknown>;
-  for (const field of [...COUNT_FIELDS, ...RECORD_FIELDS, "prSizes"] as const) {
-    if (sum[field] === undefined) delete fields[field];
-    else fields[field] = sum[field];
-  }
+  for (const field of [...COUNT_FIELDS, ...RECORD_FIELDS, "prSizes"] as const) delete target[field];
+  Object.assign(target, sum);
 }

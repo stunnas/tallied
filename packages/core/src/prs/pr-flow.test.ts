@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { addPrFlow, DURATION_HOUR_BIN_TEXT, DURATION_HOUR_BINS, hourBin, prSizes, reviewOutcome } from "./pr-flow.ts";
+import {
+  addPrFlow,
+  addPrFlowInto,
+  DURATION_HOUR_BIN_TEXT,
+  DURATION_HOUR_BINS,
+  hourBin,
+  type MutablePrFlow,
+  prSizes,
+  reviewOutcome,
+} from "./pr-flow.ts";
 
 const at = (hours: number) => new Date(Date.parse("2026-03-02T00:00:00Z") + hours * 3_600_000).toISOString();
 
@@ -84,5 +93,15 @@ describe("addPrFlow", () => {
       2, 2, 0, 0, 0, 0,
     ]);
     expect(addPrFlow({}, { prSizes: [0, 0, 0, 0, 0, 0], reviewComments: 0, prMergeHours: { "1": 0 } })).toEqual({});
+  });
+});
+
+describe("addPrFlowInto", () => {
+  test("adds into a row in place, and removes a field that comes out empty", () => {
+    const row: MutablePrFlow & { date: string } = { date: "2026-03-02", prsClosed: 1, prMergeHours: { "1": 0 } };
+    addPrFlowInto(row, { reviewComments: 2 });
+    expect(row).toEqual({ date: "2026-03-02", prsClosed: 1, reviewComments: 2 });
+    addPrFlowInto(row, {});
+    expect(row).toEqual({ date: "2026-03-02", prsClosed: 1, reviewComments: 2 });
   });
 });

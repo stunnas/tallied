@@ -329,6 +329,7 @@ describe("PR flow and review figures", () => {
       reviewResponseHours: { "2": 1 },
     },
     { ...day(D, ID.anon, 4), prSizes: [0, 0, 0, 0, 0, 2], prFirstReviewHours: { "3": 1 } },
+    { ...day(D, ID.named, 2), prFirstReviewHours: { "5": 1 } },
   ];
   const optedIn = config({ ...EXPOSE, firstReviewTimes: true });
 
@@ -337,9 +338,9 @@ describe("PR flow and review figures", () => {
     const studio = out.days.find((r) => r.group === "Studio");
     expect(studio).toMatchObject({
       prsClosed: 1,
-      prMergeHours: { "0": 5 },
+      prMergeHours: { "0": 7 },
       prSizes: [0, 1, 0, 0, 0, 2],
-      reviewOutcomes: { approved: 5 },
+      reviewOutcomes: { approved: 7 },
       reviewComments: 2,
       reviewResponseHours: { "2": 1 },
     });
@@ -357,8 +358,10 @@ describe("PR flow and review figures", () => {
   test("with firstReviewTimes on, puts them in group rows and public repos' rows, never a private repo's own", () => {
     const out = publish(collected(REPOS, withPrs), optedIn);
     expect(out.settings.firstReviewTimes).toBe(true);
-    expect(out.days.find((r) => r.group === "Studio")?.prFirstReviewHours).toEqual({ "1": 1, "3": 1 });
+    expect(out.days.find((r) => r.group === "Studio")?.prFirstReviewHours).toEqual({ "1": 1, "3": 1, "5": 1 });
     expect(out.repoDays.find((r) => r.repo === "r1")?.prFirstReviewHours).toEqual({ "1": 1 });
+    // Neither the anonymous repo's row nor the named private repo's row has them.
+    expect(out.repoDays.find((r) => r.repo === "r2")).not.toHaveProperty("prFirstReviewHours");
     expect(out.repoDays.find((r) => r.repo === "r3")).not.toHaveProperty("prFirstReviewHours");
     expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
   });

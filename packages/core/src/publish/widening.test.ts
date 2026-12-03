@@ -198,6 +198,7 @@ describe("describeChange", () => {
         { label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" },
       ],
       named: { repos: [ID.named, ID.p1], owners: [OWNER, "octo-org"] },
+      firstReviewTimes: true,
       private: {
         showCount: true,
         anonymousRows: [
@@ -214,6 +215,7 @@ describe("describeChange", () => {
       "/private/anonymousRows/0: an anonymous row raised from counts to everything",
       "/private/anonymousRows/1: a new anonymous row, showing lines",
       "/private/showCount: the private-repo count turned on",
+      "/firstReviewTimes: first-review times, a collaborator's timing, turned on",
     ]);
     const text = lines.join("\n");
     for (const secret of [ID.p1, ID.p2, ID.anon, "octo-org"]) expect(text).not.toContain(secret);

@@ -92,7 +92,7 @@ export function checkShape(
   const publicKeys = new Set(
     file.repos.filter((r) => r.kind !== "anonymous" && publicNames.has(r.name.toLowerCase())).map((r) => r.key),
   );
-  const firstReviews = (r: { prFirstReviewHours?: unknown }) => r.prFirstReviewHours !== undefined;
+  const firstReviews = (r: object) => "prFirstReviewHours" in r;
   if (
     (!config.firstReviewTimes && file.days.some(firstReviews)) ||
     file.repoDays.some((r) => firstReviews(r) && (!config.firstReviewTimes || !publicKeys.has(r.repo)))

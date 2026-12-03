@@ -44,6 +44,7 @@ export {
   addPrFlowInto,
   DURATION_HOUR_BINS,
   hourBin,
+  type MutablePrFlow,
   type PrFlow,
   prSizes,
   REVIEW_OUTCOMES,

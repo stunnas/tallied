@@ -64,6 +64,7 @@ private:
 named:
   repos: [${LEGACY_REPO_ID}]
   owners: [octo-cat]
+firstReviewTimes: true
 countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
@@ -93,7 +94,7 @@ languages: { top: 8, minShare: 0.02 }
           showCount: true,
         },
         named: { repos: [LEGACY_REPO_ID], owners: ["octo-cat"] },
-        firstReviewTimes: false,
+        firstReviewTimes: true,
         countReposYouDontOwn: false,
         coAuthoredLines: "split",
         exclude: ["docs/**", "*.snap"],
