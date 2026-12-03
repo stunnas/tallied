@@ -6,9 +6,9 @@ commit SHA, a config file, a Dependabot config that keeps the pins current, and 
 **Status:** pre-release. The workflow pins the Action to a release's commit, and the comment on each `uses:` line names
 the release. Your repo can be public or private; Pages on a private repo needs a paid plan, and the site itself is
 always public. On a public repo, `tallied.yml` is public too, so give private repos only by node ID: a group's `repos`
-also accepts `owner/name`, which is for public repos only and isn't checked before you commit the file. Don't put a name
-or an email in a free-text field (a group's label or an `exclude` glob). The run collects nothing yet: it publishes a
-data file with no activity in it.
+also accepts `owner/name`, which is for public repos only, and nothing checks yet that such a repo is public. Don't put
+a name or an email in a free-text field (a group's label or an `exclude` glob). The run collects nothing yet: it
+publishes a data file with no activity in it.
 
 | File                            | Job                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- |
