@@ -243,18 +243,18 @@ describe("commitStyle", () => {
       ],
       conventionalShare: 4 / 6,
       sizes: [
-        { from: 1, to: 9, commits: 2 },
-        { from: 10, to: 49, commits: 1 },
-        { from: 50, to: 199, commits: 2 },
-        { from: 200, to: 999, commits: 0 },
-        { from: 1000, to: 5000, commits: 0 },
-        { from: 5001, to: undefined, commits: 1 },
+        { from: 1, to: 9, count: 2 },
+        { from: 10, to: 49, count: 1 },
+        { from: 50, to: 199, count: 2 },
+        { from: 200, to: 999, count: 0 },
+        { from: 1000, to: 5000, count: 0 },
+        { from: 5001, to: undefined, count: 1 },
       ],
     });
   });
 
   test("says a repo shown at counts has no sizes with undefined, and gives zero shares for no commits", () => {
-    expect(commitStyle(file(), { repo: "r1" }).sizes?.[0]).toEqual({ from: 1, to: 9, commits: 1 });
+    expect(commitStyle(file(), { repo: "r1" }).sizes?.[0]).toEqual({ from: 1, to: 9, count: 1 });
     expect(commitStyle(file(), { repo: "r2" })).toEqual({
       commits: 1,
       types: [{ type: "fix", commits: 1, share: 1 }],

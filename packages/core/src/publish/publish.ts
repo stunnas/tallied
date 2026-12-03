@@ -15,7 +15,7 @@
 import { sessionsByDate } from "../commits/commit-style.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
-import { addPrFlow, type PrFlow } from "../prs/pr-flow.ts";
+import { addPrFlow, firstReviewsPublished, type PrFlow } from "../prs/pr-flow.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 import { SHOW_LEVEL_FIELDS } from "../schema/fields.ts";
@@ -103,7 +103,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         ...(shows.lines ? { commitSizes: [...row.commitSizes] } : {}),
         ...prFlowOf([row], {
           sizes: shows.lines,
-          firstReviews: config.firstReviewTimes && shown.kind === "public",
+          firstReviews: firstReviewsPublished(config.firstReviewTimes, shown.kind),
         }),
         ...(shows.languages ? { languages: publishedLanguages([row]) } : {}),
       });
@@ -145,7 +145,7 @@ function totals(rows: readonly CollectedDay[], firstReviewTimes: boolean) {
   return {
     ...figures,
     ...style,
-    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewTimes }),
+    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewsPublished(firstReviewTimes, undefined) }),
     languages: publishedLanguages(rows),
   };
 }

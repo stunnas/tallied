@@ -14,10 +14,10 @@
 //   convention (merges never do: commits/commit-style.ts), and commits by size bin; a repo whose show level has no
 //   lines has no sizes, which is undefined rather than zero.
 
-import { COMMIT_SIZE_RANGES, COMMIT_TYPE_KEYS, type CommitType } from "../commits/commit-style.ts";
+import { COMMIT_TYPE_KEYS, type CommitType } from "../commits/commit-style.ts";
 import { addDays, generatedDay, requireDate, weekdayOf } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { isActive, type MetricScope, rowsIn, shows } from "./scope.ts";
+import { isActive, type MetricScope, rowsIn, type SizeBin, sizeBins } from "./scope.ts";
 
 /** The calendar's span when `from` is left out: a year of days up to `to`. */
 export const CALENDAR_DAYS = 365;
@@ -67,7 +67,7 @@ export interface CommitStyleSummary {
    * to 1; 0 with none. */
   readonly conventionalShare: number;
   /** One entry per size bin; `to` is undefined for the last. Undefined for a repo whose show level has no lines. */
-  readonly sizes: readonly ((typeof COMMIT_SIZE_RANGES)[number] & { readonly commits: number })[] | undefined;
+  readonly sizes: readonly SizeBin[] | undefined;
 }
 
 export function streaks(file: DataFile, scope: MetricScope = {}): Streaks {
@@ -155,7 +155,6 @@ export function sessions(file: DataFile, scope: MetricScope = {}): Sessions {
 export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyleSummary {
   const rows = rowsIn(file, scope);
   const byType = new Map<CommitType, number>();
-  const sizes = COMMIT_SIZE_RANGES.map(() => 0);
   let commits = 0;
   for (const row of rows) {
     commits += row.commits;
@@ -163,9 +162,6 @@ export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyl
       const n = row.commitTypes[type] ?? 0;
       if (n > 0) byType.set(type, (byType.get(type) ?? 0) + n);
     }
-    row.commitSizes?.forEach((n, bin) => {
-      sizes[bin] = (sizes[bin] ?? 0) + n;
-    });
   }
   // Shares are of the typed commits, which add up to the row's commits in any file the reader accepts.
   const typed = [...byType.values()].reduce((sum, n) => sum + n, 0);
@@ -182,8 +178,6 @@ export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyl
     commits,
     types,
     conventionalShare: typed === 0 ? 0 : conventional / typed,
-    sizes: shows(file, scope).lines
-      ? COMMIT_SIZE_RANGES.map((range, bin) => ({ ...range, commits: sizes[bin] ?? 0 }))
-      : undefined,
+    sizes: sizeBins(file, scope, (row) => row.commitSizes),
   };
 }

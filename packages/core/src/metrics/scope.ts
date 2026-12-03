@@ -1,6 +1,8 @@
 // Which rows a metric reads, shared by every metric: all groups together (the default), one group by its label, or one
-// shown repo by its key, and an optional span of dates, both ends included; and what makes a day active.
+// shown repo by its key, and an optional span of dates, both ends included; what makes a day active; and adding up
+// size bins, which a repo whose show level has no lines doesn't show.
 
+import { COMMIT_SIZE_RANGES } from "../commits/commit-style.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 
 /** Which rows a metric reads: all groups (no target), one group, or one shown repo, and an optional span of days. */
@@ -39,4 +41,23 @@ export function shows(file: DataFile, scope: MetricScope): { lines: boolean; lan
 /** Whether a row has any activity: a commit, PR opened or merged, review or issue opened. Active days count these. */
 export function isActive(row: Row): boolean {
   return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
+}
+
+/** A count in one size bin: lines changed from `from` to `to`, both ends included; `to` is undefined for the last. */
+export type SizeBin = (typeof COMMIT_SIZE_RANGES)[number] & { readonly count: number };
+
+/** The scope's sizes added up bin by bin, or undefined when its rows show no lines. */
+export function sizeBins(
+  file: DataFile,
+  scope: MetricScope,
+  sizesOf: (row: Row) => readonly number[] | undefined,
+): SizeBin[] | undefined {
+  if (!shows(file, scope).lines) return undefined;
+  const counts = COMMIT_SIZE_RANGES.map(() => 0);
+  for (const row of rowsIn(file, scope)) {
+    sizesOf(row)?.forEach((n, bin) => {
+      counts[bin] = (counts[bin] ?? 0) + n;
+    });
+  }
+  return COMMIT_SIZE_RANGES.map((range, bin) => ({ ...range, count: counts[bin] ?? 0 }));
 }

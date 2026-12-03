@@ -56,6 +56,7 @@ function file(extra: Partial<DataFile> = {}, settings: Partial<DataFile["setting
     repos: [
       { key: "r1", kind: "public", name: "octo-cat/site" },
       { key: "r2", kind: "anonymous", name: "Private project 1" },
+      { key: "r3", kind: "named", name: "octo-cat/named-app" },
     ],
     days: DAYS,
     repoDays: [
@@ -71,6 +72,17 @@ function file(extra: Partial<DataFile> = {}, settings: Partial<DataFile["setting
       },
       // An anonymous row at counts: no lines, so no sizes.
       { date: "2026-03-02", repo: "r2", ...NONE, prsOpened: 1, prsMerged: 1, ...QUIET, prMergeHours: { "6": 1 } },
+      // A named private repo, with lines; first-review times in its row would never be read as published.
+      {
+        date: "2026-03-02",
+        repo: "r3",
+        ...NONE,
+        prsOpened: 1,
+        ...LINES,
+        ...QUIET,
+        prSizes: [0, 0, 1, 0, 0, 0],
+        prFirstReviewHours: { "0": 1 },
+      },
     ],
     ...extra,
   };
@@ -105,6 +117,12 @@ describe("prFlow", () => {
     expect(prFlow(file()).firstReviewWait?.bins.map((b) => b.count)).toEqual([0, 0, 1, 0, 0, 0, 0]);
     expect(prFlow(file(), { repo: "r1" }).firstReviewWait?.medianBin).toBe(1);
     expect(prFlow(file(), { repo: "r2" }).firstReviewWait).toBeUndefined();
+    expect(prFlow(file(), { repo: "r3" }).firstReviewWait).toBeUndefined();
+    expect(prFlow(file(), { repo: "r9" }).firstReviewWait).toBeUndefined();
+    // Shown but empty: a group with no first reviews gives zero bins and no median, not undefined.
+    const work = prFlow(file(), { group: "Work" }).firstReviewWait;
+    expect(work?.bins.every((b) => b.count === 0)).toBe(true);
+    expect(work?.medianBin).toBeUndefined();
     expect(prFlow(file({}, { firstReviewTimes: false })).firstReviewWait).toBeUndefined();
   });
 
@@ -112,6 +130,20 @@ describe("prFlow", () => {
     expect(prFlow(file(), { repo: "r2" })).toMatchObject({ opened: 1, merged: 1, sizes: undefined });
     expect(prFlow(file(), { repo: "r2" }).timeToMerge.medianBin).toBe(6);
     expect(prFlow(file(), { group: "Work" })).toMatchObject({ opened: 1, merged: 1, closed: 0, mergedRate: 1 });
+    expect(prFlow(file(), { repo: "r1" }).sizes?.map((s) => s.count)).toEqual([0, 1, 0, 0, 0, 0]);
+    expect(prFlow(file(), { repo: "r3" }).sizes?.map((s) => s.count)).toEqual([0, 0, 1, 0, 0, 0]);
+  });
+
+  test("gives a merged rate of 0 when PRs were closed but none merged, and keeps to a span", () => {
+    const closedOnly = file({ days: [day("2026-03-02", { prsOpened: 2, prsClosed: 2 })] });
+    expect(prFlow(closedOnly).mergedRate).toBe(0);
+    // Up to the 2nd: two merges, one under an hour and one at 1-3 days; the lower middle is the first.
+    const span = prFlow(file(), { to: "2026-03-02" });
+    expect(span.merged).toBe(2);
+    expect(span.timeToMerge.bins.map((b) => b.count)).toEqual([1, 0, 0, 1, 0, 0, 0]);
+    expect(span.timeToMerge.medianBin).toBe(0);
+    // A repo that shows lines but had nothing in the span: zero sizes, not undefined.
+    expect(prFlow(file(), { repo: "r1", from: "2027-01-01" }).sizes?.every((s) => s.count === 0)).toBe(true);
   });
 });
 
@@ -133,6 +165,13 @@ describe("reviewDepth", () => {
     const { responseTime } = reviewDepth(file());
     expect(responseTime.bins.map((b) => b.count)).toEqual([0, 2, 0, 0, 1, 0, 0]);
     expect(responseTime.medianBin).toBe(1);
+  });
+
+  test("orders a tie with dismissed reviews after the others", () => {
+    const tie = file({
+      days: [day("2026-03-02", { reviews: 2, reviewOutcomes: { dismissed: 1, approved: 1 } })],
+    });
+    expect(reviewDepth(tie).outcomes.map((o) => o.outcome)).toEqual(["approved", "dismissed"]);
   });
 
   test("gives zeros and no median for no reviews", () => {

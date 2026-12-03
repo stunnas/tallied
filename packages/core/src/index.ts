@@ -34,7 +34,7 @@ export {
   type TimeBin,
   type TimeBins,
 } from "./metrics/pr-and-review.ts";
-export type { MetricScope } from "./metrics/scope.ts";
+export type { MetricScope, SizeBin } from "./metrics/scope.ts";
 export {
   type Calendar,
   type CommitStyleSummary,
@@ -52,6 +52,7 @@ export {
   addPrFlowInto,
   DURATION_HOUR_BINS,
   DURATION_HOUR_RANGES,
+  firstReviewsPublished,
   hourBin,
   type MutablePrFlow,
   type PrFlow,

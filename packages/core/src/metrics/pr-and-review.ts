@@ -5,21 +5,19 @@
 // - PR flow: the user's PRs opened, merged and closed unmerged; the merged rate, merged out of merged and closed (so a
 //   PR still open counts in neither); times to merge by bin and their median bin; PRs by size, undefined for a repo
 //   whose show level has no lines; and how long the user's PRs waited for someone else's first review, undefined
-//   unless the file was published with firstReviewTimes, and for any repo but a public one.
+//   unless the file was published with firstReviewTimes, and always undefined for a repo that isn't public.
+//
+// A rate with nothing to divide (no PRs merged or closed) is undefined; a per-review figure with no reviews is 0.
 // - Review depth: the user's reviews, by outcome with each outcome's share; their comments, in all and per review; and
 //   the user's response times by bin and their median bin.
 
-import { COMMIT_SIZE_RANGES } from "../commits/commit-style.ts";
-import { DURATION_HOUR_RANGES, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
+import { DURATION_HOUR_RANGES, firstReviewsPublished, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { type MetricScope, rowsIn, shows } from "./scope.ts";
+import { type MetricScope, rowsIn, type SizeBin, sizeBins } from "./scope.ts";
 
-/** A count of PRs or reviews in one time bin: hours from `fromHours`, up to but not including `toHours`. */
-export interface TimeBin {
-  readonly fromHours: number;
-  readonly toHours: number | undefined;
-  readonly count: number;
-}
+/** A count of PRs or reviews in one time bin: hours from `fromHours`, up to but not including `toHours` (undefined for
+ * the last bin, which has no upper end). */
+export type TimeBin = (typeof DURATION_HOUR_RANGES)[number] & { readonly count: number };
 
 /** Times by bin, and the bin holding the middle one: undefined with none. */
 export interface TimeBins {
@@ -35,9 +33,7 @@ export interface PrFlowMetric {
   readonly mergedRate: number | undefined;
   readonly timeToMerge: TimeBins;
   /** PRs opened by lines changed; undefined for a repo whose show level has no lines. */
-  readonly sizes:
-    | readonly { readonly from: number; readonly to: number | undefined; readonly count: number }[]
-    | undefined;
+  readonly sizes: readonly SizeBin[] | undefined;
   /** The wait for someone else's first review; undefined unless published (firstReviewTimes, groups and public repos). */
   readonly firstReviewWait: TimeBins | undefined;
 }
@@ -52,7 +48,7 @@ export interface ReviewDepthMetric {
   readonly responseTime: TimeBins;
 }
 
-/** Adds up a sparse record of counts keyed by bin, into one count per time bin. */
+/** Adds up sparse records of counts keyed by bin, one per row, into one count per time bin, with the median bin. */
 function timeBins(records: readonly (Readonly<Record<string, number>> | undefined)[]): TimeBins {
   const counts = DURATION_HOUR_RANGES.map(() => 0);
   for (const record of records) {
@@ -76,11 +72,11 @@ function medianBin(counts: readonly number[]): number | undefined {
   return undefined;
 }
 
-/** Whether first-review waits were published for the scope: with firstReviewTimes, for groups and public repos. */
+/** Whether first-review waits were published for the scope's rows. */
 function firstReviewsShown(file: DataFile, scope: MetricScope): boolean {
-  if (!file.settings.firstReviewTimes) return false;
-  if (scope.repo === undefined) return true;
-  return file.repos.some((repo) => repo.key === scope.repo && repo.kind === "public");
+  if (scope.repo === undefined) return firstReviewsPublished(file.settings.firstReviewTimes, undefined);
+  const repo = file.repos.find((r) => r.key === scope.repo);
+  return repo !== undefined && firstReviewsPublished(file.settings.firstReviewTimes, repo.kind);
 }
 
 export function prFlow(file: DataFile, scope: MetricScope = {}): PrFlowMetric {
@@ -88,14 +84,10 @@ export function prFlow(file: DataFile, scope: MetricScope = {}): PrFlowMetric {
   let opened = 0;
   let merged = 0;
   let closed = 0;
-  const sizes = COMMIT_SIZE_RANGES.map(() => 0);
   for (const row of rows) {
     opened += row.prsOpened;
     merged += row.prsMerged;
     closed += row.prsClosed ?? 0;
-    row.prSizes?.forEach((n, bin) => {
-      sizes[bin] = (sizes[bin] ?? 0) + n;
-    });
   }
   return {
     opened,
@@ -103,9 +95,7 @@ export function prFlow(file: DataFile, scope: MetricScope = {}): PrFlowMetric {
     closed,
     mergedRate: merged + closed === 0 ? undefined : merged / (merged + closed),
     timeToMerge: timeBins(rows.map((row) => row.prMergeHours)),
-    sizes: shows(file, scope).lines
-      ? COMMIT_SIZE_RANGES.map((range, bin) => ({ ...range, count: sizes[bin] ?? 0 }))
-      : undefined,
+    sizes: sizeBins(file, scope, (row) => row.prSizes),
     firstReviewWait: firstReviewsShown(file, scope) ? timeBins(rows.map((row) => row.prFirstReviewHours)) : undefined,
   };
 }

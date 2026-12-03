@@ -34,7 +34,7 @@ export const DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
   return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
 }).join(", ");
 
-/** Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end. */
+/** Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end (undefined). */
 export const DURATION_HOUR_RANGES: readonly { readonly fromHours: number; readonly toHours: number | undefined }[] =
   DURATION_HOUR_BINS.map((low, index) => ({ fromHours: low, toHours: DURATION_HOUR_BINS[index + 1] }));
 
@@ -47,6 +47,17 @@ export function hourBin(from: string, to: string): string | undefined {
     if (hours >= low) bin = index;
   });
   return String(bin);
+}
+
+/**
+ * Whether first-review times are published in a row: only with `firstReviewTimes`, and then in group rows (`kind`
+ * undefined) and public repos' own rows. The leak test keeps its own copy of this rule, checked from the collected repos.
+ */
+export function firstReviewsPublished(
+  firstReviewTimes: boolean,
+  kind: "public" | "named" | "anonymous" | undefined,
+): boolean {
+  return firstReviewTimes && (kind === undefined || kind === "public");
 }
 
 /** The review outcomes, as the data file names them. */
