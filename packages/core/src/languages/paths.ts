@@ -13,7 +13,8 @@
 //
 // Paths come from repos anyone with push access can write to, and JavaScript's regex engine, unlike Ruby's, doesn't
 // memoize backtracking. So VENDOR_REWRITES replaces a vendor.yml pattern whose overlapping repeats backtrack badly with
-// one that matches the same paths, and a path longer than MAX_CHECKED_PATH skips the pattern checks and counts.
+// one that matches the same paths, and a path longer than MAX_CHECKED_PATH skips the pattern checks: skippedPath
+// returns undefined for it, and the caller decides whether it counts (the git half leaves its lines out).
 
 import linguist from "./linguist-languages.json" with { type: "json" };
 
@@ -91,7 +92,7 @@ export const LOCKFILES: readonly string[] = [
 
 const LOCKFILE_NAMES: ReadonlySet<string> = new Set(LOCKFILES);
 
-/** Why a changed file won't count toward lines, or undefined when it counts. */
+/** Why a changed file is left out, or undefined when none of these rules applies or the path is too long to check. */
 export function skippedPath(path: string): SkippedPath | undefined {
   const base = path.slice(path.lastIndexOf("/") + 1);
   if (LOCKFILE_NAMES.has(base)) return "lockfile";

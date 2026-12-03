@@ -7,7 +7,7 @@
 // approved this run, otherwise the config narrowed to the baseline's approved settings, with what's held back listed
 // in the run summary by its place in the config.
 //
-// Sources aren't built yet, so a run collects nothing and publishes an empty data file; the source packages fill in
+// Sources aren't wired into the Action yet, so a run collects nothing and publishes an empty data file; the source packages fill in
 // `collected` and the leak terms.
 
 import {
@@ -50,7 +50,7 @@ export interface ReadRunInput {
   readonly approveWidening: boolean;
   /** Why a ticked approval box didn't approve this run (approval.ts), for the summary. */
   readonly approvalRefusal?: string;
-  /** What the sources collected. Sources aren't built yet, so a run collects nothing; tests pass their own. */
+  /** What the sources collected. Sources aren't wired into the Action yet, so a run collects nothing; tests pass their own. */
   readonly activity?: Pick<Collected, "repos" | "days">;
   /** The largest data file allowed, in bytes. Tests lower it. */
   readonly maxDataFileBytes?: number;

@@ -43,7 +43,7 @@ describe("skippedPath", () => {
     expect(skippedPath("")).toBeUndefined();
   });
 
-  test("still skips a lockfile by name past MAX_CHECKED_PATH, and counts any other path that long", () => {
+  test("still skips a lockfile by name past MAX_CHECKED_PATH, and leaves any other path that long unchecked", () => {
     const deep = `${"a/".repeat(MAX_CHECKED_PATH)}`;
     expect(skippedPath(`${deep}yarn.lock`)).toBe("lockfile");
     expect(skippedPath(`${deep}vendor/x.js`)).toBeUndefined();
@@ -67,7 +67,7 @@ describe("skippedPath", () => {
     expect(performance.now() - started).toBeLessThan(1000);
   });
 
-  test("checks a vendored path exactly MAX_CHECKED_PATH long, and counts one a character longer", () => {
+  test("checks a vendored path exactly MAX_CHECKED_PATH long, and leaves one a character longer unchecked", () => {
     const at = `vendor/${"x".repeat(MAX_CHECKED_PATH - "vendor/".length - 3)}.js`;
     expect(at).toHaveLength(MAX_CHECKED_PATH);
     expect(skippedPath(at)).toBe("vendored");

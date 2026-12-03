@@ -113,10 +113,18 @@ export const ConfigSchema = Type.Object(
     ),
     coAuthoredLines: Type.Optional(
       Type.Enum(["none", "split", "full"], {
-        description: `Lines from commits you co-authored: none, split between authors, or full. Default ${DEFAULTS.coAuthoredLines}.`,
+        description: `Lines from a commit someone else is also on (another author, or a Co-authored-by trailer that isn't a bot or empty): none, split equally between them, or full. Such commits still count as commits. Default ${DEFAULTS.coAuthoredLines}.`,
       }),
     ),
-    exclude: Type.Optional(Type.Array(PlainText(200, "A glob of paths whose lines don't count."), { maxItems: 100 })),
+    exclude: Type.Optional(
+      Type.Array(
+        PlainText(
+          200,
+          "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning.",
+        ),
+        { maxItems: 100 },
+      ),
+    ),
     languages: Type.Optional(
       Type.Object(
         {
