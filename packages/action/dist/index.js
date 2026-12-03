@@ -10356,7 +10356,7 @@ var SHOW_LEVEL_FIELDS = {
   everything: { lines: true, languages: true }
 };
 var AnonymousShow = Enum(ANONYMOUS_SHOW_LEVELS, {
-  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PR and review timings and outcomes), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PRs closed, merge times, review outcomes, review comments and review response times), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
 });
 var TimeZone = String2({
   pattern: "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
@@ -18553,79 +18553,80 @@ function skippedPath(path) {
   return;
 }
 // packages/core/src/prs/pr-flow.ts
-var RESPONSE_HOUR_BINS = [0, 1, 4, 24, 72, 168, 720];
-var RESPONSE_HOUR_BIN_TEXT = "under 1 hour, 1-4 hours, 4-24 hours, 1-3 days, 3-7 days, 7-30 days, and 30 days or more";
+var DURATION_HOUR_BINS = [0, 1, 4, 24, 72, 168, 720];
+var plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+var hoursText = (hours) => hours % 24 === 0 && hours > 0 ? plural(hours / 24, "day") : plural(hours, "hour");
+var DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
+  const next = DURATION_HOUR_BINS[index + 1];
+  if (index === 0)
+    return `under ${hoursText(next ?? 1)}`;
+  return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
+}).join(", ");
 function hourBin(from, to) {
   const hours = (Date.parse(to) - Date.parse(from)) / 3600000;
   if (Number.isNaN(hours))
     return;
   let bin = 0;
-  RESPONSE_HOUR_BINS.forEach((low, index) => {
+  DURATION_HOUR_BINS.forEach((low, index) => {
     if (hours >= low)
-      bin = index;
-  });
-  return String(bin);
-}
-function prSizeBin(lines) {
-  if (!(lines >= 1))
-    return;
-  let bin = 0;
-  COMMIT_SIZE_BINS.forEach((low, index) => {
-    if (lines >= low)
       bin = index;
   });
   return String(bin);
 }
 var REVIEW_OUTCOMES = ["approved", "changesRequested", "commented", "dismissed"];
 function reviewOutcome(state) {
-  return {
+  const outcomes = {
     APPROVED: "approved",
     CHANGES_REQUESTED: "changesRequested",
     COMMENTED: "commented",
     DISMISSED: "dismissed"
-  }[state];
+  };
+  return outcomes[state];
 }
-var PR_FLOW_FIELDS = [
-  "prsClosed",
+var COUNT_FIELDS = ["prsClosed", "reviewComments"];
+var RECORD_FIELDS = [
   "prMergeHours",
   "prFirstReviewHours",
-  "prSizes",
   "reviewOutcomes",
-  "reviewComments",
   "reviewResponseHours"
 ];
-function addPrFlow(into, from) {
-  const out = { ...into };
-  for (const field of PR_FLOW_FIELDS) {
-    const a = into[field];
-    const b = from[field];
-    if (b === undefined)
-      continue;
-    if (typeof b === "number") {
-      out[field] = (a ?? 0) + b;
-    } else {
-      const sum = { ...a ?? {} };
-      for (const [key, n] of Object.entries(b))
-        sum[key] = (sum[key] ?? 0) + n;
-      out[field] = sum;
-    }
-  }
-  return withoutEmpty(out);
+function prSizes(lines) {
+  const bin = sizeBin(lines);
+  if (bin === undefined)
+    return {};
+  return { prSizes: COMMIT_SIZE_BINS.map((_, index) => index === bin ? 1 : 0) };
 }
-function withoutEmpty(flow) {
+function addPrFlow(into, from) {
   const out = {};
-  for (const field of PR_FLOW_FIELDS) {
-    const value = flow[field];
-    if (typeof value === "number") {
-      if (value > 0)
-        out[field] = value;
-    } else if (value !== undefined) {
-      const kept = Object.fromEntries(Object.entries(value).filter(([, n]) => (n ?? 0) > 0));
-      if (Object.keys(kept).length > 0)
-        out[field] = kept;
-    }
+  for (const field of COUNT_FIELDS) {
+    const sum = (into[field] ?? 0) + (from[field] ?? 0);
+    if (sum > 0)
+      out[field] = sum;
   }
+  for (const field of RECORD_FIELDS) {
+    const sum = {};
+    for (const record of [into[field], from[field]]) {
+      for (const [key, n] of Object.entries(record ?? {}))
+        if ((n ?? 0) > 0)
+          sum[key] = (sum[key] ?? 0) + (n ?? 0);
+    }
+    if (Object.keys(sum).length > 0)
+      out[field] = sum;
+  }
+  const sizes = COMMIT_SIZE_BINS.map((_, index) => (into.prSizes?.[index] ?? 0) + (from.prSizes?.[index] ?? 0));
+  if (sizes.some((n) => n > 0))
+    out.prSizes = sizes;
   return out;
+}
+function addPrFlowInto(target, flow) {
+  const sum = addPrFlow(target, flow);
+  const fields = target;
+  for (const field of [...COUNT_FIELDS, ...RECORD_FIELDS, "prSizes"]) {
+    if (sum[field] === undefined)
+      delete fields[field];
+    else
+      fields[field] = sum[field];
+  }
 }
 // packages/core/src/publish/collected.ts
 var COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
@@ -18758,6 +18759,12 @@ function checkShape(collected, config, file, path = "tallied.json") {
   const showsMore = (r) => countsOnlyKeys.has(r.repo) && (LINE_FIELDS.some((field) => (field in r)) || ("commitSizes" in r) || ("prSizes" in r)) || noLanguageKeys.has(r.repo) && ("languages" in r);
   if (file.repoDays.some(showsMore))
     add("anonymous-row-shows-more");
+  const publicNames = new Set(collected.repos.filter((r) => !r.private).map((r) => r.name.toLowerCase()));
+  const publicKeys = new Set(file.repos.filter((r) => r.kind !== "anonymous" && publicNames.has(r.name.toLowerCase())).map((r) => r.key));
+  const firstReviews = (r) => r.prFirstReviewHours !== undefined;
+  if (!config.firstReviewTimes && file.days.some(firstReviews) || file.repoDays.some((r) => firstReviews(r) && (!config.firstReviewTimes || !publicKeys.has(r.repo)))) {
+    add("first-review-times");
+  }
   const names = [
     ...file.days.flatMap((r) => r.languages.map((l) => l.name)),
     ...file.repoDays.flatMap((r) => (r.languages ?? []).map((l) => l.name))
@@ -18802,13 +18809,17 @@ var CommitSizes = _Array_(Count, {
 var binRecord = (count, description) => Record(String2({ pattern: `^[0-${count - 1}]$` }), Count, { additionalProperties: false, description });
 var prCounts = {
   prsClosed: Optional(Integer({ ...COUNT_BOUNDS, description: "The user's PRs closed without merging." })),
-  prMergeHours: Optional(binRecord(RESPONSE_HOUR_BINS.length, `PRs merged, by hours from opening to merge, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`)),
-  prFirstReviewHours: Optional(binRecord(RESPONSE_HOUR_BINS.length, `The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`)),
+  prMergeHours: Optional(binRecord(DURATION_HOUR_BINS.length, `The user's PRs merged, by hours from opening to merge, keyed by bin: ${DURATION_HOUR_BIN_TEXT}.`)),
+  prFirstReviewHours: Optional(binRecord(DURATION_HOUR_BINS.length, `The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: ${DURATION_HOUR_BIN_TEXT}. A collaborator's timing: present only with settings.firstReviewTimes, and never in a private repo's own rows.`)),
   reviewOutcomes: Optional(_Object_(Object.fromEntries(REVIEW_OUTCOMES.map((outcome) => [outcome, Optional(Count)])), { additionalProperties: false, description: "The user's reviews by outcome." })),
   reviewComments: Optional(Integer({ ...COUNT_BOUNDS, description: "Comments in the user's reviews." })),
-  reviewResponseHours: Optional(binRecord(RESPONSE_HOUR_BINS.length, `The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`))
+  reviewResponseHours: Optional(binRecord(DURATION_HOUR_BINS.length, `The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: ${DURATION_HOUR_BIN_TEXT}.`))
 };
-var PrSizes = binRecord(COMMIT_SIZE_BINS.length, `The user's PRs opened, by lines added plus removed, keyed by bin: ${COMMIT_SIZE_BIN_TEXT}.`);
+var PrSizes = _Array_(Count, {
+  minItems: COMMIT_SIZE_BINS.length,
+  maxItems: COMMIT_SIZE_BINS.length,
+  description: `The user's PRs opened, by lines added plus removed (a PR with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`
+});
 var commitCounts = {
   commitHours: CommitHours,
   commitTypes: CommitTypes,
@@ -18863,7 +18874,8 @@ var ApprovedSettings = _Object_({
   anonymousRows: _Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }), { maxItems: 500 }),
   namedRepos: _Array_(RepoNodeId, { maxItems: 500 }),
   namedOwners: _Array_(OwnerLogin, { maxItems: 100 }),
-  showCount: Boolean2()
+  showCount: Boolean2(),
+  firstReviewTimes: Boolean2()
 }, { additionalProperties: false });
 var DataFileSchema = _Object_({
   schemaVersion: SchemaVersion,
@@ -19106,7 +19118,7 @@ function groupBy(items, key) {
 }
 
 // packages/core/src/publish/publish.ts
-var COUNT_FIELDS = ACTIVITY_FIELDS.filter((f) => !LINE_FIELDS.includes(f));
+var COUNT_FIELDS2 = ACTIVITY_FIELDS.filter((f) => !LINE_FIELDS.includes(f));
 function publish(collected, config) {
   const exposure = planExposure(collected, {
     anonymousRows: config.private.anonymousRows,
@@ -19124,13 +19136,18 @@ function publish(collected, config) {
   const repoSessions = new Map([...groupBy(collected.days, (d) => d.repo).entries()].map(([repo, rows]) => [repo, sessionsOf(rows)]));
   const days = [];
   for (const [date, rows] of byDate) {
-    pushIfActive(days, { date, group: null, ...totals(rows), ...sessionsOn(allSessions, date) });
+    pushIfActive(days, {
+      date,
+      group: null,
+      ...totals(rows, config.firstReviewTimes),
+      ...sessionsOn(allSessions, date)
+    });
     for (const group of config.groups) {
       const members = rows.filter(inGroup(group.label));
       pushIfActive(days, {
         date,
         group: group.label,
-        ...totals(members),
+        ...totals(members, config.firstReviewTimes),
         ...sessionsOn(groupSessions.get(group.label), date)
       });
     }
@@ -19141,7 +19158,7 @@ function publish(collected, config) {
       const shown = exposure.shown.get(row.repo);
       if (shown === undefined)
         continue;
-      const counts = Object.fromEntries(COUNT_FIELDS.map((field) => [field, row[field]]));
+      const counts = Object.fromEntries(COUNT_FIELDS2.map((field) => [field, row[field]]));
       const lines = Object.fromEntries(LINE_FIELDS.map((field) => [field, row[field]]));
       const shows = SHOW_LEVEL_FIELDS[exposure.anonymousShow.get(row.repo) ?? "everything"];
       pushIfActive(repoDays, {
@@ -19153,7 +19170,10 @@ function publish(collected, config) {
         commitTypes: { ...row.commitTypes },
         ...sessionsOn(repoSessions.get(row.repo), date),
         ...shows.lines ? { commitSizes: [...row.commitSizes] } : {},
-        ...prFlowOf([row], shows.lines),
+        ...prFlowOf([row], {
+          sizes: shows.lines,
+          firstReviews: config.firstReviewTimes && shown.kind === "public"
+        }),
         ...shows.languages ? { languages: publishedLanguages([row]) } : {}
       });
     }
@@ -19169,7 +19189,8 @@ function publish(collected, config) {
       anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
       namedRepos: [...config.named.repos],
       namedOwners: [...config.named.owners],
-      showCount: config.private.showCount
+      showCount: config.private.showCount,
+      firstReviewTimes: config.firstReviewTimes
     },
     repos: [...exposure.shown.values()],
     days,
@@ -19180,7 +19201,7 @@ function publish(collected, config) {
   }
   return file;
 }
-function totals(rows) {
+function totals(rows, firstReviewTimes) {
   const figures = emptyActivity();
   const style = emptyCommitStyle();
   for (const row of rows) {
@@ -19188,16 +19209,23 @@ function totals(rows) {
       figures[field] += row[field];
     addCommitStyle(style, row);
   }
-  return { ...figures, ...style, ...prFlowOf(rows, true), languages: publishedLanguages(rows) };
+  return {
+    ...figures,
+    ...style,
+    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewTimes }),
+    languages: publishedLanguages(rows)
+  };
 }
-function prFlowOf(rows, withSizes) {
+function prFlowOf(rows, include) {
   let flow = {};
   for (const row of rows)
     flow = addPrFlow(flow, row);
-  if (withSizes)
-    return flow;
-  const { prSizes: _sizes, ...withoutSizes } = flow;
-  return withoutSizes;
+  const { prSizes, prFirstReviewHours, ...rest } = flow;
+  return {
+    ...rest,
+    ...include.sizes && prSizes !== undefined ? { prSizes: [...prSizes] } : {},
+    ...include.firstReviews && prFirstReviewHours !== undefined ? { prFirstReviewHours } : {}
+  };
 }
 function sessionsOf(rows) {
   return sessionsByDate(rows.flatMap((row) => row.commitTimes.map((at) => ({ date: row.date, at }))));
@@ -19257,6 +19285,9 @@ function wideningChanges(config, approved) {
   });
   if (config.private.showCount && !ok.showCount)
     changes.push({ kind: "show-count", path: "/private/showCount" });
+  if (config.firstReviewTimes && !ok.firstReviewTimes) {
+    changes.push({ kind: "first-review-times", path: "/firstReviewTimes" });
+  }
   return changes;
 }
 function narrowToApproved(config, approved) {
@@ -19278,7 +19309,8 @@ function narrowToApproved(config, approved) {
         return was === undefined ? [] : [{ ...row, show: rank(row.show) > rank(was) ? was : row.show }];
       }),
       showCount: config.private.showCount && ok.showCount
-    }
+    },
+    firstReviewTimes: config.firstReviewTimes && ok.firstReviewTimes
   };
 }
 function approvedLookup(approved) {
@@ -19292,7 +19324,8 @@ ${s.secret}`;
     repos: new Set(approved?.namedRepos ?? []),
     owner: (login) => owners.has(login.toLowerCase()),
     rows: new Map((approved?.anonymousRows ?? []).map((r) => [r.id, r.show])),
-    showCount: approved?.showCount === true
+    showCount: approved?.showCount === true,
+    firstReviewTimes: approved?.firstReviewTimes === true
   };
 }
 function describeChange(change) {
@@ -19309,6 +19342,8 @@ function describeChange(change) {
       return `${change.path}: an anonymous row raised from ${change.from} to ${change.to}`;
     case "show-count":
       return `${change.path}: the private-repo count turned on`;
+    case "first-review-times":
+      return `${change.path}: first-review times, a collaborator's timing, turned on`;
   }
 }
 function rank(level) {
@@ -19322,6 +19357,7 @@ var DEFAULTS = {
   languagesTop: 5,
   languagesMinShare: 0.01,
   showCount: false,
+  firstReviewTimes: false,
   anonymousShow: "everything",
   groupLabel: "All"
 };
@@ -19364,6 +19400,9 @@ var ConfigSchema = _Object_({
     repos: Optional(_Array_(RepoNodeId, { maxItems: 500, description: "Private repos shown by name." })),
     owners: Optional(_Array_(OwnerLogin, { maxItems: 100, description: "Owners shown by name." }))
   }, { additionalProperties: false })),
+  firstReviewTimes: Optional(Boolean2({
+    description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's. Default ${DEFAULTS.firstReviewTimes}.`
+  })),
   countReposYouDontOwn: Optional(Boolean2({
     description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`
   })),
@@ -19411,6 +19450,7 @@ function resolveConfig(config) {
       showCount: config.private?.showCount ?? DEFAULTS.showCount
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
+    firstReviewTimes: config.firstReviewTimes ?? DEFAULTS.firstReviewTimes,
     countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
     exclude: config.exclude ?? [],
@@ -19597,6 +19637,7 @@ function meaningIssues2(file) {
       issues.push({ path: pointer3("days", index, "group"), message: unknownGroup });
     issues.push(...languageIssues(row.languages, "days", index));
     issues.push(...commitIssues(row, "days", index));
+    issues.push(...prFlowIssues(row, "days", index));
   });
   const numbers = new Set(settings.anonymousRows.map((row) => row.number));
   file.repos.forEach((row, index) => {
@@ -19609,11 +19650,14 @@ function meaningIssues2(file) {
       issues.push({ path: pointer3("repoDays", index, "repo"), message: "names a repo key not in repos" });
     issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
     issues.push(...commitIssues(row, "repoDays", index));
+    issues.push(...prFlowIssues(row, "repoDays", index));
   });
   return issues;
 }
+function sum(values) {
+  return values.reduce((total, n) => total + (n ?? 0), 0);
+}
 function commitIssues(row, table, index) {
-  const sum = (values) => values.reduce((total, n) => total + (n ?? 0), 0);
   const issues = [];
   if (sum(Object.values(row.commitHours)) !== row.commits) {
     issues.push({ path: pointer3(table, index, "commitHours"), message: "doesn't add up to the row's commits" });
@@ -19627,8 +19671,14 @@ function commitIssues(row, table, index) {
   if (row.sessions > row.commits) {
     issues.push({ path: pointer3(table, index, "sessions"), message: "is more than the row's commits" });
   }
-  const merged = sum(Object.values(row.prMergeHours ?? {}));
-  if (merged !== row.prsMerged) {
+  if (row.sessions === 0 && row.sessionMinutes > 0) {
+    issues.push({ path: pointer3(table, index, "sessionMinutes"), message: "is above zero with no sessions" });
+  }
+  return issues;
+}
+function prFlowIssues(row, table, index) {
+  const issues = [];
+  if (sum(Object.values(row.prMergeHours ?? {})) !== row.prsMerged) {
     issues.push({ path: pointer3(table, index, "prMergeHours"), message: "doesn't add up to the row's merged PRs" });
   }
   if (sum(Object.values(row.reviewOutcomes ?? {})) !== row.reviews) {
@@ -19640,11 +19690,8 @@ function commitIssues(row, table, index) {
       message: "adds up to more than the row's reviews"
     });
   }
-  if (sum(Object.values(row.prSizes ?? {})) > row.prsOpened) {
+  if (sum(row.prSizes ?? []) > row.prsOpened) {
     issues.push({ path: pointer3(table, index, "prSizes"), message: "adds up to more than the row's PRs opened" });
-  }
-  if (row.sessions === 0 && row.sessionMinutes > 0) {
-    issues.push({ path: pointer3(table, index, "sessionMinutes"), message: "is above zero with no sessions" });
   }
   return issues;
 }
@@ -19991,49 +20038,49 @@ function apiDays(lists, timezone) {
     days.set(key, day);
     return day;
   };
-  const add = (repo, at, field, flow = {}) => {
+  const add = (repo, at, flow, count) => {
     const day = dayAt(repo, at);
     if (day === undefined)
       return;
-    day[field] += 1;
-    Object.assign(day, addPrFlow(day, flow));
-  };
-  const addFlow = (repo, at, flow) => {
-    const day = dayAt(repo, at);
-    if (day !== undefined)
-      Object.assign(day, addPrFlow(day, flow));
+    if (count !== undefined)
+      day[count] += 1;
+    addPrFlowInto(day, flow);
   };
   const bin = (key) => key === undefined ? {} : { [key]: 1 };
   for (const pr of lists.pullRequests) {
-    add(pr.repo, pr.createdAt, "prsOpened", { prSizes: bin(prSizeBin(pr.additions + pr.deletions)) });
+    add(pr.repo, pr.createdAt, prSizes(pr.additions + pr.deletions), "prsOpened");
     if (pr.mergedAt !== undefined) {
-      add(pr.repo, pr.mergedAt, "prsMerged", { prMergeHours: bin(hourBin(pr.createdAt, pr.mergedAt)) });
+      const mergeBin = hourBin(pr.createdAt, pr.mergedAt);
+      if (mergeBin !== undefined)
+        add(pr.repo, pr.mergedAt, { prMergeHours: { [mergeBin]: 1 } }, "prsMerged");
     } else if (pr.state === "CLOSED") {
-      addFlow(pr.repo, pr.closedAt, { prsClosed: 1 });
+      add(pr.repo, pr.closedAt, { prsClosed: 1 });
     }
     if (pr.firstReviewAt !== undefined) {
-      addFlow(pr.repo, pr.firstReviewAt, { prFirstReviewHours: bin(hourBin(pr.readyAt, pr.firstReviewAt)) });
+      add(pr.repo, pr.firstReviewAt, { prFirstReviewHours: bin(hourBin(pr.readyAt, pr.firstReviewAt)) });
     }
   }
   const firstReview = new Map;
   for (const review of lists.reviews) {
+    const at = Date.parse(review.submittedAt);
+    if (Number.isNaN(at))
+      continue;
     const seen = firstReview.get(review.pullRequest);
-    if (seen === undefined || Date.parse(review.submittedAt) < Date.parse(seen)) {
-      firstReview.set(review.pullRequest, review.submittedAt);
-    }
+    if (seen === undefined || at < seen)
+      firstReview.set(review.pullRequest, at);
   }
   for (const review of lists.reviews) {
-    const timed = firstReview.get(review.pullRequest) === review.submittedAt;
+    const timed = firstReview.get(review.pullRequest) === Date.parse(review.submittedAt);
     if (timed)
       firstReview.delete(review.pullRequest);
-    add(review.repo, review.submittedAt, "reviews", {
+    add(review.repo, review.submittedAt, {
       reviewOutcomes: { [reviewOutcome(review.state)]: 1 },
-      ...review.comments > 0 ? { reviewComments: review.comments } : {},
+      reviewComments: review.comments,
       ...timed ? { reviewResponseHours: bin(hourBin(review.pullRequestReadyAt, review.submittedAt)) } : {}
-    });
+    }, "reviews");
   }
   for (const issue of lists.issues)
-    add(issue.repo, issue.createdAt, "issuesOpened");
+    add(issue.repo, issue.createdAt, {}, "issuesOpened");
   return [...days.values()].sort((a, b) => a.date === b.date ? a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0 : a.date < b.date ? -1 : 1);
 }
 // packages/source-github/src/api/activity.ts
@@ -20042,13 +20089,17 @@ var SMALLEST_WINDOW_MS = 60 * 60 * 1000;
 var FIRST_REVIEWS = 20;
 var REVIEWS_PER_PR = 100;
 var REPO_REF = "repository { id isPrivate owner { ... on User { databaseId } ... on Organization { databaseId } } }";
+var READY_FOR_REVIEW = "timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } }";
+function readyAtOf(node) {
+  return node.timelineItems.nodes.find((item) => item !== null)?.createdAt ?? node.createdAt;
+}
 async function pullRequests(client, label, options) {
   const login = options.login.toLowerCase();
   const nodes = await search(client, label, "is:pr", `author:${options.login}`, options, `
     ... on PullRequest { id createdAt mergedAt closedAt state isDraft additions deletions changedFiles ${REPO_REF}
       reviews(first: ${FIRST_REVIEWS}) { totalCount nodes { submittedAt author { login } } }
       comments { totalCount }
-      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } } }`);
+      ${READY_FOR_REVIEW} }`);
   return nodes.map((node) => ({
     ...refOf(node),
     id: node.id,
@@ -20060,7 +20111,7 @@ async function pullRequests(client, label, options) {
     additions: node.additions,
     deletions: node.deletions,
     changedFiles: node.changedFiles,
-    readyAt: node.timelineItems.nodes.find((item) => item !== null)?.createdAt ?? node.createdAt,
+    readyAt: readyAtOf(node),
     firstReviewAt: node.reviews.nodes.find((review) => review?.submittedAt && review.author?.login.toLowerCase() !== login)?.submittedAt ?? undefined,
     reviews: node.reviews.totalCount,
     comments: node.comments.totalCount
@@ -20072,12 +20123,12 @@ async function reviews(client, label, options) {
   const nodes = await search(client, label, "is:pr", `reviewed-by:${login} -author:${login}`, options, `
     ... on PullRequest { id createdAt author { login } ${REPO_REF}
       reviews(first: ${REVIEWS_PER_PR}, author: "${login}") { nodes { submittedAt state comments { totalCount } } }
-      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } } }`);
+      ${READY_FOR_REVIEW} }`);
   const result = [];
   for (const node of nodes) {
     if (node.author?.login.toLowerCase() === login.toLowerCase())
       continue;
-    const readyAt = node.timelineItems.nodes.find((item) => item !== null)?.createdAt ?? node.createdAt;
+    const readyAt = readyAtOf(node);
     for (const review of node.reviews.nodes) {
       if (review === null || review.submittedAt === null || !isReviewState(review.state))
         continue;
@@ -20743,7 +20794,7 @@ async function collect(input) {
     target.prsMerged += day.prsMerged;
     target.reviews += day.reviews;
     target.issuesOpened += day.issuesOpened;
-    Object.assign(target, addPrFlow(target, day));
+    addPrFlowInto(target, day);
   }
   const readHistory = input.readHistory ?? readRepo;
   const options = { timezone, coAuthoredLines: config.coAuthoredLines, exclude: config.exclude };
