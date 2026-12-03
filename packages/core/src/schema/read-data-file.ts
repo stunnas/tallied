@@ -110,7 +110,10 @@ function meaningIssues(file: DataFile): Issue[] {
   return issues;
 }
 
-/** A row's commit style must agree with its commits: every commit has one hour and one type, at most one size. */
+/**
+ * A row's commit style must agree with its commits (every commit has one hour and one type, at most one size), and its
+ * PR flow with its PRs and reviews (every merge has a time, every review an outcome).
+ */
 function commitIssues(
   row: {
     commits: number;
@@ -119,6 +122,13 @@ function commitIssues(
     commitSizes?: readonly number[];
     sessions: number;
     sessionMinutes: number;
+    prsOpened: number;
+    prsMerged: number;
+    reviews: number;
+    prMergeHours?: Readonly<Record<string, number>>;
+    reviewOutcomes?: Readonly<Record<string, number | undefined>>;
+    reviewResponseHours?: Readonly<Record<string, number>>;
+    prSizes?: Readonly<Record<string, number>>;
   },
   table: string,
   index: number,
@@ -136,6 +146,22 @@ function commitIssues(
   }
   if (row.sessions > row.commits) {
     issues.push({ path: pointer(table, index, "sessions"), message: "is more than the row's commits" });
+  }
+  const merged = sum(Object.values(row.prMergeHours ?? {}));
+  if (merged !== row.prsMerged) {
+    issues.push({ path: pointer(table, index, "prMergeHours"), message: "doesn't add up to the row's merged PRs" });
+  }
+  if (sum(Object.values(row.reviewOutcomes ?? {})) !== row.reviews) {
+    issues.push({ path: pointer(table, index, "reviewOutcomes"), message: "doesn't add up to the row's reviews" });
+  }
+  if (sum(Object.values(row.reviewResponseHours ?? {})) > row.reviews) {
+    issues.push({
+      path: pointer(table, index, "reviewResponseHours"),
+      message: "adds up to more than the row's reviews",
+    });
+  }
+  if (sum(Object.values(row.prSizes ?? {})) > row.prsOpened) {
+    issues.push({ path: pointer(table, index, "prSizes"), message: "adds up to more than the row's PRs opened" });
   }
   if (row.sessions === 0 && row.sessionMinutes > 0) {
     issues.push({ path: pointer(table, index, "sessionMinutes"), message: "is above zero with no sessions" });

@@ -6,13 +6,15 @@
 // An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines fields
 // (imported lines included), no commit sizes and no languages, and at "lines" no languages. Public and named repos'
 // rows show all of them. Imported lines (commits over the import threshold) are counted apart from linesAdded and
-// linesRemoved and in no language. Every row has commits by hour and type, and sessions, worked out from the commit
+// linesRemoved and in no language. PR flow and review figures (prs/pr-flow.ts) are added up the same way, every field
+// left out of a row that has none; PR sizes, like commit sizes, need show level "lines". Every row has commits by hour and type, and sessions, worked out from the commit
 // times of all the repos the row covers (commits/commit-style.ts has the rules); the times themselves are never
 // published.
 
 import { sessionsByDate } from "../commits/commit-style.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
+import { addPrFlow, type PrFlow } from "../prs/pr-flow.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 import { SHOW_LEVEL_FIELDS } from "../schema/fields.ts";
@@ -93,6 +95,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         commitTypes: { ...row.commitTypes },
         ...sessionsOn(repoSessions.get(row.repo), date),
         ...(shows.lines ? { commitSizes: [...row.commitSizes] } : {}),
+        ...prFlowOf([row], shows.lines),
         ...(shows.languages ? { languages: publishedLanguages([row]) } : {}),
       });
     }
@@ -129,7 +132,16 @@ function totals(rows: readonly CollectedDay[]) {
     for (const field of ACTIVITY_FIELDS) figures[field] += row[field];
     addCommitStyle(style, row);
   }
-  return { ...figures, ...style, languages: publishedLanguages(rows) };
+  return { ...figures, ...style, ...prFlowOf(rows, true), languages: publishedLanguages(rows) };
+}
+
+/** The PR and review figures of a set of repo-days, PR sizes only with lines; empty ones left out. */
+function prFlowOf(rows: readonly CollectedDay[], withSizes: boolean): PrFlow {
+  let flow: PrFlow = {};
+  for (const row of rows) flow = addPrFlow(flow, row);
+  if (withSizes) return flow;
+  const { prSizes: _sizes, ...withoutSizes } = flow;
+  return withoutSizes;
 }
 
 type Sessions = Map<string, { sessions: number; minutes: number }>;

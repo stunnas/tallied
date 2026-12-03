@@ -35,6 +35,8 @@ export function day(date: string, repoId: string, n: number, language = "TypeScr
     commitHours: { "9": n },
     commitTypes: n > 0 ? { feat: n } : {},
     commitSizes: [0, n, 0, 0, 0, 0],
+    // Its n PRs merged within the hour, and its n reviews approvals.
+    ...(n > 0 ? { prMergeHours: { "0": n }, reviewOutcomes: { approved: n } } : {}),
     commitTimes: Array.from({ length: n }, (_, i) => Date.parse(`${date}T09:00:00Z`) + i * 600_000),
   };
 }

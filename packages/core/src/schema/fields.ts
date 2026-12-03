@@ -104,7 +104,7 @@ export const SHOW_LEVEL_FIELDS: Readonly<
 
 export const AnonymousShow = Type.Enum(ANONYMOUS_SHOW_LEVELS, {
   description:
-    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, and commits by hour and Conventional Commit type, and sessions), lines (plus lines added and removed, imported lines included, and commits by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way.",
+    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PR and review timings and outcomes), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way.",
 });
 
 export const TimeZone = Type.String({

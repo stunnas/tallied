@@ -9,6 +9,7 @@ import {
   type CommitType,
   SESSION_GAP_MINUTES,
 } from "../commits/commit-style.ts";
+import { RESPONSE_HOUR_BIN_TEXT, RESPONSE_HOUR_BINS, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
 import {
   ANONYMOUS_LABEL_PATTERN,
   AnonymousNumber,
@@ -80,6 +81,47 @@ const CommitSizes = Type.Array(Count, {
 });
 
 // Commit style a row at every show level carries.
+const binRecord = (count: number, description: string) =>
+  Type.Record(Type.String({ pattern: `^[0-${count - 1}]$` }), Count, { additionalProperties: false, description });
+
+// PR flow and review depth (prs/pr-flow.ts has the rules); each is left out of a row that has none.
+const prCounts = {
+  prsClosed: Type.Optional(Type.Integer({ ...COUNT_BOUNDS, description: "The user's PRs closed without merging." })),
+  prMergeHours: Type.Optional(
+    binRecord(
+      RESPONSE_HOUR_BINS.length,
+      `PRs merged, by hours from opening to merge, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`,
+    ),
+  ),
+  prFirstReviewHours: Type.Optional(
+    binRecord(
+      RESPONSE_HOUR_BINS.length,
+      `The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`,
+    ),
+  ),
+  reviewOutcomes: Type.Optional(
+    Type.Object(
+      Object.fromEntries(REVIEW_OUTCOMES.map((outcome) => [outcome, Type.Optional(Count)])) as Record<
+        ReviewOutcome,
+        Type.TOptional<typeof Count>
+      >,
+      { additionalProperties: false, description: "The user's reviews by outcome." },
+    ),
+  ),
+  reviewComments: Type.Optional(Type.Integer({ ...COUNT_BOUNDS, description: "Comments in the user's reviews." })),
+  reviewResponseHours: Type.Optional(
+    binRecord(
+      RESPONSE_HOUR_BINS.length,
+      `The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`,
+    ),
+  ),
+};
+
+const PrSizes = binRecord(
+  COMMIT_SIZE_BINS.length,
+  `The user's PRs opened, by lines added plus removed, keyed by bin: ${COMMIT_SIZE_BIN_TEXT}.`,
+);
+
 const commitCounts = {
   commitHours: CommitHours,
   commitTypes: CommitTypes,
@@ -100,13 +142,15 @@ const GroupDay = Type.Object(
     ...activity,
     ...commitCounts,
     commitSizes: CommitSizes,
+    ...prCounts,
+    prSizes: Type.Optional(PrSizes),
     languages: Languages,
   },
   { additionalProperties: false },
 );
 
 // A shown repo's day. What a row shows is visible in the file's shape: an anonymous row at show level "counts" has no
-// lines fields or commit sizes, and one at "counts" or "lines" has no languages.
+// lines fields, commit sizes or PR sizes, and one at "counts" or "lines" has no languages.
 const RepoDay = Type.Object(
   {
     date: IsoDate,
@@ -118,6 +162,8 @@ const RepoDay = Type.Object(
     importedRemoved: Type.Optional(Count),
     ...commitCounts,
     commitSizes: Type.Optional(CommitSizes),
+    ...prCounts,
+    prSizes: Type.Optional(PrSizes),
     languages: Type.Optional(Languages),
   },
   { additionalProperties: false },

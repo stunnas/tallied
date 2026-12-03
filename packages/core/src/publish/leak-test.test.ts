@@ -179,6 +179,14 @@ describe("checkShape catches a file with the wrong shape", () => {
       atLines,
     ],
     [
+      "PR sizes on a counts-only anonymous row",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, prSizes: { "1": 1 } } : r)),
+      }),
+      "anonymous-row-shows-more",
+    ],
+    [
       "commit sizes on a counts-only anonymous row",
       (f) => ({
         ...f,

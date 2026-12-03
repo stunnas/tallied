@@ -3,6 +3,7 @@
 // file, holding back names and identifiers the user hasn't chosen to show.
 
 import { COMMIT_SIZE_BINS, type CommitType } from "../commits/commit-style.ts";
+import type { PrFlow } from "../prs/pr-flow.ts";
 
 const COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
 
@@ -50,7 +51,7 @@ export interface CommitStyle {
 }
 
 /** One repo's activity on one day, in the configured time zone. */
-export interface CollectedDay extends Activity, CommitStyle {
+export interface CollectedDay extends Activity, CommitStyle, PrFlow {
   readonly date: string;
   readonly repo: string;
   readonly languages: readonly LanguageLines[];
