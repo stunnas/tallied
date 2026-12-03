@@ -122,6 +122,7 @@ export function readRun(input: ReadRunInput): ReadRunResult {
       config,
       dataFile,
       files: [...files, { path: SUMMARY_PATH, text: summary }],
+      dataFilePath: DATA_FILE_PATH,
       terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner,
     }).map(leakProblem),

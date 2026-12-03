@@ -15885,11 +15885,12 @@ var DataFileSchema = _Object_({
 // packages/core/src/publish/leak-text.ts
 var WORD = "a-z0-9_-";
 function scanText(files, terms) {
-  const checks = buildChecks(terms);
+  const checks = buildChecks(terms, false);
+  const dataFileChecks = terms.dataFileKeys === undefined ? checks : buildChecks(terms, true);
   const violations = [];
   for (const file of files) {
     const variants = readings(file.text).map((original) => ({ original, lower: original.toLowerCase() }));
-    for (const check of checks) {
+    for (const check of file.path === terms.dataFileKeys?.path ? dataFileChecks : checks) {
       for (const { original, lower } of variants) {
         const text = check.caseSensitive ? original : lower;
         const at = text.search(check.pattern);
@@ -15902,9 +15903,9 @@ function scanText(files, terms) {
   }
   return violations;
 }
-function buildChecks(terms) {
+function buildChecks(terms, inDataFile) {
   const published = new Set(terms.publishedWords.map((w) => w.toLowerCase()));
-  const keys = new Set((terms.publishedKeys ?? []).map((w) => w.toLowerCase()));
+  const keys = new Set(inDataFile ? (terms.dataFileKeys?.keys ?? []).map((w) => w.toLowerCase()) : []);
   const repoWords = [];
   const keyWords = [];
   for (const full of terms.privateRepoNames) {
@@ -16014,6 +16015,7 @@ function lineOf(text, index) {
 }
 
 // packages/core/src/publish/leak-test.ts
+var DATA_FILE_NAME = "tallied.json";
 function leakTest(input) {
   const { collected, config } = input;
   const file = input.dataFile;
@@ -16051,7 +16053,7 @@ function leakTest(input) {
       privateRepoNodeIds,
       privateRepoDatabaseIds,
       publishedWords,
-      publishedKeys: DATA_FILE_KEYS
+      dataFileKeys: { path: input.dataFilePath ?? DATA_FILE_NAME, keys: DATA_FILE_KEYS }
     }),
     ...checkShape(collected, config, file)
   ];
@@ -22007,6 +22009,7 @@ function readRun(input) {
       config,
       dataFile,
       files: [...files, { path: SUMMARY_PATH, text: summary }],
+      dataFilePath: DATA_FILE_PATH,
       terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner
     }).map(leakProblem),
