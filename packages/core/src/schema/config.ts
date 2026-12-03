@@ -120,7 +120,7 @@ export const ConfigSchema = Type.Object(
       Type.Array(
         PlainText(
           200,
-          "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). a ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning.",
+          "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning.",
         ),
         { maxItems: 100 },
       ),
