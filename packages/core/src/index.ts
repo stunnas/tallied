@@ -41,10 +41,11 @@ export {
 } from "./metrics/time-and-style.ts";
 export {
   addPrFlow,
+  addPrFlowInto,
+  DURATION_HOUR_BINS,
   hourBin,
   type PrFlow,
-  prSizeBin,
-  RESPONSE_HOUR_BINS,
+  prSizes,
   REVIEW_OUTCOMES,
   type ReviewOutcome,
   reviewOutcome,

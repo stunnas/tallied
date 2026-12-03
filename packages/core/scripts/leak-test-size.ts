@@ -81,7 +81,7 @@ for (let d = 0; d < years * 365; d++) {
             prsOpened: 1,
             prsMerged: 1,
             reviews: 1,
-            prSizes: { "1": 1 },
+            prSizes: [0, 1, 0, 0, 0, 0],
             prMergeHours: { "2": 1 },
             prFirstReviewHours: { "1": 1 },
             reviewOutcomes: { approved: 1 },

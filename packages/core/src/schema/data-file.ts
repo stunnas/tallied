@@ -9,7 +9,7 @@ import {
   type CommitType,
   SESSION_GAP_MINUTES,
 } from "../commits/commit-style.ts";
-import { RESPONSE_HOUR_BIN_TEXT, RESPONSE_HOUR_BINS, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
+import { DURATION_HOUR_BIN_TEXT, DURATION_HOUR_BINS, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
 import {
   ANONYMOUS_LABEL_PATTERN,
   AnonymousNumber,
@@ -80,23 +80,24 @@ const CommitSizes = Type.Array(Count, {
   description: `Non-merge commits by counted lines changed (a commit with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`,
 });
 
-// Commit style a row at every show level carries.
+/** A sparse count record keyed by bin, "0" to count - 1, with empty bins left out. */
 const binRecord = (count: number, description: string) =>
   Type.Record(Type.String({ pattern: `^[0-${count - 1}]$` }), Count, { additionalProperties: false, description });
 
-// PR flow and review depth (prs/pr-flow.ts has the rules); each is left out of a row that has none.
+// PR flow and review depth (prs/pr-flow.ts has the rules). Unlike the commit fields, each is left out of a row that has
+// none, and a missing field means zero: most days have no PRs or reviews, and this keeps the file small.
 const prCounts = {
   prsClosed: Type.Optional(Type.Integer({ ...COUNT_BOUNDS, description: "The user's PRs closed without merging." })),
   prMergeHours: Type.Optional(
     binRecord(
-      RESPONSE_HOUR_BINS.length,
-      `PRs merged, by hours from opening to merge, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`,
+      DURATION_HOUR_BINS.length,
+      `The user's PRs merged, by hours from opening to merge, keyed by bin: ${DURATION_HOUR_BIN_TEXT}.`,
     ),
   ),
   prFirstReviewHours: Type.Optional(
     binRecord(
-      RESPONSE_HOUR_BINS.length,
-      `The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`,
+      DURATION_HOUR_BINS.length,
+      `The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: ${DURATION_HOUR_BIN_TEXT}. A collaborator's timing: present only with settings.firstReviewTimes, and never in a private repo's own rows.`,
     ),
   ),
   reviewOutcomes: Type.Optional(
@@ -111,17 +112,19 @@ const prCounts = {
   reviewComments: Type.Optional(Type.Integer({ ...COUNT_BOUNDS, description: "Comments in the user's reviews." })),
   reviewResponseHours: Type.Optional(
     binRecord(
-      RESPONSE_HOUR_BINS.length,
-      `The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: ${RESPONSE_HOUR_BIN_TEXT}.`,
+      DURATION_HOUR_BINS.length,
+      `The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: ${DURATION_HOUR_BIN_TEXT}.`,
     ),
   ),
 };
 
-const PrSizes = binRecord(
-  COMMIT_SIZE_BINS.length,
-  `The user's PRs opened, by lines added plus removed, keyed by bin: ${COMMIT_SIZE_BIN_TEXT}.`,
-);
+const PrSizes = Type.Array(Count, {
+  minItems: COMMIT_SIZE_BINS.length,
+  maxItems: COMMIT_SIZE_BINS.length,
+  description: `The user's PRs opened, by lines added plus removed (a PR with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`,
+});
 
+// Commit style a row at every show level carries.
 const commitCounts = {
   commitHours: CommitHours,
   commitTypes: CommitTypes,
@@ -210,6 +213,7 @@ const ApprovedSettings = Type.Object(
     namedRepos: Type.Array(RepoNodeId, { maxItems: 500 }),
     namedOwners: Type.Array(OwnerLogin, { maxItems: 100 }),
     showCount: Type.Boolean(),
+    firstReviewTimes: Type.Boolean(),
   },
   { additionalProperties: false },
 );

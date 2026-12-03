@@ -4,12 +4,13 @@
 // with private.showCount.
 //
 // An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines fields
-// (imported lines included), no commit sizes and no languages, and at "lines" no languages. Public and named repos'
-// rows show all of them. Imported lines (commits over the import threshold) are counted apart from linesAdded and
-// linesRemoved and in no language. PR flow and review figures (prs/pr-flow.ts) are added up the same way, every field
-// left out of a row that has none; PR sizes, like commit sizes, need show level "lines". Every row has commits by hour and type, and sessions, worked out from the commit
+// (imported lines included), no commit or PR sizes and no languages, and at "lines" no languages. Public and named
+// repos' rows show all of them. Imported lines (commits over the import threshold) are counted apart from linesAdded and
+// linesRemoved and in no language. Every row has commits by hour and type, and sessions, worked out from the commit
 // times of all the repos the row covers (commits/commit-style.ts has the rules); the times themselves are never
-// published.
+// published. PR flow and review figures (prs/pr-flow.ts) are summed per row like the activity counts, each left out of
+// a row that has none; first-review times, a collaborator's timing, appear only with `firstReviewTimes` and then only
+// in group rows and public repos' own rows.
 
 import { sessionsByDate } from "../commits/commit-style.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
@@ -61,13 +62,18 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
 
   const days: GroupDayRow[] = [];
   for (const [date, rows] of byDate) {
-    pushIfActive(days, { date, group: null, ...totals(rows), ...sessionsOn(allSessions, date) });
+    pushIfActive(days, {
+      date,
+      group: null,
+      ...totals(rows, config.firstReviewTimes),
+      ...sessionsOn(allSessions, date),
+    });
     for (const group of config.groups) {
       const members = rows.filter(inGroup(group.label));
       pushIfActive(days, {
         date,
         group: group.label,
-        ...totals(members),
+        ...totals(members, config.firstReviewTimes),
         ...sessionsOn(groupSessions.get(group.label), date),
       });
     }
@@ -95,7 +101,10 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         commitTypes: { ...row.commitTypes },
         ...sessionsOn(repoSessions.get(row.repo), date),
         ...(shows.lines ? { commitSizes: [...row.commitSizes] } : {}),
-        ...prFlowOf([row], shows.lines),
+        ...prFlowOf([row], {
+          sizes: shows.lines,
+          firstReviews: config.firstReviewTimes && shown.kind === "public",
+        }),
         ...(shows.languages ? { languages: publishedLanguages([row]) } : {}),
       });
     }
@@ -113,6 +122,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
       namedRepos: [...config.named.repos],
       namedOwners: [...config.named.owners],
       showCount: config.private.showCount,
+      firstReviewTimes: config.firstReviewTimes,
     },
     repos: [...exposure.shown.values()],
     days,
@@ -125,23 +135,34 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
 }
 
 /** Every figure for a set of repo-days, in full, with languages named only from Linguist's list. */
-function totals(rows: readonly CollectedDay[]) {
+function totals(rows: readonly CollectedDay[], firstReviewTimes: boolean) {
   const figures = emptyActivity();
   const style = emptyCommitStyle();
   for (const row of rows) {
     for (const field of ACTIVITY_FIELDS) figures[field] += row[field];
     addCommitStyle(style, row);
   }
-  return { ...figures, ...style, ...prFlowOf(rows, true), languages: publishedLanguages(rows) };
+  return {
+    ...figures,
+    ...style,
+    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewTimes }),
+    languages: publishedLanguages(rows),
+  };
 }
 
-/** The PR and review figures of a set of repo-days, PR sizes only with lines; empty ones left out. */
-function prFlowOf(rows: readonly CollectedDay[], withSizes: boolean): PrFlow {
+/** The PR and review figures of a set of repo-days, with PR sizes and first-review times only when asked for. */
+function prFlowOf(
+  rows: readonly CollectedDay[],
+  include: { sizes: boolean; firstReviews: boolean },
+): Omit<PrFlow, "prSizes"> & { prSizes?: number[] } {
   let flow: PrFlow = {};
   for (const row of rows) flow = addPrFlow(flow, row);
-  if (withSizes) return flow;
-  const { prSizes: _sizes, ...withoutSizes } = flow;
-  return withoutSizes;
+  const { prSizes, prFirstReviewHours, ...rest } = flow;
+  return {
+    ...rest,
+    ...(include.sizes && prSizes !== undefined ? { prSizes: [...prSizes] } : {}),
+    ...(include.firstReviews && prFirstReviewHours !== undefined ? { prFirstReviewHours } : {}),
+  };
 }
 
 type Sessions = Map<string, { sessions: number; minutes: number }>;

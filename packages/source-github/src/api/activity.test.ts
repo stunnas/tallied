@@ -102,13 +102,16 @@ describe("pullRequests", () => {
           searchPage([
             pr("PR_1", { isDraft: true, timelineItems: { nodes: [null, { createdAt: "2026-03-05T08:00:00Z" }] } }),
             pr("PR_2"),
+            pr("PR_3", { isDraft: true }),
           ]),
       },
     });
     const read = await pullRequests(fakeClient(github), "s1", MINE);
-    expect(read.map((p) => [p.id, p.readyAt])).toEqual([
-      ["PR_1", "2026-03-05T08:00:00Z"],
-      ["PR_2", "2026-03-02T10:00:00Z"],
+    // PR_3 is a draft never marked ready: it's timed from its opening.
+    expect(read.map((p) => [p.id, p.draft, p.readyAt])).toEqual([
+      ["PR_1", true, "2026-03-05T08:00:00Z"],
+      ["PR_2", false, "2026-03-02T10:00:00Z"],
+      ["PR_3", true, "2026-03-02T10:00:00Z"],
     ]);
   });
 

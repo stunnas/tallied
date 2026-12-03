@@ -136,7 +136,7 @@
                   "lines",
                   "everything"
                 ],
-                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PR and review timings and outcomes), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PRs closed, merge times, review outcomes, review comments and review response times), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
               }
             },
             "additionalProperties": false
@@ -184,6 +184,10 @@
         }
       },
       "additionalProperties": false
+    },
+    "firstReviewTimes": {
+      "type": "boolean",
+      "description": "Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's. Default false."
     },
     "countReposYouDontOwn": {
       "type": "boolean",

@@ -148,6 +148,51 @@ describe("checkShape catches a file with the wrong shape", () => {
     ],
     ["a private-repo count while showCount is off", (f) => ({ ...f, privateRepos: 6 }), "private-count"],
     [
+      "first-review times in a group row while firstReviewTimes is off",
+      (f) => ({ ...f, days: f.days.map((r, i) => (i === 0 ? { ...r, prFirstReviewHours: { "1": 1 } } : r)) }),
+      "first-review-times",
+    ],
+    [
+      "first-review times in an anonymous row, even with firstReviewTimes on",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
+      "first-review-times",
+      config({
+        ...EXPOSE,
+        firstReviewTimes: true,
+        private: { anonymousRows: [{ id: ID.anon, number: 1, show: "counts" }] },
+      }),
+    ],
+    [
+      "first-review times in a named private repo's row, even with firstReviewTimes on",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r2" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
+      "first-review-times",
+      config({
+        ...EXPOSE,
+        firstReviewTimes: true,
+        private: { anonymousRows: [{ id: ID.anon, number: 1, show: "counts" }] },
+      }),
+    ],
+    [
+      "first-review times in a private repo's row relabelled as public",
+      (f) => ({
+        ...f,
+        repos: f.repos.map((r) => (r.key === "r2" ? { ...r, kind: "public" as const } : r)),
+        repoDays: f.repoDays.map((r) => (r.repo === "r2" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
+      "first-review-times",
+      config({
+        ...EXPOSE,
+        firstReviewTimes: true,
+        private: { anonymousRows: [{ id: ID.anon, number: 1, show: "counts" }] },
+      }),
+    ],
+    [
       "lines on a counts-only anonymous row",
       (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, linesAdded: 0 } : r)) }),
       "anonymous-row-shows-more",
@@ -182,7 +227,7 @@ describe("checkShape catches a file with the wrong shape", () => {
       "PR sizes on a counts-only anonymous row",
       (f) => ({
         ...f,
-        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, prSizes: { "1": 1 } } : r)),
+        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, prSizes: [0, 1, 0, 0, 0, 0] } : r)),
       }),
       "anonymous-row-shows-more",
     ],

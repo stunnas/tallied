@@ -31,6 +31,8 @@ export const DEFAULTS = {
   languagesMinShare: 0.01,
   /** Off: no output says how many private repos there are. */
   showCount: false,
+  /** Off: how long the user's PRs wait for someone else's first review, a collaborator's timing, isn't published. */
+  firstReviewTimes: false,
   /** An anonymous row's own figures show everything (see AnonymousShow) unless the user says otherwise. */
   anonymousShow: "everything",
   /** With no groups listed, one group holds every source. */
@@ -116,6 +118,11 @@ export const ConfigSchema = Type.Object(
         { additionalProperties: false },
       ),
     ),
+    firstReviewTimes: Type.Optional(
+      Type.Boolean({
+        description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's. Default ${DEFAULTS.firstReviewTimes}.`,
+      }),
+    ),
     countReposYouDontOwn: Type.Optional(
       Type.Boolean({
         description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`,
@@ -192,6 +199,7 @@ export interface ResolvedConfig {
     readonly showCount: boolean;
   };
   readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
+  readonly firstReviewTimes: boolean;
   readonly countReposYouDontOwn: boolean;
   readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
@@ -221,6 +229,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
       showCount: config.private?.showCount ?? DEFAULTS.showCount,
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
+    firstReviewTimes: config.firstReviewTimes ?? DEFAULTS.firstReviewTimes,
     countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
     exclude: config.exclude ?? [],

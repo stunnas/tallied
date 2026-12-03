@@ -217,7 +217,7 @@ describe("collect", () => {
       commitSizes: [0, 1, 0, 0, 0, 0],
       commitTimes: [Date.parse("2026-03-02T09:00:00Z")],
       // Its PR: 3 lines added and 1 removed, merged two hours after opening.
-      prSizes: { "0": 1 },
+      prSizes: [1, 0, 0, 0, 0, 0],
       prMergeHours: { "1": 1 },
     });
     expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });

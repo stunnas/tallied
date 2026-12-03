@@ -57,6 +57,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
       namedRepos: [],
       namedOwners: [],
       showCount: false,
+      firstReviewTimes: false,
     },
     repos: [],
     days: DAYS,

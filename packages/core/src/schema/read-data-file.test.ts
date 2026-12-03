@@ -39,6 +39,7 @@ function sample(): DataFile {
       namedRepos: [],
       namedOwners: ["octo-cat"],
       showCount: false,
+      firstReviewTimes: false,
     },
     repos: [
       { key: "r1", kind: "public", name: "octo-cat/hello.world" },
@@ -276,7 +277,7 @@ describe("readDataFile accepts what the publisher writes", () => {
     ],
     [
       "more sized PRs than PRs opened",
-      (row) => ({ ...row, prSizes: { "0": 2 } }),
+      (row) => ({ ...row, prSizes: [2, 0, 0, 0, 0, 0] }),
       "/days/0/prSizes",
       "adds up to more than the row's PRs opened",
     ],
@@ -313,12 +314,29 @@ describe("readDataFile accepts what the publisher writes", () => {
       path: "/repoDays/0/commitSizes",
       message: "adds up to more than the row's commits",
     });
+    // Time bins run "0" to "6"; each record is checked by the schema, so the row's counts are left in step.
+    for (const field of ["prFirstReviewHours", "reviewResponseHours"] as const) {
+      for (const bin of ["7", "10", "-1"]) {
+        const days = [{ ...file.days[0], reviews: 1, reviewOutcomes: { approved: 1 }, [field]: { [bin]: 1 } }];
+        expect(issuesOf(read({ ...file, days } as DataFile)).map((issue) => issue.path)).toContain(`/days/0/${field}`);
+      }
+    }
     for (const bin of ["7", "10", "-1"]) {
       const days = [{ ...file.days[0], prMergeHours: { [bin]: 1 } } as DataFile["days"][number]];
       expect(issuesOf(read({ ...file, days })).map((issue) => issue.path)).toContain("/days/0/prMergeHours");
     }
-    const outcomes = [{ ...file.days[0], reviewOutcomes: { merged: 1 } } as unknown as DataFile["days"][number]];
-    expect(read({ ...file, days: outcomes }).ok).toBe(false);
+    // An outcome GitHub doesn't have, on a row whose one review it accounts for: only the schema can refuse it.
+    const outcomes = [{ ...file.days[0], reviews: 1, reviewOutcomes: { merged: 1 } }];
+    expect(
+      issuesOf(read({ ...file, days: outcomes } as unknown as DataFile)).some((issue) =>
+        issue.path.startsWith("/days/0/reviewOutcomes"),
+      ),
+    ).toBe(true);
+    // PR sizes are one entry per size bin, like commit sizes.
+    const sizes = [{ ...file.days[0], prsOpened: 1, prSizes: [1] }];
+    expect(issuesOf(read({ ...file, days: sizes } as unknown as DataFile)).map((issue) => issue.path)).toContain(
+      "/days/0/prSizes",
+    );
     for (const hour of ["24", "09", "-1", "9.5"]) {
       const days = [{ ...file.days[0], commitHours: { [hour]: 3 } } as DataFile["days"][number]];
       expect(issuesOf(read({ ...file, days })).map((issue) => issue.path)).toContain("/days/0/commitHours");

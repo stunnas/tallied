@@ -10,7 +10,7 @@
 // was approved.
 //
 // The widening changes: a new source (or an approved source's label given another kind or secret), a new named repo or
-// owner, a new anonymous row, a row's `show` level raised, and `showCount` turned on. Everything else only adds work to
+// owner, a new anonymous row, a row's `show` level raised, and `showCount` or `firstReviewTimes` turned on. Everything else only adds work to
 // totals or regroups it, and isn't gated. A release that makes a show level publish more (as schema version 0.5.0 did,
 // adding languages at `everything`) must change `schemaVersion` so the old baseline doesn't read and the next run needs
 // the owner's approval: its minor version before 1.0, its major version from 1.0 (version.ts reads an older minor then).
@@ -26,7 +26,10 @@ export type ApprovedSettings = DataFile["settings"];
  * names changes by place, never by an ID or login, so it can't name anything before it's approved.
  */
 export type WideningChange =
-  | { readonly kind: "source" | "named-repo" | "named-owner" | "show-count"; readonly path: string }
+  | {
+      readonly kind: "source" | "named-repo" | "named-owner" | "show-count" | "first-review-times";
+      readonly path: string;
+    }
   | { readonly kind: "anonymous-row"; readonly path: string; readonly show: AnonymousShowLevel }
   | {
       readonly kind: "anonymous-show";
@@ -55,6 +58,9 @@ export function wideningChanges(config: ResolvedConfig, approved: ApprovedSettin
     else if (rank(row.show) > rank(was)) changes.push({ kind: "anonymous-show", path, from: was, to: row.show });
   });
   if (config.private.showCount && !ok.showCount) changes.push({ kind: "show-count", path: "/private/showCount" });
+  if (config.firstReviewTimes && !ok.firstReviewTimes) {
+    changes.push({ kind: "first-review-times", path: "/firstReviewTimes" });
+  }
   return changes;
 }
 
@@ -79,6 +85,7 @@ export function narrowToApproved(config: ResolvedConfig, approved: ApprovedSetti
       }),
       showCount: config.private.showCount && ok.showCount,
     },
+    firstReviewTimes: config.firstReviewTimes && ok.firstReviewTimes,
   };
 }
 
@@ -94,6 +101,7 @@ interface ApprovedLookup {
   readonly owner: (login: string) => boolean;
   readonly rows: ReadonlyMap<string, AnonymousShowLevel>;
   readonly showCount: boolean;
+  readonly firstReviewTimes: boolean;
 }
 
 /**
@@ -110,6 +118,7 @@ function approvedLookup(approved: ApprovedSettings | undefined): ApprovedLookup 
     owner: (login: string) => owners.has(login.toLowerCase()),
     rows: new Map((approved?.anonymousRows ?? []).map((r) => [r.id, r.show])),
     showCount: approved?.showCount === true,
+    firstReviewTimes: approved?.firstReviewTimes === true,
   };
 }
 
@@ -128,6 +137,8 @@ export function describeChange(change: WideningChange): string {
       return `${change.path}: an anonymous row raised from ${change.from} to ${change.to}`;
     case "show-count":
       return `${change.path}: the private-repo count turned on`;
+    case "first-review-times":
+      return `${change.path}: first-review times, a collaborator's timing, turned on`;
   }
 }
 

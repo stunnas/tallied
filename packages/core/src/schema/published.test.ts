@@ -70,6 +70,7 @@ describe("no generated code", () => {
         namedRepos: [],
         namedOwners: [],
         showCount: false,
+        firstReviewTimes: false,
       },
       repos: [],
       days: [],

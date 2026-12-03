@@ -34,7 +34,8 @@
         "anonymousRows",
         "namedRepos",
         "namedOwners",
-        "showCount"
+        "showCount",
+        "firstReviewTimes"
       ],
       "properties": {
         "sources": {
@@ -111,7 +112,7 @@
                   "lines",
                   "everything"
                 ],
-                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PR and review timings and outcomes), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PRs closed, merge times, review outcomes, review comments and review response times), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
               }
             },
             "additionalProperties": false
@@ -137,6 +138,9 @@
           "maxItems": 100
         },
         "showCount": {
+          "type": "boolean"
+        },
+        "firstReviewTimes": {
           "type": "boolean"
         }
       },
@@ -412,7 +416,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "PRs merged, by hours from opening to merge, keyed by bin: under 1 hour, 1-4 hours, 4-24 hours, 1-3 days, 3-7 days, 7-30 days, and 30 days or more."
+            "description": "The user's PRs merged, by hours from opening to merge, keyed by bin: under 1 hour, 1 hour to 4 hours, 4 hours to 1 day, 1 day to 3 days, 3 days to 7 days, 7 days to 30 days, 30 days or more."
           },
           "prFirstReviewHours": {
             "type": "object",
@@ -424,7 +428,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: under 1 hour, 1-4 hours, 4-24 hours, 1-3 days, 3-7 days, 7-30 days, and 30 days or more."
+            "description": "The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: under 1 hour, 1 hour to 4 hours, 4 hours to 1 day, 1 day to 3 days, 3 days to 7 days, 7 days to 30 days, 30 days or more. A collaborator's timing: present only with settings.firstReviewTimes, and never in a private repo's own rows."
           },
           "reviewOutcomes": {
             "type": "object",
@@ -469,19 +473,18 @@
               }
             },
             "additionalProperties": false,
-            "description": "The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: under 1 hour, 1-4 hours, 4-24 hours, 1-3 days, 3-7 days, 7-30 days, and 30 days or more."
+            "description": "The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: under 1 hour, 1 hour to 4 hours, 4 hours to 1 day, 1 day to 3 days, 3 days to 7 days, 7 days to 30 days, 30 days or more."
           },
           "prSizes": {
-            "type": "object",
-            "patternProperties": {
-              "^[0-5]$": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000000000
-              }
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
             },
-            "additionalProperties": false,
-            "description": "The user's PRs opened, by lines added plus removed, keyed by bin: 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
+            "minItems": 6,
+            "maxItems": 6,
+            "description": "The user's PRs opened, by lines added plus removed (a PR with none is in no bin): 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
           },
           "languages": {
             "type": "array",
@@ -708,7 +711,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "PRs merged, by hours from opening to merge, keyed by bin: under 1 hour, 1-4 hours, 4-24 hours, 1-3 days, 3-7 days, 7-30 days, and 30 days or more."
+            "description": "The user's PRs merged, by hours from opening to merge, keyed by bin: under 1 hour, 1 hour to 4 hours, 4 hours to 1 day, 1 day to 3 days, 3 days to 7 days, 7 days to 30 days, 30 days or more."
           },
           "prFirstReviewHours": {
             "type": "object",
@@ -720,7 +723,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: under 1 hour, 1-4 hours, 4-24 hours, 1-3 days, 3-7 days, 7-30 days, and 30 days or more."
+            "description": "The user's PRs first reviewed by someone else, by hours from becoming ready, keyed by bin: under 1 hour, 1 hour to 4 hours, 4 hours to 1 day, 1 day to 3 days, 3 days to 7 days, 7 days to 30 days, 30 days or more. A collaborator's timing: present only with settings.firstReviewTimes, and never in a private repo's own rows."
           },
           "reviewOutcomes": {
             "type": "object",
@@ -765,19 +768,18 @@
               }
             },
             "additionalProperties": false,
-            "description": "The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: under 1 hour, 1-4 hours, 4-24 hours, 1-3 days, 3-7 days, 7-30 days, and 30 days or more."
+            "description": "The user's first reviews of PRs, by hours from the PR becoming ready, keyed by bin: under 1 hour, 1 hour to 4 hours, 4 hours to 1 day, 1 day to 3 days, 3 days to 7 days, 7 days to 30 days, 30 days or more."
           },
           "prSizes": {
-            "type": "object",
-            "patternProperties": {
-              "^[0-5]$": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000000000
-              }
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
             },
-            "additionalProperties": false,
-            "description": "The user's PRs opened, by lines added plus removed, keyed by bin: 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
+            "minItems": 6,
+            "maxItems": 6,
+            "description": "The user's PRs opened, by lines added plus removed (a PR with none is in no bin): 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
           },
           "languages": {
             "type": "array",

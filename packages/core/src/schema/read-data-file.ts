@@ -93,6 +93,7 @@ function meaningIssues(file: DataFile): Issue[] {
       issues.push({ path: pointer("days", index, "group"), message: unknownGroup });
     issues.push(...languageIssues(row.languages, "days", index));
     issues.push(...commitIssues(row, "days", index));
+    issues.push(...prFlowIssues(row, "days", index));
   });
   // An anonymous row's label must carry a number the settings list, as "Private project N".
   const numbers = new Set(settings.anonymousRows.map((row) => row.number));
@@ -106,14 +107,17 @@ function meaningIssues(file: DataFile): Issue[] {
       issues.push({ path: pointer("repoDays", index, "repo"), message: "names a repo key not in repos" });
     issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
     issues.push(...commitIssues(row, "repoDays", index));
+    issues.push(...prFlowIssues(row, "repoDays", index));
   });
   return issues;
 }
 
-/**
- * A row's commit style must agree with its commits (every commit has one hour and one type, at most one size), and its
- * PR flow with its PRs and reviews (every merge has a time, every review an outcome).
- */
+/** The sum of a list of counts, a missing one counting as zero. */
+function sum(values: readonly (number | undefined)[]): number {
+  return values.reduce<number>((total, n) => total + (n ?? 0), 0);
+}
+
+/** A row's commit style must agree with its commits: every commit has one hour and one type, at most one size. */
 function commitIssues(
   row: {
     commits: number;
@@ -122,18 +126,10 @@ function commitIssues(
     commitSizes?: readonly number[];
     sessions: number;
     sessionMinutes: number;
-    prsOpened: number;
-    prsMerged: number;
-    reviews: number;
-    prMergeHours?: Readonly<Record<string, number>>;
-    reviewOutcomes?: Readonly<Record<string, number | undefined>>;
-    reviewResponseHours?: Readonly<Record<string, number>>;
-    prSizes?: Readonly<Record<string, number>>;
   },
   table: string,
   index: number,
 ): Issue[] {
-  const sum = (values: readonly (number | undefined)[]) => values.reduce<number>((total, n) => total + (n ?? 0), 0);
   const issues: Issue[] = [];
   if (sum(Object.values(row.commitHours)) !== row.commits) {
     issues.push({ path: pointer(table, index, "commitHours"), message: "doesn't add up to the row's commits" });
@@ -147,8 +143,31 @@ function commitIssues(
   if (row.sessions > row.commits) {
     issues.push({ path: pointer(table, index, "sessions"), message: "is more than the row's commits" });
   }
-  const merged = sum(Object.values(row.prMergeHours ?? {}));
-  if (merged !== row.prsMerged) {
+  if (row.sessions === 0 && row.sessionMinutes > 0) {
+    issues.push({ path: pointer(table, index, "sessionMinutes"), message: "is above zero with no sessions" });
+  }
+  return issues;
+}
+
+/**
+ * A row's PR flow must agree with its PRs and reviews: every merge has a time and every review an outcome, and no more
+ * PRs are sized or reviews timed than there were. A missing field counts as zero.
+ */
+function prFlowIssues(
+  row: {
+    prsOpened: number;
+    prsMerged: number;
+    reviews: number;
+    prMergeHours?: Readonly<Record<string, number>>;
+    reviewOutcomes?: Readonly<Record<string, number | undefined>>;
+    reviewResponseHours?: Readonly<Record<string, number>>;
+    prSizes?: readonly number[];
+  },
+  table: string,
+  index: number,
+): Issue[] {
+  const issues: Issue[] = [];
+  if (sum(Object.values(row.prMergeHours ?? {})) !== row.prsMerged) {
     issues.push({ path: pointer(table, index, "prMergeHours"), message: "doesn't add up to the row's merged PRs" });
   }
   if (sum(Object.values(row.reviewOutcomes ?? {})) !== row.reviews) {
@@ -160,11 +179,8 @@ function commitIssues(
       message: "adds up to more than the row's reviews",
     });
   }
-  if (sum(Object.values(row.prSizes ?? {})) > row.prsOpened) {
+  if (sum(row.prSizes ?? []) > row.prsOpened) {
     issues.push({ path: pointer(table, index, "prSizes"), message: "adds up to more than the row's PRs opened" });
-  }
-  if (row.sessions === 0 && row.sessionMinutes > 0) {
-    issues.push({ path: pointer(table, index, "sessionMinutes"), message: "is above zero with no sessions" });
   }
   return issues;
 }

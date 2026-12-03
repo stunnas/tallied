@@ -4,6 +4,7 @@
 // - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
 //   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
 // - the private-repo count is present only with private.showCount;
+// - first-review times are present only with firstReviewTimes, and never in a private repo's own repoDays rows;
 // - an anonymous row at show level "counts" has no lines fields (imported lines included), commit sizes or PR sizes in
 //   its repoDays rows, and one at "counts" or "lines" has no languages there;
 // - every language name, in daily and per-repo rows, is on GitHub Linguist's list, or is Other.
@@ -13,7 +14,12 @@ import type { DataFile } from "../schema/data-file.ts";
 import { anonymousLabelNumber } from "../schema/fields.ts";
 import { type Collected, type CollectedRepo, LINE_FIELDS } from "./collected.ts";
 
-export type ShapeRule = "row-not-opted-in" | "private-count" | "anonymous-row-shows-more" | "language-not-known";
+export type ShapeRule =
+  | "row-not-opted-in"
+  | "private-count"
+  | "anonymous-row-shows-more"
+  | "first-review-times"
+  | "language-not-known";
 
 export interface ShapeViolation {
   readonly rule: ShapeRule;
@@ -80,6 +86,19 @@ export function checkShape(
     (countsOnlyKeys.has(r.repo) && (LINE_FIELDS.some((field) => field in r) || "commitSizes" in r || "prSizes" in r)) ||
     (noLanguageKeys.has(r.repo) && "languages" in r);
   if (file.repoDays.some(showsMore)) add("anonymous-row-shows-more");
+  // First-review times, a collaborator's timing: only with firstReviewTimes, and then never in a private repo's own row.
+  // Which rows are public comes from the collected repos, not from the row's own kind.
+  const publicNames = new Set(collected.repos.filter((r) => !r.private).map((r) => r.name.toLowerCase()));
+  const publicKeys = new Set(
+    file.repos.filter((r) => r.kind !== "anonymous" && publicNames.has(r.name.toLowerCase())).map((r) => r.key),
+  );
+  const firstReviews = (r: { prFirstReviewHours?: unknown }) => r.prFirstReviewHours !== undefined;
+  if (
+    (!config.firstReviewTimes && file.days.some(firstReviews)) ||
+    file.repoDays.some((r) => firstReviews(r) && (!config.firstReviewTimes || !publicKeys.has(r.repo)))
+  ) {
+    add("first-review-times");
+  }
   const names = [
     ...file.days.flatMap((r) => r.languages.map((l) => l.name)),
     ...file.repoDays.flatMap((r) => (r.languages ?? []).map((l) => l.name)),

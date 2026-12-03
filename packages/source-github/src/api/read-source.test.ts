@@ -132,6 +132,14 @@ describe("readSource", () => {
       ["2026-03-03", 0, 1],
       ["2026-04-01", 0, 0],
     ]);
+    // PR_1, of 1 line, opened at 23:30 and merged 90 minutes later: in Tokyo both on the 3rd; in UTC its size on the
+    // 2nd, the day it opened, and its merge time on the 3rd.
+    expect(apiDays(read, "Asia/Tokyo")[0]).toMatchObject({ prSizes: [1, 0, 0, 0, 0, 0], prMergeHours: { "1": 1 } });
+    const utc = apiDays(read, "UTC");
+    expect(utc[0]).toMatchObject({ date: "2026-03-02", prSizes: [1, 0, 0, 0, 0, 0] });
+    expect(utc[0]).not.toHaveProperty("prMergeHours");
+    expect(utc[1]).toMatchObject({ date: "2026-03-03", prMergeHours: { "1": 1 } });
+    expect(utc[1]).not.toHaveProperty("prSizes");
   });
 });
 
@@ -483,7 +491,7 @@ describe("apiDays' PR flow and review figures", () => {
         prsMerged: 1,
         reviews: 3,
         issuesOpened: 0,
-        prSizes: { "1": 1 },
+        prSizes: [0, 1, 0, 0, 0, 0],
         prMergeHours: { "1": 1 },
         prFirstReviewHours: { "1": 1 },
         reviewOutcomes: { approved: 1, commented: 1, changesRequested: 1 },
@@ -508,7 +516,7 @@ describe("apiDays' PR flow and review figures", () => {
         reviews: 0,
         issuesOpened: 0,
         prsClosed: 1,
-        prSizes: { "5": 1 },
+        prSizes: [0, 0, 0, 0, 0, 1],
       },
       {
         date: "2026-03-05",
@@ -518,6 +526,42 @@ describe("apiDays' PR flow and review figures", () => {
         reviews: 1,
         issuesOpened: 0,
         reviewOutcomes: { dismissed: 1 },
+      },
+    ]);
+  });
+
+  test("times only one of two reviews of a PR made at the same moment", () => {
+    const same = apiDays(
+      {
+        pullRequests: [],
+        reviews: [review("Z", "2026-03-02T10:00:00Z", "COMMENTED"), review("Z", "2026-03-02T10:00:00Z", "APPROVED")],
+        issues: [],
+      },
+      "UTC",
+    );
+    expect(same).toMatchObject([{ reviews: 2, reviewResponseHours: { "3": 1 } }]);
+  });
+
+  test("skips a merge whose PR's opening won't parse, and never takes a review that won't parse as the first", () => {
+    const broken = apiDays(
+      {
+        pullRequests: [pr("D", { createdAt: "not a time", state: "MERGED", mergedAt: "2026-03-02T12:00:00Z" })],
+        reviews: [review("W", "not a time", "COMMENTED"), review("W", "2026-03-02T11:00:00Z", "APPROVED")],
+        issues: [],
+      },
+      "UTC",
+    );
+    // No merge counted, so no merge time owed; the valid review of W is its first, 35 hours after W was ready.
+    expect(broken).toEqual([
+      {
+        date: "2026-03-02",
+        repo: "R_1",
+        prsOpened: 0,
+        prsMerged: 0,
+        reviews: 1,
+        issuesOpened: 0,
+        reviewOutcomes: { approved: 1 },
+        reviewResponseHours: { "3": 1 },
       },
     ]);
   });

@@ -2,7 +2,7 @@
 // in the configured time zone, and the PR flow and review figures by core's rules (prs/pr-flow.ts). Lines and commits
 // come from git.
 
-import { addPrFlow, dayFormatter, hourBin, type PrFlow, prSizeBin, reviewOutcome } from "@tallied/core";
+import { addPrFlowInto, dayFormatter, hourBin, type PrFlow, prSizes, reviewOutcome } from "@tallied/core";
 import type { ActivityLists } from "./activity.ts";
 
 export interface ApiDay extends PrFlow {
@@ -17,7 +17,10 @@ export interface ApiDay extends PrFlow {
 type Counts = { prsOpened: number; prsMerged: number; reviews: number; issuesOpened: number };
 type Day = Counts & PrFlow & { date: string; repo: string };
 
-/** Daily counts, sorted by date then repo node ID. A time that won't parse is skipped. */
+/**
+ * Daily counts and PR flow figures, sorted by date then repo node ID. A time that won't parse is skipped, and so is a
+ * merge whose PR's opening won't parse, so every merge counted has a time.
+ */
 export function apiDays(lists: ActivityLists, timezone: string): ApiDay[] {
   const dayOf = dayFormatter(timezone);
   const days = new Map<string, Day>();
@@ -30,47 +33,50 @@ export function apiDays(lists: ActivityLists, timezone: string): ApiDay[] {
     days.set(key, day);
     return day;
   };
-  const add = (repo: string, at: string | undefined, field: keyof Counts, flow: PrFlow = {}) => {
+  /** Adds the PR flow figures to the day of `at`, and one to a count when given. */
+  const add = (repo: string, at: string | undefined, flow: PrFlow, count?: keyof Counts) => {
     const day = dayAt(repo, at);
     if (day === undefined) return;
-    day[field] += 1;
-    Object.assign(day, addPrFlow(day, flow));
-  };
-  const addFlow = (repo: string, at: string | undefined, flow: PrFlow) => {
-    const day = dayAt(repo, at);
-    if (day !== undefined) Object.assign(day, addPrFlow(day, flow));
+    if (count !== undefined) day[count] += 1;
+    addPrFlowInto(day, flow);
   };
   const bin = (key: string | undefined) => (key === undefined ? {} : { [key]: 1 });
   for (const pr of lists.pullRequests) {
-    add(pr.repo, pr.createdAt, "prsOpened", { prSizes: bin(prSizeBin(pr.additions + pr.deletions)) });
+    add(pr.repo, pr.createdAt, prSizes(pr.additions + pr.deletions), "prsOpened");
     if (pr.mergedAt !== undefined) {
-      add(pr.repo, pr.mergedAt, "prsMerged", { prMergeHours: bin(hourBin(pr.createdAt, pr.mergedAt)) });
+      const mergeBin = hourBin(pr.createdAt, pr.mergedAt);
+      if (mergeBin !== undefined) add(pr.repo, pr.mergedAt, { prMergeHours: { [mergeBin]: 1 } }, "prsMerged");
     } else if (pr.state === "CLOSED") {
-      addFlow(pr.repo, pr.closedAt, { prsClosed: 1 });
+      add(pr.repo, pr.closedAt, { prsClosed: 1 });
     }
     if (pr.firstReviewAt !== undefined) {
-      addFlow(pr.repo, pr.firstReviewAt, { prFirstReviewHours: bin(hourBin(pr.readyAt, pr.firstReviewAt)) });
+      add(pr.repo, pr.firstReviewAt, { prFirstReviewHours: bin(hourBin(pr.readyAt, pr.firstReviewAt)) });
     }
   }
-  // The user's first review of each PR is the one timed.
-  const firstReview = new Map<string, string>();
+  // The user's first review of each PR is the one timed; a review whose time won't parse is never first.
+  const firstReview = new Map<string, number>();
   for (const review of lists.reviews) {
+    const at = Date.parse(review.submittedAt);
+    if (Number.isNaN(at)) continue;
     const seen = firstReview.get(review.pullRequest);
-    if (seen === undefined || Date.parse(review.submittedAt) < Date.parse(seen)) {
-      firstReview.set(review.pullRequest, review.submittedAt);
-    }
+    if (seen === undefined || at < seen) firstReview.set(review.pullRequest, at);
   }
   for (const review of lists.reviews) {
-    const timed = firstReview.get(review.pullRequest) === review.submittedAt;
+    const timed = firstReview.get(review.pullRequest) === Date.parse(review.submittedAt);
     // Only once, should two of the user's reviews of a PR share a time.
     if (timed) firstReview.delete(review.pullRequest);
-    add(review.repo, review.submittedAt, "reviews", {
-      reviewOutcomes: { [reviewOutcome(review.state)]: 1 },
-      ...(review.comments > 0 ? { reviewComments: review.comments } : {}),
-      ...(timed ? { reviewResponseHours: bin(hourBin(review.pullRequestReadyAt, review.submittedAt)) } : {}),
-    });
+    add(
+      review.repo,
+      review.submittedAt,
+      {
+        reviewOutcomes: { [reviewOutcome(review.state)]: 1 },
+        reviewComments: review.comments,
+        ...(timed ? { reviewResponseHours: bin(hourBin(review.pullRequestReadyAt, review.submittedAt)) } : {}),
+      },
+      "reviews",
+    );
   }
-  for (const issue of lists.issues) add(issue.repo, issue.createdAt, "issuesOpened");
+  for (const issue of lists.issues) add(issue.repo, issue.createdAt, {}, "issuesOpened");
   return [...days.values()].sort((a, b) =>
     a.date === b.date ? (a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0) : a.date < b.date ? -1 : 1,
   );
