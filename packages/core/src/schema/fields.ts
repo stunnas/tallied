@@ -93,7 +93,7 @@ export const AnonymousNumber = Type.Integer({
 /** What an anonymous "Private project N" row shows; each step shows everything the one before it shows. */
 export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
 
-/** What a repo's own rows publish at each show level, beyond its daily counts. */
+/** What a repo's own rows publish at each show level, beyond its daily counts and commit style (lines include commit sizes). */
 export const SHOW_LEVEL_FIELDS: Readonly<
   Record<(typeof ANONYMOUS_SHOW_LEVELS)[number], { readonly lines: boolean; readonly languages: boolean }>
 > = {
@@ -104,7 +104,7 @@ export const SHOW_LEVEL_FIELDS: Readonly<
 
 export const AnonymousShow = Type.Enum(ANONYMOUS_SHOW_LEVELS, {
   description:
-    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, imported lines included), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way.",
+    "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, and commits by hour and Conventional Commit type, and sessions), lines (plus lines added and removed, imported lines included, and commits by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way.",
 });
 
 export const TimeZone = Type.String({

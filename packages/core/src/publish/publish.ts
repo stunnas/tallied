@@ -4,17 +4,28 @@
 // with private.showCount.
 //
 // An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines fields
-// (imported lines included) and no languages, and at "lines" no languages. Public and named repos' rows show all three.
-// Imported lines (commits over the import threshold) are counted apart from linesAdded and linesRemoved and in no
-// language.
+// (imported lines included), no commit sizes and no languages, and at "lines" no languages. Public and named repos'
+// rows show all of them. Imported lines (commits over the import threshold) are counted apart from linesAdded and
+// linesRemoved and in no language. Every row has commits by hour and type, and sessions, worked out from the commit
+// times of all the repos the row covers (commits/commit-style.ts has the rules); the times themselves are never
+// published.
 
+import { sessionsByDate } from "../commits/commit-style.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 import { SHOW_LEVEL_FIELDS } from "../schema/fields.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
-import { ACTIVITY_FIELDS, type Collected, type CollectedDay, emptyActivity, LINE_FIELDS } from "./collected.ts";
+import {
+  ACTIVITY_FIELDS,
+  addCommitStyle,
+  type Collected,
+  type CollectedDay,
+  emptyActivity,
+  emptyCommitStyle,
+  LINE_FIELDS,
+} from "./collected.ts";
 import { planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
 
@@ -36,13 +47,27 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     if (!groupsOf.has(d.repo)) throw new Error(`Collected activity on ${d.date} names a repo that wasn't collected`);
   }
   const byDate = sortedEntries(groupBy(collected.days, (d) => d.date));
+  const inGroup = (label: string) => (r: CollectedDay) => groupsOf.get(r.repo)?.has(label) === true;
+  // Sessions run across days and repos, so each row's are worked out from all the days it covers.
+  const allSessions = sessionsOf(collected.days);
+  const groupSessions = new Map(
+    config.groups.map((g) => [g.label, sessionsOf(collected.days.filter(inGroup(g.label)))]),
+  );
+  const repoSessions = new Map(
+    [...groupBy(collected.days, (d) => d.repo).entries()].map(([repo, rows]) => [repo, sessionsOf(rows)]),
+  );
 
   const days: GroupDayRow[] = [];
   for (const [date, rows] of byDate) {
-    pushIfActive(days, { date, group: null, ...totals(rows) });
+    pushIfActive(days, { date, group: null, ...totals(rows), ...sessionsOn(allSessions, date) });
     for (const group of config.groups) {
-      const members = rows.filter((r) => groupsOf.get(r.repo)?.has(group.label));
-      pushIfActive(days, { date, group: group.label, ...totals(members) });
+      const members = rows.filter(inGroup(group.label));
+      pushIfActive(days, {
+        date,
+        group: group.label,
+        ...totals(members),
+        ...sessionsOn(groupSessions.get(group.label), date),
+      });
     }
   }
 
@@ -64,6 +89,10 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         repo: shown.key,
         ...counts,
         ...(shows.lines ? lines : {}),
+        commitHours: [...row.commitHours],
+        commitTypes: { ...row.commitTypes },
+        ...sessionsOn(repoSessions.get(row.repo), date),
+        ...(shows.lines ? { commitSizes: [...row.commitSizes] } : {}),
         ...(shows.languages ? { languages: publishedLanguages([row]) } : {}),
       });
     }
@@ -95,10 +124,23 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
 /** Every figure for a set of repo-days, in full, with languages named only from Linguist's list. */
 function totals(rows: readonly CollectedDay[]) {
   const figures = emptyActivity();
+  const style = emptyCommitStyle();
   for (const row of rows) {
     for (const field of ACTIVITY_FIELDS) figures[field] += row[field];
+    addCommitStyle(style, row);
   }
-  return { ...figures, languages: publishedLanguages(rows) };
+  return { ...figures, ...style, languages: publishedLanguages(rows) };
+}
+
+type Sessions = Map<string, { sessions: number; minutes: number }>;
+
+function sessionsOf(rows: readonly CollectedDay[]): Sessions {
+  return sessionsByDate(rows.flatMap((row) => row.commitTimes.map((at) => ({ date: row.date, at }))));
+}
+
+function sessionsOn(sessions: Sessions | undefined, date: string) {
+  const day = sessions?.get(date);
+  return { sessions: day?.sessions ?? 0, sessionMinutes: day?.minutes ?? 0 };
 }
 
 /** The lines by language of a set of repo-days, each named from Linguist's list or as Other, largest first. */
@@ -109,10 +151,16 @@ function publishedLanguages(rows: readonly CollectedDay[]) {
   );
 }
 
+/** Adds a row that has any activity: a figure above zero anywhere in it (commit hours and sizes are always there). */
 function pushIfActive<T extends object>(list: T[], row: T): void {
-  const values: unknown[] = Object.values(row);
-  const active = values.some((v) => (typeof v === "number" ? v > 0 : Array.isArray(v) && v.length > 0));
-  if (active) list.push(row);
+  if (Object.values(row).some(hasActivity)) list.push(row);
+}
+
+function hasActivity(value: unknown): boolean {
+  if (typeof value === "number") return value > 0;
+  if (Array.isArray(value)) return value.some(hasActivity);
+  if (typeof value === "object" && value !== null) return Object.values(value).some(hasActivity);
+  return false;
 }
 
 function sortedEntries<T>(map: Map<string, T>): [string, T][] {

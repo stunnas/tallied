@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.5.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.6.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -111,7 +111,7 @@
                   "lines",
                   "everything"
                 ],
-                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, imported lines included), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, and commits by hour and Conventional Commit type, and sessions), lines (plus lines added and removed, imported lines included, and commits by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
               }
             },
             "additionalProperties": false
@@ -224,6 +224,11 @@
           "linesRemoved",
           "importedAdded",
           "importedRemoved",
+          "commitHours",
+          "commitTypes",
+          "sessions",
+          "sessionMinutes",
+          "commitSizes",
           "languages"
         ],
         "properties": {
@@ -289,6 +294,107 @@
             "minimum": 0,
             "maximum": 1000000000
           },
+          "commitHours": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 24,
+            "maxItems": 24,
+            "description": "Commits by hour of the day in the file's time zone, from midnight."
+          },
+          "commitTypes": {
+            "type": "object",
+            "properties": {
+              "feat": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "fix": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "docs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "refactor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "perf": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "test": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "build": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "ci": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "chore": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "revert": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "none": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              }
+            },
+            "additionalProperties": false,
+            "description": "Commits by Conventional Commit type, none for any other subject; a type with no commits is left out."
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "Sessions starting this day: runs of commits with no gap over two hours."
+          },
+          "sessionMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "The minutes from each of those sessions' first commit to its last, summed."
+          },
+          "commitSizes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 6,
+            "maxItems": 6,
+            "description": "Non-merge commits by lines changed: 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
+          },
           "languages": {
             "type": "array",
             "items": {
@@ -335,7 +441,11 @@
           "prsOpened",
           "prsMerged",
           "reviews",
-          "issuesOpened"
+          "issuesOpened",
+          "commitHours",
+          "commitTypes",
+          "sessions",
+          "sessionMinutes"
         ],
         "properties": {
           "date": {
@@ -391,6 +501,107 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000000
+          },
+          "commitHours": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 24,
+            "maxItems": 24,
+            "description": "Commits by hour of the day in the file's time zone, from midnight."
+          },
+          "commitTypes": {
+            "type": "object",
+            "properties": {
+              "feat": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "fix": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "docs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "refactor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "perf": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "test": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "build": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "ci": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "chore": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "revert": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "none": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              }
+            },
+            "additionalProperties": false,
+            "description": "Commits by Conventional Commit type, none for any other subject; a type with no commits is left out."
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "Sessions starting this day: runs of commits with no gap over two hours."
+          },
+          "sessionMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "The minutes from each of those sessions' first commit to its last, summed."
+          },
+          "commitSizes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 6,
+            "maxItems": 6,
+            "description": "Non-merge commits by lines changed: 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
           },
           "languages": {
             "type": "array",

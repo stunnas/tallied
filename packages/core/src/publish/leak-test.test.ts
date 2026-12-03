@@ -124,7 +124,19 @@ describe("checkShape catches a file with the wrong shape", () => {
         ...f,
         repoDays: [
           ...f.repoDays,
-          { date: D, repo: "r9", commits: 1, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 },
+          {
+            date: D,
+            repo: "r9",
+            commits: 1,
+            prsOpened: 0,
+            prsMerged: 0,
+            reviews: 0,
+            issuesOpened: 0,
+            commitHours: Array(24).fill(0),
+            commitTypes: {},
+            sessions: 0,
+            sessionMinutes: 0,
+          },
         ],
       }),
       "row-not-opted-in",
@@ -165,6 +177,14 @@ describe("checkShape catches a file with the wrong shape", () => {
       }),
       "anonymous-row-shows-more",
       atLines,
+    ],
+    [
+      "commit sizes on a counts-only anonymous row",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, commitSizes: [0, 1, 0, 0, 0, 0] } : r)),
+      }),
+      "anonymous-row-shows-more",
     ],
     [
       "languages on a counts-only anonymous row",

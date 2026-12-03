@@ -2,6 +2,10 @@
 // counts in, and its activity per day. It must never leave the job that collects it; publish() turns it into the data
 // file, holding back names and identifiers the user hasn't chosen to show.
 
+import { COMMIT_SIZE_BINS, type CommitType } from "../commits/commit-style.ts";
+
+const COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
+
 export interface CollectedRepo {
   /** The repo's node ID. */
   readonly id: string;
@@ -35,11 +39,23 @@ export interface LanguageLines {
   readonly removed: number;
 }
 
+/** How a day's commits are described beyond their count (commits/commit-style.ts has the rules). */
+export interface CommitStyle {
+  /** Commits by hour of the day, 24 entries from midnight. */
+  readonly commitHours: readonly number[];
+  /** Commits by Conventional Commit type; a type with none is left out. */
+  readonly commitTypes: Readonly<Partial<Record<CommitType, number>>>;
+  /** Non-merge commits by size, one entry per COMMIT_SIZE_BINS bin. */
+  readonly commitSizes: readonly number[];
+}
+
 /** One repo's activity on one day, in the configured time zone. */
-export interface CollectedDay extends Activity {
+export interface CollectedDay extends Activity, CommitStyle {
   readonly date: string;
   readonly repo: string;
   readonly languages: readonly LanguageLines[];
+  /** Each of the day's commits' instants, in ms, for working out sessions across repos. Never published. */
+  readonly commitTimes: readonly number[];
 }
 
 export interface Collected {
@@ -68,6 +84,31 @@ export const LINE_FIELDS = [
   "importedAdded",
   "importedRemoved",
 ] as const satisfies readonly (keyof Activity)[];
+
+/** A day's commit style with no commits. */
+/** A commit style that can be added to. */
+export interface CommitStyleTotals {
+  commitHours: number[];
+  commitTypes: Partial<Record<CommitType, number>>;
+  commitSizes: number[];
+}
+
+export function emptyCommitStyle(): CommitStyleTotals {
+  return { commitHours: Array(24).fill(0), commitTypes: {}, commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0) };
+}
+
+/** Adds one commit style into another, in place. */
+export function addCommitStyle(into: CommitStyleTotals, from: CommitStyle): void {
+  from.commitHours.forEach((n, hour) => {
+    into.commitHours[hour] = (into.commitHours[hour] ?? 0) + n;
+  });
+  for (const [type, n] of Object.entries(from.commitTypes) as [CommitType, number][]) {
+    into.commitTypes[type] = (into.commitTypes[type] ?? 0) + n;
+  }
+  from.commitSizes.forEach((n, bin) => {
+    into.commitSizes[bin] = (into.commitSizes[bin] ?? 0) + n;
+  });
+}
 
 export function emptyActivity(): { -readonly [K in keyof Activity]: number } {
   return {

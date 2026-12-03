@@ -14,7 +14,10 @@ export function repo(
   return { id, name, private: isPrivate, groups, ...extra };
 }
 
-/** One repo-day where every count is `n` and lines are 10 * n, all in one language. */
+/**
+ * One repo-day where every count is `n` and lines are 10 * n, all in one language. Its n commits are feat commits of
+ * 11 lines each, 10 minutes apart from 09:00 UTC, so they form one session of 10 * (n - 1) minutes.
+ */
 export function day(date: string, repoId: string, n: number, language = "TypeScript"): CollectedDay {
   return {
     date,
@@ -29,6 +32,10 @@ export function day(date: string, repoId: string, n: number, language = "TypeScr
     importedAdded: 0,
     importedRemoved: 0,
     languages: [{ name: language, added: 10 * n, removed: n }],
+    commitHours: Array.from({ length: 24 }, (_, hour) => (hour === 9 ? n : 0)),
+    commitTypes: n > 0 ? { feat: n } : {},
+    commitSizes: [0, n, 0, 0, 0, 0],
+    commitTimes: Array.from({ length: n }, (_, i) => Date.parse(`${date}T09:00:00Z`) + i * 600_000),
   };
 }
 
