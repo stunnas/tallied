@@ -1,28 +1,30 @@
 // Turns a repo's parsed history into the user's daily commits and lines. The rules:
 //
 // - Whose: a commit is the user's when its author or a co-author has an email in TALLIED_EMAILS or the user's GitHub
-//   noreply address (`<id>+<login>@` or `<login>@users.noreply.github.com`), compared without case. A bot author
-//   ([bot] noreply addresses, or a name ending in [bot]) is never the user, which also leaves out Tallied's own commits.
+//   noreply address (`<id>+<login>@` or `<login>@users.noreply.github.com`), compared without case. A commit whose
+//   author is a bot ([bot] noreply addresses, or a name ending in [bot]) is left out entirely, co-authors included,
+//   which also leaves out Tallied's own commits.
 // - Commits: each of the user's commits counts once, merges included, on the day of its author date in the configured
-//   time zone (a rebase changes the committer date, not the author date).
-// - Lines: merges give none. A co-authored commit (more than one distinct person) gives none, all, or an equal share,
-//   as coAuthoredLines says. Files skippedPath leaves out (vendored, generated, lockfiles), files matching an `exclude`
-//   glob, binary files, and paths too long to check give none either. The rest count by languageOfPath.
-// - Imports: a commit whose counted lines, added plus removed, are over IMPORT_THRESHOLD still counts as a commit, but
-//   its lines go to importedAdded and importedRemoved instead of the language totals.
+//   time zone (a rebase changes the committer date, not the author date). A commit whose date won't parse is skipped.
+// - Lines: merges give none. A co-authored commit gives none, all, or an equal share, as coAuthoredLines says; it's
+//   co-authored when someone besides the user is on it: another author or co-author address, not counting bots or
+//   empty addresses. Files skippedPath leaves out (vendored, generated, lockfiles), files matching an `exclude` glob,
+//   binary files, and paths longer than MAX_CHECKED_PATH give none either. The rest count by languageOfPath.
+// - Imports: a commit whose counted lines, added plus removed, are over IMPORT_THRESHOLD (before any co-author share)
+//   still counts as a commit, but its lines, shared the same way, go to importedAdded and importedRemoved instead of the
+//   language totals.
 //
 // Shares are kept exact until the end, and each day's language totals are rounded then summed, so a day's lines are
-// always the sum of its languages. No email, name or message is ever returned.
+// always the sum of its languages. No email, name, message or path is ever returned. Git doesn't verify authorship:
+// anyone who can push to a counted repo can commit under the user's address.
 
-import { languageOfPath, skippedPath } from "@tallied/core";
+import { type LanguageLines, languageOfPath, MAX_CHECKED_PATH, type ResolvedConfig, skippedPath } from "@tallied/core";
 import { compileExclude } from "./exclude.ts";
-import type { LogCommit } from "./log.ts";
+import type { LogCommit, LogFile } from "./log.ts";
 
 export const IMPORT_THRESHOLD = 5000;
-/** Paths longer than this aren't given a language or checked against globs; their lines don't count. */
-export const MAX_COUNTED_PATH = 1024;
 
-export type CoAuthoredLines = "none" | "split" | "full";
+export type CoAuthoredLines = ResolvedConfig["coAuthoredLines"];
 
 export interface Identity {
   /** The addresses in TALLIED_EMAILS. */
@@ -37,18 +39,12 @@ export interface CountOptions {
   readonly exclude: readonly string[];
 }
 
-export interface LanguageCount {
-  readonly name: string;
-  readonly added: number;
-  readonly removed: number;
-}
-
 export interface GitDay {
   readonly date: string;
   readonly commits: number;
   readonly linesAdded: number;
   readonly linesRemoved: number;
-  readonly languages: readonly LanguageCount[];
+  readonly languages: readonly LanguageLines[];
   readonly importedAdded: number;
   readonly importedRemoved: number;
 }
@@ -59,10 +55,10 @@ function isBot(name: string, email: string): boolean {
   return BOT_EMAIL.test(email) || /\[bot\]$/i.test(name.trim());
 }
 
-/** The email in a "Name <email>" trailer value, or the whole value when it has no angle brackets. */
-function trailerEmail(value: string): string {
-  const match = /<([^<>]*)>\s*$/.exec(value);
-  return (match?.[1] ?? value).trim();
+/** A Co-authored-by value's name and email: "Name <email>", or the whole value as the email. */
+function trailerPerson(value: string): { name: string; email: string } {
+  const match = /^(.*?)<([^<>]*)>\s*$/.exec(value);
+  return match === null ? { name: "", email: value.trim() } : { name: match[1] ?? "", email: (match[2] ?? "").trim() };
 }
 
 function mineTest(identity: Identity): (email: string) => boolean {
@@ -79,17 +75,24 @@ function mineTest(identity: Identity): (email: string) => boolean {
   };
 }
 
-/** The calendar day an instant falls on in a time zone, as YYYY-MM-DD. */
-export function dayIn(isoDate: string, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
+/** A function giving the calendar day, as YYYY-MM-DD, that an instant falls on in a time zone. */
+export function dayFormatter(timezone: string): (isoDate: string) => string | undefined {
+  const format = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(new Date(isoDate));
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
+  });
+  return (isoDate) => {
+    const instant = new Date(isoDate);
+    if (Number.isNaN(instant.getTime())) return undefined;
+    const parts = format.formatToParts(instant);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  };
 }
+
+type CountedFile = LogFile & { readonly added: number; readonly removed: number };
 
 interface DayTotals {
   commits: number;
@@ -101,15 +104,24 @@ interface DayTotals {
 export function countCommits(commits: readonly LogCommit[], identity: Identity, options: CountOptions): GitDay[] {
   const isMine = mineTest(identity);
   const excluded = compileExclude(options.exclude);
+  const dayOf = dayFormatter(options.timezone);
   const days = new Map<string, DayTotals>();
 
   for (const commit of commits) {
     if (isBot(commit.authorName, commit.authorEmail)) continue;
-    const people = new Set([commit.authorEmail, ...commit.coAuthors.map(trailerEmail)].map((e) => e.toLowerCase()));
+    const people = new Set<string>();
+    for (const { name, email } of [
+      { name: commit.authorName, email: commit.authorEmail },
+      ...commit.coAuthors.map(trailerPerson),
+    ]) {
+      const lower = email.trim().toLowerCase();
+      if (lower !== "" && !isBot(name, lower)) people.add(lower);
+    }
     const mine = [...people].filter(isMine);
     if (mine.length === 0) continue;
 
-    const date = dayIn(commit.authorDate, options.timezone);
+    const date = dayOf(commit.authorDate);
+    if (date === undefined) continue;
     const day = days.get(date) ?? { commits: 0, languages: new Map(), importedAdded: 0, importedRemoved: 0 };
     days.set(date, day);
     day.commits += 1;
@@ -121,26 +133,26 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
     if (share === 0) continue;
 
     const counted = commit.files.filter(
-      (file) =>
+      (file): file is CountedFile =>
         file.added !== undefined &&
         file.removed !== undefined &&
-        file.path.length <= MAX_COUNTED_PATH &&
+        file.path.length <= MAX_CHECKED_PATH &&
         skippedPath(file.path) === undefined &&
         !excluded(file.path),
     );
-    const total = counted.reduce((sum, file) => sum + (file.added ?? 0) + (file.removed ?? 0), 0);
+    const total = counted.reduce((sum, file) => sum + file.added + file.removed, 0);
     if (total > IMPORT_THRESHOLD) {
       for (const file of counted) {
-        day.importedAdded += (file.added ?? 0) * share;
-        day.importedRemoved += (file.removed ?? 0) * share;
+        day.importedAdded += file.added * share;
+        day.importedRemoved += file.removed * share;
       }
       continue;
     }
     for (const file of counted) {
       const name = languageOfPath(file.path);
       const language = day.languages.get(name) ?? { added: 0, removed: 0 };
-      language.added += (file.added ?? 0) * share;
-      language.removed += (file.removed ?? 0) * share;
+      language.added += file.added * share;
+      language.removed += file.removed * share;
       day.languages.set(name, language);
     }
   }

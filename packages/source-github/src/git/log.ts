@@ -1,6 +1,11 @@
-// Reads a repo's history with `git log` and parses it into commits with their changed files. The output is NUL- and
-// control-character separated (-z, with %x1e and %x1f in the format), so no file name or message can be mistaken for
-// a separator. Renames are detected (-M) and counted under the new path, so moving a file isn't counted as rewriting it.
+// Reads a repo's history with `git log` and parses it into commits with their changed files. File entries are
+// NUL-separated (-z), so no file name can be mistaken for a separator. The commit header's separators come from the
+// format, and its trailer values come from commit messages, which can hold any control character; so each read uses a
+// random nonce in every separator, which no commit written beforehand can contain. Renames are detected (-M) and
+// counted under the new path, so moving a file isn't counted as rewriting it. Needs a git with partial clone and
+// `%(trailers:key=…,valueonly,separator=…)`, as GitHub's runners have.
+
+import { randomBytes } from "node:crypto";
 
 /** One commit as git reports it. */
 export interface LogCommit {
@@ -23,23 +28,38 @@ export interface LogFile {
   readonly removed: number | undefined;
 }
 
-const RECORD = "\x1e";
-const FIELD = "\x1f";
-const TRAILER = "\x1d";
+/** A fresh separator nonce: 128 random bits as hex. */
+export function newNonce(): string {
+  return randomBytes(16).toString("hex");
+}
 
-/** The arguments `git log` runs with, from the newest commit of HEAD down. */
-export const LOG_ARGS = [
-  "-c",
-  "core.quotePath=false",
-  "log",
-  "-z",
-  "-M",
-  "--numstat",
-  `--format=${RECORD}%H${FIELD}%P${FIELD}%ae${FIELD}%an${FIELD}%aI${FIELD}%(trailers:key=Co-authored-by,valueonly,separator=%x1d)${FIELD}`,
-  "HEAD",
-] as const;
+function separators(nonce: string) {
+  return { record: `\x1e${nonce}`, field: `\x1f${nonce}`, trailer: `\x1d${nonce}` };
+}
 
-export function parseLog(output: string): LogCommit[] {
+/** The arguments `git log` runs with, from the newest commit of HEAD down, with this read's nonce in its separators. */
+export function logArgs(nonce: string): string[] {
+  if (!/^[0-9a-f]{32}$/.test(nonce)) throw new Error("the separator nonce must be 32 hex digits");
+  const record = `%x1e${nonce}`;
+  const field = `%x1f${nonce}`;
+  const trailers = `%(trailers:key=Co-authored-by,valueonly,separator=%x1d${nonce})`;
+  return [
+    "-c",
+    "core.quotePath=false",
+    "log",
+    "-z",
+    "-M",
+    "--numstat",
+    `--format=${record}%H${field}%P${field}%ae${field}%an${field}%aI${field}${trailers}${field}`,
+    "HEAD",
+  ];
+}
+
+/** Strict ISO 8601 with an offset, as %aI prints it. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
+
+export function parseLog(output: string, nonce: string): LogCommit[] {
+  const { record: RECORD, field: FIELD, trailer: TRAILER } = separators(nonce);
   const commits: LogCommit[] = [];
   for (const record of output.split(RECORD)) {
     if (record === "") continue;
@@ -49,6 +69,8 @@ export function parseLog(output: string): LogCommit[] {
     if (sha === undefined || !/^[0-9a-f]{40}$/.test(sha) || authorDate === undefined) {
       throw new Error("git log output has a commit header that doesn't parse");
     }
+    // A date git prints in another shape (a year past 9999, say) skips the commit rather than the whole repo.
+    if (!ISO_DATE.test(authorDate)) continue;
     commits.push({
       sha,
       parents: parents === "" || parents === undefined ? [] : parents.split(" "),
@@ -56,7 +78,7 @@ export function parseLog(output: string): LogCommit[] {
       authorName: authorName ?? "",
       authorDate,
       coAuthors: (trailers ?? "").split(TRAILER).filter((value) => value.trim() !== ""),
-      files: parseFiles(record.slice(headerEnd + 2)),
+      files: parseFiles(record.slice(headerEnd + FIELD.length + 1)),
     });
   }
   return commits;

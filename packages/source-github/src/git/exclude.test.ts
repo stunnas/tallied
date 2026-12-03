@@ -18,6 +18,12 @@ describe("compileExclude", () => {
     ["file.min.js", "lib/fileXminXjs", false],
     ["Docs/**", "docs/guide.md", false],
     ["generated (old)/**", "generated (old)/a.ts", true],
+    ["/dist/**", "dist/app.js", true],
+    ["/dist/**", "src/dist/app.js", false],
+    ["docs/", "docs/a/b.md", true],
+    ["docs/", "src/docs/b.md", false],
+    ["{a,b}.ts", "a.ts", false],
+    ["[ab].ts", "a.ts", false],
   ])("%p on %p gives %p", (glob, path, expected) => {
     expect(compileExclude([glob])(path)).toBe(expected);
   });

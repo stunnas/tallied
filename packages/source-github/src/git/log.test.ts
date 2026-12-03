@@ -1,16 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { parseLog } from "./log.ts";
+import { logArgs, newNonce, parseLog } from "./log.ts";
 
 const A = "a".repeat(40);
 const B = "b".repeat(40);
 const C = "c".repeat(40);
-const header = (sha: string, parents: string, trailers = "") =>
-  `\x1e${sha}\x1f${parents}\x1fme@example.com\x1fMe\x1f2026-03-02T10:00:00+09:00\x1f${trailers}\x1f\0`;
+const N = "0123456789abcdef0123456789abcdef";
+const R = `\x1e${N}`;
+const F = `\x1f${N}`;
+const T = `\x1d${N}`;
+const header = (sha: string, parents: string, trailers = "", date = "2026-03-02T10:00:00+09:00") =>
+  `${R}${sha}${F}${parents}${F}me@example.com${F}Me${F}${date}${F}${trailers}${F}\0`;
 
 describe("parseLog", () => {
   test("reads a commit's header, its co-authors and its files", () => {
-    const output = `${header(A, B, "Mona <mona@example.com>\x1dBo <bo@example.com>")}\n3\t1\tsrc/a.ts\0`;
-    expect(parseLog(output)).toEqual([
+    const output = `${header(A, B, `Mona <mona@example.com>${T}Bo <bo@example.com>`)}\n3\t1\tsrc/a.ts\0`;
+    expect(parseLog(output, N)).toEqual([
       {
         sha: A,
         parents: [B],
@@ -25,36 +29,70 @@ describe("parseLog", () => {
 
   test("counts a rename under its new path, and a binary file with no line counts", () => {
     const output = `${header(A, B)}\n1\t0\t\0old name.txt\0new name.txt\0-\t-\tlogo.png\0`;
-    expect(parseLog(output)[0]?.files).toEqual([
+    expect(parseLog(output, N)[0]?.files).toEqual([
       { path: "new name.txt", added: 1, removed: 0 },
       { path: "logo.png", added: undefined, removed: undefined },
     ]);
   });
 
   test("reads a merge with two parents and no files, and a root commit with none", () => {
-    const output = `${header(A, `${B} ${C}`)}${header(C, "")}`;
-    const [merge, root] = parseLog(output);
+    const [merge, root] = parseLog(`${header(A, `${B} ${C}`)}${header(C, "")}`, N);
     expect(merge?.parents).toEqual([B, C]);
     expect(merge?.files).toEqual([]);
     expect(root?.parents).toEqual([]);
   });
 
   test("keeps a tab or a newline inside a file name, which only -z makes safe", () => {
-    expect(parseLog(`${header(A, B)}\n1\t0\tsrc/odd\tname.ts\0`)[0]?.files[0]?.path).toBe("src/odd\tname.ts");
-    expect(parseLog(`${header(A, B)}\n1\t0\tline\nbreak.ts\0`)[0]?.files[0]?.path).toBe("line\nbreak.ts");
+    expect(parseLog(`${header(A, B)}\n1\t0\tsrc/odd\tname.ts\0`, N)[0]?.files[0]?.path).toBe("src/odd\tname.ts");
+    expect(parseLog(`${header(A, B)}\n1\t0\tline\nbreak.ts\0`, N)[0]?.files[0]?.path).toBe("line\nbreak.ts");
+  });
+
+  test("can't be fooled by a file name or trailer holding the plain separator characters", () => {
+    // A path built to look like a second commit's header, under separators without this read's nonce.
+    const forged = `x\x1e${C}\x1f\x1fme@example.com\x1fMe\x1f2026-01-01T00:00:00Z\x1f\x1f`;
+    const output = `${header(A, B, "Ev\x1eil\x1f <e\x1d@x.com>")}\n1\t0\t${forged}\0`;
+    const commits = parseLog(output, N);
+    expect(commits).toHaveLength(1);
+    expect(commits[0]?.coAuthors).toEqual(["Ev\x1eil\x1f <e\x1d@x.com>"]);
+    expect(commits[0]?.files).toEqual([{ path: forged, added: 1, removed: 0 }]);
+  });
+
+  test("skips a commit whose author date isn't strict ISO 8601, and keeps the rest", () => {
+    const output = `${header(A, B, "", "+10000-01-01T00:00:00+00:00")}${header(C, "")}`;
+    expect(parseLog(output, N).map((commit) => commit.sha)).toEqual([C]);
   });
 
   test("gives nothing for empty output", () => {
-    expect(parseLog("")).toEqual([]);
+    expect(parseLog("", N)).toEqual([]);
   });
 
   test.each([
-    ["a header that never ends", `\x1e${A}\x1f${B}`],
+    ["a header that never ends", `${R}${A}${F}${B}`],
     ["a SHA that isn't one", header("nope", B)],
     ["a line count that isn't a number", `${header(A, B)}\nx\t1\ta.ts\0`],
     ["a file line without a path", `${header(A, B)}\n1\t1\0`],
     ["a rename without its new path", `${header(A, B)}\n1\t0\t\0old.ts\0`],
   ])("refuses %s", (_, output) => {
-    expect(() => parseLog(output)).toThrow();
+    expect(() => parseLog(output, N)).toThrow();
+  });
+});
+
+describe("logArgs and newNonce", () => {
+  test("a nonce is 32 hex digits, different each time", () => {
+    const a = newNonce();
+    expect(a).toMatch(/^[0-9a-f]{32}$/);
+    expect(newNonce()).not.toBe(a);
+  });
+
+  test("puts the nonce in every separator of the format", () => {
+    const format = logArgs(N).find((arg) => arg.startsWith("--format=")) ?? "";
+    expect(format).toContain(`%x1e${N}`);
+    expect(format).toContain(`%x1f${N}`);
+    expect(format).toContain(`separator=%x1d${N}`);
+  });
+
+  test("refuses a nonce that isn't 32 hex digits", () => {
+    expect(() => logArgs("abc")).toThrow();
+    expect(() => logArgs(`${N.slice(0, 31)})`)).toThrow();
   });
 });

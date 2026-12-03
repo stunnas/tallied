@@ -1,59 +1,90 @@
 // Clones a repo without its file contents (a blobless partial clone) and reads its history. Git fetches only the file
-// versions `git log --numstat` needs to count lines. The token reaches git through a credential helper that reads it
-// from the environment, never in a remote URL or a command line, and the machine's own git config is shut out, so it
-// can't add hooks, helpers or URL rewrites to the run.
+// versions `git log --numstat` needs to count lines.
+//
+// The token reaches git through a credential helper registered for https://github.com only, which reads it from the
+// environment, never from a remote URL or a command line; with a token, only https://github.com/<owner>/<repo> remotes
+// are accepted, and git may use no other protocol. The machine's own git config is shut out, so it can't add hooks,
+// helpers or URL rewrites to the run. Each git command has a time limit. A failure is reported without the remote or
+// git's own output, which would name the repo in the run's log.
 
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { LOG_ARGS, type LogCommit, parseLog } from "./log.ts";
+import { type LogCommit, logArgs, newNonce, parseLog } from "./log.ts";
 
 const run = promisify(execFile);
 
 // git runs this as a shell snippet; it prints the token from the environment the run gives git, and nothing else.
 const CREDENTIAL_HELPER = '!f() { echo username=x-access-token; echo "password=$TALLIED_GIT_TOKEN"; }; f';
+const GITHUB_REMOTE = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(?:\.git)?$/;
 /** git log of a large repo can run past Node's default output buffer. */
-const MAX_LOG_BYTES = 512 * 1024 * 1024;
+const MAX_LOG_BYTES = 256 * 1024 * 1024;
+/** Each git command's limit: a clone or a log that stalls fails instead of holding the run. */
+const GIT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export interface ReadRepoInput {
-  /** The repo's https address, or a local path in tests. */
+  /** The repo's https address on github.com, or, without a token, a local path or file:// URL in tests. */
   readonly remote: string;
   readonly token?: string;
   /** Where the temporary clone goes. Tests give their own. */
   readonly workRoot?: string;
 }
 
+export class ReadRepoError extends Error {}
+
 export async function readRepo(input: ReadRepoInput): Promise<LogCommit[]> {
+  if (input.token !== undefined && !GITHUB_REMOTE.test(input.remote)) {
+    throw new ReadRepoError("a repo read with a token must be an https://github.com/<owner>/<repo> address");
+  }
   const work = await mkdtemp(join(input.workRoot ?? tmpdir(), "tallied-read-"));
   try {
     const git = gitIn(work, input.token);
-    await git("clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", input.remote, "repo");
-    const repo = gitIn(join(work, "repo"), input.token);
-    return parseLog(await repo(...LOG_ARGS));
+    await git(work, "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", input.remote, "repo");
+    const nonce = newNonce();
+    return parseLog(await git(join(work, "repo"), ...logArgs(nonce)), nonce);
   } finally {
     await rm(work, { recursive: true, force: true });
   }
 }
 
-function gitIn(cwd: string, token: string | undefined) {
+function gitIn(work: string, token: string | undefined) {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
-    HOME: cwd,
+    HOME: work,
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_TERMINAL_PROMPT: "0",
     ...(token === undefined ? {} : { TALLIED_GIT_TOKEN: token }),
   };
-  const helper =
-    token === undefined ? [] : ["-c", "credential.helper=", "-c", `credential.helper=${CREDENTIAL_HELPER}`];
-  return async (...args: string[]): Promise<string> => {
-    const { stdout } = await run("git", [...helper, "-c", "core.hooksPath=/dev/null", ...args], {
-      cwd,
-      env,
-      maxBuffer: MAX_LOG_BYTES,
-    });
-    return stdout;
+  const options =
+    token === undefined
+      ? []
+      : [
+          "-c",
+          "credential.helper=",
+          "-c",
+          `credential.https://github.com.helper=${CREDENTIAL_HELPER}`,
+          "-c",
+          "protocol.allow=never",
+          "-c",
+          "protocol.https.allow=always",
+        ];
+  return async (cwd: string, ...args: string[]): Promise<string> => {
+    try {
+      const { stdout } = await run("git", [...options, "-c", "core.hooksPath=/dev/null", ...args], {
+        cwd,
+        env,
+        maxBuffer: MAX_LOG_BYTES,
+        timeout: GIT_TIMEOUT_MS,
+        killSignal: "SIGKILL",
+      });
+      return stdout;
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      const reason = typeof code === "number" ? `git exited ${code}` : "git didn't finish";
+      throw new ReadRepoError(`couldn't read a repo's history (${args[0] === "clone" ? "clone" : "log"}: ${reason})`);
+    }
   };
 }

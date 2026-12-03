@@ -1,12 +1,14 @@
-// The git half against the standard fixture repos: each scenario is built, cloned the way a run clones a repo, and
-// counted, and every number is the one its spec makes obvious.
+// The git half against the standard fixture repos: each scenario is built, cloned over file:// as a blobless partial
+// clone, as a run clones over https, and counted; every number is the one its spec makes obvious.
 import { afterAll, describe, expect, test } from "bun:test";
-import { readdir } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
-import { type CountOptions, countCommits, dayIn, type GitDay, IMPORT_THRESHOLD } from "./count.ts";
+import { type CountOptions, countCommits, dayFormatter, type GitDay, IMPORT_THRESHOLD } from "./count.ts";
 import type { LogCommit } from "./log.ts";
-import { readRepo } from "./read-repo.ts";
+import { ReadRepoError, readRepo } from "./read-repo.ts";
 
 const IDENTITY = { emails: [...ME.emails], login: ME.login };
 const OPTIONS: CountOptions = { timezone: "UTC", coAuthoredLines: "none", exclude: [] };
@@ -18,7 +20,9 @@ async function history(name: ScenarioName): Promise<LogCommit[]> {
   if (cached !== undefined) return cached;
   const repo = await buildRepo(SCENARIOS[name].spec);
   built.set(name, repo);
-  const commits = await readRepo({ remote: repo.dir });
+  // A fixture serves partial clones only when asked to, as GitHub always does.
+  repo.git("config", "uploadpack.allowFilter", "true");
+  const commits = await readRepo({ remote: `file://${repo.dir}` });
   histories.set(name, commits);
   return commits;
 }
@@ -67,9 +71,18 @@ describe("time zones", () => {
     expect(days(await count("timeZones", { timezone }))).toEqual(expected);
   });
 
-  test("uses the author date, not a rebase's later committer date", async () => {
-    const result = await count("timeZones");
-    expect(result.map((day) => day.date)).not.toContain("2026-03-05");
+  test("gives each day its lines, and puts the rebased commit on its author date, 3 March", async () => {
+    const text = (added: number) => [{ name: "Text", added, removed: 0 }];
+    const day = (date: string, commits: number) => ({
+      date,
+      commits,
+      linesAdded: commits,
+      linesRemoved: 0,
+      languages: text(commits),
+      importedAdded: 0,
+      importedRemoved: 0,
+    });
+    expect(await count("timeZones", { timezone: "Asia/Tokyo" })).toEqual([day("2026-03-02", 2), day("2026-03-03", 1)]);
   });
 });
 
@@ -86,6 +99,7 @@ describe("noise", () => {
   test("leaves out what an exclude glob matches", async () => {
     const [day] = await count("noise", { exclude: ["docs/**"] });
     expect(day?.languages).toEqual([{ name: "TypeScript", added: 12, removed: 0 }]);
+    expect(day?.linesAdded).toBe(12);
   });
 });
 
@@ -128,20 +142,67 @@ describe("imports", () => {
 });
 
 describe("readRepo", () => {
-  test("leaves no temporary clone behind", async () => {
+  test("clones over file:// as a partial clone, the way the fixtures are read", async () => {
     await history("bots");
-    const leftovers = (await readdir(tmpdir())).filter((name) => name.startsWith("tallied-read-"));
-    expect(leftovers).toEqual([]);
+    const repo = built.get("bots") as BuiltRepo;
+    const scratch = await mkdtemp(join(tmpdir(), "tallied-partial-"));
+    try {
+      const env = { PATH: process.env.PATH, HOME: scratch, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+      execFileSync("git", ["clone", "--quiet", "--filter=blob:none", "--no-checkout", `file://${repo.dir}`, "c"], {
+        cwd: scratch,
+        env,
+      });
+      const promisor = execFileSync("git", ["config", "remote.origin.promisor"], { cwd: join(scratch, "c"), env });
+      expect(promisor.toString().trim()).toBe("true");
+    } finally {
+      await rm(scratch, { recursive: true, force: true });
+    }
+  });
+
+  test("leaves its work folder empty, after a read and after a failed one", async () => {
+    await history("bots");
+    const root = await mkdtemp(join(tmpdir(), "tallied-root-"));
+    try {
+      const repo = built.get("bots") as BuiltRepo;
+      await readRepo({ remote: `file://${repo.dir}`, workRoot: root });
+      expect(await readdir(root)).toEqual([]);
+      await expect(readRepo({ remote: join(root, "no-such-repo"), workRoot: root })).rejects.toThrow(ReadRepoError);
+      expect(await readdir(root)).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("reports a failure without the remote or git's output", async () => {
+    const remote = join(tmpdir(), "acme-secret-project-does-not-exist");
+    const error = await readRepo({ remote }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ReadRepoError);
+    expect(String((error as Error).message)).not.toContain("acme-secret-project");
+    expect(Object.keys(error as object)).not.toContain("stderr");
+  });
+
+  test.each([
+    ["a local path", "/tmp/repo"],
+    ["another host", "https://example.com/octo/repo"],
+    ["ssh", "git@github.com:octo/repo.git"],
+    ["a path that starts with a dash", "-uhttps://github.com/octo/repo"],
+    ["a github.com address with extra parts", "https://github.com/octo/repo/tree/main"],
+  ])("refuses a token with %s, before running git", async (_, remote) => {
+    await expect(readRepo({ remote, token: "dummy" })).rejects.toThrow(/must be an https:\/\/github\.com/);
   });
 });
 
-describe("dayIn", () => {
+describe("dayFormatter", () => {
   test.each([
     ["2026-03-01T23:30:00-08:00", "UTC", "2026-03-02"],
     ["2026-03-01T23:30:00-08:00", "America/Los_Angeles", "2026-03-01"],
     ["2026-12-31T15:00:00Z", "Asia/Tokyo", "2027-01-01"],
   ])("puts %p in %p on %p", (instant, timezone, day) => {
-    expect(dayIn(instant, timezone)).toBe(day);
+    expect(dayFormatter(timezone)(instant)).toBe(day);
+  });
+
+  test("gives undefined for a date that won't parse", () => {
+    expect(dayFormatter("UTC")("not a date")).toBeUndefined();
   });
 });
 
@@ -202,6 +263,40 @@ describe("countCommits on hand-written history", () => {
     expect(run([commit({ files: [{ path: "data/x.acme", added: 2, removed: 0 }] })])[0]?.languages).toEqual([
       { name: "Other", added: 2, removed: 0 },
     ]);
+  });
+
+  test("gives a merge no lines even when git lists files for it", () => {
+    const merge = commit({ parents: ["b".repeat(40), "c".repeat(40)] });
+    expect(run([merge])[0]).toMatchObject({ commits: 1, linesAdded: 0, importedAdded: 0, importedRemoved: 0 });
+  });
+
+  test("judges the import threshold on counted lines only, after lockfiles are left out", () => {
+    const files = [
+      { path: "src/a.ts", added: 4000, removed: 0 },
+      { path: "bun.lock", added: 3000, removed: 0 },
+    ];
+    const [day] = run([commit({ files })]);
+    expect(day?.linesAdded).toBe(4000);
+    expect(day?.importedAdded).toBe(0);
+  });
+
+  test("judges the import threshold before the co-author share, then shares the imported lines", () => {
+    const big = commit({ coAuthors: ["Mona <mona@example.com>"], files: [{ path: "a.ts", added: 6000, removed: 0 }] });
+    const [day] = run([big], { coAuthoredLines: "split" });
+    expect(day?.linesAdded).toBe(0);
+    expect(day?.importedAdded).toBe(3000);
+  });
+
+  test("doesn't treat a bot or an empty co-author as another person", () => {
+    const tooled = commit({
+      coAuthors: ["helper[bot] <1+helper[bot]@users.noreply.github.com>", "Some Tool[bot] <tool@example.com>", "<>"],
+    });
+    expect(run([tooled])[0]?.linesAdded).toBe(3);
+  });
+
+  test("skips a commit whose date won't parse, and counts the rest", () => {
+    const bad = commit({ authorDate: "not a date" });
+    expect(run([bad, commit({})])).toHaveLength(1);
   });
 
   test("rounds split shares per language, and a day's lines are the sum of its languages", () => {
