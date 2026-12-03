@@ -9,7 +9,7 @@ import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@ta
 import { dayFormatter } from "../day.ts";
 import { type CountOptions, countCommits, type GitDay, IMPORT_THRESHOLD, usersCommit } from "./count.ts";
 import type { LogCommit } from "./log.ts";
-import { cloneArgs, failureReason, gitOptions, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
+import { cloneArgs, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
 
 const IDENTITY = { emails: [...ME.emails], login: ME.login };
 const OPTIONS: CountOptions = { timezone: "UTC", coAuthoredLines: "none", exclude: [] };
@@ -143,17 +143,6 @@ describe("imports", () => {
 });
 
 describe("readRepo", () => {
-  test.each([
-    [{ code: 128 }, "git exited 128"],
-    [{ code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" }, "its output was too large"],
-    [{ code: null, killed: true, signal: "SIGKILL" }, "git didn't finish in time"],
-    [{ code: "ENOENT" }, "couldn't run git (ENOENT)"],
-    [{ code: null, signal: "SIGTERM" }, "git was stopped (SIGTERM)"],
-    [{ code: "not/a code", signal: "x" }, "git failed"],
-  ])("explains a git failure like %p as %p", (error, reason) => {
-    expect(failureReason(error)).toBe(reason);
-  });
-
   test("clones blobless and without a checkout", () => {
     expect(cloneArgs("x")).toEqual(["clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", "x", "repo"]);
   });
@@ -274,25 +263,6 @@ describe("readRepo", () => {
       expect(selected.every((commit) => usersCommit(IDENTITY)(commit))).toBe(true);
     },
   );
-
-  test.each([
-    ["a token", true, false],
-    ["no token", false, false],
-    ["a token, even asked for local", true, true],
-  ])("with %s, git may use https alone, and never runs hooks", (_, withToken, local) => {
-    const options = gitOptions(withToken, local);
-    expect(options).toContain("protocol.allow=never");
-    expect(options).toContain("protocol.https.allow=always");
-    expect(options).not.toContain("protocol.file.allow=always");
-    expect(options).toContain("core.hooksPath=/dev/null");
-    expect(options.some((option) => option.startsWith("credential.https://github.com.helper="))).toBe(withToken);
-  });
-
-  test("a test's own local read may also use file, and gets no credential helper", () => {
-    const options = gitOptions(false, true);
-    expect(options).toContain("protocol.file.allow=always");
-    expect(options.some((option) => option.startsWith("credential"))).toBe(false);
-  });
 });
 
 describe("dayFormatter", () => {

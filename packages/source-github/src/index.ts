@@ -6,6 +6,7 @@ export type {
   ReadOptions,
   Scope,
 } from "./api/activity.ts";
+export { readCapped } from "./api/body.ts";
 export { type Client, ClientError, type ClientOptions, createClient } from "./api/client.ts";
 export { type CheckedRepo, checkNamedRepos, type NamedRepoRef, type NamedRepoRules } from "./api/config-repos.ts";
 export { type ApiDay, apiDays } from "./api/daily.ts";
@@ -32,3 +33,4 @@ export {
 } from "./git/count.ts";
 export { type LogCommit, type LogFile, logArgs, newNonce, parseLog } from "./git/log.ts";
 export { cloneArgs, isGithubRemote, ReadRepoError, type ReadRepoInput, readRepo } from "./git/read-repo.ts";
+export { GitError, gitOptions, gitRunner, type RunnerOptions } from "./git/runner.ts";

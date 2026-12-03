@@ -12,7 +12,9 @@
 //   ID, looked up with each source's token in turn; a fork there is reported as a problem. A repo in no group isn't
 //   collected.
 // - Names: a public repo of a source owner that isn't in named.owners (and doesn't own the Tallied repo) is collected
-//   as private, so it counts in every total but its name, which shows the owner, is never published.
+//   as private, so it counts in every total but its name, which shows the owner, is never published. Its node ID, unlike
+//   a private repo's, resolves to its name for anyone, so the config may not list it by node ID (in a group's `repos`,
+//   `anonymousRows` or `named.repos`): that is reported as a problem.
 // - Lines: a repo's history is cloned and counted (git/count.ts) when the repo isn't empty and is a source owner's,
 //   one a group lists in `repos`, or one where the user has a merged PR, since only merged work is in a repo you don't
 //   own. Only the user's own commits have their files read. Lines of a commit over the import threshold aren't
@@ -183,6 +185,20 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
   const unnamedOwnerIds = new Set(
     owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
   );
+  const hiddenPublic = (id: string) => {
+    const repo = entries.get(id)?.repo;
+    return repo !== undefined && !repo.private && unnamedOwnerIds.has(repo.ownerDatabaseId);
+  };
+  const listed = [
+    ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
+    ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
+    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id })),
+  ];
+  for (const { place, id } of listed) {
+    if (hiddenPublic(id)) {
+      problems.push(`${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
+    }
+  }
   return {
     repos: counted.map(({ repo, groups }) => ({
       id: repo.id,

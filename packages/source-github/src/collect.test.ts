@@ -262,6 +262,29 @@ describe("collect", () => {
     expect(result.repos.find((repo) => repo.name === "octo-cat/tool")?.private).toBe(false);
   });
 
+  test("refuses an unnamed source owner's public repo listed by node ID anywhere in the config", async () => {
+    const { input } = setup(
+      {},
+      {
+        groups: [
+          { label: "Personal", sources: ["s1"], repos: ["R_open"] },
+          { label: "Work", sources: ["s2"] },
+        ],
+        private: { anonymousRows: [{ id: "R_open", number: 1 }] },
+        named: { repos: ["R_open", "R_client"] },
+      },
+      [REPOS.client, REPOS.openTool],
+    );
+    const { problems } = await collect(input);
+    expect(problems).toEqual([
+      "groups[0].repos[0]: a public repo of an owner not in named.owners; its node ID would show its name",
+      "private.anonymousRows[0]: a public repo of an owner not in named.owners; its node ID would show its name",
+      "named.repos[0]: a public repo of an owner not in named.owners; its node ID would show its name",
+    ]);
+    const named = setup({}, { named: { owners: ["acme-labs"], repos: ["R_open"] } }, [REPOS.client, REPOS.openTool]);
+    expect((await collect(named.input)).problems).toEqual([]);
+  });
+
   test("stops on a token for no source, a source given twice, or a source with no token", async () => {
     const { input } = setup();
     const [s1, s2] = input.sources as SourceToken[];
