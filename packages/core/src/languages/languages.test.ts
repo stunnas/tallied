@@ -3,7 +3,14 @@ import { readFileSync } from "node:fs";
 import { Value } from "typebox/value";
 import { LanguageName } from "../schema/fields.ts";
 import { gitBlobSha } from "./extract-linguist.ts";
-import { isKnownLanguage, isPublishableLanguage, OTHER_LANGUAGE, publishedLanguage } from "./languages.ts";
+import {
+  EXTENSION_OVERRIDES,
+  isKnownLanguage,
+  isPublishableLanguage,
+  languageOfPath,
+  OTHER_LANGUAGE,
+  publishedLanguage,
+} from "./languages.ts";
 import linguist from "./linguist-languages.json" with { type: "json" };
 
 describe("the pinned Linguist list", () => {
@@ -12,6 +19,7 @@ describe("the pinned Linguist list", () => {
     expect(linguist.commit).toBe("e0c78d62c42abae6122235d8e68a7aa43eef89da");
     expect(linguist.source).toContain(linguist.commit);
     expect(linguist.languagesBlob).toBe("5b18d2c97bf5cf6b102eac651e50f1b9bdc793dd");
+    expect(linguist.vendorBlob).toBe("bf553e58dfd62e6a0d13172a384000f6ee05d6ec");
     expect(linguist.licenseBlob).toBe("acc8e6f251b65ba4ec1fbe79d5334cb06fc3334c");
   });
 
@@ -23,6 +31,12 @@ describe("the pinned Linguist list", () => {
     expect(linguist.names).toHaveLength(833);
     expect(new Set(linguist.names).size).toBe(linguist.names.length);
     for (const name of linguist.names) expect(Value.Check(LanguageName, name)).toBe(true);
+  });
+
+  test("gives every name a type, and holds 168 vendor patterns that compile", () => {
+    expect(Object.keys(linguist.files)).toEqual(linguist.names);
+    expect(linguist.vendored).toHaveLength(168);
+    for (const pattern of linguist.vendored) expect(() => new RegExp(pattern)).not.toThrow();
   });
 
   test("doesn't list Other, so Other is only ever Tallied's own bucket", () => {
@@ -51,5 +65,48 @@ describe("isPublishableLanguage", () => {
     expect(isPublishableLanguage("TypeScript")).toBe(true);
     expect(isPublishableLanguage(OTHER_LANGUAGE)).toBe(true);
     expect(isPublishableLanguage("AcmeScript")).toBe(false);
+  });
+});
+
+describe("languageOfPath", () => {
+  test.each([
+    ["src/app.ts", "TypeScript"],
+    ["src/App.TSX", "TSX"],
+    ["lib/main.go", "Go"],
+    ["src/lib.rs", "Rust"],
+    ["docs/guide.md", "Markdown"],
+    ["include/x.h", "C"],
+    ["ios/View.m", "Objective-C"],
+    ["config/app.yaml", "YAML"],
+    ["db/schema.sql", "SQL"],
+    ["notes.txt", "Text"],
+    ["web/index.html", "HTML"],
+    ["Makefile", "Makefile"],
+    ["build/Dockerfile", "Dockerfile"],
+    ["types/index.d.ts", "TypeScript"],
+  ])("puts %p in %p", (path, language) => {
+    expect(languageOfPath(path)).toBe(language);
+  });
+
+  test.each([
+    ["a file with no extension Linguist knows", "data/blob.acmescript"],
+    ["a file with no extension", "LICENSE-NOTES"],
+    ["a dotfile Linguist doesn't name", "src/.acmerc"],
+    ["an empty path", ""],
+  ])("gives Other for %s", (_, path) => {
+    expect(languageOfPath(path)).toBe(OTHER_LANGUAGE);
+  });
+
+  test("only ever gives a publishable name", () => {
+    for (const path of ["a.ts", "a.xyz", "Makefile", "a.inc", "a.m", "a.pl"]) {
+      expect(isPublishableLanguage(languageOfPath(path))).toBe(true);
+    }
+  });
+
+  test("each override is a Linguist language that lists its extension", () => {
+    const files = linguist.files as Record<string, { extensions?: string[] }>;
+    for (const [extension, language] of Object.entries(EXTENSION_OVERRIDES)) {
+      expect(files[language]?.extensions?.map((e) => e.toLowerCase())).toContain(extension);
+    }
   });
 });

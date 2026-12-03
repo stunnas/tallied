@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
-  checkLanguagesBlob,
+  checkBlob,
   extractLanguageNames,
+  extractLanguages,
+  extractVendorPatterns,
   gitBlobSha,
   linguistFile,
   parseArguments,
@@ -19,6 +21,8 @@ Cap'n Proto:
   - capnp
 "Quoted: Name":
   type: data
+  filenames:
+  - Quotedfile
 `;
 
 describe("extractLanguageNames", () => {
@@ -27,12 +31,16 @@ describe("extractLanguageNames", () => {
   });
 
   test("keeps the file's order, even for names that look like numbers", () => {
-    expect(extractLanguageNames("Zig:\n  a: 1\n'4D':\n  a: 1\nAda:\n  a: 1\n")).toEqual(["Zig", "4D", "Ada"]);
+    expect(extractLanguageNames("Zig:\n  type: data\n'4D':\n  type: data\nAda:\n  type: data\n")).toEqual([
+      "Zig",
+      "4D",
+      "Ada",
+    ]);
   });
 
   test("refuses a name that isn't a valid published language name", () => {
-    expect(() => extractLanguageNames('"Bad\\u0007Name":\n  a: 1\n')).toThrow(/isn't a valid language name/);
-    expect(() => extractLanguageNames("123:\n  a: 1\n")).toThrow(/isn't a valid language name/);
+    expect(() => extractLanguageNames('"Bad\\u0007Name":\n  type: data\n')).toThrow(/isn't a valid language name/);
+    expect(() => extractLanguageNames("123:\n  type: data\n")).toThrow(/isn't a valid language name/);
   });
 
   test("refuses a file whose top level isn't a mapping", () => {
@@ -48,24 +56,73 @@ describe("extractLanguageNames", () => {
   });
 });
 
+describe("extractLanguages", () => {
+  test("keeps each language's type, extensions and file names, and no other field", () => {
+    expect(extractLanguages(SAMPLE)).toEqual({
+      "1C Enterprise": { type: "programming", extensions: [".bsl"], filenames: [] },
+      "Cap'n Proto": { type: "programming", extensions: [], filenames: [] },
+      "Quoted: Name": { type: "data", extensions: [], filenames: ["Quotedfile"] },
+    });
+  });
+
+  test.each([
+    ["no type", "Go:\n  extensions:\n  - .go\n", /no known type/],
+    ["an unknown type", "Go:\n  type: code\n", /no known type/],
+    ["an extension without a dot", "Go:\n  type: programming\n  extensions:\n  - go\n", /plain file names/],
+    ["an extension with a slash", "Go:\n  type: programming\n  extensions:\n  - .a/b\n", /plain file names/],
+    ["a file name with a slash", "Go:\n  type: programming\n  filenames:\n  - a/b\n", /plain file names/],
+    ["extensions that aren't a list", "Go:\n  type: programming\n  extensions: .go\n", /plain file names/],
+  ])("refuses a language with %s", (_, yaml, error) => {
+    expect(() => extractLanguages(yaml)).toThrow(error);
+  });
+});
+
+describe("extractVendorPatterns", () => {
+  test("keeps the patterns in file order, including Ruby's escaped hyphen", () => {
+    expect(extractVendorPatterns("# c\n- (^|/)vendor/\n- (^|/)jquery\\-\\d\\.js$\n")).toEqual([
+      "(^|/)vendor/",
+      "(^|/)jquery\\-\\d\\.js$",
+    ]);
+  });
+
+  test.each([
+    ["a mapping", "a: b\n", /isn't a list/],
+    ["an empty entry", "- ''\n", /isn't a pattern/],
+    ["a pattern JavaScript can't compile", "- '(unclosed'\n", /valid JavaScript regular expression/],
+  ])("refuses %s", (_, yaml, error) => {
+    expect(() => extractVendorPatterns(yaml)).toThrow(error);
+  });
+});
+
 describe("linguistFile", () => {
-  test("records where the names came from", () => {
+  test("records where the data came from, and leaves out empty lists", () => {
     const sha = "a".repeat(40);
     expect(
-      linguistFile(["Go"], {
-        release: "v1.0.0",
-        commit: sha,
-        languagesBlob: "b".repeat(40),
-        licenseBlob: "c".repeat(40),
-      }),
+      linguistFile(
+        {
+          Go: { type: "programming", extensions: [".go"], filenames: [] },
+          Text: { type: "prose", extensions: [], filenames: [] },
+        },
+        ["(^|/)vendor/"],
+        {
+          release: "v1.0.0",
+          commit: sha,
+          languagesBlob: "b".repeat(40),
+          vendorBlob: "d".repeat(40),
+          licenseBlob: "c".repeat(40),
+        },
+      ),
     ).toEqual({
-      source: `https://github.com/github-linguist/linguist/blob/${sha}/lib/linguist/languages.yml`,
+      source: `https://github.com/github-linguist/linguist/tree/${sha}/lib/linguist`,
       release: "v1.0.0",
       commit: sha,
       languagesBlob: "b".repeat(40),
+      vendorBlob: "d".repeat(40),
       licenseBlob: "c".repeat(40),
       license: "MIT, see LINGUIST-LICENSE",
-      names: ["Go"],
+      names: ["Go", "Text"],
+      files: { Go: { type: "programming", extensions: [".go"] }, Text: { type: "prose" } },
+      vendored: ["(^|/)vendor/"],
     });
   });
 });
@@ -77,15 +134,15 @@ describe("gitBlobSha", () => {
   });
 });
 
-describe("checkLanguagesBlob", () => {
+describe("checkBlob", () => {
   const hello = Buffer.from("hello\n");
   test("accepts the file the blob SHA names", () => {
-    expect(checkLanguagesBlob(hello, "ce013625030ba8dba906f756967f9e9ca394464a")).toBeUndefined();
+    expect(checkBlob(hello, "ce013625030ba8dba906f756967f9e9ca394464a", "vendor.yml")).toBeUndefined();
   });
 
-  test("refuses any other file", () => {
-    expect(checkLanguagesBlob(hello, "a".repeat(40))).toMatch(/isn't the blob given/);
-    expect(checkLanguagesBlob(Buffer.from("hello\r\n"), "ce013625030ba8dba906f756967f9e9ca394464a")).toMatch(
+  test("refuses any other file, naming it", () => {
+    expect(checkBlob(hello, "a".repeat(40), "vendor.yml")).toMatch(/vendor\.yml isn't the blob given/);
+    expect(checkBlob(Buffer.from("hello\r\n"), "ce013625030ba8dba906f756967f9e9ca394464a", "x")).toMatch(
       /isn't the blob given/,
     );
   });
@@ -93,19 +150,21 @@ describe("checkLanguagesBlob", () => {
 
 describe("parseArguments", () => {
   const sha = "a".repeat(40);
-  test("accepts a path, a release and three full SHAs", () => {
-    expect(parseArguments(["l.yml", "v9.7.0", sha, sha, sha])?.source.release).toBe("v9.7.0");
+  test("accepts two paths, a release and four full SHAs", () => {
+    const parsed = parseArguments(["l.yml", "v.yml", "v9.7.0", sha, sha, sha, sha]);
+    expect(parsed?.languagesPath).toBe("l.yml");
+    expect(parsed?.vendorPath).toBe("v.yml");
+    expect(parsed?.source.release).toBe("v9.7.0");
   });
 
   test.each([
-    ["a missing argument", ["l.yml", "v9.7.0", sha, sha]],
-    ["a release that isn't vX.Y.Z", ["l.yml", "latest", sha, sha, sha]],
-    ["a short SHA", ["l.yml", "v9.7.0", "abc123", sha, sha]],
-    ["an uppercase SHA", ["l.yml", "v9.7.0", "A".repeat(40), sha, sha]],
-    ["a short languages blob", ["l.yml", "v9.7.0", sha, "abc123", sha]],
-    ["a short license blob", ["l.yml", "v9.7.0", sha, sha, "abc123"]],
-    ["an uppercase languages blob", ["l.yml", "v9.7.0", sha, "A".repeat(40), sha]],
-    ["an uppercase license blob", ["l.yml", "v9.7.0", sha, sha, "A".repeat(40)]],
+    ["a missing argument", ["l.yml", "v.yml", "v9.7.0", sha, sha, sha]],
+    ["a release that isn't vX.Y.Z", ["l.yml", "v.yml", "latest", sha, sha, sha, sha]],
+    ["a short commit", ["l.yml", "v.yml", "v9.7.0", "abc123", sha, sha, sha]],
+    ["an uppercase commit", ["l.yml", "v.yml", "v9.7.0", "A".repeat(40), sha, sha, sha]],
+    ["a short languages blob", ["l.yml", "v.yml", "v9.7.0", sha, "abc123", sha, sha]],
+    ["a short vendor blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, "abc123", sha]],
+    ["a short license blob", ["l.yml", "v.yml", "v9.7.0", sha, sha, sha, "abc123"]],
   ])("refuses %s", (_, args) => {
     expect(parseArguments(args)).toBeUndefined();
   });
