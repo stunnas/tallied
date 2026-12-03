@@ -6947,6 +6947,22 @@ var require_public_api = __commonJS(function(exports) {
 // packages/action/src/main.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
+
+// packages/core/src/languages/language-lines.ts
+function byLinesChanged(a, b) {
+  return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+function sumLanguageLines(lists, nameOf = (name) => name) {
+  const totals = new Map;
+  for (const list of lists) {
+    for (const language of list ?? []) {
+      const name = nameOf(language.name);
+      const total = totals.get(name) ?? { added: 0, removed: 0 };
+      totals.set(name, { added: total.added + language.added, removed: total.removed + language.removed });
+    }
+  }
+  return [...totals.entries()].filter(([, t]) => t.added + t.removed > 0).map(([name, t]) => ({ name, added: t.added, removed: t.removed })).sort(byLinesChanged);
+}
 // packages/core/src/languages/linguist-languages.json
 var linguist_languages_default = {
   source: "https://github.com/github-linguist/linguist/tree/e0c78d62c42abae6122235d8e68a7aa43eef89da/lib/linguist",
@@ -12203,6 +12219,43 @@ function skippedPath(path) {
     return "vendored";
   return;
 }
+// packages/core/src/publish/collected.ts
+var ACTIVITY_FIELDS = [
+  "commits",
+  "prsOpened",
+  "prsMerged",
+  "reviews",
+  "issuesOpened",
+  "linesAdded",
+  "linesRemoved",
+  "importedAdded",
+  "importedRemoved"
+];
+var LINE_FIELDS = [
+  "linesAdded",
+  "linesRemoved",
+  "importedAdded",
+  "importedRemoved"
+];
+function emptyActivity() {
+  return {
+    commits: 0,
+    prsOpened: 0,
+    prsMerged: 0,
+    reviews: 0,
+    issuesOpened: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+    importedAdded: 0,
+    importedRemoved: 0
+  };
+}
+function ownerOf(name) {
+  return name.split("/")[0] ?? "";
+}
+function shortName(name) {
+  return name.split("/").at(-1) ?? name;
+}
 // node_modules/.bun/typebox@1.4.7/node_modules/typebox/build/system/memory/metrics.mjs
 var Metrics = {
   assign: 0,
@@ -15543,8 +15596,13 @@ var AnonymousNumber = Integer({
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.'
 });
 var ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"];
+var SHOW_LEVEL_FIELDS = {
+  counts: { lines: false, languages: false },
+  lines: { lines: true, languages: false },
+  everything: { lines: true, languages: true }
+};
 var AnonymousShow = Enum(ANONYMOUS_SHOW_LEVELS, {
-  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, imported lines included), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
 });
 var TimeZone = String2({
   pattern: "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
@@ -15556,149 +15614,6 @@ var IsoDateTime = String2({
 });
 var Count = Integer({ minimum: 0, maximum: 1e9 });
 
-// packages/core/src/schema/config.ts
-var DEFAULTS = {
-  countReposYouDontOwn: true,
-  timezone: "UTC",
-  coAuthoredLines: "none",
-  languagesTop: 5,
-  languagesMinShare: 0.01,
-  showCount: false,
-  anonymousShow: "everything",
-  groupLabel: "All"
-};
-var Source = _Object_({
-  label: SourceLabel,
-  kind: Literal("github", { description: "Where the activity comes from. Only GitHub for now." }),
-  secret: SourceSecret
-}, { additionalProperties: false });
-var RepoRef = Union([RepoNodeId, PublicRepoName], {
-  description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
-});
-var Group = _Object_({
-  label: GroupLabel,
-  sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
-  repos: Optional(_Array_(RepoRef, {
-    maxItems: 2000,
-    description: "Single repos that count here, with your commits, PRs, reviews and issues in them (for a private repo outside every source owner that only a source after the first can see, only its commits and lines). Not forks."
-  })),
-  countReposYouDontOwn: Optional(Boolean2({ description: "This group's own countReposYouDontOwn; it needs at least one source." }))
-}, { additionalProperties: false });
-var ConfigSchema = _Object_({
-  schemaVersion: SchemaVersion,
-  timezone: Optional(TimeZone),
-  sources: _Array_(Source, { minItems: 1, maxItems: 99 }),
-  groups: Optional(_Array_(Group, { minItems: 1, maxItems: 20 })),
-  private: Optional(_Object_({
-    default: Optional(Enum(["totals"], { description: "Private repos appear only in totals." })),
-    anonymousRows: Optional(_Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: Optional(AnonymousShow) }, { additionalProperties: false }), {
-      maxItems: 500,
-      description: 'Private repos shown as "Private project N": each by node ID, with its number N and, optionally, what its own row shows.'
-    })),
-    anonymousShow: Optional(Enum(ANONYMOUS_SHOW_LEVELS, {
-      description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`
-    })),
-    showCount: Optional(Boolean2({
-      description: `Publish how many private repos were counted. A count of 1 or 2 points at specific projects. Default ${DEFAULTS.showCount}.`
-    }))
-  }, { additionalProperties: false })),
-  named: Optional(_Object_({
-    repos: Optional(_Array_(RepoNodeId, { maxItems: 500, description: "Private repos shown by name." })),
-    owners: Optional(_Array_(OwnerLogin, { maxItems: 100, description: "Owners shown by name." }))
-  }, { additionalProperties: false })),
-  countReposYouDontOwn: Optional(Boolean2({
-    description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`
-  })),
-  coAuthoredLines: Optional(Enum(["none", "split", "full"], {
-    description: `Lines from a commit someone else is also on (another author, or a Co-authored-by trailer that isn't a bot or empty): none, split equally between them, or full. Such commits still count as commits. Default ${DEFAULTS.coAuthoredLines}.`
-  })),
-  exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning."), { maxItems: 100 })),
-  languages: Optional(_Object_({
-    top: Optional(Integer({
-      minimum: 3,
-      maximum: 8,
-      description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`
-    })),
-    minShare: Optional(Number2({
-      minimum: 0,
-      maximum: 0.2,
-      description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
-    }))
-  }, { additionalProperties: false }))
-}, {
-  additionalProperties: false,
-  title: "Tallied config",
-  description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
-});
-function resolveConfig(config) {
-  const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
-  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
-  return {
-    schemaVersion: config.schemaVersion,
-    timezone: config.timezone,
-    sources: config.sources,
-    groups: groups.map((group) => ({
-      label: group.label,
-      sources: group.sources ?? [],
-      repos: group.repos ?? [],
-      countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn
-    })),
-    private: {
-      default: "totals",
-      anonymousRows: (config.private?.anonymousRows ?? []).map((row) => ({
-        id: row.id,
-        number: row.number,
-        show: row.show ?? config.private?.anonymousShow ?? DEFAULTS.anonymousShow
-      })),
-      showCount: config.private?.showCount ?? DEFAULTS.showCount
-    },
-    named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
-    countReposYouDontOwn,
-    coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
-    exclude: config.exclude ?? [],
-    languages: {
-      top: config.languages?.top ?? DEFAULTS.languagesTop,
-      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare
-    }
-  };
-}
-// packages/core/src/publish/collected.ts
-var ACTIVITY_FIELDS = [
-  "commits",
-  "prsOpened",
-  "prsMerged",
-  "reviews",
-  "issuesOpened",
-  "linesAdded",
-  "linesRemoved",
-  "importedAdded",
-  "importedRemoved"
-];
-var LINE_FIELDS = [
-  "linesAdded",
-  "linesRemoved",
-  "importedAdded",
-  "importedRemoved"
-];
-function emptyActivity() {
-  return {
-    commits: 0,
-    prsOpened: 0,
-    prsMerged: 0,
-    reviews: 0,
-    issuesOpened: 0,
-    linesAdded: 0,
-    linesRemoved: 0,
-    importedAdded: 0,
-    importedRemoved: 0
-  };
-}
-function ownerOf(name) {
-  return name.split("/")[0] ?? "";
-}
-function shortName(name) {
-  return name.split("/").at(-1) ?? name;
-}
 // packages/core/src/publish/exposure.ts
 function planExposure(collected, settings) {
   const named = new Set(settings.namedRepos);
@@ -16091,13 +16006,13 @@ function publish(collected, config) {
         continue;
       const counts = Object.fromEntries(COUNT_FIELDS.map((field) => [field, row[field]]));
       const lines = Object.fromEntries(LINE_FIELDS.map((field) => [field, row[field]]));
-      const show = exposure.anonymousShow.get(row.repo) ?? "everything";
+      const shows = SHOW_LEVEL_FIELDS[exposure.anonymousShow.get(row.repo) ?? "everything"];
       pushIfActive(repoDays, {
         date,
         repo: shown.key,
         ...counts,
-        ...show === "counts" ? {} : lines,
-        ...show === "everything" ? { languages: publishedLanguages([row]) } : {}
+        ...shows.lines ? lines : {},
+        ...shows.languages ? { languages: publishedLanguages([row]) } : {}
       });
     }
   }
@@ -16132,15 +16047,7 @@ function totals(rows) {
   return { ...figures, languages: publishedLanguages(rows) };
 }
 function publishedLanguages(rows) {
-  const languages = new Map;
-  for (const row of rows) {
-    for (const language of row.languages) {
-      const name = publishedLanguage(language.name);
-      const t = languages.get(name) ?? { added: 0, removed: 0 };
-      languages.set(name, { added: t.added + language.added, removed: t.removed + language.removed });
-    }
-  }
-  return [...languages.entries()].filter(([, t]) => t.added + t.removed > 0).map(([name, t]) => ({ name, added: t.added, removed: t.removed })).sort((a, b) => b.added + b.removed - (a.added + a.removed) || compare2(a.name, b.name));
+  return sumLanguageLines(rows.map((row) => row.languages), publishedLanguage);
 }
 function pushIfActive(list, row) {
   const values = Object.values(row);
@@ -16239,6 +16146,112 @@ function describeChange(change) {
 }
 function rank(level) {
   return ANONYMOUS_SHOW_LEVELS.indexOf(level);
+}
+// packages/core/src/schema/config.ts
+var DEFAULTS = {
+  countReposYouDontOwn: true,
+  timezone: "UTC",
+  coAuthoredLines: "none",
+  languagesTop: 5,
+  languagesMinShare: 0.01,
+  showCount: false,
+  anonymousShow: "everything",
+  groupLabel: "All"
+};
+var Source = _Object_({
+  label: SourceLabel,
+  kind: Literal("github", { description: "Where the activity comes from. Only GitHub for now." }),
+  secret: SourceSecret
+}, { additionalProperties: false });
+var RepoRef = Union([RepoNodeId, PublicRepoName], {
+  description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
+});
+var Group = _Object_({
+  label: GroupLabel,
+  sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
+  repos: Optional(_Array_(RepoRef, {
+    maxItems: 2000,
+    description: "Single repos that count here, with your commits, PRs, reviews and issues in them (for a private repo outside every source owner that only a source after the first can see, only its commits and lines). Not forks."
+  })),
+  countReposYouDontOwn: Optional(Boolean2({ description: "This group's own countReposYouDontOwn; it needs at least one source." }))
+}, { additionalProperties: false });
+var ConfigSchema = _Object_({
+  schemaVersion: SchemaVersion,
+  timezone: Optional(TimeZone),
+  sources: _Array_(Source, { minItems: 1, maxItems: 99 }),
+  groups: Optional(_Array_(Group, { minItems: 1, maxItems: 20 })),
+  private: Optional(_Object_({
+    default: Optional(Enum(["totals"], { description: "Private repos appear only in totals." })),
+    anonymousRows: Optional(_Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: Optional(AnonymousShow) }, { additionalProperties: false }), {
+      maxItems: 500,
+      description: 'Private repos shown as "Private project N": each by node ID, with its number N and, optionally, what its own row shows.'
+    })),
+    anonymousShow: Optional(Enum(ANONYMOUS_SHOW_LEVELS, {
+      description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`
+    })),
+    showCount: Optional(Boolean2({
+      description: `Publish how many private repos were counted. A count of 1 or 2 points at specific projects. Default ${DEFAULTS.showCount}.`
+    }))
+  }, { additionalProperties: false })),
+  named: Optional(_Object_({
+    repos: Optional(_Array_(RepoNodeId, { maxItems: 500, description: "Private repos shown by name." })),
+    owners: Optional(_Array_(OwnerLogin, { maxItems: 100, description: "Owners shown by name." }))
+  }, { additionalProperties: false })),
+  countReposYouDontOwn: Optional(Boolean2({
+    description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`
+  })),
+  coAuthoredLines: Optional(Enum(["none", "split", "full"], {
+    description: `Lines from a commit someone else is also on (another author, or a Co-authored-by trailer that isn't a bot or empty): none, split equally between them, or full. Such commits still count as commits. Default ${DEFAULTS.coAuthoredLines}.`
+  })),
+  exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning."), { maxItems: 100 })),
+  languages: Optional(_Object_({
+    top: Optional(Integer({
+      minimum: 3,
+      maximum: 8,
+      description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`
+    })),
+    minShare: Optional(Number2({
+      minimum: 0,
+      maximum: 0.2,
+      description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
+    }))
+  }, { additionalProperties: false }))
+}, {
+  additionalProperties: false,
+  title: "Tallied config",
+  description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
+});
+function resolveConfig(config) {
+  const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
+  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  return {
+    schemaVersion: config.schemaVersion,
+    timezone: config.timezone,
+    sources: config.sources,
+    groups: groups.map((group) => ({
+      label: group.label,
+      sources: group.sources ?? [],
+      repos: group.repos ?? [],
+      countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn
+    })),
+    private: {
+      default: "totals",
+      anonymousRows: (config.private?.anonymousRows ?? []).map((row) => ({
+        id: row.id,
+        number: row.number,
+        show: row.show ?? config.private?.anonymousShow ?? DEFAULTS.anonymousShow
+      })),
+      showCount: config.private?.showCount ?? DEFAULTS.showCount
+    },
+    named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
+    countReposYouDontOwn,
+    coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
+    exclude: config.exclude ?? [],
+    languages: {
+      top: config.languages?.top ?? DEFAULTS.languagesTop,
+      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare
+    }
+  };
 }
 // node_modules/.bun/yaml@2.9.1/node_modules/yaml/dist/index.js
 var composer = require_composer();
@@ -19309,6 +19322,7 @@ function meaningIssues2(file) {
   file.repoDays.forEach((row, index) => {
     if (!repoKeys.has(row.repo))
       issues.push({ path: pointer3("repoDays", index, "repo"), message: "names a repo key not in repos" });
+    issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
   });
   return issues;
 }
@@ -20348,7 +20362,7 @@ async function collect(input) {
     const key = `${date} ${repo}`;
     let existing = days.get(key);
     if (existing === undefined) {
-      existing = { date, repo, ...zeroActivity(), languages: [] };
+      existing = { date, repo, ...emptyActivity(), languages: [] };
       days.set(key, existing);
     }
     return existing;
@@ -20406,19 +20420,6 @@ async function collect(input) {
     days: [...days.values()].sort((a, b) => compareText2(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
     terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer),
     problems
-  };
-}
-function zeroActivity() {
-  return {
-    commits: 0,
-    prsOpened: 0,
-    prsMerged: 0,
-    reviews: 0,
-    issuesOpened: 0,
-    linesAdded: 0,
-    linesRemoved: 0,
-    importedAdded: 0,
-    importedRemoved: 0
   };
 }
 function compareText2(a, b) {
