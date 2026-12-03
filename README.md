@@ -68,7 +68,7 @@ them in its `repos`. The rules are in the header of `packages/source-github/src/
 - A private repo in `private.anonymousRows` appears as "Private project N", with the number stored in its entry so the
   label stays on its repo. Its `show` level limits only that row's own figures: `counts` publishes its daily commits,
   PRs, reviews and issues; `lines` adds its lines and imported lines; `everything`, the default, adds its languages by
-  name too, which can identify a project. Before 0.5.0, `everything` published the same as `lines`, so check each row's
+  name too, which can identify a project. Before schema version 0.5.0 (the `schemaVersion` in `tallied.yml`), `everything` published the same as `lines`, so check each row's
   `show` before approving the first run after updating. Opting a repo in publishes its whole history.
 - Every other private repo has no row of its own.
 - Language names come from GitHub Linguist's list; anything else is published as Other, so a project- or client-named
