@@ -26,7 +26,8 @@ collects nothing yet: it publishes a data file with no activity in it.
    that lets only GitHub Actions push to the `tallied` branch, which will hold your data file's history.
 5. Run the workflow from the Actions tab. Nothing is approved yet, so this first run publishes no activity: its job
    summary lists what's waiting, by its place in `tallied.yml` (such as `/sources/0: a new source`). Check those
-   entries, then run the workflow again with **Approve waiting changes** ticked. From then on it runs daily.
+   entries, then start a new run (**Run workflow**, not **Re-run**) with **Approve waiting changes** ticked. From then
+   on it runs daily.
 
 ## Approving changes
 
@@ -34,8 +35,9 @@ Any change to `tallied.yml` that would show more (a new source or a source given
 owner, a new anonymous row, a row's `show` raised, or `showCount` turned on) waits the same way: daily runs keep
 publishing what you approved, and list the change in their summary until you run the workflow by hand on the default
 branch with the box ticked. Ticking it approves everything in `tallied.yml` on that branch at that moment, so check
-the file first. Only a run you start or re-run yourself can approve; the box does nothing on a scheduled run, on
-another branch, or on a run someone else starts.
+the file first. Only a new run you start yourself can approve; the box does nothing on a re-run (it keeps the first
+attempt's `tallied.yml`, which may be out of date), on a scheduled run, on another branch, or on a run someone else
+starts.
 
 What you approved is read back from your deployed `tallied.json`, so the `read` job needs `pages: read` to find your
 Pages site. If that read fails (GitHub is down, the site isn't HTTPS, or the file is damaged or from an older
