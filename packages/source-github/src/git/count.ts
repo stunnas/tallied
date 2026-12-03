@@ -28,7 +28,9 @@ import {
   type CommitStyle,
   type CommitStyleTotals,
   commitTypeOf,
+  dayFormatter,
   emptyCommitStyle,
+  hourFormatter,
   IMPORT_THRESHOLD,
   type LanguageLines,
   languageOfPath,
@@ -37,7 +39,6 @@ import {
   sizeBin,
   skippedPath,
 } from "@tallied/core";
-import { dayFormatter, hourFormatter } from "../day.ts";
 import { compileExclude } from "./exclude.ts";
 import type { LogCommit, LogFile } from "./log.ts";
 

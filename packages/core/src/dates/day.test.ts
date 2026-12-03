@@ -1,0 +1,84 @@
+import { describe, expect, test } from "bun:test";
+import type { DataFile } from "../schema/data-file.ts";
+import { SCHEMA_VERSION } from "../schema/version.ts";
+import { addDays, dayFormatter, generatedDay, hourFormatter, requireDate, weekdayOf } from "./day.ts";
+
+function dataFile(extra: Partial<DataFile> = {}): DataFile {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAt: "2026-03-10T12:00:00Z",
+    timezone: "UTC",
+    settings: { sources: [], groups: [], anonymousRows: [], namedRepos: [], namedOwners: [], showCount: false },
+    repos: [],
+    days: [],
+    repoDays: [],
+    ...extra,
+  };
+}
+
+describe("dayFormatter", () => {
+  test.each([
+    ["2026-03-01T23:30:00-08:00", "UTC", "2026-03-02"],
+    ["2026-03-01T23:30:00-08:00", "America/Los_Angeles", "2026-03-01"],
+    ["2026-12-31T15:00:00Z", "Asia/Tokyo", "2027-01-01"],
+  ])("puts %p in %p on %p", (instant, timezone, day) => {
+    expect(dayFormatter(timezone)(instant)).toBe(day);
+  });
+
+  test("gives undefined for a date that won't parse", () => {
+    expect(dayFormatter("UTC")("not a date")).toBeUndefined();
+  });
+});
+
+describe("hourFormatter", () => {
+  test("gives the hour in the zone, midnight as 0, and undefined for a date that won't parse", () => {
+    expect(hourFormatter("Asia/Tokyo")("2026-03-01T15:30:00Z")).toBe(0);
+    expect(hourFormatter("America/Los_Angeles")("2026-03-02T07:59:00Z")).toBe(23);
+    expect(hourFormatter("UTC")("not a date")).toBeUndefined();
+  });
+});
+
+describe("generatedDay", () => {
+  test("gives the day the file was made in its own time zone", () => {
+    expect(generatedDay(dataFile())).toBe("2026-03-10");
+    expect(generatedDay(dataFile({ timezone: "Asia/Tokyo", generatedAt: "2026-03-09T20:00:00Z" }))).toBe("2026-03-10");
+    expect(generatedDay(dataFile({ timezone: "America/Los_Angeles", generatedAt: "2026-03-10T05:00:00Z" }))).toBe(
+      "2026-03-09",
+    );
+    // Daylight saving starts in Los Angeles on 8 March 2026: 07:30Z is 00:30 on the 10th under PDT (23:30 the day
+    // before under PST), so a wrong offset gives the 9th.
+    expect(generatedDay(dataFile({ timezone: "America/Los_Angeles", generatedAt: "2026-03-10T07:30:00Z" }))).toBe(
+      "2026-03-10",
+    );
+  });
+
+  test("throws for a generatedAt that isn't a date, which only a file the reader refused could hold", () => {
+    expect(() => generatedDay(dataFile({ generatedAt: "not a date" }))).toThrow("generatedAt isn't a date");
+  });
+});
+
+describe("addDays", () => {
+  test("moves forward and back across months, years and a leap day", () => {
+    expect(addDays("2026-01-31", 1)).toBe("2026-02-01");
+    expect(addDays("2026-01-01", -1)).toBe("2025-12-31");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDays("2028-03-01", -1)).toBe("2028-02-29");
+    expect(addDays("2027-03-01", 365)).toBe("2028-02-29");
+  });
+});
+
+describe("weekdayOf", () => {
+  test("numbers the days from Monday 0 to Sunday 6", () => {
+    expect(["2026-03-02", "2026-03-04", "2026-03-08"].map(weekdayOf)).toEqual([0, 2, 6]);
+  });
+});
+
+describe("requireDate", () => {
+  test.each(["2026-02-30", "2026-3-1", "2026-03-10x", "2026-03-01T00:00", "zzzz", ""])("refuses %p", (date) => {
+    expect(() => requireDate(date, "the day")).toThrow("the day must be a real date as YYYY-MM-DD");
+  });
+
+  test("accepts a real date, a leap day included", () => {
+    expect(() => requireDate("2028-02-29", "the day")).not.toThrow();
+  });
+});

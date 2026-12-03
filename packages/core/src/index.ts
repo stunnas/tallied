@@ -1,6 +1,7 @@
 export {
   COMMIT_SIZE_BIN_TEXT,
   COMMIT_SIZE_BINS,
+  COMMIT_SIZE_RANGES,
   COMMIT_TYPE_KEYS,
   COMMIT_TYPES,
   type CommitTime,
@@ -11,6 +12,7 @@ export {
   sessionsByDate,
   sizeBin,
 } from "./commits/commit-style.ts";
+export { dayFormatter, hourFormatter } from "./dates/day.ts";
 export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";
 export { isKnownLanguage, languageOfPath, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
 export { MAX_CHECKED_PATH, type SkippedPath, skippedPath } from "./languages/paths.ts";
@@ -23,8 +25,20 @@ export {
   type LinesAndLanguages,
   languagesOverTime,
   linesAndLanguages,
-  type MetricScope,
 } from "./metrics/core-metrics.ts";
+export type { MetricScope } from "./metrics/scope.ts";
+export {
+  type Calendar,
+  type CommitStyleSummary,
+  calendar,
+  commitStyle,
+  type Sessions,
+  type Streaks,
+  sessions,
+  streaks,
+  type TimePatterns,
+  timePatterns,
+} from "./metrics/time-and-style.ts";
 export {
   ACTIVITY_FIELDS,
   type Activity,

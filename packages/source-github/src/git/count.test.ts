@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { IMPORT_THRESHOLD, sizeBin } from "@tallied/core";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
-import { dayFormatter, hourFormatter } from "../day.ts";
 import { type CountOptions, countCommits, type GitDay, usersCommit } from "./count.ts";
 import type { LogCommit } from "./log.ts";
 import { cloneArgs, isGithubRemote, ReadRepoError, readRepo } from "./read-repo.ts";
@@ -274,20 +273,6 @@ describe("readRepo", () => {
   );
 });
 
-describe("dayFormatter", () => {
-  test.each([
-    ["2026-03-01T23:30:00-08:00", "UTC", "2026-03-02"],
-    ["2026-03-01T23:30:00-08:00", "America/Los_Angeles", "2026-03-01"],
-    ["2026-12-31T15:00:00Z", "Asia/Tokyo", "2027-01-01"],
-  ])("puts %p in %p on %p", (instant, timezone, day) => {
-    expect(dayFormatter(timezone)(instant)).toBe(day);
-  });
-
-  test("gives undefined for a date that won't parse", () => {
-    expect(dayFormatter("UTC")("not a date")).toBeUndefined();
-  });
-});
-
 describe("commit style on the fixtures", () => {
   const hours = (entries: Record<number, number>): Record<string, number> => ({ ...entries });
 
@@ -323,14 +308,6 @@ describe("commit style on the fixtures", () => {
     expect(day?.commitSizes).toEqual([0, 0, 0, 0, 1, 2]);
     expect(day?.commitTypes).toEqual({ feat: 1, chore: 1, refactor: 1 });
     expect([sizeBin(IMPORT_THRESHOLD), sizeBin(IMPORT_THRESHOLD + 1)]).toEqual([4, 5]);
-  });
-});
-
-describe("hourFormatter", () => {
-  test("gives the hour in the zone, midnight as 0, and undefined for a date that won't parse", () => {
-    expect(hourFormatter("Asia/Tokyo")("2026-03-01T15:30:00Z")).toBe(0);
-    expect(hourFormatter("America/Los_Angeles")("2026-03-02T07:59:00Z")).toBe(23);
-    expect(hourFormatter("UTC")("not a date")).toBeUndefined();
   });
 });
 

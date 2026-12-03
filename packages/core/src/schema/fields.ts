@@ -112,7 +112,10 @@ export const TimeZone = Type.String({
   description: "An IANA time zone, such as Europe/Berlin or UTC.",
 });
 
-export const IsoDate = Type.String({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" });
+/** A calendar date's shape, YYYY-MM-DD; whether the day exists is checked by isCalendarDate (rules.ts). */
+export const ISO_DATE_PATTERN = "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$";
+
+export const IsoDate = Type.String({ pattern: ISO_DATE_PATTERN });
 export const IsoDateTime = Type.String({
   pattern:
     "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,3})?Z$",

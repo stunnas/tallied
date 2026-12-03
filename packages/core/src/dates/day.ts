@@ -1,0 +1,61 @@
+// Calendar dates: the day and hour an instant falls on in a time zone, for the collector, and the date arithmetic the
+// metrics share. Dates are YYYY-MM-DD calendar days already in the file's time zone, so the arithmetic runs in UTC,
+// where every day is 24 hours and the machine's own zone can't change a result.
+
+import type { DataFile } from "../schema/data-file.ts";
+import { ISO_DATE_PATTERN } from "../schema/fields.ts";
+import { isCalendarDate } from "../schema/rules.ts";
+
+const ISO_DATE = new RegExp(ISO_DATE_PATTERN);
+
+/** A function giving the calendar day, as YYYY-MM-DD, that an instant falls on in a time zone. */
+export function dayFormatter(timezone: string): (isoDate: string) => string | undefined {
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return (isoDate) => {
+    const instant = new Date(isoDate);
+    if (Number.isNaN(instant.getTime())) return undefined;
+    const parts = format.formatToParts(instant);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  };
+}
+
+/** A function giving the hour, 0 to 23, that an instant falls on in a time zone. */
+export function hourFormatter(timezone: string): (isoDate: string) => number | undefined {
+  const format = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", hourCycle: "h23" });
+  return (isoDate) => {
+    const instant = new Date(isoDate);
+    if (Number.isNaN(instant.getTime())) return undefined;
+    const hour = Number(format.formatToParts(instant).find((p) => p.type === "hour")?.value);
+    return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : undefined;
+  };
+}
+
+/** The day the file was generated, in its own time zone: the "today" that streaks and the calendar count to by default. */
+export function generatedDay(file: DataFile): string {
+  const day = dayFormatter(file.timezone)(file.generatedAt);
+  if (day === undefined) throw new Error("the data file's generatedAt isn't a date");
+  return day;
+}
+
+/** The date `days` days after a YYYY-MM-DD date (before, when negative). */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Monday 0 to Sunday 6, for a YYYY-MM-DD date. */
+export function weekdayOf(date: string): number {
+  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
+/** Throws unless `date` is a real YYYY-MM-DD date; `what` names it in the message. */
+export function requireDate(date: string, what: string): void {
+  if (!ISO_DATE.test(date) || !isCalendarDate(date)) {
+    throw new Error(`${what} must be a real date as YYYY-MM-DD`);
+  }
+}

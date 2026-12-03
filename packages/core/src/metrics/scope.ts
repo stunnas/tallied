@@ -1,0 +1,42 @@
+// Which rows a metric reads, shared by every metric: all groups together (the default), one group by its label, or one
+// shown repo by its key, and an optional span of dates, both ends included; and what makes a day active.
+
+import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
+
+/** Which rows a metric reads: all groups (no target), one group, or one shown repo, and an optional span of days. */
+export type MetricScope = (
+  | { readonly group?: string | null; readonly repo?: never }
+  | { readonly repo: string; readonly group?: never }
+) & {
+  /** The first day counted, as YYYY-MM-DD; the whole file when left out. */
+  readonly from?: string;
+  /** The last day counted, as YYYY-MM-DD. */
+  readonly to?: string;
+};
+
+export type Row = GroupDayRow | RepoDayRow;
+
+/** The rows a scope picks, in date order. */
+export function rowsIn(file: DataFile, scope: MetricScope): Row[] {
+  const inSpan = (date: string) =>
+    (scope.from === undefined || date >= scope.from) && (scope.to === undefined || date <= scope.to);
+  if (scope.repo !== undefined) {
+    const key = scope.repo;
+    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date));
+  }
+  const group = scope.group ?? null;
+  return file.days.filter((row) => row.group === group && inSpan(row.date));
+}
+
+/** Whether the scope's rows can show lines and languages: always for groups, by the row's level for a repo. */
+export function shows(file: DataFile, scope: MetricScope): { lines: boolean; languages: boolean } {
+  if (scope.repo === undefined) return { lines: true, languages: true };
+  const rows = file.repoDays.filter((row) => row.repo === scope.repo);
+  // A repo's rows all share its show level, so any row tells; a repo with no rows shows nothing either way.
+  return { lines: rows.some((row) => "linesAdded" in row), languages: rows.some((row) => "languages" in row) };
+}
+
+/** Whether a row has any activity: a commit, PR opened or merged, review or issue opened. Active days count these. */
+export function isActive(row: Row): boolean {
+  return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
+}

@@ -1,11 +1,14 @@
 // Core's v1 metrics, proven end to end on the standard fixture repos: each is built and read with git as a run reads a
 // repo, counted, published by core and measured, and every expected number below is fixed from the scenarios' specs,
 // never worked out from what was counted. The fixtures' commits all fall in March 2026, so the gap-free monthly series
-// is proven by core's own metric tests, not here.
+// is proven by core's own metric tests, not here; so are streaks across days, since the fixtures' active days aren't
+// next to each other.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   activityCounts,
   type CollectedDay,
+  calendar,
+  commitStyle,
   type DataFile,
   DEFAULTS,
   languagesOverTime,
@@ -13,6 +16,9 @@ import {
   publish,
   resolveConfig,
   SCHEMA_VERSION,
+  sessions,
+  streaks,
+  timePatterns,
 } from "@tallied/core";
 import { type BuiltRepo, buildRepo, ME, SCENARIOS, type ScenarioName } from "@tallied/fixtures";
 import { countCommits, usersCommit } from "./git/count.ts";
@@ -110,5 +116,56 @@ describe("the v1 core metrics on the fixture repos", () => {
       languages: ["TypeScript", "Markdown"],
       months: [{ month: "2026-03", lines: { TypeScript: 5072, Markdown: 9 } }],
     });
+  });
+
+  // The user's commits, from the specs: authorship's a, b, c, e and f on Monday 2 March at 10, 11, 12, 14 and 15
+  // o'clock (e is mona's with the user as co-author); noise's one at 10 on Wednesday the 4th; imports' three at 9, 10
+  // and 11 on Saturday the 7th.
+  test("give the commits' hours and weekdays", () => {
+    const patterns = timePatterns(file);
+    expect(patterns.byHour.flatMap((n, hour) => (n > 0 ? [[hour, n]] : []))).toEqual([
+      [9, 1],
+      [10, 3],
+      [11, 2],
+      [12, 1],
+      [14, 1],
+      [15, 1],
+    ]);
+    expect(patterns.byWeekday).toEqual([5, 0, 1, 0, 0, 3, 0]);
+  });
+
+  test("join each day's commits into one session, since none is over two hours from the last", () => {
+    // Monday 10:00 to 15:00 (12:00 to 14:00 is exactly two hours), Wednesday's lone commit, Saturday 9:00 to 11:00.
+    expect(sessions(file)).toEqual({ sessions: 3, minutes: 300 + 0 + 120, averageMinutes: 140 });
+  });
+
+  test("give each commit's type and size from its subject and counted lines", () => {
+    expect(commitStyle(file)).toEqual({
+      commits: 9,
+      types: [
+        { type: "feat", commits: 5, share: 5 / 9 },
+        { type: "chore", commits: 2, share: 2 / 9 },
+        { type: "fix", commits: 1, share: 1 / 9 },
+        { type: "refactor", commits: 1, share: 1 / 9 },
+      ],
+      conventionalShare: 1,
+      // a 10, b 20, c 30 and noise's 21 counted lines; e 50 and f 60 (sized before the co-author share); imports'
+      // 5,000, and two of 5,001.
+      sizes: [
+        { from: 1, to: 9, commits: 0 },
+        { from: 10, to: 49, commits: 4 },
+        { from: 50, to: 199, commits: 2 },
+        { from: 200, to: 999, commits: 0 },
+        { from: 1000, to: 5000, commits: 1 },
+        { from: 5001, to: undefined, commits: 2 },
+      ],
+    });
+  });
+
+  test("give the streaks and the calendar from the active days", () => {
+    expect(streaks(file)).toEqual({ current: 0, longest: 1, longestFrom: "2026-03-02", longestTo: "2026-03-02" });
+    expect(calendar(file, { from: "2026-03-01", to: "2026-03-07" }).days.map((d) => d.contributions)).toEqual([
+      0, 5, 0, 1, 0, 0, 3,
+    ]);
   });
 });
