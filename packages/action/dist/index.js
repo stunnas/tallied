@@ -16088,9 +16088,9 @@ var ConfigSchema = _Object_({
     description: `Count your commits in repos you don't own. Default ${DEFAULTS.countReposYouDontOwn}.`
   })),
   coAuthoredLines: Optional(Enum(["none", "split", "full"], {
-    description: `Lines from commits you co-authored: none, split between authors, or full. Default ${DEFAULTS.coAuthoredLines}.`
+    description: `Lines from a commit someone else is also on (another author, or a Co-authored-by trailer that isn't a bot): none, split equally between them, or full. Such commits still count as commits. Default ${DEFAULTS.coAuthoredLines}.`
   })),
-  exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count."), { maxItems: 100 })),
+  exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). ** spans folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning."), { maxItems: 100 })),
   languages: Optional(_Object_({
     top: Optional(Integer({
       minimum: 3,

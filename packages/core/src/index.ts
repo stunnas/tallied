@@ -1,5 +1,5 @@
 export { isKnownLanguage, languageOfPath, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
-export { type SkippedPath, skippedPath } from "./languages/paths.ts";
+export { MAX_CHECKED_PATH, type SkippedPath, skippedPath } from "./languages/paths.ts";
 export {
   ACTIVITY_FIELDS,
   type Activity,
