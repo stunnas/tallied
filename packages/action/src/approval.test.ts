@@ -31,6 +31,7 @@ describe("approvesWidening", () => {
     ["an unknown default branch", { defaultBranch: "" }],
     ["a re-run", { runAttempt: "2" }],
     ["an unknown attempt", { runAttempt: "" }],
+    ["an attempt that isn't exactly 1", { runAttempt: "01" }],
   ])("not %s", (_name, change) => {
     expect(approvesWidening({ ...BY_HAND, ...change })).toBe(false);
   });
@@ -44,6 +45,7 @@ describe("approvalRefusal says why a ticked box didn't approve", () => {
     [{ triggeringActor: "someone-else" }, "this run wasn't started by the repo's owner"],
     [{ defaultBranch: "" }, "the run's event payload doesn't name the default branch"],
     [{ ref: "refs/heads/try" }, "this run isn't on the default branch"],
+    [{ runAttempt: "" }, "the run's attempt number (GITHUB_RUN_ATTEMPT) isn't set"],
     [{ runAttempt: "2" }, "this run is a re-run, which keeps an older commit's tallied.yml: start a new run"],
   ])("%j", (change, reason) => {
     expect(approvalRefusal({ ...BY_HAND, ...change })).toBe(reason);

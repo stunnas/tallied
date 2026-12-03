@@ -6964,6 +6964,8 @@ function approvalRefusal(input) {
     return "the run's event payload doesn't name the default branch";
   if (input.ref !== `refs/heads/${input.defaultBranch}`)
     return "this run isn't on the default branch";
+  if (input.runAttempt === "")
+    return "the run's attempt number (GITHUB_RUN_ATTEMPT) isn't set";
   if (input.runAttempt !== "1") {
     return "this run is a re-run, which keeps an older commit's tallied.yml: start a new run";
   }
@@ -16184,7 +16186,7 @@ function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
     lines.push(`${changes.length} change(s) in the config would show more, and are waiting for your approval:`, "");
     for (const change of changes)
       lines.push(`- ${describeChange(change)}`);
-    lines.push("", "Everything else was published. To publish these too, check the config, then run this workflow by hand from " + 'the Actions tab on the default branch with "Approve waiting changes" ticked.');
+    lines.push("", "Everything else was published. To publish these too, check the config, then start a new run of this workflow " + 'from the Actions tab (Run workflow, not Re-run) on the default branch with "Approve waiting changes" ticked.');
   }
   return `${lines.join(`
 `)}
@@ -16362,7 +16364,7 @@ async function read(wf, env, outside, now, inputs) {
     const ticked = refusal === undefined ? "" : `"Approve waiting changes" was ticked, but ${refusal}. `;
     wf.appendSummary(`## Tallied
 
-Nothing was published: the approved settings couldn't be read (${baseline.reason}). The last ` + `deploy stays. ${ticked}If this keeps happening, run this workflow by hand on the default branch with ` + `"Approve waiting changes" ticked.
+Nothing was published: the approved settings couldn't be read (${baseline.reason}). The last ` + `deploy stays. ${ticked}If this keeps happening, start a new run of this workflow (Run workflow, not ` + `Re-run) on the default branch with "Approve waiting changes" ticked.
 `);
     throw new Error(`Nothing was written: the approved settings couldn't be read (${baseline.reason}).`);
   }

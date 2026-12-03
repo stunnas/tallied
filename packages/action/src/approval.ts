@@ -38,6 +38,7 @@ export function approvalRefusal(input: ApprovalInput): string | undefined {
   }
   if (input.defaultBranch === "") return "the run's event payload doesn't name the default branch";
   if (input.ref !== `refs/heads/${input.defaultBranch}`) return "this run isn't on the default branch";
+  if (input.runAttempt === "") return "the run's attempt number (GITHUB_RUN_ATTEMPT) isn't set";
   if (input.runAttempt !== "1") {
     return "this run is a re-run, which keeps an older commit's tallied.yml: start a new run";
   }

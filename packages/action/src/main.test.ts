@@ -136,6 +136,7 @@ describe("main read", () => {
     const { written, summary } = await read("no-pages", { ...byHand, GITHUB_RUN_ATTEMPT: "2" }, "true");
     expect(labels(written)).toEqual([]);
     expect(summary).toContain("this run is a re-run");
+    expect(summary).toContain("start a new run");
   });
 
   test("with no event payload to name the default branch, nothing is approved, and the summary says why", async () => {

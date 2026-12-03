@@ -1,7 +1,7 @@
 // Runs the committed bundle the way GitHub runs it: under Node, with inputs as INPUT_* variables. It checks `read` on
 // a broken config, without a token, then on the template's config as a scheduled run (the source waits for approval),
-// as a scheduled run with the box ticked (still nothing approved) and as a run the owner approved by hand on the
-// default branch, with a local server standing in for the Pages API. Then it runs `write` against a bare repo in a
+// as a scheduled run with the box ticked and as a re-run with it ticked (still nothing approved), and as a new run the
+// owner approved by hand on the default branch, with a local server standing in for the Pages API. Then it runs `write` against a bare repo in a
 // temporary folder, and checks that a missing GITHUB_REPOSITORY and an unknown command fail the step. Node 24 runs
 // this file as it is (it strips the types).
 //
@@ -98,12 +98,18 @@ try {
   check(readFileSync(summary, "utf8").includes("/sources/0: a new source"), "the summary doesn't list the source");
   check(waiting.output.includes("waiting for approval"), "the log doesn't point to the waiting change");
 
-  // The box ticked on a scheduled run does nothing; ticked by the owner on a run by hand, it publishes the source.
+  // The box ticked on a scheduled run or a re-run does nothing; ticked by the owner on a new run by hand, it publishes
+  // the source.
   const ticked = await step(
     { command: "read", config: templateConfig, "out-dir": out, token, approve: "true" },
     scheduled,
   );
   check(ticked.ok && JSON.stringify(settingsIn(out).sources) === "[]", "a scheduled run approved a change");
+  const rerun = await step(
+    { command: "read", config: templateConfig, "out-dir": out, token, approve: "true" },
+    { ...byHand, GITHUB_RUN_ATTEMPT: "2" },
+  );
+  check(rerun.ok && JSON.stringify(settingsIn(out).sources) === "[]", "a re-run approved a change");
   const approved = await step(
     { command: "read", config: templateConfig, "out-dir": out, token, approve: "true" },
     byHand,
