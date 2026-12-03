@@ -18574,6 +18574,9 @@ function hourBin(from, to) {
   });
   return String(bin);
 }
+function firstReviewsPublished(firstReviewTimes, kind) {
+  return firstReviewTimes && (kind === undefined || kind === "public");
+}
 var REVIEW_OUTCOMES = ["approved", "changesRequested", "commented", "dismissed"];
 function reviewOutcome(state) {
   const outcomes = {
@@ -19169,7 +19172,7 @@ function publish(collected, config) {
         ...shows.lines ? { commitSizes: [...row.commitSizes] } : {},
         ...prFlowOf([row], {
           sizes: shows.lines,
-          firstReviews: config.firstReviewTimes && shown.kind === "public"
+          firstReviews: firstReviewsPublished(config.firstReviewTimes, shown.kind)
         }),
         ...shows.languages ? { languages: publishedLanguages([row]) } : {}
       });
@@ -19209,7 +19212,7 @@ function totals(rows, firstReviewTimes) {
   return {
     ...figures,
     ...style,
-    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewTimes }),
+    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewsPublished(firstReviewTimes, undefined) }),
     languages: publishedLanguages(rows)
   };
 }
