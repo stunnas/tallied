@@ -15477,6 +15477,7 @@ var RepoNodeId = String2({
   description: "A GitHub repository node ID. Private repos are referred to only this way."
 });
 var ownerLogin = "[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}";
+var GITHUB_LOGIN = new RegExp(`^${ownerLogin}$`);
 var OwnerLogin = String2({
   pattern: `^${ownerLogin}$`,
   description: "A GitHub account or organization login the user chose to show by name."

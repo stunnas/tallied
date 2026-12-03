@@ -37,6 +37,7 @@ export {
   type GroupDayRow,
   type RepoDayRow,
 } from "./schema/data-file.ts";
+export { GITHUB_LOGIN } from "./schema/fields.ts";
 export type { Issue, Parsed } from "./schema/issues.ts";
 export { MAX_CONFIG_BYTES, readConfig } from "./schema/read-config.ts";
 export { MAX_DATA_FILE_BYTES, readDataFile } from "./schema/read-data-file.ts";
