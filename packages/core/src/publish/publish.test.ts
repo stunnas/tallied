@@ -283,6 +283,21 @@ describe("commit style and sessions", () => {
     ]);
   });
 
+  test("adds up hours from repos that worked at different hours", () => {
+    const morning = day(D, ID.pub, 1);
+    const afternoon = {
+      ...day(D, ID.named, 2),
+      commitHours: { "14": 2 },
+      commitTimes: [Date.parse(`${D}T14:00:00Z`), Date.parse(`${D}T14:10:00Z`)],
+    };
+    const out = publish(collected(REPOS, [morning, afternoon]), cfg);
+    const row = (group: string | null) => out.days.find((r) => r.group === group);
+    expect(row(null)?.commitHours).toEqual({ "9": 1, "14": 2 });
+    expect(row("Studio")?.commitHours).toEqual({ "9": 1, "14": 2 });
+    // 09:00 and 14:00 are five hours apart: two sessions, of 0 and 10 minutes.
+    expect(row("Studio")).toMatchObject({ sessions: 2, sessionMinutes: 10 });
+  });
+
   test("a group with no activity that day still gets no row, though sizes are always there", () => {
     const out = publish(collected(REPOS, [day(D, ID.pub, 1)]), cfg);
     expect(out.days.map((r) => r.group)).toEqual([null, "Studio"]);

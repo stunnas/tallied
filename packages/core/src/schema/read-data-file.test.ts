@@ -278,8 +278,10 @@ describe("readDataFile accepts what the publisher writes", () => {
       path: "/repoDays/0/commitSizes",
       message: "adds up to more than the row's commits",
     });
-    const days = [{ ...file.days[0], commitHours: { "24": 3 } } as DataFile["days"][number]];
-    expect(read({ ...file, days }).ok).toBe(false);
+    for (const hour of ["24", "09", "-1", "9.5"]) {
+      const days = [{ ...file.days[0], commitHours: { [hour]: 3 } } as DataFile["days"][number]];
+      expect(issuesOf(read({ ...file, days })).map((issue) => issue.path)).toContain("/days/0/commitHours");
+    }
     const typo = [{ ...file.days[0], commitTypes: { feature: 3 } } as unknown as DataFile["days"][number]];
     expect(read({ ...file, days: typo }).ok).toBe(false);
   });

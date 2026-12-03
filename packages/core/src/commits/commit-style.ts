@@ -1,6 +1,6 @@
 // How a day's commits are described beyond their count: the hour each was made, its Conventional Commit type, its size
 // in lines changed, and the sessions they form. The collector fills these in, the publisher works out sessions across
-// repos, and the data file's schema takes its keys, bins and descriptions from here.
+// repos, and the data file's schema takes its type keys, size bins, and session and size descriptions from here.
 //
 // - Hour: the hour of the commit's author date in the configured time zone, 0 to 23.
 // - Type: the type before the colon of a Conventional Commit subject ("feat: …", "fix(scope)!: …"), in any letter
