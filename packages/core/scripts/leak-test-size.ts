@@ -75,6 +75,19 @@ for (let d = 0; d < years * 365; d++) {
       commitHours: { [String(8 + (d % 10))]: n },
       commitTypes: n > 1 ? { feat: n - 1, fix: 1 } : { fix: 1 },
       commitSizes: [0, 0, n, 0, 0, 0],
+      // Every other repo-day, a PR opened and merged and a review given, to measure the PR flow fields.
+      ...(n % 2 === 0
+        ? {
+            prsOpened: 1,
+            prsMerged: 1,
+            reviews: 1,
+            prSizes: [0, 1, 0, 0, 0, 0],
+            prMergeHours: { "2": 1 },
+            prFirstReviewHours: { "1": 1 },
+            reviewOutcomes: { approved: 1 },
+            reviewResponseHours: { "1": 1 },
+          }
+        : {}),
       commitTimes: Array.from(
         { length: n },
         (_, i) => start + d * 86_400_000 + (8 + (d % 10)) * 3_600_000 + i * 900_000,

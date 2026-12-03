@@ -31,6 +31,8 @@ export interface GithubPullRequest extends RepoRef {
   readonly additions: number;
   readonly deletions: number;
   readonly changedFiles: number;
+  /** When it was opened, or last marked ready for review, for time to first review. */
+  readonly readyAt: string;
   /** When someone other than the user first reviewed it, looked for among its first FIRST_REVIEWS reviews. */
   readonly firstReviewAt: string | undefined;
   readonly reviews: number;
@@ -85,6 +87,15 @@ interface RepoRefNode {
   repository: { id: string; isPrivate: boolean | null | undefined; owner: { databaseId: number } };
 }
 
+/** The last time a PR was marked ready for review, read with each PR so its wait can be timed from then. */
+const READY_FOR_REVIEW =
+  "timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } }";
+
+/** When a PR became ready: the last time it left draft, or its opening if it never was a draft. */
+function readyAtOf(node: { createdAt: string; timelineItems: { nodes: ({ createdAt: string } | null)[] } }): string {
+  return node.timelineItems.nodes.find((item) => item !== null)?.createdAt ?? node.createdAt;
+}
+
 export async function pullRequests(client: Client, label: string, options: ReadOptions): Promise<GithubPullRequest[]> {
   const login = options.login.toLowerCase();
   type Node = RepoRefNode & {
@@ -99,6 +110,7 @@ export async function pullRequests(client: Client, label: string, options: ReadO
     changedFiles: number;
     reviews: { totalCount: number; nodes: ({ submittedAt: string | null; author: { login: string } | null } | null)[] };
     comments: { totalCount: number };
+    timelineItems: { nodes: ({ createdAt: string } | null)[] };
   };
   const nodes = await search<Node>(
     client,
@@ -109,7 +121,8 @@ export async function pullRequests(client: Client, label: string, options: ReadO
     `
     ... on PullRequest { id createdAt mergedAt closedAt state isDraft additions deletions changedFiles ${REPO_REF}
       reviews(first: ${FIRST_REVIEWS}) { totalCount nodes { submittedAt author { login } } }
-      comments { totalCount } }`,
+      comments { totalCount }
+      ${READY_FOR_REVIEW} }`,
   );
   return nodes.map((node) => ({
     ...refOf(node),
@@ -122,6 +135,7 @@ export async function pullRequests(client: Client, label: string, options: ReadO
     additions: node.additions,
     deletions: node.deletions,
     changedFiles: node.changedFiles,
+    readyAt: readyAtOf(node),
     firstReviewAt:
       node.reviews.nodes.find((review) => review?.submittedAt && review.author?.login.toLowerCase() !== login)
         ?.submittedAt ?? undefined,
@@ -151,12 +165,12 @@ export async function reviews(client: Client, label: string, options: ReadOption
     `
     ... on PullRequest { id createdAt author { login } ${REPO_REF}
       reviews(first: ${REVIEWS_PER_PR}, author: "${login}") { nodes { submittedAt state comments { totalCount } } }
-      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } } }`,
+      ${READY_FOR_REVIEW} }`,
   );
   const result: GithubReview[] = [];
   for (const node of nodes) {
     if (node.author?.login.toLowerCase() === login.toLowerCase()) continue;
-    const readyAt = node.timelineItems.nodes.find((item) => item !== null)?.createdAt ?? node.createdAt;
+    const readyAt = readyAtOf(node);
     for (const review of node.reviews.nodes) {
       if (review === null || review.submittedAt === null || !isReviewState(review.state)) continue;
       result.push({

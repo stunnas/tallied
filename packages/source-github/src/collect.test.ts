@@ -36,6 +36,7 @@ const pr = (id: string, repo: string, ownerId: number, extra: Record<string, unk
   ...repoRef(repo, ownerId, repo === "R_plan" || repo === "R_client"),
   reviews: { totalCount: 0, nodes: [] },
   comments: { totalCount: 0 },
+  timelineItems: { nodes: [] },
   ...extra,
 });
 
@@ -215,6 +216,9 @@ describe("collect", () => {
       commitTypes: { feat: 1 },
       commitSizes: [0, 1, 0, 0, 0, 0],
       commitTimes: [Date.parse("2026-03-02T09:00:00Z")],
+      // Its PR: 3 lines added and 1 removed, merged two hours after opening.
+      prSizes: [1, 0, 0, 0, 0, 0],
+      prMergeHours: { "1": 1 },
     });
     expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });
     // A commit over the import threshold counts as a commit, with its lines as imported lines in no language.

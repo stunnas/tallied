@@ -40,6 +40,18 @@ export {
   timePatterns,
 } from "./metrics/time-and-style.ts";
 export {
+  addPrFlow,
+  addPrFlowInto,
+  DURATION_HOUR_BINS,
+  hourBin,
+  type MutablePrFlow,
+  type PrFlow,
+  prSizes,
+  REVIEW_OUTCOMES,
+  type ReviewOutcome,
+  reviewOutcome,
+} from "./prs/pr-flow.ts";
+export {
   ACTIVITY_FIELDS,
   type Activity,
   addCommitStyle,

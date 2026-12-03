@@ -15,7 +15,15 @@ function file(extra: Partial<DataFile> = {}): DataFile {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: "2026-12-03T12:00:00Z",
     timezone: "UTC",
-    settings: { sources: [], groups: [], anonymousRows: [], namedRepos: [], namedOwners: [], showCount: false },
+    settings: {
+      sources: [],
+      groups: [],
+      anonymousRows: [],
+      namedRepos: [],
+      namedOwners: [],
+      showCount: false,
+      firstReviewTimes: false,
+    },
     repos: [],
     days: [
       {

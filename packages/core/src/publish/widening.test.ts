@@ -75,6 +75,14 @@ describe("wideningChanges: each change that shows more", () => {
     const cfg = config({ ...BASE, private: { ...BASE.private, showCount: true } });
     expect(wideningChanges(cfg, approved)).toEqual([{ kind: "show-count", path: "/private/showCount" }]);
   });
+
+  test("firstReviewTimes turned on, which is held back until approved", () => {
+    const cfg = config({ ...BASE, firstReviewTimes: true });
+    expect(wideningChanges(cfg, approved)).toEqual([{ kind: "first-review-times", path: "/firstReviewTimes" }]);
+    expect(narrowToApproved(cfg, approved).firstReviewTimes).toBe(false);
+    expect(narrowToApproved(cfg, { ...approved, firstReviewTimes: true }).firstReviewTimes).toBe(true);
+    expect(wideningChanges(cfg, { ...approved, firstReviewTimes: true })).toEqual([]);
+  });
 });
 
 describe("a source is approved by its label, kind and secret together", () => {
@@ -190,6 +198,7 @@ describe("describeChange", () => {
         { label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" },
       ],
       named: { repos: [ID.named, ID.p1], owners: [OWNER, "octo-org"] },
+      firstReviewTimes: true,
       private: {
         showCount: true,
         anonymousRows: [
@@ -206,6 +215,7 @@ describe("describeChange", () => {
       "/private/anonymousRows/0: an anonymous row raised from counts to everything",
       "/private/anonymousRows/1: a new anonymous row, showing lines",
       "/private/showCount: the private-repo count turned on",
+      "/firstReviewTimes: first-review times, a collaborator's timing, turned on",
     ]);
     const text = lines.join("\n");
     for (const secret of [ID.p1, ID.p2, ID.anon, "octo-org"]) expect(text).not.toContain(secret);

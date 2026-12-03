@@ -32,6 +32,7 @@
 
 import {
   addCommitStyle,
+  addPrFlowInto,
   type CollectedDay,
   type CollectedRepo,
   type CommitStyleTotals,
@@ -181,6 +182,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     target.prsMerged += day.prsMerged;
     target.reviews += day.reviews;
     target.issuesOpened += day.issuesOpened;
+    addPrFlowInto(target, day);
   }
 
   const readHistory = input.readHistory ?? readRepo;

@@ -15,7 +15,9 @@ const activity = {
   importedRemoved: 0,
 };
 
+// The one merged PR took under an hour.
 const style = {
+  prMergeHours: { "0": 1 },
   commitHours: { "10": 3 },
   commitTypes: { feat: 2, none: 1 },
   commitSizes: [1, 2, 0, 0, 0, 0],
@@ -27,7 +29,7 @@ const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.6.0",
+    schemaVersion: "0.7.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
     settings: {
@@ -37,6 +39,7 @@ function sample(): DataFile {
       namedRepos: [],
       namedOwners: ["octo-cat"],
       showCount: false,
+      firstReviewTimes: false,
     },
     repos: [
       { key: "r1", kind: "public", name: "octo-cat/hello.world" },
@@ -99,12 +102,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.6.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.7.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.6.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.7.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -124,9 +127,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.6.0"],
-    ["newer", "0.7.0", "is newer than this version of Tallied reads (0.6.0)"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.6.0)"],
+    ["missing", undefined, "is missing or not a version such as 0.7.0"],
+    ["newer", "0.8.0", "is newer than this version of Tallied reads (0.7.0)"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.7.0)"],
   ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -246,6 +249,39 @@ describe("readDataFile accepts what the publisher writes", () => {
       "adds up to more than the row's commits",
     ],
     [
+      "merge times that don't add up to the merged PRs",
+      (row) => ({ ...row, prMergeHours: { "0": 2 } }),
+      "/days/0/prMergeHours",
+      "doesn't add up to the row's merged PRs",
+    ],
+    [
+      "a merged PR with no merge time at all",
+      (row) => {
+        const { prMergeHours: _, ...rest } = row;
+        return rest;
+      },
+      "/days/0/prMergeHours",
+      "doesn't add up to the row's merged PRs",
+    ],
+    [
+      "review outcomes that don't add up to the reviews",
+      (row) => ({ ...row, reviewOutcomes: { approved: 1 } }),
+      "/days/0/reviewOutcomes",
+      "doesn't add up to the row's reviews",
+    ],
+    [
+      "more timed reviews than reviews",
+      (row) => ({ ...row, reviewResponseHours: { "0": 1 } }),
+      "/days/0/reviewResponseHours",
+      "adds up to more than the row's reviews",
+    ],
+    [
+      "more sized PRs than PRs opened",
+      (row) => ({ ...row, prSizes: [2, 0, 0, 0, 0, 0] }),
+      "/days/0/prSizes",
+      "adds up to more than the row's PRs opened",
+    ],
+    [
       "more sessions than commits",
       (row) => ({ ...row, sessions: 4 }),
       "/days/0/sessions",
@@ -278,6 +314,29 @@ describe("readDataFile accepts what the publisher writes", () => {
       path: "/repoDays/0/commitSizes",
       message: "adds up to more than the row's commits",
     });
+    // Time bins run "0" to "6"; each record is checked by the schema, so the row's counts are left in step.
+    for (const field of ["prFirstReviewHours", "reviewResponseHours"] as const) {
+      for (const bin of ["7", "10", "-1"]) {
+        const days = [{ ...file.days[0], reviews: 1, reviewOutcomes: { approved: 1 }, [field]: { [bin]: 1 } }];
+        expect(issuesOf(read({ ...file, days } as DataFile)).map((issue) => issue.path)).toContain(`/days/0/${field}`);
+      }
+    }
+    for (const bin of ["7", "10", "-1"]) {
+      const days = [{ ...file.days[0], prMergeHours: { [bin]: 1 } } as DataFile["days"][number]];
+      expect(issuesOf(read({ ...file, days })).map((issue) => issue.path)).toContain("/days/0/prMergeHours");
+    }
+    // An outcome GitHub doesn't have, on a row whose one review it accounts for: only the schema can refuse it.
+    const outcomes = [{ ...file.days[0], reviews: 1, reviewOutcomes: { merged: 1 } }];
+    expect(
+      issuesOf(read({ ...file, days: outcomes } as unknown as DataFile)).some((issue) =>
+        issue.path.startsWith("/days/0/reviewOutcomes"),
+      ),
+    ).toBe(true);
+    // PR sizes are one entry per size bin, like commit sizes.
+    const sizes = [{ ...file.days[0], prsOpened: 1, prSizes: [1] }];
+    expect(issuesOf(read({ ...file, days: sizes } as unknown as DataFile)).map((issue) => issue.path)).toContain(
+      "/days/0/prSizes",
+    );
     for (const hour of ["24", "09", "-1", "9.5"]) {
       const days = [{ ...file.days[0], commitHours: { [hour]: 3 } } as DataFile["days"][number]];
       expect(issuesOf(read({ ...file, days })).map((issue) => issue.path)).toContain("/days/0/commitHours");

@@ -36,6 +36,16 @@ describe("checkShape passes the real publisher", () => {
     expect(checkShape(c, cfg, file)).toEqual([]);
   });
 
+  test("with firstReviewTimes on: first-review times in group rows and the public repo's own row", () => {
+    const timed = DAYS.map((d) =>
+      d.repo === ID.pub || d.repo === ID.named || d.repo === ID.anon ? { ...d, prFirstReviewHours: { "2": 1 } } : d,
+    );
+    const cfg = config({ ...EXPOSE, firstReviewTimes: true });
+    const file = publish(collected(REPOS, timed), cfg);
+    expect(file.repoDays.filter((r) => "prFirstReviewHours" in r).map((r) => r.repo)).toEqual(["r1"]);
+    expect(checkShape(collected(REPOS, timed), cfg, file)).toEqual([]);
+  });
+
   test("when a public repo is listed as an anonymous row", () => {
     const cfg = config({ private: { anonymousRows: [{ id: ID.pub, number: 1 }] } });
     expect(checkShape(c, cfg, publish(c, cfg))).toEqual([]);
@@ -148,6 +158,59 @@ describe("checkShape catches a file with the wrong shape", () => {
     ],
     ["a private-repo count while showCount is off", (f) => ({ ...f, privateRepos: 6 }), "private-count"],
     [
+      "first-review times in a group row while firstReviewTimes is off",
+      (f) => ({ ...f, days: f.days.map((r, i) => (i === 0 ? { ...r, prFirstReviewHours: { "1": 1 } } : r)) }),
+      "first-review-times",
+    ],
+    [
+      "first-review times in a public repo's own row while firstReviewTimes is off",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r1" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
+      "first-review-times",
+    ],
+    [
+      "first-review times in an anonymous row, even with firstReviewTimes on",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
+      "first-review-times",
+      config({
+        ...EXPOSE,
+        firstReviewTimes: true,
+        private: { anonymousRows: [{ id: ID.anon, number: 1, show: "counts" }] },
+      }),
+    ],
+    [
+      "first-review times in a named private repo's row, even with firstReviewTimes on",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r2" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
+      "first-review-times",
+      config({
+        ...EXPOSE,
+        firstReviewTimes: true,
+        private: { anonymousRows: [{ id: ID.anon, number: 1, show: "counts" }] },
+      }),
+    ],
+    [
+      "first-review times in a private repo's row relabelled as public",
+      (f) => ({
+        ...f,
+        repos: f.repos.map((r) => (r.key === "r2" ? { ...r, kind: "public" as const } : r)),
+        repoDays: f.repoDays.map((r) => (r.repo === "r2" ? { ...r, prFirstReviewHours: { "1": 1 } } : r)),
+      }),
+      "first-review-times",
+      config({
+        ...EXPOSE,
+        firstReviewTimes: true,
+        private: { anonymousRows: [{ id: ID.anon, number: 1, show: "counts" }] },
+      }),
+    ],
+    [
       "lines on a counts-only anonymous row",
       (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, linesAdded: 0 } : r)) }),
       "anonymous-row-shows-more",
@@ -177,6 +240,14 @@ describe("checkShape catches a file with the wrong shape", () => {
       }),
       "anonymous-row-shows-more",
       atLines,
+    ],
+    [
+      "PR sizes on a counts-only anonymous row",
+      (f) => ({
+        ...f,
+        repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, prSizes: [0, 1, 0, 0, 0, 0] } : r)),
+      }),
+      "anonymous-row-shows-more",
     ],
     [
       "commit sizes on a counts-only anonymous row",
