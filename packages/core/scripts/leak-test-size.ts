@@ -69,6 +69,8 @@ for (let d = 0; d < years * 365; d++) {
       issuesOpened: 0,
       linesAdded: 40 * n,
       linesRemoved: 10 * n,
+      importedAdded: 0,
+      importedRemoved: 0,
       languages: [{ name: languages[n % languages.length] ?? "Other", added: 40 * n, removed: 10 * n }],
     });
   }

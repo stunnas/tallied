@@ -11,13 +11,15 @@ const activity = {
   issuesOpened: 0,
   linesAdded: 120,
   linesRemoved: 15,
+  importedAdded: 0,
+  importedRemoved: 0,
 };
 
 const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.4.0",
+    schemaVersion: "0.5.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
     settings: {
@@ -83,12 +85,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.4.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.5.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.4.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.5.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -108,9 +110,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.4.0"],
-    ["newer", "0.5.0", "is newer than this version of Tallied reads (0.4.0)"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.4.0)"],
+    ["missing", undefined, "is missing or not a version such as 0.5.0"],
+    ["newer", "0.6.0", "is newer than this version of Tallied reads (0.5.0)"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.5.0)"],
   ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -327,6 +329,26 @@ describe("readDataFile refuses rows that don't fit together", () => {
     ],
   ])("%s, which the data file no longer has", (_, change, path) => {
     expect(issuesOf(read(change(sample())))).toContainEqual({ path, message: "must not have additional properties" });
+  });
+
+  test("a language off GitHub Linguist's list, or one repeated, in a shown repo's own row", () => {
+    const file = sample();
+    const repoDays = [
+      {
+        ...file.repoDays[0],
+        languages: [
+          { name: "AcmeScript", added: 1, removed: 0 },
+          { name: "Go", added: 1, removed: 0 },
+          { name: "Go", added: 2, removed: 0 },
+        ],
+      },
+    ];
+    const issues = issuesOf(read({ ...file, repoDays } as DataFile));
+    expect(issues).toContainEqual({
+      path: "/repoDays/0/languages/0/name",
+      message: "is not on GitHub Linguist's list",
+    });
+    expect(issues).toContainEqual({ path: "/repoDays/0/languages/2", message: "repeats another language in this row" });
   });
 
   test("a language off GitHub Linguist's list", () => {

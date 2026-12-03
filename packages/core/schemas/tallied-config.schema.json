@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.4.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.5.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -136,7 +136,7 @@
                   "lines",
                   "everything"
                 ],
-                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way."
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, imported lines included), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
               }
             },
             "additionalProperties": false

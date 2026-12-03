@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.4.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.5.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -111,7 +111,7 @@
                   "lines",
                   "everything"
                 ],
-                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way."
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, imported lines included), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
               }
             },
             "additionalProperties": false
@@ -222,6 +222,8 @@
           "issuesOpened",
           "linesAdded",
           "linesRemoved",
+          "importedAdded",
+          "importedRemoved",
           "languages"
         ],
         "properties": {
@@ -273,6 +275,16 @@
             "maximum": 1000000000
           },
           "linesRemoved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "importedAdded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "importedRemoved": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000000
@@ -369,6 +381,46 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000000
+          },
+          "importedAdded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "importedRemoved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "added",
+                "removed"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,100}$",
+                  "description": "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown."
+                },
+                "added": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "removed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 200
           }
         },
         "additionalProperties": false

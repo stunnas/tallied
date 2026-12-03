@@ -127,7 +127,13 @@ function setup(
   const history: Record<string, LogCommit[]> = {
     "octo-cat/tool": [commit("a1"), commit("a2", { authorEmail: "mona@example.com" })],
     "octo-cat/secret-plan": [commit("b1", { authorDate: "2026-03-05T09:00:00Z" })],
-    "acme-labs/client-app": [commit("c1")],
+    "acme-labs/client-app": [
+      commit("c1"),
+      commit("c2", {
+        authorDate: "2026-03-09T09:00:00Z",
+        files: [{ path: "src/imported/big.ts", added: 6000, removed: 2 }],
+      }),
+    ],
     "someone/lib": [commit("d1", { files: [{ path: "lib.py", added: 4, removed: 0 }] })],
     "third/party": [commit("e1")],
     "acme-labs/open-tool": [commit("f1")],
@@ -201,9 +207,20 @@ describe("collect", () => {
       issuesOpened: 0,
       linesAdded: 10,
       linesRemoved: 2,
+      importedAdded: 0,
+      importedRemoved: 0,
       languages: [{ name: "TypeScript", added: 10, removed: 2 }],
     });
     expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });
+    // A commit over the import threshold counts as a commit, with its lines as imported lines in no language.
+    expect(row("R_client", "2026-03-09")).toMatchObject({
+      commits: 1,
+      linesAdded: 0,
+      linesRemoved: 0,
+      importedAdded: 6000,
+      importedRemoved: 2,
+      languages: [],
+    });
     expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
     expect(row("R_thing", "2026-03-04")).toMatchObject({ commits: 0, issuesOpened: 1 });
     expect(row("R_plan", "2026-03-05")).toMatchObject({ commits: 1 });

@@ -26,6 +26,8 @@ export function day(date: string, repoId: string, n: number, language = "TypeScr
     issuesOpened: n,
     linesAdded: 10 * n,
     linesRemoved: n,
+    importedAdded: 0,
+    importedRemoved: 0,
     languages: [{ name: language, added: 10 * n, removed: n }],
   };
 }

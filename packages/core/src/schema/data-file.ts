@@ -44,7 +44,9 @@ const counts = {
   issuesOpened: Count,
 };
 
-const activity = { ...counts, linesAdded: Count, linesRemoved: Count };
+const lines = { linesAdded: Count, linesRemoved: Count, importedAdded: Count, importedRemoved: Count };
+
+const activity = { ...counts, ...lines };
 
 const GroupDay = Type.Object(
   {
@@ -56,8 +58,8 @@ const GroupDay = Type.Object(
   { additionalProperties: false },
 );
 
-// A shown repo's day. An anonymous row whose show level is "counts" has no lines fields at all, so what a row shows is
-// visible in the file's shape.
+// A shown repo's day. What a row shows is visible in the file's shape: an anonymous row at show level "counts" has no
+// lines fields, and one at "counts" or "lines" has no languages.
 const RepoDay = Type.Object(
   {
     date: IsoDate,
@@ -65,6 +67,9 @@ const RepoDay = Type.Object(
     ...counts,
     linesAdded: Type.Optional(Count),
     linesRemoved: Type.Optional(Count),
+    importedAdded: Type.Optional(Count),
+    importedRemoved: Type.Optional(Count),
+    languages: Type.Optional(Languages),
   },
   { additionalProperties: false },
 );

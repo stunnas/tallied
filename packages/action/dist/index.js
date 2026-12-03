@@ -6947,6 +6947,22 @@ var require_public_api = __commonJS(function(exports) {
 // packages/action/src/main.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
+
+// packages/core/src/languages/language-lines.ts
+function byLinesChanged(a, b) {
+  return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+function sumLanguageLines(lists, nameOf = (name) => name) {
+  const totals = new Map;
+  for (const list of lists) {
+    for (const language of list ?? []) {
+      const name = nameOf(language.name);
+      const total = totals.get(name) ?? { added: 0, removed: 0 };
+      totals.set(name, { added: total.added + language.added, removed: total.removed + language.removed });
+    }
+  }
+  return [...totals.entries()].filter(([, t]) => t.added + t.removed > 0).map(([name, t]) => ({ name, added: t.added, removed: t.removed })).sort(byLinesChanged);
+}
 // packages/core/src/languages/linguist-languages.json
 var linguist_languages_default = {
   source: "https://github.com/github-linguist/linguist/tree/e0c78d62c42abae6122235d8e68a7aa43eef89da/lib/linguist",
@@ -12211,10 +12227,28 @@ var ACTIVITY_FIELDS = [
   "reviews",
   "issuesOpened",
   "linesAdded",
-  "linesRemoved"
+  "linesRemoved",
+  "importedAdded",
+  "importedRemoved"
+];
+var LINE_FIELDS = [
+  "linesAdded",
+  "linesRemoved",
+  "importedAdded",
+  "importedRemoved"
 ];
 function emptyActivity() {
-  return { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, linesAdded: 0, linesRemoved: 0 };
+  return {
+    commits: 0,
+    prsOpened: 0,
+    prsMerged: 0,
+    reviews: 0,
+    issuesOpened: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+    importedAdded: 0,
+    importedRemoved: 0
+  };
 }
 function ownerOf(name) {
   return name.split("/")[0] ?? "";
@@ -15467,7 +15501,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.4.0";
+var SCHEMA_VERSION = "0.5.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -15562,8 +15596,13 @@ var AnonymousNumber = Integer({
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.'
 });
 var ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"];
+var SHOW_LEVEL_FIELDS = {
+  counts: { lines: false, languages: false },
+  lines: { lines: true, languages: false },
+  everything: { lines: true, languages: true }
+};
 var AnonymousShow = Enum(ANONYMOUS_SHOW_LEVELS, {
-  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed), or everything (plus its languages by name, which can identify a project, once per-repo rows carry languages; until then it shows the same as lines). The repo counts in full in every total either way."
+  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews, issues), lines (plus lines added and removed, imported lines included), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
 });
 var TimeZone = String2({
   pattern: "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
@@ -15628,14 +15667,18 @@ function checkShape(collected, config, file, path = "tallied.json") {
   const unnamedNames = new Set(unnamed.map((r) => r.name.toLowerCase()));
   const labelsSeen = new Set;
   const countsOnlyKeys = new Set;
+  const noLanguageKeys = new Set;
   for (const row of file.repos) {
     let valid;
     if (row.kind === "anonymous") {
       const n = anonymousLabelNumber(row.name) ?? 0;
       valid = showByNumber.has(n) && !labelsSeen.has(n);
       labelsSeen.add(n);
-      if (showByNumber.get(n) === "counts")
+      const show = showByNumber.get(n);
+      if (show === "counts")
         countsOnlyKeys.add(row.key);
+      if (show === "counts" || show === "lines")
+        noLanguageKeys.add(row.key);
     } else {
       valid = !unnamedNames.has(row.name.toLowerCase());
     }
@@ -15647,10 +15690,13 @@ function checkShape(collected, config, file, path = "tallied.json") {
     add("row-not-opted-in");
   if (file.privateRepos !== undefined && !config.private.showCount)
     add("private-count");
-  if (file.repoDays.some((r) => countsOnlyKeys.has(r.repo) && (("linesAdded" in r) || ("linesRemoved" in r)))) {
+  const showsMore = (r) => countsOnlyKeys.has(r.repo) && LINE_FIELDS.some((field) => (field in r)) || noLanguageKeys.has(r.repo) && ("languages" in r);
+  if (file.repoDays.some(showsMore))
     add("anonymous-row-shows-more");
-  }
-  const names = file.days.flatMap((r) => r.languages.map((l) => l.name));
+  const names = [
+    ...file.days.flatMap((r) => r.languages.map((l) => l.name)),
+    ...file.repoDays.flatMap((r) => (r.languages ?? []).map((l) => l.name))
+  ];
   if (names.some((name) => !isPublishableLanguage(name)))
     add("language-not-known");
   return violations;
@@ -15673,7 +15719,8 @@ var counts = {
   reviews: Count,
   issuesOpened: Count
 };
-var activity = { ...counts, linesAdded: Count, linesRemoved: Count };
+var lines = { linesAdded: Count, linesRemoved: Count, importedAdded: Count, importedRemoved: Count };
+var activity = { ...counts, ...lines };
 var GroupDay = _Object_({
   date: IsoDate,
   group: Union([GroupLabel, Null()], { description: "A group's label, or null for all groups together." }),
@@ -15685,7 +15732,10 @@ var RepoDay = _Object_({
   repo: RepoKey,
   ...counts,
   linesAdded: Optional(Count),
-  linesRemoved: Optional(Count)
+  linesRemoved: Optional(Count),
+  importedAdded: Optional(Count),
+  importedRemoved: Optional(Count),
+  languages: Optional(Languages)
 }, { additionalProperties: false });
 var Repo = Union([
   _Object_({
@@ -15928,7 +15978,7 @@ function groupBy(items, key) {
 }
 
 // packages/core/src/publish/publish.ts
-var COUNT_FIELDS = ACTIVITY_FIELDS.filter((f) => f !== "linesAdded" && f !== "linesRemoved");
+var COUNT_FIELDS = ACTIVITY_FIELDS.filter((f) => !LINE_FIELDS.includes(f));
 function publish(collected, config) {
   const exposure = planExposure(collected, {
     anonymousRows: config.private.anonymousRows,
@@ -15955,8 +16005,15 @@ function publish(collected, config) {
       if (shown === undefined)
         continue;
       const counts = Object.fromEntries(COUNT_FIELDS.map((field) => [field, row[field]]));
-      const withLines = exposure.anonymousShow.get(row.repo) !== "counts";
-      pushIfActive(repoDays, withLines ? { date, repo: shown.key, ...counts, linesAdded: row.linesAdded, linesRemoved: row.linesRemoved } : { date, repo: shown.key, ...counts });
+      const lines = Object.fromEntries(LINE_FIELDS.map((field) => [field, row[field]]));
+      const shows = SHOW_LEVEL_FIELDS[exposure.anonymousShow.get(row.repo) ?? "everything"];
+      pushIfActive(repoDays, {
+        date,
+        repo: shown.key,
+        ...counts,
+        ...shows.lines ? lines : {},
+        ...shows.languages ? { languages: publishedLanguages([row]) } : {}
+      });
     }
   }
   repoDays.sort((a, b) => compare2(a.date, b.date) || keyNumber(a.repo) - keyNumber(b.repo));
@@ -15983,20 +16040,14 @@ function publish(collected, config) {
 }
 function totals(rows) {
   const figures = emptyActivity();
-  const languages = new Map;
   for (const row of rows) {
     for (const field of ACTIVITY_FIELDS)
       figures[field] += row[field];
-    for (const language of row.languages) {
-      const name = publishedLanguage(language.name);
-      const t = languages.get(name) ?? { added: 0, removed: 0 };
-      languages.set(name, { added: t.added + language.added, removed: t.removed + language.removed });
-    }
   }
-  return {
-    ...figures,
-    languages: [...languages.entries()].filter(([, t]) => t.added + t.removed > 0).map(([name, t]) => ({ name, added: t.added, removed: t.removed })).sort((a, b) => b.added + b.removed - (a.added + a.removed) || compare2(a.name, b.name))
-  };
+  return { ...figures, languages: publishedLanguages(rows) };
+}
+function publishedLanguages(rows) {
+  return sumLanguageLines(rows.map((row) => row.languages), publishedLanguage);
 }
 function pushIfActive(list, row) {
   const values = Object.values(row);
@@ -19271,6 +19322,7 @@ function meaningIssues2(file) {
   file.repoDays.forEach((row, index) => {
     if (!repoKeys.has(row.repo))
       issues.push({ path: pointer3("repoDays", index, "repo"), message: "names a repo key not in repos" });
+    issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
   });
   return issues;
 }
@@ -20008,7 +20060,7 @@ function countCommits(commits, identity, options) {
     }
   }
   return [...days.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([date, day]) => {
-    const languages = [...day.languages.entries()].map(([name, lines]) => ({ name, added: Math.round(lines.added), removed: Math.round(lines.removed) })).filter((language) => language.added > 0 || language.removed > 0).sort((a, b) => b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : 1));
+    const languages = [...day.languages.entries()].map(([name, lines]) => ({ name, added: Math.round(lines.added), removed: Math.round(lines.removed) })).filter((language) => language.added > 0 || language.removed > 0).sort(byLinesChanged);
     return {
       date,
       commits: day.commits,
@@ -20310,7 +20362,7 @@ async function collect(input) {
     const key = `${date} ${repo}`;
     let existing = days.get(key);
     if (existing === undefined) {
-      existing = { date, repo, ...zeroActivity(), languages: [] };
+      existing = { date, repo, ...emptyActivity(), languages: [] };
       days.set(key, existing);
     }
     return existing;
@@ -20351,6 +20403,8 @@ async function collect(input) {
       target.commits += day.commits;
       target.linesAdded += day.linesAdded;
       target.linesRemoved += day.linesRemoved;
+      target.importedAdded += day.importedAdded;
+      target.importedRemoved += day.importedRemoved;
       target.languages = day.languages;
     }
   }
@@ -20367,9 +20421,6 @@ async function collect(input) {
     terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer),
     problems
   };
-}
-function zeroActivity() {
-  return { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, linesAdded: 0, linesRemoved: 0 };
 }
 function compareText2(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;

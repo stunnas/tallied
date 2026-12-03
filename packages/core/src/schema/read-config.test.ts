@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Issue, Parsed } from "./issues.ts";
 import { MAX_CONFIG_BYTES, readConfig } from "./read-config.ts";
 
-const MINIMAL = `schemaVersion: 0.4.0
+const MINIMAL = `schemaVersion: 0.5.0
 sources:
   - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
 `;
@@ -30,7 +30,7 @@ describe("readConfig accepts", () => {
     expect(readConfig(MINIMAL)).toEqual({
       ok: true,
       value: {
-        schemaVersion: "0.4.0",
+        schemaVersion: "0.5.0",
         timezone: undefined,
         sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
         groups: [{ label: "All", sources: ["s1"], repos: [], countReposYouDontOwn: true }],
@@ -46,7 +46,7 @@ describe("readConfig accepts", () => {
 
   test("a full config, with comments, where groups inherit the global settings unless they set their own", () => {
     const result = readConfig(`# My stats
-schemaVersion: 0.4.0
+schemaVersion: 0.5.0
 timezone: Europe/Berlin
 sources:
   - label: s1
@@ -71,7 +71,7 @@ languages: { top: 8, minShare: 0.02 }
     expect(result).toEqual({
       ok: true,
       value: {
-        schemaVersion: "0.4.0",
+        schemaVersion: "0.5.0",
         timezone: "Europe/Berlin",
         sources: [
           { label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" },
@@ -182,7 +182,7 @@ describe("readConfig refuses a config whose parts don't fit together", () => {
   });
 
   test("repeated source labels, secret names and group labels, and a source listed twice in a group", () => {
-    const text = `schemaVersion: 0.4.0
+    const text = `schemaVersion: 0.5.0
 sources:
   - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
   - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
@@ -257,7 +257,7 @@ groups:
   });
 
   test("no sources at all", () => {
-    expect(pathsOf("schemaVersion: 0.4.0\nsources: []\n")).toContain("/sources");
+    expect(pathsOf("schemaVersion: 0.5.0\nsources: []\n")).toContain("/sources");
   });
 });
 
@@ -276,7 +276,7 @@ describe("readConfig messages never contain a value read from the file", () => {
       "secret-project",
     ],
     ["a newer version", "schemaVersion: 0.42.0\nsources: []\n", "0.42"],
-    ["a YAML syntax error", "schemaVersion: 0.4.0\nsources: [secret-project\n", "secret-project"],
+    ["a YAML syntax error", "schemaVersion: 0.5.0\nsources: [secret-project\n", "secret-project"],
   ])("%s", (_, text, value) => {
     const issues = issuesOf(readConfig(text));
     expect(issues.length).toBeGreaterThan(0);
@@ -286,16 +286,16 @@ describe("readConfig messages never contain a value read from the file", () => {
 
 describe("readConfig refuses unsafe or unreadable YAML", () => {
   test("a syntax error, reported by code and position", () => {
-    const issues = issuesOf(readConfig("schemaVersion: 0.4.0\nsources: [secret-project\n"));
+    const issues = issuesOf(readConfig("schemaVersion: 0.5.0\nsources: [secret-project\n"));
     expect(issues[0]?.message).toMatch(/^YAML [A-Z_]+ at line \d+, column \d+$/);
   });
 
   test("a duplicate key", () => {
-    expect(issuesOf(readConfig(`${MINIMAL}schemaVersion: 0.4.0\n`))[0]?.message).toStartWith("YAML DUPLICATE_KEY");
+    expect(issuesOf(readConfig(`${MINIMAL}schemaVersion: 0.5.0\n`))[0]?.message).toStartWith("YAML DUPLICATE_KEY");
   });
 
   test("aliases, which could expand a small file into a huge one", () => {
-    const text = `schemaVersion: 0.4.0
+    const text = `schemaVersion: 0.5.0
 sources:
   - &a { label: s1, kind: github, secret: TALLIED_SOURCE_1 }
 groups:
@@ -329,10 +329,10 @@ exclude: [*a]
   });
 
   test.each([
-    ["missing", "sources: []\n", "is missing or not a version such as 0.4.0"],
-    ["not a version", "schemaVersion: one\n", "is missing or not a version such as 0.4.0"],
-    ["newer", "schemaVersion: 0.5.0\n", "is newer than this version of Tallied reads (0.4.0)"],
-    ["older", "schemaVersion: 0.0.1\n", "is older than this version of Tallied reads (0.4.0)"],
+    ["missing", "sources: []\n", "is missing or not a version such as 0.5.0"],
+    ["not a version", "schemaVersion: one\n", "is missing or not a version such as 0.5.0"],
+    ["newer", "schemaVersion: 0.6.0\n", "is newer than this version of Tallied reads (0.5.0)"],
+    ["older", "schemaVersion: 0.0.1\n", "is older than this version of Tallied reads (0.5.0)"],
   ])("a schemaVersion that's %s", (_, text, message) => {
     expect(issuesOf(readConfig(text))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -343,7 +343,7 @@ exclude: [*a]
     ["a plain value", "hello\n"],
   ])("%s, which isn't a config", (_, text) => {
     expect(issuesOf(readConfig(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.4.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.5.0" },
     ]);
   });
 });
