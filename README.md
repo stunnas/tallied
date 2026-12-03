@@ -56,11 +56,15 @@ Both files carry a `schemaVersion`; which versions a reader accepts is set out i
 
 Private work counts in full in every total: commits, PRs, reviews, issues, lines and languages, overall and per group.
 What Tallied never publishes is a name or identifier you haven't chosen to show. A group whose only active repo is a
-private one shows that repo's figures and languages, so choose groups with that in mind. Once sources exist, a repo is
-left out of the counts entirely by leaving it out of the source token's repo selection, or, for repos you don't own,
-with `countReposYouDontOwn: false`.
+private one shows that repo's figures and languages, so choose groups with that in mind. A source counts every repo its
+owner owns except forks. Leaving a private repo out of the source token's repo selection keeps it out of the counts; a
+public repo can't be left out yet, since every token can read all public repos. Repos no source owns count only with
+`countReposYouDontOwn` (on by default) or when a group lists them in its `repos`. The rules are in the header of
+`packages/source-github/src/collect.ts`.
 
-- Public repos, and private repos you list in `named.repos`, appear by name.
+- Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
+  that isn't in `named.owners` (and doesn't own your Tallied repo): they count like private ones, since their names
+  would show the owner.
 - A private repo in `private.anonymousRows` appears as "Private project N", with the number stored in its entry so the
   label stays on its repo. Its `show` level limits only that row's own figures. Opting a repo in publishes its whole
   history.
