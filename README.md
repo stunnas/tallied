@@ -116,8 +116,8 @@ registered with the runner as secrets before anything about the run is logged, s
 aren't built yet, so a run publishes a data file with no activity in it.
 
 **The widening gate** (`packages/core/src/publish/widening.ts`, whose header lists the widening changes). A config
-change that would show more is published only on a run the owner of the Tallied repo starts or re-runs by hand on the
-default branch with the workflow's "Approve waiting changes" box ticked (`packages/action/src/approval.ts`). The
+change that would show more is published only on a new run (never a re-run) the owner of the Tallied repo starts by hand
+on the default branch with the workflow's "Approve waiting changes" box ticked (`packages/action/src/approval.ts`). The
 approved settings are the `settings` of the `tallied.json` deployed to Pages, which the `read` job finds through the
 Pages API (`baseline.ts`, with `pages: read`) and reads as untrusted input: it can only narrow the config, never add to
 it. Until a change is approved, each run publishes with the config narrowed to the approved settings and lists what's
