@@ -12,6 +12,7 @@
 //
 // A rate with nothing to divide (no PRs merged or closed) is undefined; a per-review figure with no reviews is 0.
 
+import { medianBin } from "../bins.ts";
 import { DURATION_HOUR_RANGES, firstReviewsPublished, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { type MetricScope, rowsIn, type SizeBin, sizeBins } from "./scope.ts";
@@ -59,18 +60,6 @@ function timeBins(records: readonly (Readonly<Record<string, number>> | undefine
     bins: DURATION_HOUR_RANGES.map((range, bin) => ({ ...range, count: counts[bin] ?? 0 })),
     medianBin: medianBin(counts),
   };
-}
-
-/** The bin holding the middle count, the lower middle of an even number: the ⌈n/2⌉-th smallest. */
-function medianBin(counts: readonly number[]): number | undefined {
-  const total = counts.reduce((sum, n) => sum + n, 0);
-  if (total === 0) return undefined;
-  let seen = 0;
-  for (const [bin, n] of counts.entries()) {
-    seen += n;
-    if (seen >= Math.ceil(total / 2)) return bin;
-  }
-  return undefined;
 }
 
 /** Whether first-review waits were published for the scope's rows. */
