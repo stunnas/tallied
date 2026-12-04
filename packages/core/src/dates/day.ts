@@ -59,3 +59,19 @@ export function requireDate(date: string, what: string): void {
     throw new Error(`${what} must be a real date as YYYY-MM-DD`);
   }
 }
+
+/** Every month from `first` to `last`, both YYYY-MM, in order. */
+export function monthsBetween(first: string, last: string): string[] {
+  const months: string[] = [];
+  let [year, month] = first.split("-").map(Number) as [number, number];
+  for (;;) {
+    const current = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+    months.push(current);
+    if (current >= last) return months;
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+}
