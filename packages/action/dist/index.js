@@ -21713,6 +21713,7 @@ var ELEMENT_NAMES = [
   "defs",
   "title",
   "desc",
+  "metadata",
   "style",
   "symbol",
   "use",
@@ -21746,10 +21747,11 @@ var ELEMENT_NAMES = [
   "set"
 ];
 var ELEMENTS = new Set(ELEMENT_NAMES);
-var TEXT_ELEMENTS = set("text", "tspan", "title", "desc", "style");
+var TEXT_ELEMENTS = set("text", "tspan", "title", "desc", "metadata", "style");
 var ALLOWED_CHILDREN = new Map([
   ["title", set()],
   ["desc", set()],
+  ["metadata", set()],
   ["style", set()],
   ["text", set("tspan", "animate", "animateTransform", "set")],
   ["tspan", set("tspan", "animate", "animateTransform", "set")]
