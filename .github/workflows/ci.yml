@@ -222,6 +222,27 @@ jobs:
           GITLEAKS_ENABLE_COMMENTS: false # report in the job log; no PR comments needed
           GITLEAKS_VERSION: 8.30.1 # released 2026-03-21; pinned, so use the same version for local scans; bump by hand
       # .gitattributes marks the Action's bundle -diff, so git shows its changes as binary and the commit scan above
-      # skips them. Scan the file itself, with the gitleaks the step above installed.
-      - name: Scan the Action's bundle
-        run: gitleaks dir packages/action/dist --redact --no-banner --exit-code 1
+      # skips them. git's --text shows them, so the history is scanned again with it: a secret added to the bundle and
+      # removed in a later commit is found too. Both steps use the gitleaks the step above puts on the PATH; if it ever
+      # stops doing that, they fail rather than pass.
+      - name: gitleaks finds a secret in a -diff file's history with --text
+        run: |
+          repo="$RUNNER_TEMP/gitleaks-check"
+          git init -q "$repo"
+          cd "$repo"
+          git config user.name ci
+          git config user.email ci@example.com
+          echo 'bundle.js -diff' > .gitattributes
+          echo 'x' > bundle.js
+          git add -A
+          git commit -qm one
+          # A made-up token, made here so it's in no commit of this repo; --redact keeps it out of the log.
+          printf 'const k = "ghp_%s";\n' "$(head -c 60 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 36)" > bundle.js
+          git commit -qam two
+          echo 'x' > bundle.js
+          git commit -qam three
+          status=0
+          gitleaks git --redact --no-banner --log-opts="--text" . || status=$?
+          if [ "$status" != 1 ]; then echo "gitleaks didn't report the secret (exit $status)" >&2; exit 1; fi
+      - name: Scan the history again, with -diff files (the Action's bundle) read as text
+        run: gitleaks git --redact --no-banner --log-opts="--text"
