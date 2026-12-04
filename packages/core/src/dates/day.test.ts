@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
-import { addDays, dayFormatter, generatedDay, hourFormatter, requireDate, weekdayOf } from "./day.ts";
+import {
+  addDays,
+  dayFormatter,
+  filledMonths,
+  generatedDay,
+  hourFormatter,
+  monthsBetween,
+  requireDate,
+  weekdayOf,
+} from "./day.ts";
 
 function dataFile(extra: Partial<DataFile> = {}): DataFile {
   return {
@@ -88,5 +97,26 @@ describe("requireDate", () => {
 
   test("accepts a real date, a leap day included", () => {
     expect(() => requireDate("2028-02-29", "the day")).not.toThrow();
+  });
+});
+
+describe("monthsBetween and filledMonths", () => {
+  test("list every month from the first to the last, across a year end, and fill the gaps", () => {
+    expect(monthsBetween("2026-03", "2026-03")).toEqual(["2026-03"]);
+    expect(monthsBetween("2025-11", "2026-02")).toEqual(["2025-11", "2025-12", "2026-01", "2026-02"]);
+    expect(
+      filledMonths(
+        new Map([
+          ["2026-02", 3],
+          ["2025-12", 1],
+        ]),
+        () => 0,
+      ),
+    ).toEqual([
+      { month: "2025-12", value: 1 },
+      { month: "2026-01", value: 0 },
+      { month: "2026-02", value: 3 },
+    ]);
+    expect(filledMonths(new Map(), () => 0)).toEqual([]);
   });
 });

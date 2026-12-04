@@ -35,7 +35,21 @@ export {
   type TimeBin,
   type TimeBins,
 } from "./metrics/pr-and-review.ts";
-export type { MetricScope, SizeBin } from "./metrics/scope.ts";
+export {
+  DORMANT_AFTER_DAYS,
+  type MonthCount,
+  type ProjectLife,
+  type ProjectLifeRepo,
+  type ProjectState,
+  projectLife,
+  type Reach,
+  type Releases,
+  reach,
+  releases,
+  type TestShare,
+  testShare,
+} from "./metrics/reach-and-life.ts";
+export type { MetricScope, MetricSpan, SizeBin } from "./metrics/scope.ts";
 export {
   type Calendar,
   type CommitStyleSummary,

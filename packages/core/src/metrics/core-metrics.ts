@@ -11,6 +11,7 @@
 // A scope picks the rows (scope.ts). A repo row shows what its show level allows: an anonymous row at "counts" has no
 // lines and one at "counts" or "lines" no languages, and the metrics say so with undefined rather than report zero.
 
+import { filledMonths } from "../dates/day.ts";
 import { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "../languages/language-lines.ts";
 import { OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
@@ -110,12 +111,9 @@ export function languagesOverTime(
       byMonth.set(month, counted);
     }
   }
-  const active = [...byMonth.keys()].sort();
-  const [first, last] = [active[0], active.at(-1)];
-  if (first === undefined || last === undefined) return { languages: named, months: [] };
   return {
     languages: named,
-    months: monthsBetween(first, last).map((month) => ({ month, lines: byMonth.get(month) ?? emptyMonth() })),
+    months: filledMonths(byMonth, emptyMonth).map(({ month, value }) => ({ month, lines: value })),
   };
 }
 
@@ -138,20 +136,4 @@ function folded(all: readonly LanguageLineCount[], settings: LanguageSettings): 
   const result = named.map((language) => ({ ...language, share: share(language) }));
   if (other.added + other.removed > 0) result.push({ ...other, share: share(other) });
   return result;
-}
-
-/** Every month from `first` to `last`, both YYYY-MM, in order. */
-function monthsBetween(first: string, last: string): string[] {
-  const months: string[] = [];
-  let [year, month] = first.split("-").map(Number) as [number, number];
-  for (;;) {
-    const current = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
-    months.push(current);
-    if (current >= last) return months;
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
 }
