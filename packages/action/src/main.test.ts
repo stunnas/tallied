@@ -92,6 +92,7 @@ function fakeCollect(calls: CollectInput[], fail?: unknown, problems: string[] =
           commitTimes: [Date.parse("2026-12-01T09:00:00Z"), Date.parse("2026-12-01T09:20:00Z")],
         },
       ],
+      followers: 5,
       terms: { unnamedOwners: [{ login: "acme-labs", nodeId: "O_acme" }], emails: ["octo@example.com"] },
       problems,
     };
@@ -213,6 +214,8 @@ describe("main read", () => {
     expect(calls[0]?.talliedOwner).toBe("octo-cat");
     const total = written.days.find((day: { group: string | null }) => day.group === null);
     expect(total).toMatchObject({ date: "2026-12-01", commits: 2, linesAdded: 10 });
+    // The followers collect returns reach the data file.
+    expect(written.followers).toBe(5);
     expect(JSON.stringify(written)).not.toContain("acme");
   });
 

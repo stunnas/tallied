@@ -29,7 +29,7 @@ const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.7.0",
+    schemaVersion: "0.8.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
     settings: {
@@ -102,12 +102,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.7.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.8.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.7.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.8.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -127,9 +127,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.7.0"],
-    ["newer", "0.8.0", "is newer than this version of Tallied reads (0.7.0)"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.7.0)"],
+    ["missing", undefined, "is missing or not a version such as 0.8.0"],
+    ["newer", "0.9.0", "is newer than this version of Tallied reads (0.8.0)"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.8.0)"],
   ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -211,6 +211,14 @@ describe("readDataFile refuses dates and zones that don't exist", () => {
 });
 
 describe("readDataFile accepts what the publisher writes", () => {
+  test("test lines exactly equal to a row's lines", () => {
+    const file = sample();
+    const [first, ...rest] = file.days;
+    expect(read({ ...file, days: [{ ...(first as DataFile["days"][number]), testLines: 135 }, ...rest] }).ok).toBe(
+      true,
+    );
+  });
+
   test("a repo row with no lines fields or commit sizes, as a counts-only anonymous row has", () => {
     const file = sample();
     const row = {
@@ -247,6 +255,12 @@ describe("readDataFile accepts what the publisher writes", () => {
       (row) => ({ ...row, commitSizes: [4, 0, 0, 0, 0, 0] }),
       "/days/0/commitSizes",
       "adds up to more than the row's commits",
+    ],
+    [
+      "more test lines than lines",
+      (row) => ({ ...row, testLines: 136 }),
+      "/days/0/testLines",
+      "is more than the row's lines",
     ],
     [
       "merge times that don't add up to the merged PRs",
@@ -313,6 +327,11 @@ describe("readDataFile accepts what the publisher writes", () => {
     expect(issuesOf(read({ ...file, repoDays: sized }))).toContainEqual({
       path: "/repoDays/0/commitSizes",
       message: "adds up to more than the row's commits",
+    });
+    const tested = [{ ...file.repoDays[0], testLines: 136 } as DataFile["repoDays"][number]];
+    expect(issuesOf(read({ ...file, repoDays: tested }))).toContainEqual({
+      path: "/repoDays/0/testLines",
+      message: "is more than the row's lines",
     });
     // Time bins run "0" to "6"; each record is checked by the schema, so the row's counts are left in step.
     for (const field of ["prFirstReviewHours", "reviewResponseHours"] as const) {

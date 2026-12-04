@@ -94,6 +94,7 @@ function meaningIssues(file: DataFile): Issue[] {
     issues.push(...languageIssues(row.languages, "days", index));
     issues.push(...commitIssues(row, "days", index));
     issues.push(...prFlowIssues(row, "days", index));
+    issues.push(...lineIssues(row, "days", index));
   });
   // An anonymous row's label must carry a number the settings list, as "Private project N".
   const numbers = new Set(settings.anonymousRows.map((row) => row.number));
@@ -108,6 +109,7 @@ function meaningIssues(file: DataFile): Issue[] {
     issues.push(...languageIssues(row.languages ?? [], "repoDays", index));
     issues.push(...commitIssues(row, "repoDays", index));
     issues.push(...prFlowIssues(row, "repoDays", index));
+    issues.push(...lineIssues(row, "repoDays", index));
   });
   return issues;
 }
@@ -198,4 +200,14 @@ function languageIssues(languages: readonly { name: string }[], table: string, r
     }
   });
   return issues;
+}
+
+/** A row's test lines are some of its lines, never more. */
+function lineIssues(
+  row: { linesAdded?: number; linesRemoved?: number; testLines?: number },
+  table: string,
+  index: number,
+): Issue[] {
+  if ((row.testLines ?? 0) <= (row.linesAdded ?? 0) + (row.linesRemoved ?? 0)) return [];
+  return [{ path: pointer(table, index, "testLines"), message: "is more than the row's lines" }];
 }

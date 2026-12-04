@@ -1,6 +1,7 @@
 // Turns the config's GitHub sources into what core publishes: the repos that count, each with its groups, and one row
-// per repo per day with commits, lines and commit style from git (core's commits/commit-style.ts) and PRs, reviews and
-// issues from the API. The rules:
+// per repo per day with commits, lines and commit style from git (core's commits/commit-style.ts), and PRs, reviews,
+// issues and the user's releases from the API. Each repo also carries its stars, forks and creation time (core
+// publishes them only for public and named repos), and the result the user's followers. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
 //   missing, repeated or unknown token stops the collect. Every token must act for the user, the account that owns the
@@ -23,6 +24,8 @@
 // - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
 //   own, those outside every source owner, read with the first source's token (so a private repo only a later source
 //   sees gets its commits but not these); each counts only in a collected repo.
+// - Releases: the user's published releases (drafts left out, prereleases counted) in source owners' repos only, read
+//   with each source's token, on the day each was published; releases in repos no source owns aren't read.
 // - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config;
 //   then no history is read and no repos or rows come back, since the run stops anyway. A failed read of GitHub or of
 //   a repo's history stops the collect, naming only the source's label.
@@ -80,6 +83,8 @@ export type CollectTerms = Pick<LeakTerms, "unnamedOwners" | "emails">;
 export interface CollectResult {
   readonly repos: readonly CollectedRepo[];
   readonly days: readonly CollectedDay[];
+  /** The user's followers now, from the first source's read. */
+  readonly followers?: number;
   readonly terms: CollectTerms;
   /** Repos the config names that can't be used, by their place in the config. Any problem should stop the run. */
   readonly problems: readonly string[];
@@ -176,13 +181,15 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     reviews: inCounted(lists.flatMap((list) => list.reviews)),
     issues: inCounted(lists.flatMap((list) => list.issues)),
   };
-  for (const day of apiDays(apiLists, timezone)) {
+  const releases = inCounted(reads.flatMap(({ read }) => read.releases));
+  for (const day of apiDays({ ...apiLists, releases }, timezone)) {
     const target = row(day.date, day.repo);
     target.prsOpened += day.prsOpened;
     target.prsMerged += day.prsMerged;
     target.reviews += day.reviews;
     target.issuesOpened += day.issuesOpened;
     addPrFlowInto(target, day);
+    if ((day.releases ?? 0) > 0) target.releases = (target.releases ?? 0) + (day.releases ?? 0);
   }
 
   const readHistory = input.readHistory ?? readRepo;
@@ -210,6 +217,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       target.languages = day.languages;
       addCommitStyle(target, day);
       target.commitTimes = [...target.commitTimes, ...day.commitTimes];
+      if (day.testLines > 0) target.testLines = (target.testLines ?? 0) + day.testLines;
     }
   }
 
@@ -221,7 +229,11 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       ownerId: repo.ownerId,
       private: repo.private || unnamedOwnerIds.has(repo.ownerDatabaseId),
       groups: config.groups.map((group) => group.label).filter((label) => groups.has(label)),
+      stars: repo.stars,
+      forks: repo.forks,
+      createdAt: repo.createdAt,
     })),
+    followers: firstRead.followers,
     days: [...days.values()].sort((a, b) => compareText(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
     terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer),
     problems,

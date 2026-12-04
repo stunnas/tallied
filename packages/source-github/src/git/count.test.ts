@@ -130,6 +130,7 @@ describe("bots", () => {
         languages: [{ name: "TypeScript", added: 5, removed: 0 }],
         importedAdded: 0,
         importedRemoved: 0,
+        testLines: 0,
         // The bots' chore and ci commits are left out before their types are read.
         commitHours: { "9": 1 },
         commitTypes: { feat: 1 },
@@ -360,6 +361,36 @@ describe("countCommits on hand-written history", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  test("counts the lines in test files apart, within the day's lines and with the co-author share", () => {
+    const tested = commit({
+      files: [
+        { path: "src/a.ts", added: 6, removed: 2 },
+        { path: "src/a.test.ts", added: 3, removed: 1 },
+        { path: "tests/helpers.py", added: 2, removed: 0 },
+      ],
+    });
+    expect(run([tested])[0]).toMatchObject({ linesAdded: 11, linesRemoved: 3, testLines: 6 });
+    const split = commit({ coAuthors: ["Mona <mona@example.com>"], files: tested.files });
+    expect(run([split], { coAuthoredLines: "split" })[0]?.testLines).toBe(3);
+    // A third of a line in each of two test files rounds to no lines in either language, but to one test line on its
+    // own: the day's test lines are kept within its lines.
+    const thirds = commit({
+      coAuthors: ["Mona <mona@example.com>", "Bo <bo@example.com>"],
+      files: [
+        { path: "a.test.ts", added: 1, removed: 0 },
+        { path: "test_x.py", added: 1, removed: 0 },
+      ],
+    });
+    expect(run([thirds], { coAuthoredLines: "split" })[0]).toMatchObject({
+      linesAdded: 0,
+      linesRemoved: 0,
+      testLines: 0,
+    });
+    // An import's lines are in no language, so none of them are test lines either.
+    const imported = commit({ files: [{ path: "tests/big.ts", added: 6000, removed: 0 }] });
+    expect(run([imported])[0]?.testLines).toBe(0);
   });
 
   test("types every merge as none, even one whose subject is a Conventional Commit", () => {

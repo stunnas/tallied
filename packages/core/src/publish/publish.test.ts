@@ -381,3 +381,97 @@ describe("PR flow and review figures", () => {
     },
   );
 });
+
+describe("reach, releases and test lines", () => {
+  // Each repo has its own stars, forks and creation time, so a mix-up shows: the public and named repos' come out, and
+  // no unnamed private repo's figures or creation day appear anywhere in the file.
+  const reached = REPOS.map((r, i) => ({
+    ...r,
+    stars: 101 + i * 1000,
+    forks: 202 + i * 1000,
+    createdAt: `2025-06-${String(10 + i).padStart(2, "0")}T23:30:00Z`,
+  }));
+  const tested = [
+    { ...day(D, ID.pub, 1), releases: 1, testLines: 3 },
+    { ...day(D, ID.anon, 4), releases: 2, testLines: 8 },
+  ];
+
+  test("gives public and named repos their stars, forks and creation day, and the file the followers", () => {
+    const out = publish({ ...collected(reached, tested), followers: 42, timezone: "Asia/Tokyo" }, cfg);
+    // The public repo is REPOS[0]: 23:30 UTC on 10 June is 11 June in Tokyo.
+    expect(out.repos.find((r) => r.key === "r1")).toEqual({
+      key: "r1",
+      kind: "public",
+      name: "octo-cat/site",
+      stars: 101,
+      forks: 202,
+      created: "2025-06-11",
+    });
+    expect(out.repos.find((r) => r.key === "r2")).toMatchObject({
+      kind: "named",
+      stars: 1101,
+      forks: 1202,
+      created: "2025-06-12",
+    });
+    const text = JSON.stringify(out);
+    for (const [i, r] of reached.entries()) {
+      if (i < 2) continue;
+      for (const value of [
+        String(r.stars),
+        String(r.forks),
+        `2025-06-${String(11 + i).padStart(2, "0")}`,
+        r.createdAt,
+      ]) {
+        expect(text).not.toContain(value);
+      }
+    }
+    expect(out.repos.find((r) => r.key === "r3")).toEqual({ key: "r3", kind: "anonymous", name: "Private project 1" });
+    expect(out.followers).toBe(42);
+    expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
+  });
+
+  test("gives a creation day in a zone behind UTC, and none for a time that won't parse", () => {
+    // 03:30 UTC on 10 June is still 9 June in Los Angeles.
+    const early = REPOS.map((r) => ({ ...r, createdAt: "2025-06-10T03:30:00Z" }));
+    const la = publish({ ...collected(early, tested), timezone: "America/Los_Angeles" }, cfg);
+    expect(la.repos.find((r) => r.key === "r1")).toMatchObject({ created: "2025-06-09" });
+    const bad = REPOS.map((r) => ({ ...r, stars: 1, createdAt: "not a time" }));
+    expect(publish(collected(bad, tested), cfg).repos.find((r) => r.key === "r1")).not.toHaveProperty("created");
+  });
+
+  test("leaves out followers and a repo's reach when the source didn't give them", () => {
+    const out = publish(collected(REPOS, tested), cfg);
+    expect(out).not.toHaveProperty("followers");
+    expect(out.repos.find((r) => r.key === "r1")).toEqual({ key: "r1", kind: "public", name: "octo-cat/site" });
+  });
+
+  test("adds up releases and test lines in group rows, and leaves them out of a row with none", () => {
+    const out = publish(collected(REPOS, tested), cfg);
+    expect(out.days.find((r) => r.group === "Studio")).toMatchObject({ releases: 3, testLines: 11 });
+    expect(out.days.find((r) => r.group === null)).toMatchObject({ releases: 3, testLines: 11 });
+    expect(out.repoDays.find((r) => r.repo === "r1")).toMatchObject({ releases: 1, testLines: 3 });
+    // Client is acme's repos: acme/beta (Client only) had a day with neither.
+    const withClient = publish(collected(REPOS, [...tested, day(D, ID.p2, 20)]), cfg);
+    const client = withClient.days.find((r) => r.group === "Client");
+    expect(client).toMatchObject({ commits: 20 });
+    expect(client).not.toHaveProperty("releases");
+    expect(client).not.toHaveProperty("testLines");
+    const quiet = publish(collected(REPOS, [day(D, ID.pub, 1)]), cfg);
+    expect(quiet.days[0]).not.toHaveProperty("releases");
+    expect(quiet.days[0]).not.toHaveProperty("testLines");
+  });
+
+  test.each<AnonymousShowLevel>(["counts", "lines", "everything"])(
+    "%s: an anonymous row keeps its releases, and test lines only from lines",
+    (show) => {
+      const out = publish(
+        collected(REPOS, tested),
+        config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show }] } }),
+      );
+      const row = out.repoDays.find((r) => r.repo === "r3");
+      expect(row?.releases).toBe(2);
+      expect(row?.testLines).toEqual(show === "counts" ? undefined : 8);
+      expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
+    },
+  );
+});

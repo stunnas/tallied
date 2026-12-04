@@ -19,6 +19,7 @@
 // ready is timed from its opening.
 
 import { COMMIT_SIZE_BINS, sizeBin } from "../commits/commit-style.ts";
+import { addCounts } from "../publish/sparse.ts";
 import type { DataFile } from "../schema/data-file.ts";
 
 /** Each time bin's lower bound in hours; DURATION_HOUR_BIN_TEXT names them. */
@@ -108,11 +109,7 @@ export type MutablePrFlow = { -readonly [K in keyof PrFlow]: PrFlow[K] };
 
 /** Adds `from`'s figures to `into`'s, leaving out what stays empty. */
 export function addPrFlow(into: PrFlow, from: PrFlow): PrFlow {
-  const out: MutablePrFlow = {};
-  for (const field of COUNT_FIELDS) {
-    const sum = (into[field] ?? 0) + (from[field] ?? 0);
-    if (sum > 0) out[field] = sum;
-  }
+  const out: MutablePrFlow = { ...addCounts(into, from, COUNT_FIELDS) };
   for (const field of RECORD_FIELDS) {
     const sum: Record<string, number> = {};
     for (const record of [into[field], from[field]]) {

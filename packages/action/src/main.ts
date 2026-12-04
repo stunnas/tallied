@@ -185,7 +185,11 @@ async function collectSources(
       wf.setSecret,
     );
     return {
-      activity: { repos: result.repos, days: result.days },
+      activity: {
+        repos: result.repos,
+        days: result.days,
+        ...(result.followers === undefined ? {} : { followers: result.followers }),
+      },
       terms: result.terms,
       sourceProblems: [...result.problems],
     };

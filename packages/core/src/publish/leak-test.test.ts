@@ -242,6 +242,23 @@ describe("checkShape catches a file with the wrong shape", () => {
       atLines,
     ],
     [
+      "test lines on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, testLines: 1 } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    ...(["stars", "forks", "created"] as const).map((field): [string, (f: DataFile) => DataFile, ShapeRule] => [
+      `an anonymous row carrying a repo's ${field}`,
+      (f) => ({
+        ...f,
+        repos: f.repos.map((r) =>
+          r.kind === "anonymous"
+            ? ({ ...r, [field]: field === "created" ? "2025-01-01" : 4 } as DataFile["repos"][number])
+            : r,
+        ),
+      }),
+      "anonymous-row-shows-more",
+    ]),
+    [
       "PR sizes on a counts-only anonymous row",
       (f) => ({
         ...f,

@@ -53,7 +53,7 @@ export interface ReadRunInput {
   /** Why a ticked approval box didn't approve this run (approval.ts), for the summary. */
   readonly approvalRefusal?: string;
   /** What the sources collected, with the config publishingConfig gave. Without it the data file has no activity. */
-  readonly activity?: Pick<Collected, "repos" | "days">;
+  readonly activity?: Pick<Collected, "repos" | "days" | "followers">;
   /** The leak terms the sources found: unnamed source owners and the user's emails. */
   readonly terms?: Pick<LeakTerms, "unnamedOwners" | "emails">;
   /** Problems the sources found, such as a repo the config names that can't be used. Any stops the run. */
@@ -98,6 +98,7 @@ export function readRun(input: ReadRunInput): ReadRunResult {
     timezone: config.timezone ?? DEFAULTS.timezone,
     repos: input.activity?.repos ?? [],
     days: input.activity?.days ?? [],
+    ...(input.activity?.followers === undefined ? {} : { followers: input.activity.followers }),
   };
   const dataFile = publish(collected, config);
   // Compact: the file is for programs, and indentation makes a large account's file about two-thirds larger.

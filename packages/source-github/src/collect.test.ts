@@ -11,7 +11,7 @@ const NOW = new Date("2026-12-03T12:00:00Z");
 const MY_EMAIL = "octo@example.com";
 
 const REPOS = {
-  tool: repoNode("R_tool", "octo-cat/tool", { databaseId: 700001 }),
+  tool: repoNode("R_tool", "octo-cat/tool", { databaseId: 700001, stargazerCount: 12, forkCount: 2 }),
   plan: repoNode("R_plan", "octo-cat/secret-plan", { isPrivate: true, databaseId: 700002 }),
   fork: repoNode("R_fork", "octo-cat/someones-fork", { isFork: true, databaseId: 700003 }),
   empty: repoNode("R_empty", "octo-cat/nothing-yet", { isEmpty: true, databaseId: 700004 }),
@@ -20,6 +20,20 @@ const REPOS = {
   thing: { ...repoNode("R_thing", "other/thing", { databaseId: 700007 }), owner: { id: "U_other", databaseId: 78 } },
   openTool: repoNode("R_open", "acme-labs/open-tool", { databaseId: 700008 }),
   hidden: { ...repoNode("R_hidden", "third/party", { databaseId: 700009 }), owner: { id: "U_third", databaseId: 79 } },
+};
+const release = (publishedAt: string, login: string, isPrerelease = false) => ({
+  publishedAt,
+  isDraft: false,
+  isPrerelease,
+  author: { login },
+});
+const RELEASES: Record<string, object[]> = {
+  R_tool: [
+    release("2026-03-02T15:00:00Z", ME.login),
+    release("2026-03-03T15:00:00Z", "mona"),
+    release("2026-03-05T09:00:00Z", ME.login, true),
+  ],
+  R_fork: [release("2026-03-02T15:00:00Z", ME.login)],
 };
 const BY_ID = new Map(Object.values(REPOS).map((repo) => [repo.id, repo] as const));
 
@@ -63,8 +77,17 @@ function github(
           repositoryOwner: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: repos } },
         },
       }),
-      Releases: () => ({ data: { nodes: [] } }),
-      Followers: () => ({ data: { viewer: { followers: { totalCount: 3 } } } }),
+      // octo-cat/tool has the user's release on 2 March, a prerelease on the 5th and someone else's on the 3rd, which
+      // isn't counted; the fork, which isn't collected, has one of the user's too.
+      Releases: (variables) => ({
+        data: {
+          nodes: (variables.ids as string[]).map((id) => ({
+            id,
+            releases: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: RELEASES[id] ?? [] },
+          })),
+        },
+      }),
+      Followers: () => ({ data: { viewer: { followers: { totalCount: owner === ME ? 3 : 8 } } } }),
       ReposById: (variables) => ({
         data: {
           nodes: (variables.ids as string[]).map((id) =>
@@ -128,7 +151,16 @@ function setup(
   const clones: { name: string; token: string | undefined }[] = [];
   const history: Record<string, LogCommit[]> = {
     "octo-cat/tool": [commit("a1"), commit("a2", { authorEmail: "mona@example.com" })],
-    "octo-cat/secret-plan": [commit("b1", { authorDate: "2026-03-05T09:00:00Z" })],
+    // Its commit touches a test file too: its 4 test lines reach the day's row.
+    "octo-cat/secret-plan": [
+      commit("b1", {
+        authorDate: "2026-03-05T09:00:00Z",
+        files: [
+          { path: "src/a.ts", added: 10, removed: 2 },
+          { path: "tests/plan.test.ts", added: 3, removed: 1 },
+        ],
+      }),
+    ],
     "acme-labs/client-app": [
       commit("c1"),
       commit("c2", {
@@ -219,6 +251,7 @@ describe("collect", () => {
       // Its PR: 3 lines added and 1 removed, merged two hours after opening.
       prSizes: [1, 0, 0, 0, 0, 0],
       prMergeHours: { "1": 1 },
+      releases: 1,
     });
     expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });
     // A commit over the import threshold counts as a commit, with its lines as imported lines in no language.
@@ -231,6 +264,10 @@ describe("collect", () => {
       languages: [],
       commitSizes: [0, 0, 0, 0, 0, 1],
     });
+    expect(days.some((day) => day.repo === "R_tool" && day.date === "2026-03-03")).toBe(false);
+    expect(row("R_tool", "2026-03-05")).toMatchObject({ releases: 1 });
+    expect(row("R_plan", "2026-03-05")).toMatchObject({ commits: 1, linesAdded: 13, linesRemoved: 3, testLines: 4 });
+    expect(days.some((day) => day.repo === "R_fork")).toBe(false);
     expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
     expect(row("R_thing", "2026-03-04")).toMatchObject({
       commits: 0,
@@ -294,6 +331,14 @@ describe("collect", () => {
     const result = await collect(input);
     expect(result.repos.find((repo) => repo.name === "acme-labs/open-tool")?.private).toBe(true);
     expect(result.repos.find((repo) => repo.name === "octo-cat/tool")?.private).toBe(false);
+    // Each repo carries its stars, forks and creation time, and the result the user's followers.
+    expect(result.repos.find((repo) => repo.name === "octo-cat/tool")).toMatchObject({
+      stars: 12,
+      forks: 2,
+      createdAt: "2024-01-01T00:00:00Z",
+    });
+    // The first source's count: s2's token reads 8, but every token acts for the same user.
+    expect(result.followers).toBe(3);
   });
 
   test("refuses an unnamed source owner's public repo listed by node ID anywhere in the config", async () => {
@@ -503,5 +548,18 @@ describe("what core publishes from it", () => {
         .sort();
     expect(leak(result.terms)).toEqual(["email", "unnamed-owner", "unnamed-owner"]);
     expect(leak({ unnamedOwners: [], emails: [] })).toEqual([]);
+  });
+});
+
+describe("collect's releases in another time zone", () => {
+  test("puts a release on its day in the configured zone", async () => {
+    // 15:00 UTC on 2 March is midnight on the 3rd in Tokyo.
+    const { input } = setup({}, { timezone: "Asia/Tokyo" });
+    const { days } = await collect(input);
+    const releases = days.filter((day) => day.repo === "R_tool" && day.releases !== undefined);
+    expect(releases.map((day) => [day.date, day.releases])).toEqual([
+      ["2026-03-03", 1],
+      ["2026-03-05", 1],
+    ]);
   });
 });

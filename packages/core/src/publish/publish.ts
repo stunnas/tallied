@@ -10,14 +10,17 @@
 // times of all the repos the row covers (commits/commit-style.ts has the rules); the times themselves are never
 // published. PR flow and review figures (prs/pr-flow.ts) are summed per row like the activity counts, each left out of
 // a row that has none; first-review times, a collaborator's timing, appear only with `firstReviewTimes` and then only
-// in group rows and public repos' own rows.
+// in group rows and public repos' own rows. Releases go in every row; lines in test files, like other lines, need show
+// level "lines". Public and named repos' entries carry their stars, forks and creation day, and the file the user's
+// followers: snapshots from when it was made, not daily figures.
 
 import { sessionsByDate } from "../commits/commit-style.ts";
+import { dayFormatter } from "../dates/day.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
 import { addPrFlow, firstReviewsPublished, type PrFlow } from "../prs/pr-flow.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
-import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
+import type { DataFile, DataFileRepo, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 import { SHOW_LEVEL_FIELDS } from "../schema/fields.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import {
@@ -25,12 +28,15 @@ import {
   addCommitStyle,
   type Collected,
   type CollectedDay,
+  type CollectedRepo,
+  EXTRA_COUNTS,
   emptyActivity,
   emptyCommitStyle,
   LINE_FIELDS,
 } from "./collected.ts";
 import { planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
+import { addCounts } from "./sparse.ts";
 
 type LineField = (typeof LINE_FIELDS)[number];
 
@@ -45,6 +51,8 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     namedRepos: config.named.repos,
   });
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
+  const reposById = new Map(collected.repos.map((r) => [r.id, r]));
+  const dayOf = dayFormatter(collected.timezone);
   // A day for a repo the run doesn't know is a collector bug, not activity to count.
   for (const d of collected.days) {
     if (!groupsOf.has(d.repo)) throw new Error(`Collected activity on ${d.date} names a repo that wasn't collected`);
@@ -105,6 +113,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
           sizes: shows.lines,
           firstReviews: firstReviewsPublished(config.firstReviewTimes, shown.kind),
         }),
+        ...releasesAndTestLinesOf([row], { testLines: shows.lines }),
         ...(shows.languages ? { languages: publishedLanguages([row]) } : {}),
       });
     }
@@ -124,9 +133,10 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
       showCount: config.private.showCount,
       firstReviewTimes: config.firstReviewTimes,
     },
-    repos: [...exposure.shown.values()],
+    repos: [...exposure.shown.entries()].map(([id, shown]) => withReach(shown, reposById.get(id), dayOf)),
     days,
     repoDays,
+    ...(collected.followers === undefined ? {} : { followers: collected.followers }),
   };
   if (config.private.showCount) {
     return { ...file, privateRepos: collected.repos.filter((r) => r.private).length };
@@ -146,8 +156,20 @@ function totals(rows: readonly CollectedDay[], firstReviewTimes: boolean) {
     ...figures,
     ...style,
     ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewsPublished(firstReviewTimes, undefined) }),
+    ...releasesAndTestLinesOf(rows, { testLines: true }),
     languages: publishedLanguages(rows),
   };
+}
+
+/** Releases and, when asked for, test lines of a set of repo-days, each left out when zero. */
+function releasesAndTestLinesOf(
+  rows: readonly CollectedDay[],
+  include: { testLines: boolean },
+): { releases?: number; testLines?: number } {
+  let counts: Partial<Record<(typeof EXTRA_COUNTS)[number], number>> = {};
+  for (const row of rows) counts = addCounts(counts, row, EXTRA_COUNTS);
+  const { testLines, ...rest } = counts;
+  return { ...rest, ...(include.testLines && testLines !== undefined ? { testLines } : {}) };
 }
 
 /** The PR and review figures of a set of repo-days, with PR sizes and first-review times only when asked for. */
@@ -206,4 +228,23 @@ function compare(a: string, b: string): number {
 
 function keyNumber(key: string): number {
   return Number(key.slice(1));
+}
+
+/**
+ * A shown repo's row, with its stars, forks and creation day when it's public or named. An anonymous row gets none of
+ * them: a private project's age or popularity could point at it.
+ */
+function withReach(
+  shown: DataFileRepo,
+  repo: CollectedRepo | undefined,
+  dayOf: (isoDate: string) => string | undefined,
+): DataFileRepo {
+  if (shown.kind === "anonymous" || repo === undefined) return shown;
+  const created = repo.createdAt === undefined ? undefined : dayOf(repo.createdAt);
+  return {
+    ...shown,
+    ...(repo.stars === undefined ? {} : { stars: repo.stars }),
+    ...(repo.forks === undefined ? {} : { forks: repo.forks }),
+    ...(created === undefined ? {} : { created }),
+  };
 }

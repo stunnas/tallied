@@ -16,6 +16,7 @@ export { dayFormatter, hourFormatter } from "./dates/day.ts";
 export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";
 export { isKnownLanguage, languageOfPath, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
 export { MAX_CHECKED_PATH, type SkippedPath, skippedPath } from "./languages/paths.ts";
+export { isTestPath } from "./languages/test-paths.ts";
 export {
   type ActivityCounts,
   activityCounts,
@@ -82,6 +83,7 @@ export { checkShape, type ShapeRule, type ShapeViolation } from "./publish/leak-
 export { type LeakInput, type LeakViolation, leakTest } from "./publish/leak-test.ts";
 export { type LeakTerms, type OutputFile, scanText, type TextRule, type TextViolation } from "./publish/leak-text.ts";
 export { publish } from "./publish/publish.ts";
+export { addCounts } from "./publish/sparse.ts";
 export {
   type ApprovedSettings,
   describeChange,
