@@ -65,6 +65,24 @@ const TEXT_PAIRS: [string, string][] = [
 const MARKS = ["play", "chart.1", "chart.2", "chart.3", "chart.4"];
 const MARK_GROUNDS = ["surface.card", "surface.page"];
 const SHADOW_LEVELS = ["0", "1", "2", "3"];
+// Which face fills each type role, per preset: display for the hero figure and headings, text for title, body, label
+// and caption, mono for figures. A preset whose faces include no mono face falls back to Geist Mono for figures.
+const FACE_ROLES = ["display", "text", "mono"] as const;
+const MONO_FALLBACK = "Geist Mono";
+const EXPECTED_ROLES: Record<string, [display: string, text: string, mono: string]> = {
+  signal: ["Bricolage Grotesque", "Geist", "Geist Mono"],
+  instrument: ["IBM Plex Sans", "IBM Plex Sans", "IBM Plex Mono"],
+  ledger: ["Schibsted Grotesk", "Schibsted Grotesk", "JetBrains Mono"],
+  monochrome: ["Geist", "Geist", "Geist Mono"],
+  "high-contrast": ["Atkinson Hyperlegible", "Atkinson Hyperlegible", "Geist Mono"],
+  matrix: ["VT323", "IBM Plex Mono", "IBM Plex Mono"],
+  synthwave: ["Orbitron", "Geist", "Geist Mono"],
+  sunrise: ["Outfit", "Outfit", "Geist Mono"],
+  "deep-sea": ["Sora", "Sora", "Geist Mono"],
+  forest: ["Manrope", "Manrope", "Geist Mono"],
+  bubblegum: ["Fredoka", "Fredoka", "Geist Mono"],
+  ember: ["Unbounded", "Geist", "Geist Mono"],
+};
 
 describe("token file shape", () => {
   const all = allTokens(file);
@@ -167,6 +185,21 @@ describe("preset themes", () => {
       const extensions = group(file, `theme.${id}`).$extensions;
       const faces = isGroup(extensions) ? extensions["tallied.faces"] : undefined;
       expect(Array.isArray(faces) && faces.length > 0 && faces.every((f) => typeof f === "string")).toBe(true);
+    });
+
+    test(`${id} maps a face to each type role, from its own faces or the mono fallback`, () => {
+      const extensions = group(file, `theme.${id}`).$extensions;
+      const faces = isGroup(extensions) ? extensions["tallied.faces"] : undefined;
+      const roles = isGroup(extensions) ? extensions["tallied.roles"] : undefined;
+      if (!Array.isArray(faces) || !isGroup(roles)) throw new Error(`${id} has no faces or roles`);
+      expect(Object.keys(roles).sort()).toEqual([...FACE_ROLES].sort());
+      for (const role of FACE_ROLES) {
+        const face = roles[role];
+        expect(faces.includes(face as string) || (role === "mono" && face === MONO_FALLBACK)).toBe(true);
+      }
+      // Every face the preset lists fills at least one role, so none is embedded for nothing.
+      expect(faces.filter((face) => !FACE_ROLES.some((role) => roles[role] === face))).toEqual([]);
+      expect(FACE_ROLES.map((role) => roles[role])).toEqual(EXPECTED_ROLES[id] ?? []);
     });
 
     for (const mode of MODES) {
