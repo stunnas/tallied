@@ -2,14 +2,38 @@
 // must agree on the figures' shape and on the trophies.
 
 import { describe, expect, test } from "bun:test";
-import { type DataFile, profileFigures, SCHEMA_VERSION, TROPHY_IDS } from "@tallied/core";
-import { profileCard, renderCard, TROPHY_ICONS } from "@tallied/render-cards";
+import {
+  type DataFile,
+  PROFILE_LANGUAGES,
+  type ProfileFigures,
+  profileFigures,
+  SCHEMA_VERSION,
+  TROPHY_IDS,
+} from "@tallied/core";
+import {
+  type ProfileFigures as DrawnFigures,
+  LANGUAGE_COLORS,
+  profileCard,
+  renderCard,
+  TROPHY_ICONS,
+} from "@tallied/render-cards";
+
+// core and render-cards each declare the figures; each must be the other.
+const sameFigures: [
+  ProfileFigures extends DrawnFigures ? true : false,
+  DrawnFigures extends ProfileFigures ? true : false,
+] = [true, true];
+void sameFigures;
 
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
 
 describe("the profile card from a data file", () => {
   test("render-cards has an icon for every trophy core can earn, and none for another", () => {
     expect(Object.keys(TROPHY_ICONS).sort()).toEqual([...TROPHY_IDS].sort());
+  });
+
+  test("core shows no more languages than render-cards has colors for, beside Other's", () => {
+    expect(PROFILE_LANGUAGES + 1).toBe(LANGUAGE_COLORS.length);
   });
 
   test("core's figures draw as a card that passes the card check", async () => {
@@ -34,7 +58,7 @@ describe("the profile card from a data file", () => {
     const figures = profileFigures(file, { languages: { top: 5, minShare: 0.01 }, cards: { trophies: [] } }, "octo");
     const card = await renderCard(profileCard(figures, { preset: "signal", mode: "auto", width: "narrow" }), FONTS);
     expect(card.alt).toBe(
-      "@octo, past year: 0 commits, 0 PRs merged, 0 reviews, 0-day streak. Languages: no languages yet. 1 public repo · private work counted, not named.",
+      "@octo, past year: 0 commits, 0 PRs merged, 0 reviews, 0-day streak. Languages: no languages yet. 1 public repo, private work counted, not named.",
     );
   });
 });
