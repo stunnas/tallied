@@ -221,3 +221,39 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false # report in the job log; no PR comments needed
           GITLEAKS_VERSION: 8.30.1 # released 2026-03-21; pinned, so use the same version for local scans; bump by hand
+      # .gitattributes marks the Action's bundle -diff, so git shows its changes as binary and the commit scan above
+      # skips them. git's --text shows them, so every run scans the whole history again with it (--all, since giving
+      # --log-opts drops gitleaks' own default of every ref): a secret added to the bundle and removed in a later commit
+      # is found too. Both steps use the gitleaks the step above puts on the PATH. gitleaks exits 0 when git fails (it
+      # reports "0 commits scanned"), so each step checks what it printed as well as how it exited.
+      - name: gitleaks finds a secret in a -diff file's history with --text
+        run: |
+          repo="$RUNNER_TEMP/gitleaks-check"
+          git init -q "$repo"
+          cd "$repo"
+          git config user.name ci
+          git config user.email ci@example.com
+          echo 'bundle.js -diff' > .gitattributes
+          echo 'x' > bundle.js
+          git add -A
+          git commit -qm one
+          # A made-up token, made here so it's in no commit of this repo; --redact keeps it out of the log.
+          printf 'const k = "ghp_%s";\n' "$(head -c 60 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 36)" > bundle.js
+          git commit -qam two
+          echo 'x' > bundle.js
+          git commit -qam three
+          status=0
+          output=$(gitleaks git --redact --no-banner --exit-code 2 --log-opts="--text --all" . 2>&1) || status=$?
+          if [ "$status" != 2 ] || ! grep -qF "leaks found: 1" <<< "$output"; then
+            echo "gitleaks didn't report the secret (exit $status): $output" >&2; exit 1
+          fi
+      - name: Scan the history again, with -diff files (the Action's bundle) read as text
+        run: |
+          status=0
+          output=$(gitleaks git --redact --no-banner --log-opts="--text --all" 2>&1) || status=$?
+          echo "$output"
+          if [ "$status" != 0 ]; then exit "$status"; fi
+          commits=$(git rev-list --count --all --no-merges)
+          if grep -qF "ERR" <<< "$output" || ! grep -qE "(^|[^0-9])$commits commits scanned" <<< "$output"; then
+            echo "gitleaks reported an error or didn't scan all $commits commits" >&2; exit 1
+          fi

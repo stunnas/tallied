@@ -37,7 +37,7 @@ the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version
 | `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/` |
 | `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                 |
 | `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size  |
-| `gitleaks git --redact`                                    | Scans the history for secrets                                                 |
+| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included           |
 | `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with a token that sees no private repo            |
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
