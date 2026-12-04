@@ -58,7 +58,8 @@ writes, and `tallied.json`, the data file every output will read. Each is writte
 the TypeScript types and the JSON Schema. `readConfig` and `readDataFile` check a file in stages: size, parsing,
 version, schema, then the rules a schema can't express (such as references between fields, repeated entries, real dates
 and time zones, language names from GitHub Linguist's list in daily and per-repo rows, commit hours and types that add
-up to each row's commits, merge times and review outcomes that add up to its merged PRs and reviews, and test lines
+up to each row's commits, subject lengths no more than its commits, session lengths that add up to its sessions and
+agree with their minutes, merge times and review outcomes that add up to its merged PRs and reviews, and test lines
 within each row's lines). They return the problems from the first stage that finds any, each as a path into the file and
 a message that never contains a value read from the file. The published copies in `packages/core/schemas/` are generated
 by `bun run schemas`; a test fails if they drift from the source.
@@ -83,7 +84,7 @@ else's first review is published only with `firstReviewTimes` (see below). The r
 lines, those in test files (the rule is in `packages/core/src/languages/test-paths.ts`). A public or named repo's own
 entry carries its stars, forks and creation day, and the file your follower count, as they were when the file was made;
 an unnamed private repo's never appear, even in a total. The file also says whether `tallied.yml` sets `timezone` or
-leaves the UTC default (`timezoneSet`), so figures read by time of day can wait until it's set. What Tallied never publishes is a name or identifier you
+leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What Tallied never publishes is a name or identifier you
 haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
 choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
 the source token's repo selection keeps it out of the counts; a public repo can't be left out yet, since every token can
