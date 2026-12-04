@@ -1,0 +1,144 @@
+// What every trophy reads: the card's year, the 365 days ending on the day the data file was made, with the metrics
+// several trophies share worked out at most once, and the shape of a trophy's definition.
+
+import { medianBin } from "../bins.ts";
+import { addDays, generatedDay } from "../dates/day.ts";
+import type { LanguageLineCount } from "../languages/language-lines.ts";
+import { sumLanguageLines } from "../languages/language-lines.ts";
+import { type PrFlowMetric, prFlow, type ReviewDepthMetric, reviewDepth } from "../metrics/pr-and-review.ts";
+import { type Releases, releases, type TestShare, testShare } from "../metrics/reach-and-life.ts";
+import { type CountBin, inSpan, isActive, type Row, rowsIn } from "../metrics/scope.ts";
+import {
+  CALENDAR_DAYS,
+  type CommitStyleSummary,
+  commitStyle,
+  type Sessions,
+  type Streaks,
+  sessions,
+  streaks,
+  type TimePatterns,
+  timePatterns,
+} from "../metrics/time-and-style.ts";
+import type { DataFile } from "../schema/data-file.ts";
+
+/** The card whose figure earns a trophy, in the order cards show them. */
+export const TROPHY_CARDS = ["activity", "rhythm", "pull-requests", "languages", "commit-style", "projects"] as const;
+export type TrophyCard = (typeof TROPHY_CARDS)[number];
+
+/**
+ * A setting a trophy reads, which must be on for it to be earned. Any trophy read by hour of day or by day must list
+ * "timezone": until tallied.yml sets one, days and hours count in UTC.
+ */
+export type TrophySetting = "timezone" | "firstReviewTimes";
+
+/** The fewest commits, merges, reviews or first reviews a share or median is read from; "over" means one more. */
+export const MIN_SAMPLE = 10;
+
+/** The fewest lines changed a share of lines is read from. */
+export const MIN_LINES = 1000;
+
+export interface Year {
+  readonly file: DataFile;
+  readonly from: string;
+  readonly to: string;
+  /** The all-groups rows in the year. */
+  readonly rows: readonly Row[];
+  /** The days in the year with any activity. */
+  readonly active: ReadonlySet<string>;
+  readonly style: CommitStyleSummary;
+  readonly patterns: TimePatterns;
+  readonly sessions: Sessions;
+  readonly streaks: Streaks;
+  readonly flow: PrFlowMetric;
+  readonly depth: ReviewDepthMetric;
+  readonly releases: Releases;
+  readonly testShare: TestShare | undefined;
+  /** Lines changed per language over the year, Other included. */
+  readonly languages: readonly LanguageLineCount[];
+  /** Per-repo rows in the year, as published: public, named and anonymous rows. A repo with no row isn't in it. */
+  readonly repoRows: readonly DataFile["repoDays"][number][];
+}
+
+export function yearOf(file: DataFile): Year {
+  const to = generatedDay(file);
+  const from = addDays(to, -(CALENDAR_DAYS - 1));
+  const span = { from, to };
+  const rows = rowsIn(file, span);
+  const cache = new Map<string, unknown>();
+  const once = <T>(key: string, make: () => T): T => {
+    if (!cache.has(key)) cache.set(key, make());
+    return cache.get(key) as T;
+  };
+  return {
+    file,
+    from,
+    to,
+    rows,
+    active: new Set(rows.filter(isActive).map((row) => row.date)),
+    get style() {
+      return once("style", () => commitStyle(file, span));
+    },
+    get patterns() {
+      return once("patterns", () => timePatterns(file, span));
+    },
+    get sessions() {
+      return once("sessions", () => sessions(file, span));
+    },
+    get streaks() {
+      return once("streaks", () => streaks(file, span));
+    },
+    get flow() {
+      return once("flow", () => prFlow(file, span));
+    },
+    get depth() {
+      return once("depth", () => reviewDepth(file, span));
+    },
+    get releases() {
+      return once("releases", () => releases(file, span));
+    },
+    get testShare() {
+      return once("testShare", () => testShare(file, span));
+    },
+    get languages() {
+      return once("languages", () => sumLanguageLines(rows.map((row) => row.languages)));
+    },
+    get repoRows() {
+      return once("repoRows", () => file.repoDays.filter((row) => inSpan(row.date, span)));
+    },
+  };
+}
+
+export interface Definition {
+  readonly id: string;
+  readonly name: string;
+  readonly card: TrophyCard;
+  readonly needs?: readonly TrophySetting[];
+  /** The five levels' thresholds, lowest first; left out for a trophy without levels, earned when `measure` is 1. */
+  readonly levels?: (year: Year) => readonly number[];
+  /** The value, or undefined when there's too little to read it from. */
+  readonly measure: (year: Year) => number | undefined;
+}
+
+/** Five fixed thresholds. */
+export const ladder =
+  (...thresholds: [number, number, number, number, number]) =>
+  () =>
+    thresholds;
+
+/** 1 when earned, 0 when not: a trophy without levels. */
+export const earnedIf = (earned: boolean) => (earned ? 1 : 0);
+
+export const sum = (values: readonly number[]) => values.reduce((total, n) => total + n, 0);
+
+/** A share from 0 to 1 in percent, to one decimal. */
+export const percent = (share: number) => Math.round(share * 1000) / 10;
+
+/** The counts in the bins `pick` chooses. */
+export const countIn = (bins: readonly CountBin[], pick: (bin: CountBin) => boolean) =>
+  sum(bins.filter(pick).map((bin) => bin.count));
+
+/** The bin holding the middle count, or undefined for none. */
+export function medianOf<T extends { readonly count: number }>(bins: readonly T[]): T | undefined {
+  const index = medianBin(bins.map((bin) => bin.count));
+  return index === undefined ? undefined : bins[index];
+}

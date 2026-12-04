@@ -6963,6 +6963,18 @@ function binRanges(lows) {
     return { from: low, to: next === undefined ? undefined : next - 1 };
   });
 }
+function medianBin(counts) {
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  if (total === 0)
+    return;
+  let seen = 0;
+  for (const [bin, n] of counts.entries()) {
+    seen += n;
+    if (seen >= Math.ceil(total / 2))
+      return bin;
+  }
+  return;
+}
 
 // packages/core/src/commits/commit-style.ts
 var COMMIT_TYPES = [
@@ -6996,6 +7008,7 @@ function binText(lows, unit = "") {
   return binRanges(lows).map(({ from, to }) => to === undefined ? `${from}${unit} or more` : `${from}-${to}${unit}`).join(", ");
 }
 var SUBJECT_LENGTH_BINS = [0, 30, 50, 72, 100];
+var SUBJECT_LENGTH_RANGES = binRanges(SUBJECT_LENGTH_BINS);
 var SUBJECT_LENGTH_BIN_TEXT = binText(SUBJECT_LENGTH_BINS);
 function subjectLengthBin(subject) {
   return binOf(SUBJECT_LENGTH_BINS, Array.from(subject).length) ?? 0;
@@ -13311,6 +13324,12 @@ function hourFormatter(timezone) {
     return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : undefined;
   };
 }
+function addDays(date, days) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+}
+function weekdayOf(date) {
+  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
 // packages/core/src/languages/language-lines.ts
 function byLinesChanged(a, b) {
   return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -18600,6 +18619,21 @@ function isTestPath(path) {
     return true;
   return TEST_FILE_NAMES.some((pattern) => pattern.test(name));
 }
+// packages/core/src/metrics/scope.ts
+function inSpan(date, span) {
+  return (span.from === undefined || date >= span.from) && (span.to === undefined || date <= span.to);
+}
+function rowsIn(file, scope) {
+  if (scope.repo !== undefined) {
+    const key = scope.repo;
+    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date, scope));
+  }
+  const group = scope.group ?? null;
+  return file.days.filter((row) => row.group === group && inSpan(row.date, scope));
+}
+function isActive(row) {
+  return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
+}
 // packages/core/src/publish/sparse.ts
 function addCounts(into, from, fields) {
   const out = {};
@@ -19881,6 +19915,380 @@ function lineIssues(row, table, index) {
     return [];
   return [{ path: pointer3(table, index, "testLines"), message: "is more than the row's lines" }];
 }
+// packages/core/src/trophies/year.ts
+var MIN_SAMPLE = 10;
+var MIN_LINES = 1000;
+var ladder = (...thresholds) => () => thresholds;
+var earnedIf = (earned) => earned ? 1 : 0;
+var sum2 = (values) => values.reduce((total, n) => total + n, 0);
+var percent = (share) => Math.round(share * 1000) / 10;
+var countIn = (bins, pick) => sum2(bins.filter(pick).map((bin) => bin.count));
+function medianOf(bins) {
+  const index = medianBin(bins.map((bin) => bin.count));
+  return index === undefined ? undefined : bins[index];
+}
+
+// packages/core/src/trophies/activity.ts
+var mondayOf = (date) => addDays(date, -weekdayOf(date));
+function monthStart(date, months) {
+  let month = `${date.slice(0, 7)}-01`;
+  for (let n = 0;n < months; n++)
+    month = `${addDays(month, -1).slice(0, 7)}-01`;
+  return month;
+}
+var ACTIVITY_TROPHIES = [
+  {
+    id: "full-tally",
+    name: "Full Tally",
+    card: "activity",
+    needs: ["timezone"],
+    levels: (year) => {
+      let weeks = 0;
+      for (let monday = mondayOf(year.from);monday <= year.to; monday = addDays(monday, 7))
+        weeks += 1;
+      return [10, 20, 30, 40, weeks];
+    },
+    measure: (year) => new Set([...year.active].map(mondayOf)).size
+  },
+  {
+    id: "every-month",
+    name: "Every Month",
+    card: "activity",
+    needs: ["timezone"],
+    measure: (year) => {
+      const first = monthStart(year.to, 12);
+      const months = new Set(rowsIn(year.file, { from: first, to: year.to }).filter(isActive).map((row) => row.date.slice(0, 7)));
+      return earnedIf(Array.from({ length: 12 }, (_, n) => monthStart(year.to, n + 1).slice(0, 7)).every((m) => months.has(m)));
+    }
+  },
+  {
+    id: "long-gate",
+    name: "Long Gate",
+    card: "activity",
+    needs: ["timezone"],
+    levels: ladder(7, 14, 30, 60, 100),
+    measure: (year) => year.streaks.longest
+  },
+  {
+    id: "steady",
+    name: "Steady",
+    card: "activity",
+    needs: ["timezone"],
+    levels: ladder(25, 50, 100, 150, 200),
+    measure: (year) => year.active.size
+  },
+  {
+    id: "comeback",
+    name: "Comeback",
+    card: "activity",
+    needs: ["timezone"],
+    measure: (year) => {
+      const days = [...year.active].sort();
+      return earnedIf(days.some((day, i) => i > 0 && addDays(days[i - 1] ?? day, 31) <= day));
+    }
+  },
+  {
+    id: "weekends-off",
+    name: "Weekends Off",
+    card: "activity",
+    needs: ["timezone"],
+    levels: ladder(5, 10, 20, 30, 40),
+    measure: (year) => {
+      const workedThatWeek = (saturday) => [1, 2, 3, 4, 5].some((n) => year.active.has(addDays(saturday, -n)));
+      let off = 0;
+      for (let saturday = addDays(mondayOf(year.from), 5);addDays(saturday, 1) <= year.to; saturday = addDays(saturday, 7)) {
+        const quiet = !year.active.has(saturday) && !year.active.has(addDays(saturday, 1));
+        if (saturday >= year.from && quiet && workedThatWeek(saturday))
+          off += 1;
+      }
+      return off;
+    }
+  }
+];
+
+// packages/core/src/trophies/commit-style.ts
+var typeCount = (year, type) => year.style.types.find((t) => t.type === type)?.commits ?? 0;
+function medianUnder(bins, limit) {
+  if (sum2(bins.map((bin) => bin.count)) < MIN_SAMPLE)
+    return;
+  const median = medianOf(bins);
+  return earnedIf(median?.to !== undefined && median.to < limit);
+}
+var COMMIT_STYLE_TROPHIES = [
+  {
+    id: "committed",
+    name: "Committed",
+    card: "commit-style",
+    levels: ladder(50, 100, 250, 500, 1000),
+    measure: (year) => year.style.commits
+  },
+  {
+    id: "tidy-history",
+    name: "Tidy History",
+    card: "commit-style",
+    levels: ladder(50, 60, 70, 80, 90),
+    measure: (year) => year.style.commits < MIN_SAMPLE ? undefined : percent(year.style.conventionalShare)
+  },
+  {
+    id: "small-steps",
+    name: "Small Steps",
+    card: "commit-style",
+    measure: (year) => medianUnder(year.style.sizes ?? [], 50)
+  },
+  {
+    id: "clear-subjects",
+    name: "Clear Subjects",
+    card: "commit-style",
+    measure: (year) => medianUnder(year.style.subjectLengths, 50)
+  },
+  {
+    id: "fixer",
+    name: "Fixer",
+    card: "commit-style",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (y) => typeCount(y, "fix")
+  },
+  {
+    id: "builder",
+    name: "Builder",
+    card: "commit-style",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (y) => typeCount(y, "feat")
+  },
+  {
+    id: "docs-keeper",
+    name: "Docs Keeper",
+    card: "commit-style",
+    levels: ladder(3, 5, 10, 25, 50),
+    measure: (y) => typeCount(y, "docs")
+  },
+  {
+    id: "refactorer",
+    name: "Refactorer",
+    card: "commit-style",
+    levels: ladder(3, 5, 10, 25, 50),
+    measure: (y) => typeCount(y, "refactor")
+  }
+];
+
+// packages/core/src/trophies/languages.ts
+var linesOf = (language) => language.added + language.removed;
+function shares(year) {
+  const total = sum2(year.languages.map(linesOf));
+  if (total < MIN_LINES)
+    return;
+  return year.languages.filter((l) => l.name !== OTHER_LANGUAGE).map((l) => linesOf(l) / total);
+}
+var withShares = (rule) => (year) => {
+  const all = shares(year);
+  return all === undefined ? undefined : earnedIf(rule(all));
+};
+var LANGUAGE_TROPHIES = [
+  {
+    id: "polyglot",
+    name: "Polyglot",
+    card: "languages",
+    levels: ladder(2, 3, 5, 7, 10),
+    measure: (year) => year.languages.filter((l) => l.name !== OTHER_LANGUAGE && linesOf(l) > 0).length
+  },
+  {
+    id: "well-rounded",
+    name: "Well Rounded",
+    card: "languages",
+    measure: withShares((all) => all.filter((share) => share > 0.1).length >= 3)
+  },
+  {
+    id: "specialist",
+    name: "Specialist",
+    card: "languages",
+    measure: withShares((all) => all.some((share) => share >= 0.8))
+  },
+  {
+    id: "bilingual",
+    name: "Bilingual",
+    card: "languages",
+    measure: withShares((all) => all.filter((share) => share > 0.3).length >= 2)
+  }
+];
+
+// packages/core/src/trophies/projects.ts
+var PROJECT_TROPHIES = [
+  {
+    id: "shipped",
+    name: "Shipped",
+    card: "projects",
+    measure: (year) => earnedIf(year.releases.releases > 0)
+  },
+  {
+    id: "shipper",
+    name: "Shipper",
+    card: "projects",
+    levels: ladder(2, 3, 5, 10, 25),
+    measure: (year) => year.releases.releases
+  },
+  {
+    id: "test-minded",
+    name: "Test Minded",
+    card: "projects",
+    levels: ladder(10, 20, 30, 40, 50),
+    measure: (year) => {
+      const share = year.testShare;
+      return share === undefined || share.lines < MIN_LINES ? undefined : percent(share.share);
+    }
+  },
+  {
+    id: "starred",
+    name: "Starred",
+    card: "projects",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => Math.max(0, ...year.file.repos.map((repo) => ("stars" in repo) ? repo.stars ?? 0 : 0))
+  },
+  {
+    id: "followed",
+    name: "Followed",
+    card: "projects",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => year.file.followers ?? 0
+  },
+  {
+    id: "many-projects",
+    name: "Many Projects",
+    card: "projects",
+    levels: ladder(2, 3, 5, 7, 10),
+    measure: (year) => new Set(year.repoRows.filter(isActive).map((row) => row.repo)).size
+  }
+];
+
+// packages/core/src/trophies/pull-requests.ts
+var PULL_REQUEST_TROPHIES = [
+  {
+    id: "first-merge",
+    name: "First Merge",
+    card: "pull-requests",
+    measure: (year) => earnedIf(year.flow.merged > 0)
+  },
+  {
+    id: "merge-train",
+    name: "Merge Train",
+    card: "pull-requests",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => year.flow.merged
+  },
+  {
+    id: "fast-lane",
+    name: "Fast Lane",
+    card: "pull-requests",
+    measure: (year) => {
+      if (year.flow.merged <= MIN_SAMPLE)
+        return;
+      const median = medianOf(year.flow.timeToMerge.bins);
+      return earnedIf(median?.toHours !== undefined && median.toHours <= 1);
+    }
+  },
+  {
+    id: "second-pair-of-eyes",
+    name: "Second Pair of Eyes",
+    card: "pull-requests",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => year.depth.reviews
+  },
+  {
+    id: "thorough",
+    name: "Thorough",
+    card: "pull-requests",
+    measure: (year) => year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)
+  },
+  {
+    id: "well-reviewed",
+    name: "Well Reviewed",
+    card: "pull-requests",
+    needs: ["firstReviewTimes"],
+    measure: (year) => {
+      const wait = year.flow.firstReviewWait;
+      if (wait === undefined || sum2(wait.bins.map((bin) => bin.count)) < MIN_SAMPLE)
+        return;
+      const median = medianOf(wait.bins);
+      return earnedIf(median?.toHours !== undefined && median.toHours <= 24);
+    }
+  },
+  {
+    id: "many-hands",
+    name: "Many Hands",
+    card: "pull-requests",
+    levels: ladder(2, 3, 5, 7, 10),
+    measure: (year) => new Set(year.repoRows.filter((row) => row.prsMerged > 0).map((row) => row.repo)).size
+  }
+];
+
+// packages/core/src/trophies/rhythm.ts
+var RHYTHM_TROPHIES = [
+  {
+    id: "night-owl",
+    name: "Night Owl",
+    card: "rhythm",
+    needs: ["timezone"],
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => sum2(year.patterns.byHour.slice(0, 5))
+  },
+  {
+    id: "early-bird",
+    name: "Early Bird",
+    card: "rhythm",
+    needs: ["timezone"],
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => sum2(year.patterns.byHour.slice(5, 8))
+  },
+  {
+    id: "nine-to-five",
+    name: "Nine to Five",
+    card: "rhythm",
+    needs: ["timezone"],
+    measure: (year) => {
+      const commits = sum2(year.patterns.byHour);
+      if (commits < MIN_SAMPLE)
+        return;
+      const office = sum2(year.patterns.byWeekdayHour.slice(0, 5).map((hours) => sum2(hours.slice(9, 17))));
+      return earnedIf(office >= 0.8 * commits);
+    }
+  },
+  {
+    id: "deep-work",
+    name: "Deep Work",
+    card: "rhythm",
+    levels: ladder(3, 5, 10, 25, 50),
+    measure: (year) => countIn(year.sessions.lengths, (bin) => bin.from > 120)
+  },
+  {
+    id: "quick-fix",
+    name: "Quick Fix",
+    card: "rhythm",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => countIn(year.sessions.lengths, (bin) => bin.to !== undefined && bin.to < 30)
+  },
+  {
+    id: "every-day-of-the-week",
+    name: "Every Day of the Week",
+    card: "rhythm",
+    needs: ["timezone"],
+    measure: (year) => {
+      const commits = sum2(year.patterns.byWeekday);
+      if (commits < MIN_SAMPLE)
+        return;
+      return earnedIf(year.patterns.byWeekday.every((n) => n > 0.1 * commits));
+    }
+  }
+];
+
+// packages/core/src/trophies/trophies.ts
+var DEFINITIONS = [
+  ...ACTIVITY_TROPHIES,
+  ...RHYTHM_TROPHIES,
+  ...PULL_REQUEST_TROPHIES,
+  ...LANGUAGE_TROPHIES,
+  ...COMMIT_STYLE_TROPHIES,
+  ...PROJECT_TROPHIES
+];
+var TROPHY_IDS = DEFINITIONS.map((d) => d.id);
 // packages/source-github/src/api/body.ts
 async function readCapped(response, maxBytes) {
   const declared = Number(response.headers.get("content-length") ?? "0");

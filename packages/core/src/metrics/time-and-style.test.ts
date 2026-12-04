@@ -229,9 +229,9 @@ describe("timePatterns", () => {
 
 describe("sessions", () => {
   test("adds up sessions and their minutes, and gives the average", () => {
-    expect(sessions(file())).toEqual({ sessions: 4, minutes: 45, averageMinutes: 45 / 4 });
-    expect(sessions(file({ days: [] }))).toEqual({ sessions: 0, minutes: 0, averageMinutes: 0 });
-    expect(sessions(file(), { from: "2026-03-04", to: "2026-03-04" })).toEqual({
+    expect(sessions(file())).toMatchObject({ sessions: 4, minutes: 45, averageMinutes: 45 / 4 });
+    expect(sessions(file({ days: [] }))).toMatchObject({ sessions: 0, minutes: 0, averageMinutes: 0 });
+    expect(sessions(file(), { from: "2026-03-04", to: "2026-03-04" })).toMatchObject({
       sessions: 1,
       minutes: 45,
       averageMinutes: 45,
@@ -239,9 +239,39 @@ describe("sessions", () => {
   });
 });
 
+describe("length bins", () => {
+  test("sessions by length and commits by subject length, added up bin by bin", () => {
+    const binned = file({
+      days: [
+        day("2026-03-02", {
+          commits: 3,
+          sessions: 2,
+          sessionMinutes: 130,
+          sessionLengths: [1, 0, 0, 1],
+          subjectLengths: [1, 2, 0, 0, 0],
+        }),
+        day("2026-03-03", {
+          commits: 2,
+          sessions: 1,
+          sessionMinutes: 40,
+          sessionLengths: [0, 1, 0, 0],
+          subjectLengths: [0, 1, 1, 0, 0],
+        }),
+      ],
+    });
+    expect(sessions(binned).lengths.map((bin) => [bin.from, bin.to, bin.count])).toEqual([
+      [0, 29, 1],
+      [30, 59, 1],
+      [60, 120, 0],
+      [121, undefined, 1],
+    ]);
+    expect(commitStyle(binned).subjectLengths.map((bin) => bin.count)).toEqual([1, 3, 1, 0, 0]);
+  });
+});
+
 describe("commitStyle", () => {
   test("gives types largest first and none last, the conventional share, and sizes by bin", () => {
-    expect(commitStyle(file())).toEqual({
+    expect(commitStyle(file())).toMatchObject({
       commits: 6,
       types: [
         { type: "feat", commits: 2, share: 2 / 6 },
@@ -263,7 +293,7 @@ describe("commitStyle", () => {
 
   test("says a repo shown at counts has no sizes with undefined, and gives zero shares for no commits", () => {
     expect(commitStyle(file(), { repo: "r1" }).sizes?.[0]).toEqual({ from: 1, to: 9, count: 1 });
-    expect(commitStyle(file(), { repo: "r2" })).toEqual({
+    expect(commitStyle(file(), { repo: "r2" })).toMatchObject({
       commits: 1,
       types: [{ type: "fix", commits: 1, share: 1 }],
       conventionalShare: 1,
