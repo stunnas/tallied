@@ -248,7 +248,7 @@ describe("a card's fonts for other scripts", () => {
     expect(css).toContain(`.t-body{font-family:"f1",sans-serif;`);
   });
 
-  test("a remote font that can't be had fails the card, and frees what was loaded", async () => {
+  test("a remote font that can't be had fails the card, naming the font", async () => {
     const failing: RemoteSource = {
       get: async (font) => {
         throw new Error(`downloading ${font.family} failed`);

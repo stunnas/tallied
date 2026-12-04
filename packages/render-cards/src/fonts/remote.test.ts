@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -132,7 +132,12 @@ describe("downloading a remote font", () => {
       // A link to the right bytes is still not used: a cached copy must be a file of its own.
       (dir, file) => {
         writeFileSync(join(dir, "elsewhere.ttf"), bytes);
-        symlinkSync(join(dir, "elsewhere.ttf"), file);
+        try {
+          symlinkSync(join(dir, "elsewhere.ttf"), file);
+        } catch (error) {
+          // Windows makes links only with Developer Mode on; without one, there's nothing to plant.
+          if ((error as { code?: string }).code !== "EPERM") throw error;
+        }
       },
     ];
     for (const write of plant) {
@@ -183,6 +188,40 @@ describe("downloading a remote font", () => {
       rmSync(join(dir, `${font.sha256}.ttf`));
       const longer = githubSource({ cacheDir, fetch: async () => streamed([bytes, new Uint8Array(10)]) });
       await expect(longer.get(font)).rejects.toThrow(`passed the pinned ${font.size} bytes`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("takes a compressed body whose stated length isn't the file's", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tallied-remote-"));
+    try {
+      const response = () =>
+        new Response(bytes, {
+          headers: { "content-encoding": "gzip", "content-length": String(bytes.byteLength - 500) },
+        });
+      expect(
+        await githubSource({ cacheDir: pathToFileURL(`${dir}/`), fetch: async () => response() }).get(font),
+      ).toEqual(bytes);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("says when the cache can't be read or written, and leaves no partial file", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tallied-remote-"));
+    try {
+      // A cache "folder" that's a file can't be read from.
+      writeFileSync(join(dir, "not-a-folder"), "");
+      await expect(
+        githubSource({ cacheDir: pathToFileURL(`${dir}/not-a-folder/`), fetch: async () => ok(bytes) }).get(font),
+      ).rejects.toThrow(`reading the cached ${font.family} failed`);
+      // A folder where the font should go can't be replaced by it.
+      mkdirSync(join(dir, "cache", `${font.sha256}.ttf`, "taken"), { recursive: true });
+      await expect(
+        githubSource({ cacheDir: pathToFileURL(`${dir}/cache/`), fetch: async () => ok(bytes) }).get(font),
+      ).rejects.toThrow(`keeping the downloaded ${font.family} failed`);
+      expect(readdirSync(join(dir, "cache"))).toEqual([`${font.sha256}.ttf`]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
