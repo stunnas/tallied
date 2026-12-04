@@ -1,0 +1,350 @@
+{
+  "source": {
+    "repository": "https://github.com/google/fonts",
+    "commit": "5bd87dfc525c8a0d1d8529d3684716e00c3fc59a",
+    "committed": "2026-11-18T15:12:23Z"
+  },
+  "families": {
+    "Atkinson Hyperlegible Next": {
+      "folder": "atkinsonhyperlegiblenext",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "88955733b80000358ef3e5521f3369b276e066a9"
+      },
+      "files": [
+        {
+          "file": "AtkinsonHyperlegibleNext[wght].ttf",
+          "sha256": "5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745",
+          "gitBlob": "92a357554bdcca62a7e80d5e3724bf4eb8932e5e",
+          "axes": {
+            "wght": [
+              200,
+              400,
+              800
+            ]
+          }
+        }
+      ]
+    },
+    "Bricolage Grotesque": {
+      "folder": "bricolagegrotesque",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "a397658a5c4ab27c349964553b7caca61a4346f6"
+      },
+      "files": [
+        {
+          "file": "BricolageGrotesque[opsz,wdth,wght].ttf",
+          "sha256": "413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682",
+          "gitBlob": "9a4ca271ff84357bb8f8830ce71b85ea3571f731",
+          "axes": {
+            "opsz": [
+              12,
+              96,
+              96
+            ],
+            "wght": [
+              200,
+              800,
+              800
+            ],
+            "wdth": [
+              75,
+              100,
+              100
+            ]
+          }
+        }
+      ]
+    },
+    "Fredoka": {
+      "folder": "fredoka",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "791a98de7893b9bb62d06729745d00655e791a40"
+      },
+      "files": [
+        {
+          "file": "Fredoka[wdth,wght].ttf",
+          "sha256": "2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8",
+          "gitBlob": "349b6ecef8a358ede29b7bf74a08196be5d71b25",
+          "axes": {
+            "wght": [
+              300,
+              300,
+              700
+            ],
+            "wdth": [
+              75,
+              100,
+              125
+            ]
+          }
+        }
+      ]
+    },
+    "Geist": {
+      "folder": "geist",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "61f6f4b7853081236aec6407f2dd3c7170997f84"
+      },
+      "files": [
+        {
+          "file": "Geist[wght].ttf",
+          "sha256": "73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659",
+          "gitBlob": "f63f0afc6390323715972b6645115485f37cc9f4",
+          "axes": {
+            "wght": [
+              100,
+              400,
+              900
+            ]
+          }
+        }
+      ]
+    },
+    "Geist Mono": {
+      "folder": "geistmono",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "61f6f4b7853081236aec6407f2dd3c7170997f84"
+      },
+      "files": [
+        {
+          "file": "GeistMono[wght].ttf",
+          "sha256": "d00e590b8eb3a59acc329b2d044fd143ae935090b7da33199ebee27cc7de8196",
+          "gitBlob": "173867dce0580ea751e4b9c558740d34f20ce549",
+          "axes": {
+            "wght": [
+              100,
+              400,
+              900
+            ]
+          }
+        }
+      ]
+    },
+    "IBM Plex Mono": {
+      "folder": "ibmplexmono",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "c35c4c618fab33da8695177b3a6cefe0810b7b28"
+      },
+      "files": [
+        {
+          "file": "IBMPlexMono-Bold.ttf",
+          "sha256": "ac27abd6450a64dd94467580a02fe6235156d5b92f2926ebbc8e7489df64e0be",
+          "gitBlob": "17b406d221e7f27179344707bd543fb8470728ac",
+          "weight": 700
+        },
+        {
+          "file": "IBMPlexMono-Medium.ttf",
+          "sha256": "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755",
+          "gitBlob": "33c546f68b6007a45a3f10e845523abb2db25399",
+          "weight": 500
+        },
+        {
+          "file": "IBMPlexMono-Regular.ttf",
+          "sha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+          "gitBlob": "0c9770d5183ba60dc4350d3e011b782a320761ae",
+          "weight": 400
+        },
+        {
+          "file": "IBMPlexMono-SemiBold.ttf",
+          "sha256": "d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46",
+          "gitBlob": "8f8998a139d8f61d3b96bdd3b512fca501a1f6b9",
+          "weight": 600
+        }
+      ]
+    },
+    "IBM Plex Sans": {
+      "folder": "ibmplexsans",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "c35c4c618fab33da8695177b3a6cefe0810b7b28"
+      },
+      "files": [
+        {
+          "file": "IBMPlexSans[wdth,wght].ttf",
+          "sha256": "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3",
+          "gitBlob": "30f837e8b02e8ecddce6cbebc425b1f422392515",
+          "axes": {
+            "wght": [
+              100,
+              400,
+              700
+            ],
+            "wdth": [
+              75,
+              100,
+              100
+            ]
+          }
+        }
+      ]
+    },
+    "JetBrains Mono": {
+      "folder": "jetbrainsmono",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "821a3dac22aff15a1f1c9689a1d79c45bb58ca39"
+      },
+      "files": [
+        {
+          "file": "JetBrainsMono[wght].ttf",
+          "sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+          "gitBlob": "aa310be8b717fe3774f9444dd89d5f4101cc6d10",
+          "axes": {
+            "wght": [
+              100,
+              400,
+              800
+            ]
+          }
+        }
+      ]
+    },
+    "Manrope": {
+      "folder": "manrope",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "e271172a9ed0cddc895aabb6509f1c7d880b492d"
+      },
+      "files": [
+        {
+          "file": "Manrope[wght].ttf",
+          "sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+          "gitBlob": "75274da58537d6123b14f2cd0c355ad4681fc2b3",
+          "axes": {
+            "wght": [
+              200,
+              200,
+              800
+            ]
+          }
+        }
+      ]
+    },
+    "Orbitron": {
+      "folder": "orbitron",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "91ede459e18c22d3f2ba7c27d925b49cc945abe4"
+      },
+      "files": [
+        {
+          "file": "Orbitron[wght].ttf",
+          "sha256": "f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd",
+          "gitBlob": "1fc54ce7116a6ec549f37358466bcc92f9a72c33",
+          "axes": {
+            "wght": [
+              400,
+              400,
+              900
+            ]
+          }
+        }
+      ]
+    },
+    "Outfit": {
+      "folder": "outfit",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "723cd447edee83ed3bb07c3343f478d352aa7440"
+      },
+      "files": [
+        {
+          "file": "Outfit[wght].ttf",
+          "sha256": "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade",
+          "gitBlob": "466d6245f9582df39bf73da91a8b3c938fd061cd",
+          "axes": {
+            "wght": [
+              100,
+              100,
+              900
+            ]
+          }
+        }
+      ]
+    },
+    "Schibsted Grotesk": {
+      "folder": "schibstedgrotesk",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "ba41e1147195c699cf6c9b91cf07d8a0e4f44cdb"
+      },
+      "files": [
+        {
+          "file": "SchibstedGrotesk[wght].ttf",
+          "sha256": "6ceeadf6be8e1fd7687011c7fa38ed0edd1abe967a0b73d97caec183552e823d",
+          "gitBlob": "78ad61cf65a390c517248f46d325a1e9b88d367d",
+          "axes": {
+            "wght": [
+              400,
+              400,
+              900
+            ]
+          }
+        }
+      ]
+    },
+    "Sora": {
+      "folder": "sora",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "f1d9d6af7ba46af6c2da765fa123d93239c913f5"
+      },
+      "files": [
+        {
+          "file": "Sora[wght].ttf",
+          "sha256": "84ff7096ae3ec6c8be47d906d1a0ba4de7f2ce78c615275c77301964a316e16c",
+          "gitBlob": "3b93d661fa07f5948799ba29979009b409cd4740",
+          "axes": {
+            "wght": [
+              100,
+              400,
+              800
+            ]
+          }
+        }
+      ]
+    },
+    "Unbounded": {
+      "folder": "unbounded",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "1c7db28325aa3a1e8bd8978ef1d760daf3bb357b"
+      },
+      "files": [
+        {
+          "file": "Unbounded[wght].ttf",
+          "sha256": "323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f",
+          "gitBlob": "e3c064ddfa3acdd3af2e0f06cd2f2288cc4fcae3",
+          "axes": {
+            "wght": [
+              200,
+              400,
+              900
+            ]
+          }
+        }
+      ]
+    },
+    "VT323": {
+      "folder": "vt323",
+      "license": {
+        "file": "OFL.txt",
+        "gitBlob": "bcb092f7e62f6e0455177e95e75cf8a6b822911f"
+      },
+      "files": [
+        {
+          "file": "VT323-Regular.ttf",
+          "sha256": "cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d",
+          "gitBlob": "afa69098f15bf64849d397f133d9467486904053",
+          "weight": 400
+        }
+      ]
+    }
+  }
+}

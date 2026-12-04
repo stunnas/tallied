@@ -8,3 +8,13 @@ export {
 export { type CardCheck, type CheckOptions, checkCard, checkUserCss } from "./check/check-card.ts";
 export type { CardRule, CardViolation } from "./check/violations.ts";
 export { escapeAttribute, escapeText } from "./escape.ts";
+export {
+  chooseFace,
+  type FaceChoice,
+  type FaceRequest,
+  FONT_FAMILIES,
+  type SubsetFace,
+  subsetFace,
+} from "./fonts/faces.ts";
+export { type FontFace, fontFace } from "./fonts/font-face.ts";
+export { type SubsetOptions, subsetFont } from "./fonts/subset.ts";

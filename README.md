@@ -33,6 +33,7 @@ the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version
 | `bun run typecheck`                                        | Type-checks everything in strict mode                                         |
 | `bun run test`                                             | Runs the tests                                                                |
 | `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source            |
+| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                         |
 | `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/` |
 | `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                 |
 | `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size  |
@@ -136,6 +137,10 @@ document.
 
 The injection test, `packages/render-cards/src/injection.test.ts`, says in its header what it runs.
 
+Cards will embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
+`f1` (`packages/render-cards/src/fonts/`). The fonts, their licenses and where they come from are in
+`packages/render-cards/fonts/README.md`.
+
 ## The Action
 
 `action.yml` runs `packages/action/dist/index.js` on the runner's own Node 24: one JavaScript file, with no container,
@@ -196,4 +201,6 @@ the comments in `template/.github/workflows/tallied.yml` say which release the t
 `packages/core/src/languages/LINGUIST-LICENSE`: `packages/core/src/languages/linguist-languages.json` holds
 Linguist's language names, types, extensions and file names, and its vendored-path patterns; `paths.ts` beside it
 copies the path rules of its `generated.rb` and rewrites vendored patterns that backtrack badly (`VENDOR_REWRITES`) to
-equivalent forms.
+equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL Open Font License 1.1, each family
+with its `OFL.txt` (see that folder's README); HarfBuzz's subsetter, which `packages/render-cards/src/fonts/subset.ts`
+inlines, is under the licenses in `HARFBUZZ-LICENSES.txt` beside it.
