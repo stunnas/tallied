@@ -21,6 +21,20 @@ const REPOS = {
   openTool: repoNode("R_open", "acme-labs/open-tool", { databaseId: 700008 }),
   hidden: { ...repoNode("R_hidden", "third/party", { databaseId: 700009 }), owner: { id: "U_third", databaseId: 79 } },
 };
+const release = (publishedAt: string, login: string, isPrerelease = false) => ({
+  publishedAt,
+  isDraft: false,
+  isPrerelease,
+  author: { login },
+});
+const RELEASES: Record<string, object[]> = {
+  R_tool: [
+    release("2026-03-02T15:00:00Z", ME.login),
+    release("2026-03-03T15:00:00Z", "mona"),
+    release("2026-03-05T09:00:00Z", ME.login, true),
+  ],
+  R_fork: [release("2026-03-02T15:00:00Z", ME.login)],
+};
 const BY_ID = new Map(Object.values(REPOS).map((repo) => [repo.id, repo] as const));
 
 const pr = (id: string, repo: string, ownerId: number, extra: Record<string, unknown> = {}) => ({
@@ -63,35 +77,17 @@ function github(
           repositoryOwner: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: repos } },
         },
       }),
-      // octo-cat/tool has the user's release on 2 March, and someone else's, which isn't counted.
+      // octo-cat/tool has the user's release on 2 March, a prerelease on the 5th and someone else's on the 3rd, which
+      // isn't counted; the fork, which isn't collected, has one of the user's too.
       Releases: (variables) => ({
         data: {
           nodes: (variables.ids as string[]).map((id) => ({
             id,
-            releases: {
-              pageInfo: { hasNextPage: false, endCursor: null },
-              nodes:
-                id === "R_tool"
-                  ? [
-                      {
-                        publishedAt: "2026-03-02T15:00:00Z",
-                        isDraft: false,
-                        isPrerelease: false,
-                        author: { login: ME.login },
-                      },
-                      {
-                        publishedAt: "2026-03-03T15:00:00Z",
-                        isDraft: false,
-                        isPrerelease: false,
-                        author: { login: "mona" },
-                      },
-                    ]
-                  : [],
-            },
+            releases: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: RELEASES[id] ?? [] },
           })),
         },
       }),
-      Followers: () => ({ data: { viewer: { followers: { totalCount: 3 } } } }),
+      Followers: () => ({ data: { viewer: { followers: { totalCount: owner === ME ? 3 : 8 } } } }),
       ReposById: (variables) => ({
         data: {
           nodes: (variables.ids as string[]).map((id) =>
@@ -260,6 +256,8 @@ describe("collect", () => {
       commitSizes: [0, 0, 0, 0, 0, 1],
     });
     expect(days.some((day) => day.repo === "R_tool" && day.date === "2026-03-03")).toBe(false);
+    expect(row("R_tool", "2026-03-05")).toMatchObject({ releases: 1 });
+    expect(days.some((day) => day.repo === "R_fork")).toBe(false);
     expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
     expect(row("R_thing", "2026-03-04")).toMatchObject({
       commits: 0,
@@ -329,6 +327,7 @@ describe("collect", () => {
       forks: 2,
       createdAt: "2024-01-01T00:00:00Z",
     });
+    // The first source's count: s2's token reads 8, but every token acts for the same user.
     expect(result.followers).toBe(3);
   });
 
@@ -539,5 +538,18 @@ describe("what core publishes from it", () => {
         .sort();
     expect(leak(result.terms)).toEqual(["email", "unnamed-owner", "unnamed-owner"]);
     expect(leak({ unnamedOwners: [], emails: [] })).toEqual([]);
+  });
+});
+
+describe("collect's releases in another time zone", () => {
+  test("puts a release on its day in the configured zone", async () => {
+    // 15:00 UTC on 2 March is midnight on the 3rd in Tokyo.
+    const { input } = setup({}, { timezone: "Asia/Tokyo" });
+    const { days } = await collect(input);
+    const releases = days.filter((day) => day.repo === "R_tool" && day.releases !== undefined);
+    expect(releases.map((day) => [day.date, day.releases])).toEqual([
+      ["2026-03-03", 1],
+      ["2026-03-05", 1],
+    ]);
   });
 });

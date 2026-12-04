@@ -1,11 +1,14 @@
 // The API half's daily figures per repo: PRs opened and merged, reviews and issues opened, each on the day it happened
 // in the configured time zone, and the PR flow and review figures by core's rules (prs/pr-flow.ts). Lines and commits
-// come from git.
+// come from git. Releases are counted too, on the day each was published, when the caller passes them.
 
 import { addPrFlowInto, dayFormatter, hourBin, type PrFlow, prSizes, reviewOutcome } from "@tallied/core";
 import type { ActivityLists } from "./activity.ts";
+import type { GithubRelease } from "./repos.ts";
 
 export interface ApiDay extends PrFlow {
+  /** The user's releases published that day. */
+  readonly releases?: number;
   readonly date: string;
   readonly repo: string;
   readonly prsOpened: number;
@@ -15,13 +18,16 @@ export interface ApiDay extends PrFlow {
 }
 
 type Counts = { prsOpened: number; prsMerged: number; reviews: number; issuesOpened: number };
-type Day = Counts & PrFlow & { date: string; repo: string };
+type Day = Counts & PrFlow & { date: string; repo: string; releases?: number };
 
 /**
  * Daily counts and PR flow figures, sorted by date then repo node ID. A time that won't parse is skipped, and so is a
  * merge whose PR's opening won't parse, so every merge counted has a time.
  */
-export function apiDays(lists: ActivityLists, timezone: string): ApiDay[] {
+export function apiDays(
+  lists: ActivityLists & { readonly releases?: readonly GithubRelease[] },
+  timezone: string,
+): ApiDay[] {
   const dayOf = dayFormatter(timezone);
   const days = new Map<string, Day>();
   const dayAt = (repo: string, at: string | undefined): Day | undefined => {
@@ -77,6 +83,10 @@ export function apiDays(lists: ActivityLists, timezone: string): ApiDay[] {
     );
   }
   for (const issue of lists.issues) add(issue.repo, issue.createdAt, {}, "issuesOpened");
+  for (const release of lists.releases ?? []) {
+    const day = dayAt(release.repo, release.publishedAt);
+    if (day !== undefined) day.releases = (day.releases ?? 0) + 1;
+  }
   return [...days.values()].sort((a, b) =>
     a.date === b.date ? (a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0) : a.date < b.date ? -1 : 1,
   );

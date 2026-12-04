@@ -1,7 +1,7 @@
 // Turns the config's GitHub sources into what core publishes: the repos that count, each with its groups, and one row
 // per repo per day with commits, lines and commit style from git (core's commits/commit-style.ts), and PRs, reviews,
-// issues and the user's releases from the API; each repo also carries its stars, forks and creation time, and the
-// result the user's followers, which core publishes only for public and named repos. The rules:
+// issues and the user's releases from the API. Each repo also carries its stars, forks and creation time (core
+// publishes them only for public and named repos), and the result the user's followers. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
 //   missing, repeated or unknown token stops the collect. Every token must act for the user, the account that owns the
@@ -24,6 +24,8 @@
 // - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
 //   own, those outside every source owner, read with the first source's token (so a private repo only a later source
 //   sees gets its commits but not these); each counts only in a collected repo.
+// - Releases: the user's published releases (drafts left out, prereleases counted) in source owners' repos only, read
+//   with each source's token, on the day each was published; releases in repos no source owns aren't read.
 // - Problems in the config (a repo it names that can't be used) come back as problems, by their place in the config;
 //   then no history is read and no repos or rows come back, since the run stops anyway. A failed read of GitHub or of
 //   a repo's history stops the collect, naming only the source's label.
@@ -33,12 +35,12 @@
 
 import {
   addCommitStyle,
+  addCounts,
   addPrFlowInto,
   type CollectedDay,
   type CollectedRepo,
   type CommitStyleTotals,
   DEFAULTS,
-  dayFormatter,
   emptyActivity,
   emptyCommitStyle,
   type LeakTerms,
@@ -180,22 +182,15 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     reviews: inCounted(lists.flatMap((list) => list.reviews)),
     issues: inCounted(lists.flatMap((list) => list.issues)),
   };
-  // The user's releases, each on the day it was published; a time that won't parse is skipped.
-  const dayOf = dayFormatter(timezone);
-  for (const release of reads.flatMap(({ read }) => read.releases)) {
-    if (!ids.has(release.repo)) continue;
-    const date = dayOf(release.publishedAt);
-    if (date === undefined) continue;
-    const target = row(date, release.repo);
-    target.releases = (target.releases ?? 0) + 1;
-  }
-  for (const day of apiDays(apiLists, timezone)) {
+  const releases = inCounted(reads.flatMap(({ read }) => read.releases));
+  for (const day of apiDays({ ...apiLists, releases }, timezone)) {
     const target = row(day.date, day.repo);
     target.prsOpened += day.prsOpened;
     target.prsMerged += day.prsMerged;
     target.reviews += day.reviews;
     target.issuesOpened += day.issuesOpened;
     addPrFlowInto(target, day);
+    Object.assign(target, addCounts(target, { releases: day.releases }, ["releases"]));
   }
 
   const readHistory = input.readHistory ?? readRepo;
@@ -223,7 +218,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       target.languages = day.languages;
       addCommitStyle(target, day);
       target.commitTimes = [...target.commitTimes, ...day.commitTimes];
-      if (day.testLines > 0) target.testLines = (target.testLines ?? 0) + day.testLines;
+      Object.assign(target, addCounts(target, { testLines: day.testLines }, ["testLines"]));
     }
   }
 

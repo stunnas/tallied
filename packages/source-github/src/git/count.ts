@@ -212,19 +212,18 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
         .map(([name, lines]) => ({ name, added: Math.round(lines.added), removed: Math.round(lines.removed) }))
         .filter((language) => language.added > 0 || language.removed > 0)
         .sort(byLinesChanged);
+      const linesAdded = languages.reduce((sum, l) => sum + l.added, 0);
+      const linesRemoved = languages.reduce((sum, l) => sum + l.removed, 0);
       return {
         date,
         commits: day.commits,
-        linesAdded: languages.reduce((sum, l) => sum + l.added, 0),
-        linesRemoved: languages.reduce((sum, l) => sum + l.removed, 0),
+        linesAdded,
+        linesRemoved,
         languages,
         importedAdded: Math.round(day.importedAdded),
         importedRemoved: Math.round(day.importedRemoved),
         // Rounded on its own, so it's kept within the day's lines, which are each language rounded then summed.
-        testLines: Math.min(
-          Math.round(day.testLines),
-          languages.reduce((sum, l) => sum + l.added + l.removed, 0),
-        ),
+        testLines: Math.min(Math.round(day.testLines), linesAdded + linesRemoved),
         commitHours: day.commitHours,
         commitTypes: day.commitTypes,
         commitSizes: day.commitSizes,

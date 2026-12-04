@@ -374,6 +374,20 @@ describe("countCommits on hand-written history", () => {
     expect(run([tested])[0]).toMatchObject({ linesAdded: 11, linesRemoved: 3, testLines: 6 });
     const split = commit({ coAuthors: ["Mona <mona@example.com>"], files: tested.files });
     expect(run([split], { coAuthoredLines: "split" })[0]?.testLines).toBe(3);
+    // A third of a line in each of two test files rounds to no lines in either language, but to one test line on its
+    // own: the day's test lines are kept within its lines.
+    const thirds = commit({
+      coAuthors: ["Mona <mona@example.com>", "Bo <bo@example.com>"],
+      files: [
+        { path: "a.test.ts", added: 1, removed: 0 },
+        { path: "test_x.py", added: 1, removed: 0 },
+      ],
+    });
+    expect(run([thirds], { coAuthoredLines: "split" })[0]).toMatchObject({
+      linesAdded: 0,
+      linesRemoved: 0,
+      testLines: 0,
+    });
     // An import's lines are in no language, so none of them are test lines either.
     const imported = commit({ files: [{ path: "tests/big.ts", added: 6000, removed: 0 }] });
     expect(run([imported])[0]?.testLines).toBe(0);

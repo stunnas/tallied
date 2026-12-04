@@ -1,7 +1,7 @@
 // One source's read from GitHub's API: who it is, the owner's repos with their releases, and the user's PRs, reviews
 // and issues in those repos, plus the user's follower count. Repos no source owns are meant to be read once per run
 // with readElsewhere, which leaves out every source owner's repos so nothing is read twice. collect.ts turns these reads
-// into grouped repos and daily rows; the Action doesn't call it yet.
+// into grouped repos and daily rows.
 
 import { type ActivityLists, issues, pullRequests, type ReadOptions, reviews, type Scope } from "./activity.ts";
 import type { Client } from "./client.ts";

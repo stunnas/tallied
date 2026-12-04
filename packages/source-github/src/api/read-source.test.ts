@@ -126,11 +126,17 @@ describe("readSource", () => {
     expect(apiDays(read, "Asia/Tokyo").map(countsOf)).toEqual([
       { date: "2026-03-03", repo: "R_1", prsOpened: 1, prsMerged: 1, reviews: 0, issuesOpened: 0 },
       { date: "2026-04-01", repo: "R_2", prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 1 },
+      { date: "2026-05-01", repo: "R_1", prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 },
+    ]);
+    // The user's release on 1 May is counted; mona's on the 2nd and the draft aren't.
+    expect(apiDays(read, "Asia/Tokyo").filter((day) => day.releases !== undefined)).toMatchObject([
+      { date: "2026-05-01", repo: "R_1", releases: 1 },
     ]);
     expect(apiDays(read, "UTC").map((day) => [day.date, day.prsOpened, day.prsMerged])).toEqual([
       ["2026-03-02", 1, 0],
       ["2026-03-03", 0, 1],
       ["2026-04-01", 0, 0],
+      ["2026-05-01", 0, 0],
     ]);
     // PR_1, of 1 line, opened at 23:30 and merged 90 minutes later: in Tokyo both on the 3rd; in UTC its size on the
     // 2nd, the day it opened, and its merge time on the 3rd.
