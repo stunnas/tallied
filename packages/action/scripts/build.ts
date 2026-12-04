@@ -1,5 +1,6 @@
 // Builds the Action bundle, dist/index.js, and the license notices of the third-party code inside it,
-// dist/THIRD-PARTY-LICENSES.txt: each bundled npm package, and each vendored file listed in VENDORED. CI runs it and fails if either file differs from what's committed.
+// dist/THIRD-PARTY-LICENSES.txt: each bundled npm package, each vendored file listed in VENDORED, and each inlined part
+// listed in INLINED. CI runs it and fails if either file differs from what's committed.
 //
 // Usage: bun run build (from the repo root)
 
@@ -19,6 +20,18 @@ const VENDORED = [
     file: "packages/core/src/languages/paths.ts",
     name: "GitHub Linguist generated.rb path rules",
     license: "packages/core/src/languages/LINGUIST-LICENSE",
+  },
+];
+
+/**
+ * Third-party code inlined into a module's source at build time rather than imported, so it has no node_modules
+ * comment of its own: when the module is in the bundle, its license file goes into the notices.
+ */
+const INLINED = [
+  {
+    module: "packages/render-cards/src/fonts/subset.ts",
+    name: "HarfBuzz's subsetter, as harfbuzzjs 1.6.4's harfbuzz-subset.wasm",
+    license: "packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt",
   },
 ];
 
@@ -69,7 +82,11 @@ const vendored = VENDORED.map((v) => {
   return `${v.name} (${v.file})\n\n${readFileSync(v.license, "utf8").trim()}\n`;
 });
 
+const inlined = INLINED.filter((i) => bundle.includes(`\n// ${i.module}\n`)).map(
+  (i) => `${i.name} (inlined into ${i.module})\n\n${readFileSync(i.license, "utf8").trim()}\n`,
+);
+
 const header = "Third-party code bundled into dist/index.js, with each part's license.\n";
-const parts = [header, ...notices, ...vendored];
+const parts = [header, ...notices, ...vendored, ...inlined];
 writeFileSync(join(DIST, "THIRD-PARTY-LICENSES.txt"), parts.join(`\n${"-".repeat(80)}\n\n`));
 console.log(`Built ${DIST}/index.js with ${folders.length} package(s) and ${vendored.length} vendored file(s).`);
