@@ -80,6 +80,7 @@ function day(
     commitHours: commits === 0 ? {} : { "12": commits },
     commitTypes: commits === 0 ? {} : { feat: commits },
     commitSizes: [commits, 0, 0, 0, 0, 0],
+    subjectLengths: [commits, 0, 0, 0, 0],
     ...(merged === 0 ? {} : { prMergeHours: { "1": merged } }),
   };
 }
@@ -236,7 +237,7 @@ describe("liveCheck", () => {
     expect(viewer?.data.viewer.login).toBe(LIVE_ACCOUNT);
   });
 
-  test("runs on the template's own config, which has one source in UTC", async () => {
+  test("runs on the template's own config, which has one source and leaves the time zone unset (UTC)", async () => {
     let input: CollectInput | undefined;
     const configText = readFileSync(resolve(import.meta.dir, "../../../template/tallied.yml"), "utf8");
     const result = await check(
@@ -248,7 +249,7 @@ describe("liveCheck", () => {
     );
     expect(result.problems).toEqual([]);
     expect(input?.sources).toHaveLength(1);
-    expect(input?.config.timezone).toBe("UTC");
+    expect(input?.config.timezone).toBeUndefined();
   });
 
   test("fails on a figure that differs; the summary lists it and names only the known public repo", async () => {

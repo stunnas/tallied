@@ -6948,6 +6948,22 @@ var require_public_api = __commonJS(function(exports) {
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
 
+// packages/core/src/bins.ts
+function binOf(lows, value) {
+  let bin;
+  lows.forEach((low, index) => {
+    if (value >= low)
+      bin = index;
+  });
+  return bin;
+}
+function binRanges(lows) {
+  return lows.map((low, index) => {
+    const next = lows[index + 1];
+    return { from: low, to: next === undefined ? undefined : next - 1 };
+  });
+}
+
 // packages/core/src/commits/commit-style.ts
 var COMMIT_TYPES = [
   "feat",
@@ -6971,22 +6987,29 @@ function commitTypeOf(subject) {
 }
 var IMPORT_THRESHOLD = 5000;
 var COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, IMPORT_THRESHOLD + 1];
-var COMMIT_SIZE_RANGES = COMMIT_SIZE_BINS.map((low, index) => {
-  const next = COMMIT_SIZE_BINS[index + 1];
-  return { from: low, to: next === undefined ? undefined : next - 1 };
-});
+var COMMIT_SIZE_RANGES = binRanges(COMMIT_SIZE_BINS);
 var COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_RANGES.map(({ from, to }) => to === undefined ? `over ${(from - 1).toLocaleString("en-US")}` : `${from.toLocaleString("en-US")}-${to.toLocaleString("en-US")}`).join(", ");
 function sizeBin(lines) {
-  if (!(lines >= 1))
-    return;
-  let bin = 0;
-  for (let index = 0;index < COMMIT_SIZE_BINS.length; index++) {
-    if (lines >= (COMMIT_SIZE_BINS[index] ?? Number.POSITIVE_INFINITY))
-      bin = index;
-  }
-  return bin;
+  return binOf(COMMIT_SIZE_BINS, lines);
+}
+function binText(lows, unit = "") {
+  return binRanges(lows).map(({ from, to }) => to === undefined ? `${from}${unit} or more` : `${from}-${to}${unit}`).join(", ");
+}
+var SUBJECT_LENGTH_BINS = [0, 30, 50, 72, 100];
+var SUBJECT_LENGTH_BIN_TEXT = binText(SUBJECT_LENGTH_BINS);
+function subjectLengthBin(subject) {
+  return binOf(SUBJECT_LENGTH_BINS, Array.from(subject).length) ?? 0;
 }
 var SESSION_GAP_MINUTES = 120;
+var SESSION_LENGTH_BINS = [0, 30, 60, 121];
+var SESSION_LENGTH_RANGES = binRanges(SESSION_LENGTH_BINS);
+var SESSION_LENGTH_BIN_TEXT = binText(SESSION_LENGTH_BINS, " minutes");
+function sessionLengthBin(minutes) {
+  return binOf(SESSION_LENGTH_BINS, minutes) ?? 0;
+}
+function emptySessionLengths() {
+  return Array(SESSION_LENGTH_BINS.length).fill(0);
+}
 function sessionsByDate(times) {
   const sorted = [...times].sort((a, b) => a.at - b.at);
   const result = new Map;
@@ -6995,9 +7018,16 @@ function sessionsByDate(times) {
   const close = () => {
     if (start === undefined)
       return;
-    const day = result.get(start.date) ?? { sessions: 0, minutes: 0 };
+    const day = result.get(start.date) ?? {
+      sessions: 0,
+      minutes: 0,
+      lengths: emptySessionLengths()
+    };
+    const minutes = Math.round((last - start.at) / 60000);
     day.sessions += 1;
-    day.minutes += Math.round((last - start.at) / 60000);
+    day.minutes += minutes;
+    const bin = sessionLengthBin(minutes);
+    day.lengths[bin] = (day.lengths[bin] ?? 0) + 1;
     result.set(start.date, day);
   };
   for (const time of sorted) {
@@ -10255,7 +10285,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.8.0";
+var SCHEMA_VERSION = "0.9.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -18596,12 +18626,7 @@ function hourBin(from, to) {
   const hours = (Date.parse(to) - Date.parse(from)) / 3600000;
   if (Number.isNaN(hours))
     return;
-  let bin = 0;
-  DURATION_HOUR_BINS.forEach((low, index) => {
-    if (hours >= low)
-      bin = index;
-  });
-  return String(bin);
+  return String(binOf(DURATION_HOUR_BINS, hours) ?? 0);
 }
 function firstReviewsPublished(firstReviewTimes, kind) {
   return firstReviewTimes && (kind === undefined || kind === "public");
@@ -18653,7 +18678,6 @@ function addPrFlowInto(target, flow) {
   Object.assign(target, sum);
 }
 // packages/core/src/publish/collected.ts
-var COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
 var ACTIVITY_FIELDS = [
   "commits",
   "prsOpened",
@@ -18672,7 +18696,12 @@ var LINE_FIELDS = [
   "importedRemoved"
 ];
 function emptyCommitStyle() {
-  return { commitHours: {}, commitTypes: {}, commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0) };
+  return {
+    commitHours: {},
+    commitTypes: {},
+    commitSizes: Array(COMMIT_SIZE_BINS.length).fill(0),
+    subjectLengths: Array(SUBJECT_LENGTH_BINS.length).fill(0)
+  };
 }
 function addCommitStyle(into, from) {
   for (const [hour, n] of Object.entries(from.commitHours)) {
@@ -18683,6 +18712,9 @@ function addCommitStyle(into, from) {
   }
   from.commitSizes.forEach((n, bin) => {
     into.commitSizes[bin] = (into.commitSizes[bin] ?? 0) + n;
+  });
+  from.subjectLengths.forEach((n, bin) => {
+    into.subjectLengths[bin] = (into.subjectLengths[bin] ?? 0) + n;
   });
 }
 var EXTRA_COUNTS = ["releases", "testLines"];
@@ -18834,6 +18866,16 @@ var CommitSizes = _Array_(Count, {
   maxItems: COMMIT_SIZE_BINS.length,
   description: `Non-merge commits by counted lines changed (a commit with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`
 });
+var SubjectLengths = _Array_(Count, {
+  minItems: SUBJECT_LENGTH_BINS.length,
+  maxItems: SUBJECT_LENGTH_BINS.length,
+  description: `Non-merge commits by subject length in characters: ${SUBJECT_LENGTH_BIN_TEXT}. Only the bin is kept, never the subject.`
+});
+var SessionLengths = _Array_(Count, {
+  minItems: SESSION_LENGTH_BINS.length,
+  maxItems: SESSION_LENGTH_BINS.length,
+  description: `Those sessions by length, from first commit to last: ${SESSION_LENGTH_BIN_TEXT}.`
+});
 var binRecord = (count, description) => Record(String2({ pattern: `^[0-${count - 1}]$` }), Count, { additionalProperties: false, description });
 var prCounts = {
   prsClosed: Optional(Integer({ ...COUNT_BOUNDS, description: "The user's PRs closed without merging." })),
@@ -18859,6 +18901,7 @@ var TestLines = Integer({
 var commitCounts = {
   commitHours: CommitHours,
   commitTypes: CommitTypes,
+  subjectLengths: SubjectLengths,
   sessions: Integer({
     ...COUNT_BOUNDS,
     description: `Sessions starting this day: runs of commits with no gap over ${SESSION_GAP_MINUTES} minutes.`
@@ -18866,7 +18909,8 @@ var commitCounts = {
   sessionMinutes: Integer({
     ...COUNT_BOUNDS,
     description: "The minutes from each of those sessions' first commit to its last, summed."
-  })
+  }),
+  sessionLengths: SessionLengths
 };
 var GroupDay = _Object_({
   date: IsoDate,
@@ -18924,6 +18968,9 @@ var DataFileSchema = _Object_({
   schemaVersion: SchemaVersion,
   generatedAt: IsoDateTime,
   timezone: TimeZone,
+  timezoneSet: Boolean2({
+    description: "Whether tallied.yml sets timezone; false while the file counts in the UTC default."
+  }),
   settings: ApprovedSettings,
   privateRepos: Optional(Integer({
     minimum: 0,
@@ -19244,6 +19291,7 @@ function publish(collected, config) {
         ...shows.lines ? lines : {},
         commitHours: { ...row.commitHours },
         commitTypes: { ...row.commitTypes },
+        subjectLengths: [...row.subjectLengths],
         ...sessionsOn(repoSessions.get(row.repo), date),
         ...shows.lines ? { commitSizes: [...row.commitSizes] } : {},
         ...prFlowOf([row], {
@@ -19260,6 +19308,7 @@ function publish(collected, config) {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: collected.generatedAt,
     timezone: collected.timezone,
+    timezoneSet: config.timezone !== undefined,
     settings: {
       sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
@@ -19318,7 +19367,11 @@ function sessionsOf(rows) {
 }
 function sessionsOn(sessions, date) {
   const day = sessions?.get(date);
-  return { sessions: day?.sessions ?? 0, sessionMinutes: day?.minutes ?? 0 };
+  return {
+    sessions: day?.sessions ?? 0,
+    sessionMinutes: day?.minutes ?? 0,
+    sessionLengths: [...day?.lengths ?? emptySessionLengths()]
+  };
 }
 function publishedLanguages(rows) {
   return sumLanguageLines(rows.map((row) => row.languages), publishedLanguage);
@@ -19756,6 +19809,18 @@ function meaningIssues2(file) {
 function sum(values) {
   return values.reduce((total, n) => total + (n ?? 0), 0);
 }
+function minutesFitLengths(minutes, lengths) {
+  let least = 0;
+  let most = 0;
+  for (const [bin, { from, to }] of SESSION_LENGTH_RANGES.entries()) {
+    const n = lengths[bin] ?? 0;
+    if (n === 0)
+      continue;
+    least += n * from;
+    most += to === undefined ? Number.POSITIVE_INFINITY : n * to;
+  }
+  return minutes >= least && minutes <= most;
+}
 function commitIssues(row, table, index) {
   const issues = [];
   if (sum(Object.values(row.commitHours)) !== row.commits) {
@@ -19766,6 +19831,14 @@ function commitIssues(row, table, index) {
   }
   if (row.commitSizes !== undefined && sum(row.commitSizes) > row.commits) {
     issues.push({ path: pointer3(table, index, "commitSizes"), message: "adds up to more than the row's commits" });
+  }
+  if (sum(row.subjectLengths) > row.commits) {
+    issues.push({ path: pointer3(table, index, "subjectLengths"), message: "adds up to more than the row's commits" });
+  }
+  if (sum(row.sessionLengths) !== row.sessions) {
+    issues.push({ path: pointer3(table, index, "sessionLengths"), message: "doesn't add up to the row's sessions" });
+  } else if (!minutesFitLengths(row.sessionMinutes, row.sessionLengths)) {
+    issues.push({ path: pointer3(table, index, "sessionMinutes"), message: "doesn't fit the row's session lengths" });
   }
   if (row.sessions > row.commits) {
     issues.push({ path: pointer3(table, index, "sessions"), message: "is more than the row's commits" });
@@ -20561,6 +20634,8 @@ function countCommits(commits, identity, options) {
     day.commitTypes[type] = (day.commitTypes[type] ?? 0) + 1;
     if (commit.parents.length > 1)
       continue;
+    const subjectBin = subjectLengthBin(commit.subject);
+    day.subjectLengths[subjectBin] = (day.subjectLengths[subjectBin] ?? 0) + 1;
     const counted = commit.files.filter((file) => file.added !== undefined && file.removed !== undefined && file.path.length <= MAX_CHECKED_PATH && skippedPath(file.path) === undefined && !excluded(file.path));
     const total = counted.reduce((sum, file) => sum + file.added + file.removed, 0);
     const bin = sizeBin(total);
@@ -20603,6 +20678,7 @@ function countCommits(commits, identity, options) {
       commitHours: day.commitHours,
       commitTypes: day.commitTypes,
       commitSizes: day.commitSizes,
+      subjectLengths: day.subjectLengths,
       commitTimes: day.commitTimes
     };
   });

@@ -247,6 +247,7 @@ describe("collect", () => {
       commitHours: { "9": 1 },
       commitTypes: { feat: 1 },
       commitSizes: [0, 1, 0, 0, 0, 0],
+      subjectLengths: [1, 0, 0, 0, 0],
       commitTimes: [Date.parse("2026-03-02T09:00:00Z")],
       // Its PR: 3 lines added and 1 removed, merged two hours after opening.
       prSizes: [1, 0, 0, 0, 0, 0],

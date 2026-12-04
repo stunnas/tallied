@@ -1,11 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.8.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.9.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
     "generatedAt",
     "timezone",
+    "timezoneSet",
     "settings",
     "repos",
     "days",
@@ -25,6 +26,10 @@
       "type": "string",
       "pattern": "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
       "description": "An IANA time zone, such as Europe/Berlin or UTC."
+    },
+    "timezoneSet": {
+      "type": "boolean",
+      "description": "Whether tallied.yml sets timezone; false while the file counts in the UTC default."
     },
     "settings": {
       "type": "object",
@@ -253,8 +258,10 @@
           "importedRemoved",
           "commitHours",
           "commitTypes",
+          "subjectLengths",
           "sessions",
           "sessionMinutes",
+          "sessionLengths",
           "commitSizes",
           "languages"
         ],
@@ -400,6 +407,17 @@
             "additionalProperties": false,
             "description": "Commits by Conventional Commit type, none for any other subject and every merge; a type with no commits is left out."
           },
+          "subjectLengths": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 5,
+            "maxItems": 5,
+            "description": "Non-merge commits by subject length in characters: 0-29, 30-49, 50-71, 72-99, 100 or more. Only the bin is kept, never the subject."
+          },
           "sessions": {
             "type": "integer",
             "minimum": 0,
@@ -411,6 +429,17 @@
             "minimum": 0,
             "maximum": 1000000000,
             "description": "The minutes from each of those sessions' first commit to its last, summed."
+          },
+          "sessionLengths": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "Those sessions by length, from first commit to last: 0-29 minutes, 30-59 minutes, 60-120 minutes, 121 minutes or more."
           },
           "commitSizes": {
             "type": "array",
@@ -570,8 +599,10 @@
           "issuesOpened",
           "commitHours",
           "commitTypes",
+          "subjectLengths",
           "sessions",
-          "sessionMinutes"
+          "sessionMinutes",
+          "sessionLengths"
         ],
         "properties": {
           "date": {
@@ -707,6 +738,17 @@
             "additionalProperties": false,
             "description": "Commits by Conventional Commit type, none for any other subject and every merge; a type with no commits is left out."
           },
+          "subjectLengths": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 5,
+            "maxItems": 5,
+            "description": "Non-merge commits by subject length in characters: 0-29, 30-49, 50-71, 72-99, 100 or more. Only the bin is kept, never the subject."
+          },
           "sessions": {
             "type": "integer",
             "minimum": 0,
@@ -718,6 +760,17 @@
             "minimum": 0,
             "maximum": 1000000000,
             "description": "The minutes from each of those sessions' first commit to its last, summed."
+          },
+          "sessionLengths": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "Those sessions by length, from first commit to last: 0-29 minutes, 30-59 minutes, 60-120 minutes, 121 minutes or more."
           },
           "commitSizes": {
             "type": "array",

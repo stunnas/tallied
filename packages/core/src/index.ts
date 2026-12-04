@@ -7,10 +7,18 @@ export {
   type CommitTime,
   type CommitType,
   commitTypeOf,
+  type DaySessions,
   IMPORT_THRESHOLD,
   SESSION_GAP_MINUTES,
+  SESSION_LENGTH_BIN_TEXT,
+  SESSION_LENGTH_BINS,
+  SESSION_LENGTH_RANGES,
+  SUBJECT_LENGTH_BIN_TEXT,
+  SUBJECT_LENGTH_BINS,
+  sessionLengthBin,
   sessionsByDate,
   sizeBin,
+  subjectLengthBin,
 } from "./commits/commit-style.ts";
 export { dayFormatter, hourFormatter } from "./dates/day.ts";
 export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";

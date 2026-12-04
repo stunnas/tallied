@@ -3,6 +3,7 @@
 // untrusted input: size-limited, version-checked, schema-checked
 // and cross-checked before any of it is used. Checks run in stages, and a stage's problems are reported before later
 // stages run.
+import { SESSION_LENGTH_RANGES } from "../commits/commit-style.ts";
 import { isPublishableLanguage } from "../languages/languages.ts";
 import { type DataFile, DataFileSchema } from "./data-file.ts";
 import { anonymousLabelNumber } from "./fields.ts";
@@ -119,15 +120,33 @@ function sum(values: readonly (number | undefined)[]): number {
   return values.reduce<number>((total, n) => total + (n ?? 0), 0);
 }
 
-/** A row's commit style must agree with its commits: every commit has one hour and one type, at most one size. */
+/** Whether sessions' summed minutes could come from sessions with these lengths: each bin's least and most minutes. */
+function minutesFitLengths(minutes: number, lengths: readonly number[]): boolean {
+  let least = 0;
+  let most = 0;
+  for (const [bin, { from, to }] of SESSION_LENGTH_RANGES.entries()) {
+    const n = lengths[bin] ?? 0;
+    if (n === 0) continue;
+    least += n * from;
+    most += to === undefined ? Number.POSITIVE_INFINITY : n * to;
+  }
+  return minutes >= least && minutes <= most;
+}
+
+/**
+ * A row's commit style must agree with its commits: every commit has one hour and one type, at most one size and at
+ * most one subject length; every session has one length.
+ */
 function commitIssues(
   row: {
     commits: number;
     commitHours: Readonly<Record<string, number>>;
     commitTypes: Readonly<Record<string, number | undefined>>;
     commitSizes?: readonly number[];
+    subjectLengths: readonly number[];
     sessions: number;
     sessionMinutes: number;
+    sessionLengths: readonly number[];
   },
   table: string,
   index: number,
@@ -141,6 +160,14 @@ function commitIssues(
   }
   if (row.commitSizes !== undefined && sum(row.commitSizes) > row.commits) {
     issues.push({ path: pointer(table, index, "commitSizes"), message: "adds up to more than the row's commits" });
+  }
+  if (sum(row.subjectLengths) > row.commits) {
+    issues.push({ path: pointer(table, index, "subjectLengths"), message: "adds up to more than the row's commits" });
+  }
+  if (sum(row.sessionLengths) !== row.sessions) {
+    issues.push({ path: pointer(table, index, "sessionLengths"), message: "doesn't add up to the row's sessions" });
+  } else if (!minutesFitLengths(row.sessionMinutes, row.sessionLengths)) {
+    issues.push({ path: pointer(table, index, "sessionMinutes"), message: "doesn't fit the row's session lengths" });
   }
   if (row.sessions > row.commits) {
     issues.push({ path: pointer(table, index, "sessions"), message: "is more than the row's commits" });

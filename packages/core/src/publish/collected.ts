@@ -2,10 +2,8 @@
 // counts in, and its activity per day. It must never leave the job that collects it; publish() turns it into the data
 // file, holding back names and identifiers the user hasn't chosen to show.
 
-import { COMMIT_SIZE_BINS, type CommitType } from "../commits/commit-style.ts";
+import { COMMIT_SIZE_BINS, type CommitType, SUBJECT_LENGTH_BINS } from "../commits/commit-style.ts";
 import type { PrFlow } from "../prs/pr-flow.ts";
-
-const COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
 
 export interface CollectedRepo {
   /** The repo's node ID. */
@@ -54,6 +52,8 @@ export interface CommitStyle {
   readonly commitTypes: Readonly<Partial<Record<CommitType, number>>>;
   /** Non-merge commits by size, one entry per COMMIT_SIZE_BINS bin. */
   readonly commitSizes: readonly number[];
+  /** Non-merge commits by subject length, one entry per SUBJECT_LENGTH_BINS bin. */
+  readonly subjectLengths: readonly number[];
 }
 
 /** One repo's activity on one day, in the configured time zone. */
@@ -103,11 +103,17 @@ export interface CommitStyleTotals {
   commitHours: Record<string, number>;
   commitTypes: Partial<Record<CommitType, number>>;
   commitSizes: number[];
+  subjectLengths: number[];
 }
 
 /** A day's commit style with no commits. */
 export function emptyCommitStyle(): CommitStyleTotals {
-  return { commitHours: {}, commitTypes: {}, commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0) };
+  return {
+    commitHours: {},
+    commitTypes: {},
+    commitSizes: Array(COMMIT_SIZE_BINS.length).fill(0),
+    subjectLengths: Array(SUBJECT_LENGTH_BINS.length).fill(0),
+  };
 }
 
 /** Adds one commit style into another, in place. */
@@ -120,6 +126,9 @@ export function addCommitStyle(into: CommitStyleTotals, from: CommitStyle): void
   }
   from.commitSizes.forEach((n, bin) => {
     into.commitSizes[bin] = (into.commitSizes[bin] ?? 0) + n;
+  });
+  from.subjectLengths.forEach((n, bin) => {
+    into.subjectLengths[bin] = (into.subjectLengths[bin] ?? 0) + n;
   });
 }
 

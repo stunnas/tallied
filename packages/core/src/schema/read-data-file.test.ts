@@ -21,17 +21,20 @@ const style = {
   commitHours: { "10": 3 },
   commitTypes: { feat: 2, none: 1 },
   commitSizes: [1, 2, 0, 0, 0, 0],
+  subjectLengths: [1, 1, 0, 0, 0],
   sessions: 1,
   sessionMinutes: 45,
+  sessionLengths: [0, 1, 0, 0],
 };
 
 const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.8.0",
+    schemaVersion: "0.9.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
+    timezoneSet: true,
     settings: {
       sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
       groups: [{ label: "Personal" }],
@@ -102,12 +105,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.8.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.9.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.8.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.9.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -127,9 +130,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.8.0"],
-    ["newer", "0.9.0", "is newer than this version of Tallied reads (0.8.0)"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.8.0)"],
+    ["missing", undefined, "is missing or not a version such as 0.9.0"],
+    ["newer", "0.10.0", "is newer than this version of Tallied reads (0.9.0)"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.9.0)"],
   ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
     expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
   });
@@ -211,6 +214,17 @@ describe("readDataFile refuses dates and zones that don't exist", () => {
 });
 
 describe("readDataFile accepts what the publisher writes", () => {
+  test.each<[string, number, number[]]>([
+    ["a 29-minute session, the top of the under-30 bin", 29, [1, 0, 0, 0]],
+    ["a 120-minute session, the top of the 60-120 bin", 120, [0, 0, 1, 0]],
+    ["a 121-minute session, the bottom of the over-two-hours bin", 121, [0, 0, 0, 1]],
+  ])("session minutes at the edge of their bin: %s", (_, sessionMinutes, sessionLengths) => {
+    const file = sample();
+    const [first, ...rest] = file.days;
+    const row = { ...(first as DataFile["days"][number]), sessions: 1, sessionMinutes, sessionLengths };
+    expect(read({ ...file, days: [row, ...rest] }).ok).toBe(true);
+  });
+
   test("test lines exactly equal to a row's lines", () => {
     const file = sample();
     const [first, ...rest] = file.days;
@@ -231,8 +245,10 @@ describe("readDataFile accepts what the publisher writes", () => {
       issuesOpened: 0,
       commitHours: { "0": 1 },
       commitTypes: { none: 1 },
+      subjectLengths: [0, 0, 0, 0, 0],
       sessions: 1,
       sessionMinutes: 0,
+      sessionLengths: [1, 0, 0, 0],
     };
     expect(read({ ...file, repoDays: [...file.repoDays, row] }).ok).toBe(true);
   });
@@ -255,6 +271,36 @@ describe("readDataFile accepts what the publisher writes", () => {
       (row) => ({ ...row, commitSizes: [4, 0, 0, 0, 0, 0] }),
       "/days/0/commitSizes",
       "adds up to more than the row's commits",
+    ],
+    [
+      "more subject lengths than commits",
+      (row) => ({ ...row, subjectLengths: [4, 0, 0, 0, 0] }),
+      "/days/0/subjectLengths",
+      "adds up to more than the row's commits",
+    ],
+    [
+      "session lengths that add up to more than the sessions",
+      (row) => ({ ...row, sessionLengths: [1, 1, 0, 0] }),
+      "/days/0/sessionLengths",
+      "doesn't add up to the row's sessions",
+    ],
+    [
+      "session lengths that add up to fewer than the sessions",
+      (row) => ({ ...row, sessionLengths: [0, 0, 0, 0] }),
+      "/days/0/sessionLengths",
+      "doesn't add up to the row's sessions",
+    ],
+    [
+      "a session over two hours with fewer minutes than that",
+      (row) => ({ ...row, sessionLengths: [0, 0, 0, 1], sessionMinutes: 45 }),
+      "/days/0/sessionMinutes",
+      "doesn't fit the row's session lengths",
+    ],
+    [
+      "a session under 30 minutes with more minutes than that",
+      (row) => ({ ...row, sessionLengths: [1, 0, 0, 0], sessionMinutes: 45 }),
+      "/days/0/sessionMinutes",
+      "doesn't fit the row's session lengths",
     ],
     [
       "more test lines than lines",

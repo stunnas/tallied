@@ -6,15 +6,16 @@
 // An anonymous row's show level limits only that row's own figures: at "counts" its repoDays rows have no lines fields
 // (imported lines included), no commit or PR sizes and no languages, and at "lines" no languages. Public and named
 // repos' rows show all of them. Imported lines (commits over the import threshold) are counted apart from linesAdded and
-// linesRemoved and in no language. Every row has commits by hour and type, and sessions, worked out from the commit
-// times of all the repos the row covers (commits/commit-style.ts has the rules); the times themselves are never
-// published. PR flow and review figures (prs/pr-flow.ts) are summed per row like the activity counts, each left out of
+// linesRemoved and in no language. Every row has commits by hour, type and subject length, and sessions with their
+// lengths, worked out from the commit times of all the repos the row covers (commits/commit-style.ts has the rules); the
+// times and subjects themselves are never published. PR flow and review figures (prs/pr-flow.ts) are summed per row like the activity counts, each left out of
 // a row that has none; first-review times, a collaborator's timing, appear only with `firstReviewTimes` and then only
 // in group rows and public repos' own rows. Releases go in every row; lines in test files, like other lines, need show
 // level "lines". Public and named repos' entries carry their stars, forks and creation day, and the file the user's
-// followers: snapshots from when it was made, not daily figures.
+// followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
+// zone the file counts in, rather than leaving it at UTC.
 
-import { sessionsByDate } from "../commits/commit-style.ts";
+import { type DaySessions, emptySessionLengths, sessionsByDate } from "../commits/commit-style.ts";
 import { dayFormatter } from "../dates/day.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
@@ -107,6 +108,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
         ...(shows.lines ? lines : {}),
         commitHours: { ...row.commitHours },
         commitTypes: { ...row.commitTypes },
+        subjectLengths: [...row.subjectLengths],
         ...sessionsOn(repoSessions.get(row.repo), date),
         ...(shows.lines ? { commitSizes: [...row.commitSizes] } : {}),
         ...prFlowOf([row], {
@@ -124,6 +126,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     schemaVersion: SCHEMA_VERSION,
     generatedAt: collected.generatedAt,
     timezone: collected.timezone,
+    timezoneSet: config.timezone !== undefined,
     settings: {
       sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
@@ -187,7 +190,7 @@ function prFlowOf(
   };
 }
 
-type Sessions = Map<string, { sessions: number; minutes: number }>;
+type Sessions = Map<string, DaySessions>;
 
 function sessionsOf(rows: readonly CollectedDay[]): Sessions {
   return sessionsByDate(rows.flatMap((row) => row.commitTimes.map((at) => ({ date: row.date, at }))));
@@ -195,7 +198,11 @@ function sessionsOf(rows: readonly CollectedDay[]): Sessions {
 
 function sessionsOn(sessions: Sessions | undefined, date: string) {
   const day = sessions?.get(date);
-  return { sessions: day?.sessions ?? 0, sessionMinutes: day?.minutes ?? 0 };
+  return {
+    sessions: day?.sessions ?? 0,
+    sessionMinutes: day?.minutes ?? 0,
+    sessionLengths: [...(day?.lengths ?? emptySessionLengths())],
+  };
 }
 
 /** The lines by language of a set of repo-days, each named from Linguist's list or as Other, largest first. */

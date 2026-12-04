@@ -135,6 +135,7 @@ describe("bots", () => {
         commitHours: { "9": 1 },
         commitTypes: { feat: 1 },
         commitSizes: [1, 0, 0, 0, 0, 0],
+        subjectLengths: [1, 0, 0, 0, 0],
         commitTimes: [Date.parse("2026-03-06T09:00:00Z")],
       },
     ]);
@@ -396,6 +397,13 @@ describe("countCommits on hand-written history", () => {
   test("types every merge as none, even one whose subject is a Conventional Commit", () => {
     const merge = commit({ parents: ["b".repeat(40), "c".repeat(40)], subject: "feat: add cards (#12)" });
     expect(run([merge])[0]?.commitTypes).toEqual({ none: 1 });
+  });
+
+  test("bins each non-merge commit's subject by its length, and gives a merge none", () => {
+    const subjects = ["fix: a", "x".repeat(49), "x".repeat(50), "x".repeat(120)];
+    const commits = subjects.map((subject, i) => commit({ sha: String(i).repeat(40), subject }));
+    const merge = commit({ sha: "m".repeat(40), parents: ["b".repeat(40), "c".repeat(40)], subject: "x".repeat(80) });
+    expect(run([...commits, merge])[0]?.subjectLengths).toEqual([1, 1, 1, 0, 1]);
   });
 
   test("sizes a co-authored commit that gives no lines, and gives a binary-only commit no size", () => {

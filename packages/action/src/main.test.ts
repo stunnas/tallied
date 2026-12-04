@@ -89,6 +89,7 @@ function fakeCollect(calls: CollectInput[], fail?: unknown, problems: string[] =
           commitHours: { "9": 2 },
           commitTypes: { feat: 2 },
           commitSizes: [1, 0, 0, 0, 0, 0],
+          subjectLengths: [1, 0, 0, 0, 0],
           commitTimes: [Date.parse("2026-12-01T09:00:00Z"), Date.parse("2026-12-01T09:20:00Z")],
         },
       ],

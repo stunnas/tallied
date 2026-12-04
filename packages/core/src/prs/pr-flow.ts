@@ -18,6 +18,7 @@
 // A review from before the PR last became ready (it went back to draft) counts in the first bin; a PR never marked
 // ready is timed from its opening.
 
+import { binOf } from "../bins.ts";
 import { COMMIT_SIZE_BINS, sizeBin } from "../commits/commit-style.ts";
 import { addCounts } from "../publish/sparse.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -36,7 +37,10 @@ export const DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
   return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
 }).join(", ");
 
-/** Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end (undefined). */
+/**
+ * Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end (undefined).
+ * Hours aren't whole numbers, so these aren't bins.ts's binRanges, whose ranges include both ends.
+ */
 export const DURATION_HOUR_RANGES: readonly { readonly fromHours: number; readonly toHours: number | undefined }[] =
   DURATION_HOUR_BINS.map((low, index) => ({ fromHours: low, toHours: DURATION_HOUR_BINS[index + 1] }));
 
@@ -44,11 +48,8 @@ export const DURATION_HOUR_RANGES: readonly { readonly fromHours: number; readon
 export function hourBin(from: string, to: string): string | undefined {
   const hours = (Date.parse(to) - Date.parse(from)) / 3_600_000;
   if (Number.isNaN(hours)) return undefined;
-  let bin = 0;
-  DURATION_HOUR_BINS.forEach((low, index) => {
-    if (hours >= low) bin = index;
-  });
-  return String(bin);
+  // A negative time (clock skew) goes in the first bin.
+  return String(binOf(DURATION_HOUR_BINS, hours) ?? 0);
 }
 
 /**
