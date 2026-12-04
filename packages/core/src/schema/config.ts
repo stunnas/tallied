@@ -22,6 +22,9 @@ import {
   TimeZone,
 } from "./fields.ts";
 
+/** The most trophies a profile card shows, and so the most cards.trophies may name. */
+export const SHOWN_TROPHIES = 3;
+
 export const DEFAULTS = {
   countReposYouDontOwn: true,
   /** The time zone days are counted in until the config sets one. */
@@ -163,6 +166,19 @@ export const ConfigSchema = Type.Object(
         { additionalProperties: false },
       ),
     ),
+    cards: Type.Optional(
+      Type.Object(
+        {
+          trophies: Type.Optional(
+            Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
+              maxItems: SHOWN_TROPHIES,
+              description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`,
+            }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
   },
   {
     additionalProperties: false,
@@ -204,6 +220,7 @@ export interface ResolvedConfig {
   readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
   readonly languages: { readonly top: number; readonly minShare: number };
+  readonly cards: { readonly trophies: readonly string[] };
 }
 
 export function resolveConfig(config: Config): ResolvedConfig {
@@ -237,5 +254,6 @@ export function resolveConfig(config: Config): ResolvedConfig {
       top: config.languages?.top ?? DEFAULTS.languagesTop,
       minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare,
     },
+    cards: { trophies: config.cards?.trophies ?? [] },
   };
 }

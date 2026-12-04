@@ -120,8 +120,8 @@ finds a problem. The Linguist list is in `packages/core/src/languages/`, and `ex
 
 ## Cards: escaping and the card check
 
-Cards will hold outside text (repo and language names, labels) and, later, a user's own CSS, so
-`packages/render-cards` has two guards, in place before any real card exists:
+Cards hold outside text (logins, repo and language names, labels) and, later, a user's own CSS, so
+`packages/render-cards` has two guards:
 
 - **Escaping** (`packages/render-cards/src/escape.ts`): outside text goes into a card only through `escapeText` or
   `escapeAttribute`, so it shows as text and never as markup.
@@ -160,7 +160,9 @@ set, so a screen reader reads names in other scripts in the page's language.
 
 Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-cards/src/card/render.tsx`), through
 Tallied's own small JSX runtime (`packages/render-cards/src/jsx/`), which builds strings only and escapes every text and
-attribute value as it builds them. Every card goes through the card check before it's returned.
+attribute value as it builds them. Every card goes through the card check before it's returned. The profile card (`packages/render-cards/src/cards/profile.tsx`)
+draws figures that core works out from the data file over the past year (`packages/core/src/cards/profile.ts`), with up
+to three trophies (`packages/core/src/trophies/`, picked in `tallied.yml` under `cards.trophies`, or the highest levels).
 
 ## The Action
 

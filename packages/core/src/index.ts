@@ -1,3 +1,4 @@
+export { PROFILE_LANGUAGES, type ProfileFigures, profileFigures } from "./cards/profile.ts";
 export {
   COMMIT_SIZE_BIN_TEXT,
   COMMIT_SIZE_BINS,
@@ -138,6 +139,7 @@ export { checkVersion, SCHEMA_VERSION, type VersionCheck } from "./schema/versio
 export {
   MIN_LINES,
   MIN_SAMPLE,
+  SHOWN_TROPHIES,
   shownTrophies,
   TROPHY_CARDS,
   TROPHY_IDS,

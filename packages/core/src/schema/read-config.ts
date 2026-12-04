@@ -1,6 +1,7 @@
 // Reads tallied.yml: YAML in, a checked and defaulted config out, or the problems found. Checks run in stages (size,
 // YAML, version, schema, then the rules between fields), and a stage's problems are reported before later stages run.
 import { isAlias, parseDocument, visit } from "yaml";
+import { TROPHY_IDS } from "../trophies/trophies.ts";
 import { type Config, ConfigSchema, type ResolvedConfig, resolveConfig } from "./config.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
 import { isTimeZone, publishingIssues, repoKey } from "./rules.ts";
@@ -72,7 +73,16 @@ function meaningIssues(config: Config): Issue[] {
       (i) => pointer("groups", i, "label"),
       "repeats another group's label",
     ),
+    ...repeatIssues(
+      config.cards?.trophies ?? [],
+      (id) => id,
+      (i) => pointer("cards", "trophies", i),
+      "repeats another trophy",
+    ),
   ];
+  (config.cards?.trophies ?? []).forEach((id, i) => {
+    if (!TROPHY_IDS.includes(id)) issues.push({ path: pointer("cards", "trophies", i), message: "isn't a trophy" });
+  });
   const labels = new Set(config.sources.map((s) => s.label));
   groups.forEach((group, g) => {
     const sources = group.sources ?? [];
