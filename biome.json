@@ -10,7 +10,8 @@
       "!packages/core/schemas",
       "!packages/action/dist",
       "!packages/render-cards/fonts/fonts.json",
-      "!packages/render-cards/fonts/remote.json"
+      "!packages/render-cards/fonts/remote.json",
+      "!packages/render-cards/src/cards/language-logos.ts"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
