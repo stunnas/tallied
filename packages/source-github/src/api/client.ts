@@ -30,7 +30,7 @@ export const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 export class ClientError extends Error {
   override readonly name = "ClientError";
 
-  /** GitHub's HTTP status, when the error is a refused request. */
+  /** GitHub's HTTP status, when GitHub answered with one other than 200. */
   readonly status: number | undefined;
 
   constructor(message: string, status?: number) {

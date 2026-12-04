@@ -81,7 +81,7 @@ interface PublicAccount {
 
 /**
  * A client that answers the reads asking who the token is for `login`, and sends every other read to `client`. See
- * the header for which reads, and why one it doesn't recognise is safe.
+ * the header for which reads, and what happens to one it doesn't recognise.
  */
 export function asAccount(client: Client, login: string): Client {
   let account: Promise<PublicAccount> | undefined;
