@@ -17,7 +17,15 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["bun"]
+    "types": ["bun"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "@tallied/render-cards"
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/scripts/**/*.ts", "tokens/**/*.ts", "*.mts"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/src/**/*.tsx",
+    "packages/*/scripts/**/*.ts",
+    "tokens/**/*.ts",
+    "*.mts"
+  ]
 }
