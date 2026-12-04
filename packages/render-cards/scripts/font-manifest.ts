@@ -13,7 +13,9 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parse } from "opentype.js";
 
 const DIR = "packages/render-cards/fonts";
-const SOURCE_COMMIT = "5bd87dfc525c8a0d1d8529d3684716e00c3fc59a";
+/** The repository every font, in the repo or downloaded, comes from. */
+export const SOURCE_REPOSITORY = "https://github.com/google/fonts";
+export const SOURCE_COMMIT = "5bd87dfc525c8a0d1d8529d3684716e00c3fc59a";
 const SOURCE_DATE = "2026-11-18T15:12:23Z";
 
 /** The ID git gives a file's content: SHA-1 of "blob <size>\\0" and the bytes. */
@@ -62,7 +64,7 @@ if (import.meta.main) {
     families[family] = { folder, license, files };
   }
   const manifest = {
-    source: { repository: "https://github.com/google/fonts", commit: SOURCE_COMMIT, committed: SOURCE_DATE },
+    source: { repository: SOURCE_REPOSITORY, commit: SOURCE_COMMIT, committed: SOURCE_DATE },
     families,
   };
   writeFileSync(`${DIR}/fonts.json`, `${JSON.stringify(manifest, null, 2)}\n`);

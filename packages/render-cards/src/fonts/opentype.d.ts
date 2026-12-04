@@ -7,6 +7,8 @@ declare module "opentype.js" {
         readonly axes: readonly { tag: string; minValue: number; defaultValue: number; maxValue: number }[];
       };
       readonly os2?: { readonly usWeightClass: number };
+      /** The character map: glyph indexes by code point. */
+      readonly cmap?: { readonly glyphIndexMap: Readonly<Record<string, number>> };
     };
     /** Each platform's name records, by record name ("copyright", "fontFamily", "license") or by ID ("256"). */
     readonly names: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>>;

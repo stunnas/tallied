@@ -13,6 +13,7 @@ import { checkCard } from "../check/check-card.ts";
 import { chooseFace, FONT_FAMILIES, subsetFace } from "./faces.ts";
 import { fontFace } from "./font-face.ts";
 import { HARFBUZZ_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
+import { remoteFont } from "./remote.ts";
 import { subsetFont } from "./subset.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
@@ -114,6 +115,20 @@ describe("choosing a face", () => {
     expect(chooseFace({ family: "IBM Plex Mono", weight: 450 }).weight).toBe(400);
     expect(chooseFace({ family: "IBM Plex Mono", weight: 900 }).weight).toBe(700);
     expect(chooseFace({ family: "VT323", weight: 700 }).weight).toBe(400);
+  });
+
+  test("a remote family is pinned from its manifest entry, and needs a remote source to be read", async () => {
+    const sc = remoteFont("Noto Sans SC");
+    if (sc === undefined) throw new Error("Noto Sans SC isn't a remote font");
+    expect(chooseFace({ family: "Noto Sans SC", weight: 700 })).toEqual({
+      path: "notosanssc/NotoSansSC[wght].ttf",
+      remote: sc,
+      weight: 700,
+      axes: { wght: 700 },
+    });
+    await expect(subsetFace({ family: "Noto Sans SC", weight: 700 }, "漢", FONTS)).rejects.toThrow(
+      "needs a remote font source",
+    );
   });
 
   test("a family Tallied doesn't ship is refused", () => {

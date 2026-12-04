@@ -10,6 +10,7 @@
 // - What's returned is the card check's output, never the markup as built: a card the check refuses throws.
 
 import { type CardCheck, checkCard } from "../check/check-card.ts";
+import type { RemoteSource } from "../fonts/remote.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { type CardText, prepareFonts } from "./fonts.ts";
@@ -69,13 +70,17 @@ export class CardRefusedError extends Error {
   }
 }
 
-export async function renderCard(spec: CardSpec, fontsDir: URL): Promise<RenderedCard> {
+/**
+ * Renders `spec` with the preset fonts in `fontsDir` and, when a card's text needs them, the remote fonts `remote` gives
+ * (remote.ts); without it, characters no preset face covers fall to the reader's own fonts.
+ */
+export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteSource): Promise<RenderedCard> {
   const { look } = spec;
   if (!Object.hasOwn(CARD.widths, look.width)) throw new Error(`"${look.width}" isn't a card width`);
   const cardWidth = CARD.widths[look.width];
   const pad = CARD.padding;
   const inner = cardWidth - pad * 2;
-  const fonts = await prepareFonts(look.preset, spec.texts, fontsDir);
+  const fonts = await prepareFonts(look.preset, spec.texts, fontsDir, remote);
   let layout: Layout;
   let embedded: Awaited<ReturnType<typeof fonts.embed>>;
   try {

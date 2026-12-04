@@ -1,7 +1,9 @@
 /** @jsxImportSource @tallied/render-cards */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { parse } from "opentype.js";
 import { checkCard } from "../check/check-card.ts";
+import type { RemoteSource } from "../fonts/remote.ts";
 import { renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { baseline, Line } from "./components.tsx";
@@ -11,6 +13,17 @@ import { CARD, COLOR_ROLES, colors, faceFamilies, PRESETS, STYLES, themeCss } fr
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 const LONG = "@example · a-very-long-repository-name-that-will-not-fit-in-a-narrow-card";
+/** A name in five scripts the preset faces don't cover: Arabic, Hebrew, Chinese, Korean and an emoji. */
+const SCRIPTS = "مرحبا שלום 漢字 한국어 😀";
+
+/** Stands in for downloads with small fixtures of the remote fonts, which hold only SCRIPTS' characters. */
+const fixtures: RemoteSource & { asked: string[] } = {
+  asked: [],
+  async get(font) {
+    this.asked.push(font.family);
+    return new Uint8Array(readFileSync(new URL(`../fonts/fixtures/${font.folder}.ttf`, import.meta.url)));
+  },
+};
 
 /** What the sample layout saw: the safe area's width and every width it fitted. */
 interface Seen {
@@ -181,6 +194,85 @@ describe("a card's fonts", () => {
     await fonts.embed();
     expect(() => fonts.fit("body", "ok", 100)).toThrow("already embedded");
     await expect(fonts.embed()).rejects.toThrow("already embedded");
+  });
+});
+
+describe("a card's fonts for other scripts", () => {
+  test("adds the remote fonts that cover what the preset's faces don't, in order, and embeds what they draw", async () => {
+    fixtures.asked = [];
+    const fonts = await prepareFonts("signal", [{ style: "body", text: SCRIPTS }], FONTS, fixtures);
+    expect(fixtures.asked).toEqual([
+      "Noto Sans Arabic",
+      "Noto Sans Hebrew",
+      "Noto Sans SC",
+      "Noto Sans KR",
+      "Noto Emoji",
+    ]);
+    const fitted = fonts.fit("body", SCRIPTS, 10_000);
+    expect(fitted.cut).toBe(false);
+    const { css, urls } = await fonts.embed();
+    // Geist for the spaces, then the five remote fonts.
+    expect(urls.length).toBe(6);
+    expect(css).toContain(`.t-body{font-family:"f1","f2","f3","f4","f5","f6",sans-serif;`);
+  });
+
+  test("downloads nothing for text the preset's faces cover", async () => {
+    fixtures.asked = [];
+    const fonts = await prepareFonts("signal", [{ style: "body", text: "plain" }], FONTS, fixtures);
+    fonts.dispose();
+    expect(fixtures.asked).toEqual([]);
+  });
+
+  test("only the style whose text needs a remote font gets it", async () => {
+    fixtures.asked = [];
+    const texts = [
+      { style: "body" as const, text: "שלום ok" },
+      { style: "label" as const, text: "plain" },
+    ];
+    const fonts = await prepareFonts("signal", texts, FONTS, fixtures);
+    expect(fixtures.asked).toEqual(["Noto Sans Hebrew"]);
+    for (const { style, text } of texts) fonts.fit(style, text, 10_000);
+    const { css } = await fonts.embed();
+    expect(css).toMatch(/\.t-body\{font-family:"f\d","f\d",sans-serif;/);
+    expect(css).toMatch(/\.t-label\{font-family:"f\d",sans-serif;/);
+  });
+
+  test("an emoji made of several code points (a keycap, a heart with its variation selector, a flag) goes to one font", async () => {
+    fixtures.asked = [];
+    const text = "#️⃣❤️🇯🇵";
+    const fonts = await prepareFonts("signal", [{ style: "body", text }], FONTS, fixtures);
+    expect(fixtures.asked).toEqual(["Noto Emoji"]);
+    fonts.fit("body", text, 10_000);
+    const { css } = await fonts.embed();
+    // Only the emoji face draws: the keycap's "#" goes with the rest of its grapheme, not to Geist.
+    expect(css).toContain(`.t-body{font-family:"f1",sans-serif;`);
+  });
+
+  test("a remote font that can't be had fails the card, naming the font", async () => {
+    const failing: RemoteSource = {
+      get: async (font) => {
+        throw new Error(`downloading ${font.family} failed`);
+      },
+    };
+    await expect(
+      renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, SCRIPTS), FONTS, failing),
+    ).rejects.toThrow("downloading Noto Sans Arabic failed");
+  });
+
+  test("without a remote source, those characters fall to the reader's fonts, and nothing more is embedded", async () => {
+    const fonts = await prepareFonts("signal", [{ style: "body", text: SCRIPTS }], FONTS);
+    fonts.fit("body", SCRIPTS, 10_000);
+    const { urls } = await fonts.embed();
+    expect(urls.length).toBe(1);
+  });
+
+  test("a card with them passes the card check", async () => {
+    const card = await renderCard(
+      sample({ preset: "ledger", mode: "auto", width: "narrow" }, SCRIPTS),
+      FONTS,
+      fixtures,
+    );
+    expect(card.svg).toContain(`>${SCRIPTS}</text>`);
   });
 });
 
