@@ -142,6 +142,11 @@ Cards will embed their faces as subsets: only the characters a card draws, at on
 `packages/render-cards/fonts/README.md`. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
 fit; `packages/render-cards/src/text/measure.ts` holds the rules.
 
+Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-cards/src/card/render.tsx`), through
+Tallied's own small JSX runtime (`src/jsx/`), which builds strings only and escapes every text and attribute value as
+it builds them. A card's colors and type come from the token file for its preset and mode, and every card goes
+through the card check before it's returned.
+
 ## The Action
 
 `action.yml` runs `packages/action/dist/index.js` on the runner's own Node 24: one JavaScript file, with no container,
