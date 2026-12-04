@@ -103,7 +103,7 @@ export async function prepareFonts(
     }
     return face;
   };
-  // Without bidi controls, as escape.ts writes text, so the text measured is the text drawn and a control never asks
+  // As bidiSafe leaves it, as escape.ts writes text, so the text measured is the text drawn and a control never asks
   // for a remote font.
   for (const { style, text: given } of texts) {
     const text = bidiSafe(given);

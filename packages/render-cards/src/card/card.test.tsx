@@ -303,6 +303,16 @@ describe("right-to-left and mixed text", () => {
     );
     expect(line).toContain(`>by <tspan unicode-bidi="plaintext">مرحبا 123…</tspan>: 45 stars</text>`);
     expect(renderSvg(<Line style="body" y={10} fitted={[{ fitted: part("") }]} />)).toBe("");
+    // A name fitted to nothing drops out, isolation and all.
+    const empty = renderSvg(
+      <Line
+        style="body"
+        y={10}
+        fitted={[{ fitted: part("by ") }, { fitted: part(""), isolate: true }, { fitted: part(": 45") }]}
+      />,
+    );
+    expect(empty).toContain(">by : 45</text>");
+    expect(empty).not.toContain("<tspan");
   });
 
   test('each line is its own bidi paragraph, so a right-to-left name reads in order and its "…" goes on its left', () => {
@@ -335,13 +345,14 @@ async function drawnLines(svg: string) {
   for (const [, style, inner] of svg.matchAll(/<text class="t-([a-z-]+) [^"]*"[^>]*>(.*?)<\/text>/g)) {
     const text = (inner ?? "").replace(/<[^>]*>/g, "");
     if (!(style !== undefined && style in STYLES)) throw new Error(`a line has an unknown style: ${style}`);
+    const lineStyle = style as TypeStyle;
     const shapers = await Promise.all(
-      (families.get(style ?? "") ?? []).map((name) => loadShaper(fonts.get(name) ?? new Uint8Array())),
+      (families.get(lineStyle) ?? []).map((name) => loadShaper(fonts.get(name) ?? new Uint8Array())),
     );
-    const metrics = STYLES[style as TypeStyle];
-    const drawn = fromXml(text ?? "");
+    const metrics = STYLES[lineStyle];
+    const drawn = fromXml(text);
     lines.push({
-      style: style as TypeStyle,
+      style: lineStyle,
       text: drawn,
       width: measuredWidth(drawn, shapers, metrics.size, metrics.letterSpacing),
       fallback: runs(drawn, shapers).some((run) => run.face === undefined && run.text.trim() !== ""),

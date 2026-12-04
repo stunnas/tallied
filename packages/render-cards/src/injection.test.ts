@@ -15,7 +15,7 @@ import { parseXml, type XmlElement } from "./check/xml.ts";
 import { bidiSafe, isXmlChar } from "./escape.ts";
 import { renderStubCard, renderStubLayout } from "./stub-layout.ts";
 
-/** A name as a card shows it: bidi controls removed, and characters XML can't hold become U+FFFD, as escape.ts says. */
+/** A name as a card shows it: as bidiSafe leaves it, with characters XML can't hold as U+FFFD, as escape.ts says. */
 function asShown(name: string): string {
   let out = "";
   for (const c of bidiSafe(name)) out += isXmlChar(c.codePointAt(0) ?? 0) ? c : "\ufffd";

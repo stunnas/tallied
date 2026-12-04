@@ -82,8 +82,8 @@ const CURSIVE =
 
 /**
  * The width of `text` in px at `size` px, with `letterSpacing` px after every grapheme, as a browser applies CSS
- * letter-spacing, except that in text with a cursive script (CURSIVE) negative spacing isn't counted. Bidi controls are
- * left out, as escape.ts leaves them out of what's drawn. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first.
+ * letter-spacing, except that in text with a cursive script (CURSIVE) negative spacing isn't counted. Text is measured
+ * as bidiSafe leaves it, as escape.ts draws it. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first.
  */
 export function width(given: string, faces: readonly Shaper[], size: number, letterSpacing = 0): number {
   const text = bidiSafe(given);
