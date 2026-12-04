@@ -32,6 +32,9 @@ export interface ReadSourceInput {
   readonly now: Date;
 }
 
+/** The read of the user's follower count. Exported so a stand-in for it can match it exactly (the Action's live check). */
+export const FOLLOWERS_QUERY = "query Followers { viewer { followers { totalCount } } }";
+
 export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
   const { client, label } = input;
   const identity = await identifySource(client, label, input.ownerLogin);
@@ -45,10 +48,7 @@ export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
     identity.viewer.login,
   );
   const data = await query(label, () =>
-    client.graphql<{ viewer: { followers: { totalCount: number } } }>(
-      "query Followers { viewer { followers { totalCount } } }",
-      {},
-    ),
+    client.graphql<{ viewer: { followers: { totalCount: number } } }>(FOLLOWERS_QUERY, {}),
   );
   return {
     label,

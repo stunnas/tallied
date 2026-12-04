@@ -78,12 +78,12 @@ export async function identifySource(
   return { viewer, owner: givenOwner ?? (await readOwnerById(client, label, detected)) };
 }
 
+/** The read of who a token acts for. Exported so a stand-in for it can match it exactly (the Action's live check). */
+export const VIEWER_QUERY = "query Viewer { viewer { login id databaseId createdAt } }";
+
 async function readViewer(client: Client, label: string): Promise<SourceIdentity["viewer"]> {
   const data = await query(label, () =>
-    client.graphql<{ viewer: { login: string; id: string; databaseId: number; createdAt: string } }>(
-      "query Viewer { viewer { login id databaseId createdAt } }",
-      {},
-    ),
+    client.graphql<{ viewer: { login: string; id: string; databaseId: number; createdAt: string } }>(VIEWER_QUERY, {}),
   );
   return data.viewer;
 }
