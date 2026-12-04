@@ -2157,10 +2157,10 @@
     "high-contrast": {
       "$description": "High contrast.",
       "$extensions": {
-        "tallied.faces": ["Atkinson Hyperlegible"],
+        "tallied.faces": ["Atkinson Hyperlegible Next"],
         "tallied.faceRoles": {
-          "display": "Atkinson Hyperlegible",
-          "text": "Atkinson Hyperlegible",
+          "display": "Atkinson Hyperlegible Next",
+          "text": "Atkinson Hyperlegible Next",
           "mono": "Geist Mono"
         }
       },

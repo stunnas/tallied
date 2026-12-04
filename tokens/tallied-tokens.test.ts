@@ -76,7 +76,7 @@ const EXPECTED_ROLES: Record<string, [display: string, text: string, mono: strin
   instrument: ["IBM Plex Sans", "IBM Plex Sans", "IBM Plex Mono"],
   ledger: ["Schibsted Grotesk", "Schibsted Grotesk", "JetBrains Mono"],
   monochrome: ["Geist", "Geist", "Geist Mono"],
-  "high-contrast": ["Atkinson Hyperlegible", "Atkinson Hyperlegible", "Geist Mono"],
+  "high-contrast": ["Atkinson Hyperlegible Next", "Atkinson Hyperlegible Next", "Geist Mono"],
   matrix: ["VT323", "IBM Plex Mono", "IBM Plex Mono"],
   synthwave: ["Orbitron", "Geist", "Geist Mono"],
   sunrise: ["Outfit", "Outfit", "Geist Mono"],
