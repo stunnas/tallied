@@ -58,11 +58,12 @@ describe("no generated code", () => {
     };
     globalThis.Function = blocked as unknown as FunctionConstructor;
     globalThis.eval = blocked;
-    const config = { schemaVersion: "0.8.0", sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }] };
+    const config = { schemaVersion: "0.9.0", sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }] };
     const dataFile = {
-      schemaVersion: "0.8.0",
+      schemaVersion: "0.9.0",
       generatedAt: "2026-12-01T06:00:00Z",
       timezone: "UTC",
+      timezoneSet: false,
       settings: {
         sources: [],
         groups: [],

@@ -75,6 +75,7 @@ for (let d = 0; d < years * 365; d++) {
       commitHours: { [String(8 + (d % 10))]: n },
       commitTypes: n > 1 ? { feat: n - 1, fix: 1 } : { fix: 1 },
       commitSizes: [0, 0, n, 0, 0, 0],
+      subjectLengths: [0, n, 0, 0, 0],
       // Every other repo-day, a PR opened and merged and a review given, to measure the PR flow fields.
       ...(n % 2 === 0
         ? {

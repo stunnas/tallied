@@ -198,8 +198,10 @@ describe("publish and what an anonymous row's own figures show", () => {
       issuesOpened: 4,
       commitHours: { "9": 4 },
       commitTypes: { feat: 4 },
+      subjectLengths: [0, 0, 4, 0, 0],
       sessions: 1,
       sessionMinutes: 30,
+      sessionLengths: [0, 1, 0, 0],
       prMergeHours: { "0": 4 },
       reviewOutcomes: { approved: 4 },
     });
@@ -257,6 +259,18 @@ describe("publish with little or nothing to publish", () => {
   });
 });
 
+describe("the time zone", () => {
+  test("says whether tallied.yml sets it, which the UTC default doesn't", () => {
+    const c = collected(REPOS, DAYS);
+    expect(file.timezoneSet).toBe(false);
+    expect(publish({ ...c, timezone: "Asia/Tokyo" }, config({ ...EXPOSE, timezone: "Asia/Tokyo" })).timezoneSet).toBe(
+      true,
+    );
+    // Set to UTC on purpose is still set.
+    expect(publish(c, config({ ...EXPOSE, timezone: "UTC" })).timezoneSet).toBe(true);
+  });
+});
+
 describe("commit style and sessions", () => {
   test("a daily row adds up its repos' hours, types and sizes, and joins their commits into sessions", () => {
     // Every repo's commits start at 09:00, 10 minutes apart: delta's 100 run to 09:00 + 990 minutes, so all of them
@@ -266,9 +280,15 @@ describe("commit style and sessions", () => {
     expect(all?.commitHours).toEqual({ "9": 177 });
     expect(all?.commitTypes).toEqual({ feat: 177 });
     expect(all?.commitSizes).toEqual([0, 177, 0, 0, 0, 0]);
-    expect(all).toMatchObject({ sessions: 1, sessionMinutes: 990 });
+    expect(all).toMatchObject({ sessions: 1, sessionMinutes: 990, sessionLengths: [0, 0, 0, 1] });
+    expect(all?.subjectLengths).toEqual([0, 0, 177, 0, 0]);
     // Client is acme/alpha (10 commits) and acme/beta (20): one session of 190 minutes.
-    expect(dayRow(D, "Client")).toMatchObject({ commits: 30, sessions: 1, sessionMinutes: 190 });
+    expect(dayRow(D, "Client")).toMatchObject({
+      commits: 30,
+      sessions: 1,
+      sessionMinutes: 190,
+      sessionLengths: [0, 0, 0, 1],
+    });
   });
 
   test("a session across midnight and across repos belongs to its first day, in the group and the repo rows", () => {

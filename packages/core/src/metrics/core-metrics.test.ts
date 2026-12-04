@@ -4,7 +4,14 @@ import { SCHEMA_VERSION } from "../schema/version.ts";
 import { activityCounts, languagesOverTime, linesAndLanguages } from "./core-metrics.ts";
 
 const ZERO = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
-const STYLE = { commitHours: {}, commitTypes: {}, sessions: 0, sessionMinutes: 0 };
+const STYLE = {
+  commitHours: {},
+  commitTypes: {},
+  subjectLengths: [0, 0, 0, 0, 0],
+  sessions: 0,
+  sessionMinutes: 0,
+  sessionLengths: [0, 0, 0, 0],
+};
 const SIZES = { commitSizes: [0, 0, 0, 0, 0, 0] };
 const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
 const DEFAULT = { top: 5, minShare: 0.01 };
@@ -15,6 +22,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: "2026-12-03T12:00:00Z",
     timezone: "UTC",
+    timezoneSet: false,
     settings: {
       sources: [],
       groups: [],

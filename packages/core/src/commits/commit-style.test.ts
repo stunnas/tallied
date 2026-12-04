@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { COMMIT_SIZE_BINS, commitTypeOf, sessionsByDate, sizeBin } from "./commit-style.ts";
+import {
+  COMMIT_SIZE_BINS,
+  commitTypeOf,
+  SESSION_LENGTH_BIN_TEXT,
+  SUBJECT_LENGTH_BIN_TEXT,
+  sessionLengthBin,
+  sessionsByDate,
+  sizeBin,
+  subjectLengthBin,
+} from "./commit-style.ts";
 
 describe("commitTypeOf", () => {
   test.each([
@@ -69,21 +78,39 @@ describe("sessionsByDate", () => {
       at("2026-03-02T13:00:01Z"), // just over: a new one
       at("2026-03-02T13:30:00Z"),
     ]);
-    expect(sessions).toEqual(new Map([["2026-03-02", { sessions: 2, minutes: 120 + 30 }]]));
+    // 120 minutes is in the 60-120 bin; 30 in the 30-59 one.
+    expect(sessions).toEqual(new Map([["2026-03-02", { sessions: 2, minutes: 120 + 30, lengths: [0, 1, 1, 0] }]]));
   });
 
   test("gives a lone commit a session of 0 minutes", () => {
     expect(sessionsByDate([at("2026-03-02T09:00:00Z")])).toEqual(
-      new Map([["2026-03-02", { sessions: 1, minutes: 0 }]]),
+      new Map([["2026-03-02", { sessions: 1, minutes: 0, lengths: [1, 0, 0, 0] }]]),
     );
   });
 
   test("puts a session that runs past midnight on the day it started, whatever order the times come in", () => {
     const sessions = sessionsByDate([at("2026-03-03T00:30:00Z"), at("2026-03-02T23:30:00Z")]);
-    expect(sessions).toEqual(new Map([["2026-03-02", { sessions: 1, minutes: 60 }]]));
+    expect(sessions).toEqual(new Map([["2026-03-02", { sessions: 1, minutes: 60, lengths: [0, 0, 1, 0] }]]));
   });
 
   test("gives nothing for no commits", () => {
     expect(sessionsByDate([])).toEqual(new Map());
+  });
+});
+
+describe("session and subject lengths", () => {
+  test("a session's bin: under 30 minutes, 30 to 59, 60 to 120, and over two hours", () => {
+    expect([0, 29, 30, 59, 60, 120, 121, 600].map(sessionLengthBin)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    expect(SESSION_LENGTH_BIN_TEXT).toBe("0-29 minutes, 30-59 minutes, 60-120 minutes, 121 minutes or more");
+  });
+
+  test("a subject's bin by its length in characters, so an emoji or accented letter counts once", () => {
+    const of = (n: number, c = "a") => c.repeat(n);
+    expect([0, 29, 30, 49, 50, 71, 72, 99, 100].map((n) => subjectLengthBin(of(n)))).toEqual([
+      0, 0, 1, 1, 2, 2, 3, 3, 4,
+    ]);
+    expect(subjectLengthBin(of(49, "é"))).toBe(1);
+    expect(subjectLengthBin(of(49, "😀"))).toBe(1);
+    expect(SUBJECT_LENGTH_BIN_TEXT).toBe("0-29, 30-49, 50-71, 72-99, 100 or more");
   });
 });

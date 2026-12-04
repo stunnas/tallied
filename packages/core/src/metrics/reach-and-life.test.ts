@@ -5,7 +5,14 @@ import { DORMANT_AFTER_DAYS, projectLife, reach, releases, testShare } from "./r
 
 const NONE = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
 const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
-const QUIET = { commitHours: {}, commitTypes: {}, sessions: 0, sessionMinutes: 0 };
+const QUIET = {
+  commitHours: {},
+  commitTypes: {},
+  subjectLengths: [0, 0, 0, 0, 0],
+  sessions: 0,
+  sessionMinutes: 0,
+  sessionLengths: [0, 0, 0, 0],
+};
 
 function day(date: string, extra: Partial<DataFile["days"][number]>): DataFile["days"][number] {
   return { date, group: null, ...NONE, ...LINES, ...QUIET, commitSizes: [0, 0, 0, 0, 0, 0], languages: [], ...extra };
@@ -27,6 +34,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: "2026-07-01T12:00:00Z",
     timezone: "UTC",
+    timezoneSet: false,
     settings: {
       sources: [],
       groups: [],

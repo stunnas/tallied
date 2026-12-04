@@ -119,15 +119,20 @@ function sum(values: readonly (number | undefined)[]): number {
   return values.reduce<number>((total, n) => total + (n ?? 0), 0);
 }
 
-/** A row's commit style must agree with its commits: every commit has one hour and one type, at most one size. */
+/**
+ * A row's commit style must agree with its commits: every commit has one hour and one type, at most one size and at
+ * most one subject length; every session has one length.
+ */
 function commitIssues(
   row: {
     commits: number;
     commitHours: Readonly<Record<string, number>>;
     commitTypes: Readonly<Record<string, number | undefined>>;
     commitSizes?: readonly number[];
+    subjectLengths: readonly number[];
     sessions: number;
     sessionMinutes: number;
+    sessionLengths: readonly number[];
   },
   table: string,
   index: number,
@@ -141,6 +146,12 @@ function commitIssues(
   }
   if (row.commitSizes !== undefined && sum(row.commitSizes) > row.commits) {
     issues.push({ path: pointer(table, index, "commitSizes"), message: "adds up to more than the row's commits" });
+  }
+  if (sum(row.subjectLengths) > row.commits) {
+    issues.push({ path: pointer(table, index, "subjectLengths"), message: "adds up to more than the row's commits" });
+  }
+  if (sum(row.sessionLengths) !== row.sessions) {
+    issues.push({ path: pointer(table, index, "sessionLengths"), message: "doesn't add up to the row's sessions" });
   }
   if (row.sessions > row.commits) {
     issues.push({ path: pointer(table, index, "sessions"), message: "is more than the row's commits" });

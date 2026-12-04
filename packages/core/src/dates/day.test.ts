@@ -17,6 +17,7 @@ function dataFile(extra: Partial<DataFile> = {}): DataFile {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: "2026-03-10T12:00:00Z",
     timezone: "UTC",
+    timezoneSet: false,
     settings: {
       sources: [],
       groups: [],

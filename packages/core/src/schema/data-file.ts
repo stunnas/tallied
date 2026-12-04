@@ -8,6 +8,10 @@ import {
   COMMIT_TYPE_KEYS,
   type CommitType,
   SESSION_GAP_MINUTES,
+  SESSION_LENGTH_BIN_TEXT,
+  SESSION_LENGTH_BINS,
+  SUBJECT_LENGTH_BIN_TEXT,
+  SUBJECT_LENGTH_BINS,
 } from "../commits/commit-style.ts";
 import { DURATION_HOUR_BIN_TEXT, DURATION_HOUR_BINS, REVIEW_OUTCOMES, type ReviewOutcome } from "../prs/pr-flow.ts";
 import {
@@ -81,6 +85,18 @@ const CommitSizes = Type.Array(Count, {
   description: `Non-merge commits by counted lines changed (a commit with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`,
 });
 
+const SubjectLengths = Type.Array(Count, {
+  minItems: SUBJECT_LENGTH_BINS.length,
+  maxItems: SUBJECT_LENGTH_BINS.length,
+  description: `Non-merge commits by subject length in characters: ${SUBJECT_LENGTH_BIN_TEXT}. Only the length is kept, never the subject.`,
+});
+
+const SessionLengths = Type.Array(Count, {
+  minItems: SESSION_LENGTH_BINS.length,
+  maxItems: SESSION_LENGTH_BINS.length,
+  description: `Those sessions by length, from first commit to last: ${SESSION_LENGTH_BIN_TEXT}.`,
+});
+
 /** A sparse count record keyed by bin, "0" to count - 1, with empty bins left out. */
 const binRecord = (count: number, description: string) =>
   Type.Record(Type.String({ pattern: `^[0-${count - 1}]$` }), Count, { additionalProperties: false, description });
@@ -140,6 +156,7 @@ const TestLines = Type.Integer({
 const commitCounts = {
   commitHours: CommitHours,
   commitTypes: CommitTypes,
+  subjectLengths: SubjectLengths,
   sessions: Type.Integer({
     ...COUNT_BOUNDS,
     description: `Sessions starting this day: runs of commits with no gap over ${SESSION_GAP_MINUTES} minutes.`,
@@ -148,6 +165,7 @@ const commitCounts = {
     ...COUNT_BOUNDS,
     description: "The minutes from each of those sessions' first commit to its last, summed.",
   }),
+  sessionLengths: SessionLengths,
 };
 
 const GroupDay = Type.Object(
@@ -244,6 +262,9 @@ export const DataFileSchema = Type.Object(
     schemaVersion: SchemaVersion,
     generatedAt: IsoDateTime,
     timezone: TimeZone,
+    timezoneSet: Type.Boolean({
+      description: "Whether tallied.yml sets timezone; false while the file counts in the UTC default.",
+    }),
     settings: ApprovedSettings,
     privateRepos: Type.Optional(
       Type.Integer({
