@@ -26,8 +26,8 @@ export interface Report {
   readonly embeddedFonts: ReadonlySet<string>;
   /** False for a user's own CSS, which may not declare fonts at all, not even one the build embedded. */
   readonly fontFaces: boolean;
-  /** False for a user's own CSS, which may not set BIDI_PROPERTIES, so it can't undo the build's isolation. */
-  readonly bidi: boolean;
+  /** False for a user's own CSS, which may not set BIDI_PROPERTIES, so it can't undo the build's bidi paragraphs and isolation. */
+  readonly bidiProperties: boolean;
 }
 
 type Items = readonly CssComponent[];
@@ -185,7 +185,7 @@ export function checkDeclarations(
     }
     const property = name.value.toLowerCase();
     const spec = allowed.get(property);
-    if (spec === undefined || (!report.bidi && BIDI_PROPERTIES.has(property))) {
+    if (spec === undefined || (!report.bidiProperties && BIDI_PROPERTIES.has(property))) {
       report.add("css-property", line);
       continue;
     }

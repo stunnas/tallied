@@ -7,8 +7,9 @@ import { type ColorRole, STYLES, slug, type TypeStyle } from "./theme.ts";
 
 /**
  * A line of fitted text, its baseline at `y`. Empty text draws nothing. The line is its own bidi paragraph
- * (`unicode-bidi: plaintext`): its direction comes from its own first strong character, so a right-to-left name reads in
- * order, with its "…" on its left, and nothing in it can reorder what's around it. Fitting and measuring don't change.
+ * (`unicode-bidi: plaintext`): its direction comes from its first strong character, so a line that is a right-to-left
+ * name reads in order with its "…" on its left, and one line can't reorder another. Text within a line isn't isolated:
+ * a name that shares a line with other text goes in an Isolate. Fitting and measuring don't change.
  */
 export function Line(props: {
   readonly style: TypeStyle;
@@ -30,6 +31,14 @@ export function Line(props: {
       {props.fitted.text}
     </text>
   );
+}
+
+/**
+ * A name, or other outside text, inside a line with other text (`unicode-bidi: isolate`): its direction is its own, and
+ * its digits and punctuation can't reorder the text around it, such as "مرحبا 123" before ": 45 stars".
+ */
+export function Isolate(props: { readonly children: string }): Child {
+  return <tspan unicode-bidi="isolate">{props.children}</tspan>;
 }
 
 /**

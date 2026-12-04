@@ -45,6 +45,7 @@ const CRAFTED_NAMES = [
   "lone \ud800 surrogate",
   "emoji \u{1f600} and \u202e override",
   "a stray isolate end \u2069 and an isolate start \u2067",
+  "a paragraph\u2029separator and a next\u0085line",
 ];
 
 describe("outside text stays text", () => {
@@ -103,7 +104,7 @@ describe("a crafted template (user CSS) can't get out of its style sheet", () =>
   test.each([
     ["direction as a property", ".row { direction: rtl }"],
     ["unicode-bidi as a property", ".row { unicode-bidi: isolate }"],
-  ])("refused when it sets %s, so it can't undo the build's isolation", (_, css) => {
+  ])("refused when it sets %s, so it can't undo the build's bidi paragraphs and isolation", (_, css) => {
     expect(checkUserCss(css)).toEqual([{ rule: "css-property", line: 1 }]);
   });
 

@@ -49,7 +49,7 @@ const oneOf = (...keywords: string[]): ValueSpec => ({ ...PLAIN, keywords: new S
 /**
  * Text direction, for right-to-left and mixed text: never the override values (`bidi-override`, `isolate-override`),
  * which would reverse what a name says. Only Tallied's own layouts may set them; a user's CSS may not, so it can't undo
- * the build's isolation (checkUserCss).
+ * the build's bidi paragraphs and isolation (Line and Isolate in card/components.tsx; checkUserCss).
  */
 export const BIDI_PROPERTIES = set("direction", "unicode-bidi");
 

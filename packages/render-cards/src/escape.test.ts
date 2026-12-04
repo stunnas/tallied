@@ -39,6 +39,11 @@ describe("bidi controls", () => {
     expect(withoutBidiControls(`a${controls}b`)).toBe("ab");
   });
 
+  test("paragraph separators become spaces, so outside text can't start a new bidi paragraph", () => {
+    expect(escapeText("a\u2029b\u0085c")).toBe("a b c");
+    expect(escapeAttribute("a\u2029b")).toBe("a b");
+  });
+
   test("leave the joiners and variation selectors that emoji are made of", () => {
     const emoji = "👩\u200d💻 ❤\ufe0f #\ufe0f\u20e3";
     expect(escapeText(emoji)).toBe(emoji);

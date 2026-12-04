@@ -71,7 +71,7 @@ export function checkCard(svg: string, options: CheckOptions = {}): CardCheck {
     reference: (id, line) => references.push({ id, line }),
     embeddedFonts: new Set(options.embeddedFonts ?? []),
     fontFaces: true,
-    bidi: true,
+    bidiProperties: true,
   };
 
   const elements = allElements(root);
@@ -98,7 +98,7 @@ export function checkCard(svg: string, options: CheckOptions = {}): CardCheck {
 /**
  * Checks a user's own CSS on its own, before it goes into a card: the card check can't tell it from the build's CSS
  * once it's there. On top of the card rules, user CSS may not declare a font at all, not even one the build embedded,
- * nor set `direction` or `unicode-bidi`, so it can't undo the build's isolation of names.
+ * nor set `direction` or `unicode-bidi`, so it can't undo the build's bidi paragraphs and isolation (Line, Isolate).
  * References to ids are checked later, with the card. Every violation is reported at line 1, the start of the CSS.
  */
 export function checkUserCss(css: string): CardViolation[] {
@@ -108,7 +108,7 @@ export function checkUserCss(css: string): CardViolation[] {
     reference: () => {},
     embeddedFonts: new Set(),
     fontFaces: false,
-    bidi: false,
+    bidiProperties: false,
   };
   withCss(report, 1, () => checkStylesheet(parseCss(css, 1), report, 1));
   return violations;

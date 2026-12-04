@@ -3,8 +3,9 @@
 // and `>`, and a carriage return as a character reference; escapeAttribute also escapes both quotes, and tabs and
 // line feeds as character references (an XML parser would otherwise turn them into spaces). Characters XML can't
 // hold at all (most C0 controls, unpaired surrogates, U+FFFE and U+FFFF) become U+FFFD, the replacement character.
-// Both also remove the bidi control characters (BIDI_CONTROLS), so outside text can't reverse what's around it or end
-// the isolation a layout puts it in; anything that measures text first removes them the same way (withoutBidiControls).
+// Both also remove the bidi control characters (BIDI_CONTROLS) and turn the paragraph separators U+2029 and U+0085 into
+// spaces, so outside text can't reverse what's around it, end the isolation a layout puts it in, or start a new bidi
+// paragraph; measure.ts's fit() and width() do the same (withoutBidiControls).
 // Core's published-text check refuses the C0 controls but not the rest, and this module doesn't rely on it. The
 // output is also safe in HTML text and quoted HTML attributes, though not in HTML's raw-text elements (`<style>` and
 // `<script>` outside SVG), which don't decode entities.
@@ -19,14 +20,15 @@ const ATTRIBUTE: Record<string, string> = {
 };
 
 /**
- * The bidi control characters in core's hidden-character list for published text: the Arabic letter mark, the
+ * The bidi control characters in core's hidden-character list for published text (HIDDEN in
+ * packages/core/src/schema/fields.ts; keep the two in step): the Arabic letter mark, the
  * left-to-right and right-to-left marks, embeddings and overrides (U+202A-202E) and isolates (U+2066-2069).
  */
-export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 
-/** `text` without BIDI_CONTROLS. */
+/** `text` without BIDI_CONTROLS, and with U+2029 and U+0085, which end a bidi paragraph, as spaces. */
 export function withoutBidiControls(text: string): string {
-  return text.replace(BIDI_CONTROLS, "");
+  return text.replace(BIDI_CONTROLS, "").replace(/[\u2029\u0085]/g, " ");
 }
 
 /** Text that may go between tags, such as in `<text>`, `<title>` or `<style>`. */

@@ -54,8 +54,10 @@ export interface CardSpec {
 export interface RenderedCard {
   readonly svg: string;
   /**
-   * The alt text for an <img> of the card: the description without bidi controls, as <desc> shows it, not escaped. Whatever writes it (a README, an
-   * HTML page) escapes it for that place, since it may hold outside text such as repo names.
+   * The alt text for an <img> of the card: the description without bidi controls, as <desc> shows it, not escaped.
+   * Whatever writes it (a README, an HTML page) escapes it for that place, since it may hold outside text such as repo
+   * names. It carries no bidi isolation, so a page that shows it as text should give it `dir="auto"` or isolate the
+   * names in it. It has no language either: a screen reader reads it in the page's language, names included.
    */
   readonly alt: string;
   /** In px. */
