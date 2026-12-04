@@ -151,7 +151,16 @@ function setup(
   const clones: { name: string; token: string | undefined }[] = [];
   const history: Record<string, LogCommit[]> = {
     "octo-cat/tool": [commit("a1"), commit("a2", { authorEmail: "mona@example.com" })],
-    "octo-cat/secret-plan": [commit("b1", { authorDate: "2026-03-05T09:00:00Z" })],
+    // Its commit touches a test file too: its 4 test lines reach the day's row.
+    "octo-cat/secret-plan": [
+      commit("b1", {
+        authorDate: "2026-03-05T09:00:00Z",
+        files: [
+          { path: "src/a.ts", added: 10, removed: 2 },
+          { path: "tests/plan.test.ts", added: 3, removed: 1 },
+        ],
+      }),
+    ],
     "acme-labs/client-app": [
       commit("c1"),
       commit("c2", {
@@ -257,6 +266,7 @@ describe("collect", () => {
     });
     expect(days.some((day) => day.repo === "R_tool" && day.date === "2026-03-03")).toBe(false);
     expect(row("R_tool", "2026-03-05")).toMatchObject({ releases: 1 });
+    expect(row("R_plan", "2026-03-05")).toMatchObject({ commits: 1, linesAdded: 13, linesRemoved: 3, testLines: 4 });
     expect(days.some((day) => day.repo === "R_fork")).toBe(false);
     expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
     expect(row("R_thing", "2026-03-04")).toMatchObject({

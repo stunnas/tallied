@@ -571,4 +571,20 @@ describe("apiDays' PR flow and review figures", () => {
       },
     ]);
   });
+
+  test("counts two of the user's releases on one day, and skips a release whose time won't parse", () => {
+    const release = (publishedAt: string) => ({ repo: "R_1", publishedAt, prerelease: false });
+    const counted = apiDays(
+      {
+        pullRequests: [],
+        reviews: [],
+        issues: [],
+        releases: [release("2026-03-02T09:00:00Z"), release("2026-03-02T18:00:00Z"), release("not a time")],
+      },
+      "UTC",
+    );
+    expect(counted).toEqual([
+      { date: "2026-03-02", repo: "R_1", prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0, releases: 2 },
+    ]);
+  });
 });

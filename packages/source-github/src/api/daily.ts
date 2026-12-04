@@ -7,22 +7,22 @@ import type { ActivityLists } from "./activity.ts";
 import type { GithubRelease } from "./repos.ts";
 
 export interface ApiDay extends PrFlow {
-  /** The user's releases published that day. */
-  readonly releases?: number;
   readonly date: string;
   readonly repo: string;
   readonly prsOpened: number;
   readonly prsMerged: number;
   readonly reviews: number;
   readonly issuesOpened: number;
+  /** Releases published that day, of those passed in. */
+  readonly releases?: number;
 }
 
 type Counts = { prsOpened: number; prsMerged: number; reviews: number; issuesOpened: number };
 type Day = Counts & PrFlow & { date: string; repo: string; releases?: number };
 
 /**
- * Daily counts and PR flow figures, sorted by date then repo node ID. A time that won't parse is skipped, and so is a
- * merge whose PR's opening won't parse, so every merge counted has a time.
+ * Daily counts, PR flow figures and the releases passed in, sorted by date then repo node ID. A time that won't parse
+ * is skipped, and so is a merge whose PR's opening won't parse, so every merge counted has a time.
  */
 export function apiDays(
   lists: ActivityLists & { readonly releases?: readonly GithubRelease[] },

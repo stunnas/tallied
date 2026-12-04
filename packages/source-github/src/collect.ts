@@ -35,7 +35,6 @@
 
 import {
   addCommitStyle,
-  addCounts,
   addPrFlowInto,
   type CollectedDay,
   type CollectedRepo,
@@ -190,7 +189,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     target.reviews += day.reviews;
     target.issuesOpened += day.issuesOpened;
     addPrFlowInto(target, day);
-    Object.assign(target, addCounts(target, { releases: day.releases }, ["releases"]));
+    if ((day.releases ?? 0) > 0) target.releases = (target.releases ?? 0) + (day.releases ?? 0);
   }
 
   const readHistory = input.readHistory ?? readRepo;
@@ -218,7 +217,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       target.languages = day.languages;
       addCommitStyle(target, day);
       target.commitTimes = [...target.commitTimes, ...day.commitTimes];
-      Object.assign(target, addCounts(target, { testLines: day.testLines }, ["testLines"]));
+      if (day.testLines > 0) target.testLines = (target.testLines ?? 0) + day.testLines;
     }
   }
 
