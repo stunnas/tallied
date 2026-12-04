@@ -20,12 +20,14 @@ export {
   type Mode,
   PRESETS,
   type Preset,
+  RADIUS,
+  SPACE,
   STYLES,
   TYPE_STYLES,
   type TypeStyle,
   themeCss,
 } from "./card/theme.ts";
-export { type ProfileFigures, type ProfileLook, profileCard } from "./cards/profile.tsx";
+export { LANGUAGE_COLORS, type ProfileFigures, type ProfileLook, profileCard } from "./cards/profile.tsx";
 export { type IconShape, TROPHY_ICONS } from "./cards/trophy-icons.ts";
 export {
   FONT_DATA_URL,

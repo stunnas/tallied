@@ -68,6 +68,21 @@ function role(name: string): ColorRole {
   return value as ColorRole;
 }
 
+/** The space scale's steps, in px: SPACE[4] is space.4. */
+export const SPACE: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, number>> = {
+  1: px("space.1"),
+  2: px("space.2"),
+  3: px("space.3"),
+  4: px("space.4"),
+  5: px("space.5"),
+  6: px("space.6"),
+  7: px("space.7"),
+  8: px("space.8"),
+};
+
+/** The radius scale, in px. */
+export const RADIUS = { sm: px("radius.sm"), md: px("radius.md"), lg: px("radius.lg"), full: px("radius.full") };
+
 /** The card's component tokens, in px, and the color roles its border takes, normally and under more contrast. */
 export const CARD = {
   widths: { narrow: px("card.width-narrow"), wide: px("card.width-wide") },

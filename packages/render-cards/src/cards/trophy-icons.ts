@@ -1,4 +1,4 @@
-// Each trophy's icon, as drawn on the approved trophy board (D3): stroked shapes on a 24 by 24 grid, drawn in the card's
+// Each trophy's icon, as the trophies' approved design draws it: stroked shapes on a 24 by 24 grid, drawn in the card's
 // play color inside the badge's box. Keyed by the trophy's id in core's trophies.
 
 export type IconShape =

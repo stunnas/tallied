@@ -1,19 +1,21 @@
 /** @jsxImportSource @tallied/render-cards */
-// The profile card in the Signal layout, as approved in D3: a header with the login and the wordmark, the hero number
-// (commits in the past year), pills for PRs merged, reviews and the current streak, the languages as a bar and a
-// legend, an optional row of up to three trophies, and a dotted meta line. Narrow, it's one column; wide, the hero sits
-// left of the pills, bar and legend, with the trophies and the meta line under both. With trophies shown, the streak
-// pill drops its play-colored outline, so the badges are the card's one play color.
+// The profile card in the Signal layout, as its approved design draws it: a header with the login and the wordmark, the
+// hero number (commits in the past year), pills for PRs merged, reviews and the current streak, the languages as a bar
+// and a legend, an optional row of up to three trophies, and a meta line under a rule. Narrow, it's one column; wide,
+// the hero sits left of the pills, bar and legend, with the trophies and the meta line under both. With trophies shown,
+// the streak pill drops its play-colored outline, so the badges are the card's one play color. Every space comes from
+// the space and radius scales (theme.ts's SPACE and RADIUS).
 //
-// It takes figures, not the data file: what each figure counts is core's job (cards/profile.ts there).
+// It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
+// ProfileFigures this mirrors; the Action's profile-card test keeps the two in step).
 // Until language logos are added, every language's legend mark is the three-dot mark, which the design gives a
 // language with no logo and Other.
 
-import { baseline, Line } from "../card/components.tsx";
-import type { CardSpec, CardWidth, LayoutContext } from "../card/render.tsx";
-import type { CardMode } from "../card/theme.ts";
-import { type ColorRole, type Preset, STYLES, slug, type TypeStyle } from "../card/theme.ts";
+import { baseline, Line, type LinePart } from "../card/components.tsx";
+import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
+import { type ColorRole, RADIUS, SPACE, STYLES, slug, type TypeStyle } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
+import type { Fitted } from "../text/measure.ts";
 import { type IconShape, TROPHY_ICONS } from "./trophy-icons.ts";
 
 export interface ProfileFigures {
@@ -32,89 +34,111 @@ export interface ProfileFigures {
   readonly repos: { readonly public: number; readonly private?: number };
 }
 
-export interface ProfileLook {
-  readonly preset: Preset;
-  readonly mode: CardMode;
-  readonly width: CardWidth;
-}
+export type ProfileLook = CardLook;
 
-const GAP = 14;
-const PILL = { padX: 10, padY: 3, gap: 6 };
-const BAR = { height: 8, gap: 2 };
-const BADGE = { box: 20, icon: 11, padLeft: 4, padRight: 10, gap: 6, between: 8 };
-const LEGEND = { mark: 12, markGap: 6, colGap: 12, rowGap: 4 };
+/** The chart colors: one per language in order, and the last always Other's. */
+export const LANGUAGE_COLORS: readonly ColorRole[] = ["chart.1", "chart.2", "chart.3", "chart.4", "chart.5"];
+
+const GAP = SPACE[4];
+const PILL = { padX: SPACE[3], padY: SPACE[2], gap: SPACE[3] };
+const BAR = { height: SPACE[3], gap: SPACE[1] };
+const BADGE = { box: SPACE[6], icon: SPACE[4], padY: SPACE[1], padLeft: SPACE[2], padRight: SPACE[3], gap: SPACE[3] };
+const LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
+/** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
-const WIDE_COLUMN_GAP = 28;
-const CHART: readonly ColorRole[] = ["chart.1", "chart.2", "chart.3", "chart.4", "chart.5"];
 
 const count = (n: number) => n.toLocaleString("en-US");
 const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
 const lineHeight = (style: TypeStyle) => STYLES[style].lineHeight;
+const percent = (share: number) => (share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`);
 
-/** The texts the card can draw, so their fonts can be prepared before layout. */
-function texts(figures: ProfileFigures) {
-  const pills = pillTexts(figures);
+/** A language's chart color: Other always takes the last; the rest take theirs in order. */
+function chartColor(name: string, index: number): ColorRole {
+  const last = LANGUAGE_COLORS.length - 1;
+  return LANGUAGE_COLORS[name === "Other" ? last : Math.min(index, last - 1)] ?? "chart.5";
+}
+
+/** Everything the card writes, worked out once. */
+interface Texts {
+  readonly loginBefore: string;
+  readonly loginAfter: string;
+  readonly wordmark: string;
+  readonly hero: string;
+  readonly heroCaption: string;
+  readonly pills: readonly { readonly text: string; readonly outlined: boolean }[];
+  readonly languages: readonly {
+    readonly text: string;
+    readonly share: number;
+    readonly color: ColorRole;
+  }[];
+  readonly trophies: readonly string[];
+  readonly meta: string;
+}
+
+function textsOf(figures: ProfileFigures): Texts {
+  const outlined = figures.trophies.length === 0;
+  // A language with no share draws nothing in the bar, so it's left out of the legend too, and colors stay in step.
+  const shown = figures.languages.filter((l) => l.share > 0);
   return {
-    header: `@${figures.login} · past year`,
+    loginBefore: "@",
+    loginAfter: " · past year",
     wordmark: "tallied",
     hero: count(figures.commits),
-    heroCaption: "commits in the past year",
-    pills,
-    legend: figures.languages.map((l) => `${l.name} ${Math.round(l.share * 100)}%`),
+    heroCaption: `${figures.commits === 1 ? "commit" : "commits"} in the past year`,
+    pills: [
+      { text: plural(figures.prsMerged, "PR merged", "PRs merged"), outlined: false },
+      { text: plural(figures.reviews, "review", "reviews"), outlined: false },
+      { text: `${count(figures.streak)}-day streak`, outlined },
+    ],
+    languages: shown.map((l, i) => ({
+      text: `${l.name} ${percent(l.share)}`,
+      share: l.share,
+      color: chartColor(l.name, i),
+    })),
     trophies: figures.trophies.map((t) => t.name),
     meta: metaText(figures.repos),
   };
 }
 
-function pillTexts(figures: ProfileFigures): string[] {
-  return [
-    plural(figures.prsMerged, "PR merged", "PRs merged"),
-    plural(figures.reviews, "review", "reviews"),
-    `${count(figures.streak)}-day streak`,
-  ];
-}
-
 function metaText(repos: ProfileFigures["repos"]): string {
   return repos.private === undefined
     ? `${plural(repos.public, "public repo", "public repos")} · private work counted, not named`
-    : `${plural(repos.public + repos.private, "repo", "repos")} · ${count(repos.private)} private, counted not named`;
+    : `${plural(repos.public + repos.private, "repo", "repos")} · ${count(repos.private)} private, counted, not named`;
 }
 
-/** Everything the card says, in words, for its <desc> and alt text. */
-function description(figures: ProfileFigures): string {
-  const t = texts(figures);
-  const languages = t.legend.length === 0 ? "no languages yet" : t.legend.join(", ");
+/** Everything the card says, in words, for its <desc> and alt text, with commas where the card draws "·". */
+function description(figures: ProfileFigures, t: Texts): string {
+  const languages = t.languages.length === 0 ? "no languages yet" : t.languages.map((l) => l.text).join(", ");
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
-  return `@${figures.login}, past year: ${t.hero} commits, ${t.pills.join(", ")}. Languages: ${languages}.${trophies} ${t.meta}.`;
+  const commits = plural(figures.commits, "commit", "commits");
+  const pills = t.pills.map((p) => p.text).join(", ");
+  const meta = t.meta.replaceAll(" · ", ", ");
+  return `@${figures.login}, past year: ${commits}, ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {
-  const t = texts(figures);
+  const t = textsOf(figures);
   return {
     look,
-    title: "Profile card",
-    description: description(figures),
+    title: `Tallied profile card for @${figures.login}`,
+    description: description(figures, t),
     texts: [
-      { style: "label", text: t.header },
+      { style: "label", text: t.loginBefore },
+      { style: "label", text: figures.login },
+      { style: "label", text: t.loginAfter },
       { style: "label", text: t.wordmark },
       { style: "hero-figure", text: t.hero },
       { style: "caption", text: t.heroCaption },
-      ...t.pills.map((text) => ({ style: "caption" as const, text })),
-      ...t.legend.map((text) => ({ style: "figure" as const, text })),
+      ...t.pills.map((p) => ({ style: "caption" as const, text: p.text })),
+      ...t.languages.map((l) => ({ style: "figure" as const, text: l.text })),
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
       { style: "caption", text: t.meta },
     ],
-    layout: (ctx) => (look.width === "wide" ? wide(ctx, figures) : narrow(ctx, figures)),
+    layout: (ctx) => (look.width === "wide" ? wide(ctx, figures, t) : narrow(ctx, figures, t)),
   };
 }
 
-/** A block of the card: its height, and its tree drawn from y = 0. */
-interface Block {
-  readonly height: number;
-  readonly tree: Child;
-}
-
-function stack(blocks: readonly Block[], gap = GAP): Block {
+function stack(blocks: readonly Layout[], gap = GAP): Layout {
   let y = 0;
   const trees: Child[] = [];
   for (const [i, block] of blocks.entries()) {
@@ -125,70 +149,69 @@ function stack(blocks: readonly Block[], gap = GAP): Block {
   return { height: y, tree: <>{trees}</> };
 }
 
-function narrow(ctx: LayoutContext, figures: ProfileFigures) {
+function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts): Layout {
   const w = ctx.width;
-  const blocks = [header(ctx, figures, w), hero(ctx, figures), pills(ctx, figures, w), bar(figures, w)];
-  if (figures.languages.length > 0) blocks.push(legend(ctx, figures, w, 2));
+  const blocks = [header(ctx, figures, t, w), hero(ctx, t, w), pills(ctx, t, w), bar(t, w)];
+  if (t.languages.length > 0) blocks.push(legend(ctx, t, w, 2));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, figures, w));
+  blocks.push(meta(ctx, t, w));
   return stack(blocks);
 }
 
-function wide(ctx: LayoutContext, figures: ProfileFigures) {
+function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts): Layout {
   const w = ctx.width;
-  const right = w - WIDE_HERO - WIDE_COLUMN_GAP;
+  const columnX = WIDE_HERO + SPACE[6];
+  const right = w - columnX;
   const column = stack(
-    [
-      pills(ctx, figures, right),
-      bar(figures, right),
-      ...(figures.languages.length > 0 ? [legend(ctx, figures, right, 3)] : []),
-    ],
-    12,
+    [pills(ctx, t, right), bar(t, right), ...(t.languages.length > 0 ? [legend(ctx, t, right, 3)] : [])],
+    SPACE[4],
   );
-  const left = hero(ctx, figures);
+  const left = hero(ctx, t, WIDE_HERO);
   const height = Math.max(left.height, column.height);
-  const middle: Block = {
+  const middle: Layout = {
     height,
     tree: (
       <>
         <g transform={`translate(0 ${(height - left.height) / 2})`}>{left.tree}</g>
-        <g transform={`translate(${WIDE_HERO + WIDE_COLUMN_GAP} ${(height - column.height) / 2})`}>{column.tree}</g>
+        <g transform={`translate(${columnX} ${(height - column.height) / 2})`}>{column.tree}</g>
       </>
     ),
   };
-  const blocks = [header(ctx, figures, w), middle];
+  const blocks = [header(ctx, figures, t, w), middle];
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, figures, w));
+  blocks.push(meta(ctx, t, w));
   return stack(blocks);
 }
 
-function header(ctx: LayoutContext, figures: ProfileFigures, w: number): Block {
-  const t = texts(figures);
+/** The login, isolated as outside text, between "@" and " · past year", cut to the width the wordmark leaves. */
+function header(ctx: LayoutContext, figures: ProfileFigures, t: Texts, w: number): Layout {
   const mark = ctx.fit("label", t.wordmark);
-  const login = ctx.fit("label", t.header, w - mark.width - 12);
+  const before = ctx.fit("label", t.loginBefore);
+  const after = ctx.fit("label", t.loginAfter);
+  const login = ctx.fit("label", figures.login, w - mark.width - SPACE[4] - before.width - after.width);
+  const parts: LinePart[] = [{ fitted: before }, { fitted: login, isolate: true }, { fitted: after }];
   const y = baseline("label");
   return {
     height: lineHeight("label"),
     tree: (
       <>
-        <Line style="label" fitted={login} y={y} />
+        <Line style="label" fitted={parts} y={y} />
         <Line style="label" fitted={mark} x={w} y={y} anchor="end" color="accent" />
       </>
     ),
   };
 }
 
-function hero(ctx: LayoutContext, figures: ProfileFigures): Block {
-  const t = texts(figures);
-  const top = lineHeight("hero-figure") + 4;
+function hero(ctx: LayoutContext, t: Texts, w: number): Layout {
+  const top = lineHeight("hero-figure") + SPACE[2];
   return {
     height: top + lineHeight("caption"),
     tree: (
       <>
-        <Line style="hero-figure" fitted={ctx.fit("hero-figure", t.hero)} y={baseline("hero-figure")} />
+        <Line style="hero-figure" fitted={ctx.fit("hero-figure", t.hero, w)} y={baseline("hero-figure")} />
         <Line
           style="caption"
-          fitted={ctx.fit("caption", t.heroCaption)}
+          fitted={ctx.fit("caption", t.heroCaption, w)}
           y={baseline("caption", top)}
           color="text.muted"
         />
@@ -197,101 +220,109 @@ function hero(ctx: LayoutContext, figures: ProfileFigures): Block {
   };
 }
 
-function pills(ctx: LayoutContext, figures: ProfileFigures, w: number): Block {
-  const height = lineHeight("caption") + PILL.padY * 2;
-  const outlined = figures.trophies.length === 0;
+/** Places boxes of the given widths left to right, wrapping to a new row when one doesn't fit. */
+function rows(widths: readonly number[], w: number, height: number, gap: number) {
   let x = 0;
   let y = 0;
-  const trees: Child[] = [];
-  for (const [i, text] of pillTexts(figures).entries()) {
-    const fitted = ctx.fit("caption", text, w - PILL.padX * 2);
-    const pw = fitted.width + PILL.padX * 2;
-    if (x > 0 && x + pw > w) {
+  const at = widths.map((bw) => {
+    if (x > 0 && x + bw > w) {
       x = 0;
-      y += height + PILL.gap;
+      y += height + gap;
     }
-    const streak = i === 2 && outlined;
-    trees.push(
-      <g transform={`translate(${x} ${y})`}>
-        <rect
-          class={`fill-accent-soft${streak ? " stroke-play" : ""}`}
-          width={pw}
-          height={height}
-          rx={height / 2}
-          stroke-width={streak ? 1 : undefined}
-        />
-        <Line style="caption" fitted={fitted} x={PILL.padX} y={baseline("caption", PILL.padY)} color="accent-ink" />
-      </g>,
-    );
-    x += pw + PILL.gap;
-  }
-  return { height: y + height, tree: <>{trees}</> };
+    const place = { x, y };
+    x += bw + gap;
+    return place;
+  });
+  return { at, height: widths.length === 0 ? 0 : y + height };
 }
 
-function bar(figures: ProfileFigures, w: number): Block {
-  const shown = figures.languages.filter((l) => l.share > 0);
-  const room = w - BAR.gap * Math.max(shown.length - 1, 0);
-  let x = 0;
-  const segments = shown.map((language, i) => {
-    const sw = room * language.share;
-    const segment = (
+function pills(ctx: LayoutContext, t: Texts, w: number): Layout {
+  const height = lineHeight("caption") + PILL.padY * 2;
+  const fitted = t.pills.map((p) => ctx.fit("caption", p.text, w - PILL.padX * 2));
+  const widths = fitted.map((f) => f.width + PILL.padX * 2);
+  const laid = rows(widths, w, height, PILL.gap);
+  const trees = t.pills.map((pill, i) => (
+    <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>
       <rect
-        class={`fill-${slug(CHART[Math.min(i, CHART.length - 1)] ?? "chart.5")}`}
-        x={x}
-        width={sw}
-        height={BAR.height}
+        class={`fill-accent-soft${pill.outlined ? " stroke-play" : ""}`}
+        width={widths[i]}
+        height={height}
+        rx={height / 2}
+        stroke-width={pill.outlined ? 1 : undefined}
       />
-    );
+      <Line
+        style="caption"
+        fitted={fitted[i] as Fitted}
+        x={PILL.padX}
+        y={baseline("caption", PILL.padY)}
+        color="accent-ink"
+      />
+    </g>
+  ));
+  return { height: laid.height, tree: <>{trees}</> };
+}
+
+function bar(t: Texts, w: number): Layout {
+  if (t.languages.length === 0) {
+    return {
+      height: BAR.height,
+      tree: <rect class="fill-border-subtle" width={w} height={BAR.height} rx={BAR.height / 2} />,
+    };
+  }
+  const room = w - BAR.gap * (t.languages.length - 1);
+  let x = 0;
+  const segments = t.languages.map((language) => {
+    const sw = room * language.share;
+    const segment = <rect class={`fill-${slug(language.color)}`} x={x} width={sw} height={BAR.height} />;
     x += sw + BAR.gap;
     return segment;
   });
   // The bar's ends are round: a clip the shape of the whole bar.
   return {
     height: BAR.height,
-    tree:
-      shown.length === 0 ? (
-        <rect class="fill-border-subtle" width={w} height={BAR.height} rx={BAR.height / 2} />
-      ) : (
-        <g clip-path="url(#language-bar)">
-          <clipPath id="language-bar">
-            <rect width={w} height={BAR.height} rx={BAR.height / 2} />
-          </clipPath>
-          {segments}
-        </g>
-      ),
+    tree: (
+      <g clip-path="url(#language-bar)">
+        <clipPath id="language-bar">
+          <rect width={w} height={BAR.height} rx={BAR.height / 2} />
+        </clipPath>
+        {segments}
+      </g>
+    ),
   };
 }
 
-function legend(ctx: LayoutContext, figures: ProfileFigures, w: number, columns: number): Block {
-  const t = texts(figures);
+function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layout {
   const cell = (w - LEGEND.colGap * (columns - 1)) / columns;
   const row = lineHeight("figure");
-  const rows = Math.ceil(t.legend.length / columns);
-  const trees = t.legend.map((text, i) => {
+  const rowCount = Math.ceil(t.languages.length / columns);
+  const trees = t.languages.map((language, i) => {
     const x = (i % columns) * (cell + LEGEND.colGap);
     const y = Math.floor(i / columns) * (row + LEGEND.rowGap);
-    const color = CHART[Math.min(i, CHART.length - 1)] ?? "chart.5";
-    const markY = (row - LEGEND.mark) / 2;
     return (
       <g transform={`translate(${x} ${y})`}>
-        <g class={`fill-${slug(color)}`} transform={`translate(0 ${markY}) scale(${LEGEND.mark / 24})`}>
+        <g
+          class={`fill-${slug(language.color)}`}
+          transform={`translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`}
+        >
           <circle cx={5} cy={12} r={2.5} />
           <circle cx={12} cy={12} r={2.5} />
           <circle cx={19} cy={12} r={2.5} />
         </g>
         <Line
           style="figure"
-          fitted={ctx.fit("figure", text, cell - LEGEND.mark - LEGEND.markGap)}
+          fitted={ctx.fit("figure", language.text, cell - LEGEND.mark - LEGEND.markGap)}
           x={LEGEND.mark + LEGEND.markGap}
           y={baseline("figure")}
         />
       </g>
     );
   });
-  return { height: rows * row + (rows - 1) * LEGEND.rowGap, tree: <>{trees}</> };
+  return { height: rowCount * row + (rowCount - 1) * LEGEND.rowGap, tree: <>{trees}</> };
 }
 
-function icon(shapes: readonly IconShape[]): Child {
+function icon(id: string): Child {
+  if (!Object.hasOwn(TROPHY_ICONS, id)) throw new Error(`no icon for the trophy "${id}"`);
+  const shapes: readonly IconShape[] = TROPHY_ICONS[id] ?? [];
   return shapes.map((shape) =>
     "path" in shape ? (
       <path d={shape.path} />
@@ -303,78 +334,68 @@ function icon(shapes: readonly IconShape[]): Child {
   );
 }
 
-function trophyRow(ctx: LayoutContext, figures: ProfileFigures, w: number): Block {
-  const height = BADGE.box + 6;
-  let x = 0;
-  let y = 0;
-  const trees: Child[] = [];
-  for (const trophy of figures.trophies) {
-    const fixed = BADGE.padLeft + BADGE.box + BADGE.gap + BADGE.padRight;
-    const name = ctx.fit("caption", trophy.name, w - fixed);
-    const bw = fixed + name.width;
-    if (x > 0 && x + bw > w) {
-      x = 0;
-      y += height + BADGE.between;
-    }
-    const inset = (BADGE.box - BADGE.icon) / 2;
-    trees.push(
-      <g transform={`translate(${x} ${y})`}>
+function trophyRow(ctx: LayoutContext, figures: ProfileFigures, w: number): Layout {
+  const height = BADGE.box + BADGE.padY * 2;
+  const fixed = BADGE.padLeft + BADGE.box + BADGE.gap + BADGE.padRight;
+  const names = figures.trophies.map((trophy) => ctx.fit("caption", trophy.name, w - fixed));
+  const widths = names.map((name) => fixed + name.width);
+  const laid = rows(widths, w, height, SPACE[3]);
+  const inset = (BADGE.box - BADGE.icon) / 2;
+  const trees = figures.trophies.map((trophy, i) => (
+    <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>
+      <rect
+        class="stroke-border-subtle"
+        fill="none"
+        x={0.5}
+        y={0.5}
+        width={(widths[i] ?? 0) - 1}
+        height={height - 1}
+        rx={(height - 1) / 2}
+        stroke-width={1}
+      />
+      <g transform={`translate(${BADGE.padLeft} ${BADGE.padY})`}>
         <rect
-          class="stroke-border-subtle"
+          class="stroke-play"
           fill="none"
-          x={0.5}
-          y={0.5}
-          width={bw - 1}
-          height={height - 1}
-          rx={height / 2}
-          stroke-width={1}
+          x={0.75}
+          y={0.75}
+          width={BADGE.box - 1.5}
+          height={BADGE.box - 1.5}
+          rx={RADIUS.sm}
+          stroke-width={1.5}
         />
-        <g transform={`translate(${BADGE.padLeft} 3)`}>
-          <rect
-            class="stroke-play"
-            fill="none"
-            x={0.75}
-            y={0.75}
-            width={BADGE.box - 1.5}
-            height={BADGE.box - 1.5}
-            rx={5}
-            stroke-width={1.5}
-          />
-          <g
-            class="stroke-play"
-            fill="none"
-            stroke-width={1.75}
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            transform={`translate(${inset} ${inset}) scale(${BADGE.icon / 24})`}
-          >
-            {icon(TROPHY_ICONS[trophy.id] ?? [])}
-          </g>
+        <g
+          class="stroke-play"
+          fill="none"
+          stroke-width={1.75}
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          transform={`translate(${inset} ${inset}) scale(${BADGE.icon / 24})`}
+        >
+          {icon(trophy.id)}
         </g>
-        <Line
-          style="caption"
-          fitted={name}
-          x={BADGE.padLeft + BADGE.box + BADGE.gap}
-          y={baseline("caption", 3 + (BADGE.box - lineHeight("caption")) / 2)}
-        />
-      </g>,
-    );
-    x += bw + BADGE.between;
-  }
-  return { height: y + height, tree: <>{trees}</> };
+      </g>
+      <Line
+        style="caption"
+        fitted={names[i] as Fitted}
+        x={BADGE.padLeft + BADGE.box + BADGE.gap}
+        y={baseline("caption", (height - lineHeight("caption")) / 2)}
+      />
+    </g>
+  ));
+  return { height: laid.height, tree: <>{trees}</> };
 }
 
-function meta(ctx: LayoutContext, figures: ProfileFigures, w: number): Block {
-  const pad = 8;
+function meta(ctx: LayoutContext, t: Texts, w: number): Layout {
   return {
-    height: 1 + pad + lineHeight("caption"),
+    height: 1 + SPACE[3] + lineHeight("caption"),
     tree: (
       <>
         <rect class="fill-border-subtle" width={w} height={1} />
         <Line
           style="caption"
-          fitted={ctx.fit("caption", metaText(figures.repos), w)}
-          y={baseline("caption", 1 + pad)}
+          fitted={ctx.fit("caption", t.meta, w)}
+          y={baseline("caption", 1 + SPACE[3])}
           color="text.muted"
         />
       </>
