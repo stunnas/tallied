@@ -18,6 +18,7 @@
 // - Commit style: each commit's hour and Conventional Commit type (a merge's is none), and each non-merge commit's size,
 //   by the rules in core's commits/commit-style.ts. A commit's size is its counted lines before any share, so a
 //   co-authored commit has a size even when it gives no lines. Each commit's instant is kept for sessions.
+// - Test lines: of the lines that count toward languages, those in a test file by core's languages/test-paths.ts.
 //
 // Shares are kept exact until the end, and each day's language totals are rounded then summed, so a day's lines are
 // always the sum of its languages. No email, name, message or path is ever returned; of a message, only its type. Git doesn't verify authorship:
@@ -32,6 +33,7 @@ import {
   emptyCommitStyle,
   hourFormatter,
   IMPORT_THRESHOLD,
+  isTestPath,
   type LanguageLines,
   languageOfPath,
   MAX_CHECKED_PATH,
@@ -67,6 +69,8 @@ export interface GitDay extends CommitStyle {
   readonly languages: readonly LanguageLines[];
   readonly importedAdded: number;
   readonly importedRemoved: number;
+  /** Of the day's lines, those in test files (core's languages/test-paths.ts). */
+  readonly testLines: number;
 }
 
 const BOT_EMAIL = /\[bot\]@users\.noreply\.github\.com$/i;
@@ -128,6 +132,7 @@ interface DayTotals extends CommitStyleTotals {
   languages: Map<string, { added: number; removed: number }>;
   importedAdded: number;
   importedRemoved: number;
+  testLines: number;
 }
 
 export function countCommits(commits: readonly LogCommit[], identity: Identity, options: CountOptions): GitDay[] {
@@ -154,6 +159,7 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
       languages: new Map(),
       importedAdded: 0,
       importedRemoved: 0,
+      testLines: 0,
       commitTimes: [],
       ...emptyCommitStyle(),
     };
@@ -195,6 +201,7 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
       language.added += file.added * share;
       language.removed += file.removed * share;
       day.languages.set(name, language);
+      if (isTestPath(file.path)) day.testLines += (file.added + file.removed) * share;
     }
   }
 
@@ -213,6 +220,11 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
         languages,
         importedAdded: Math.round(day.importedAdded),
         importedRemoved: Math.round(day.importedRemoved),
+        // Rounded on its own, so it's kept within the day's lines, which are each language rounded then summed.
+        testLines: Math.min(
+          Math.round(day.testLines),
+          languages.reduce((sum, l) => sum + l.added + l.removed, 0),
+        ),
         commitHours: day.commitHours,
         commitTypes: day.commitTypes,
         commitSizes: day.commitSizes,

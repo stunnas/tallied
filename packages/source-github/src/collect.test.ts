@@ -11,7 +11,7 @@ const NOW = new Date("2026-12-03T12:00:00Z");
 const MY_EMAIL = "octo@example.com";
 
 const REPOS = {
-  tool: repoNode("R_tool", "octo-cat/tool", { databaseId: 700001 }),
+  tool: repoNode("R_tool", "octo-cat/tool", { databaseId: 700001, stargazerCount: 12, forkCount: 2 }),
   plan: repoNode("R_plan", "octo-cat/secret-plan", { isPrivate: true, databaseId: 700002 }),
   fork: repoNode("R_fork", "octo-cat/someones-fork", { isFork: true, databaseId: 700003 }),
   empty: repoNode("R_empty", "octo-cat/nothing-yet", { isEmpty: true, databaseId: 700004 }),
@@ -63,7 +63,34 @@ function github(
           repositoryOwner: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: repos } },
         },
       }),
-      Releases: () => ({ data: { nodes: [] } }),
+      // octo-cat/tool has the user's release on 2 March, and someone else's, which isn't counted.
+      Releases: (variables) => ({
+        data: {
+          nodes: (variables.ids as string[]).map((id) => ({
+            id,
+            releases: {
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes:
+                id === "R_tool"
+                  ? [
+                      {
+                        publishedAt: "2026-03-02T15:00:00Z",
+                        isDraft: false,
+                        isPrerelease: false,
+                        author: { login: ME.login },
+                      },
+                      {
+                        publishedAt: "2026-03-03T15:00:00Z",
+                        isDraft: false,
+                        isPrerelease: false,
+                        author: { login: "mona" },
+                      },
+                    ]
+                  : [],
+            },
+          })),
+        },
+      }),
       Followers: () => ({ data: { viewer: { followers: { totalCount: 3 } } } }),
       ReposById: (variables) => ({
         data: {
@@ -219,6 +246,7 @@ describe("collect", () => {
       // Its PR: 3 lines added and 1 removed, merged two hours after opening.
       prSizes: [1, 0, 0, 0, 0, 0],
       prMergeHours: { "1": 1 },
+      releases: 1,
     });
     expect(row("R_client", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 0 });
     // A commit over the import threshold counts as a commit, with its lines as imported lines in no language.
@@ -231,6 +259,7 @@ describe("collect", () => {
       languages: [],
       commitSizes: [0, 0, 0, 0, 0, 1],
     });
+    expect(days.some((day) => day.repo === "R_tool" && day.date === "2026-03-03")).toBe(false);
     expect(row("R_lib", "2026-03-02")).toMatchObject({ commits: 1, prsOpened: 1, prsMerged: 1, linesAdded: 4 });
     expect(row("R_thing", "2026-03-04")).toMatchObject({
       commits: 0,
@@ -294,6 +323,13 @@ describe("collect", () => {
     const result = await collect(input);
     expect(result.repos.find((repo) => repo.name === "acme-labs/open-tool")?.private).toBe(true);
     expect(result.repos.find((repo) => repo.name === "octo-cat/tool")?.private).toBe(false);
+    // Each repo carries its stars, forks and creation time, and the result the user's followers.
+    expect(result.repos.find((repo) => repo.name === "octo-cat/tool")).toMatchObject({
+      stars: 12,
+      forks: 2,
+      createdAt: "2024-01-01T00:00:00Z",
+    });
+    expect(result.followers).toBe(3);
   });
 
   test("refuses an unnamed source owner's public repo listed by node ID anywhere in the config", async () => {
