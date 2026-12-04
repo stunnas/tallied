@@ -1,0 +1,65 @@
+// The Pull requests and reviews card's trophies.
+
+import { type Definition, earnedIf, ladder, MIN_SAMPLE, medianOf, sum } from "./year.ts";
+
+export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
+  {
+    id: "first-merge",
+    name: "First Merge",
+    card: "pull-requests",
+    measure: (year) => earnedIf(year.flow.merged > 0),
+  },
+  {
+    id: "merge-train",
+    name: "Merge Train",
+    card: "pull-requests",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => year.flow.merged,
+  },
+  {
+    id: "fast-lane",
+    name: "Fast Lane",
+    card: "pull-requests",
+    // A median merge under an hour, over 10 merges.
+    measure: (year) => {
+      if (year.flow.merged <= MIN_SAMPLE) return undefined;
+      const median = medianOf(year.flow.timeToMerge.bins);
+      return earnedIf(median?.toHours !== undefined && median.toHours <= 1);
+    },
+  },
+  {
+    id: "second-pair-of-eyes",
+    name: "Second Pair of Eyes",
+    card: "pull-requests",
+    levels: ladder(5, 10, 25, 50, 100),
+    measure: (year) => year.depth.reviews,
+  },
+  {
+    id: "thorough",
+    name: "Thorough",
+    card: "pull-requests",
+    // Two comments per review, over 10 reviews.
+    measure: (year) => (year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)),
+  },
+  {
+    id: "well-reviewed",
+    name: "Well Reviewed",
+    card: "pull-requests",
+    needs: ["firstReviewTimes"],
+    // A median wait under a day for others' first review of your PRs, from 10 first reviews or more.
+    measure: (year) => {
+      const wait = year.flow.firstReviewWait;
+      if (wait === undefined || sum(wait.bins.map((bin) => bin.count)) < MIN_SAMPLE) return undefined;
+      const median = medianOf(wait.bins);
+      return earnedIf(median?.toHours !== undefined && median.toHours <= 24);
+    },
+  },
+  {
+    id: "many-hands",
+    name: "Many Hands",
+    card: "pull-requests",
+    // Repos with a merged PR, counted from per-repo rows, so never naming one.
+    levels: ladder(2, 3, 5, 7, 10),
+    measure: (year) => new Set(year.repoRows.filter((row) => row.prsMerged > 0).map((row) => row.repo)).size,
+  },
+];

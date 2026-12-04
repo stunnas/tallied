@@ -116,6 +116,69 @@ describe("settings a trophy reads", () => {
   });
 });
 
+describe("ladders", () => {
+  test("every trophy's thresholds are the decided ones", () => {
+    const ladders = Object.fromEntries(trophies(file([])).map((t) => [t.id, t.thresholds]));
+    expect(ladders).toEqual({
+      "full-tally": [10, 20, 30, 40, 53],
+      "every-month": [],
+      "long-gate": [7, 14, 30, 60, 100],
+      steady: [25, 50, 100, 150, 200],
+      comeback: [],
+      "weekends-off": [5, 10, 20, 30, 40],
+      "night-owl": [5, 10, 25, 50, 100],
+      "early-bird": [5, 10, 25, 50, 100],
+      "nine-to-five": [],
+      "deep-work": [3, 5, 10, 25, 50],
+      "quick-fix": [5, 10, 25, 50, 100],
+      "every-day-of-the-week": [],
+      "first-merge": [],
+      "merge-train": [5, 10, 25, 50, 100],
+      "fast-lane": [],
+      "second-pair-of-eyes": [5, 10, 25, 50, 100],
+      thorough: [],
+      "well-reviewed": [],
+      "many-hands": [2, 3, 5, 7, 10],
+      polyglot: [2, 3, 5, 7, 10],
+      "well-rounded": [],
+      specialist: [],
+      bilingual: [],
+      committed: [50, 100, 250, 500, 1000],
+      "tidy-history": [50, 60, 70, 80, 90],
+      "small-steps": [],
+      "clear-subjects": [],
+      fixer: [5, 10, 25, 50, 100],
+      builder: [5, 10, 25, 50, 100],
+      "docs-keeper": [3, 5, 10, 25, 50],
+      refactorer: [3, 5, 10, 25, 50],
+      shipped: [],
+      shipper: [2, 3, 5, 10, 25],
+      "test-minded": [10, 20, 30, 40, 50],
+      starred: [5, 10, 25, 50, 100],
+      followed: [5, 10, 25, 50, 100],
+      "many-projects": [2, 3, 5, 7, 10],
+    });
+  });
+});
+
+describe("the year's end", () => {
+  test("activity after the file's day doesn't count", () => {
+    expect(of(file([commits(addDays(TODAY, 1), 100)]), "committed").value).toBe(0);
+  });
+
+  test("a weekend still under way on the file's day isn't counted", () => {
+    // Made on Saturday 5 December 2026, after a week with work on Wednesday.
+    const saturday = file([commits("2026-12-02", 1)], { generatedAt: "2026-12-05T12:00:00Z" });
+    expect(of(saturday, "weekends-off").value).toBe(0);
+    const monday = file([commits("2026-12-02", 1)], { generatedAt: "2026-12-07T12:00:00Z" });
+    expect(of(monday, "weekends-off").value).toBe(1);
+  });
+
+  test("Comeback needs activity before the quiet days in the year", () => {
+    expect(of(file([commits(addDays(FIRST, -1), 1), commits("2026-01-15", 1)]), "comeback").level).toBe(0);
+  });
+});
+
 describe("levels", () => {
   test("a level for each threshold reached, with the next one to reach", () => {
     expect(pick(of(file(run("2026-06-01", 30)), "long-gate"))).toEqual({ level: 3, value: 30, next: 60 });
@@ -151,6 +214,14 @@ describe("activity", () => {
     // The oldest of the twelve counts; this month, only just begun, doesn't stand in for it.
     const thisMonth = [...months.slice(1), "2026-12-02"];
     expect(of(file(thisMonth.map((d) => commits(d, 1))), "every-month").level).toBe(0);
+    // The oldest month is read in full, though the year starts partway through it: 2 December 2025 is before it.
+    expect(of(file(["2025-12-02", ...months.slice(1)].map((d) => commits(d, 1))), "every-month").level).toBe(1);
+    // Made on a month's last day, the year starts on the 1st, and the oldest month is the one before it.
+    const lastDay = file(
+      months.map((d) => commits(d, 1)),
+      { generatedAt: "2026-12-31T12:00:00Z" },
+    );
+    expect(of(lastDay, "every-month").level).toBe(1);
   });
 
   test("Comeback: active again after 30 or more quiet days", () => {
@@ -182,6 +253,10 @@ describe("rhythm", () => {
     expect(of(file([commits("2026-06-01", 8, 9), commits("2026-06-02", 2, 20)]), "nine-to-five").level).toBe(1);
     expect(of(file([commits("2026-06-01", 7, 16), commits("2026-06-06", 3, 10)]), "nine-to-five").level).toBe(0);
     expect(of(file([commits("2026-06-01", 9, 10)]), "nine-to-five").value).toBeUndefined();
+    // 8:00 and 17:00 are outside it; Friday is in it.
+    expect(of(file([commits("2026-06-01", 8, 8), commits("2026-06-02", 2, 10)]), "nine-to-five").level).toBe(0);
+    expect(of(file([commits("2026-06-01", 8, 17), commits("2026-06-02", 2, 10)]), "nine-to-five").level).toBe(0);
+    expect(of(file([commits("2026-06-05", 8, 16), commits("2026-06-06", 2, 10)]), "nine-to-five").level).toBe(1);
   });
 
   test("Every Day of the Week: each weekday over 10% of commits", () => {
@@ -191,6 +266,15 @@ describe("rhythm", () => {
     ).toBe(1);
     const noSunday = Array.from({ length: 6 }, (_, i) => commits(addDays("2026-06-01", i), 2));
     expect(of(file(noSunday), "every-day-of-the-week").level).toBe(0);
+    expect(
+      of(
+        file(Array.from({ length: 7 }, (_, i) => commits(addDays("2026-06-01", i), i < 2 ? 2 : 1))),
+        "every-day-of-the-week",
+      ).value,
+    ).toBeUndefined();
+    // Over 10% means more than exactly 10%: Sunday's 4 of 40 isn't.
+    const tenth = Array.from({ length: 7 }, (_, i) => commits(addDays("2026-06-01", i), i < 6 ? 6 : 4));
+    expect(of(file(tenth), "every-day-of-the-week").level).toBe(0);
   });
 
   test("Deep Work counts sessions over two hours and Quick Fix those under 30 minutes, with or without a time zone", () => {
@@ -248,12 +332,18 @@ describe("pull requests and reviews", () => {
     ];
     expect(pick(of(file([], { repoDays }), "many-hands"))).toEqual({ level: 1, value: 2, next: 3 });
     expect(pick(of(file([], { repoDays }), "many-projects"))).toEqual({ level: 2, value: 3, next: 5 });
+    const before = [...repoDays, repoDay(addDays(FIRST, -1), "r4", { prsMerged: 1 })];
+    expect(of(file([], { repoDays: before }), "many-hands").value).toBe(2);
   });
 });
 
 describe("languages", () => {
   const lines = (...languages: [string, number][]) =>
     file([day("2026-06-01", { languages: languages.map(([name, added]) => ({ name, added, removed: 0 })) })]);
+
+  test("Polyglot leaves out a language with no lines", () => {
+    expect(of(lines(["TypeScript", 10], ["Rust", 0], ["Go", 5]), "polyglot").value).toBe(2);
+  });
 
   test("Polyglot counts languages by name, not Other", () => {
     expect(pick(of(lines(["TypeScript", 10], ["Rust", 5], ["Other", 50]), "polyglot"))).toEqual({
@@ -272,6 +362,10 @@ describe("languages", () => {
     expect(of(lines(["TypeScript", 800], ["Other", 199]), "specialist").value).toBeUndefined();
     // Other isn't a language to be a specialist in, though its lines count toward the whole.
     expect(of(lines(["TypeScript", 100], ["Other", 900]), "specialist").level).toBe(0);
+    expect(of(lines(["TypeScript", 800], ["Rust", 200]), "bilingual").level).toBe(0);
+    // Over the share means more than exactly it.
+    expect(of(lines(["TypeScript", 700], ["Rust", 300]), "bilingual").level).toBe(0);
+    expect(of(lines(["TypeScript", 450], ["Rust", 450], ["Go", 100]), "well-rounded").level).toBe(0);
   });
 });
 
@@ -292,6 +386,9 @@ describe("commit style", () => {
     const long = commits("2026-06-01", 10, 10, { commitSizes: [2, 2, 6, 0, 0, 0], subjectLengths: [0, 4, 6, 0, 0] });
     expect(of(file([long]), "small-steps").level).toBe(0);
     expect(of(file([long]), "clear-subjects").level).toBe(0);
+    const few = commits("2026-06-01", 9, 10, { commitSizes: [9, 0, 0, 0, 0, 0], subjectLengths: [9, 0, 0, 0, 0] });
+    expect(of(file([few]), "small-steps").value).toBeUndefined();
+    expect(of(file([few]), "clear-subjects").value).toBeUndefined();
   });
 
   test("Fixer, Builder, Docs Keeper and Refactorer count their commit types", () => {
@@ -364,5 +461,24 @@ describe("which trophies a profile card shows", () => {
     // An unearned one is left out rather than shown empty.
     expect(shownTrophies(all, ["full-tally", "shipped"]).map((t) => t.id)).toEqual(["shipped"]);
     expect(() => shownTrophies(all, ["no-such-trophy"])).toThrow('"no-such-trophy" isn\'t a trophy');
+  });
+
+  test("ties go by the set's order whatever order the trophies come in", () => {
+    expect(shownTrophies([...all].reverse(), undefined, 4).map((t) => t.id)).toEqual([
+      "tidy-history",
+      "builder",
+      "long-gate",
+      "night-owl",
+    ]);
+  });
+
+  test("named ones: at most `count`, each once, and none named means the default", () => {
+    expect(shownTrophies(all, ["shipped", "steady", "night-owl", "builder"]).map((t) => t.id)).toEqual([
+      "shipped",
+      "steady",
+      "night-owl",
+    ]);
+    expect(shownTrophies(all, ["shipped", "shipped"]).map((t) => t.id)).toEqual(["shipped"]);
+    expect(shownTrophies(all, []).map((t) => t.id)).toEqual(["tidy-history", "builder", "long-gate"]);
   });
 });

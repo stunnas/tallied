@@ -15,6 +15,7 @@ export {
   SESSION_LENGTH_RANGES,
   SUBJECT_LENGTH_BIN_TEXT,
   SUBJECT_LENGTH_BINS,
+  SUBJECT_LENGTH_RANGES,
   sessionLengthBin,
   sessionsByDate,
   sizeBin,
@@ -57,7 +58,7 @@ export {
   type TestShare,
   testShare,
 } from "./metrics/reach-and-life.ts";
-export type { MetricScope, MetricSpan, SizeBin } from "./metrics/scope.ts";
+export type { CountBin, MetricScope, MetricSpan, SizeBin } from "./metrics/scope.ts";
 export {
   type Calendar,
   type CommitStyleSummary,
