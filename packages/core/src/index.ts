@@ -1,3 +1,4 @@
+export { PROFILE_LANGUAGES, type ProfileFigures, profileFigures } from "./cards/profile.ts";
 export {
   COMMIT_SIZE_BIN_TEXT,
   COMMIT_SIZE_BINS,
