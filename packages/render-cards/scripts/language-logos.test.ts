@@ -58,6 +58,7 @@ describe("the manifest's entries and sources", () => {
     expect(() => checkEntry({ ...one, color: "own" }, SOURCES)).toThrow("an own-color logo is");
     expect(() => checkEntry({ ...one, color: "own", hex: "red" }, SOURCES)).toThrow("isn't a color");
     expect(() => checkEntry({ ...one, source: "devicon", color: "own", mark: "©" }, SOURCES)).toThrow("isn't ™ or ®");
+    expect(() => checkEntry({ ...one, mark: "™" }, SOURCES)).toThrow("has a mark but isn't own-color");
     const licenseFiles = [
       { repository: "https://github.com/x/y", commit: "0".repeat(40), path: "LICENSE", gitBlob: "x" },
     ];
@@ -227,6 +228,14 @@ describe("the generated module", () => {
     ]);
     const twin = { ...one, brand: "Other", languages: ["Other language"] };
     expect(() => logosModule(SOURCES, [one, twin], ids)).toThrow("share a prefix with another logo's");
+    // Different prefixes that nest can still give the same id.
+    const nested = new Map<string, Art>([
+      ["Example", { ...withIds, nodes: [["linearGradient", { id: "logo-r-original-a" }, []]] }],
+      ["Other", { ...withIds, nodes: [["linearGradient", { id: "logo-r-original-a" }, []]] }],
+    ]);
+    const r = { ...one, file: "icons/r.svg" };
+    const rOriginal = { ...twin, file: "icons/r-original.svg" };
+    expect(() => logosModule(SOURCES, [r, rOriginal], nested)).toThrow("is another logo's too");
     expect(() => logosModule(SOURCES, [{ ...one, languages: ["A", "B"] }], ids)).toThrow(
       "can stand for one language only",
     );
@@ -307,7 +316,11 @@ describe("the credits", () => {
   test("carry each source's licence and each logo's licence text, each in its own section", () => {
     const sections = text.split(`\n${"-".repeat(80)}\n`);
     expect(
-      sections.some((section) => section.includes("simple-icons 16.38.0") && section.includes("SOURCE LICENCE TEXT")),
+      sections.some(
+        (section) =>
+          section.includes(`simple-icons ${SOURCES["simple-icons"]?.release}`) &&
+          section.includes("SOURCE LICENCE TEXT"),
+      ),
     ).toBe(true);
     expect(
       sections.some(

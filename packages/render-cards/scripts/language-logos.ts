@@ -168,6 +168,8 @@ export function checkEntry(logo: ManifestLogo, sources: Readonly<Record<string, 
   if (logo.hex !== undefined && !HEX.test(logo.hex)) throw new Error(`${logo.brand}'s hex isn't a color`);
   if (logo.mark !== undefined && logo.mark !== "™" && logo.mark !== "®")
     throw new Error(`${logo.brand}'s mark isn't ™ or ®`);
+  // Only an own-color logo carries its owner's symbol on the card, so a symbol anywhere else would never be drawn.
+  if (logo.mark !== undefined && logo.color !== "own") throw new Error(`${logo.brand} has a mark but isn't own-color`);
   for (const file of logo.licenseFiles ?? []) {
     if (!SHA.test(file.gitBlob)) throw new Error(`${logo.brand}'s licence file blob ID isn't a SHA`);
   }
@@ -342,8 +344,11 @@ function shown(logo: ManifestLogo, size: number, nodes: readonly LogoNode[], use
 export const prefixOf = (logo: ManifestLogo) =>
   `logo-${(logo.file.split("/").pop() ?? "").replace(/\.svg$/, "").replace(/[^a-z0-9-]+/g, "-")}-`;
 
-const hasIds = (nodes: readonly LogoNode[]): boolean =>
-  nodes.some(([, attributes, children]) => attributes.id !== undefined || hasIds(children));
+const idsOf = (nodes: readonly LogoNode[]): string[] =>
+  nodes.flatMap(([, attributes, children]) => [
+    ...(attributes.id === undefined ? [] : [attributes.id]),
+    ...idsOf(children),
+  ]);
 
 /** Throws unless every source's name, licence path, data path and blob IDs are ones the script can safely read. */
 export function checkSources(sources: Readonly<Record<string, Source>>): void {
@@ -377,13 +382,20 @@ export function logosModule(
   const entries: [string, string][] = [];
   const seen = new Set<string>();
   const prefixes = new Set<string>();
+  const ids = new Set<string>();
   for (const logo of logos) {
     const drawn = art.get(logo.brand);
     if (drawn === undefined) throw new Error(`no art for ${logo.brand}`);
     // Ids must be unique in a card: one logo's ids can't meet another's, nor its own drawn for a second language.
-    if (drawn.kind === "full" && hasIds(drawn.nodes)) {
+    const own = drawn.kind === "full" ? idsOf(drawn.nodes) : [];
+    if (own.length > 0) {
       if (prefixes.has(prefixOf(logo))) throw new Error(`${logo.brand}'s ids share a prefix with another logo's`);
       prefixes.add(prefixOf(logo));
+      // Prefixes can still nest (logo-r- and logo-r-original-), so the ids themselves must differ too.
+      for (const id of own) {
+        if (ids.has(id)) throw new Error(`${logo.brand}'s id ${id} is another logo's too`);
+        ids.add(id);
+      }
       if (logo.languages.length > 1) throw new Error(`${logo.brand} has ids, so it can stand for one language only`);
     }
     for (const language of logo.languages) {

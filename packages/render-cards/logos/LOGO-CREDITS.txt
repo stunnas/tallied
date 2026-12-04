@@ -34,9 +34,6 @@ CMake (CMake), from simple-icons
 CoffeeScript (CoffeeScript), from simple-icons
   Licence, as found: unknown (code is MIT)
   Licence text below: https://github.com/jashkenas/coffeescript/blob/116890ee072305d3f4ad2686b70c9f28b967c11d/LICENSE
-Common Lisp (Common Lisp), from simple-icons
-  Licence, as found: CC-BY-SA-4.0
-  Credit: "Lisp logo" by Jooja, https://commons.wikimedia.org/wiki/File:Lisp_logo.svg, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); single-colour version by Simple Icons.
 Common Workflow Language (Common Workflow Language), from simple-icons
   Licence, as found: CC-BY-SA-3.0 (chosen of LGPL-3.0-or-later / CC-BY-SA-3.0)
   Credit: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/
@@ -74,7 +71,7 @@ Handlebars.js (Handlebars), from simple-icons
   Licence, as found: MIT (handlebars-lang/docs repo, (c) Yehuda Katz)
   Licence text below: https://github.com/handlebars-lang/docs/blob/c2c8848dc0edfc1e7db84cbed2b35a99a7e2c158/LICENSE
 Haskell (Haskell), from simple-icons
-  Licence, as found: permissive, per the Haskell wiki (no licence file to copy); kept on the user's choice to keep logos with no licence file
+  Licence, as found: permissive, as the Haskell wiki states it; no licence file is published to copy
 Haxe (Haxe), from simple-icons
   Licence, as found: not stated
 HTML5 (HTML), from simple-icons
