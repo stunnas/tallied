@@ -220,3 +220,17 @@ describe("toSeconds", () => {
     expect(toSeconds(NOW)).toBe("2026-12-02T06:00:00Z");
   });
 });
+
+describe("the followers collect returns", () => {
+  test("go into the data file when given, and are left out when not", () => {
+    const withFollowers = run(config(), { activity: { repos: [], days: [], followers: 9 } });
+    const without = run(config(), { activity: { repos: [], days: [] } });
+    expect(
+      withFollowers.ok &&
+        JSON.parse(withFollowers.files.find((f) => f.path === "tallied.json")?.text ?? "{}").followers,
+    ).toBe(9);
+    expect(
+      without.ok && "followers" in JSON.parse(without.files.find((f) => f.path === "tallied.json")?.text ?? "{}"),
+    ).toBe(false);
+  });
+});
