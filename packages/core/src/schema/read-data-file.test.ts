@@ -214,6 +214,17 @@ describe("readDataFile refuses dates and zones that don't exist", () => {
 });
 
 describe("readDataFile accepts what the publisher writes", () => {
+  test.each<[string, number, number[]]>([
+    ["a 29-minute session, the top of the under-30 bin", 29, [1, 0, 0, 0]],
+    ["a 120-minute session, the top of the 60-120 bin", 120, [0, 0, 1, 0]],
+    ["a 121-minute session, the bottom of the over-two-hours bin", 121, [0, 0, 0, 1]],
+  ])("session minutes at the edge of their bin: %s", (_, sessionMinutes, sessionLengths) => {
+    const file = sample();
+    const [first, ...rest] = file.days;
+    const row = { ...(first as DataFile["days"][number]), sessions: 1, sessionMinutes, sessionLengths };
+    expect(read({ ...file, days: [row, ...rest] }).ok).toBe(true);
+  });
+
   test("test lines exactly equal to a row's lines", () => {
     const file = sample();
     const [first, ...rest] = file.days;
