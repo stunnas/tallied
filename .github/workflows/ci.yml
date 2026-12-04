@@ -221,3 +221,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false # report in the job log; no PR comments needed
           GITLEAKS_VERSION: 8.30.1 # released 2026-03-21; pinned, so use the same version for local scans; bump by hand
+      # .gitattributes marks the Action's bundle -diff, so git shows its changes as binary and the commit scan above
+      # skips them. Scan the file itself, with the gitleaks the step above installed.
+      - name: Scan the Action's bundle
+        run: gitleaks dir packages/action/dist --redact --no-banner --exit-code 1
