@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand-kept: each language logo Tallied draws, and where it comes from. Most were kept on 2026-12-04 because their owner's published guidelines, where any were found, don't forbid a card drawing them this way, and any licence found allows that; ownerRule marks one drawn despite a rule its owner sets that a card can't meet, at the maintainer's choice; license records what was found, often none. color: chart = tinted in the language's chart color (the owner allows recolouring); mono = black or white only, as the owner allows (theme.ts's MONO_LOGO); own = in its own colors because the owner forbids recolouring: the original unchanged, or, with hex, the Simple Icons shape of a logo that is itself one color, in that color. mark: a trademark symbol the owner requires, drawn after the language's name. credit: carried in each card that draws the logo. licenseFiles: licence texts the logo's licence asks to travel with it. scripts/language-logos.ts reads this and the files at each source's commit and writes src/cards/language-logos.ts and LOGO-CREDITS.txt.",
+  "$comment": "Hand-kept: each language logo Tallied draws, and where it comes from. Most were kept on 2026-12-04 because their owner's published guidelines, where any were found, don't forbid a card drawing them this way, and any licence found allows that; only narrows a full-color logo to one mode where its passing color is too small a part of it to read in the other; ownerRule marks one drawn despite a rule its owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside it), at the maintainer's choice, and names it; license records what was found, often none. color: chart = tinted in the language's chart color (the owner allows recolouring); mono = black or white only, as the owner allows (theme.ts's MONO_LOGO); own = in its own colors because the owner forbids recolouring: the original unchanged, or, with hex, the Simple Icons shape of a logo that is itself one color, in that color, or, for one with ownerRule, a one-color version. mark: a trademark symbol the owner requires, drawn after the language's name. credit: carried in each card that draws the logo. licenseFiles: licence texts the logo's licence asks to travel with it. scripts/language-logos.ts reads this and the files at each source's commit and writes src/cards/language-logos.ts and LOGO-CREDITS.txt.",
   "checked": "2026-12-04",
   "sources": {
     "simple-icons": {
@@ -90,7 +90,8 @@
       "color": "own",
       "guidelines": "https://astro.build/press",
       "license": "none stated for the logo",
-      "ownerRule": "at least 24 px tall; the logomark alone only with written consent."
+      "ownerRule": "at least 24 px tall; the logomark alone only with written consent.",
+      "only": "light"
     },
     {
       "brand": "AutoHotkey",
@@ -183,7 +184,6 @@
       "color": "own",
       "guidelines": "https://www.eclipse.org/legal/logo_guidelines.php",
       "license": "none found (Eclipse Foundation trademark)",
-      "ownerRule": "a trademark symbol with every use, and no use without written permission.",
       "mark": "™"
     },
     {
@@ -277,7 +277,7 @@
       "color": "own",
       "guidelines": "https://www.docker.com/company/newsroom/media-resources/",
       "license": "none found (trademark policy only)",
-      "ownerRule": "the symbol at least 24 px tall, in one of five approved colourways."
+      "ownerRule": "logos used only after Docker's authorization, the symbol at least 24 px tall, in one of five approved colourways."
     },
     {
       "brand": "EditorConfig",
@@ -348,16 +348,16 @@
       "languages": ["fish"],
       "color": "own",
       "guidelines": "https://github.com/fish-shell/fish-site/blob/master/TRADEMARKS.md",
-      "license": "GPL-2.0-only",
-      "ownerRule": "the artwork's only licence on record is GPL-2.0, whose text is below.",
+      "license": "GPL-2.0-only, as Simple Icons records for the fish logo; the drawing is devicon's, whose source isn't recorded",
       "licenseFiles": [
         {
-          "repository": "https://github.com/torvalds/linux",
-          "commit": "660470dc58624242e39b7fdc6290c81a4f810b1e",
-          "path": "LICENSES/preferred/GPL-2.0",
-          "gitBlob": "ea8e93dc44bc462a2be34e484432cf2b9ec88527"
+          "repository": "https://github.com/spdx/license-list-data",
+          "commit": "31ba1a50e5397e00a304dbadc76531740e89ee48",
+          "path": "text/GPL-2.0-only.txt",
+          "gitBlob": "17cb286430a4d8094e473d06bd7f50f40438ddba"
         }
-      ]
+      ],
+      "credit": "fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out)."
     },
     {
       "brand": "Fortran",
@@ -387,7 +387,7 @@
       "hex": "#000000",
       "guidelines": "https://gamemaker.io/en/legal/brand",
       "license": "none found (trademark policy only)",
-      "ownerRule": "logo use only in three listed situations, and naming a language isn't one."
+      "ownerRule": "logo use only in three listed situations, and naming a language isn't one; the logo may not be recolored, and Simple Icons' hex isn't confirmed as GameMaker's."
     },
     {
       "brand": "Gleam",
@@ -416,7 +416,6 @@
       "color": "own",
       "guidelines": "https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons/README",
       "license": "GPL-3.0-or-later",
-      "ownerRule": "the icon is GPL-3.0-or-later, whose text is below.",
       "licenseFiles": [
         {
           "repository": "https://github.com/emacs-mirror/emacs",
@@ -425,7 +424,7 @@
           "gitBlob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
         }
       ],
-      "credit": "GNU Emacs icon, Copyright (C) the Free Software Foundation, Inc., under the GNU GPL version 3 or later."
+      "credit": "GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html), from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons (the licence text is copied from GitHub's emacs-mirror), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out)."
     },
     {
       "brand": "Go",
@@ -773,7 +772,7 @@
       "hex": "#0dc09d",
       "guidelines": "https://brand.seqera.io/logos",
       "license": "none found",
-      "ownerRule": "use the official files only; Simple Icons' shape of the icon is used in its approved brand green."
+      "ownerRule": "use the official files only; drawn as Simple Icons' shape of the icon in its approved brand green, not an official file."
     },
     {
       "brand": "Nim",
@@ -794,9 +793,9 @@
       "languages": ["Nix"],
       "color": "own",
       "guidelines": "https://brand.nixos.org/documents/nixos-branding-guide.pdf",
-      "license": "CC-BY-4.0",
-      "ownerRule": "the logomark at least 24 px tall on screen.",
-      "credit": "NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://brand.nixos.org."
+      "license": "CC-BY-4.0, as Simple Icons records it; the NixOS branding guide states no licence",
+      "ownerRule": "the logomark at least 24 px tall on screen, and in its gradients rather than flat colors.",
+      "credit": "NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), as drawn by devicon (https://github.com/devicons/devicon) in flat colors, a change from the guide's gradients."
     },
     {
       "brand": "NumPy",
@@ -949,7 +948,7 @@
       "hex": "#ffae1a",
       "guidelines": "https://www.puppet.com/open-source-puppet-trademark-usage-policy",
       "license": "none found (trademark policy only)",
-      "ownerRule": "the policy bans altering the marks and doesn't say others may show the logo."
+      "ownerRule": "the policy bans altering the marks and doesn't say others may show the logo; drawn as Simple Icons' one-color version in Puppet's amber."
     },
     {
       "brand": "PureScript",
@@ -1065,9 +1064,10 @@
       "color": "own",
       "hex": "#000000",
       "guidelines": "https://github.com/robotframework/visual-identity/blob/master/LICENSE",
-      "license": "Robot Framework Visual Identity License 2.0 (allows unaltered use to refer to Robot Framework)",
+      "license": "Robot Framework Visual Identity License 2.0, which allows unaltered use to refer to Robot Framework; it's the licence relied on, not the CC BY-NC-SA 4.0 Simple Icons lists",
       "ownerRule": "a 22 px digital minimum is suggested.",
-      "mark": "®"
+      "mark": "®",
+      "credit": "Robot Framework® and its visual identity are registered trademarks of Robot Framework Foundation, used with permission (https://github.com/robotframework/visual-identity)."
     },
     {
       "brand": "Ruby",
