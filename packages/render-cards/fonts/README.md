@@ -10,7 +10,7 @@ tests check it against the files.
 
 Cards are meant to embed only a subset of a file, never the whole of it: only the characters the card draws, at one weight, with every
 variation axis pinned, under a neutral name such as `f1`. The subset keeps the font's copyright and license notices
-and drops its names, since some of these families reserve their names for unmodified copies.
+and drops its family and font names, since some of these families reserve their names for unmodified copies.
 
 ## Updating
 

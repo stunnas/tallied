@@ -31,24 +31,26 @@ interface HarfBuzz {
 
 const MEMORY_MODE_WRITABLE = 2;
 const SETS_NAME_ID = 4;
-/** The name records a subset keeps: copyright (0), license description (13) and license URL (14). */
+/**
+ * The standard name records a subset keeps: copyright (0), license description (13) and license URL (14). HarfBuzz also
+ * keeps the style and axis labels the font's own tables refer to.
+ */
 const KEPT_NAME_IDS = [0, 13, 14];
 
 let loaded: Promise<HarfBuzz> | undefined;
 
 /** The subsetter, loaded once. A failed load is forgotten, so the next call tries again. */
 function harfbuzz(): Promise<HarfBuzz> {
-  loaded ??= WebAssembly.instantiate(Uint8Array.from(atob(harfbuzzSubsetWasm()), (c) => c.charCodeAt(0))).then(
-    ({ instance }) => {
+  loaded ??= WebAssembly.instantiate(Uint8Array.from(atob(harfbuzzSubsetWasm()), (c) => c.charCodeAt(0)))
+    .then(({ instance }) => {
       const hb = instance.exports as unknown as HarfBuzz;
       hb._initialize();
       return hb;
-    },
-    (error: unknown) => {
+    })
+    .catch((error: unknown) => {
       loaded = undefined;
       throw error;
-    },
-  );
+    });
   return loaded;
 }
 
@@ -67,8 +69,8 @@ export interface SubsetOptions {
 
 /**
  * The subset font's bytes. Throws for empty text, and when the font can't be read or subset, an axis isn't in it, or HarfBuzz runs out of
- * memory. Everything HarfBuzz allocates is freed on every path; after a trap inside the wasm, the instance is dropped
- * and the next call loads a fresh one.
+ * memory. Everything HarfBuzz allocates is freed on every path but a trap inside the wasm, where the whole instance is
+ * dropped instead and the next call loads a fresh one.
  */
 export async function subsetFont(font: Uint8Array, options: SubsetOptions): Promise<Uint8Array> {
   // A subset of no characters has no character map, which browsers and font readers refuse.

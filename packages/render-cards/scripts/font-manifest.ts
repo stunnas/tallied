@@ -13,8 +13,8 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parse } from "opentype.js";
 
 const DIR = "packages/render-cards/fonts";
-const SOURCE_COMMIT = "4662aa00aa3cbe69de11428b65ead922c2ab9683";
-const SOURCE_DATE = "2026-12-04T15:48:53Z";
+const SOURCE_COMMIT = "5bd87dfc525c8a0d1d8529d3684716e00c3fc59a";
+const SOURCE_DATE = "2026-11-18T15:12:23Z";
 
 /** The ID git gives a file's content: SHA-1 of "blob <size>\\0" and the bytes. */
 export function gitBlobId(bytes: Uint8Array): string {

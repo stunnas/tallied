@@ -174,7 +174,9 @@ describe("subsetting", () => {
         expect(face.bytes.byteLength).toBeGreaterThan(0);
         const records = nameRecords(open(face.bytes));
         expect(records.map(([key]) => key)).toEqual(expect.arrayContaining(["copyright", "license"]));
-        const naming = records.filter(([key, text]) => !NOTICES.includes(key) && names.some((n) => text.includes(n)));
+        const naming = records.filter(
+          ([key, text]) => !NOTICES.includes(key) && names.some((n) => text.toLowerCase().includes(n.toLowerCase())),
+        );
         expect(naming).toEqual([]);
         const { rule, url } = fontFace("f1", face.bytes, face.weight);
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>${rule} text{font-family:"f1"}</style><text>Tallied</text></svg>`;
