@@ -141,7 +141,8 @@ The injection test, `packages/render-cards/src/injection.test.ts`, says in its h
 
 Cards embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
 `f1` (`packages/render-cards/src/fonts/`). The fonts, their licenses and where they come from are in
-`packages/render-cards/fonts/README.md`. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
+`packages/render-cards/fonts/README.md`; fonts for other scripts (Arabic, Hebrew, Chinese, Japanese, Korean and
+emoji) are downloaded only when a card's text needs them, and checked against their pinned SHA-256 before use. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
 fit; `packages/render-cards/src/text/measure.ts` holds the rules.
 
 Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-cards/src/card/render.tsx`), through
