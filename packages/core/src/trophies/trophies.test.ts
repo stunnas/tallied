@@ -243,7 +243,13 @@ describe("activity", () => {
 
 describe("rhythm", () => {
   test("Night Owl counts commits from midnight to 5 am; Early Bird from 5 to 8 am", () => {
-    const all = file([commits("2026-06-01", 25, 4), commits("2026-06-02", 10, 5), commits("2026-06-03", 10, 8)]);
+    // Midnight to 5 includes hour 0; 8:00 is past Early Bird.
+    const all = file([
+      commits("2026-06-01", 20, 4),
+      commits("2026-06-04", 5, 0),
+      commits("2026-06-02", 10, 5),
+      commits("2026-06-03", 10, 8),
+    ]);
     expect(pick(of(all, "night-owl"))).toEqual({ level: 3, value: 25, next: 50 });
     expect(pick(of(all, "early-bird"))).toEqual({ level: 2, value: 10, next: 25 });
   });
@@ -278,7 +284,13 @@ describe("rhythm", () => {
   });
 
   test("Deep Work counts sessions over two hours and Quick Fix those under 30 minutes, with or without a time zone", () => {
-    const sessions = day("2026-06-01", { commits: 9, sessions: 9, sessionMinutes: 600, sessionLengths: [5, 0, 1, 3] });
+    // The two sessions of 30 to 59 minutes are neither.
+    const sessions = day("2026-06-01", {
+      commits: 11,
+      sessions: 11,
+      sessionMinutes: 700,
+      sessionLengths: [5, 2, 1, 3],
+    });
     const all = file([sessions], { timezoneSet: false });
     expect(pick(of(all, "deep-work"))).toEqual({ level: 1, value: 3, next: 5 });
     expect(pick(of(all, "quick-fix"))).toEqual({ level: 1, value: 5, next: 10 });
