@@ -137,11 +137,13 @@ describe("the v1 core metrics on the fixture repos", () => {
 
   test("join each day's commits into one session, since none is over two hours from the last", () => {
     // Monday 10:00 to 15:00 (12:00 to 14:00 is exactly two hours), Wednesday's lone commit, Saturday 9:00 to 11:00.
-    expect(sessions(file)).toEqual({ sessions: 3, minutes: 300 + 0 + 120, averageMinutes: 140 });
+    expect(sessions(file)).toMatchObject({ sessions: 3, minutes: 300 + 0 + 120, averageMinutes: 140 });
+    // 300 minutes is over two hours, the lone commit under 30, and 120 minutes the top of the 60-120 bin.
+    expect(sessions(file).lengths.map((bin) => bin.count)).toEqual([1, 0, 1, 1]);
   });
 
   test("give each commit's type and size from its subject and counted lines", () => {
-    expect(commitStyle(file)).toEqual({
+    expect(commitStyle(file)).toMatchObject({
       commits: 9,
       types: [
         { type: "feat", commits: 5, share: 5 / 9 },

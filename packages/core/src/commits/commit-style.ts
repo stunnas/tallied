@@ -81,6 +81,8 @@ function binText(lows: readonly number[], unit = ""): string {
 /** Each subject-length bin's shortest subject, in characters. */
 export const SUBJECT_LENGTH_BINS = [0, 30, 50, 72, 100] as const;
 
+export const SUBJECT_LENGTH_RANGES = binRanges(SUBJECT_LENGTH_BINS);
+
 export const SUBJECT_LENGTH_BIN_TEXT = binText(SUBJECT_LENGTH_BINS);
 
 /** The bin a commit subject falls in by its length in characters (code points); every length is in one. */

@@ -14,10 +14,15 @@
 //   convention (merges never do: commits/commit-style.ts), and commits by size bin; a repo whose show level has no
 //   lines has no sizes, which is undefined rather than zero.
 
-import { COMMIT_TYPE_KEYS, type CommitType } from "../commits/commit-style.ts";
+import {
+  COMMIT_TYPE_KEYS,
+  type CommitType,
+  SESSION_LENGTH_RANGES,
+  SUBJECT_LENGTH_RANGES,
+} from "../commits/commit-style.ts";
 import { addDays, generatedDay, requireDate, weekdayOf } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { isActive, type MetricScope, rowsIn, type SizeBin, sizeBins } from "./scope.ts";
+import { binCounts, type CountBin, isActive, type MetricScope, rowsIn, type SizeBin, sizeBins } from "./scope.ts";
 
 /** The calendar's span when `from` is left out: a year of days up to `to`. */
 export const CALENDAR_DAYS = 365;
@@ -57,6 +62,8 @@ export interface Sessions {
   readonly minutes: number;
   /** Minutes per session, 0 when there are none. */
   readonly averageMinutes: number;
+  /** Sessions by length in minutes, one entry per SESSION_LENGTH_BINS bin. */
+  readonly lengths: readonly CountBin[];
 }
 
 export interface CommitStyleSummary {
@@ -68,6 +75,8 @@ export interface CommitStyleSummary {
   readonly conventionalShare: number;
   /** One entry per size bin; `to` is undefined for the last. Undefined for a repo whose show level has no lines. */
   readonly sizes: readonly SizeBin[] | undefined;
+  /** Non-merge commits by subject length in characters, one entry per SUBJECT_LENGTH_BINS bin. */
+  readonly subjectLengths: readonly CountBin[];
 }
 
 export function streaks(file: DataFile, scope: MetricScope = {}): Streaks {
@@ -149,7 +158,12 @@ export function sessions(file: DataFile, scope: MetricScope = {}): Sessions {
     count += row.sessions;
     minutes += row.sessionMinutes;
   }
-  return { sessions: count, minutes, averageMinutes: count === 0 ? 0 : minutes / count };
+  return {
+    sessions: count,
+    minutes,
+    averageMinutes: count === 0 ? 0 : minutes / count,
+    lengths: binCounts(rowsIn(file, scope), SESSION_LENGTH_RANGES, (row) => row.sessionLengths),
+  };
 }
 
 export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyleSummary {
@@ -179,5 +193,6 @@ export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyl
     types,
     conventionalShare: typed === 0 ? 0 : conventional / typed,
     sizes: sizeBins(file, scope, (row) => row.commitSizes),
+    subjectLengths: binCounts(rows, SUBJECT_LENGTH_RANGES, (row) => row.subjectLengths),
   };
 }
