@@ -45,7 +45,7 @@ jobs:
           sparse-checkout: tallied.yml
           sparse-checkout-cone-mode: false
       - name: Read, publish and run the leak test
-        uses: stunnas/tallied@324deeb502b211cdcd2f975181f119ac9293dc86 # v0.2.0
+        uses: stunnas/tallied@bba2c4aedaa5f437eb97a1e31687f7d90f53194f # v0.3.0
         with:
           command: read
           config: tallied.yml
@@ -86,7 +86,7 @@ jobs:
           name: tallied-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tallied
       - name: Commit, only if something changed
-        uses: stunnas/tallied@324deeb502b211cdcd2f975181f119ac9293dc86 # v0.2.0
+        uses: stunnas/tallied@bba2c4aedaa5f437eb97a1e31687f7d90f53194f # v0.3.0
         with:
           command: write
           out-dir: ${{ runner.temp }}/tallied
