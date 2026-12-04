@@ -70,9 +70,10 @@ Both files carry a `schemaVersion`; which versions a reader accepts is set out i
 
 Private work counts in full in every total: commits, PRs, reviews, issues, lines (with imported lines, from commits over
 5,000 lines, counted apart) and languages, overall and per group. Each daily row also holds that day's commits by hour
-and by Conventional Commit type (`feat`, `fix` and so on, or none), commits by size in lines, and coding sessions (runs
-of commits with no gap over two hours), worked out across all the repos the row covers; a commit's message is read only
-for its type, and every merge's type is none. The rules are in the header of
+and by Conventional Commit type (`feat`, `fix` and so on, or none), commits by size in lines and by subject length in
+characters, and coding sessions (runs of commits with no gap over two hours) with how many fall in each length bin,
+worked out across all the repos the row covers; a commit's message is read only for its type and its subject's length,
+and every merge's type is none (merges have no subject length). The rules are in the header of
 `packages/core/src/commits/commit-style.ts`. Rows also hold your PRs' flow and your reviews as counts by bin: PRs closed
 without merging, hours to merge, PRs by size, and your reviews by outcome, their comments and how many hours after a
 PR's author marked it ready you first reviewed it (so on a quiet day, roughly when they did). No record of a single PR
@@ -81,7 +82,8 @@ else's first review is published only with `firstReviewTimes` (see below). The r
 `packages/core/src/prs/pr-flow.ts`. Rows also count the releases you published in repos your sources own, and, of their
 lines, those in test files (the rule is in `packages/core/src/languages/test-paths.ts`). A public or named repo's own
 entry carries its stars, forks and creation day, and the file your follower count, as they were when the file was made;
-an unnamed private repo's never appear, even in a total. What Tallied never publishes is a name or identifier you
+an unnamed private repo's never appear, even in a total. The file also says whether `tallied.yml` sets `timezone` or
+leaves the UTC default (`timezoneSet`), so figures read by time of day can wait until it's set. What Tallied never publishes is a name or identifier you
 haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
 choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
 the source token's repo selection keeps it out of the counts; a public repo can't be left out yet, since every token can
@@ -94,12 +96,13 @@ them in its `repos`. The rules are in the header of `packages/source-github/src/
   creation day.
 - A private repo in `private.anonymousRows` appears as "Private project N", with the number stored in its entry so the
   label stays on its repo. Its `show` level limits only that row's own figures: `counts` publishes its daily commits,
-  PRs, reviews and issues, its commits by hour and type, its sessions, and its PRs closed, merge times, review outcomes,
+  PRs, reviews and issues, its commits by hour, type and subject length, its sessions and their lengths, and its PRs closed, merge times, review outcomes,
   review comments and review response times, and its releases; `lines` adds its lines, imported lines, lines in test
   files, and commits and PRs by size; `everything`, the default, adds its languages by name too, which can identify a
   project. Before schema version 0.5.0 (the `schemaVersion` in `tallied.yml`), `everything` published the same as
   `lines`, before 0.6.0 no level published hours, types, sizes or sessions, before 0.7.0 none published PRs closed, PR
-  or review times, outcomes, comments or sizes, and before 0.8.0 none published releases or test lines, so check each
+  or review times, outcomes, comments or sizes, before 0.8.0 none published releases or test lines, and before 0.9.0
+  none published subject or session lengths, so check each
   row's `show` before approving the first run after updating. Opting a repo in publishes its whole history.
 - Every other private repo has no row of its own.
 - Language names come from GitHub Linguist's list; anything else is published as Other, so a project- or client-named
