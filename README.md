@@ -137,7 +137,7 @@ document.
 
 The injection test, `packages/render-cards/src/injection.test.ts`, says in its header what it runs.
 
-Cards embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
+Cards will embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
 `f1` (`packages/render-cards/src/fonts/`). The fonts, their licenses and where they come from are in
 `packages/render-cards/fonts/README.md`.
 
