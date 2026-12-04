@@ -15,8 +15,8 @@ import type { Fitted } from "../text/measure.ts";
 import { type CardText, prepareFonts } from "./fonts.ts";
 import { CARD, type CardMode, type Preset, slug, type TypeStyle, themeCss } from "./theme.ts";
 
-/** The card's widths, in px, from the token file: narrow fits a phone, wide fills a README. */
-export const CARD_WIDTHS = CARD.widths;
+/** The card's widths, by name; their px values are the token file's card.width-narrow and card.width-wide. */
+export const CARD_WIDTHS = ["narrow", "wide"] as const;
 export type CardWidth = (typeof CARD_WIDTHS)[number];
 
 export interface CardLook {
@@ -56,6 +56,7 @@ export interface RenderedCard {
    * HTML page) escapes it for that place, since it may hold outside text such as repo names.
    */
   readonly alt: string;
+  /** In px. */
   readonly width: number;
   readonly height: number;
 }
@@ -70,8 +71,10 @@ export class CardRefusedError extends Error {
 
 export async function renderCard(spec: CardSpec, fontsDir: URL): Promise<RenderedCard> {
   const { look } = spec;
+  if (!Object.hasOwn(CARD.widths, look.width)) throw new Error(`"${look.width}" isn't a card width`);
+  const cardWidth = CARD.widths[look.width];
   const pad = CARD.padding;
-  const inner = look.width - pad * 2;
+  const inner = cardWidth - pad * 2;
   const fonts = await prepareFonts(look.preset, spec.texts, fontsDir);
   let layout: Layout;
   let embedded: Awaited<ReturnType<typeof fonts.embed>>;
@@ -86,9 +89,9 @@ export async function renderCard(spec: CardSpec, fontsDir: URL): Promise<Rendere
   const svg = renderSvg(
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width={look.width}
+      width={cardWidth}
       height={height}
-      viewBox={`0 0 ${look.width} ${height}`}
+      viewBox={`0 0 ${cardWidth} ${height}`}
       role="img"
       aria-labelledby="card-title card-desc"
     >
@@ -100,7 +103,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL): Promise<Rendere
           <rect
             x={border}
             y={border}
-            width={look.width - border * 2}
+            width={cardWidth - border * 2}
             height={height - border * 2}
             rx={Math.max(CARD.radius - border, 0)}
           />
@@ -110,7 +113,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL): Promise<Rendere
         class={`card-border fill-surface-card stroke-${slug(CARD.border)}`}
         x={border / 2}
         y={border / 2}
-        width={look.width - border}
+        width={cardWidth - border}
         height={height - border}
         rx={CARD.radius}
         stroke-width={border}
@@ -122,5 +125,5 @@ export async function renderCard(spec: CardSpec, fontsDir: URL): Promise<Rendere
   );
   const checked = checkCard(svg, { embeddedFonts: embedded.urls });
   if (!checked.ok) throw new CardRefusedError(checked);
-  return { svg: checked.svg, alt: spec.description, width: look.width, height };
+  return { svg: checked.svg, alt: spec.description, width: cardWidth, height };
 }

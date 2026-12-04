@@ -70,7 +70,7 @@ function role(name: string): ColorRole {
 
 /** The card's component tokens, in px, and the color roles its border takes, normally and under more contrast. */
 export const CARD = {
-  widths: [px("card.width-narrow"), px("card.width-wide")] as const,
+  widths: { narrow: px("card.width-narrow"), wide: px("card.width-wide") },
   padding: px("card.padding"),
   radius: px("card.radius"),
   borderWidth: px("card.border-width"),
