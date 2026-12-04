@@ -18,6 +18,7 @@
 // A review from before the PR last became ready (it went back to draft) counts in the first bin; a PR never marked
 // ready is timed from its opening.
 
+import { binOf } from "../bins.ts";
 import { COMMIT_SIZE_BINS, sizeBin } from "../commits/commit-style.ts";
 import { addCounts } from "../publish/sparse.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -44,11 +45,8 @@ export const DURATION_HOUR_RANGES: readonly { readonly fromHours: number; readon
 export function hourBin(from: string, to: string): string | undefined {
   const hours = (Date.parse(to) - Date.parse(from)) / 3_600_000;
   if (Number.isNaN(hours)) return undefined;
-  let bin = 0;
-  DURATION_HOUR_BINS.forEach((low, index) => {
-    if (hours >= low) bin = index;
-  });
-  return String(bin);
+  // A negative time (clock skew) goes in the first bin.
+  return String(binOf(DURATION_HOUR_BINS, hours) ?? 0);
 }
 
 /**

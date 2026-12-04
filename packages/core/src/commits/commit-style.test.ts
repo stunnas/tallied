@@ -96,6 +96,16 @@ describe("sessionsByDate", () => {
   test("gives nothing for no commits", () => {
     expect(sessionsByDate([])).toEqual(new Map());
   });
+
+  test("bins a session by its rounded minutes, as sessionMinutes counts them: 120.5 minutes is over two hours", () => {
+    // Three commits an hour apart, so it stays one session.
+    const sessions = sessionsByDate([
+      at("2026-03-02T09:00:00Z"),
+      at("2026-03-02T10:00:00Z"),
+      at("2026-03-02T11:00:30Z"),
+    ]);
+    expect(sessions).toEqual(new Map([["2026-03-02", { sessions: 1, minutes: 121, lengths: [0, 0, 0, 1] }]]));
+  });
 });
 
 describe("session and subject lengths", () => {

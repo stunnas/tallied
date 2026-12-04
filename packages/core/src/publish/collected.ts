@@ -5,8 +5,6 @@
 import { COMMIT_SIZE_BINS, type CommitType, SUBJECT_LENGTH_BINS } from "../commits/commit-style.ts";
 import type { PrFlow } from "../prs/pr-flow.ts";
 
-const COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
-
 export interface CollectedRepo {
   /** The repo's node ID. */
   readonly id: string;
@@ -113,7 +111,7 @@ export function emptyCommitStyle(): CommitStyleTotals {
   return {
     commitHours: {},
     commitTypes: {},
-    commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0),
+    commitSizes: Array(COMMIT_SIZE_BINS.length).fill(0),
     subjectLengths: Array(SUBJECT_LENGTH_BINS.length).fill(0),
   };
 }

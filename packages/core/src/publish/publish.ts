@@ -15,7 +15,7 @@
 // followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
 // zone the file counts in, rather than leaving it at UTC.
 
-import { type DaySessions, SESSION_LENGTH_BINS, sessionsByDate } from "../commits/commit-style.ts";
+import { type DaySessions, emptySessionLengths, sessionsByDate } from "../commits/commit-style.ts";
 import { dayFormatter } from "../dates/day.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
@@ -201,7 +201,7 @@ function sessionsOn(sessions: Sessions | undefined, date: string) {
   return {
     sessions: day?.sessions ?? 0,
     sessionMinutes: day?.minutes ?? 0,
-    sessionLengths: [...(day?.lengths ?? Array<number>(SESSION_LENGTH_BINS.length).fill(0))],
+    sessionLengths: [...(day?.lengths ?? emptySessionLengths())],
   };
 }
 
