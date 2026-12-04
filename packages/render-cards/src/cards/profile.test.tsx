@@ -44,9 +44,10 @@ describe("the profile card", () => {
   test("says everything it shows in its <desc> and alt text", async () => {
     const card = await renderCard(profileCard(FIGURES, { preset: "signal", mode: "dark", width: "narrow" }), FONTS);
     expect(card.alt).toBe(
-      "@example, past year: 1,284 commits, 96 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 private, counted, not named.",
+      "@example, past year: 1,284 commits, 96 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named).",
     );
     expect(card.svg).toContain(`<desc id="card-desc">${card.alt}</desc>`);
+    expect(card.svg).toContain('<title id="card-title">Tallied profile card for @example</title>');
   });
 
   test("with trophies, the streak pill has no play-colored outline; without them, it has one", async () => {
@@ -62,15 +63,15 @@ describe("the profile card", () => {
     const meta = async (repos: ProfileFigures["repos"]) =>
       (await renderCard(profileCard({ ...FIGURES, repos }, { preset: "signal", mode: "dark", width: "wide" }), FONTS))
         .alt;
-    expect(await meta({ public: 9 })).toContain("9 public repos, private work counted, not named.");
-    expect(await meta({ public: 1, private: 0 })).toContain("1 repo, 0 private, counted, not named.");
+    expect(await meta({ public: 9 })).toContain("9 public repos (private work counted, not named).");
+    expect(await meta({ public: 1, private: 0 })).toContain("1 repo, 0 of them private (counted, not named).");
   });
 
   test("one of each, in the singular", async () => {
     const one = { ...FIGURES, commits: 1, prsMerged: 1, reviews: 1, streak: 1, repos: { public: 1 } };
     const card = await renderCard(profileCard(one, { preset: "signal", mode: "dark", width: "narrow" }), FONTS);
     expect(card.alt).toContain("past year: 1 commit, 1 PR merged, 1 review, 1-day streak");
-    expect(card.alt).toContain("1 public repo,");
+    expect(card.alt).toContain("1 public repo (");
     expect(card.svg).toContain(">commit in the past year</text>");
   });
 
@@ -145,6 +146,26 @@ describe("the profile card", () => {
     }
     for (const line of await drawnLines(card.svg))
       expect(line.width <= CARD.widths.narrow - CARD.padding * 2).toBe(true);
+  });
+
+  test("Other always takes the last chart color, however few languages come before it", async () => {
+    const languages = [
+      { name: "TypeScript", share: 0.6 },
+      { name: "Other", share: 0.4 },
+    ];
+    const card = await renderCard(profileCard({ ...FIGURES, languages }, NARROW), FONTS);
+    const colors = [...card.svg.matchAll(/<g class="fill-(chart-[0-9])"/g)].map((m) => m[1]);
+    expect(colors).toEqual(["chart-1", "chart-5"]);
+    expect(card.svg).toMatch(/<rect class="fill-chart-5" x="[0-9.]+"/);
+  });
+
+  test("the wide hero stays in its column, however large the count", async () => {
+    const card = await renderCard(
+      profileCard({ ...FIGURES, commits: 1_234_567_890 }, { ...NARROW, width: "wide" }),
+      FONTS,
+    );
+    const hero = (await drawnLines(card.svg)).find((line) => line.style === "hero-figure");
+    expect(hero?.width).toBeLessThanOrEqual(260);
   });
 
   test("a language under half a percent shows as <1%, and one with no share isn't drawn", async () => {

@@ -58,7 +58,7 @@ describe("the profile card from a data file", () => {
     const figures = profileFigures(file, { languages: { top: 5, minShare: 0.01 }, cards: { trophies: [] } }, "octo");
     const card = await renderCard(profileCard(figures, { preset: "signal", mode: "auto", width: "narrow" }), FONTS);
     expect(card.alt).toBe(
-      "@octo, past year: 0 commits, 0 PRs merged, 0 reviews, 0-day streak. Languages: no languages yet. 1 public repo, private work counted, not named.",
+      "@octo, past year: 0 commits, 0 PRs merged, 0 reviews, 0-day streak. Languages: no languages yet. 1 public repo (private work counted, not named).",
     );
   });
 });

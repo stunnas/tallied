@@ -3,8 +3,9 @@
 // hero number (commits in the past year), pills for PRs merged, reviews and the current streak, the languages as a bar
 // and a legend, an optional row of up to three trophies, and a meta line under a rule. Narrow, it's one column; wide,
 // the hero sits left of the pills, bar and legend, with the trophies and the meta line under both. With trophies shown,
-// the streak pill drops its play-colored outline, so the badges are the card's one play color. Every space comes from
-// the space and radius scales (theme.ts's SPACE and RADIUS).
+// the streak pill drops its play-colored outline, so the badges are the card's one play color. Every gap and padding
+// comes from the space scale (theme.ts's SPACE), the badge box's corners from RADIUS; pills and badges are round-ended,
+// and the wide card's hero column is a fixed width (WIDE_HERO).
 //
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
 // ProfileFigures this mirrors; the Action's profile-card test keeps the two in step).
@@ -42,7 +43,15 @@ export const LANGUAGE_COLORS: readonly ColorRole[] = ["chart.1", "chart.2", "cha
 const GAP = SPACE[4];
 const PILL = { padX: SPACE[3], padY: SPACE[2], gap: SPACE[3] };
 const BAR = { height: SPACE[3], gap: SPACE[1] };
-const BADGE = { box: SPACE[6], icon: SPACE[4], padY: SPACE[1], padLeft: SPACE[2], padRight: SPACE[3], gap: SPACE[3] };
+const BADGE = {
+  box: SPACE[6],
+  icon: SPACE[4],
+  padY: SPACE[1],
+  padLeft: SPACE[2],
+  padRight: SPACE[3],
+  gap: SPACE[3],
+  between: SPACE[3],
+};
 const LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
 /** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
@@ -52,7 +61,7 @@ const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 
 const lineHeight = (style: TypeStyle) => STYLES[style].lineHeight;
 const percent = (share: number) => (share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`);
 
-/** A language's chart color: Other always takes the last; the rest take theirs in order. */
+/** A language's chart color: Other (core's OTHER_LANGUAGE, by name) always takes the last; the rest theirs in order. */
 function chartColor(name: string, index: number): ColorRole {
   const last = LANGUAGE_COLORS.length - 1;
   return LANGUAGE_COLORS[name === "Other" ? last : Math.min(index, last - 1)] ?? "chart.5";
@@ -106,13 +115,16 @@ function metaText(repos: ProfileFigures["repos"]): string {
     : `${plural(repos.public + repos.private, "repo", "repos")} · ${count(repos.private)} private, counted, not named`;
 }
 
-/** Everything the card says, in words, for its <desc> and alt text, with commas where the card draws "·". */
+/** Everything the card says, in words, for its <desc> and alt text, read as sentences rather than as the card's "·" lists. */
 function description(figures: ProfileFigures, t: Texts): string {
   const languages = t.languages.length === 0 ? "no languages yet" : t.languages.map((l) => l.text).join(", ");
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
   const commits = plural(figures.commits, "commit", "commits");
   const pills = t.pills.map((p) => p.text).join(", ");
-  const meta = t.meta.replaceAll(" · ", ", ");
+  const meta =
+    figures.repos.private === undefined
+      ? `${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named)`
+      : `${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named)`;
   return `@${figures.login}, past year: ${commits}, ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
 }
 
@@ -339,7 +351,7 @@ function trophyRow(ctx: LayoutContext, figures: ProfileFigures, w: number): Layo
   const fixed = BADGE.padLeft + BADGE.box + BADGE.gap + BADGE.padRight;
   const names = figures.trophies.map((trophy) => ctx.fit("caption", trophy.name, w - fixed));
   const widths = names.map((name) => fixed + name.width);
-  const laid = rows(widths, w, height, SPACE[3]);
+  const laid = rows(widths, w, height, BADGE.between);
   const inset = (BADGE.box - BADGE.icon) / 2;
   const trees = figures.trophies.map((trophy, i) => (
     <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>
