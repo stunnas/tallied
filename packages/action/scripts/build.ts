@@ -33,6 +33,11 @@ const INLINED = [
     name: "HarfBuzz's subsetter, as harfbuzzjs 1.6.4's harfbuzz-subset.wasm",
     license: "packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt",
   },
+  {
+    module: "packages/render-cards/src/text/shape.ts",
+    name: "HarfBuzz's shaper, as harfbuzzjs 1.6.4's harfbuzz.wasm",
+    license: "packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt",
+  },
 ];
 
 const result = await Bun.build({
