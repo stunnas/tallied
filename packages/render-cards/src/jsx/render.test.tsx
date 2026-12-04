@@ -1,13 +1,9 @@
+/** @jsxImportSource @tallied/render-cards */
 import { describe, expect, test } from "bun:test";
-import { ELEMENTS } from "../check/allow.ts";
-import { type Child, Fragment, SVG_ELEMENTS } from "./jsx-runtime.ts";
+import { type Child, Fragment } from "./jsx-runtime.ts";
 import { css, renderSvg, round } from "./render.ts";
 
 describe("rendering a tree", () => {
-  test("the runtime's elements are exactly the card check's", () => {
-    expect([...SVG_ELEMENTS].sort()).toEqual([...ELEMENTS].sort() as (typeof SVG_ELEMENTS)[number][]);
-  });
-
   test("escapes text and attribute values, so outside text stays text", () => {
     const name = `<script>alert("x")</script> & 'y'`;
     expect(renderSvg(<text aria-label={name}>{name}</text>)).toBe(

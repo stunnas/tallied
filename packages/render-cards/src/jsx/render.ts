@@ -1,13 +1,14 @@
 // Turns a JSX tree (jsx-runtime.ts) into an SVG string. Every text child and attribute value goes through the escaping
-// module, so outside text can't become markup, and the renderer refuses, as it builds, what the card check would
-// refuse later: an element the check doesn't allow, an event handler, and a link to anywhere but an element of the
-// same card. The check still runs on every card; this only makes a mistake fail where it's made.
+// module, so outside text can't become markup. As it builds, the renderer refuses some of what the card check would
+// refuse later: an element the check doesn't allow, a malformed attribute name, an event handler, and an `href` or
+// `xlink:href` to anywhere but an element of the same card. Everything else, such as an outside url() in a style or a
+// presentation attribute, is left to the card check, which runs on every card.
 
 import { ELEMENTS, ID_BODY } from "../check/allow.ts";
 import { escapeAttribute, escapeText } from "../escape.ts";
-import type { Child, Css, Node } from "./jsx-runtime.ts";
+import type { CardNode, Child, Css } from "./jsx-runtime.ts";
 
-export type { Child, Css } from "./jsx-runtime.ts";
+export type { CardNode, Child, Css } from "./jsx-runtime.ts";
 
 const NAME = /^[A-Za-z][A-Za-z0-9:_-]*$/;
 const SAME_CARD = new RegExp(`^#${ID_BODY}$`);
@@ -17,7 +18,7 @@ export function css(text: string): Css {
   return { css: text };
 }
 
-function isNode(child: unknown): child is Node {
+function isNode(child: unknown): child is CardNode {
   return typeof child === "object" && child !== null && "type" in child && "props" in child;
 }
 

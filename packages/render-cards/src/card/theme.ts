@@ -60,16 +60,23 @@ function px(path: string): number {
   return n;
 }
 
-/** The card's component tokens, in px, and the role its border takes under prefers-contrast: more. */
+function role(name: string): ColorRole {
+  const value = (tokens.card.$extensions as Record<string, unknown>)[name];
+  if (typeof value !== "string" || !(COLOR_ROLES as readonly string[]).includes(value)) {
+    throw new Error(`card's ${name} isn't a color role`);
+  }
+  return value as ColorRole;
+}
+
+/** The card's component tokens, in px, and the color roles its border takes, normally and under more contrast. */
 export const CARD = {
+  widths: [px("card.width-narrow"), px("card.width-wide")] as const,
   padding: px("card.padding"),
   radius: px("card.radius"),
   borderWidth: px("card.border-width"),
-  borderContrast: tokens.card.$extensions["tallied.border-contrast"] as ColorRole,
+  border: role("tallied.border"),
+  borderContrast: role("tallied.border-contrast"),
 };
-if (!(COLOR_ROLES as readonly string[]).includes(CARD.borderContrast)) {
-  throw new Error(`card's border-contrast role "${CARD.borderContrast}" isn't a color role`);
-}
 
 export const TYPE_STYLES = ["hero-figure", "heading", "title", "body", "label", "caption", "figure"] as const;
 export type TypeStyle = (typeof TYPE_STYLES)[number];
@@ -124,18 +131,20 @@ function colorRules(values: Record<ColorRole, string>): string {
 
 /**
  * The color classes for a preset and mode. "auto" writes the light values, then the dark ones under
- * prefers-color-scheme: dark. The card's border (`.card-border`) takes CARD.borderContrast under prefers-contrast: more.
+ * prefers-color-scheme: dark. The card's border (`rect.card-border`, more specific than the color classes, so the
+ * order of the rules doesn't decide it) takes CARD.border, and CARD.borderContrast under prefers-contrast: more.
  */
 export function themeCss(preset: Preset, mode: CardMode): string {
-  const contrast = (values: Record<ColorRole, string>) => `.card-border{stroke:${values[CARD.borderContrast]}}`;
+  const border = (values: Record<ColorRole, string>) => `rect.card-border{stroke:${values[CARD.border]}}`;
+  const contrast = (values: Record<ColorRole, string>) => `rect.card-border{stroke:${values[CARD.borderContrast]}}`;
   if (mode !== "auto") {
     const values = colors(preset, mode);
-    return `${colorRules(values)}@media (prefers-contrast: more){${contrast(values)}}`;
+    return `${colorRules(values)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
   }
   const light = colors(preset, "light");
   const dark = colors(preset, "dark");
   return (
-    `${colorRules(light)}@media (prefers-color-scheme: dark){${colorRules(dark)}}` +
+    `${colorRules(light)}${border(light)}@media (prefers-color-scheme: dark){${colorRules(dark)}${border(dark)}}` +
     `@media (prefers-contrast: more){${contrast(light)}}` +
     `@media (prefers-color-scheme: dark) and (prefers-contrast: more){${contrast(dark)}}`
   );

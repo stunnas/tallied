@@ -96,14 +96,26 @@ export async function prepareFonts(preset: Preset, texts: readonly CardText[], f
     dispose();
     throw error;
   }
+  // Each style's shapers, in its chain's order, so a run's face index points at the same face in both.
+  const shaperChains = new Map<TypeStyle, Shaper[]>();
+  for (const [style, chain] of chains) {
+    shaperChains.set(
+      style,
+      chain.map((face) => {
+        if (face.shaper === undefined) throw new Error("unreachable: a face's shaper wasn't loaded");
+        return face.shaper;
+      }),
+    );
+  }
 
   let embedded = false;
   return {
     fit(style, text, maxWidth) {
       if (embedded) throw new Error("the card's fonts were already embedded");
-      if (!allowed.get(style)?.has(text)) throw new Error(`"${text}" wasn't given to prepareFonts for ${style}`);
+      // The message names the style, never the text, which may be outside text such as a repo name.
+      if (!allowed.get(style)?.has(text)) throw new Error(`a ${style} text wasn't given to prepareFonts`);
       const chain = chains.get(style) ?? [];
-      const shapers = chain.map((face) => face.shaper).filter((s): s is Shaper => s !== undefined);
+      const shapers = shaperChains.get(style) ?? [];
       const metrics = STYLES[style];
       const fitted = fit(text, shapers, metrics.size, maxWidth, metrics.letterSpacing);
       for (const run of runs(fitted.text, shapers)) {
