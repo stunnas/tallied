@@ -36,7 +36,7 @@ CoffeeScript (CoffeeScript), from simple-icons
   Licence text below: https://github.com/jashkenas/coffeescript/blob/116890ee072305d3f4ad2686b70c9f28b967c11d/LICENSE
 Common Workflow Language (Common Workflow Language), from simple-icons
   Licence, as found: CC-BY-SA-3.0 (chosen of LGPL-3.0-or-later / CC-BY-SA-3.0)
-  Credit: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/
+  Credit: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons.
 Crystal (Crystal), from simple-icons
   Licence, as found: none found (no licence file; the site footer says Apache-2.0)
 CSS (CSS), from simple-icons

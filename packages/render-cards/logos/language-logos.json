@@ -38,7 +38,9 @@
       "source": "simple-icons",
       "file": "icons/dotenv.svg",
       "gitBlob": "333eeda90d15db33f13dc103fe4a325fa0e95332",
-      "languages": ["Dotenv"],
+      "languages": [
+        "Dotenv"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "not stated for logo (repo motdotla/dotenv is BSD-2-Clause)",
@@ -56,7 +58,9 @@
       "source": "simple-icons",
       "file": "icons/4d.svg",
       "gitBlob": "e581dabb167bf029487b0df42990bbe43de4a487",
-      "languages": ["4D"],
+      "languages": [
+        "4D"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "unknown"
@@ -66,7 +70,9 @@
       "source": "simple-icons",
       "file": "icons/ada.svg",
       "gitBlob": "55b860def18912668f4c01d30e0800590cb9d079",
-      "languages": ["Ada"],
+      "languages": [
+        "Ada"
+      ],
       "color": "chart",
       "guidelines": "https://www.adacore.com/blog/our-contribution-to-the-ada-logo-discussion",
       "license": "CC0-1.0"
@@ -76,7 +82,9 @@
       "source": "devicon",
       "file": "icons/apl/apl-original.svg",
       "gitBlob": "2114295dfa6d5532eea18c801570a18cb73d172d",
-      "languages": ["APL"],
+      "languages": [
+        "APL"
+      ],
       "color": "own",
       "guidelines": "https://commons.wikimedia.org/wiki/File:APL_(programming_language)_logo.svg",
       "license": "CC0-1.0"
@@ -86,7 +94,9 @@
       "source": "simple-icons",
       "file": "icons/autohotkey.svg",
       "gitBlob": "669855aac11cfca13db2f64d029323108df5e6fc",
-      "languages": ["AutoHotkey"],
+      "languages": [
+        "AutoHotkey"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "unknown (software is GPL-2.0)"
@@ -96,7 +106,9 @@
       "source": "simple-icons",
       "file": "icons/autoit.svg",
       "gitBlob": "a4f88e60b2aab09a027f482d13d326e62bc1c254",
-      "languages": ["AutoIt"],
+      "languages": [
+        "AutoIt"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "unknown"
@@ -106,7 +118,9 @@
       "source": "devicon",
       "file": "icons/awk/awk-original.svg",
       "gitBlob": "55dce84396dbae642b088cbf88c4d4d1e3524a4a",
-      "languages": ["Awk"],
+      "languages": [
+        "Awk"
+      ],
       "color": "own",
       "guidelines": "https://github.com/devicons/devicon/pull/2270",
       "license": "none found (devicon MIT for the file)"
@@ -116,7 +130,9 @@
       "source": "simple-icons",
       "file": "icons/b4x.svg",
       "gitBlob": "1d78c4ac9ddc348c9001b1bdc5e02c0cebc1709a",
-      "languages": ["B4X"],
+      "languages": [
+        "B4X"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "unknown"
@@ -126,7 +142,9 @@
       "source": "simple-icons",
       "file": "icons/c.svg",
       "gitBlob": "fc75a6258bb163364cb8e831e458873f0e2372ec",
-      "languages": ["C"],
+      "languages": [
+        "C"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "public domain (Wikimedia Commons: text ineligible for copyright)"
@@ -136,7 +154,9 @@
       "source": "dotnet-brand",
       "file": "logo/language-icons/csharp-72.svg",
       "gitBlob": "439339ed62b97a88fb190b4a82df52f5136dcb7e",
-      "languages": ["C#"],
+      "languages": [
+        "C#"
+      ],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
       "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
@@ -146,7 +166,9 @@
       "source": "devicon",
       "file": "icons/cplusplus/cplusplus-original.svg",
       "gitBlob": "6cae2226d09d9b41d074169a19955cbffa104698",
-      "languages": ["C++"],
+      "languages": [
+        "C++"
+      ],
       "color": "own",
       "guidelines": "https://isocpp.org/home/terms-of-use",
       "license": "none (Standard C++ Foundation trademark permission)"
@@ -156,7 +178,9 @@
       "source": "simple-icons",
       "file": "icons/cmake.svg",
       "gitBlob": "3ccdced226a3fa4c1951c5d873611dac8202bf59",
-      "languages": ["CMake"],
+      "languages": [
+        "CMake"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "unknown (CMAKE is a Kitware registered trademark)"
@@ -166,7 +190,9 @@
       "source": "simple-icons",
       "file": "icons/coffeescript.svg",
       "gitBlob": "3ed39af011f83c30d09be76273d2c139c4f08aea",
-      "languages": ["CoffeeScript"],
+      "languages": [
+        "CoffeeScript"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "unknown (code is MIT)",
@@ -184,11 +210,13 @@
       "source": "simple-icons",
       "file": "icons/commonworkflowlanguage.svg",
       "gitBlob": "3a672c1cc79bca4678df0b2c9f9ede9bb1bf4e61",
-      "languages": ["Common Workflow Language"],
+      "languages": [
+        "Common Workflow Language"
+      ],
       "color": "own",
       "guidelines": "https://github.com/common-workflow-language/logo",
       "license": "CC-BY-SA-3.0 (chosen of LGPL-3.0-or-later / CC-BY-SA-3.0)",
-      "credit": "Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/",
+      "credit": "Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons.",
       "hex": "#b5314c"
     },
     {
@@ -196,7 +224,9 @@
       "source": "simple-icons",
       "file": "icons/crystal.svg",
       "gitBlob": "760325a15b380e956f7efac2046c34235926eb9e",
-      "languages": ["Crystal"],
+      "languages": [
+        "Crystal"
+      ],
       "color": "mono",
       "guidelines": "https://crystal-lang.org/media/",
       "license": "none found (no licence file; the site footer says Apache-2.0)"
@@ -206,7 +236,9 @@
       "source": "simple-icons",
       "file": "icons/css.svg",
       "gitBlob": "59bb24379d1c6ca5821ac97fa9a05b76bc610ff5",
-      "languages": ["CSS"],
+      "languages": [
+        "CSS"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/CSS-Next/logo.css",
       "license": "CC0-1.0"
@@ -216,7 +248,9 @@
       "source": "simple-icons",
       "file": "icons/editorconfig.svg",
       "gitBlob": "c4003942e2ad1fd4788a43f56cba06534c9366c5",
-      "languages": ["EditorConfig"],
+      "languages": [
+        "EditorConfig"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/editorconfig/editorconfig.github.com",
       "license": "CC-BY-3.0 (website repo, which holds the logos)",
@@ -227,7 +261,9 @@
       "source": "simple-icons",
       "file": "icons/ejs.svg",
       "gitBlob": "1c87ed58f3685d43252a637978437c893e14acf3",
-      "languages": ["EJS"],
+      "languages": [
+        "EJS"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "none found (no licence file covers the logo)"
@@ -237,7 +273,9 @@
       "source": "devicon",
       "file": "icons/elixir/elixir-original.svg",
       "gitBlob": "300b11d9a373a2d5e3ea5001a71d5392d6c1138e",
-      "languages": ["Elixir"],
+      "languages": [
+        "Elixir"
+      ],
       "color": "own",
       "guidelines": "https://elixir-lang.org/trademarks/",
       "license": "none stated (trademark policy only)"
@@ -247,7 +285,9 @@
       "source": "simple-icons",
       "file": "icons/elm.svg",
       "gitBlob": "60f7bf1c18a49bd8defb9be0d1d7afab2d6fed41",
-      "languages": ["Elm"],
+      "languages": [
+        "Elm"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "none found (no licence file covers the logo)"
@@ -257,7 +297,9 @@
       "source": "devicon",
       "file": "icons/erlang/erlang-original.svg",
       "gitBlob": "08909d02e8dc845880c5174638cf10a25d921b9e",
-      "languages": ["Erlang"],
+      "languages": [
+        "Erlang"
+      ],
       "color": "own",
       "guidelines": "https://erlang.org/pipermail/erlang-questions/2016-March/088594.html",
       "license": "none (Commons treats logo as below copyright threshold; name is an Ericsson trademark)"
@@ -267,7 +309,9 @@
       "source": "dotnet-brand",
       "file": "logo/language-icons/fsharp-72.svg",
       "gitBlob": "26778cba697ce81b62038b66551cb672d7056c96",
-      "languages": ["F#"],
+      "languages": [
+        "F#"
+      ],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
       "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
@@ -277,7 +321,9 @@
       "source": "simple-icons",
       "file": "icons/fortran.svg",
       "gitBlob": "44ae0a8e5f2abc5817e53ab48e87aaf337192547",
-      "languages": ["Fortran"],
+      "languages": [
+        "Fortran"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (fortran-lang.org repo licence; no logo-specific terms)",
@@ -295,7 +341,9 @@
       "source": "simple-icons",
       "file": "icons/gleam.svg",
       "gitBlob": "c294b715b4bb227f4690422e77275e55eb9ef260",
-      "languages": ["Gleam"],
+      "languages": [
+        "Gleam"
+      ],
       "color": "chart",
       "guidelines": "https://gleam.run/branding",
       "license": "Apache-2.0 (gleam-lang/website and gleam repos); branding page states no logo licence",
@@ -313,7 +361,10 @@
       "source": "simple-icons",
       "file": "icons/godotengine.svg",
       "gitBlob": "cd40190fc5d6e78361628ee48280a03993541152",
-      "languages": ["GDScript", "Godot Resource"],
+      "languages": [
+        "GDScript",
+        "Godot Resource"
+      ],
       "color": "chart",
       "guidelines": "https://godotengine.org/press",
       "license": "CC-BY-4.0",
@@ -324,7 +375,9 @@
       "source": "simple-icons",
       "file": "icons/graphql.svg",
       "gitBlob": "213d5a0c01f8451f54c4748aec01d6de9749e6d6",
-      "languages": ["GraphQL"],
+      "languages": [
+        "GraphQL"
+      ],
       "color": "mono",
       "guidelines": "https://graphql.org/brand",
       "license": "trademark policy only (LF Projects trademark policy)"
@@ -334,7 +387,9 @@
       "source": "simple-icons",
       "file": "icons/handlebarsdotjs.svg",
       "gitBlob": "2c88505f4dd86be758fab06be4a40ccfffe709b6",
-      "languages": ["Handlebars"],
+      "languages": [
+        "Handlebars"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (handlebars-lang/docs repo, (c) Yehuda Katz)",
@@ -352,7 +407,9 @@
       "source": "simple-icons",
       "file": "icons/haskell.svg",
       "gitBlob": "f6b379ccb551c41f513fea9a68e7e345c07bf3af",
-      "languages": ["Haskell"],
+      "languages": [
+        "Haskell"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "permissive, as the Haskell wiki states it; no licence file is published to copy"
@@ -362,7 +419,9 @@
       "source": "simple-icons",
       "file": "icons/haxe.svg",
       "gitBlob": "2c47da73fece2bc36f02d9e2a295166300ea4cee",
-      "languages": ["Haxe"],
+      "languages": [
+        "Haxe"
+      ],
       "color": "chart",
       "guidelines": "https://haxe.org/foundation/branding.html",
       "license": "not stated"
@@ -372,7 +431,9 @@
       "source": "simple-icons",
       "file": "icons/html5.svg",
       "gitBlob": "e8b1e371823142b9c86804fa51dad4ea72cbbf34",
-      "languages": ["HTML"],
+      "languages": [
+        "HTML"
+      ],
       "color": "chart",
       "guidelines": "https://www.w3.org/html/logo/",
       "license": "CC-BY-3.0",
@@ -383,7 +444,9 @@
       "source": "devicon",
       "file": "icons/idris/idris-original.svg",
       "gitBlob": "6afbf37dd39f82fc48a25e6a277931cd78960d41",
-      "languages": ["Idris"],
+      "languages": [
+        "Idris"
+      ],
       "color": "own",
       "guidelines": "https://github.com/idris-lang/Idris2/tree/main/icons",
       "license": "BSD-3-Clause (Idris2 repo-wide licence; no logo-specific licence stated)",
@@ -402,7 +465,9 @@
       "source": "simple-icons",
       "file": "icons/javascript.svg",
       "gitBlob": "91e516239d68d6616478b2bad15895dc14f9b087",
-      "languages": ["JavaScript"],
+      "languages": [
+        "JavaScript"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/voodootikigod/logo.js",
       "license": "MIT",
@@ -420,7 +485,9 @@
       "source": "simple-icons",
       "file": "icons/jinja.svg",
       "gitBlob": "f126b12637a166999d549a19d7ca0d81d36cacb2",
-      "languages": ["Jinja"],
+      "languages": [
+        "Jinja"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "not stated for logo (project BSD-3-Clause)",
@@ -438,7 +505,9 @@
       "source": "simple-icons",
       "file": "icons/json.svg",
       "gitBlob": "6856229b606b126b26885963c9463124a0e3b217",
-      "languages": ["JSON"],
+      "languages": [
+        "JSON"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "public domain (Wikimedia Commons, below threshold of originality; author Douglas Crockford)"
@@ -448,7 +517,9 @@
       "source": "devicon",
       "file": "icons/jupyter/jupyter-original.svg",
       "gitBlob": "fa14d7068c441908f25f4e51abb07d2af17d6748",
-      "languages": ["Jupyter Notebook"],
+      "languages": [
+        "Jupyter Notebook"
+      ],
       "color": "own",
       "guidelines": "https://jupyter.org/governance/trademarks/",
       "license": "trademark policy only (design repo BSD-3-Clause)",
@@ -459,7 +530,9 @@
       "source": "simple-icons",
       "file": "icons/just.svg",
       "gitBlob": "1a9cd14ffe3ee5066868d9355d5b66f31921464b",
-      "languages": ["Just"],
+      "languages": [
+        "Just"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "CC0-1.0 (casey/just repo licence; no logo-specific terms)"
@@ -469,7 +542,9 @@
       "source": "devicon",
       "file": "icons/kotlin/kotlin-original.svg",
       "gitBlob": "1b8d8f462889aba98ab6e0647e674af0bebfef92",
-      "languages": ["Kotlin"],
+      "languages": [
+        "Kotlin"
+      ],
       "color": "own",
       "guidelines": "https://kotlinfoundation.org/guidelines/",
       "license": "none found (trademark guidelines only)"
@@ -479,7 +554,9 @@
       "source": "simple-icons",
       "file": "icons/less.svg",
       "gitBlob": "a24061adece8ac32a3c612ad4946d74753ce05c9",
-      "languages": ["Less"],
+      "languages": [
+        "Less"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (less/logo repo)",
@@ -497,7 +574,9 @@
       "source": "devicon",
       "file": "icons/lua/lua-original.svg",
       "gitBlob": "6b7ea4b08e96d0942ddf03d7017033a6d0173793",
-      "languages": ["Lua"],
+      "languages": [
+        "Lua"
+      ],
       "color": "own",
       "guidelines": "https://www.lua.org/images/",
       "license": "custom permissive notice (Lua.org)",
@@ -508,7 +587,9 @@
       "source": "simple-icons",
       "file": "icons/luau.svg",
       "gitBlob": "158906d29644f3bdaa6d265e441dbbdbe865e2df",
-      "languages": ["Luau"],
+      "languages": [
+        "Luau"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (luau-lang/site repo; no logo-specific terms)",
@@ -526,7 +607,9 @@
       "source": "simple-icons",
       "file": "icons/markdown.svg",
       "gitBlob": "53130fa5105f2d59c2ca5c0eec6ae1d0b8919c4f",
-      "languages": ["Markdown"],
+      "languages": [
+        "Markdown"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/dcurtis/markdown-mark",
       "license": "CC0-1.0 (public domain dedication)"
@@ -536,7 +619,9 @@
       "source": "simple-icons",
       "file": "icons/marko.svg",
       "gitBlob": "083cde1a534e98c0788943a39881ccc08d3277a9",
-      "languages": ["Marko"],
+      "languages": [
+        "Marko"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "none found (no licence file covers the logo)"
@@ -546,7 +631,9 @@
       "source": "simple-icons",
       "file": "icons/max.svg",
       "gitBlob": "b6bcb2871a978beac30e33f1a65f797ba32790c8",
-      "languages": ["Max"],
+      "languages": [
+        "Max"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "unknown (Cycling '74 trademark; logos provided on request)"
@@ -556,7 +643,9 @@
       "source": "simple-icons",
       "file": "icons/mdx.svg",
       "gitBlob": "53fdf30b64557b09a9f9d1dfc20b3b7d3283de3b",
-      "languages": ["MDX"],
+      "languages": [
+        "MDX"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (repository licence; no logo-specific licence)",
@@ -574,7 +663,9 @@
       "source": "simple-icons",
       "file": "icons/mermaid.svg",
       "gitBlob": "8d7c85dbaa2c705b94e9d776c219638d95467533",
-      "languages": ["Mermaid"],
+      "languages": [
+        "Mermaid"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (repository licence; no logo-specific licence)",
@@ -592,7 +683,9 @@
       "source": "simple-icons",
       "file": "icons/nim.svg",
       "gitBlob": "ef84ed421aeffe58ccf99980c440cff553b9507f",
-      "languages": ["Nim"],
+      "languages": [
+        "Nim"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "CC-BY-3.0 (nim-lang.org site content 'unless otherwise stated'; logo credited to Joseph Wecker, no logo-specific licence)",
@@ -603,7 +696,9 @@
       "source": "simple-icons",
       "file": "icons/nunjucks.svg",
       "gitBlob": "6374253f421aca7e3761020f8a0d3e12b6323e80",
-      "languages": ["Nunjucks"],
+      "languages": [
+        "Nunjucks"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "BSD-2-Clause (repository licence; no logo-specific licence)",
@@ -621,7 +716,9 @@
       "source": "simple-icons",
       "file": "icons/nushell.svg",
       "gitBlob": "6a7f7b438ef44760b9542bca66424d8872b1415a",
-      "languages": ["Nushell"],
+      "languages": [
+        "Nushell"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (repository licence; no logo-specific licence)",
@@ -639,7 +736,9 @@
       "source": "simple-icons",
       "file": "icons/ocaml.svg",
       "gitBlob": "1084bfe288349e9837aa35d84ca084f628df1d67",
-      "languages": ["OCaml"],
+      "languages": [
+        "OCaml"
+      ],
       "color": "chart",
       "guidelines": "https://ocaml.org/logo",
       "license": "'liberal license' (Unlicense per Simple Icons / ocaml-logo repo)"
@@ -649,7 +748,9 @@
       "source": "devicon",
       "file": "icons/odin/odin-original.svg",
       "gitBlob": "596bdee98e0d55ee9ea9326caab94b4635f65672",
-      "languages": ["Odin"],
+      "languages": [
+        "Odin"
+      ],
       "color": "own",
       "guidelines": "https://github.com/odin-lang/artwork",
       "license": "CC-BY-SA-4.0",
@@ -660,7 +761,9 @@
       "source": "simple-icons",
       "file": "icons/perl.svg",
       "gitBlob": "a0512209bb145e92c257754ec1b35201388a49d5",
-      "languages": ["Perl"],
+      "languages": [
+        "Perl"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/metacpan/perl-assets",
       "license": "CC-BY-4.0",
@@ -671,7 +774,9 @@
       "source": "devicon",
       "file": "icons/php/php-original.svg",
       "gitBlob": "32b7a5b44cf3018c450cd5b5e2334dbe57901f89",
-      "languages": ["PHP"],
+      "languages": [
+        "PHP"
+      ],
       "color": "own",
       "guidelines": "https://www.php.net/download-logos.php",
       "license": "CC-BY-SA-4.0",
@@ -682,7 +787,9 @@
       "source": "simple-icons",
       "file": "icons/postcss.svg",
       "gitBlob": "939e8b71a932eae7744f49aa844e8b0065b2757f",
-      "languages": ["PostCSS"],
+      "languages": [
+        "PostCSS"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/postcss/brand",
       "license": "CC-BY-4.0",
@@ -693,7 +800,9 @@
       "source": "simple-icons",
       "file": "icons/pug.svg",
       "gitBlob": "3e041c52c37a97cb315a72dfe0be8fbd15d8668f",
-      "languages": ["Pug"],
+      "languages": [
+        "Pug"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/pugjs/pug-logo",
       "license": "MIT",
@@ -711,7 +820,9 @@
       "source": "simple-icons",
       "file": "icons/purescript.svg",
       "gitBlob": "b398ab69c57a3a2757630fe928165dba836f59bd",
-      "languages": ["PureScript"],
+      "languages": [
+        "PureScript"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/purescript/logo",
       "license": "CC-BY-4.0",
@@ -722,7 +833,9 @@
       "source": "devicon",
       "file": "icons/python/python-original.svg",
       "gitBlob": "e0e096a24e59fb9f1e501899389e3905c6c27cd7",
-      "languages": ["Python"],
+      "languages": [
+        "Python"
+      ],
       "color": "own",
       "guidelines": "https://www.python.org/psf/trademarks/",
       "license": "none (trademark policy only)",
@@ -733,7 +846,9 @@
       "source": "devicon",
       "file": "icons/r/r-original.svg",
       "gitBlob": "970da725aa43bd94c758a6e6cda00e0fd3e996f4",
-      "languages": ["R"],
+      "languages": [
+        "R"
+      ],
       "color": "own",
       "guidelines": "https://www.r-project.org/logo/",
       "license": "CC-BY-SA-4.0 or GPL-2.0 (at user's option)",
@@ -744,7 +859,9 @@
       "source": "simple-icons",
       "file": "icons/racket.svg",
       "gitBlob": "1abfec7b6039f4e904c65ebf7b970695ec49056f",
-      "languages": ["Racket"],
+      "languages": [
+        "Racket"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "not stated for logo (racket-lang-org repo under Apache-2.0/MIT)",
@@ -768,7 +885,9 @@
       "source": "simple-icons",
       "file": "icons/reason.svg",
       "gitBlob": "fe9f5d437db0a145809e233c7c120dc0ecb2d1f3",
-      "languages": ["Reason"],
+      "languages": [
+        "Reason"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (reasonml.github.io repository licence)",
@@ -786,7 +905,9 @@
       "source": "simple-icons",
       "file": "icons/red.svg",
       "gitBlob": "c916a81f0293fc3d6b254e3a22dc2034bcd65f0b",
-      "languages": ["Red"],
+      "languages": [
+        "Red"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "not stated (site copyright Nenad Rakocevic & Red Foundation)"
@@ -796,7 +917,9 @@
       "source": "simple-icons",
       "file": "icons/renpy.svg",
       "gitBlob": "241a2683843ebd793976da4e6d44c8060ce8906e",
-      "languages": ["Ren'Py"],
+      "languages": [
+        "Ren'Py"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "not stated"
@@ -806,7 +929,9 @@
       "source": "simple-icons",
       "file": "icons/rescript.svg",
       "gitBlob": "5af438eb5742b9193f33ea5d994329b9a065e18f",
-      "languages": ["ReScript"],
+      "languages": [
+        "ReScript"
+      ],
       "color": "chart",
       "guidelines": "https://rescript-lang.org/brand",
       "license": "not stated"
@@ -816,7 +941,9 @@
       "source": "devicon",
       "file": "icons/ruby/ruby-original.svg",
       "gitBlob": "9c651106b10695ea943eeb69b9f7839e8915a09f",
-      "languages": ["Ruby"],
+      "languages": [
+        "Ruby"
+      ],
       "color": "own",
       "guidelines": "https://www.ruby-lang.org/en/about/logo/",
       "license": "CC-BY-SA-2.5",
@@ -827,7 +954,9 @@
       "source": "simple-icons",
       "file": "icons/rust.svg",
       "gitBlob": "b95ce42ae7bbb875164461f12d12400c56eb9f93",
-      "languages": ["Rust"],
+      "languages": [
+        "Rust"
+      ],
       "color": "chart",
       "guidelines": "https://rustfoundation.org/policies/logo-policy-and-media-guide/",
       "license": "CC-BY (version not stated on the page)",
@@ -838,7 +967,9 @@
       "source": "simple-icons",
       "file": "icons/scala.svg",
       "gitBlob": "01940a77ee55ea0af5f3f2ed5623b01180905d94",
-      "languages": ["Scala"],
+      "languages": [
+        "Scala"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "not stated (EPFL trademark; informal 2009 forum statement 'we reserve all rights')"
@@ -848,7 +979,9 @@
       "source": "devicon",
       "file": "icons/solidity/solidity-original.svg",
       "gitBlob": "9bcc1c3454630e6fc121b3e2e52b2daa3f1c86ce",
-      "languages": ["Solidity"],
+      "languages": [
+        "Solidity"
+      ],
       "color": "own",
       "guidelines": "https://docs.soliditylang.org/en/latest/brand-guide.html",
       "license": "CC-BY-4.0",
@@ -859,7 +992,9 @@
       "source": "simple-icons",
       "file": "icons/stylus.svg",
       "gitBlob": "062da315d2149662e30156d1d7d5aec23bd6a737",
-      "languages": ["Stylus"],
+      "languages": [
+        "Stylus"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "not stated"
@@ -869,7 +1004,9 @@
       "source": "simple-icons",
       "file": "icons/svelte.svg",
       "gitBlob": "f6c55e8aca3614dbe27f74713b3a3760fd7338a1",
-      "languages": ["Svelte"],
+      "languages": [
+        "Svelte"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/sveltejs/branding/blob/master/README.md",
       "license": "not stated (branding repo has no licence file)"
@@ -879,7 +1016,9 @@
       "source": "devicon",
       "file": "icons/systemverilog/systemverilog-original.svg",
       "gitBlob": "4bea562066386cdc428ce057946e88312c809076",
-      "languages": ["SystemVerilog"],
+      "languages": [
+        "SystemVerilog"
+      ],
       "color": "own",
       "guidelines": "https://github.com/devicons/devicon/pull/2765",
       "license": "MIT (devicon)",
@@ -890,7 +1029,9 @@
       "source": "simple-icons",
       "file": "icons/toml.svg",
       "gitBlob": "8f7625561c153373eb0a6896de231e373f79912d",
-      "languages": ["TOML"],
+      "languages": [
+        "TOML"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/toml-lang/toml/tree/main/logos",
       "license": "MIT (repo licence covers the logos folder)",
@@ -908,7 +1049,9 @@
       "source": "simple-icons",
       "file": "icons/typescript.svg",
       "gitBlob": "e8beb74031a01496105f342895f9ee8c39c38b49",
-      "languages": ["TypeScript"],
+      "languages": [
+        "TypeScript"
+      ],
       "color": "chart",
       "guidelines": "https://www.typescriptlang.org/branding/",
       "license": "not stated"
@@ -918,7 +1061,9 @@
       "source": "simple-icons",
       "file": "icons/typst.svg",
       "gitBlob": "75e81cebd8865c9a37d102933b878d94c15600ae",
-      "languages": ["Typst"],
+      "languages": [
+        "Typst"
+      ],
       "color": "chart",
       "guidelines": "https://typst.app/legal/brand",
       "license": "not stated (trademark terms)"
@@ -928,7 +1073,9 @@
       "source": "simple-icons",
       "file": "icons/v.svg",
       "gitBlob": "6fd0c5c01ee170ab5e3fa0acde17312d30706684",
-      "languages": ["V"],
+      "languages": [
+        "V"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/vlang/v-logo",
       "license": "MIT",
@@ -946,7 +1093,9 @@
       "source": "simple-icons",
       "file": "icons/vala.svg",
       "gitBlob": "f104c9e896a14d0c310ecfd490cf3a934ae42fa7",
-      "languages": ["Vala"],
+      "languages": [
+        "Vala"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "MIT (X11) per Wikimedia Commons; unofficial logo by elementary designers",
@@ -964,7 +1113,9 @@
       "source": "devicon",
       "file": "icons/verilog/verilog-original.svg",
       "gitBlob": "08ee7c4ffa37c7d41f02583c9982883008b8da4c",
-      "languages": ["Verilog"],
+      "languages": [
+        "Verilog"
+      ],
       "color": "own",
       "guidelines": "https://github.com/devicons/devicon/pull/2764",
       "license": "MIT (devicon)",
@@ -975,7 +1126,9 @@
       "source": "dotnet-brand",
       "file": "logo/language-icons/vb-72.svg",
       "gitBlob": "b61c3885288751e77f6db59d0ef039fd8782a184",
-      "languages": ["Visual Basic .NET"],
+      "languages": [
+        "Visual Basic .NET"
+      ],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
       "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
@@ -985,7 +1138,9 @@
       "source": "devicon",
       "file": "icons/vyper/vyper-original.svg",
       "gitBlob": "99899dc72996d119c5ac49fdf1ea0affd78a67d7",
-      "languages": ["Vyper"],
+      "languages": [
+        "Vyper"
+      ],
       "color": "own",
       "guidelines": "https://github.com/vyperlang/vyper/tree/master/docs/_static",
       "license": "Apache-2.0 (vyper repo LICENSE, with an added clause excluding machine-learning programs)",
@@ -1004,7 +1159,9 @@
       "source": "simple-icons",
       "file": "icons/webassembly.svg",
       "gitBlob": "9a9b3d9c3374bcb0e6feb5e6fb6cc23829290209",
-      "languages": ["WebAssembly"],
+      "languages": [
+        "WebAssembly"
+      ],
       "color": "chart",
       "guidelines": "https://github.com/carlosbaraza/web-assembly-logo",
       "license": "CC0-1.0"
@@ -1014,7 +1171,9 @@
       "source": "devicon",
       "file": "icons/xml/xml-original.svg",
       "gitBlob": "bb16105b43fd57fa0a2f93cea0ad16a681808b86",
-      "languages": ["XML"],
+      "languages": [
+        "XML"
+      ],
       "color": "own",
       "guidelines": "https://www.w3.org/policies/logos/",
       "license": "none stated (W3C logo policy permits use)"
@@ -1024,7 +1183,9 @@
       "source": "simple-icons",
       "file": "icons/yaml.svg",
       "gitBlob": "bb24e71fb115830cef9802a2d4882955b2a71e86",
-      "languages": ["YAML"],
+      "languages": [
+        "YAML"
+      ],
       "color": "chart",
       "guidelines": null,
       "license": "public domain (Commons {{PD-textlogo}}, uploaded by YAML co-creator Ingy döt Net)"
@@ -1034,7 +1195,9 @@
       "source": "devicon",
       "file": "icons/zig/zig-original.svg",
       "gitBlob": "6d81a00ef847b1c76cfbda65644287fbc57f870a",
-      "languages": ["Zig"],
+      "languages": [
+        "Zig"
+      ],
       "color": "own",
       "guidelines": "https://github.com/ziglang/logo",
       "license": "CC-BY-SA-4.0",
