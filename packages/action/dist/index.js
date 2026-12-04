@@ -10255,7 +10255,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.7.0";
+var SCHEMA_VERSION = "0.8.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -10356,7 +10356,7 @@ var SHOW_LEVEL_FIELDS = {
   everything: { lines: true, languages: true }
 };
 var AnonymousShow = Enum(ANONYMOUS_SHOW_LEVELS, {
-  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PRs closed, merge times, review outcomes, review comments and review response times), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+  description: "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PRs closed, merge times, review outcomes, review comments and review response times, and releases), lines (plus lines added and removed, imported lines included, lines in test files, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
 });
 var TimeZone = String2({
   pattern: "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
@@ -18552,6 +18552,24 @@ function skippedPath(path) {
     return "vendored";
   return;
 }
+// packages/core/src/languages/test-paths.ts
+var TEST_DIRECTORIES = new Set(["test", "tests", "__tests__", "spec", "specs", "e2e", "testing"]);
+var TEST_FILE_NAMES = [
+  /\.(?:test|spec)\.[a-z0-9]+$/i,
+  /_test\.[a-z0-9]+$/i,
+  /^test_[^/]*\.py$/i,
+  /_spec\.rb$/i,
+  /(?:Test|Tests)\.(?:java|kt|kts|scala|cs|swift|php)$/
+];
+function isTestPath(path) {
+  if (path.length > MAX_CHECKED_PATH)
+    return false;
+  const segments = path.split("/");
+  const name = segments.at(-1) ?? "";
+  if (segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.has(segment.toLowerCase())))
+    return true;
+  return TEST_FILE_NAMES.some((pattern) => pattern.test(name));
+}
 // packages/core/src/prs/pr-flow.ts
 var DURATION_HOUR_BINS = [0, 1, 4, 24, 72, 168, 720];
 var plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
@@ -18738,7 +18756,7 @@ function checkShape(collected, config, file, path = "tallied.json") {
     let valid;
     if (row.kind === "anonymous") {
       const n = anonymousLabelNumber(row.name) ?? 0;
-      valid = showByNumber.has(n) && !labelsSeen.has(n);
+      valid = showByNumber.has(n) && !labelsSeen.has(n) && !["stars", "forks", "created"].some((field) => (field in row));
       labelsSeen.add(n);
       const show = showByNumber.get(n);
       if (show === "counts")
@@ -18756,7 +18774,7 @@ function checkShape(collected, config, file, path = "tallied.json") {
     add("row-not-opted-in");
   if (file.privateRepos !== undefined && !config.private.showCount)
     add("private-count");
-  const showsMore = (r) => countsOnlyKeys.has(r.repo) && (LINE_FIELDS.some((field) => (field in r)) || ("commitSizes" in r) || ("prSizes" in r)) || noLanguageKeys.has(r.repo) && ("languages" in r);
+  const showsMore = (r) => countsOnlyKeys.has(r.repo) && (LINE_FIELDS.some((field) => (field in r)) || ("commitSizes" in r) || ("prSizes" in r) || ("testLines" in r)) || noLanguageKeys.has(r.repo) && ("languages" in r);
   if (file.repoDays.some(showsMore))
     add("anonymous-row-shows-more");
   const publicNames = new Set(collected.repos.filter((r) => !r.private).map((r) => r.name.toLowerCase()));
@@ -18820,6 +18838,13 @@ var PrSizes = _Array_(Count, {
   maxItems: COMMIT_SIZE_BINS.length,
   description: `The user's PRs opened, by lines added plus removed (a PR with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`
 });
+var activityExtras = {
+  releases: Optional(Integer({ ...COUNT_BOUNDS, description: "Releases the user published." }))
+};
+var TestLines = Integer({
+  ...COUNT_BOUNDS,
+  description: "Of linesAdded plus linesRemoved, the lines in test files (test directories, and files named like tests); left out of a row with none."
+});
 var commitCounts = {
   commitHours: CommitHours,
   commitTypes: CommitTypes,
@@ -18840,6 +18865,8 @@ var GroupDay = _Object_({
   commitSizes: CommitSizes,
   ...prCounts,
   prSizes: Optional(PrSizes),
+  ...activityExtras,
+  testLines: Optional(TestLines),
   languages: Languages
 }, { additionalProperties: false });
 var RepoDay = _Object_({
@@ -18854,13 +18881,18 @@ var RepoDay = _Object_({
   commitSizes: Optional(CommitSizes),
   ...prCounts,
   prSizes: Optional(PrSizes),
+  ...activityExtras,
+  testLines: Optional(TestLines),
   languages: Optional(Languages)
 }, { additionalProperties: false });
 var Repo = Union([
   _Object_({
     key: RepoKey,
     kind: Enum(["public", "named"], { description: "A public repo, or a private one the user named." }),
-    name: PublicRepoName
+    name: PublicRepoName,
+    stars: Optional(Integer({ ...COUNT_BOUNDS, description: "Its stars when the file was made." })),
+    forks: Optional(Integer({ ...COUNT_BOUNDS, description: "Its forks when the file was made." })),
+    created: Optional(String2({ pattern: ISO_DATE_PATTERN, description: "The day it was created, in the file's time zone." }))
   }, { additionalProperties: false }),
   _Object_({
     key: RepoKey,
@@ -18887,6 +18919,7 @@ var DataFileSchema = _Object_({
     maximum: 1e6,
     description: "How many private repos were counted; present only when settings.showCount is true."
   })),
+  followers: Optional(Integer({ ...COUNT_BOUNDS, description: "The user's followers when the file was made." })),
   repos: _Array_(Repo, { maxItems: 5000 }),
   days: _Array_(GroupDay, { maxItems: 400000 }),
   repoDays: _Array_(RepoDay, { maxItems: 2000000 })
@@ -19125,6 +19158,8 @@ function publish(collected, config) {
     namedRepos: config.named.repos
   });
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
+  const reposById = new Map(collected.repos.map((r) => [r.id, r]));
+  const dayOf = dayFormatter(collected.timezone);
   for (const d of collected.days) {
     if (!groupsOf.has(d.repo))
       throw new Error(`Collected activity on ${d.date} names a repo that wasn't collected`);
@@ -19174,6 +19209,7 @@ function publish(collected, config) {
           sizes: shows.lines,
           firstReviews: firstReviewsPublished(config.firstReviewTimes, shown.kind)
         }),
+        ...extrasOf([row], shows.lines),
         ...shows.languages ? { languages: publishedLanguages([row]) } : {}
       });
     }
@@ -19192,9 +19228,10 @@ function publish(collected, config) {
       showCount: config.private.showCount,
       firstReviewTimes: config.firstReviewTimes
     },
-    repos: [...exposure.shown.values()],
+    repos: [...exposure.shown.entries()].map(([id, shown]) => withReach(shown, reposById.get(id), dayOf)),
     days,
-    repoDays
+    repoDays,
+    ...collected.followers === undefined ? {} : { followers: collected.followers }
   };
   if (config.private.showCount) {
     return { ...file, privateRepos: collected.repos.filter((r) => r.private).length };
@@ -19213,8 +19250,14 @@ function totals(rows, firstReviewTimes) {
     ...figures,
     ...style,
     ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewsPublished(firstReviewTimes, undefined) }),
+    ...extrasOf(rows, true),
     languages: publishedLanguages(rows)
   };
+}
+function extrasOf(rows, withLines) {
+  const releases = rows.reduce((sum, row) => sum + (row.releases ?? 0), 0);
+  const testLines = rows.reduce((sum, row) => sum + (row.testLines ?? 0), 0);
+  return { ...releases > 0 ? { releases } : {}, ...withLines && testLines > 0 ? { testLines } : {} };
 }
 function prFlowOf(rows, include) {
   let flow = {};
@@ -19258,6 +19301,17 @@ function compare2(a, b) {
 }
 function keyNumber(key) {
   return Number(key.slice(1));
+}
+function withReach(shown, repo, dayOf) {
+  if (shown.kind === "anonymous" || repo === undefined)
+    return shown;
+  const created = repo.createdAt === undefined ? undefined : dayOf(repo.createdAt);
+  return {
+    ...shown,
+    ...repo.stars === undefined ? {} : { stars: repo.stars },
+    ...repo.forks === undefined ? {} : { forks: repo.forks },
+    ...created === undefined ? {} : { created }
+  };
 }
 // packages/core/src/publish/widening.ts
 function wideningChanges(config, approved) {
@@ -19689,6 +19743,9 @@ function prFlowIssues(row, table, index) {
       path: pointer3(table, index, "reviewResponseHours"),
       message: "adds up to more than the row's reviews"
     });
+  }
+  if ((row.testLines ?? 0) > (row.linesAdded ?? 0) + (row.linesRemoved ?? 0)) {
+    issues.push({ path: pointer3(table, index, "testLines"), message: "is more than the row's lines" });
   }
   if (sum(row.prSizes ?? []) > row.prsOpened) {
     issues.push({ path: pointer3(table, index, "prSizes"), message: "adds up to more than the row's PRs opened" });
@@ -20433,6 +20490,7 @@ function countCommits(commits, identity, options) {
       languages: new Map,
       importedAdded: 0,
       importedRemoved: 0,
+      testLines: 0,
       commitTimes: [],
       ...emptyCommitStyle()
     };
@@ -20466,6 +20524,8 @@ function countCommits(commits, identity, options) {
       language.added += file.added * share;
       language.removed += file.removed * share;
       day.languages.set(name, language);
+      if (isTestPath(file.path))
+        day.testLines += (file.added + file.removed) * share;
     }
   }
   return [...days.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([date, day]) => {
@@ -20478,6 +20538,7 @@ function countCommits(commits, identity, options) {
       languages,
       importedAdded: Math.round(day.importedAdded),
       importedRemoved: Math.round(day.importedRemoved),
+      testLines: Math.min(Math.round(day.testLines), languages.reduce((sum, l) => sum + l.added + l.removed, 0)),
       commitHours: day.commitHours,
       commitTypes: day.commitTypes,
       commitSizes: day.commitSizes,
@@ -20788,6 +20849,16 @@ async function collect(input) {
     reviews: inCounted(lists.flatMap((list) => list.reviews)),
     issues: inCounted(lists.flatMap((list) => list.issues))
   };
+  const dayOf = dayFormatter(timezone);
+  for (const release of reads.flatMap(({ read }) => read.releases)) {
+    if (!ids.has(release.repo))
+      continue;
+    const date = dayOf(release.publishedAt);
+    if (date === undefined)
+      continue;
+    const target = row(date, release.repo);
+    target.releases = (target.releases ?? 0) + 1;
+  }
   for (const day of apiDays(apiLists, timezone)) {
     const target = row(day.date, day.repo);
     target.prsOpened += day.prsOpened;
@@ -20823,6 +20894,8 @@ async function collect(input) {
       target.languages = day.languages;
       addCommitStyle(target, day);
       target.commitTimes = [...target.commitTimes, ...day.commitTimes];
+      if (day.testLines > 0)
+        target.testLines = (target.testLines ?? 0) + day.testLines;
     }
   }
   return {
@@ -20832,8 +20905,12 @@ async function collect(input) {
       name: repo.name,
       ownerId: repo.ownerId,
       private: repo.private || unnamedOwnerIds.has(repo.ownerDatabaseId),
-      groups: config.groups.map((group) => group.label).filter((label) => groups.has(label))
+      groups: config.groups.map((group) => group.label).filter((label) => groups.has(label)),
+      stars: repo.stars,
+      forks: repo.forks,
+      createdAt: repo.createdAt
     })),
+    followers: firstRead.followers,
     days: [...days.values()].sort((a, b) => compareText2(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
     terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer),
     problems
@@ -22197,7 +22274,8 @@ function readRun(input) {
     generatedAt: toSeconds(input.now),
     timezone: config.timezone ?? DEFAULTS.timezone,
     repos: input.activity?.repos ?? [],
-    days: input.activity?.days ?? []
+    days: input.activity?.days ?? [],
+    ...input.activity?.followers === undefined ? {} : { followers: input.activity.followers }
   };
   const dataFile = publish(collected, config);
   const text = `${JSON.stringify(dataFile)}
@@ -22489,7 +22567,11 @@ async function collectSources(wf, env, outside, now, input) {
     });
     maskAll([...privateTerms(result), ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""])], wf.setSecret);
     return {
-      activity: { repos: result.repos, days: result.days },
+      activity: {
+        repos: result.repos,
+        days: result.days,
+        ...result.followers === undefined ? {} : { followers: result.followers }
+      },
       terms: result.terms,
       sourceProblems: [...result.problems]
     };
