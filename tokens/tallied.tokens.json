@@ -1,5 +1,5 @@
 {
-  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
+  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's component tokens and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   "space": {
     "0": {
       "$value": {
@@ -350,8 +350,10 @@
     }
   },
   "card": {
-    "$description": "The card's own component tokens: its padding, which is also its safe area for text, its corner radius and its border. Under prefers-contrast: more, the border takes the color role named in $extensions (tallied.border-contrast) from the card's preset and mode.",
-    "$extensions": { "tallied.border-contrast": "text.default" },
+    "$description": "The card's own component tokens: its two widths (narrow fits a phone, wide fills a README), its padding, which insets the safe area for text, its corner radius and its border. The border takes the color role named in $extensions (tallied.border), and under prefers-contrast: more the one named in tallied.border-contrast, from the card's preset and mode.",
+    "$extensions": { "tallied.border": "border.subtle", "tallied.border-contrast": "text.default" },
+    "width-narrow": { "$type": "dimension", "$value": { "value": 410, "unit": "px" } },
+    "width-wide": { "$type": "dimension", "$value": { "value": 830, "unit": "px" } },
     "padding": { "$type": "dimension", "$value": "{space.6}" },
     "radius": { "$type": "dimension", "$value": "{radius.lg}" },
     "border-width": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } }
