@@ -138,10 +138,17 @@ export function faceFamilies(preset: Preset): Record<FaceRole, string> {
   return { display: roles.display, text: roles.text, mono: roles.mono };
 }
 
-function colorRules(values: Record<ColorRole, string>): string {
-  return COLOR_ROLES.map(
+/**
+ * A logo whose owner allows it only in black or white (cards/language-logos.ts): black on light, white on dark, exactly,
+ * whatever the preset's text colors are.
+ */
+export const MONO_LOGO: Readonly<Record<Mode, string>> = { light: "#000000", dark: "#ffffff" };
+
+function colorRules(values: Record<ColorRole, string>, mode: Mode): string {
+  const roles = COLOR_ROLES.map(
     (role) => `.fill-${slug(role)}{fill:${values[role]}}.stroke-${slug(role)}{stroke:${values[role]}}`,
   ).join("");
+  return `${roles}.fill-mono-logo{fill:${MONO_LOGO[mode]}}`;
 }
 
 /**
@@ -154,12 +161,12 @@ export function themeCss(preset: Preset, mode: CardMode): string {
   const contrast = (values: Record<ColorRole, string>) => `rect.card-border{stroke:${values[CARD.borderContrast]}}`;
   if (mode !== "auto") {
     const values = colors(preset, mode);
-    return `${colorRules(values)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
+    return `${colorRules(values, mode)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
   }
   const light = colors(preset, "light");
   const dark = colors(preset, "dark");
   return (
-    `${colorRules(light)}${border(light)}@media (prefers-color-scheme: dark){${colorRules(dark)}${border(dark)}}` +
+    `${colorRules(light, "light")}${border(light)}@media (prefers-color-scheme: dark){${colorRules(dark, "dark")}${border(dark)}}` +
     `@media (prefers-contrast: more){${contrast(light)}}` +
     `@media (prefers-color-scheme: dark) and (prefers-contrast: more){${contrast(dark)}}`
   );

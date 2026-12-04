@@ -301,6 +301,8 @@ const REFUSED: [string, string, CardRule][] = [
   // Elements that an HTML page inlining the card would read differently
   ["a style inside a title", card("<title><style>rect { fill: red }</style></title>"), "element"],
   ["an svg inside a desc", card("<desc><svg/></desc>"), "element"],
+  ["a link inside a metadata", card('<metadata><a href="https://example.com">x</a></metadata>'), "element"],
+  ["a shape inside a metadata", card("<metadata><rect/></metadata>"), "element"],
   ["a shape inside text", card("<text>a<rect/></text>"), "element"],
   ["an element inside a style", card("<style><g/></style>"), "element"],
   // Namespaces, by element prefix alone
@@ -439,6 +441,7 @@ describe("the card check refuses what a card may not hold", () => {
 
 describe("what a card may hold passes", () => {
   test.each([
+    ["a credit as text in a metadata", card("<metadata>Example logo, under CC BY 4.0 &amp; credited.</metadata>")],
     [
       "isolation and a direction, as attributes, a style and a style sheet",
       card(
