@@ -172,8 +172,7 @@ export const ConfigSchema = Type.Object(
           trophies: Type.Optional(
             Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
               maxItems: SHOWN_TROPHIES,
-              description:
-                "Up to three trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.",
+              description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`,
             }),
           ),
         },
