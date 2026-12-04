@@ -1,6 +1,7 @@
 // The injection test, and the one description of it. Crafted repo names and user CSS go through a throwaway stub
 // layout (stub-layout.ts), the escaping module and the card check: names must come out as plain text, and bad CSS
-// must be refused with its rule. The card renderer will replace the stub and must pass those layout cases unchanged.
+// must be refused with its rule. The first real card, rendered by renderCard, will replace the stub and must pass
+// those layout cases unchanged; renderCard isn't in this test yet.
 // The test also feeds the card check hand-written cards, each of which must fail with its rule or pass; one of the
 // passing cards is shaped like a real card, from the default theme's values. The lists the check applies are in
 // check/allow.ts and check/allow-css.ts.

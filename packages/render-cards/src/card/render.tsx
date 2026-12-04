@@ -1,0 +1,129 @@
+/** @jsxImportSource @tallied/render-cards */
+// Renders a card: the frame every card shares, the layout a card supplies, its fonts and colors, and the card check.
+//
+// - The frame is the card's background and border (CARD's radius, border width and border roles, the border taking its
+//   contrast role under prefers-contrast: more), and a <title> and <desc> the card is labelled by. Text is fitted to
+//   the safe area, CARD.padding inside the edge; a clipPath along the inside of the border is only a backstop, there so
+//   glyphs reaching above or below their line box aren't cut.
+// - A layout gets the safe area's width and a context to fit text with, and returns its height and its tree, drawn
+//   with the safe area's top-left corner at 0,0.
+// - What's returned is the card check's output, never the markup as built: a card the check refuses throws.
+
+import { type CardCheck, checkCard } from "../check/check-card.ts";
+import { type Child, css, renderSvg } from "../jsx/render.ts";
+import type { Fitted } from "../text/measure.ts";
+import { type CardText, prepareFonts } from "./fonts.ts";
+import { CARD, type CardMode, type Preset, slug, type TypeStyle, themeCss } from "./theme.ts";
+
+/** The card's widths, by name; their px values are the token file's card.width-narrow and card.width-wide. */
+export const CARD_WIDTHS = ["narrow", "wide"] as const;
+export type CardWidth = (typeof CARD_WIDTHS)[number];
+
+export interface CardLook {
+  readonly preset: Preset;
+  readonly mode: CardMode;
+  readonly width: CardWidth;
+}
+
+export interface LayoutContext {
+  /** The safe area's width, in px. */
+  readonly width: number;
+  /** `text` in `style`, fitted to `maxWidth` px (the safe area's width by default). */
+  fit(style: TypeStyle, text: string, maxWidth?: number): Fitted;
+}
+
+export interface Layout {
+  /** The content's height, in px, inside the safe area. */
+  readonly height: number;
+  readonly tree: Child;
+}
+
+export interface CardSpec {
+  readonly look: CardLook;
+  /** What the card is, for its <title>: shown as a tooltip, and read first by screen readers. */
+  readonly title: string;
+  /** Everything the card says, in words, for its <desc> and the README's alt text. Never cut. */
+  readonly description: string;
+  /** Every text the layout may fit, each with its style, so the fonts can be prepared before layout. */
+  readonly texts: readonly CardText[];
+  layout(context: LayoutContext): Layout;
+}
+
+export interface RenderedCard {
+  readonly svg: string;
+  /**
+   * The alt text for an <img> of the card: the description as given, not escaped. Whatever writes it (a README, an
+   * HTML page) escapes it for that place, since it may hold outside text such as repo names.
+   */
+  readonly alt: string;
+  /** In px. */
+  readonly width: number;
+  readonly height: number;
+}
+
+export class CardRefusedError extends Error {
+  readonly check: Extract<CardCheck, { ok: false }>;
+  constructor(check: Extract<CardCheck, { ok: false }>) {
+    super(`the card check refused the card: ${check.violations.map((v) => `${v.rule} (line ${v.line})`).join(", ")}`);
+    this.check = check;
+  }
+}
+
+export async function renderCard(spec: CardSpec, fontsDir: URL): Promise<RenderedCard> {
+  const { look } = spec;
+  if (!Object.hasOwn(CARD.widths, look.width)) throw new Error(`"${look.width}" isn't a card width`);
+  const cardWidth = CARD.widths[look.width];
+  const pad = CARD.padding;
+  const inner = cardWidth - pad * 2;
+  const fonts = await prepareFonts(look.preset, spec.texts, fontsDir);
+  let layout: Layout;
+  let embedded: Awaited<ReturnType<typeof fonts.embed>>;
+  try {
+    layout = spec.layout({ width: inner, fit: (style, text, maxWidth = inner) => fonts.fit(style, text, maxWidth) });
+    embedded = await fonts.embed();
+  } finally {
+    fonts.dispose();
+  }
+  const height = Math.ceil(layout.height + pad * 2);
+  const border = CARD.borderWidth;
+  const svg = renderSvg(
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={cardWidth}
+      height={height}
+      viewBox={`0 0 ${cardWidth} ${height}`}
+      role="img"
+      aria-labelledby="card-title card-desc"
+    >
+      <title id="card-title">{spec.title}</title>
+      <desc id="card-desc">{spec.description}</desc>
+      <style>{css(embedded.css + themeCss(look.preset, look.mode))}</style>
+      <defs>
+        <clipPath id="inside">
+          <rect
+            x={border}
+            y={border}
+            width={cardWidth - border * 2}
+            height={height - border * 2}
+            rx={Math.max(CARD.radius - border, 0)}
+          />
+        </clipPath>
+      </defs>
+      <rect
+        class={`card-border fill-surface-card stroke-${slug(CARD.border)}`}
+        x={border / 2}
+        y={border / 2}
+        width={cardWidth - border}
+        height={height - border}
+        rx={CARD.radius}
+        stroke-width={border}
+      />
+      <g clip-path="url(#inside)">
+        <g transform={`translate(${pad} ${pad})`}>{layout.tree}</g>
+      </g>
+    </svg>,
+  );
+  const checked = checkCard(svg, { embeddedFonts: embedded.urls });
+  if (!checked.ok) throw new CardRefusedError(checked);
+  return { svg: checked.svg, alt: spec.description, width: cardWidth, height };
+}

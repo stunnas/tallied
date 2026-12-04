@@ -1,0 +1,151 @@
+// A card's look from the token file: its colors for a preset and mode, its type styles, and the card's own component
+// tokens. Cards can't use CSS custom properties, so every color role becomes a class with a plain value
+// (`.fill-text-default`, `.stroke-border-subtle`), restated under prefers-color-scheme: dark when the card follows the
+// reader's scheme, and the border's role is swapped under prefers-contrast: more.
+
+import tokens from "../../../../tokens/tallied.tokens.json";
+
+export type Preset = keyof typeof tokens.theme;
+export type Mode = "light" | "dark";
+/** A card's mode: fixed, or following the reader's color scheme. */
+export type CardMode = Mode | "auto";
+
+export const PRESETS = Object.keys(tokens.theme) as Preset[];
+
+/** Every color role a preset sets, as the token file names them. */
+export const COLOR_ROLES = [
+  "surface.page",
+  "surface.card",
+  "border.subtle",
+  "text.default",
+  "text.muted",
+  "accent",
+  "accent-soft",
+  "accent-ink",
+  "play",
+  "chart.1",
+  "chart.2",
+  "chart.3",
+  "chart.4",
+  "chart.5",
+] as const;
+export type ColorRole = (typeof COLOR_ROLES)[number];
+
+type Json = Record<string, unknown>;
+const at = (root: unknown, path: string): unknown =>
+  path.split(".").reduce<unknown>((node, key) => (node as Json | undefined)?.[key], root);
+
+/** The preset's color for each role in a mode, as #rrggbb. */
+export function colors(preset: Preset, mode: Mode): Record<ColorRole, string> {
+  const out = {} as Record<ColorRole, string>;
+  for (const role of COLOR_ROLES) {
+    const hex = at(tokens.theme[preset], `${mode}.color.${role}.$value.hex`);
+    if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`${preset} ${mode} has no ${role}`);
+    out[role] = hex;
+  }
+  return out;
+}
+
+/** A role's class-name form: "text.default" → "text-default". */
+export const slug = (role: ColorRole) => role.replace(".", "-");
+
+/** The px value of a dimension token, following aliases such as "{space.6}". */
+function px(path: string): number {
+  let value = at(tokens, `${path}.$value`);
+  for (let hops = 0; typeof value === "string" && hops < 4; hops++) {
+    value = at(tokens, `${value.replace(/^\{|\}$/g, "")}.$value`);
+  }
+  const { value: n, unit } = (value ?? {}) as { value?: unknown; unit?: unknown };
+  if (typeof n !== "number" || unit !== "px") throw new Error(`${path} isn't a px dimension`);
+  return n;
+}
+
+function role(name: string): ColorRole {
+  const value = (tokens.card.$extensions as Record<string, unknown>)[name];
+  if (typeof value !== "string" || !(COLOR_ROLES as readonly string[]).includes(value)) {
+    throw new Error(`card's ${name} isn't a color role`);
+  }
+  return value as ColorRole;
+}
+
+/** The card's component tokens, in px, and the color roles its border takes, normally and under more contrast. */
+export const CARD = {
+  widths: { narrow: px("card.width-narrow"), wide: px("card.width-wide") },
+  padding: px("card.padding"),
+  radius: px("card.radius"),
+  borderWidth: px("card.border-width"),
+  border: role("tallied.border"),
+  borderContrast: role("tallied.border-contrast"),
+};
+
+export const TYPE_STYLES = ["hero-figure", "heading", "title", "body", "label", "caption", "figure"] as const;
+export type TypeStyle = (typeof TYPE_STYLES)[number];
+/** Which of a preset's faces a type style takes: display, text or mono (the token file's tallied.faceRoles). */
+export type FaceRole = "display" | "text" | "mono";
+
+export interface StyleMetrics {
+  readonly role: FaceRole;
+  readonly size: number;
+  readonly lineHeight: number;
+  readonly weight: number;
+  readonly letterSpacing: number;
+}
+
+const FAMILY_ROLE: Record<string, FaceRole> = {
+  "{font.family.display}": "display",
+  "{font.family.sans}": "text",
+  "{font.family.mono}": "mono",
+};
+
+/** Each type style's face role, size, line height, weight and letter spacing, in px. */
+export const STYLES = Object.fromEntries(
+  TYPE_STYLES.map((style) => {
+    const family = at(tokens.type, `${style}.font-family.$value`);
+    const role = typeof family === "string" ? FAMILY_ROLE[family] : undefined;
+    if (role === undefined) throw new Error(`type.${style} has no display, sans or mono family`);
+    const weight = at(tokens.type, `${style}.font-weight.$value`);
+    if (typeof weight !== "number") throw new Error(`type.${style} has no weight`);
+    const spacing = at(tokens.type, `${style}.letter-spacing`) === undefined ? 0 : px(`type.${style}.letter-spacing`);
+    const metrics: StyleMetrics = {
+      role,
+      size: px(`type.${style}.font-size`),
+      lineHeight: px(`type.${style}.line-height`),
+      weight,
+      letterSpacing: spacing,
+    };
+    return [style, metrics];
+  }),
+) as Record<TypeStyle, StyleMetrics>;
+
+/** The family a preset puts in each face role. */
+export function faceFamilies(preset: Preset): Record<FaceRole, string> {
+  const roles = tokens.theme[preset].$extensions["tallied.faceRoles"];
+  return { display: roles.display, text: roles.text, mono: roles.mono };
+}
+
+function colorRules(values: Record<ColorRole, string>): string {
+  return COLOR_ROLES.map(
+    (role) => `.fill-${slug(role)}{fill:${values[role]}}.stroke-${slug(role)}{stroke:${values[role]}}`,
+  ).join("");
+}
+
+/**
+ * The color classes for a preset and mode. "auto" writes the light values, then the dark ones under
+ * prefers-color-scheme: dark. The card's border (`rect.card-border`, more specific than the color classes, so the
+ * order of the rules doesn't decide it) takes CARD.border, and CARD.borderContrast under prefers-contrast: more.
+ */
+export function themeCss(preset: Preset, mode: CardMode): string {
+  const border = (values: Record<ColorRole, string>) => `rect.card-border{stroke:${values[CARD.border]}}`;
+  const contrast = (values: Record<ColorRole, string>) => `rect.card-border{stroke:${values[CARD.borderContrast]}}`;
+  if (mode !== "auto") {
+    const values = colors(preset, mode);
+    return `${colorRules(values)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
+  }
+  const light = colors(preset, "light");
+  const dark = colors(preset, "dark");
+  return (
+    `${colorRules(light)}${border(light)}@media (prefers-color-scheme: dark){${colorRules(dark)}${border(dark)}}` +
+    `@media (prefers-contrast: more){${contrast(light)}}` +
+    `@media (prefers-color-scheme: dark) and (prefers-contrast: more){${contrast(dark)}}`
+  );
+}

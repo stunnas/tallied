@@ -152,6 +152,14 @@ describe("measuring across faces", () => {
     expect(width("", [orbitron, geist], 16)).toBe(0);
   });
 
+  test("letter spacing adds its width after every grapheme, as a browser applies it", () => {
+    const plain = width("ab·", [orbitron, geist], 20);
+    expect(width("ab·", [orbitron, geist], 20, -0.5)).toBeCloseTo(plain - 1.5, 9);
+    const fitted = fit("ab·ab·ab", [orbitron, geist], 20, plain, 2);
+    expect(fitted.cut).toBe(true);
+    expect(fitted.width).toBeLessThanOrEqual(plain);
+  });
+
   test("width is the sum of the runs at the size", () => {
     const sum = runs("ab·ab", [orbitron, geist]).reduce((total, r) => total + r.em, 0);
     expect(width("ab·ab", [orbitron, geist], 20)).toBeCloseTo(sum * 20, 9);

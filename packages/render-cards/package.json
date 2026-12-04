@@ -2,8 +2,12 @@
   "name": "@tallied/render-cards",
   "private": true,
   "type": "module",
-  "description": "Will render profile cards to SVG from the data file; escapes outside text, checks cards against an allow-list, subsets the presets' fonts for embedding under neutral names, and measures and fits card text with HarfBuzz's shaper.",
-  "exports": "./src/index.ts",
+  "description": "Renders cards to SVG from TSX through its own JSX runtime, with the token file's colors and type and the presets' fonts subset and embedded under neutral names; measures and fits text with HarfBuzz's shaper; escapes outside text and checks every card against an allow-list. Will render the profile and other cards from the data file.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./jsx-runtime": "./src/jsx/jsx-runtime.ts",
+    "./jsx-dev-runtime": "./src/jsx/jsx-runtime.ts"
+  },
   "sideEffects": false,
   "dependencies": {
     "harfbuzzjs": "1.6.4"

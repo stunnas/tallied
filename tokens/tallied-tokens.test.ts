@@ -173,6 +173,25 @@ describe("Signal's shadows", () => {
   });
 });
 
+describe("the card's component tokens", () => {
+  test("widths, padding, radius and border come from the shared scales or are set here", () => {
+    const card = group(file, "card");
+    expect(group(card, "width-narrow").$value).toEqual({ value: 410, unit: "px" });
+    expect(group(card, "width-wide").$value).toEqual({ value: 830, unit: "px" });
+    expect(group(card, "padding").$value).toBe("{space.6}");
+    expect(group(card, "radius").$value).toBe("{radius.lg}");
+    expect(group(card, "border-width").$value).toEqual({ value: 1, unit: "px" });
+  });
+
+  test("the border's roles, normal and under more contrast, are color roles every preset sets", () => {
+    const extensions = group(file, "card").$extensions;
+    if (!isGroup(extensions)) throw new Error("card has no $extensions");
+    for (const key of ["tallied.border", "tallied.border-contrast"]) {
+      expect(ROLES).toContain(extensions[key] as string);
+    }
+  });
+});
+
 describe("preset themes", () => {
   test("there are exactly the twelve presets, each in light and dark", () => {
     const themes = group(file, "theme");

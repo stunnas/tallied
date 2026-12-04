@@ -129,18 +129,24 @@ Cards will hold outside text (repo and language names, labels) and, later, a use
   input. A user's own CSS is also checked on its own first (`checkUserCss`), and may not declare fonts. A violation
   gives only its rule and a line, so the report can't leak the text.
 
-Cards can't use CSS custom properties, so a renderer resolves design tokens when it renders: each role becomes a
-class with plain values, restated under `prefers-color-scheme: dark`. The check reads cards as standalone SVG, the
+Cards can't use CSS custom properties, so `renderCard` resolves design tokens when it renders: for the card's preset
+and mode, each color role becomes a class with plain values, restated under `prefers-color-scheme: dark` when the card
+follows the reader, and the border takes its contrast role under `prefers-contrast: more`
+(`packages/render-cards/src/card/theme.ts`). The check reads cards as standalone SVG, the
 way an `<img>` loads them; a page that inlined cards in its own HTML would first need user CSS scoped to the card,
 and ids made unique to it, since the page resolves selectors, `url(#id)` and `aria-labelledby` across the whole
 document.
 
 The injection test, `packages/render-cards/src/injection.test.ts`, says in its header what it runs.
 
-Cards will embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
+Cards embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
 `f1` (`packages/render-cards/src/fonts/`). The fonts, their licenses and where they come from are in
 `packages/render-cards/fonts/README.md`. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
 fit; `packages/render-cards/src/text/measure.ts` holds the rules.
+
+Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-cards/src/card/render.tsx`), through
+Tallied's own small JSX runtime (`packages/render-cards/src/jsx/`), which builds strings only and escapes every text and
+attribute value as it builds them. Every card goes through the card check before it's returned.
 
 ## The Action
 

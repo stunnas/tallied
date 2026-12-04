@@ -9,8 +9,10 @@
 
 const set = (...names: string[]): ReadonlySet<string> => new Set(names);
 
-/** SVG elements, by local name. No `<a>`, `<image>`, `<feImage>`, `<foreignObject>`, `<script>` or `<iframe>`. */
-export const ELEMENTS = set(
+/**
+ * SVG elements, by local name, as a list the JSX runtime's types read (jsx/jsx-runtime.ts) and as the set the check
+ * reads. No `<a>`, `<image>`, `<feImage>`, `<foreignObject>`, `<script>` or `<iframe>`. */
+export const ELEMENT_NAMES = [
   "svg",
   "g",
   "defs",
@@ -47,7 +49,8 @@ export const ELEMENTS = set(
   "animate",
   "animateTransform",
   "set",
-);
+] as const;
+export const ELEMENTS: ReadonlySet<string> = new Set(ELEMENT_NAMES);
 
 /** Elements that may hold text other than whitespace. */
 export const TEXT_ELEMENTS = set("text", "tspan", "title", "desc", "style");
