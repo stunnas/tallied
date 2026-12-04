@@ -18,3 +18,5 @@ export {
 } from "./fonts/faces.ts";
 export { type FontFace, fontFace } from "./fonts/font-face.ts";
 export { type SubsetOptions, subsetFont } from "./fonts/subset.ts";
+export { ELLIPSIS, FALLBACK_EM, type Fitted, fit, graphemes, type Run, runs, width } from "./text/measure.ts";
+export { loadShaper, type Shaped, type Shaper } from "./text/shape.ts";
