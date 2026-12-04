@@ -9,6 +9,7 @@ import type { Fitted } from "../text/measure.ts";
 import { baseline, Line } from "./components.tsx";
 import { prepareFonts } from "./fonts.ts";
 import { CARD_WIDTHS, CardRefusedError, type CardSpec, renderCard } from "./render.tsx";
+import { TEXT_SAMPLES } from "./text-samples.ts";
 import { CARD, COLOR_ROLES, colors, faceFamilies, PRESETS, STYLES, themeCss } from "./theme.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
@@ -273,6 +274,68 @@ describe("a card's fonts for other scripts", () => {
       fixtures,
     );
     expect(card.svg).toContain(`>${SCRIPTS}</text>`);
+  });
+});
+
+describe("right-to-left and mixed text", () => {
+  test("bidi controls in a name are removed from what's drawn, the <desc> and the alt text", async () => {
+    const name = "\u202eevil\u2069 name\u2066";
+    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, name), FONTS);
+    expect(card.svg).not.toMatch(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u);
+    expect(card.svg).toContain(">evil name</text>");
+    expect(card.svg).toContain('<desc id="card-desc">1,284 commits this year by evil name</desc>');
+    expect(card.alt).toBe("1,284 commits this year by evil name");
+  });
+
+  test('each line is its own bidi paragraph, so a right-to-left name reads in order and its "…" goes on its left', () => {
+    const line = renderSvg(<Line style="body" fitted={{ text: "مرحبا…", cut: true, width: 40 }} y={10} />);
+    expect(line).toContain(` unicode-bidi="plaintext">مرحبا…</text>`);
+  });
+});
+
+describe("Card text fits", () => {
+  // Every sample, in a small and a large style, on one card per preset and width: each line fits the safe area as
+  // measured with the faces that draw it (and the fallback width for anything none covers), and the card passes the
+  // card check, which renderCard runs.
+  const lines = Object.entries(TEXT_SAMPLES).flatMap(([name, text]) => [
+    { name, style: "body" as const, text },
+    { name, style: "heading" as const, text },
+  ]);
+  const cases = PRESETS.flatMap((preset) => CARD_WIDTHS.map((width) => [preset, width] as const));
+
+  test.each(cases)("%s, %s", async (preset, width) => {
+    const fitted: { name: string; style: string; fitted: Fitted; width: number }[] = [];
+    const card = await renderCard(
+      {
+        look: { preset, mode: "auto", width },
+        title: "Text samples",
+        description: Object.values(TEXT_SAMPLES).join(" / "),
+        texts: lines.map(({ style, text }) => ({ style, text })),
+        layout(ctx) {
+          let top = 0;
+          const tree = lines.map(({ name, style, text }) => {
+            const line = ctx.fit(style, text);
+            fitted.push({ name, style, fitted: line, width: ctx.width });
+            const y = baseline(style, top);
+            top += STYLES[style].lineHeight;
+            return <Line style={style} fitted={line} y={y} />;
+          });
+          return { height: top, tree: <>{tree}</> };
+        },
+      },
+      FONTS,
+      fixtures,
+    );
+    expect(card.width).toBe(CARD.widths[width]);
+    for (const line of fitted) {
+      expect(line.fitted.width).toBeLessThanOrEqual(line.width);
+      // Cut, never to nothing but its "…".
+      expect(line.fitted.text.length).toBeGreaterThan(1);
+    }
+    // The long Latin name never fits whole, so it's cut, and the cut is what the card shows.
+    const latin = fitted.find((line) => line.name === "latin" && line.style === "heading");
+    expect(latin?.fitted.cut).toBe(true);
+    expect(card.svg).toContain(`>${latin?.fitted.text}</text>`);
   });
 });
 
