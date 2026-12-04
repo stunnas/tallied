@@ -66,7 +66,6 @@ const LEGEND = {
   rowGap: SPACE[2],
   under: SPACE[1],
   underGap: SPACE[1],
-  /** A trademark symbol: a caption scaled to fit the gap before the name, just clear of the logo. */
 };
 /** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
@@ -364,9 +363,9 @@ function mark(logo: LanguageLogo | undefined, color: ColorRole, row: number, mod
   if (logo.color === "own") {
     // A mode the logo doesn't show in draws the three-dot mark; on auto, whichever the reader's scheme shows.
     const drawn = ownColor(logo, color, row);
+    if (mode !== "auto") return drawnIn(logo, mode) ? drawn : dots;
     if (logo.onLight && logo.onDark) return drawn;
     const shows = logo.onLight ? "light" : "dark";
-    if (mode !== "auto") return mode === shows ? drawn : dots;
     return (
       <>
         <g class={`only-${shows}`}>{drawn}</g>

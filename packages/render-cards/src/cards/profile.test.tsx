@@ -265,13 +265,13 @@ describe("the language marks", () => {
 
   test("a logo with no color that shows in a mode draws the three-dot mark there, and both on auto", async () => {
     const dots = /<circle cx="5" cy="12" r="2.5"\/>/g;
-    // Common Lisp's logo is black: drawn on light, not on dark. Zig's is light orange: the other way round.
-    expect((await legendOf(["Common Lisp"], { ...NARROW, mode: "light" })).match(dots)).toBeNull();
-    expect((await legendOf(["Common Lisp"], { ...NARROW, mode: "dark" })).match(dots)).toHaveLength(1);
+    // Erlang's logo is dark red and black: drawn on light, not on dark. Zig's is light orange: the other way round.
+    expect((await legendOf(["Erlang"], { ...NARROW, mode: "light" })).match(dots)).toBeNull();
+    expect((await legendOf(["Erlang"], { ...NARROW, mode: "dark" })).match(dots)).toHaveLength(1);
     expect((await legendOf(["Zig"], { ...NARROW, mode: "light" })).match(dots)).toHaveLength(1);
     expect((await legendOf(["Zig"], { ...NARROW, mode: "dark" })).match(dots)).toBeNull();
-    const auto = await legendOf(["Common Lisp"], { ...NARROW, mode: "auto" });
-    expect(auto).toMatch(/<g class="only-light"><g transform="[^"]+"><path d="[^"]+" fill="#000000"\/>/);
+    const auto = await legendOf(["Erlang"], { ...NARROW, mode: "auto" });
+    expect(auto).toMatch(/<g class="only-light"><g transform="[^"]+"><g fill="#000000"><path /);
     expect(auto).toMatch(/<g class="only-dark"><g class="fill-chart-1"[^>]*><circle cx="5"/);
     expect(auto).toContain(
       ".only-dark{display:none}@media (prefers-color-scheme: dark){.only-light{display:none}.only-dark{display:inline}}",
@@ -296,10 +296,10 @@ describe("the language marks", () => {
     const godot = await legendOf(["GDScript", "Godot Resource"]);
     expect(godot.split(LANGUAGE_LOGOS.GDScript?.credit ?? "missing")).toHaveLength(2);
     // A logo shown as three dots in the card's mode carries no credit; on auto, where it's drawn in one mode, it does.
-    const lisp = LANGUAGE_LOGOS["Common Lisp"]?.credit ?? "missing";
-    expect(await legendOf(["Common Lisp"], { ...NARROW, mode: "dark" })).not.toContain("<metadata>");
-    expect(await legendOf(["Common Lisp"], { ...NARROW, mode: "light" })).toContain(lisp);
-    expect(await legendOf(["Common Lisp"], { ...NARROW, mode: "auto" })).toContain("<metadata>");
+    const solidity = LANGUAGE_LOGOS.Solidity?.credit ?? "missing";
+    expect(await legendOf(["Solidity"], { ...NARROW, mode: "dark" })).not.toContain("<metadata>");
+    expect(await legendOf(["Solidity"], { ...NARROW, mode: "light" })).toContain(solidity);
+    expect(await legendOf(["Solidity"], { ...NARROW, mode: "auto" })).toContain("<metadata>");
     // The credit isn't part of what the card says.
     expect((await renderCard(profileCard({ ...FIGURES }, NARROW), FONTS)).alt).not.toContain("CC BY");
   });
