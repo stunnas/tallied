@@ -2,7 +2,7 @@
   "name": "@tallied/render-cards",
   "private": true,
   "type": "module",
-  "description": "Will render profile cards to SVG from the data file; escapes outside text and checks cards against an allow-list.",
+  "description": "Will render profile cards to SVG from the data file; escapes outside text, checks cards against an allow-list, and subsets the presets' fonts for embedding under neutral names.",
   "exports": "./src/index.ts",
   "sideEffects": false,
   "dependencies": {

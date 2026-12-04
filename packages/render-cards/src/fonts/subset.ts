@@ -1,7 +1,7 @@
 // Cuts a font down to the characters a card uses, with every variation axis pinned, using HarfBuzz's own subsetter
-// (harfbuzzjs's harfbuzz-subset.wasm). The result is a plain TrueType font of a few kilobytes: one weight, no
-// variations, and no names but its copyright and license notices, so a card names the face only by its neutral
-// @font-face name (font-face.ts) and never as a modified copy of a font with a reserved name.
+// (harfbuzzjs's harfbuzz-subset.wasm). The result is a plain TrueType font, usually a few kilobytes for a card's text:
+// one weight, no variations, and no names but its copyright and license notices and its style and axis labels, so a
+// card names the face only by its neutral @font-face name (font-face.ts), never as a modified copy of a named font.
 
 import { harfbuzzSubsetWasm } from "./harfbuzz-wasm.ts" with { type: "macro" };
 
@@ -36,12 +36,17 @@ const KEPT_NAME_IDS = [0, 13, 14];
 
 let loaded: Promise<HarfBuzz> | undefined;
 
+/** The subsetter, loaded once. A failed load is forgotten, so the next call tries again. */
 function harfbuzz(): Promise<HarfBuzz> {
   loaded ??= WebAssembly.instantiate(Uint8Array.from(atob(harfbuzzSubsetWasm()), (c) => c.charCodeAt(0))).then(
     ({ instance }) => {
       const hb = instance.exports as unknown as HarfBuzz;
       hb._initialize();
       return hb;
+    },
+    (error: unknown) => {
+      loaded = undefined;
+      throw error;
     },
   );
   return loaded;
@@ -60,14 +65,26 @@ export interface SubsetOptions {
   readonly axes: Readonly<Record<string, number>>;
 }
 
-/** The subset font's bytes. Throws when HarfBuzz can't read the font, an axis isn't in it, or the subset fails. */
+/**
+ * The subset font's bytes. Throws for empty text, and when the font can't be read or subset, an axis isn't in it, or HarfBuzz runs out of
+ * memory. Everything HarfBuzz allocates is freed on every path; after a trap inside the wasm, the instance is dropped
+ * and the next call loads a fresh one.
+ */
 export async function subsetFont(font: Uint8Array, options: SubsetOptions): Promise<Uint8Array> {
+  // A subset of no characters has no character map, which browsers and font readers refuse.
+  if (options.text === "") throw new Error("there's no text to subset the font for");
   const hb = await harfbuzz();
-  const input = hb.hb_subset_input_create_or_fail();
-  if (input === 0) throw new Error("HarfBuzz couldn't start a subset");
-  const data = hb.malloc(font.byteLength);
+  let input = 0;
+  let data = 0;
   let face = 0;
+  let result = 0;
+  let resultBlob = 0;
+  let trapped = false;
   try {
+    input = hb.hb_subset_input_create_or_fail();
+    if (input === 0) throw new Error("HarfBuzz couldn't start a subset");
+    data = hb.malloc(font.byteLength);
+    if (data === 0) throw new Error("HarfBuzz ran out of memory for the font");
     new Uint8Array(hb.memory.buffer).set(font, data);
     const blob = hb.hb_blob_create(data, font.byteLength, MEMORY_MODE_WRITABLE, 0, 0);
     face = hb.hb_face_create(blob, 0);
@@ -86,18 +103,29 @@ export async function subsetFont(font: Uint8Array, options: SubsetOptions): Prom
       }
     }
 
-    const result = hb.hb_subset_or_fail(face, input);
+    result = hb.hb_subset_or_fail(face, input);
     if (result === 0) throw new Error("HarfBuzz couldn't subset the font");
-    const resultBlob = hb.hb_face_reference_blob(result);
+    resultBlob = hb.hb_face_reference_blob(result);
     const start = hb.hb_blob_get_data(resultBlob, 0);
     const bytes = new Uint8Array(hb.memory.buffer).slice(start, start + hb.hb_blob_get_length(resultBlob));
-    hb.hb_blob_destroy(resultBlob);
-    hb.hb_face_destroy(result);
-    if (bytes.byteLength === 0) throw new Error("HarfBuzz returned an empty font");
+    if (bytes.byteLength === 0) throw new Error("HarfBuzz couldn't subset the font");
     return bytes;
+  } catch (error) {
+    // A trap leaves the instance's memory in an unknown state: don't clean up inside it, and don't use it again.
+    if (error instanceof WebAssembly.RuntimeError) {
+      trapped = true;
+      loaded = undefined;
+    }
+    throw error;
   } finally {
+    if (!trapped) cleanUp();
+  }
+
+  function cleanUp() {
+    if (resultBlob !== 0) hb.hb_blob_destroy(resultBlob);
+    if (result !== 0) hb.hb_face_destroy(result);
     if (face !== 0) hb.hb_face_destroy(face);
-    hb.hb_subset_input_destroy(input);
-    hb.free(data);
+    if (input !== 0) hb.hb_subset_input_destroy(input);
+    if (data !== 0) hb.free(data);
   }
 }

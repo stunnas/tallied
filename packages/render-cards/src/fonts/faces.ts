@@ -43,7 +43,7 @@ const clamp = (value: number, [min, , max]: Range) => Math.min(max, Math.max(min
 
 /** The file and settings that draw `request`. Throws for a family Tallied doesn't ship. */
 export function chooseFace(request: FaceRequest): FaceChoice {
-  const family = FAMILIES[request.family];
+  const family = Object.hasOwn(FAMILIES, request.family) ? FAMILIES[request.family] : undefined;
   if (family === undefined) throw new Error(`no font files for "${request.family}"`);
   const variable = family.files.find((file) => file.axes !== undefined);
   if (variable?.axes !== undefined) {
@@ -72,10 +72,11 @@ export interface SubsetFace extends FaceChoice {
 }
 
 /**
- * `request`'s face cut down to `text`, read from `fontsDir` (the fonts folder: packages/render-cards/fonts in the
- * repo; the built Action finds it relative to its own file).
+ * `request`'s face cut down to `text`, read from `fontsDir`: the fonts folder, such as packages/render-cards/fonts in
+ * the repo, as a URL ending in "/".
  */
 export async function subsetFace(request: FaceRequest, text: string, fontsDir: URL): Promise<SubsetFace> {
+  if (!fontsDir.pathname.endsWith("/")) throw new Error(`the fonts folder ${fontsDir.href} must end in "/"`);
   const choice = chooseFace(request);
   const font = new Uint8Array(await readFile(new URL(encodeURI(choice.path), fontsDir)));
   return { ...choice, bytes: await subsetFont(font, { text, axes: choice.axes }) };

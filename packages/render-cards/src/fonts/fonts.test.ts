@@ -3,26 +3,37 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { type Font, parse } from "opentype.js";
 import tokens from "../../../../tokens/tallied.tokens.json";
 import manifest from "../../fonts/fonts.json";
+import { gitBlobId } from "../../scripts/font-manifest.ts";
 import { MAX_FONT_URL_CHARS } from "../check/allow.ts";
 import { checkCard } from "../check/check-card.ts";
 import { chooseFace, FONT_FAMILIES, subsetFace } from "./faces.ts";
 import { fontFace } from "./font-face.ts";
+import { HARFBUZZ_SUBSET_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
 import { subsetFont } from "./subset.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 const read = (path: string) => new Uint8Array(readFileSync(new URL(encodeURI(path), FONTS)));
 const open = (bytes: Uint8Array): Font =>
   parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-/** Every name record's key in every platform's table, such as "copyright" or "fontFamily". */
-const nameKeys = (font: Font) =>
-  Object.values((font as unknown as { names: Record<string, Record<string, unknown>> }).names).flatMap(Object.keys);
+/** Every name record in every platform's table, as [key, text]: "copyright", "fontFamily", "256" and so on. */
+const nameRecords = (font: Font): [string, string][] =>
+  Object.values(font.names).flatMap((records) =>
+    Object.entries(records).flatMap(([key, byLanguage]) =>
+      Object.values(byLanguage).map((text): [string, string] => [key, text]),
+    ),
+  );
+/** The records that must travel with every copy of an OFL font, and may name it. */
+const NOTICES = ["copyright", "license", "licenseURL"];
 
-type Entry = { file: string; sha256: string; axes?: Record<string, number[]>; weight?: number };
-const families = manifest.families as unknown as Record<string, { folder: string; files: Entry[] }>;
+type Entry = { file: string; sha256: string; gitBlob: string; axes?: Record<string, number[]>; weight?: number };
+const families = manifest.families as unknown as Record<
+  string,
+  { folder: string; license: { file: string; gitBlob: string }; files: Entry[] }
+>;
 
 // Enough of a card's text to cover Latin, accents, figures and the punctuation cards use.
 const TEXT = "@example · 2026 Tallied 1,284 commits ÀéñüÇ–—“”…%#&";
@@ -36,23 +47,42 @@ describe("the font files", () => {
     expect([...named].filter((face) => !FONT_FAMILIES.includes(face))).toEqual([]);
   });
 
-  for (const [family, { folder, files }] of Object.entries(families)) {
+  for (const [family, { folder, license, files }] of Object.entries(families)) {
     test(`${family}: the manifest matches the files, and its license is beside them`, () => {
       const onDisk = readdirSync(new URL(`${folder}/`, FONTS)).sort();
-      expect(onDisk).toEqual([...files.map((f) => f.file), "OFL.txt"].sort());
-      expect(readFileSync(new URL(`${folder}/OFL.txt`, FONTS), "utf8")).toContain("SIL Open Font License");
+      expect(onDisk).toEqual([...files.map((f) => f.file), license.file].sort());
+      const licenseBytes = read(`${folder}/${license.file}`);
+      expect(new TextDecoder().decode(licenseBytes)).toContain("SIL Open Font License");
+      expect(gitBlobId(licenseBytes)).toBe(license.gitBlob);
       for (const entry of files) {
         const bytes = read(`${folder}/${entry.file}`);
         expect(createHash("sha256").update(bytes).digest("hex")).toBe(entry.sha256);
-        const axes = open(bytes).tables.fvar?.axes ?? [];
-        if (entry.axes === undefined) expect(axes).toEqual([]);
-        else
+        expect(gitBlobId(bytes)).toBe(entry.gitBlob);
+        const font = open(bytes);
+        const axes = font.tables.fvar?.axes ?? [];
+        if (entry.axes === undefined) {
+          expect(axes).toEqual([]);
+          expect(font.tables.os2?.usWeightClass).toBe(entry.weight);
+        } else
           expect(Object.fromEntries(axes.map((a) => [a.tag, [a.minValue, a.defaultValue, a.maxValue]]))).toEqual(
             entry.axes,
           );
       }
     });
   }
+
+  test("a git blob ID is the one git gives the same bytes", () => {
+    expect(gitBlobId(new TextEncoder().encode("hello\n"))).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
+  });
+
+  test("the subsetter's wasm is checked against its pinned hash", () => {
+    expect(wasmProblem(new Uint8Array([1]), "0".repeat(64))).toBe(
+      `harfbuzz-subset.wasm has SHA-256 4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a, not the pinned ${"0".repeat(64)}`,
+    );
+    const wasm = readFileSync(fileURLToPath(import.meta.resolve("harfbuzzjs/dist/harfbuzz-subset.wasm")));
+    expect(wasmProblem(wasm)).toBeUndefined();
+    expect(HARFBUZZ_SUBSET_SHA256).toMatch(/^[0-9a-f]{64}$/);
+  });
 });
 
 describe("choosing a face", () => {
@@ -70,6 +100,7 @@ describe("choosing a face", () => {
   test("an optical size axis follows the text size when given, clamped, and its default otherwise", () => {
     expect(chooseFace({ family: "Bricolage Grotesque", weight: 700, opticalSize: 48 }).axes.opsz).toBe(48);
     expect(chooseFace({ family: "Bricolage Grotesque", weight: 700, opticalSize: 8 }).axes.opsz).toBe(12);
+    expect(chooseFace({ family: "Bricolage Grotesque", weight: 700, opticalSize: 200 }).axes.opsz).toBe(96);
     expect(chooseFace({ family: "Bricolage Grotesque", weight: 700 }).axes.opsz).toBe(96);
   });
 
@@ -87,6 +118,13 @@ describe("choosing a face", () => {
 
   test("a family Tallied doesn't ship is refused", () => {
     expect(() => chooseFace({ family: "Comic Sans", weight: 400 })).toThrow('no font files for "Comic Sans"');
+    expect(() => chooseFace({ family: "constructor", weight: 400 })).toThrow('no font files for "constructor"');
+  });
+
+  test("the fonts folder must be given as a folder, ending in /", async () => {
+    await expect(
+      subsetFace({ family: "Geist", weight: 400 }, "a", new URL("../../fonts", import.meta.url)),
+    ).rejects.toThrow('must end in "/"');
   });
 });
 
@@ -104,22 +142,11 @@ describe("subsetting", () => {
     expect(await width(700)).toBeGreaterThan(await width(400));
   });
 
-  test("drops the font's names but keeps its copyright and license notices", async () => {
-    for (const family of ["IBM Plex Sans", "Orbitron", "IBM Plex Mono"]) {
-      const keys = nameKeys(open((await subsetFace({ family, weight: 500 }, "Tallied", FONTS)).bytes));
-      expect(keys).toContain("copyright");
-      expect(keys).toContain("license");
-      for (const name of [
-        "fontFamily",
-        "fullName",
-        "postScriptName",
-        "preferredFamily",
-        "preferredSubfamily",
-        "uniqueID",
-      ]) {
-        expect(keys).not.toContain(name);
-      }
-    }
+  test("keeps the text it can draw and leaves out what it can't, and refuses empty text", async () => {
+    const font = open((await subsetFace({ family: "Geist", weight: 400 }, "Tallied 漢", FONTS)).bytes);
+    expect(font.charToGlyphIndex("T")).toBeGreaterThan(0);
+    expect(font.charToGlyphIndex("漢")).toBe(0);
+    await expect(subsetFace({ family: "Geist", weight: 400 }, "", FONTS)).rejects.toThrow("no text to subset");
   });
 
   test("an axis the font doesn't have is refused", async () => {
@@ -131,15 +158,24 @@ describe("subsetting", () => {
     );
   });
 
-  test("bytes that aren't a font are refused", async () => {
-    await expect(subsetFont(new Uint8Array([1, 2, 3, 4]), { text: "a", axes: {} })).rejects.toThrow();
+  test("bytes that aren't a font are refused, and the next subset still works", async () => {
+    await expect(subsetFont(new Uint8Array([1, 2, 3, 4]), { text: "a", axes: {} })).rejects.toThrow(
+      "HarfBuzz couldn't subset the font",
+    );
+    expect((await subsetFace({ family: "Geist", weight: 400 }, "a", FONTS)).bytes.byteLength).toBeGreaterThan(0);
   });
 
   for (const family of FONT_FAMILIES) {
-    test(`${family}: every card weight subsets into an embeddable face the card check accepts`, async () => {
+    test(`${family}: every card weight subsets into an embeddable face the card check accepts, with its notices and no name`, async () => {
+      // A family's own name, and its first word for names such as "IBM Plex", may appear only in the notices.
+      const names = [family, family.split(" ")[0] === "IBM" ? "Plex" : (family.split(" ")[0] ?? family)];
       for (const weight of [400, 500, 600, 700]) {
         const face = await subsetFace({ family, weight, opticalSize: 32 }, TEXT, FONTS);
         expect(face.bytes.byteLength).toBeGreaterThan(0);
+        const records = nameRecords(open(face.bytes));
+        expect(records.map(([key]) => key)).toEqual(expect.arrayContaining(["copyright", "license"]));
+        const naming = records.filter(([key, text]) => !NOTICES.includes(key) && names.some((n) => text.includes(n)));
+        expect(naming).toEqual([]);
         const { rule, url } = fontFace("f1", face.bytes, face.weight);
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>${rule} text{font-family:"f1"}</style><text>Tallied</text></svg>`;
         const result = checkCard(svg, { embeddedFonts: [url] });
@@ -169,12 +205,19 @@ describe("in a bundle", () => {
   test("one bundled file subsets under Node with nothing beside it, and matches the result here", async () => {
     const node = Bun.which("node");
     if (node === null) throw new Error("Node isn't installed, so the bundle can't be checked");
+    // In CI, the Node the Action runs on (action.yml's `using`); locally, whichever is installed.
+    if (process.env.CI !== undefined) {
+      const runtime = /using: node(\d+)/.exec(
+        readFileSync(new URL("../../../../action.yml", import.meta.url), "utf8"),
+      )?.[1];
+      expect(Bun.spawnSync([node, "--version"]).stdout.toString()).toStartWith(`v${runtime}.`);
+    }
     const dir = mkdtempSync(join(tmpdir(), "tallied-fonts-"));
     try {
       const entry = join(dir, "entry.ts");
       writeFileSync(
         entry,
-        `import { subsetFace } from ${JSON.stringify(new URL("./faces.ts", import.meta.url).pathname)};
+        `import { subsetFace } from ${JSON.stringify(fileURLToPath(new URL("./faces.ts", import.meta.url)))};
 const face = await subsetFace({ family: "Bricolage Grotesque", weight: 700, opticalSize: 48 }, "Tallied 1,284", new URL(process.argv[2]));
 console.log(Buffer.from(face.bytes).toString("base64"));`,
       );
@@ -187,8 +230,9 @@ console.log(Buffer.from(face.bytes).toString("base64"));`,
       });
       expect(built.success).toBe(true);
       expect(readdirSync(join(dir, "out"))).toEqual(["index.js"]);
-      const run = Bun.spawnSync([node, "index.js", pathToFileURL(FONTS.pathname).href], { cwd: join(dir, "out") });
+      const run = Bun.spawnSync([node, "index.js", FONTS.href], { cwd: join(dir, "out"), timeout: 20_000 });
       expect(run.stderr.toString()).toBe("");
+      expect(run.exitCode).toBe(0);
       const here = await subsetFace(
         { family: "Bricolage Grotesque", weight: 700, opticalSize: 48 },
         "Tallied 1,284",
