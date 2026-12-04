@@ -190,6 +190,12 @@ describe("the card's component tokens", () => {
       expect(ROLES).toContain(extensions[key] as string);
     }
   });
+
+  test("a black-or-white logo is exactly black on light and exactly white on dark", () => {
+    const extensions = group(file, "card").$extensions;
+    if (!isGroup(extensions)) throw new Error("card has no $extensions");
+    expect(extensions["tallied.mono-logo"]).toEqual({ light: "#000000", dark: "#ffffff" });
+  });
 });
 
 describe("preset themes", () => {
