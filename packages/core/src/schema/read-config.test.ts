@@ -41,6 +41,7 @@ describe("readConfig accepts", () => {
         coAuthoredLines: "none",
         exclude: [],
         languages: { top: 5, minShare: 0.01 },
+        cards: { trophies: [] },
       },
     });
   });
@@ -69,6 +70,7 @@ countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
 languages: { top: 8, minShare: 0.02 }
+cards: { trophies: [night-owl, full-tally] }
 `);
     expect(result).toEqual({
       ok: true,
@@ -99,6 +101,7 @@ languages: { top: 8, minShare: 0.02 }
         coAuthoredLines: "split",
         exclude: ["docs/**", "*.snap"],
         languages: { top: 8, minShare: 0.02 },
+        cards: { trophies: ["night-owl", "full-tally"] },
       },
     });
   });
@@ -178,6 +181,13 @@ describe("readConfig refuses a config whose parts don't fit together", () => {
     ]);
   });
 
+  test("a trophy that isn't one, and a trophy named twice", () => {
+    expect(issuesOf(readConfig(withSource("cards: { trophies: [night-owl, centurion, night-owl] }\n")))).toEqual([
+      { path: "/cards/trophies/2", message: "repeats another trophy" },
+      { path: "/cards/trophies/1", message: "isn't a trophy" },
+    ]);
+  });
+
   test("a group with no sources and no repos", () => {
     expect(issuesOf(readConfig(withSource("groups:\n  - { label: Empty }\n")))).toEqual([
       { path: "/groups/0", message: "has no sources and no repos" },
@@ -247,6 +257,8 @@ groups:
     ["languages.top above 8", "languages: { top: 9 }\n", "/languages/top"],
     ["languages.top not a whole number", "languages: { top: 4.5 }\n", "/languages/top"],
     ["languages.minShare above 0.2", "languages: { minShare: 0.5 }\n", "/languages/minShare"],
+    ["more than three trophies", "cards: { trophies: [night-owl, steady, shipped, committed] }\n", "/cards/trophies"],
+    ["a trophy id that isn't kebab case", "cards: { trophies: [Night Owl] }\n", "/cards/trophies/0"],
     ["the dropped private-detail setting", "private: { detail: daily }\n", "/private"],
     [
       "the dropped per-group private-detail setting",

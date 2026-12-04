@@ -163,6 +163,20 @@ export const ConfigSchema = Type.Object(
         { additionalProperties: false },
       ),
     ),
+    cards: Type.Optional(
+      Type.Object(
+        {
+          trophies: Type.Optional(
+            Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
+              maxItems: 3,
+              description:
+                "Up to three trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.",
+            }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
   },
   {
     additionalProperties: false,
@@ -204,6 +218,7 @@ export interface ResolvedConfig {
   readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
   readonly languages: { readonly top: number; readonly minShare: number };
+  readonly cards: { readonly trophies: readonly string[] };
 }
 
 export function resolveConfig(config: Config): ResolvedConfig {
@@ -237,5 +252,6 @@ export function resolveConfig(config: Config): ResolvedConfig {
       top: config.languages?.top ?? DEFAULTS.languagesTop,
       minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare,
     },
+    cards: { trophies: config.cards?.trophies ?? [] },
   };
 }

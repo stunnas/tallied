@@ -227,6 +227,22 @@
         }
       },
       "additionalProperties": false
+    },
+    "cards": {
+      "type": "object",
+      "properties": {
+        "trophies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+(-[a-z]+)*$",
+            "maxLength": 40
+          },
+          "maxItems": 3,
+          "description": "Up to three trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,
