@@ -242,6 +242,19 @@ describe("checkShape catches a file with the wrong shape", () => {
       atLines,
     ],
     [
+      "test lines on a counts-only anonymous row",
+      (f) => ({ ...f, repoDays: f.repoDays.map((r) => (r.repo === "r3" ? { ...r, testLines: 1 } : r)) }),
+      "anonymous-row-shows-more",
+    ],
+    [
+      "an anonymous row carrying a repo's stars",
+      (f) => ({
+        ...f,
+        repos: f.repos.map((r) => (r.kind === "anonymous" ? ({ ...r, stars: 4 } as DataFile["repos"][number]) : r)),
+      }),
+      "row-not-opted-in",
+    ],
+    [
       "PR sizes on a counts-only anonymous row",
       (f) => ({
         ...f,

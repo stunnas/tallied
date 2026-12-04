@@ -381,3 +381,58 @@ describe("PR flow and review figures", () => {
     },
   );
 });
+
+describe("reach, releases and test lines", () => {
+  // Every shown repo has stars, forks and a creation time; the anonymous one's are never published.
+  const reached = REPOS.map((r) => ({ ...r, stars: 7, forks: 2, createdAt: "2025-06-30T23:30:00Z" }));
+  const tested = [
+    { ...day(D, ID.pub, 1), releases: 1, testLines: 3 },
+    { ...day(D, ID.anon, 4), releases: 2, testLines: 8 },
+  ];
+
+  test("gives public and named repos their stars, forks and creation day, and the file the followers", () => {
+    const out = publish({ ...collected(reached, tested), followers: 42, timezone: "Asia/Tokyo" }, cfg);
+    // 23:30 UTC on 30 June is 1 July in Tokyo.
+    expect(out.repos.find((r) => r.key === "r1")).toEqual({
+      key: "r1",
+      kind: "public",
+      name: "octo-cat/site",
+      stars: 7,
+      forks: 2,
+      created: "2025-07-01",
+    });
+    expect(out.repos.find((r) => r.key === "r2")).toMatchObject({ kind: "named", stars: 7, forks: 2 });
+    expect(out.repos.find((r) => r.key === "r3")).toEqual({ key: "r3", kind: "anonymous", name: "Private project 1" });
+    expect(out.followers).toBe(42);
+    expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
+  });
+
+  test("leaves out followers and a repo's reach when the source didn't give them", () => {
+    const out = publish(collected(REPOS, tested), cfg);
+    expect(out).not.toHaveProperty("followers");
+    expect(out.repos.find((r) => r.key === "r1")).toEqual({ key: "r1", kind: "public", name: "octo-cat/site" });
+  });
+
+  test("adds up releases and test lines in group rows, and leaves them out of a row with none", () => {
+    const out = publish(collected(REPOS, tested), cfg);
+    expect(out.days.find((r) => r.group === "Studio")).toMatchObject({ releases: 3, testLines: 11 });
+    expect(out.days.find((r) => r.group === null)).toMatchObject({ releases: 3, testLines: 11 });
+    const quiet = publish(collected(REPOS, [day(D, ID.pub, 1)]), cfg);
+    expect(quiet.days[0]).not.toHaveProperty("releases");
+    expect(quiet.days[0]).not.toHaveProperty("testLines");
+  });
+
+  test.each<AnonymousShowLevel>(["counts", "lines", "everything"])(
+    "%s: an anonymous row keeps its releases, and test lines only from lines",
+    (show) => {
+      const out = publish(
+        collected(REPOS, tested),
+        config({ ...EXPOSE, private: { anonymousRows: [{ id: ID.anon, number: 1, show }] } }),
+      );
+      const row = out.repoDays.find((r) => r.repo === "r3");
+      expect(row?.releases).toBe(2);
+      expect(row?.testLines).toEqual(show === "counts" ? undefined : 8);
+      expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
+    },
+  );
+});

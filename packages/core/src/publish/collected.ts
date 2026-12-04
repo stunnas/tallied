@@ -19,6 +19,10 @@ export interface CollectedRepo {
   readonly private: boolean;
   /** The labels of the groups the repo counts in, resolved from the config's sources and repos. */
   readonly groups: readonly string[];
+  /** Stars and forks now, and when the repo was created (ISO); published only for public and named repos. */
+  readonly stars?: number;
+  readonly forks?: number;
+  readonly createdAt?: string;
 }
 
 export interface Activity {
@@ -57,6 +61,10 @@ export interface CollectedDay extends Activity, CommitStyle, PrFlow {
   readonly languages: readonly LanguageLines[];
   /** Each of the day's commits' instants, in ms, for working out sessions across repos. Never published. */
   readonly commitTimes: readonly number[];
+  /** Releases the user published that day. */
+  readonly releases?: number;
+  /** Of the day's counted lines (linesAdded plus linesRemoved), those in test files (languages/test-paths.ts). */
+  readonly testLines?: number;
 }
 
 export interface Collected {
@@ -64,6 +72,8 @@ export interface Collected {
   readonly timezone: string;
   readonly repos: readonly CollectedRepo[];
   readonly days: readonly CollectedDay[];
+  /** The user's followers now. */
+  readonly followers?: number;
 }
 
 export const ACTIVITY_FIELDS = [

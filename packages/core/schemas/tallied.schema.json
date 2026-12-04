@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.7.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.8.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -112,7 +112,7 @@
                   "lines",
                   "everything"
                 ],
-                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PRs closed, merge times, review outcomes, review comments and review response times), lines (plus lines added and removed, imported lines included, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
+                "description": "What an anonymous row's own figures show: counts (daily commits, PRs, reviews and issues, commits by hour and Conventional Commit type, sessions, and PRs closed, merge times, review outcomes, review comments and review response times, and releases), lines (plus lines added and removed, imported lines included, lines in test files, and commits and PRs by size), or everything (plus its languages by name, which can identify a project). The repo counts in full in every total either way."
               }
             },
             "additionalProperties": false
@@ -152,6 +152,12 @@
       "maximum": 1000000,
       "description": "How many private repos were counted; present only when settings.showCount is true."
     },
+    "followers": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "The user's followers when the file was made."
+    },
     "repos": {
       "type": "array",
       "items": {
@@ -180,6 +186,23 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$",
                 "description": "A repository as owner/name."
+              },
+              "stars": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000,
+                "description": "Its stars when the file was made."
+              },
+              "forks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000,
+                "description": "Its forks when the file was made."
+              },
+              "created": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "description": "The day it was created, in the file's time zone."
               }
             },
             "additionalProperties": false
@@ -486,6 +509,18 @@
             "maxItems": 6,
             "description": "The user's PRs opened, by lines added plus removed (a PR with none is in no bin): 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
           },
+          "releases": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "Releases the user published."
+          },
+          "testLines": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "Of linesAdded plus linesRemoved, the lines in test files (test directories, and files named like tests); left out of a row with none."
+          },
           "languages": {
             "type": "array",
             "items": {
@@ -780,6 +815,18 @@
             "minItems": 6,
             "maxItems": 6,
             "description": "The user's PRs opened, by lines added plus removed (a PR with none is in no bin): 1-9, 10-49, 50-199, 200-999, 1,000-5,000, over 5,000."
+          },
+          "releases": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "Releases the user published."
+          },
+          "testLines": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "Of linesAdded plus linesRemoved, the lines in test files (test directories, and files named like tests); left out of a row with none."
           },
           "languages": {
             "type": "array",

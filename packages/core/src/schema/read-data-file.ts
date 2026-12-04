@@ -162,6 +162,9 @@ function prFlowIssues(
     reviewOutcomes?: Readonly<Record<string, number | undefined>>;
     reviewResponseHours?: Readonly<Record<string, number>>;
     prSizes?: readonly number[];
+    linesAdded?: number;
+    linesRemoved?: number;
+    testLines?: number;
   },
   table: string,
   index: number,
@@ -178,6 +181,9 @@ function prFlowIssues(
       path: pointer(table, index, "reviewResponseHours"),
       message: "adds up to more than the row's reviews",
     });
+  }
+  if ((row.testLines ?? 0) > (row.linesAdded ?? 0) + (row.linesRemoved ?? 0)) {
+    issues.push({ path: pointer(table, index, "testLines"), message: "is more than the row's lines" });
   }
   if (sum(row.prSizes ?? []) > row.prsOpened) {
     issues.push({ path: pointer(table, index, "prSizes"), message: "adds up to more than the row's PRs opened" });
