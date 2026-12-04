@@ -134,3 +134,14 @@ export { MAX_CONFIG_BYTES, readConfig } from "./schema/read-config.ts";
 export { MAX_DATA_FILE_BYTES, readDataFile } from "./schema/read-data-file.ts";
 export { isCalendarDate } from "./schema/rules.ts";
 export { checkVersion, SCHEMA_VERSION, type VersionCheck } from "./schema/version.ts";
+export {
+  MIN_LINES,
+  MIN_SAMPLE,
+  shownTrophies,
+  TROPHY_CARDS,
+  TROPHY_IDS,
+  type Trophy,
+  type TrophyCard,
+  type TrophySetting,
+  trophies,
+} from "./trophies/trophies.ts";

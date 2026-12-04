@@ -1,0 +1,368 @@
+import { describe, expect, test } from "bun:test";
+import { addDays } from "../dates/day.ts";
+import type { DataFile } from "../schema/data-file.ts";
+import { SCHEMA_VERSION } from "../schema/version.ts";
+import { shownTrophies, TROPHY_CARDS, TROPHY_IDS, type Trophy, trophies } from "./trophies.ts";
+
+// The year ends on Friday 4 December 2026, the day the file was made, and starts on Saturday 5 December 2025.
+const TODAY = "2026-12-04";
+const FIRST = "2025-12-05";
+
+const NONE = { commits: 0, prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 0 };
+const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
+const QUIET = {
+  commitHours: {},
+  commitTypes: {},
+  subjectLengths: [0, 0, 0, 0, 0],
+  sessions: 0,
+  sessionMinutes: 0,
+  sessionLengths: [0, 0, 0, 0],
+};
+
+type Day = DataFile["days"][number];
+type RepoDay = DataFile["repoDays"][number];
+
+function day(date: string, extra: Partial<Day> = {}): Day {
+  return { date, group: null, ...NONE, ...LINES, ...QUIET, commitSizes: [0, 0, 0, 0, 0, 0], languages: [], ...extra };
+}
+
+/** A day with `n` commits at `hour`, typed `type` (feat by default). */
+function commits(date: string, n: number, hour = 10, extra: Partial<Day> = {}): Day {
+  return day(date, { commits: n, commitHours: { [String(hour)]: n }, commitTypes: { feat: n }, ...extra });
+}
+
+function repoDay(date: string, repo: string, extra: Partial<RepoDay> = {}): RepoDay {
+  return { date, repo, ...NONE, ...QUIET, ...extra };
+}
+
+function file(days: Day[], extra: Partial<DataFile> = {}): DataFile {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAt: `${TODAY}T12:00:00Z`,
+    timezone: "Europe/Berlin",
+    timezoneSet: true,
+    settings: {
+      sources: [],
+      groups: [],
+      anonymousRows: [],
+      namedRepos: [],
+      namedOwners: [],
+      showCount: false,
+      firstReviewTimes: false,
+    },
+    repos: [],
+    days,
+    repoDays: [],
+    ...extra,
+  };
+}
+
+const find = (all: readonly Trophy[], id: string): Trophy => {
+  const trophy = all.find((t) => t.id === id);
+  if (trophy === undefined) throw new Error(`no trophy ${id}`);
+  return trophy;
+};
+const of = (f: DataFile, id: string) => find(trophies(f), id);
+const pick = ({ level, value, next }: Trophy) => ({ level, value, next });
+
+/** `count` days in a row from `start`, each with one commit. */
+const run = (start: string, count: number) => Array.from({ length: count }, (_, i) => commits(addDays(start, i), 1));
+
+describe("the trophy set", () => {
+  test("has 37 trophies, 23 of them with five levels, each on one of the cards", () => {
+    const all = trophies(file([]));
+    expect(all).toHaveLength(37);
+    expect(new Set(TROPHY_IDS).size).toBe(37);
+    expect(all.filter((t) => t.maxLevel === 5)).toHaveLength(23);
+    expect(all.filter((t) => t.maxLevel === 1)).toHaveLength(14);
+    for (const trophy of all) expect(TROPHY_CARDS).toContain(trophy.card);
+  });
+
+  test("with no activity, nothing is earned", () => {
+    expect(trophies(file([])).filter((t) => t.level > 0)).toEqual([]);
+  });
+
+  test("only the year counts: activity the day before it starts doesn't", () => {
+    expect(of(file([commits(addDays(FIRST, -1), 100)]), "committed").value).toBe(0);
+    expect(of(file([commits(FIRST, 100)]), "committed").value).toBe(100);
+  });
+});
+
+describe("settings a trophy reads", () => {
+  test("every trophy read by hour or by day waits for a time zone; the rest don't", () => {
+    const all = trophies(file(run("2026-06-01", 40), { timezoneSet: false }));
+    const waiting = all.filter((t) => t.withheld.includes("timezone")).map((t) => t.id);
+    expect(waiting).toEqual([
+      "full-tally",
+      "every-month",
+      "long-gate",
+      "steady",
+      "comeback",
+      "weekends-off",
+      "night-owl",
+      "early-bird",
+      "nine-to-five",
+      "every-day-of-the-week",
+    ]);
+    // Withheld means unearned and unread, whatever the figures say.
+    expect(pick(find(all, "steady"))).toEqual({ level: 0, value: undefined, next: undefined });
+    expect(find(all, "committed").withheld).toEqual([]);
+  });
+
+  test("Well Reviewed waits for firstReviewTimes", () => {
+    expect(of(file([]), "well-reviewed").withheld).toEqual(["firstReviewTimes"]);
+    const on = file([], { settings: { ...file([]).settings, firstReviewTimes: true } });
+    expect(of(on, "well-reviewed").withheld).toEqual([]);
+  });
+});
+
+describe("levels", () => {
+  test("a level for each threshold reached, with the next one to reach", () => {
+    expect(pick(of(file(run("2026-06-01", 30)), "long-gate"))).toEqual({ level: 3, value: 30, next: 60 });
+    expect(pick(of(file(run("2026-06-01", 30)), "steady"))).toEqual({ level: 1, value: 30, next: 50 });
+    expect(pick(of(file(run("2026-06-01", 6)), "long-gate"))).toEqual({ level: 0, value: 6, next: 7 });
+  });
+
+  test("the top level has no next", () => {
+    expect(pick(of(file([commits("2026-06-01", 1200)]), "committed"))).toEqual({
+      level: 5,
+      value: 1200,
+      next: undefined,
+    });
+  });
+});
+
+describe("activity", () => {
+  test("Full Tally's top level is every week of the year", () => {
+    // A commit each Monday, and on Saturday 6 December 2025, the year's first week having no Monday in it.
+    const mondays = Array.from({ length: 53 }, (_, i) => addDays("2025-12-08", 7 * i)).filter((d) => d <= TODAY);
+    const all = file([commits("2025-12-06", 1), ...mondays.map((d) => commits(d, 1))]);
+    const tally = of(all, "full-tally");
+    expect(tally.level).toBe(5);
+    expect(tally.value).toBe(mondays.length + 1);
+    // One week missing is four levels.
+    expect(of(file(mondays.map((d) => commits(d, 1))), "full-tally").level).toBe(4);
+  });
+
+  test("Every Month: each of the twelve months before this one", () => {
+    const months = ["2025-12-10", ...Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}-10`)];
+    expect(of(file(months.map((d) => commits(d, 1))), "every-month").level).toBe(1);
+    expect(of(file(months.filter((d) => d !== "2026-07-10").map((d) => commits(d, 1))), "every-month").level).toBe(0);
+    // The oldest of the twelve counts; this month, only just begun, doesn't stand in for it.
+    const thisMonth = [...months.slice(1), "2026-12-02"];
+    expect(of(file(thisMonth.map((d) => commits(d, 1))), "every-month").level).toBe(0);
+  });
+
+  test("Comeback: active again after 30 or more quiet days", () => {
+    expect(of(file([commits("2026-01-01", 1), commits("2026-02-01", 1)]), "comeback").level).toBe(1);
+    expect(of(file([commits("2026-01-01", 1), commits("2026-01-31", 1)]), "comeback").level).toBe(0);
+  });
+
+  test("Weekends Off counts quiet weekends after a week with work on a weekday", () => {
+    // Work every Wednesday, and every Saturday but five.
+    const weeks = Array.from({ length: 52 }, (_, i) => addDays("2025-12-10", 7 * i)).filter((d) => d <= TODAY);
+    const saturdays = weeks.map((wednesday) => addDays(wednesday, 3)).filter((d) => d <= TODAY);
+    const skip = new Set(saturdays.slice(10, 15));
+    const days = [...weeks, ...saturdays.filter((d) => !skip.has(d))].map((d) => commits(d, 1));
+    expect(pick(of(file(days), "weekends-off"))).toEqual({ level: 1, value: 5, next: 10 });
+    // A quiet weekend after a quiet week is time away, not time off.
+    expect(of(file([commits("2026-06-01", 1)]), "weekends-off").value).toBe(1);
+  });
+});
+
+describe("rhythm", () => {
+  test("Night Owl counts commits from midnight to 5 am; Early Bird from 5 to 8 am", () => {
+    const all = file([commits("2026-06-01", 25, 4), commits("2026-06-02", 10, 5), commits("2026-06-03", 10, 8)]);
+    expect(pick(of(all, "night-owl"))).toEqual({ level: 3, value: 25, next: 50 });
+    expect(pick(of(all, "early-bird"))).toEqual({ level: 2, value: 10, next: 25 });
+  });
+
+  test("Nine to Five: 80% on weekdays from 9 to 5, read from 10 commits or more", () => {
+    // 1 June 2026 is a Monday.
+    expect(of(file([commits("2026-06-01", 8, 9), commits("2026-06-02", 2, 20)]), "nine-to-five").level).toBe(1);
+    expect(of(file([commits("2026-06-01", 7, 16), commits("2026-06-06", 3, 10)]), "nine-to-five").level).toBe(0);
+    expect(of(file([commits("2026-06-01", 9, 10)]), "nine-to-five").value).toBeUndefined();
+  });
+
+  test("Every Day of the Week: each weekday over 10% of commits", () => {
+    expect(
+      of(file(Array.from({ length: 7 }, (_, i) => commits(addDays("2026-06-01", i), 2))), "every-day-of-the-week")
+        .level,
+    ).toBe(1);
+    const noSunday = Array.from({ length: 6 }, (_, i) => commits(addDays("2026-06-01", i), 2));
+    expect(of(file(noSunday), "every-day-of-the-week").level).toBe(0);
+  });
+
+  test("Deep Work counts sessions over two hours and Quick Fix those under 30 minutes, with or without a time zone", () => {
+    const sessions = day("2026-06-01", { commits: 9, sessions: 9, sessionMinutes: 600, sessionLengths: [5, 0, 1, 3] });
+    const all = file([sessions], { timezoneSet: false });
+    expect(pick(of(all, "deep-work"))).toEqual({ level: 1, value: 3, next: 5 });
+    expect(pick(of(all, "quick-fix"))).toEqual({ level: 1, value: 5, next: 10 });
+  });
+});
+
+describe("pull requests and reviews", () => {
+  const merges = (n: number, bin: string) => day("2026-06-01", { prsMerged: n, prMergeHours: { [bin]: n } });
+
+  test("First Merge and Merge Train count merges", () => {
+    expect(of(file([merges(1, "0")]), "first-merge").level).toBe(1);
+    expect(pick(of(file([merges(12, "0")]), "merge-train"))).toEqual({ level: 2, value: 12, next: 25 });
+  });
+
+  test("Fast Lane: a median merge under an hour, over 10 merges", () => {
+    expect(of(file([merges(11, "0")]), "fast-lane").level).toBe(1);
+    expect(of(file([merges(10, "0")]), "fast-lane").value).toBeUndefined();
+    expect(of(file([merges(11, "1")]), "fast-lane").level).toBe(0);
+  });
+
+  test("Thorough: two comments per review, over 10 reviews", () => {
+    const reviews = (n: number, comments: number) =>
+      day("2026-06-01", {
+        reviews: n,
+        reviewOutcomes: { commented: n },
+        reviewComments: comments,
+        reviewResponseHours: { "0": n },
+      });
+    expect(of(file([reviews(11, 22)]), "thorough").level).toBe(1);
+    expect(of(file([reviews(11, 21)]), "thorough").level).toBe(0);
+    expect(of(file([reviews(10, 30)]), "thorough").value).toBeUndefined();
+    expect(pick(of(file([reviews(11, 0)]), "second-pair-of-eyes"))).toEqual({ level: 2, value: 11, next: 25 });
+  });
+
+  test("Well Reviewed: a median wait under a day for others' first review, from 10 or more", () => {
+    const on = (bins: Record<string, number>) =>
+      file([day("2026-06-01", { prFirstReviewHours: bins })], {
+        settings: { ...file([]).settings, firstReviewTimes: true },
+      });
+    // Bins 0 to 2 end at 24 hours; bin 3 starts there.
+    expect(of(on({ "2": 6, "3": 4 }), "well-reviewed").level).toBe(1);
+    expect(of(on({ "2": 4, "3": 6 }), "well-reviewed").level).toBe(0);
+    expect(of(on({ "0": 9 }), "well-reviewed").value).toBeUndefined();
+  });
+
+  test("Many Hands counts shown repos with a merged PR, never naming them", () => {
+    const repoDays = [
+      repoDay("2026-06-01", "r1", { prsMerged: 1 }),
+      repoDay("2026-06-02", "r2", { prsMerged: 2 }),
+      repoDay("2026-06-03", "r3", { commits: 1 }),
+    ];
+    expect(pick(of(file([], { repoDays }), "many-hands"))).toEqual({ level: 1, value: 2, next: 3 });
+    expect(pick(of(file([], { repoDays }), "many-projects"))).toEqual({ level: 2, value: 3, next: 5 });
+  });
+});
+
+describe("languages", () => {
+  const lines = (...languages: [string, number][]) =>
+    file([day("2026-06-01", { languages: languages.map(([name, added]) => ({ name, added, removed: 0 })) })]);
+
+  test("Polyglot counts languages by name, not Other", () => {
+    expect(pick(of(lines(["TypeScript", 10], ["Rust", 5], ["Other", 50]), "polyglot"))).toEqual({
+      level: 1,
+      value: 2,
+      next: 3,
+    });
+  });
+
+  test("Well Rounded, Specialist and Bilingual read shares of all lines, Other included, from 1,000 lines", () => {
+    const rounded = lines(["TypeScript", 400], ["Rust", 310], ["Go", 190], ["Other", 100]);
+    expect(of(rounded, "well-rounded").level).toBe(1);
+    expect(of(rounded, "bilingual").level).toBe(1);
+    expect(of(rounded, "specialist").level).toBe(0);
+    expect(of(lines(["TypeScript", 800], ["Rust", 200]), "specialist").level).toBe(1);
+    expect(of(lines(["TypeScript", 800], ["Other", 199]), "specialist").value).toBeUndefined();
+    // Other isn't a language to be a specialist in, though its lines count toward the whole.
+    expect(of(lines(["TypeScript", 100], ["Other", 900]), "specialist").level).toBe(0);
+  });
+});
+
+describe("commit style", () => {
+  test("Tidy History reads the share of Conventional Commits, in percent", () => {
+    const tidy = day("2026-06-01", { commits: 10, commitHours: { "10": 10 }, commitTypes: { feat: 7, none: 3 } });
+    expect(pick(of(file([tidy]), "tidy-history"))).toEqual({ level: 3, value: 70, next: 80 });
+    expect(of(file([commits("2026-06-01", 9)]), "tidy-history").value).toBeUndefined();
+  });
+
+  test("Small Steps and Clear Subjects read a median bin under 50, from 10 commits", () => {
+    const small = commits("2026-06-01", 10, 10, {
+      commitSizes: [3, 3, 4, 0, 0, 0],
+      subjectLengths: [2, 4, 4, 0, 0],
+    });
+    expect(of(file([small]), "small-steps").level).toBe(1);
+    expect(of(file([small]), "clear-subjects").level).toBe(1);
+    const long = commits("2026-06-01", 10, 10, { commitSizes: [2, 2, 6, 0, 0, 0], subjectLengths: [0, 4, 6, 0, 0] });
+    expect(of(file([long]), "small-steps").level).toBe(0);
+    expect(of(file([long]), "clear-subjects").level).toBe(0);
+  });
+
+  test("Fixer, Builder, Docs Keeper and Refactorer count their commit types", () => {
+    const typed = day("2026-06-01", {
+      commits: 40,
+      commitHours: { "10": 40 },
+      commitTypes: { fix: 12, feat: 20, docs: 5, refactor: 3 },
+    });
+    expect(pick(of(file([typed]), "fixer"))).toEqual({ level: 2, value: 12, next: 25 });
+    expect(pick(of(file([typed]), "builder"))).toEqual({ level: 2, value: 20, next: 25 });
+    expect(pick(of(file([typed]), "docs-keeper"))).toEqual({ level: 2, value: 5, next: 10 });
+    expect(pick(of(file([typed]), "refactorer"))).toEqual({ level: 1, value: 3, next: 5 });
+  });
+});
+
+describe("projects", () => {
+  test("Shipped and Shipper count releases", () => {
+    const shipped = file([day("2026-06-01", { releases: 3 })]);
+    expect(of(shipped, "shipped").level).toBe(1);
+    expect(pick(of(shipped, "shipper"))).toEqual({ level: 2, value: 3, next: 5 });
+  });
+
+  test("Test Minded reads the share of lines in tests, from 1,000 lines", () => {
+    const tested = (added: number, testLines: number) =>
+      file([
+        day("2026-06-01", { linesAdded: added, testLines, languages: [{ name: "TypeScript", added, removed: 0 }] }),
+      ]);
+    expect(pick(of(tested(1000, 250), "test-minded"))).toEqual({ level: 2, value: 25, next: 30 });
+    expect(of(tested(999, 500), "test-minded").value).toBeUndefined();
+  });
+
+  test("Starred reads the most stars on one repo; Followed, the followers", () => {
+    const repos: DataFile["repos"] = [
+      { key: "r1", kind: "public", name: "octo/one", stars: 12 },
+      { key: "r2", kind: "public", name: "octo/two", stars: 30 },
+      { key: "r3", kind: "anonymous", name: "Private project 1" },
+    ];
+    expect(pick(of(file([], { repos, followers: 7 }), "starred"))).toEqual({ level: 3, value: 30, next: 50 });
+    expect(pick(of(file([], { repos, followers: 7 }), "followed"))).toEqual({ level: 1, value: 7, next: 10 });
+  });
+});
+
+describe("which trophies a profile card shows", () => {
+  const all = trophies(
+    file([...run("2026-06-01", 30), commits("2026-07-01", 30, 2), day("2026-07-02", { releases: 1 })]),
+  );
+
+  test("the highest levels, ties in the set's order, up to three", () => {
+    // Every commit is a feat: Tidy History at 5 and Builder at 4 (60 of them). Long Gate (31 days) and Night Owl (30
+    // commits from midnight to 5) tie at 3, and Long Gate comes first in the set.
+    expect(shownTrophies(all).map((t) => [t.id, t.level])).toEqual([
+      ["tidy-history", 5],
+      ["builder", 4],
+      ["long-gate", 3],
+    ]);
+    expect(shownTrophies(all, undefined, 4).map((t) => t.id)).toEqual([
+      "tidy-history",
+      "builder",
+      "long-gate",
+      "night-owl",
+    ]);
+  });
+
+  test("the ones named, in their order, when they're earned", () => {
+    expect(shownTrophies(all, ["shipped", "night-owl", "steady"]).map((t) => t.id)).toEqual([
+      "shipped",
+      "night-owl",
+      "steady",
+    ]);
+    // An unearned one is left out rather than shown empty.
+    expect(shownTrophies(all, ["full-tally", "shipped"]).map((t) => t.id)).toEqual(["shipped"]);
+    expect(() => shownTrophies(all, ["no-such-trophy"])).toThrow('"no-such-trophy" isn\'t a trophy');
+  });
+});
