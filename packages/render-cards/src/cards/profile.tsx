@@ -10,8 +10,9 @@
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
 // ProfileFigures this mirrors; the Action's profile-card test keeps the two in step).
 // Each language's legend mark is its logo where it has one (language-logos.ts says how each may be drawn): tinted in
-// its chart color, or in black or white, or unchanged in its own colors with any trademark symbol its owner requires;
-// the last two carry the chart color as a bar under the logo. A language with no logo, and Other, keep the three-dot
+// its chart color, or in black or white, or in its own colors (the original unchanged, or a one-color logo's shape in
+// its color), with any trademark symbol its owner requires after the name; the last two carry the chart color as a
+// bar under the logo. A language with no logo, and Other, keep the three-dot
 // mark, as does a full-color logo in a mode none of its colors shows in. A logo whose licence asks for credit puts it
 // in the card's <metadata>.
 
@@ -66,8 +67,6 @@ const LEGEND = {
   under: SPACE[1],
   underGap: SPACE[1],
   /** A trademark symbol: a caption scaled to fit the gap before the name, just clear of the logo. */
-  tmGap: SPACE[1],
-  tmScale: 0.5,
 };
 /** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
@@ -116,12 +115,12 @@ function textsOf(figures: ProfileFigures): Texts {
       { text: plural(figures.reviews, "review", "reviews"), outlined: false },
       { text: `${count(figures.streak)}-day streak`, outlined },
     ],
-    languages: shown.map((l, i) => ({
-      text: `${l.name} ${percent(l.share)}`,
-      share: l.share,
-      color: chartColor(l.name, i),
-      logo: Object.hasOwn(LANGUAGE_LOGOS, l.name) ? LANGUAGE_LOGOS[l.name] : undefined,
-    })),
+    languages: shown.map((l, i) => {
+      const logo = Object.hasOwn(LANGUAGE_LOGOS, l.name) ? LANGUAGE_LOGOS[l.name] : undefined;
+      // A trademark symbol the logo's owner requires follows the name, in the legend and the alt text alike.
+      const mark = logo?.color === "own" ? (logo.mark ?? "") : "";
+      return { text: `${l.name}${mark} ${percent(l.share)}`, share: l.share, color: chartColor(l.name, i), logo };
+    }),
     trophies: figures.trophies.map((t) => t.name),
     meta: metaText(figures.repos),
   };
@@ -152,7 +151,14 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
     look,
     title: `Tallied profile card for @${figures.login}`,
     description: description(figures, t),
-    credits: [...new Set(t.languages.flatMap((l) => (l.logo?.credit === undefined ? [] : [l.logo.credit])))],
+    // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
+    credits: [
+      ...new Set(
+        t.languages.flatMap((l) =>
+          l.logo?.credit === undefined || !drawnIn(l.logo, look.mode) ? [] : [l.logo.credit],
+        ),
+      ),
+    ],
     texts: [
       { style: "label", text: t.loginBefore },
       { style: "label", text: figures.login },
@@ -162,9 +168,6 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
       { style: "caption", text: t.heroCaption },
       ...t.pills.map((p) => ({ style: "caption" as const, text: p.text })),
       ...t.languages.map((l) => ({ style: "figure" as const, text: l.text })),
-      ...t.languages.flatMap((l) =>
-        l.logo?.color === "own" && l.logo.mark !== undefined ? [{ style: "caption" as const, text: l.logo.mark }] : [],
-      ),
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
       { style: "caption", text: t.meta },
     ],
@@ -334,7 +337,7 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number, mode: 
     const y = Math.floor(i / columns) * (row + LEGEND.rowGap);
     return (
       <g transform={`translate(${x} ${y})`}>
-        {mark(ctx, language.logo, language.color, row, mode)}
+        {mark(language.logo, language.color, row, mode)}
         <Line
           style="figure"
           fitted={ctx.fit("figure", language.text, cell - LEGEND.mark - LEGEND.markGap)}
@@ -348,13 +351,7 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number, mode: 
 }
 
 /** A language's legend mark: its logo, or the three-dot mark for a language with none and Other. */
-function mark(
-  ctx: LayoutContext,
-  logo: LanguageLogo | undefined,
-  color: ColorRole,
-  row: number,
-  mode: CardMode,
-): Child {
+function mark(logo: LanguageLogo | undefined, color: ColorRole, row: number, mode: CardMode): Child {
   const box = `translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`;
   const dots = (
     <g class={`fill-${slug(color)}`} transform={box}>
@@ -366,7 +363,7 @@ function mark(
   if (logo === undefined) return dots;
   if (logo.color === "own") {
     // A mode the logo doesn't show in draws the three-dot mark; on auto, whichever the reader's scheme shows.
-    const drawn = ownColor(ctx, logo, color, row);
+    const drawn = ownColor(logo, color, row);
     if (logo.onLight && logo.onDark) return drawn;
     const shows = logo.onLight ? "light" : "dark";
     if (mode !== "auto") return mode === shows ? drawn : dots;
@@ -395,26 +392,19 @@ function mark(
   );
 }
 
-/**
- * A logo drawn unchanged in its own colors, its chart color as a short bar under it, and any trademark symbol its owner
- * requires at its top right, in the gap before the name.
- */
-function ownColor(ctx: LayoutContext, logo: OwnColorLogo, color: ColorRole, row: number): Child {
+/** Whether a card in `mode` draws the logo: always, except a full-color one in a mode none of its colors shows in. */
+function drawnIn(logo: LanguageLogo, mode: CardMode): boolean {
+  if (logo.color !== "own" || mode === "auto") return true;
+  return mode === "light" ? logo.onLight : logo.onDark;
+}
+
+/** A logo drawn in its own colors, with its chart color as a short bar under it. */
+function ownColor(logo: OwnColorLogo, color: ColorRole, row: number): Child {
   const top = (row - LEGEND.mark) / 2;
   return (
     <>
       <g transform={`translate(0 ${top}) scale(${LEGEND.mark / logo.size})`}>{logo.art.map(logoNode)}</g>
       {underBar(color, row)}
-      {logo.mark === undefined ? null : (
-        <g transform={`translate(${LEGEND.mark + LEGEND.tmGap} ${top}) scale(${LEGEND.tmScale})`}>
-          <Line
-            style="caption"
-            color="text.muted"
-            fitted={ctx.fit("caption", logo.mark, LEGEND.markGap / LEGEND.tmScale)}
-            y={baseline("caption")}
-          />
-        </g>
-      )}
     </>
   );
 }

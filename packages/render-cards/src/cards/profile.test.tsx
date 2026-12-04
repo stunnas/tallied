@@ -45,7 +45,7 @@ describe("the profile card", () => {
   test("says everything it shows in its <desc> and alt text", async () => {
     const card = await renderCard(profileCard(FIGURES, { preset: "signal", mode: "dark", width: "narrow" }), FONTS);
     expect(card.alt).toBe(
-      "@example, past year: 1,284 commits, 96 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named).",
+      "@example, past year: 1,284 commits, 96 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named).",
     );
     expect(card.svg).toContain(`<desc id="card-desc">${card.alt}</desc>`);
     expect(card.svg).toContain('<title id="card-title">Tallied profile card for @example</title>');
@@ -204,10 +204,10 @@ describe("the language marks", () => {
   });
 
   test("a black-or-white logo is drawn in those, with its chart color as a bar under it", async () => {
-    const svg = await legendOf(["TypeScript", "Go"]);
+    const svg = await legendOf(["TypeScript", "GraphQL"]);
     expect(svg).toMatch(
       new RegExp(
-        `<g class="fill-mono-logo" transform="[^"]+"><path d="${exactly(logo("Go"))}"/></g><rect class="fill-chart-2" y="`,
+        `<g class="fill-mono-logo" transform="[^"]+"><path d="${exactly(logo("GraphQL"))}"/></g><rect class="fill-chart-2" y="`,
       ),
     );
     expect(svg).not.toMatch(/<g class="fill-chart-2" transform="[^"]+"><path/);
@@ -221,9 +221,9 @@ describe("the language marks", () => {
   });
 
   test("black-or-white means exactly black on light and white on dark, following the reader's scheme on auto", async () => {
-    expect(await legendOf(["Go"], { ...NARROW, mode: "light" })).toContain(".fill-mono-logo{fill:#000000}");
-    expect(await legendOf(["Go"])).toContain(".fill-mono-logo{fill:#ffffff}");
-    const auto = await legendOf(["Go"], { ...NARROW, mode: "auto" });
+    expect(await legendOf(["GraphQL"], { ...NARROW, mode: "light" })).toContain(".fill-mono-logo{fill:#000000}");
+    expect(await legendOf(["GraphQL"])).toContain(".fill-mono-logo{fill:#ffffff}");
+    const auto = await legendOf(["GraphQL"], { ...NARROW, mode: "auto" });
     expect(auto).toMatch(
       /\.fill-mono-logo\{fill:#000000\}.*@media \(prefers-color-scheme: dark\)\{[^@]*\.fill-mono-logo\{fill:#ffffff\}/,
     );
@@ -241,22 +241,35 @@ describe("the language marks", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  test("a trademark symbol its owner requires is drawn at the logo's top right, before the name", async () => {
-    const svg = await legendOf(["Python", "Jupyter Notebook", "Ruby"], { ...NARROW, mode: "light" });
-    expect(svg).toMatch(
-      /<g transform="translate\(14 [0-9.]+\) scale\(0\.5\)"><text class="t-caption fill-text-muted"[^>]*>™<\/text>/,
+  test("a trademark symbol its owner requires follows the name, in the legend and the alt text", async () => {
+    const card = await renderCard(
+      profileCard(
+        {
+          ...FIGURES,
+          languages: [
+            { name: "Python", share: 0.5 },
+            { name: "Jupyter Notebook", share: 0.3 },
+            { name: "Ruby", share: 0.2 },
+          ],
+        },
+        { ...NARROW, mode: "light" },
+      ),
+      FONTS,
     );
-    expect(svg).toMatch(/>®<\/text>/);
-    expect(svg.match(/>[™®]<\/text>/g)).toHaveLength(2);
+    expect(card.svg).toContain(">Python™ 50%</text>");
+    // "Jupyter Notebook® 30%" is cut to fit a narrow cell, keeping its symbol; the alt text has it whole.
+    expect(card.svg).toContain(">Jupyter Notebook®…</text>");
+    expect(card.svg).toContain(">Ruby 20%</text>");
+    expect(card.alt).toContain("Languages: Python™ 50%, Jupyter Notebook® 30%, Ruby 20%.");
   });
 
   test("a logo with no color that shows in a mode draws the three-dot mark there, and both on auto", async () => {
     const dots = /<circle cx="5" cy="12" r="2.5"\/>/g;
-    // Common Lisp's logo is black: drawn on light, not on dark. SVG's is light orange: the other way round.
+    // Common Lisp's logo is black: drawn on light, not on dark. Zig's is light orange: the other way round.
     expect((await legendOf(["Common Lisp"], { ...NARROW, mode: "light" })).match(dots)).toBeNull();
     expect((await legendOf(["Common Lisp"], { ...NARROW, mode: "dark" })).match(dots)).toHaveLength(1);
-    expect((await legendOf(["SVG"], { ...NARROW, mode: "light" })).match(dots)).toHaveLength(1);
-    expect((await legendOf(["SVG"], { ...NARROW, mode: "dark" })).match(dots)).toBeNull();
+    expect((await legendOf(["Zig"], { ...NARROW, mode: "light" })).match(dots)).toHaveLength(1);
+    expect((await legendOf(["Zig"], { ...NARROW, mode: "dark" })).match(dots)).toBeNull();
     const auto = await legendOf(["Common Lisp"], { ...NARROW, mode: "auto" });
     expect(auto).toMatch(/<g class="only-light"><g transform="[^"]+"><path d="[^"]+" fill="#000000"\/>/);
     expect(auto).toMatch(/<g class="only-dark"><g class="fill-chart-1"[^>]*><circle cx="5"/);
@@ -275,26 +288,27 @@ describe("the language marks", () => {
     const credit = LANGUAGE_LOGOS.Rust?.credit ?? "missing";
     const rust = await legendOf(["Rust", "TypeScript"]);
     expect(rust).toContain(`<metadata>${credit.replaceAll("&", "&amp;")}</metadata>`);
-    expect(await legendOf(["TypeScript", "Go"])).not.toContain("<metadata>");
+    expect(await legendOf(["TypeScript", "GraphQL"])).not.toContain("<metadata>");
     const both = await legendOf(["Rust", "HTML"]);
     expect(both.match(/<metadata>/g)).toHaveLength(1);
     expect(both).toContain(LANGUAGE_LOGOS.HTML?.credit ?? "missing");
     // One logo for two languages: its credit once.
     const godot = await legendOf(["GDScript", "Godot Resource"]);
     expect(godot.split(LANGUAGE_LOGOS.GDScript?.credit ?? "missing")).toHaveLength(2);
+    // A logo shown as three dots in the card's mode carries no credit; on auto, where it's drawn in one mode, it does.
+    const lisp = LANGUAGE_LOGOS["Common Lisp"]?.credit ?? "missing";
+    expect(await legendOf(["Common Lisp"], { ...NARROW, mode: "dark" })).not.toContain("<metadata>");
+    expect(await legendOf(["Common Lisp"], { ...NARROW, mode: "light" })).toContain(lisp);
+    expect(await legendOf(["Common Lisp"], { ...NARROW, mode: "auto" })).toContain("<metadata>");
     // The credit isn't part of what the card says.
     expect((await renderCard(profileCard({ ...FIGURES }, NARROW), FONTS)).alt).not.toContain("CC BY");
   });
 
-  test("every logo passes the card check, at both widths, in light, dark and auto", async () => {
+  test("every logo passes the card check, at both widths, on auto cards, which draw each in every mode it shows in", async () => {
     const names = Object.keys(LANGUAGE_LOGOS);
     for (let i = 0; i < names.length; i += 4) {
       for (const width of ["narrow", "wide"] as const) {
-        const look = {
-          preset: "signal",
-          mode: (["light", "dark", "auto"] as const)[(i / 4) % 3] ?? "light",
-          width,
-        } as const;
+        const look = { preset: "signal", mode: "auto", width } as const;
         expect(await legendOf(names.slice(i, i + 4), look)).toContain("<svg");
       }
     }
