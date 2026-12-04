@@ -21174,7 +21174,45 @@ function maskAll(terms, setSecret) {
 }
 // packages/render-cards/src/check/allow.ts
 var set = (...names) => new Set(names);
-var ELEMENTS = set("svg", "g", "defs", "title", "desc", "style", "symbol", "use", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan", "linearGradient", "radialGradient", "stop", "clipPath", "mask", "pattern", "filter", "feBlend", "feColorMatrix", "feComposite", "feDropShadow", "feFlood", "feGaussianBlur", "feMerge", "feMergeNode", "feOffset", "animate", "animateTransform", "set");
+var ELEMENT_NAMES = [
+  "svg",
+  "g",
+  "defs",
+  "title",
+  "desc",
+  "style",
+  "symbol",
+  "use",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "path",
+  "text",
+  "tspan",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "clipPath",
+  "mask",
+  "pattern",
+  "filter",
+  "feBlend",
+  "feColorMatrix",
+  "feComposite",
+  "feDropShadow",
+  "feFlood",
+  "feGaussianBlur",
+  "feMerge",
+  "feMergeNode",
+  "feOffset",
+  "animate",
+  "animateTransform",
+  "set"
+];
+var ELEMENTS = new Set(ELEMENT_NAMES);
 var TEXT_ELEMENTS = set("text", "tspan", "title", "desc", "style");
 var ALLOWED_CHILDREN = new Map([
   ["title", set()],
