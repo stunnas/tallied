@@ -234,7 +234,9 @@ The language logos in `packages/render-cards/src/cards/language-logos.ts` come f
 name the language. A logo is kept when its owner's published guidelines, where any were found, don't forbid a card
 drawing it that way, and any licence found for it allows that; for many no licence was found. Cards tint a logo in its
 language's chart color where the owner allows it, draw it in black or white where only those are allowed, and
-otherwise draw it unchanged in its own colors, with any trademark symbol its owner requires.
+otherwise draw it in its own colors (the original unchanged, or a one-color logo's shape in that color), with any
+trademark symbol its owner requires after the language's name. A logo in its own colors is drawn only in a mode one of
+its colors shows in.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 Every other language keeps the three-dot mark.
