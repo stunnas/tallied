@@ -25,7 +25,7 @@ const FAMILIES = manifest.families as unknown as Readonly<Record<string, Manifes
 export const FONT_FAMILIES: readonly string[] = Object.keys(FAMILIES);
 
 export interface FaceChoice {
-  /** The file's path inside the fonts folder, such as "geist/Geist[wght].ttf", or its google/fonts path for a remote font. */
+  /** The file's path inside the fonts folder, such as "geist/Geist[wght].ttf", or its path under google/fonts' `ofl/` for a remote font. */
   readonly path: string;
   /** The remote font, for a family a RemoteSource supplies; undefined for a font in the repo. */
   readonly remote?: RemoteFont;

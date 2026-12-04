@@ -92,54 +92,44 @@ export async function prepareFonts(
   const faces = new Map<string, Face>();
   const chains = new Map<TypeStyle, Face[]>();
   const allowed = new Map<TypeStyle, Set<string>>();
+  /** The face for `request`, shared by every chain that asks for the same one. */
+  const faceFor = (request: FaceRequest): Face => {
+    const key = keyOf(request);
+    let face = faces.get(key);
+    if (face === undefined) {
+      face = { key, request, candidates: new Set(), drawn: new Set() };
+      faces.set(key, face);
+    }
+    return face;
+  };
   for (const { style, text } of texts) {
     if (!allowed.has(style)) allowed.set(style, new Set());
     allowed.get(style)?.add(text);
     if (!chains.has(style)) {
-      chains.set(
-        style,
-        chainFor(preset, style).map((request) => {
-          const key = keyOf(request);
-          let face = faces.get(key);
-          if (face === undefined) {
-            face = { key, request, candidates: new Set(), drawn: new Set() };
-            faces.set(key, face);
-          }
-          return face;
-        }),
-      );
+      chains.set(style, chainFor(preset, style).map(faceFor));
     }
     for (const face of chains.get(style) ?? []) face.candidates.add(text);
   }
-  const all = [...faces.values()];
   const dispose = () => {
-    for (const face of all) face.shaper?.dispose();
+    for (const face of faces.values()) face.shaper?.dispose();
   };
   const load = async (face: Face) => {
     const text = [...face.candidates, ELLIPSIS].join("");
     face.shaper = await loadShaper((await subsetFace(face.request, text, fontsDir, remote)).bytes);
   };
   try {
-    for (const face of all) await load(face);
+    for (const face of faces.values()) await load(face);
     if (remote !== undefined) {
       for (const [style, chain] of chains) {
-        const texts = allowed.get(style) ?? [];
-        const metrics = STYLES[style];
-        for (const font of remoteFontsFor(chain, texts)) {
-          // No remote font has an optical size axis, so one face serves every style at the same weight.
-          const request: FaceRequest = { family: font.family, weight: metrics.weight };
-          const key = keyOf(request);
-          let face = faces.get(key);
-          if (face === undefined) {
-            face = { key, request, candidates: new Set(), drawn: new Set() };
-            faces.set(key, face);
-            all.push(face);
-          }
-          for (const text of texts) face.candidates.add(text);
-          chain.push(face);
-        }
+        const styleTexts = allowed.get(style) ?? [];
+        // No remote font has an optical size axis, so one face serves every style at the same weight.
+        const added = remoteFontsFor(chain, styleTexts).map((font) =>
+          faceFor({ family: font.family, weight: STYLES[style].weight }),
+        );
+        for (const face of added) for (const text of styleTexts) face.candidates.add(text);
+        chain.push(...added);
       }
-      for (const face of all) if (face.shaper === undefined) await load(face);
+      for (const face of faces.values()) if (face.shaper === undefined) await load(face);
     }
   } catch (error) {
     dispose();
@@ -179,7 +169,7 @@ export async function prepareFonts(
       const names = new Map<string, string>();
       const rules: string[] = [];
       const urls: string[] = [];
-      for (const face of all) {
+      for (const face of faces.values()) {
         const text = [...face.drawn].join("");
         if (text === "") continue;
         const subset = await subsetFace(face.request, text, fontsDir, remote);

@@ -70,7 +70,7 @@ const REPOSITORY = new URL(manifest.source.repository).pathname.replace(/^\/|\/$
 
 /** The address of `font`'s file at the pinned commit. */
 export function remoteUrl(font: RemoteFont): string {
-  return `https://raw.githubusercontent.com/${REPOSITORY}/${REMOTE_COMMIT}/ofl/${font.folder}/${encodeURIComponent(font.file)}`;
+  return `https://raw.githubusercontent.com/${REPOSITORY}/${REMOTE_COMMIT}/ofl/${encodeURIComponent(font.folder)}/${encodeURIComponent(font.file)}`;
 }
 
 export interface GitHubSourceOptions {
@@ -164,7 +164,8 @@ export function githubSource(options: GitHubSourceOptions): RemoteSource {
       await writeFile(partial, bytes, { flag: "wx" });
       await rename(partial, new URL(`${font.sha256}.ttf`, options.cacheDir));
     } catch (error) {
-      await rm(partial, { force: true });
+      // The write or rename's error is the one that explains what went wrong, so a failed clean-up doesn't replace it.
+      await rm(partial, { force: true }).catch(() => undefined);
       throw new Error(`keeping the downloaded ${font.family} failed: ${messageOf(error)}`, { cause: error });
     }
     return bytes;

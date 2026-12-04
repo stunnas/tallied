@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "opentype.js";
-import { gitBlobId, SOURCE_COMMIT } from "./font-manifest.ts";
+import { gitBlobId, SOURCE_COMMIT, SOURCE_REPOSITORY } from "./font-manifest.ts";
 
 const OUT = "packages/render-cards/fonts/remote.json";
 
@@ -58,6 +58,6 @@ if (import.meta.main) {
       covers,
     };
   });
-  const out = { source: { repository: "https://github.com/google/fonts", commit: SOURCE_COMMIT }, fonts };
+  const out = { source: { repository: SOURCE_REPOSITORY, commit: SOURCE_COMMIT }, fonts };
   writeFileSync(OUT, `${JSON.stringify(out)}\n`);
 }
