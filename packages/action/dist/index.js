@@ -6948,6 +6948,22 @@ var require_public_api = __commonJS(function(exports) {
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve as resolve2, sep } from "node:path";
 
+// packages/core/src/bins.ts
+function binOf(lows, value) {
+  let bin;
+  lows.forEach((low, index) => {
+    if (value >= low)
+      bin = index;
+  });
+  return bin;
+}
+function binRanges(lows) {
+  return lows.map((low, index) => {
+    const next = lows[index + 1];
+    return { from: low, to: next === undefined ? undefined : next - 1 };
+  });
+}
+
 // packages/core/src/commits/commit-style.ts
 var COMMIT_TYPES = [
   "feat",
@@ -6971,34 +6987,13 @@ function commitTypeOf(subject) {
 }
 var IMPORT_THRESHOLD = 5000;
 var COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, IMPORT_THRESHOLD + 1];
-var COMMIT_SIZE_RANGES = COMMIT_SIZE_BINS.map((low, index) => {
-  const next = COMMIT_SIZE_BINS[index + 1];
-  return { from: low, to: next === undefined ? undefined : next - 1 };
-});
+var COMMIT_SIZE_RANGES = binRanges(COMMIT_SIZE_BINS);
 var COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_RANGES.map(({ from, to }) => to === undefined ? `over ${(from - 1).toLocaleString("en-US")}` : `${from.toLocaleString("en-US")}-${to.toLocaleString("en-US")}`).join(", ");
 function sizeBin(lines) {
-  if (!(lines >= 1))
-    return;
-  let bin = 0;
-  for (let index = 0;index < COMMIT_SIZE_BINS.length; index++) {
-    if (lines >= (COMMIT_SIZE_BINS[index] ?? Number.POSITIVE_INFINITY))
-      bin = index;
-  }
-  return bin;
+  return binOf(COMMIT_SIZE_BINS, lines);
 }
 function binText(lows, unit = "") {
-  return lows.map((low, index) => {
-    const next = lows[index + 1];
-    return next === undefined ? `${low}${unit} or more` : `${low}-${next - 1}${unit}`;
-  }).join(", ");
-}
-function binOf(lows, value) {
-  let bin;
-  lows.forEach((low, index) => {
-    if (value >= low)
-      bin = index;
-  });
-  return bin;
+  return binRanges(lows).map(({ from, to }) => to === undefined ? `${from}${unit} or more` : `${from}-${to}${unit}`).join(", ");
 }
 var SUBJECT_LENGTH_BINS = [0, 30, 50, 72, 100];
 var SUBJECT_LENGTH_BIN_TEXT = binText(SUBJECT_LENGTH_BINS);
@@ -7007,9 +7002,13 @@ function subjectLengthBin(subject) {
 }
 var SESSION_GAP_MINUTES = 120;
 var SESSION_LENGTH_BINS = [0, 30, 60, 121];
+var SESSION_LENGTH_RANGES = binRanges(SESSION_LENGTH_BINS);
 var SESSION_LENGTH_BIN_TEXT = binText(SESSION_LENGTH_BINS, " minutes");
 function sessionLengthBin(minutes) {
   return binOf(SESSION_LENGTH_BINS, minutes) ?? 0;
+}
+function emptySessionLengths() {
+  return Array(SESSION_LENGTH_BINS.length).fill(0);
 }
 function sessionsByDate(times) {
   const sorted = [...times].sort((a, b) => a.at - b.at);
@@ -7022,7 +7021,7 @@ function sessionsByDate(times) {
     const day = result.get(start.date) ?? {
       sessions: 0,
       minutes: 0,
-      lengths: Array(SESSION_LENGTH_BINS.length).fill(0)
+      lengths: emptySessionLengths()
     };
     const minutes = Math.round((last - start.at) / 60000);
     day.sessions += 1;
@@ -18627,12 +18626,7 @@ function hourBin(from, to) {
   const hours = (Date.parse(to) - Date.parse(from)) / 3600000;
   if (Number.isNaN(hours))
     return;
-  let bin = 0;
-  DURATION_HOUR_BINS.forEach((low, index) => {
-    if (hours >= low)
-      bin = index;
-  });
-  return String(bin);
+  return String(binOf(DURATION_HOUR_BINS, hours) ?? 0);
 }
 function firstReviewsPublished(firstReviewTimes, kind) {
   return firstReviewTimes && (kind === undefined || kind === "public");
@@ -18684,7 +18678,6 @@ function addPrFlowInto(target, flow) {
   Object.assign(target, sum);
 }
 // packages/core/src/publish/collected.ts
-var COMMIT_SIZE_BIN_COUNT = COMMIT_SIZE_BINS.length;
 var ACTIVITY_FIELDS = [
   "commits",
   "prsOpened",
@@ -18706,7 +18699,7 @@ function emptyCommitStyle() {
   return {
     commitHours: {},
     commitTypes: {},
-    commitSizes: Array(COMMIT_SIZE_BIN_COUNT).fill(0),
+    commitSizes: Array(COMMIT_SIZE_BINS.length).fill(0),
     subjectLengths: Array(SUBJECT_LENGTH_BINS.length).fill(0)
   };
 }
@@ -18876,7 +18869,7 @@ var CommitSizes = _Array_(Count, {
 var SubjectLengths = _Array_(Count, {
   minItems: SUBJECT_LENGTH_BINS.length,
   maxItems: SUBJECT_LENGTH_BINS.length,
-  description: `Non-merge commits by subject length in characters: ${SUBJECT_LENGTH_BIN_TEXT}. Only the length is kept, never the subject.`
+  description: `Non-merge commits by subject length in characters: ${SUBJECT_LENGTH_BIN_TEXT}. Only the bin is kept, never the subject.`
 });
 var SessionLengths = _Array_(Count, {
   minItems: SESSION_LENGTH_BINS.length,
@@ -19377,7 +19370,7 @@ function sessionsOn(sessions, date) {
   return {
     sessions: day?.sessions ?? 0,
     sessionMinutes: day?.minutes ?? 0,
-    sessionLengths: [...day?.lengths ?? Array(SESSION_LENGTH_BINS.length).fill(0)]
+    sessionLengths: [...day?.lengths ?? emptySessionLengths()]
   };
 }
 function publishedLanguages(rows) {
@@ -19816,6 +19809,18 @@ function meaningIssues2(file) {
 function sum(values) {
   return values.reduce((total, n) => total + (n ?? 0), 0);
 }
+function minutesFitLengths(minutes, lengths) {
+  let least = 0;
+  let most = 0;
+  for (const [bin, { from, to }] of SESSION_LENGTH_RANGES.entries()) {
+    const n = lengths[bin] ?? 0;
+    if (n === 0)
+      continue;
+    least += n * from;
+    most += to === undefined ? Number.POSITIVE_INFINITY : n * to;
+  }
+  return minutes >= least && minutes <= most;
+}
 function commitIssues(row, table, index) {
   const issues = [];
   if (sum(Object.values(row.commitHours)) !== row.commits) {
@@ -19832,6 +19837,8 @@ function commitIssues(row, table, index) {
   }
   if (sum(row.sessionLengths) !== row.sessions) {
     issues.push({ path: pointer3(table, index, "sessionLengths"), message: "doesn't add up to the row's sessions" });
+  } else if (!minutesFitLengths(row.sessionMinutes, row.sessionLengths)) {
+    issues.push({ path: pointer3(table, index, "sessionMinutes"), message: "doesn't fit the row's session lengths" });
   }
   if (row.sessions > row.commits) {
     issues.push({ path: pointer3(table, index, "sessions"), message: "is more than the row's commits" });
