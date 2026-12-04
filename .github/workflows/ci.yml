@@ -254,6 +254,6 @@ jobs:
           echo "$output"
           if [ "$status" != 0 ]; then exit "$status"; fi
           commits=$(git rev-list --count --all --no-merges)
-          if grep -qF "ERR" <<< "$output" || ! grep -qF "$commits commits scanned" <<< "$output"; then
-            echo "gitleaks didn't scan all $commits commits" >&2; exit 1
+          if grep -qF "ERR" <<< "$output" || ! grep -qE "(^|[^0-9])$commits commits scanned" <<< "$output"; then
+            echo "gitleaks reported an error or didn't scan all $commits commits" >&2; exit 1
           fi
