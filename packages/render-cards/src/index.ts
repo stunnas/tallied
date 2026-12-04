@@ -25,6 +25,8 @@ export {
   type TypeStyle,
   themeCss,
 } from "./card/theme.ts";
+export { type ProfileFigures, type ProfileLook, profileCard } from "./cards/profile.tsx";
+export { type IconShape, TROPHY_ICONS } from "./cards/trophy-icons.ts";
 export {
   FONT_DATA_URL,
   MAX_CARD_BYTES,
