@@ -85,6 +85,12 @@ const vendored = VENDORED.map((v) => {
 const inlined = INLINED.filter((i) => bundle.includes(`\n// ${i.module}\n`)).map(
   (i) => `${i.name} (inlined into ${i.module})\n\n${readFileSync(i.license, "utf8").trim()}\n`,
 );
+// Inlined wasm starts with its magic bytes, "AGFzbQ" in base64: if the bundle holds some but no INLINED module was
+// found, Bun's module comments changed and a notice would be left out.
+if (bundle.includes("AGFzbQ") && inlined.length === 0) {
+  console.error("The bundle holds inlined wasm but no INLINED module: check Bun's module comments.");
+  process.exit(1);
+}
 
 const header = "Third-party code bundled into dist/index.js, with each part's license.\n";
 const parts = [header, ...notices, ...vendored, ...inlined];
