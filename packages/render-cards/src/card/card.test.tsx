@@ -7,7 +7,7 @@ import type { Fitted } from "../text/measure.ts";
 import { baseline, Line } from "./components.tsx";
 import { prepareFonts } from "./fonts.ts";
 import { CARD_WIDTHS, CardRefusedError, type CardSpec, renderCard } from "./render.tsx";
-import { CARD, COLOR_ROLES, colors, PRESETS, STYLES, themeCss } from "./theme.ts";
+import { CARD, COLOR_ROLES, colors, faceFamilies, PRESETS, STYLES, themeCss } from "./theme.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 const LONG = "@example · a-very-long-repository-name-that-will-not-fit-in-a-narrow-card";
@@ -93,14 +93,14 @@ describe("the theme", () => {
 
   test("the card's tokens and type styles come from the token file", () => {
     expect(CARD).toEqual({
-      widths: [410, 830],
+      widths: { narrow: 410, wide: 830 },
       padding: 24,
       radius: 12,
       borderWidth: 1,
       border: "border.subtle",
       borderContrast: "text.default",
     });
-    expect(CARD_WIDTHS).toEqual([410, 830]);
+    expect(CARD_WIDTHS).toEqual(["narrow", "wide"]);
     expect(STYLES["hero-figure"]).toEqual({
       role: "display",
       size: 48,
@@ -155,7 +155,11 @@ describe("a card's fonts", () => {
     const { fit: fitText } = await import("../text/measure.ts");
     const { loadShaper } = await import("../text/shape.ts");
     const { subsetFace } = await import("../fonts/faces.ts");
-    const face = await subsetFace({ family: "Bricolage Grotesque", weight: 700, opticalSize: 32 }, "Tallied…", FONTS);
+    const face = await subsetFace(
+      { family: faceFamilies("signal").display, weight: STYLES.heading.weight, opticalSize: STYLES.heading.size },
+      "Tallied…",
+      FONTS,
+    );
     const shaper = await loadShaper(face.bytes);
     const unspaced = fitText("Tallied", [shaper], 32, 1000).width;
     shaper.dispose();
@@ -186,9 +190,9 @@ describe("rendering a card", () => {
       for (const mode of ["auto", "light", "dark"] as const) {
         for (const width of CARD_WIDTHS) {
           const card = await renderCard(sample({ preset, mode, width }), FONTS);
-          expect(card.width).toBe(width);
+          expect(card.width).toBe(CARD.widths[width]);
           expect(card.height).toBe(92 + CARD.padding * 2);
-          expect(card.svg).toStartWith(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}"`);
+          expect(card.svg).toStartWith(`<svg xmlns="http://www.w3.org/2000/svg" width="${CARD.widths[width]}"`);
         }
       }
     }, 60_000);
@@ -198,7 +202,7 @@ describe("rendering a card", () => {
     for (const width of CARD_WIDTHS) {
       const seen: Seen = { width: 0, fitted: [] };
       await renderCard(sample({ preset: "signal", mode: "auto", width }, LONG, seen), FONTS);
-      expect(seen.width).toBe(width - CARD.padding * 2);
+      expect(seen.width).toBe(CARD.widths[width] - CARD.padding * 2);
       for (const fitted of seen.fitted) expect(fitted.width).toBeLessThanOrEqual(seen.width);
     }
     // A label wider than the narrow card's safe area but narrower than the card is still cut.
@@ -206,15 +210,15 @@ describe("rendering a card", () => {
     const measure = await prepareFonts("signal", [{ style: "label", text: between }], FONTS);
     const whole = measure.fit("label", between, 10_000).width;
     measure.dispose();
-    expect(whole).toBeGreaterThan(410 - CARD.padding * 2);
-    expect(whole).toBeLessThanOrEqual(410);
+    expect(whole).toBeGreaterThan(CARD.widths.narrow - CARD.padding * 2);
+    expect(whole).toBeLessThanOrEqual(CARD.widths.narrow);
     const seen: Seen = { width: 0, fitted: [] };
-    await renderCard(sample({ preset: "signal", mode: "auto", width: 410 }, between, seen), FONTS);
+    await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, between, seen), FONTS);
     expect(seen.fitted[0]?.cut).toBe(true);
   });
 
   test("draws the frame from the card tokens", async () => {
-    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: 410 }), FONTS);
+    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }), FONTS);
     expect(card.svg).toContain(
       `<rect class="card-border fill-surface-card stroke-border-subtle" x="0.5" y="0.5" width="409" height="139" rx="12" stroke-width="1"/>`,
     );
@@ -223,8 +227,16 @@ describe("rendering a card", () => {
     expect(card.svg).toContain(`class="t-caption fill-text-muted"`);
   });
 
+  test("refuses a width that isn't one of the card's", async () => {
+    const look = { preset: "signal", mode: "auto", width: "medium" } as unknown as CardSpec["look"];
+    await expect(renderCard(sample(look), FONTS)).rejects.toThrow(`"medium" isn't a card width`);
+  });
+
   test("rounds a fractional layout height up", async () => {
-    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: 410 }, LONG, undefined, 92.4), FONTS);
+    const card = await renderCard(
+      sample({ preset: "signal", mode: "auto", width: "narrow" }, LONG, undefined, 92.4),
+      FONTS,
+    );
     expect(card.height).toBe(Math.ceil(92.4 + CARD.padding * 2));
   });
 
@@ -233,7 +245,7 @@ describe("rendering a card", () => {
   });
 
   test("is labelled by its title and description, and returns the description, unescaped, as alt text", async () => {
-    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: 410 }, "<b>@me</b>"), FONTS);
+    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, "<b>@me</b>"), FONTS);
     expect(card.svg).toContain(`role="img" aria-labelledby="card-title card-desc"`);
     expect(card.svg).toContain(`<title id="card-title">Profile card</title>`);
     expect(card.svg).toContain(`<desc id="card-desc">1,284 commits this year by &lt;b&gt;@me&lt;/b&gt;</desc>`);
@@ -241,23 +253,23 @@ describe("rendering a card", () => {
   });
 
   test("cuts text that doesn't fit the safe area and keeps the whole of it in the description", async () => {
-    const narrow = await renderCard(sample({ preset: "signal", mode: "auto", width: 410 }), FONTS);
-    const wide = await renderCard(sample({ preset: "signal", mode: "auto", width: 830 }), FONTS);
+    const narrow = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }), FONTS);
+    const wide = await renderCard(sample({ preset: "signal", mode: "auto", width: "wide" }), FONTS);
     expect(narrow.svg).toContain("…</text>");
     expect(narrow.svg).toContain(LONG);
     expect(wide.svg).toContain(`>${LONG}</text>`);
   });
 
   test("renders the same card from the same spec", async () => {
-    const look = { preset: "ledger", mode: "auto", width: 830 } as const;
+    const look = { preset: "ledger", mode: "auto", width: "wide" } as const;
     expect((await renderCard(sample(look), FONTS)).svg).toBe((await renderCard(sample(look), FONTS)).svg);
   });
 
   test("returns only what the card check passed, and throws when it refuses", async () => {
-    const card = await renderCard(sample({ preset: "ledger", mode: "dark", width: 830 }), FONTS);
+    const card = await renderCard(sample({ preset: "ledger", mode: "dark", width: "wide" }), FONTS);
     expect(checkCard(card.svg, { embeddedFonts: urlsOf(card.svg) })).toEqual({ ok: true, svg: card.svg });
     const bad: CardSpec = {
-      ...sample({ preset: "signal", mode: "auto", width: 410 }),
+      ...sample({ preset: "signal", mode: "auto", width: "narrow" }),
       layout: () => ({ height: 10, tree: <rect style="fill:url(https://example.com/x.png)" /> }),
     };
     await expect(renderCard(bad, FONTS)).rejects.toThrow(CardRefusedError);
@@ -265,7 +277,7 @@ describe("rendering a card", () => {
 
   test("a layout that throws passes its error on", async () => {
     const bad: CardSpec = {
-      ...sample({ preset: "signal", mode: "auto", width: 410 }),
+      ...sample({ preset: "signal", mode: "auto", width: "narrow" }),
       layout: () => {
         throw new Error("layout failed");
       },
