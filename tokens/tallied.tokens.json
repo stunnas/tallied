@@ -1,5 +1,5 @@
 {
-  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.roles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
+  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   "space": {
     "0": {
       "$value": {
@@ -354,7 +354,7 @@
       "$description": "Signal, the default look.",
       "$extensions": {
         "tallied.faces": ["Bricolage Grotesque", "Geist", "Geist Mono"],
-        "tallied.roles": { "display": "Bricolage Grotesque", "text": "Geist", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Bricolage Grotesque", "text": "Geist", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
@@ -805,7 +805,7 @@
       "$description": "Instrument.",
       "$extensions": {
         "tallied.faces": ["IBM Plex Sans", "IBM Plex Mono"],
-        "tallied.roles": { "display": "IBM Plex Sans", "text": "IBM Plex Sans", "mono": "IBM Plex Mono" }
+        "tallied.faceRoles": { "display": "IBM Plex Sans", "text": "IBM Plex Sans", "mono": "IBM Plex Mono" }
       },
       "light": {
         "color": {
@@ -1256,7 +1256,7 @@
       "$description": "Ledger.",
       "$extensions": {
         "tallied.faces": ["Schibsted Grotesk", "JetBrains Mono"],
-        "tallied.roles": { "display": "Schibsted Grotesk", "text": "Schibsted Grotesk", "mono": "JetBrains Mono" }
+        "tallied.faceRoles": { "display": "Schibsted Grotesk", "text": "Schibsted Grotesk", "mono": "JetBrains Mono" }
       },
       "light": {
         "color": {
@@ -1707,7 +1707,7 @@
       "$description": "Monochrome.",
       "$extensions": {
         "tallied.faces": ["Geist", "Geist Mono"],
-        "tallied.roles": { "display": "Geist", "text": "Geist", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Geist", "text": "Geist", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
@@ -2158,7 +2158,11 @@
       "$description": "High contrast.",
       "$extensions": {
         "tallied.faces": ["Atkinson Hyperlegible"],
-        "tallied.roles": { "display": "Atkinson Hyperlegible", "text": "Atkinson Hyperlegible", "mono": "Geist Mono" }
+        "tallied.faceRoles": {
+          "display": "Atkinson Hyperlegible",
+          "text": "Atkinson Hyperlegible",
+          "mono": "Geist Mono"
+        }
       },
       "light": {
         "color": {
@@ -2609,7 +2613,7 @@
       "$description": "Matrix.",
       "$extensions": {
         "tallied.faces": ["VT323", "IBM Plex Mono"],
-        "tallied.roles": { "display": "VT323", "text": "IBM Plex Mono", "mono": "IBM Plex Mono" }
+        "tallied.faceRoles": { "display": "VT323", "text": "IBM Plex Mono", "mono": "IBM Plex Mono" }
       },
       "light": {
         "color": {
@@ -3060,7 +3064,7 @@
       "$description": "Synthwave.",
       "$extensions": {
         "tallied.faces": ["Orbitron", "Geist"],
-        "tallied.roles": { "display": "Orbitron", "text": "Geist", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Orbitron", "text": "Geist", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
@@ -3511,7 +3515,7 @@
       "$description": "Sunrise.",
       "$extensions": {
         "tallied.faces": ["Outfit"],
-        "tallied.roles": { "display": "Outfit", "text": "Outfit", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Outfit", "text": "Outfit", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
@@ -3962,7 +3966,7 @@
       "$description": "Deep sea.",
       "$extensions": {
         "tallied.faces": ["Sora"],
-        "tallied.roles": { "display": "Sora", "text": "Sora", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Sora", "text": "Sora", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
@@ -4413,7 +4417,7 @@
       "$description": "Forest.",
       "$extensions": {
         "tallied.faces": ["Manrope"],
-        "tallied.roles": { "display": "Manrope", "text": "Manrope", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Manrope", "text": "Manrope", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
@@ -4864,7 +4868,7 @@
       "$description": "Bubblegum.",
       "$extensions": {
         "tallied.faces": ["Fredoka"],
-        "tallied.roles": { "display": "Fredoka", "text": "Fredoka", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Fredoka", "text": "Fredoka", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
@@ -5315,7 +5319,7 @@
       "$description": "Ember.",
       "$extensions": {
         "tallied.faces": ["Unbounded", "Geist"],
-        "tallied.roles": { "display": "Unbounded", "text": "Geist", "mono": "Geist Mono" }
+        "tallied.faceRoles": { "display": "Unbounded", "text": "Geist", "mono": "Geist Mono" }
       },
       "light": {
         "color": {
