@@ -12,7 +12,7 @@ show them.
 | Folder            | Job                                                                                                                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                             |
-| `.github/`        | CI workflow, Dependabot config and the security policy (`SECURITY.md`)                                                                                               |
+| `.github/`        | CI and live-check workflows, Dependabot config and the security policy (`SECURITY.md`)                                                                               |
 | `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does |
 | `template/`       | The files a user copies to set Tallied up                                                                                                                            |
 | `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                         |
@@ -25,18 +25,27 @@ Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/wor
 which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); and, for
 the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
 
-| Command                                          | What it does                                                                  |
-| ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `bun install --frozen-lockfile --ignore-scripts` | Installs the dependencies from the lockfile, with install scripts off         |
-| `bun run lint`                                   | Checks formatting and lint rules (Biome)                                      |
-| `bun run format`                                 | Fixes formatting and safe lint issues                                         |
-| `bun run typecheck`                              | Type-checks everything in strict mode                                         |
-| `bun run test`                                   | Runs the tests                                                                |
-| `bun run schemas`                                | Rewrites the published JSON Schema files from their TypeBox source            |
-| `bun run build`                                  | Rebuilds the Action bundle and its license notices in `packages/action/dist/` |
-| `node packages/action/scripts/smoke.ts`          | Runs the bundle under Node 24, as GitHub does                                 |
-| `bun packages/core/scripts/leak-test-size.ts`    | Times the leak test at a real account's size and checks the data file's size  |
-| `gitleaks git --redact`                          | Scans the history for secrets                                                 |
+| Command                                                    | What it does                                                                  |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off         |
+| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                      |
+| `bun run format`                                           | Fixes formatting and safe lint issues                                         |
+| `bun run typecheck`                                        | Type-checks everything in strict mode                                         |
+| `bun run test`                                             | Runs the tests                                                                |
+| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source            |
+| `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/` |
+| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                 |
+| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size  |
+| `gitleaks git --redact`                                    | Scans the history for secrets                                                 |
+| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with a token you give it                          |
+
+**The live check.** Tests replay saved GitHub answers, so they can't see GitHub change. `.github/workflows/live-check.yml`
+runs every Monday and by hand, never on a PR or a push: it runs the Action's read path on `main` against GitHub's real
+API for one public account (`stunnas`), with the template's `tallied.yml`, and checks the data file with the schema,
+leak and card checks. The workflow's own token acts for no user, so the reads that ask who the token is are answered
+from that account's public profile, and only public repos are seen. To prove it really read, the account's commits,
+PRs and releases in `stunnas/tallied` over 2026-12-01 to 2026-12-03 must match fixed figures exactly
+(`packages/action/src/live-check.ts`). A red run blocks nothing; it means GitHub, or Tallied's reading of it, changed.
 
 ## Config and data file schemas
 

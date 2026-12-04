@@ -1,0 +1,41 @@
+# The weekly live check: runs Tallied's read path on main against GitHub's real API for one public account, and
+# checks the result against a known, fixed span of that account's activity (packages/action/src/live-check.ts).
+# Fixture tests can't see GitHub change; this can. It never runs on a PR or a push, so an unchanged commit going red
+# blocks nothing; it has read-only permissions and only the workflow's own token, no stored secrets.
+# Actions are pinned to full commit SHAs (tag in the comment) so a changed tag can't change what runs.
+name: Live check
+
+on:
+  schedule:
+    - cron: "17 7 * * 1" # Mondays
+  workflow_dispatch:
+
+concurrency:
+  group: live-check
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  BUN_VERSION: 1.4.4 # released 2026-10-22; the same Bun as CI
+
+jobs:
+  live-check:
+    name: Live check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install from the lockfile, with install scripts off
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Read one public account and check it against the known input
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun packages/action/scripts/live-check.ts
