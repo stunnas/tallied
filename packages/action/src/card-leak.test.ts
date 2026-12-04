@@ -19,6 +19,7 @@ const terms: LeakTerms = {
 };
 
 describe("a private name cut to fit a card", () => {
+  // The visible text is caught as a cut name; <desc> and the alt text are never cut, so they hold the whole name.
   test("is caught in what the card shows, in its <desc> and in its alt text", async () => {
     let visible = "";
     const card = await renderCard(

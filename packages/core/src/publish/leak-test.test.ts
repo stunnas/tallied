@@ -4,7 +4,7 @@ import type { DataFile } from "../schema/data-file.ts";
 import { readDataFile } from "../schema/read-data-file.ts";
 import { checkShape, type ShapeRule } from "./leak-shape.ts";
 import { leakTest } from "./leak-test.ts";
-import type { TextRule } from "./leak-text.ts";
+import { CUT_PREFIX_MIN, type TextRule } from "./leak-text.ts";
 import { publish } from "./publish.ts";
 import { ACME_OWNER_ID, collected, config, DATABASE_ID, day, EXPOSE, ID, REPOS, repo } from "./publish-test-data.ts";
 
@@ -362,13 +362,16 @@ describe("leakTest scans the published text", () => {
     ["a private repo's short name cut to 4 characters", "<text>alph…</text>", "cut-name"],
     ["a cut name with a space before the …", "<text>Alph …</text>", "cut-name"],
     ["a cut name whose … is an entity", "<text>alph&#8230;</text>", "cut-name"],
+    ["a cut name whose … is a named entity", "<p>alph&hellip;</p>", "cut-name"],
+    ["a cut name followed by three dots", "alph...", "cut-name"],
   ])("finds %s", (_, text, rule) => {
     expect(run(text)).toContain(rule);
   });
 
   test.each([
     ["a longer word containing a short name", "alphabet soup"],
-    ["a name cut to fewer than 4 characters", "<text>alp…</text>"],
+    ["a name cut to fewer characters than count", `<text>${"alpha".slice(0, CUT_PREFIX_MIN - 1)}…</text>`],
+    ["a cut that starts inside a longer word", "<text>xalph…</text>"],
     ["a private repo's first letters not followed by …", "alph and more"],
     ["a shown repo's full name", "octo-cat/site"],
     ["Tallied's own anonymous label", "Private project 1"],
@@ -439,6 +442,30 @@ describe("leakTest scans the published text", () => {
       terms,
     });
     expect(found.map((v) => v.rule)).toEqual(["private-repo-name"]);
+  });
+
+  test("a private repo named like a published word: a cut of that word isn't flagged, a cut of its full name is", () => {
+    const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: "acme/typescript" } : r));
+    const col = collected(repos, DAYS);
+    const file = publish(col, cfg);
+    const scan = (t: string) =>
+      leakTest({ collected: col, config: cfg, dataFile: file, files: [{ path: "x", text: t }], terms }).map(
+        (v) => v.rule,
+      );
+    expect(scan("<text>TypeScri…</text>")).not.toContain("cut-name");
+    expect(scan("<text>acme/types…</text>")).toContain("cut-name");
+  });
+
+  test("an unnamed owner's login cut to fit is found", () => {
+    const scan = (text: string) =>
+      leakTest({
+        collected: c,
+        config: cfg,
+        dataFile,
+        files: [{ path: "x", text }],
+        terms: { ...terms, unnamedOwners: [{ login: "acme-corp" }] },
+      }).map((v) => v.rule);
+    expect(scan("<text>by acme-co…</text>")).toContain("cut-name");
   });
 
   test("an owner's node ID is found as written, and matched case-sensitively", () => {

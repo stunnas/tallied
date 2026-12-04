@@ -6,7 +6,9 @@
 //
 // A name a card cut to fit is caught too: the first 4 or more characters of a private repo's name (owner/name, and its
 // short name unless it's a published word) or an unnamed owner's login, followed by "…". A shown name cut to the same
-// letters fails the test as well, which is safe; a cut shorter than 4 characters isn't counted.
+// letters fails the test as well, which is safe; a cut shorter than 4 characters isn't counted. "…" may be written as
+// the character, an entity or three dots, but must follow the letters in the same text: a renderer that put it in its
+// own element would get past this.
 //
 // Private repos' numeric IDs are matched as whole numbers. A count that happens to equal one fails the test too, which
 // is safe: such IDs are large, so it's rare. Not covered here: owners' numeric IDs, which aren't collected; logs and
@@ -141,25 +143,29 @@ function buildChecks(terms: LeakTerms, inDataFile: boolean): Check[] {
   return checks;
 }
 
+/** `text` as a pattern that matches it as written. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
 /** The fewest characters of a cut name that count as showing it. */
 export const CUT_PREFIX_MIN = 4;
 
 /**
  * A pattern matching the start of any of `words`, at least CUT_PREFIX_MIN characters and shorter than the word, followed
- * by "…" (spaces between allowed), at the start of a word. Each word is one nested group, `alph(?:a(?:-(?:x)?)?)?`, so
+ * by "…" or "..." (spaces between allowed), at the start of a word. Each word is one nested group, `alph(?:a(?:-(?:x)?)?)?`, so
  * a long name doesn't become a long list of prefixes.
  */
 function cutPrefixes(words: readonly string[]): RegExp | undefined {
-  const literal = (c: string) => c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const bodies = [...new Set(words.map((w) => w.toLowerCase()))].flatMap((word) => {
     const chars = Array.from(word);
     if (chars.length <= CUT_PREFIX_MIN) return [];
     const rest = chars.slice(CUT_PREFIX_MIN, -1);
-    const tail = rest.reduceRight((inner, c) => `(?:${literal(c)}${inner})?`, "");
-    return [chars.slice(0, CUT_PREFIX_MIN).map(literal).join("") + tail];
+    const tail = rest.reduceRight((inner, c) => `(?:${escapeRegExp(c)}${inner})?`, "");
+    return [chars.slice(0, CUT_PREFIX_MIN).map(escapeRegExp).join("") + tail];
   });
   if (bodies.length === 0) return undefined;
-  return new RegExp(`(?<![${WORD}])(?:${bodies.join("|")})\\s*\u2026`, "u");
+  return new RegExp(`(?<![${WORD}])(?:${bodies.join("|")})\\s*(?:\u2026|\\.{3})`, "u");
 }
 
 /** A pattern matching any of `words`, as whole words (not part of a longer name) when `wholeWord`. */
@@ -168,7 +174,7 @@ function alternation(words: readonly string[], wholeWord: boolean, caseSensitive
   if (unique.length === 0) return undefined;
   const body = unique
     .sort((a, b) => b.length - a.length)
-    .map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
+    .map(escapeRegExp)
     .join("|");
   return wholeWord ? new RegExp(`(?<![${WORD}])(?:${body})(?![${WORD}])`) : new RegExp(`(?:${body})`);
 }
@@ -237,7 +243,17 @@ function decodePartly(run: string): string {
 }
 
 function entitiesDecoded(text: string): string {
-  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sol: "/", period: "." };
+  const named: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    sol: "/",
+    period: ".",
+    hellip: "\u2026",
+    mldr: "\u2026",
+  };
   return text.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-z]+);/g, (whole, body: string) => {
     if (!body.startsWith("#")) return named[body] ?? whole;
     const code = /^#[xX]/.test(body) ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
