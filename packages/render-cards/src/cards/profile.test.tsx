@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { CARD_WIDTHS, renderCard } from "../card/render.tsx";
 import { CARD, PRESETS } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
-import { type ProfileFigures, profileCard } from "./profile.tsx";
+import { LANGUAGE_LOGOS } from "./language-logos.ts";
+import { type ProfileFigures, type ProfileLook, profileCard } from "./profile.tsx";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 
@@ -178,6 +179,89 @@ describe("the profile card", () => {
     expect(card.alt).toContain("Languages: TypeScript 100%, Rust <1%.");
   });
 });
+
+describe("the language marks", () => {
+  const logo = (name: string) => LANGUAGE_LOGOS[name]?.path ?? "missing";
+  const legendOf = async (names: readonly string[], look: ProfileLook = NARROW) =>
+    (
+      await renderCard(
+        profileCard({ ...FIGURES, languages: names.map((name) => ({ name, share: 1 / names.length })) }, look),
+        FONTS,
+      )
+    ).svg;
+
+  test("a logo its owner lets cards tint is drawn in the language's chart color", async () => {
+    const svg = await legendOf(["TypeScript", "JavaScript"]);
+    expect(svg).toMatch(
+      new RegExp(`<g class="fill-chart-1" transform="[^"]+"><path d="${exactly(logo("TypeScript"))}"/>`),
+    );
+    expect(svg).toMatch(
+      new RegExp(`<g class="fill-chart-2" transform="[^"]+"><path d="${exactly(logo("JavaScript"))}"/>`),
+    );
+  });
+
+  test("a black-or-white logo is drawn in those, with its chart color as a bar under it", async () => {
+    const svg = await legendOf(["TypeScript", "Go"]);
+    expect(svg).toMatch(
+      new RegExp(
+        `<g class="fill-mono-logo" transform="[^"]+"><path d="${exactly(logo("Go"))}"/></g><rect class="fill-chart-2" y="`,
+      ),
+    );
+    expect(svg).not.toMatch(/<g class="fill-chart-2" transform="[^"]+"><path/);
+    // The bar is under the logo, not over it, and inside the legend row (the figure style's 20 px line).
+    const [, top, bar] =
+      svg.match(
+        /<g class="fill-mono-logo" transform="translate\(0 ([0-9.]+)\)[^"]*">.*?<rect [^>]*y="([0-9.]+)" width="12" height="2"/,
+      ) ?? [];
+    expect(Number(bar)).toBeGreaterThanOrEqual(Number(top) + 12);
+    expect(Number(bar) + 2).toBeLessThanOrEqual(20);
+  });
+
+  test("black-or-white means exactly black on light and white on dark, following the reader's scheme on auto", async () => {
+    expect(await legendOf(["Go"], { ...NARROW, mode: "light" })).toContain(".fill-mono-logo{fill:#000000}");
+    expect(await legendOf(["Go"])).toContain(".fill-mono-logo{fill:#ffffff}");
+    const auto = await legendOf(["Go"], { ...NARROW, mode: "auto" });
+    expect(auto).toMatch(
+      /\.fill-mono-logo\{fill:#000000\}.*@media \(prefers-color-scheme: dark\)\{[^@]*\.fill-mono-logo\{fill:#ffffff\}/,
+    );
+  });
+
+  test("a language with no logo, and Other, keep the three-dot mark", async () => {
+    const svg = await legendOf(["Python", "Java", "Other"]);
+    expect(svg.match(/<circle cx="5" cy="12" r="2.5"\/>/g)).toHaveLength(3);
+    expect(svg).not.toContain('fill-mono-logo"');
+  });
+
+  test("a logo whose licence asks for credit puts it in <metadata>, once, and only while it's drawn", async () => {
+    const credit = LANGUAGE_LOGOS.Rust?.credit ?? "missing";
+    const rust = await legendOf(["Rust", "TypeScript"]);
+    expect(rust).toContain(`<metadata>${credit.replaceAll("&", "&amp;")}</metadata>`);
+    expect(await legendOf(["TypeScript", "Go"])).not.toContain("<metadata>");
+    const both = await legendOf(["Rust", "HTML"]);
+    expect(both.match(/<metadata>/g)).toHaveLength(1);
+    expect(both).toContain(LANGUAGE_LOGOS.HTML?.credit ?? "missing");
+    // One logo for two languages: its credit once.
+    const godot = await legendOf(["GDScript", "Godot Resource"]);
+    expect(godot.split(LANGUAGE_LOGOS.GDScript?.credit ?? "missing")).toHaveLength(2);
+    // The credit isn't part of what the card says.
+    expect((await renderCard(profileCard({ ...FIGURES }, NARROW), FONTS)).alt).not.toContain("CC BY");
+  });
+
+  test("every logo passes the card check, at both widths and in both modes", async () => {
+    const names = Object.keys(LANGUAGE_LOGOS);
+    for (let i = 0; i < names.length; i += 4) {
+      for (const width of ["narrow", "wide"] as const) {
+        const look = { preset: "signal", mode: i % 8 === 0 ? "auto" : "light", width } as const;
+        expect(await legendOf(names.slice(i, i + 4), look)).toContain("<svg");
+      }
+    }
+  });
+});
+
+/** A string as a regular expression matching it exactly. */
+function exactly(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 const NARROW = { preset: "signal", mode: "dark", width: "narrow" } as const;
 const CTX = { width: 362, fit: (_style: unknown, text: string) => ({ text, cut: false, width: text.length * 7 }) };

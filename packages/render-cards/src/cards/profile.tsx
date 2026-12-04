@@ -9,14 +9,17 @@
 //
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
 // ProfileFigures this mirrors; the Action's profile-card test keeps the two in step).
-// Until language logos are added, every language's legend mark is the three-dot mark, which the design gives a
-// language with no logo and Other.
+// Each language's legend mark is its logo (language-logos.ts) where its owner allows a card to draw it: tinted in its
+// chart color, or, where the owner allows only black or white, in those, with the chart color as a bar under it. A
+// language with no logo, and Other, keep the three-dot mark. A logo whose licence asks for credit puts it in the card's
+// <metadata>.
 
 import { baseline, Line, type LinePart } from "../card/components.tsx";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { type ColorRole, RADIUS, SPACE, STYLES, slug, type TypeStyle } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
+import { LANGUAGE_LOGOS, type LanguageLogo } from "./language-logos.ts";
 import { type IconShape, TROPHY_ICONS } from "./trophy-icons.ts";
 
 export interface ProfileFigures {
@@ -52,7 +55,14 @@ const BADGE = {
   gap: SPACE[3],
   between: SPACE[3],
 };
-const LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
+const LEGEND = {
+  mark: SPACE[4],
+  markGap: SPACE[3],
+  colGap: SPACE[4],
+  rowGap: SPACE[2],
+  under: SPACE[1],
+  underGap: SPACE[1] / 2,
+};
 /** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
 
@@ -79,6 +89,7 @@ interface Texts {
     readonly text: string;
     readonly share: number;
     readonly color: ColorRole;
+    readonly logo: LanguageLogo | undefined;
   }[];
   readonly trophies: readonly string[];
   readonly meta: string;
@@ -103,6 +114,7 @@ function textsOf(figures: ProfileFigures): Texts {
       text: `${l.name} ${percent(l.share)}`,
       share: l.share,
       color: chartColor(l.name, i),
+      logo: Object.hasOwn(LANGUAGE_LOGOS, l.name) ? LANGUAGE_LOGOS[l.name] : undefined,
     })),
     trophies: figures.trophies.map((t) => t.name),
     meta: metaText(figures.repos),
@@ -134,6 +146,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
     look,
     title: `Tallied profile card for @${figures.login}`,
     description: description(figures, t),
+    credits: [...new Set(t.languages.flatMap((l) => (l.logo?.credit === undefined ? [] : [l.logo.credit])))],
     texts: [
       { style: "label", text: t.loginBefore },
       { style: "label", text: figures.login },
@@ -312,14 +325,7 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layou
     const y = Math.floor(i / columns) * (row + LEGEND.rowGap);
     return (
       <g transform={`translate(${x} ${y})`}>
-        <g
-          class={`fill-${slug(language.color)}`}
-          transform={`translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`}
-        >
-          <circle cx={5} cy={12} r={2.5} />
-          <circle cx={12} cy={12} r={2.5} />
-          <circle cx={19} cy={12} r={2.5} />
-        </g>
+        {mark(language.logo, language.color, row)}
         <Line
           style="figure"
           fitted={ctx.fit("figure", language.text, cell - LEGEND.mark - LEGEND.markGap)}
@@ -330,6 +336,42 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layou
     );
   });
   return { height: rowCount * row + (rowCount - 1) * LEGEND.rowGap, tree: <>{trees}</> };
+}
+
+/** A language's legend mark: its logo, or the three-dot mark for a language with none and Other. */
+function mark(logo: LanguageLogo | undefined, color: ColorRole, row: number): Child {
+  const box = `translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`;
+  if (logo === undefined) {
+    return (
+      <g class={`fill-${slug(color)}`} transform={box}>
+        <circle cx={5} cy={12} r={2.5} />
+        <circle cx={12} cy={12} r={2.5} />
+        <circle cx={19} cy={12} r={2.5} />
+      </g>
+    );
+  }
+  if (logo.color === "chart") {
+    return (
+      <g class={`fill-${slug(color)}`} transform={box}>
+        <path d={logo.path} />
+      </g>
+    );
+  }
+  // Black or white only: the logo in those, and its chart color as a short bar under it, in the row's spare height.
+  return (
+    <>
+      <g class="fill-mono-logo" transform={box}>
+        <path d={logo.path} />
+      </g>
+      <rect
+        class={`fill-${slug(color)}`}
+        y={(row + LEGEND.mark) / 2 + LEGEND.underGap}
+        width={LEGEND.mark}
+        height={LEGEND.under}
+        rx={LEGEND.under / 2}
+      />
+    </>
+  );
 }
 
 function icon(id: string): Child {
