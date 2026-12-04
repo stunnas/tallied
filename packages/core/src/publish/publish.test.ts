@@ -296,19 +296,27 @@ describe("commit style and sessions", () => {
     const early = { ...day(D2, ID.named, 1), commitTimes: [Date.parse(`${D2}T00:30:00Z`)] };
     const out = publish(collected(REPOS, [late, early]), cfg);
     const row = (date: string, group: string | null) => out.days.find((r) => r.date === date && r.group === group);
-    expect(row(D, "Studio")).toMatchObject({ sessions: 1, sessionMinutes: 60 });
-    expect(row(D2, "Studio")).toMatchObject({ commits: 1, sessions: 0, sessionMinutes: 0 });
+    expect(row(D, "Studio")).toMatchObject({ sessions: 1, sessionMinutes: 60, sessionLengths: [0, 0, 1, 0] });
+    expect(row(D2, "Studio")).toMatchObject({
+      commits: 1,
+      sessions: 0,
+      sessionMinutes: 0,
+      sessionLengths: [0, 0, 0, 0],
+    });
     // Each repo's own rows see only its own commits: a lone commit each.
-    expect(out.repoDays.map((r) => [r.date, r.repo, r.sessions, r.sessionMinutes])).toEqual([
-      [D, "r1", 1, 0],
-      [D2, "r2", 1, 0],
+    expect(out.repoDays.map((r) => [r.date, r.repo, r.sessions, r.sessionMinutes, r.sessionLengths])).toEqual([
+      [D, "r1", 1, 0, [1, 0, 0, 0]],
+      [D2, "r2", 1, 0, [1, 0, 0, 0]],
     ]);
+    // What's published reads back, the day with no session of its own included.
+    expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
   });
 
   test("adds up hours from repos that worked at different hours", () => {
-    const morning = day(D, ID.pub, 1);
+    const morning = { ...day(D, ID.pub, 1), subjectLengths: [1, 0, 0, 0, 0] };
     const afternoon = {
       ...day(D, ID.named, 2),
+      subjectLengths: [0, 0, 0, 2, 0],
       commitHours: { "14": 2 },
       commitTimes: [Date.parse(`${D}T14:00:00Z`), Date.parse(`${D}T14:10:00Z`)],
     };
@@ -317,7 +325,9 @@ describe("commit style and sessions", () => {
     expect(row(null)?.commitHours).toEqual({ "9": 1, "14": 2 });
     expect(row("Studio")?.commitHours).toEqual({ "9": 1, "14": 2 });
     // 09:00 and 14:00 are five hours apart: two sessions, of 0 and 10 minutes.
-    expect(row("Studio")).toMatchObject({ sessions: 2, sessionMinutes: 10 });
+    expect(row("Studio")).toMatchObject({ sessions: 2, sessionMinutes: 10, sessionLengths: [2, 0, 0, 0] });
+    // Each bin is added up on its own.
+    expect(row("Studio")?.subjectLengths).toEqual([1, 0, 0, 2, 0]);
   });
 
   test("a group with no activity that day still gets no row, though sizes are always there", () => {
