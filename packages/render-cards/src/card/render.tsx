@@ -10,6 +10,7 @@
 // - What's returned is the card check's output, never the markup as built: a card the check refuses throws.
 
 import { type CardCheck, checkCard } from "../check/check-card.ts";
+import { bidiSafe } from "../escape.ts";
 import type { RemoteSource } from "../fonts/remote.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
@@ -53,8 +54,10 @@ export interface CardSpec {
 export interface RenderedCard {
   readonly svg: string;
   /**
-   * The alt text for an <img> of the card: the description as given, not escaped. Whatever writes it (a README, an
-   * HTML page) escapes it for that place, since it may hold outside text such as repo names.
+   * The alt text for an <img> of the card: the description as bidiSafe leaves it, as <desc> shows it, not escaped.
+   * Whatever writes it (a README, an HTML page) escapes it for that place, since it may hold outside text such as repo
+   * names. It carries no bidi isolation, so a page that shows it as text should give it `dir="auto"` or isolate the
+   * names in it. It has no language either: a screen reader reads it in the page's language, names included.
    */
   readonly alt: string;
   /** In px. */
@@ -130,5 +133,5 @@ export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteS
   );
   const checked = checkCard(svg, { embeddedFonts: embedded.urls });
   if (!checked.ok) throw new CardRefusedError(checked);
-  return { svg: checked.svg, alt: spec.description, width: cardWidth, height };
+  return { svg: checked.svg, alt: bidiSafe(spec.description), width: cardWidth, height };
 }

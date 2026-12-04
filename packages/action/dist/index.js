@@ -18994,15 +18994,35 @@ function buildChecks(terms, inDataFile) {
   }
   add("unnamed-owner", terms.unnamedOwners.map((o) => o.login), true);
   add("unnamed-owner", terms.unnamedOwners.flatMap((o) => o.nodeId === undefined ? [] : [o.nodeId]), false, true);
+  const cut = cutPrefixes([...repoWords, ...keyWords, ...terms.unnamedOwners.map((o) => o.login)]);
+  if (cut !== undefined)
+    checks.push({ rule: "cut-name", caseSensitive: false, pattern: cut });
   add("email", terms.emails, false);
   add("forbidden-term", terms.forbidden ?? [], false);
   return checks;
+}
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+var CUT_PREFIX_MIN = 4;
+function cutPrefixes(words) {
+  const bodies = [...new Set(words.map((w) => w.toLowerCase()))].flatMap((word) => {
+    const chars = Array.from(word);
+    if (chars.length <= CUT_PREFIX_MIN)
+      return [];
+    const rest = chars.slice(CUT_PREFIX_MIN, -1);
+    const tail = rest.reduceRight((inner, c) => `(?:${escapeRegExp(c)}${inner})?`, "");
+    return [chars.slice(0, CUT_PREFIX_MIN).map(escapeRegExp).join("") + tail];
+  });
+  if (bodies.length === 0)
+    return;
+  return new RegExp(`(?<![${WORD}])(?:${bodies.join("|")})\\s*(?:…|\\.{3})`, "u");
 }
 function alternation(words, wholeWord, caseSensitive) {
   const unique = [...new Set(words.filter((w) => w !== "").map((w) => caseSensitive ? w : w.toLowerCase()))];
   if (unique.length === 0)
     return;
-  const body = unique.sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|");
+  const body = unique.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
   return wholeWord ? new RegExp(`(?<![${WORD}])(?:${body})(?![${WORD}])`) : new RegExp(`(?:${body})`);
 }
 function notAsJsonKey(words) {
@@ -19056,7 +19076,17 @@ function decodePartly(run) {
   return out;
 }
 function entitiesDecoded(text) {
-  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sol: "/", period: "." };
+  const named = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    sol: "/",
+    period: ".",
+    hellip: "…",
+    mldr: "…"
+  };
   return text.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-z]+);/g, (whole, body) => {
     if (!body.startsWith("#"))
       return named[body] ?? whole;
@@ -21290,6 +21320,8 @@ var PAINT = spec(COLOR, "fragment");
 var COLOR_VALUE = spec(COLOR);
 var REFERENCE = spec([], "fragment");
 var plain = (...names) => names.map((n) => [n, PLAIN]);
+var oneOf3 = (...keywords) => ({ ...PLAIN, keywords: new Set(keywords) });
+var BIDI_PROPERTIES = set2("direction", "unicode-bidi");
 var PROPERTIES = new Map([
   ["fill", PAINT],
   ["stroke", PAINT],
@@ -21304,6 +21336,8 @@ var PROPERTIES = new Map([
   ["transform", spec(TRANSFORM)],
   ["animation", spec(TIMING)],
   ["animation-timing-function", spec(TIMING)],
+  ["direction", oneOf3("ltr", "rtl")],
+  ["unicode-bidi", oneOf3("isolate", "plaintext")],
   ...plain("opacity", "fill-opacity", "stroke-opacity", "stop-opacity", "flood-opacity", "stroke-width", "stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit", "stroke-linecap", "stroke-linejoin", "fill-rule", "clip-rule", "font-size", "font-weight", "font-style", "font-variant-numeric", "letter-spacing", "word-spacing", "text-anchor", "dominant-baseline", "alignment-baseline", "baseline-shift", "text-decoration", "visibility", "display", "overflow", "paint-order", "vector-effect", "shape-rendering", "text-rendering", "color-interpolation-filters", "mix-blend-mode", "isolation", "transform-origin", "transform-box", "animation-name", "animation-duration", "animation-delay", "animation-iteration-count", "animation-direction", "animation-fill-mode")
 ]);
 var FONT_FACE_PROPERTIES = new Map([
@@ -21703,8 +21737,9 @@ function checkDeclarations(items, allowed, report, line) {
       report.add("css-syntax", line);
       continue;
     }
-    const spec = allowed.get(name.value.toLowerCase());
-    if (spec === undefined) {
+    const property = name.value.toLowerCase();
+    const spec = allowed.get(property);
+    if (spec === undefined || !report.bidiProperties && BIDI_PROPERTIES.has(property)) {
       report.add("css-property", line);
       continue;
     }
@@ -21712,6 +21747,14 @@ function checkDeclarations(items, allowed, report, line) {
   }
 }
 function checkValue(items, spec, report, line) {
+  if (spec.keywords !== undefined) {
+    const words = items.filter((c) => c.type !== "whitespace");
+    const only = words[0];
+    if (words.length !== 1 || only?.type !== "ident" || !spec.keywords.has(only.value.toLowerCase())) {
+      report.add("css-value", line);
+    }
+    return;
+  }
   for (const c of items) {
     switch (c.type) {
       case "whitespace":
@@ -21789,19 +21832,17 @@ function trim(items) {
 }
 
 // packages/render-cards/src/escape.ts
-var TEXT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\r": "&#13;" };
-var ATTRIBUTE = {
-  ...TEXT,
-  '"': "&quot;",
-  "'": "&apos;",
-  "\t": "&#9;",
-  "\n": "&#10;"
-};
+var TEXT = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+var ATTRIBUTE = { ...TEXT, '"': "&quot;", "'": "&apos;", "\t": "&#9;" };
+var BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+function bidiSafe(text) {
+  return text.replace(BIDI_CONTROLS, "").replace(/[\n\r\u0085\u2029]/g, " ");
+}
 function escapeText(text) {
-  return replaceable(text).replace(/[&<>\r]/g, (c) => TEXT[c] ?? c);
+  return replaceable(bidiSafe(text)).replace(/[&<>]/g, (c) => TEXT[c] ?? c);
 }
 function escapeAttribute(text) {
-  return replaceable(text).replace(/[&<>"'\t\n\r]/g, (c) => ATTRIBUTE[c] ?? c);
+  return replaceable(bidiSafe(text)).replace(/[&<>"'\t]/g, (c) => ATTRIBUTE[c] ?? c);
 }
 function isXmlChar(code) {
   return code === 9 || code === 10 || code === 13 || code >= 32 && code <= 55295 || code >= 57344 && code <= 65533 || code >= 65536 && code <= 1114111;
@@ -22085,7 +22126,8 @@ function checkCard(svg, options = {}) {
     add: (rule, line) => violations.push({ rule, line }),
     reference: (id, line) => references.push({ id, line }),
     embeddedFonts: new Set(options.embeddedFonts ?? []),
-    fontFaces: true
+    fontFaces: true,
+    bidiProperties: true
   };
   const elements = allElements(root);
   if (elements.length > MAX_ELEMENTS)

@@ -1,4 +1,4 @@
-export { baseline, Line } from "./card/components.tsx";
+export { baseline, Line, type LinePart } from "./card/components.tsx";
 export type { CardText } from "./card/fonts.ts";
 export {
   CARD_WIDTHS,

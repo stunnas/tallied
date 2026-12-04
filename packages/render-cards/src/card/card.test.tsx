@@ -5,18 +5,20 @@ import { parse } from "opentype.js";
 import { checkCard } from "../check/check-card.ts";
 import type { RemoteSource } from "../fonts/remote.ts";
 import { renderSvg } from "../jsx/render.ts";
-import type { Fitted } from "../text/measure.ts";
+import { type Fitted, width as measuredWidth, runs } from "../text/measure.ts";
+import { loadShaper } from "../text/shape.ts";
 import { baseline, Line } from "./components.tsx";
 import { prepareFonts } from "./fonts.ts";
 import { CARD_WIDTHS, CardRefusedError, type CardSpec, renderCard } from "./render.tsx";
-import { CARD, COLOR_ROLES, colors, faceFamilies, PRESETS, STYLES, themeCss } from "./theme.ts";
+import { TEXT_SAMPLES } from "./text-samples.ts";
+import { CARD, COLOR_ROLES, colors, faceFamilies, PRESETS, STYLES, type TypeStyle, themeCss } from "./theme.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 const LONG = "@example · a-very-long-repository-name-that-will-not-fit-in-a-narrow-card";
 /** A name in five scripts the preset faces don't cover: Arabic, Hebrew, Chinese, Korean and an emoji. */
 const SCRIPTS = "مرحبا שלום 漢字 한국어 😀";
 
-/** Stands in for downloads with small fixtures of the remote fonts, which hold only SCRIPTS' characters. */
+/** Stands in for downloads with small fixtures of the remote fonts, cut to the characters in fixtures/text.txt. */
 const fixtures: RemoteSource & { asked: string[] } = {
   asked: [],
   async get(font) {
@@ -273,6 +275,169 @@ describe("a card's fonts for other scripts", () => {
       fixtures,
     );
     expect(card.svg).toContain(`>${SCRIPTS}</text>`);
+  });
+});
+
+describe("right-to-left and mixed text", () => {
+  test("bidi controls in a name are removed from what's drawn, the <desc> and the alt text", async () => {
+    const name = "\u202eevil\u2069 name\u2066";
+    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, name), FONTS);
+    expect(card.svg).not.toMatch(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u);
+    expect(card.svg).toContain(">evil name</text>");
+    expect(card.svg).toContain('<desc id="card-desc">1,284 commits this year by evil name</desc>');
+    expect(card.alt).toBe("1,284 commits this year by evil name");
+  });
+
+  test('a name in a line of several parts is its own isolated paragraph, its "…" inside', () => {
+    const part = (text: string) => ({ text, cut: text.endsWith("…"), width: 10 });
+    const line = renderSvg(
+      <Line
+        style="body"
+        y={10}
+        fitted={[
+          { fitted: part("by ") },
+          { fitted: part("مرحبا 123…"), isolate: true },
+          { fitted: part(": 45 stars") },
+        ]}
+      />,
+    );
+    expect(line).toContain(`>by <tspan unicode-bidi="plaintext">مرحبا 123…</tspan>: 45 stars</text>`);
+    expect(renderSvg(<Line style="body" y={10} fitted={[{ fitted: part("") }]} />)).toBe("");
+    // A name fitted to nothing drops out, isolation and all.
+    const empty = renderSvg(
+      <Line
+        style="body"
+        y={10}
+        fitted={[{ fitted: part("by ") }, { fitted: part(""), isolate: true }, { fitted: part(": 45") }]}
+      />,
+    );
+    expect(empty).toContain(">by : 45</text>");
+    expect(empty).not.toContain("<tspan");
+  });
+
+  test('each line is its own bidi paragraph, so a right-to-left name reads in order and its "…" goes on its left', () => {
+    const line = renderSvg(<Line style="body" fitted={{ text: "مرحبا…", cut: true, width: 40 }} y={10} />);
+    expect(line).toContain(` unicode-bidi="plaintext">مرحبا…</text>`);
+  });
+});
+
+/**
+ * Each line of text a card draws (its parts joined), measured again from the card as written: with the faces it embeds, in the order its
+ * style's font-family lists them, so a face left out of the card or a glyph left out of a subset shows up here. Also
+ * says whether any character fell to the reader's own fonts.
+ */
+async function drawnLines(svg: string) {
+  const fonts = new Map<string, Uint8Array>();
+  for (const [, name, data] of svg.matchAll(
+    /@font-face\{font-family:"(f\d+)";src:url\("data:font\/ttf;base64,([^"]+)"\)/g,
+  )) {
+    fonts.set(name ?? "", Uint8Array.from(Buffer.from(data ?? "", "base64")));
+  }
+  const families = new Map<string, string[]>();
+  for (const [, style, list] of svg.matchAll(/\.t-([a-z-]+)\{font-family:([^;]+);/g)) {
+    families.set(
+      style ?? "",
+      [...(list ?? "").matchAll(/"(f\d+)"/g)].map((m) => m[1] ?? ""),
+    );
+  }
+  const fromXml = (t: string) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const lines: { style: TypeStyle; text: string; width: number; fallback: boolean }[] = [];
+  for (const [, style, inner] of svg.matchAll(/<text class="t-([a-z-]+) [^"]*"[^>]*>(.*?)<\/text>/g)) {
+    const text = (inner ?? "").replace(/<[^>]*>/g, "");
+    if (!(style !== undefined && style in STYLES)) throw new Error(`a line has an unknown style: ${style}`);
+    const lineStyle = style as TypeStyle;
+    const shapers = await Promise.all(
+      (families.get(lineStyle) ?? []).map((name) => loadShaper(fonts.get(name) ?? new Uint8Array())),
+    );
+    const metrics = STYLES[lineStyle];
+    const drawn = fromXml(text);
+    lines.push({
+      style: lineStyle,
+      text: drawn,
+      width: measuredWidth(drawn, shapers, metrics.size, metrics.letterSpacing),
+      fallback: runs(drawn, shapers).some((run) => run.face === undefined && run.text.trim() !== ""),
+    });
+    for (const shaper of shapers) shaper.dispose();
+  }
+  return lines;
+}
+
+describe("Card text fits", () => {
+  test("the test fonts hold every character of the samples", () => {
+    const held = new Set(readFileSync(new URL("../fonts/fixtures/text.txt", import.meta.url), "utf8"));
+    for (const text of Object.values(TEXT_SAMPLES)) for (const c of text) expect([c, held.has(c)]).toEqual([c, true]);
+  });
+
+  // Every sample, in a small and a large style, on one card per preset and width, and each also as an isolated name
+  // between fixed text ("by …: 45 stars"), fitted to the width the fixed parts leave. Measured again from the faces the
+  // card embeds, each line fits the safe area with no character left to the reader's fonts, and the card passes the
+  // card check, which renderCard runs.
+  const lines = Object.entries(TEXT_SAMPLES).flatMap(([name, text]) => [
+    { name, style: "body" as const, text },
+    { name, style: "heading" as const, text },
+  ]);
+  const BEFORE = "by ";
+  const AFTER = ": 45 stars";
+  const cases = PRESETS.flatMap((preset) => CARD_WIDTHS.map((width) => [preset, width] as const));
+
+  test.each(cases)("%s, %s", async (preset, width) => {
+    const fitted: { name: string; style: string; fitted: Fitted; width: number }[] = [];
+    const card = await renderCard(
+      {
+        look: { preset, mode: "auto", width },
+        title: "Text samples",
+        description: Object.values(TEXT_SAMPLES).join(" / "),
+        texts: [
+          ...lines.map(({ style, text }) => ({ style, text })),
+          { style: "body" as const, text: BEFORE },
+          { style: "body" as const, text: AFTER },
+        ],
+        layout(ctx) {
+          let top = 0;
+          const tree = lines.map(({ name, style, text }) => {
+            const line = ctx.fit(style, text);
+            fitted.push({ name, style, fitted: line, width: ctx.width });
+            const y = baseline(style, top);
+            top += STYLES[style].lineHeight;
+            return <Line style={style} fitted={line} y={y} />;
+          });
+          for (const [name, text] of Object.entries(TEXT_SAMPLES)) {
+            const before = ctx.fit("body", BEFORE);
+            const after = ctx.fit("body", AFTER);
+            const fittedName = ctx.fit("body", text, ctx.width - before.width - after.width);
+            const joined = before.text + fittedName.text + after.text;
+            fitted.push({
+              name: `${name} as a part`,
+              style: "body",
+              fitted: { text: joined, cut: fittedName.cut, width: before.width + fittedName.width + after.width },
+              width: ctx.width,
+            });
+            const parts = [{ fitted: before }, { fitted: fittedName, isolate: true }, { fitted: after }];
+            tree.push(<Line style="body" fitted={parts} y={baseline("body", top)} />);
+            top += STYLES.body.lineHeight;
+          }
+          return { height: top, tree: <>{tree}</> };
+        },
+      },
+      FONTS,
+      fixtures,
+    );
+    expect(card.width).toBe(CARD.widths[width]);
+    for (const line of fitted) {
+      // Cut, never to nothing but its "…".
+      expect(line.fitted.text.length).toBeGreaterThan(1);
+    }
+    // Measured again from the card as written, every line fits the safe area, drawn only in faces the card embeds.
+    const drawn = await drawnLines(card.svg);
+    expect(drawn.map((line) => line.text)).toEqual(fitted.map((line) => line.fitted.text));
+    for (const line of drawn) {
+      expect([line.text, line.width <= CARD.widths[width] - CARD.padding * 2]).toEqual([line.text, true]);
+      expect([line.text, line.fallback]).toEqual([line.text, false]);
+    }
+    // The long Latin name never fits whole, so it's cut, and the cut is what the card shows.
+    const latin = fitted.find((line) => line.name === "latin" && line.style === "heading");
+    expect(latin?.fitted.cut).toBe(true);
+    expect(card.svg).toContain(`>${latin?.fitted.text}</text>`);
   });
 });
 

@@ -160,6 +160,16 @@ describe("measuring across faces", () => {
     expect(fitted.width).toBeLessThanOrEqual(plain);
   });
 
+  test("in text with a cursive script, letter spacing counts only where it widens, since CSS Text 3 says not to and Chromium doesn't", () => {
+    // Arabic: Chromium spaces neither its letters nor the hyphens between them, so a negative spacing isn't subtracted.
+    const text = "ab مستودع-عربي";
+    const plain = width(text, [orbitron, geist], 20);
+    expect(width(text, [orbitron, geist], 20, -0.5)).toBe(plain);
+    expect(width(text, [orbitron, geist], 20, 2)).toBeCloseTo(plain + 2 * graphemes(text).length, 9);
+    // Hebrew isn't cursive: spaced as Latin is.
+    expect(width("שלום", [orbitron, geist], 20, -0.5)).toBeCloseTo(width("שלום", [orbitron, geist], 20) - 2, 9);
+  });
+
   test("width is the sum of the runs at the size", () => {
     const sum = runs("ab·ab", [orbitron, geist]).reduce((total, r) => total + r.em, 0);
     expect(width("ab·ab", [orbitron, geist], 20)).toBeCloseTo(sum * 20, 9);
