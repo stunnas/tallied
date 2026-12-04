@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { subsetFace } from "../fonts/faces.ts";
-import { HARFBUZZ_SHA256, wasmProblem } from "../fonts/harfbuzz-wasm.ts";
+import { wasmProblem } from "../fonts/harfbuzz-wasm.ts";
 import { ELLIPSIS, FALLBACK_EM, fit, graphemes, runs, width } from "./measure.ts";
-import { loadShaper, type Shaper } from "./shape.ts";
+import { fontProblem, loadShaper, MAX_SHAPE_UNITS, type Shaper } from "./shape.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 const shaperFor = async (family: string, weight: number, text: string, opticalSize?: number) =>
@@ -53,15 +53,51 @@ describe("shaping", () => {
 
   test("refuses bytes that aren't a font, and a shaper used after dispose", async () => {
     await expect(loadShaper(new Uint8Array(32))).rejects.toThrow("aren't a TrueType or OpenType font");
+    const header = (tables: number, size = 12 + tables * 16) => {
+      const bytes = new Uint8Array(size);
+      new DataView(bytes.buffer).setUint32(0, 0x00010000);
+      new DataView(bytes.buffer).setUint16(4, tables);
+      return bytes;
+    };
+    expect(fontProblem(header(0))).toBe("the font has no head, cmap, hhea, hmtx table");
+    expect(fontProblem(header(4, 20))).toBe("the font's table directory runs past its end");
+    const pastEnd = header(1);
+    new DataView(pastEnd.buffer).setUint32(12 + 12, 1000);
+    expect(fontProblem(pastEnd)).toBe("a table runs past the font's end");
+    await expect(loadShaper(header(0))).rejects.toThrow("no head, cmap, hhea, hmtx table");
     const geist = await shaperFor("Geist", 400, "a");
     geist.dispose();
     geist.dispose();
     expect(() => geist.shape("a")).toThrow("disposed");
   });
 
+  test("refuses text past MAX_SHAPE_UNITS rather than measure part of it", async () => {
+    const geist = await shaperFor("Geist", 400, "a");
+    expect(geist.shape("a".repeat(MAX_SHAPE_UNITS)).em).toBeGreaterThan(0);
+    expect(() => geist.shape("a".repeat(MAX_SHAPE_UNITS + 1))).toThrow(`over ${MAX_SHAPE_UNITS}`);
+    geist.dispose();
+  });
+
+  test("grows its memory for large fonts and still measures the same", async () => {
+    // Whole font files, several times the wasm's starting memory of 256 KB, force it to grow while shapers are live.
+    const whole = [
+      "unbounded/Unbounded[wght].ttf",
+      "ibmplexsans/IBMPlexSans[wdth,wght].ttf",
+      "geist/Geist[wght].ttf",
+    ].map((path) => new Uint8Array(readFileSync(new URL(encodeURI(path), FONTS))));
+    const shapers = await Promise.all(whole.map((bytes) => loadShaper(bytes)));
+    const geistWhole = shapers[2];
+    if (geistWhole === undefined) throw new Error("unreachable");
+    // Geist's default instance is weight 400, so the whole file measures as the 400 subset does.
+    const geistSubset = await shaperFor("Geist", 400, SAMPLE);
+    expect(width(SAMPLE, [geistWhole], 32)).toBeCloseTo(width(SAMPLE, [geistSubset], 32), 6);
+    for (const shaper of [...shapers, geistSubset]) shaper.dispose();
+  });
+
   test("the shaper's wasm is the pinned one", () => {
     const bytes = readFileSync(fileURLToPath(import.meta.resolve("harfbuzzjs/dist/harfbuzz.wasm")));
-    expect(wasmProblem(bytes, HARFBUZZ_SHA256["harfbuzz.wasm"], "harfbuzz.wasm")).toBeUndefined();
+    expect(wasmProblem(bytes, "harfbuzz.wasm")).toBeUndefined();
+    expect(wasmProblem(new Uint8Array([1]), "harfbuzz.wasm", "0".repeat(64))).toStartWith("harfbuzz.wasm has SHA-256 ");
   });
 });
 
@@ -95,6 +131,25 @@ describe("measuring across faces", () => {
     expect(width("漢", [], 10)).toBe(FALLBACK_EM * 10);
   });
 
+  test("joiners and variation selectors don't decide the face; every other code point does", async () => {
+    const baseOnly = await shaperFor("Geist", 400, "ae");
+    const withAccent = await shaperFor("Geist", 400, "ae\u0301");
+    // The face has "a" but no variation selector: it still draws the grapheme.
+    expect(runs("a\ufe0f", [baseOnly]).map((r) => r.face)).toEqual([0]);
+    expect(runs("a\u{e0100}", [baseOnly]).map((r) => r.face)).toEqual([0]);
+    // A lone joiner goes to the first face.
+    expect(runs("\u200d", [baseOnly, withAccent]).map((r) => r.face)).toEqual([0]);
+    // "e" plus a combining accent goes whole to the face that has both, not split across faces.
+    expect(runs("e\u0301", [baseOnly, withAccent]).map((r) => [r.text, r.face])).toEqual([["e\u0301", 1]]);
+    baseOnly.dispose();
+    withAccent.dispose();
+  });
+
+  test("empty text has no runs and no width", () => {
+    expect(runs("", [orbitron, geist])).toEqual([]);
+    expect(width("", [orbitron, geist], 16)).toBe(0);
+  });
+
   test("width is the sum of the runs at the size", () => {
     const sum = runs("ab·ab", [orbitron, geist]).reduce((total, r) => total + r.em, 0);
     expect(width("ab·ab", [orbitron, geist], 20)).toBeCloseTo(sum * 20, 9);
@@ -123,7 +178,9 @@ describe("fitting", () => {
   });
 
   test("spaces before the … are dropped", () => {
-    const max = width("abc …", [geist], 16) - 0.01;
+    // "abc …" fits untrimmed, so only trimming the space gives "abc…".
+    const max = width("abc …", [geist], 16) + 0.01;
+    expect(width("abc d…", [geist], 16)).toBeGreaterThan(max);
     expect(fit("abc defgh", [geist], 16, max).text).toBe("abc…");
   });
 
@@ -142,6 +199,31 @@ describe("fitting", () => {
         const whole = parts.map((_, n) => parts.slice(0, n).join(""));
         expect(whole).toContain(kept);
       }
+    }
+  });
+
+  test("empty text fits whole, and no room at all gives nothing", () => {
+    expect(fit("", [geist], 16, 10)).toEqual({ text: "", cut: false, width: 0 });
+    expect(fit("abc", [geist], 16, 0)).toEqual({ text: "", cut: true, width: 0 });
+  });
+
+  test("text past MAX_SHAPE_UNITS is cut to it first, then fitted", () => {
+    const fitted = fit("a".repeat(MAX_SHAPE_UNITS * 2), [geist], 16, 200);
+    expect(fitted.cut).toBe(true);
+    expect(fitted.text.endsWith(ELLIPSIS)).toBe(true);
+    expect(fitted.width).toBeLessThanOrEqual(200);
+  });
+
+  test("when kerning makes a longer prefix narrower, what's kept still fits", () => {
+    // A stand-in face whose widths don't grow with the prefix: "abc…" is narrower than "ab…".
+    const uneven: Shaper = {
+      covers: () => true,
+      shape: (text) => ({ em: text === "abc…" ? 2 : text.length, missing: false }),
+      dispose: () => {},
+    };
+    for (let max = 1; max <= 7; max++) {
+      const fitted = fit("abcdef", [uneven], 1, max);
+      expect(fitted.width).toBeLessThanOrEqual(max);
     }
   });
 

@@ -2,8 +2,8 @@
 // out itself:
 //
 // - Each grapheme (a user-perceived character, such as an emoji sequence or a letter with its accents) is drawn by the
-//   first face in the chain that has a glyph for every code point in it, apart from joiners and variation selectors,
-//   which a face may draw as nothing. Consecutive graphemes for the same face form a run, shaped as one piece.
+//   first face in the chain that has a glyph for every code point in it, apart from the zero-width joiner and the
+//   variation selectors (VS1 to VS256), which a face may draw as nothing. Consecutive graphemes for the same face form a run, shaped as one piece.
 // - A grapheme no face covers is drawn by the reader's system fallback, which can't be measured, so it counts as
 //   FALLBACK_EM, an assumed bound for system fallback glyphs.
 // - Text that doesn't fit is cut at a grapheme boundary and ends with "…", so no emoji or accented letter is split.
@@ -11,15 +11,15 @@
 //
 // Kerning between two runs in different faces isn't counted: a browser doesn't kern across fonts either.
 
-import type { Shaper } from "./shape.ts";
+import { MAX_SHAPE_UNITS, type Shaper } from "./shape.ts";
 
 /** The assumed width, in em, of a grapheme no embedded face covers. */
 export const FALLBACK_EM = 1.5;
 
 export const ELLIPSIS = "…";
 
-/** Code points a face may leave without a glyph: the zero-width joiner and the variation selectors. */
-const IGNORABLE = /[‍︀-️]/u;
+/** Code points a face may leave without a glyph: the zero-width joiner and the variation selectors VS1 to VS256. */
+const IGNORABLE = /[\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/u;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -75,27 +75,41 @@ export interface Fitted {
 }
 
 /**
- * `text` as it fits in `maxWidth` px at `size` px: whole when it fits, otherwise the longest grapheme prefix that fits
- * with "…" after it (trailing spaces dropped before the "…").
+ * `text` as it fits in `maxWidth` px at `size` px: whole when it fits, otherwise a grapheme prefix that fits with "…"
+ * after it (trailing spaces dropped before the "…"), the longest one when widths grow with the prefix, as they almost
+ * always do; or nothing when not even "…" fits. Text longer than
+ * MAX_SHAPE_UNITS is cut to that first, at a grapheme boundary, since no card line holds that much.
  */
 export function fit(text: string, faces: readonly Shaper[], size: number, maxWidth: number): Fitted {
-  const whole = width(text, faces, size);
-  if (whole <= maxWidth) return { text, cut: false, width: whole };
-  const parts = graphemes(text);
+  let parts = graphemes(text);
+  let capped = false;
+  if (text.length > MAX_SHAPE_UNITS) {
+    let units = 0;
+    const kept: string[] = [];
+    for (const part of parts) {
+      if (units + part.length > MAX_SHAPE_UNITS - ELLIPSIS.length) break;
+      kept.push(part);
+      units += part.length;
+    }
+    parts = kept;
+    capped = true;
+  }
+  if (!capped) {
+    const whole = width(text, faces, size);
+    if (whole <= maxWidth) return { text, cut: false, width: whole };
+  }
   const cutAt = (count: number) => `${parts.slice(0, count).join("").trimEnd()}${ELLIPSIS}`;
-  // The longest prefix that fits, found by halving, then confirmed one grapheme at a time, since kerning can make
-  // a longer prefix narrower than a shorter one by a little.
+  const fits = (count: number) => width(cutAt(count), faces, size) <= maxWidth;
+  // Halving assumes a longer prefix is never narrower. Kerning can break that by a little, and then the prefix kept
+  // may be a grapheme or so shorter than the longest that fits; it always fits.
   let low = 0;
-  let high = parts.length - 1;
+  let high = parts.length;
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
-    if (width(cutAt(mid), faces, size) <= maxWidth) low = mid;
+    if (fits(mid)) low = mid;
     else high = mid - 1;
   }
-  for (let count = low; count >= 0; count--) {
-    const candidate = cutAt(count);
-    const candidateWidth = width(candidate, faces, size);
-    if (candidateWidth <= maxWidth) return { text: candidate, cut: true, width: candidateWidth };
-  }
-  return { text: "", cut: true, width: 0 };
+  if (low === 0 && !fits(0)) return { text: "", cut: true, width: 0 };
+  const fitted = cutAt(low);
+  return { text: fitted, cut: true, width: width(fitted, faces, size) };
 }
