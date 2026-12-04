@@ -110,7 +110,7 @@ them in its `repos`. The rules are in the header of `packages/source-github/src/
 
 The rule lives in `packages/core/src/publish/exposure.ts`, and `publish()` (`publish.ts`) applies it. `leakTest()`
 (`leak-test.ts`) checks everything a run would publish without trusting `publish()`: a text scan for names, IDs,
-owners and emails in escaped and encoded forms (`leak-text.ts`), and a shape check on the data file
+owners and emails, in escaped and encoded forms and as private names a card cut with "…" (`leak-text.ts`), and a shape check on the data file
 (`leak-shape.ts`). The Action's `read` command calls it on every file it would publish, and writes nothing if it
 finds a problem. The Linguist list is in `packages/core/src/languages/`, and `extract-linguist.ts` there says how to update it.
 
@@ -126,7 +126,8 @@ Cards will hold outside text (repo and language names, labels) and, later, a use
   file that reads it, as `check/allow.ts` says). No card can run script, load anything from outside itself, link
   anywhere, or react to what the viewer does; it can follow their color scheme, motion and contrast settings, and
   its animations start only on load or on a timer. What ships is the checked card written back out, never the
-  input. A user's own CSS is also checked on its own first (`checkUserCss`), and may not declare fonts. A violation
+  input. A user's own CSS is also checked on its own first (`checkUserCss`), and may not declare fonts or set
+  `direction` or `unicode-bidi`. A violation
   gives only its rule and a line, so the report can't leak the text.
 
 Cards can't use CSS custom properties, so `renderCard` resolves design tokens when it renders: for the card's preset
@@ -144,7 +145,14 @@ Cards embed their faces as subsets: only the characters a card draws, at one wei
 `packages/render-cards/fonts/README.md`; fonts for other scripts (Arabic, Hebrew, Chinese, Japanese, Korean and
 emoji) are downloaded only when a card's text needs them and the renderer is given a source for them, and are checked
 against their pinned size and SHA-256 before use. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
-fit; `packages/render-cards/src/text/measure.ts` holds the rules.
+fit; `packages/render-cards/src/text/measure.ts` holds the rules. Each line of card text is its own bidi paragraph
+(`unicode-bidi: plaintext`, in `Line`), so a line that is a right-to-left name reads in order with its "…" on its left,
+and one line can't reorder another; a name that shares a line with other text is an isolated part of it (`LinePart`),
+fitted to the width the other parts leave, so its digits and punctuation can't reorder that text. Bidi control characters are removed from all card text, and paragraph separators
+become spaces. Tests render every preset at both widths with long names, Chinese, Japanese, Korean, emoji, Arabic,
+Hebrew and mixed text, and check that each line fits as measured, with the fonts the card embeds, and that the card
+passes the card check; how lines draw was checked by hand in Chromium. A card's `<desc>` and alt text have no language
+set, so a screen reader reads names in other scripts in the page's language.
 
 Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-cards/src/card/render.tsx`), through
 Tallied's own small JSX runtime (`packages/render-cards/src/jsx/`), which builds strings only and escapes every text and

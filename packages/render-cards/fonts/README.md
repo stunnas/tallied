@@ -24,8 +24,10 @@ time: it's there to compare a file with google/fonts' tree by hand.
 
 `bun packages/render-cards/scripts/remote-fonts.ts <folder>` rewrites `remote.json` from the files downloaded into a
 folder laid out like google/fonts' `ofl/`, at the commit in `scripts/font-manifest.ts`. The tests use small subsets of
-five of them, in `src/fonts/fixtures/`, made with fontTools' `pyftsubset` (`--text` with the characters the tests use
-plus "…", `--layout-features='*'`, `--no-hinting`), which keeps their variation axes. Like the families they come
+six of them (all but Noto Sans JP), in `src/fonts/fixtures/`, made with fontTools' `pyftsubset`
+(`--text-file=src/fonts/fixtures/text.txt`, `--layout-features='*'`, `--no-hinting`), which keeps their variation
+axes. `text.txt` holds every text the tests draw with them, the "Card text fits" samples (`src/card/text-samples.ts`)
+included, and "…". Like the families they come
 from, they're under the SIL Open Font License 1.1, each with its family's `OFL.txt` beside it as
 `<folder>.OFL.txt`.
 
@@ -41,5 +43,5 @@ from, they're under the SIL Open Font License 1.1, each with its family's `OFL.t
    layout, and run `bun packages/render-cards/scripts/remote-fonts.ts <that folder>`.
 4. Compare each file's `gitBlob`, in `fonts.json` and `remote.json`, with
    `gh api "repos/google/fonts/git/trees/<commit>:ofl/<folder>"`.
-5. Run the tests. The fixtures don't need remaking unless a test's characters change: they stay subsets of the files at
+5. Run the tests. The fixtures don't need remaking unless a test's characters change (then add them to `text.txt`): they stay subsets of the files at
    the commit they were made from. When one is remade, copy its family's `OFL.txt` again from that same commit.
