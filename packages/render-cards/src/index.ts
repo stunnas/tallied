@@ -1,3 +1,31 @@
+export type { CardText } from "./card/fonts.ts";
+export {
+  baseline,
+  CARD_WIDTHS,
+  type CardLook,
+  CardRefused,
+  type CardSpec,
+  type CardWidth,
+  type Layout,
+  type LayoutContext,
+  Line,
+  type RenderedCard,
+  renderCard,
+} from "./card/render.tsx";
+export {
+  CARD,
+  type CardMode,
+  COLOR_ROLES,
+  type ColorRole,
+  colors,
+  type Mode,
+  PRESETS,
+  type Preset,
+  STYLES,
+  TYPE_STYLES,
+  type TypeStyle,
+  themeCss,
+} from "./card/theme.ts";
 export {
   FONT_DATA_URL,
   MAX_CARD_BYTES,
@@ -18,5 +46,7 @@ export {
 } from "./fonts/faces.ts";
 export { type FontFace, fontFace } from "./fonts/font-face.ts";
 export { type SubsetOptions, subsetFont } from "./fonts/subset.ts";
+export { type Child, Fragment, jsx, type Node } from "./jsx/jsx-runtime.ts";
+export { css, renderSvg } from "./jsx/render.ts";
 export { ELLIPSIS, FALLBACK_EM, type Fitted, fit, graphemes, type Run, runs, width } from "./text/measure.ts";
 export { loadShaper, type Shaped, type Shaper } from "./text/shape.ts";
