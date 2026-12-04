@@ -1,13 +1,13 @@
 // The reach, project-life, test-share and release metrics, computed from the data file. Repo-level figures (stars,
 // forks, repos contributed to, project life) cover public and named repos only, the ones with entries of their own: an
-// unnamed private repo never enters them, not even as a count. Those two take only a span of days (MetricSpan), since
-// repo entries carry no group; test share and releases take any scope (scope.ts).
+// unnamed private repo never enters them, not even as a count. reach and projectLife take only a span of days
+// (MetricSpan), since repo entries carry no group; testShare and releases take any scope (scope.ts).
 //
 // - reach: stars and forks across those repos, as they were when the file was made; how many of them the user was
 //   active in over the span (a day with any commit, PR, review or issue, as activityCounts counts them); and the
 //   user's followers, undefined when the file has none.
 // - project life: each of those repos that existed by the span's last day (the file's generated day unless `to` says
-//   otherwise), with its creation day, the last day by then the user was active in it, and whether it's active (last
+//   otherwise; a repo with no creation day is always listed), with its creation day, the last day by then the user was active in it, and whether it's active (last
 //   active fewer than DORMANT_AFTER_DAYS days before) or dormant, as is a repo with no activity by then. The span's
 //   first day doesn't change a repo's state. Also how many were created in each month, every month from the first
 //   creation in the span to the last.

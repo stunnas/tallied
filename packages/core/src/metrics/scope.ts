@@ -22,7 +22,7 @@ export type Row = GroupDayRow | RepoDayRow;
 export type MetricSpan = Pick<MetricScope, "from" | "to"> & { readonly group?: never; readonly repo?: never };
 
 /** Whether a YYYY-MM-DD date is in a span, both ends included. */
-export function inSpan(date: string, span: { readonly from?: string; readonly to?: string }): boolean {
+export function inSpan(date: string, span: Pick<MetricScope, "from" | "to">): boolean {
   return (span.from === undefined || date >= span.from) && (span.to === undefined || date <= span.to);
 }
 
