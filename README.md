@@ -142,7 +142,8 @@ The injection test, `packages/render-cards/src/injection.test.ts`, says in its h
 Cards embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
 `f1` (`packages/render-cards/src/fonts/`). The fonts, their licenses and where they come from are in
 `packages/render-cards/fonts/README.md`; fonts for other scripts (Arabic, Hebrew, Chinese, Japanese, Korean and
-emoji) are downloaded only when a card's text needs them, and checked against their pinned SHA-256 before use. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
+emoji) are downloaded only when a card's text needs them and the renderer is given a source for them, and are checked
+against their pinned size and SHA-256 before use. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
 fit; `packages/render-cards/src/text/measure.ts` holds the rules.
 
 Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-cards/src/card/render.tsx`), through
@@ -210,5 +211,6 @@ the comments in `template/.github/workflows/tallied.yml` say which release the t
 Linguist's language names, types, extensions and file names, and its vendored-path patterns; `paths.ts` beside it
 copies the path rules of its `generated.rb` and rewrites vendored patterns that backtrack badly (`VENDOR_REWRITES`) to
 equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL Open Font License 1.1, each family
-with its `OFL.txt` (see that folder's README); HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
+with its `OFL.txt` (see that folder's README), and so are the Noto subsets the tests use in
+`packages/render-cards/src/fonts/fixtures/`, each with its family's `OFL.txt` beside it; HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
 and `src/text/shape.ts` inline, are under the licenses in `packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt`.
