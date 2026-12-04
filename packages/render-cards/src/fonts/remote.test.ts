@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -61,6 +61,15 @@ describe("the remote fonts", () => {
     expect(remoteFor(0x10fffd)).toBeUndefined();
   });
 
+  test("the lookup agrees with a plain scan at every range's first and last code point, and just outside them", () => {
+    const scan = (cp: number) => REMOTE_FONTS.find((font) => font.covers.some(([a, b]) => cp >= a && cp <= b));
+    for (const font of REMOTE_FONTS) {
+      for (const [first, last] of font.covers) {
+        for (const cp of [first - 1, first, last, last + 1]) expect(remoteFor(cp)?.family).toBe(scan(cp)?.family);
+      }
+    }
+  });
+
   test("are fetched from google/fonts at the pinned commit", () => {
     const sc = REMOTE_FONTS.find((font) => font.family === "Noto Sans SC");
     expect(sc === undefined ? "" : remoteUrl(sc)).toBe(
@@ -113,27 +122,111 @@ describe("downloading a remote font", () => {
     }
   });
 
-  test("downloads again when the kept copy was changed", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "tallied-remote-"));
-    try {
-      writeFileSync(join(dir, `${font.sha256}.ttf`), "not a font");
-      let fetched = 0;
-      const source = githubSource({
-        cacheDir: pathToFileURL(`${dir}/`),
-        fetch: async () => {
-          fetched += 1;
-          return ok(bytes);
-        },
-      });
-      expect(await source.get(font)).toEqual(bytes);
-      expect(fetched).toBe(1);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+  test("downloads again when the kept copy was changed, or is a link rather than a file", async () => {
+    const changed = bytes.slice();
+    changed[100] = (changed[100] ?? 0) ^ 0xff;
+    const plant: ((dir: string, file: string) => void)[] = [
+      (_dir, file) => writeFileSync(file, "not a font"),
+      // The same size, so only the hash tells.
+      (_dir, file) => writeFileSync(file, changed),
+      // A link to the right bytes is still not used: a cached copy must be a file of its own.
+      (dir, file) => {
+        writeFileSync(join(dir, "elsewhere.ttf"), bytes);
+        symlinkSync(join(dir, "elsewhere.ttf"), file);
+      },
+    ];
+    for (const write of plant) {
+      const dir = mkdtempSync(join(tmpdir(), "tallied-remote-"));
+      try {
+        write(dir, join(dir, `${font.sha256}.ttf`));
+        let fetched = 0;
+        const source = githubSource({
+          cacheDir: pathToFileURL(`${dir}/`),
+          fetch: async () => {
+            fetched += 1;
+            return ok(bytes);
+          },
+        });
+        expect(await source.get(font)).toEqual(bytes);
+        expect(fetched).toBe(1);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     }
   });
 
   test("says why bytes aren't the pinned file", () => {
     expect(remoteProblem(font, bytes)).toBeUndefined();
     expect(remoteProblem(font, bytes.subarray(1))).toContain(`not the pinned ${font.size}`);
+    const changed = bytes.slice();
+    changed[100] = (changed[100] ?? 0) ^ 0xff;
+    expect(remoteProblem(font, changed)).toContain("SHA-256");
+  });
+
+  /** A body with no content-length, streamed in two chunks. */
+  const streamed = (chunks: Uint8Array[]) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(chunk);
+          controller.close();
+        },
+      }),
+    );
+
+  test("takes a body with no stated length, and stops one that runs past the pinned size", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tallied-remote-"));
+    try {
+      const cacheDir = pathToFileURL(`${dir}/`);
+      const halves = [bytes.subarray(0, 1000), bytes.subarray(1000)];
+      expect(await githubSource({ cacheDir, fetch: async () => streamed(halves) }).get(font)).toEqual(bytes);
+      rmSync(join(dir, `${font.sha256}.ttf`));
+      const longer = githubSource({ cacheDir, fetch: async () => streamed([bytes, new Uint8Array(10)]) });
+      await expect(longer.get(font)).rejects.toThrow(`passed the pinned ${font.size} bytes`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("names the font when the network fails, keeping the cause", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tallied-remote-"));
+    try {
+      const cause = new Error("The operation timed out.");
+      const source = githubSource({
+        cacheDir: pathToFileURL(`${dir}/`),
+        fetch: async (_url, init) => {
+          expect(init.signal).toBeInstanceOf(AbortSignal);
+          throw cause;
+        },
+      });
+      const failure = (await source.get(font).catch((error: Error) => error)) as Error;
+      expect(failure.message).toBe(`downloading ${font.family} failed: The operation timed out.`);
+      expect(failure.cause).toBe(cause);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("fetches a font once when it's asked for twice at the same time, and again after a failure", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tallied-remote-"));
+    try {
+      let fetched = 0;
+      let fail = true;
+      const source = githubSource({
+        cacheDir: pathToFileURL(`${dir}/`),
+        fetch: async () => {
+          fetched += 1;
+          return fail ? new Response("no", { status: 503 }) : ok(bytes);
+        },
+      });
+      await expect(source.get(font)).rejects.toThrow("downloading");
+      fail = false;
+      const [a, b] = await Promise.all([source.get(font), source.get(font)]);
+      expect(a).toEqual(bytes);
+      expect(b).toBe(a);
+      expect(fetched).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
