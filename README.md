@@ -120,8 +120,8 @@ finds a problem. The Linguist list is in `packages/core/src/languages/`, and `ex
 
 ## Cards: escaping and the card check
 
-Cards will hold outside text (repo and language names, labels) and, later, a user's own CSS, so
-`packages/render-cards` has two guards, in place before any real card exists:
+Cards hold outside text (logins, repo and language names, labels) and, later, a user's own CSS, so
+`packages/render-cards` has two guards:
 
 - **Escaping** (`packages/render-cards/src/escape.ts`): outside text goes into a card only through `escapeText` or
   `escapeAttribute`, so it shows as text and never as markup.
