@@ -139,7 +139,8 @@ The injection test, `packages/render-cards/src/injection.test.ts`, says in its h
 
 Cards will embed their faces as subsets: only the characters a card draws, at one weight, under a neutral name such as
 `f1` (`packages/render-cards/src/fonts/`). The fonts, their licenses and where they come from are in
-`packages/render-cards/fonts/README.md`.
+`packages/render-cards/fonts/README.md`. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
+fit; `packages/render-cards/src/text/measure.ts` holds the rules.
 
 ## The Action
 
@@ -202,5 +203,5 @@ the comments in `template/.github/workflows/tallied.yml` say which release the t
 Linguist's language names, types, extensions and file names, and its vendored-path patterns; `paths.ts` beside it
 copies the path rules of its `generated.rb` and rewrites vendored patterns that backtrack badly (`VENDOR_REWRITES`) to
 equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL Open Font License 1.1, each family
-with its `OFL.txt` (see that folder's README); HarfBuzz's subsetter, which `packages/render-cards/src/fonts/subset.ts`
-inlines, is under the licenses in `HARFBUZZ-LICENSES.txt` beside it.
+with its `OFL.txt` (see that folder's README); HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
+and `src/text/shape.ts` inline, are under the licenses in `packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt`.
