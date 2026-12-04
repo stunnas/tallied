@@ -18626,7 +18626,7 @@ var ConfigSchema = _Object_({
   cards: Optional(_Object_({
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
-      description: "Up to three trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels."
+      description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`
     }))
   }, { additionalProperties: false }))
 }, {
