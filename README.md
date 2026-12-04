@@ -144,7 +144,11 @@ Cards embed their faces as subsets: only the characters a card draws, at one wei
 `packages/render-cards/fonts/README.md`; fonts for other scripts (Arabic, Hebrew, Chinese, Japanese, Korean and
 emoji) are downloaded only when a card's text needs them and the renderer is given a source for them, and are checked
 against their pinned size and SHA-256 before use. Card text is measured with HarfBuzz's shaper and cut with "…" when it doesn't
-fit; `packages/render-cards/src/text/measure.ts` holds the rules.
+fit; `packages/render-cards/src/text/measure.ts` holds the rules. Each line of card text is its own bidi paragraph
+(`unicode-bidi: plaintext`), so a right-to-left name reads in order, with its "…" on its left, and can't reorder what's
+around it; bidi control characters are removed from all card text, and a user's CSS may not set `direction` or
+`unicode-bidi`. Tests render every preset at both widths with long names, Chinese, Japanese, Korean, emoji, Arabic,
+Hebrew and mixed text, and check that each line fits as measured and that the card passes the card check.
 
 Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-cards/src/card/render.tsx`), through
 Tallied's own small JSX runtime (`packages/render-cards/src/jsx/`), which builds strings only and escapes every text and
