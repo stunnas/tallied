@@ -9,17 +9,20 @@
 //
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
 // ProfileFigures this mirrors; the Action's profile-card test keeps the two in step).
-// Each language's legend mark is its logo (language-logos.ts) where its owner allows a card to draw it: tinted in its
-// chart color, or, where the owner allows only black or white, in those, with the chart color as a bar under it. A
-// language with no logo, and Other, keep the three-dot mark. A logo whose licence asks for credit puts it in the card's
-// <metadata>.
+// Each language's legend mark is its logo where it has one (language-logos.ts says how each may be drawn): tinted in
+// its chart color, or in black or white, or unchanged in its own colors with any trademark symbol its owner requires;
+// the last two carry the chart color as a bar under the logo. A language with no logo, and Other, keep the three-dot
+// mark, as does a full-color logo in a mode none of its colors shows in. A logo whose licence asks for credit puts it
+// in the card's <metadata>.
 
 import { baseline, Line, type LinePart } from "../card/components.tsx";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
+import type { CardMode } from "../card/theme.ts";
 import { type ColorRole, RADIUS, SPACE, STYLES, slug, type TypeStyle } from "../card/theme.ts";
+import { jsx } from "../jsx/jsx-runtime.ts";
 import type { Child } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
-import { LANGUAGE_LOGOS, type LanguageLogo } from "./language-logos.ts";
+import { LANGUAGE_LOGOS, type LanguageLogo, type LogoNode, type OwnColorLogo } from "./language-logos.ts";
 import { type IconShape, TROPHY_ICONS } from "./trophy-icons.ts";
 
 export interface ProfileFigures {
@@ -61,7 +64,10 @@ const LEGEND = {
   colGap: SPACE[4],
   rowGap: SPACE[2],
   under: SPACE[1],
-  underGap: SPACE[1] / 2,
+  underGap: SPACE[1],
+  /** A trademark symbol: a caption scaled to fit the gap before the name, just clear of the logo. */
+  tmGap: SPACE[1],
+  tmScale: 0.5,
 };
 /** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
@@ -156,10 +162,13 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
       { style: "caption", text: t.heroCaption },
       ...t.pills.map((p) => ({ style: "caption" as const, text: p.text })),
       ...t.languages.map((l) => ({ style: "figure" as const, text: l.text })),
+      ...t.languages.flatMap((l) =>
+        l.logo?.color === "own" && l.logo.mark !== undefined ? [{ style: "caption" as const, text: l.logo.mark }] : [],
+      ),
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
       { style: "caption", text: t.meta },
     ],
-    layout: (ctx) => (look.width === "wide" ? wide(ctx, figures, t) : narrow(ctx, figures, t)),
+    layout: (ctx) => (look.width === "wide" ? wide(ctx, figures, t, look.mode) : narrow(ctx, figures, t, look.mode)),
   };
 }
 
@@ -174,21 +183,21 @@ function stack(blocks: readonly Layout[], gap = GAP): Layout {
   return { height: y, tree: <>{trees}</> };
 }
 
-function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts): Layout {
+function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts, mode: CardMode): Layout {
   const w = ctx.width;
   const blocks = [header(ctx, figures, t, w), hero(ctx, t, w), pills(ctx, t, w), bar(t, w)];
-  if (t.languages.length > 0) blocks.push(legend(ctx, t, w, 2));
+  if (t.languages.length > 0) blocks.push(legend(ctx, t, w, 2, mode));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
   blocks.push(meta(ctx, t, w));
   return stack(blocks);
 }
 
-function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts): Layout {
+function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts, mode: CardMode): Layout {
   const w = ctx.width;
   const columnX = WIDE_HERO + SPACE[6];
   const right = w - columnX;
   const column = stack(
-    [pills(ctx, t, right), bar(t, right), ...(t.languages.length > 0 ? [legend(ctx, t, right, 3)] : [])],
+    [pills(ctx, t, right), bar(t, right), ...(t.languages.length > 0 ? [legend(ctx, t, right, 3, mode)] : [])],
     SPACE[4],
   );
   const left = hero(ctx, t, WIDE_HERO);
@@ -316,7 +325,7 @@ function bar(t: Texts, w: number): Layout {
   };
 }
 
-function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layout {
+function legend(ctx: LayoutContext, t: Texts, w: number, columns: number, mode: CardMode): Layout {
   const cell = (w - LEGEND.colGap * (columns - 1)) / columns;
   const row = lineHeight("figure");
   const rowCount = Math.ceil(t.languages.length / columns);
@@ -325,7 +334,7 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layou
     const y = Math.floor(i / columns) * (row + LEGEND.rowGap);
     return (
       <g transform={`translate(${x} ${y})`}>
-        {mark(language.logo, language.color, row)}
+        {mark(ctx, language.logo, language.color, row, mode)}
         <Line
           style="figure"
           fitted={ctx.fit("figure", language.text, cell - LEGEND.mark - LEGEND.markGap)}
@@ -339,15 +348,33 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layou
 }
 
 /** A language's legend mark: its logo, or the three-dot mark for a language with none and Other. */
-function mark(logo: LanguageLogo | undefined, color: ColorRole, row: number): Child {
+function mark(
+  ctx: LayoutContext,
+  logo: LanguageLogo | undefined,
+  color: ColorRole,
+  row: number,
+  mode: CardMode,
+): Child {
   const box = `translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`;
-  if (logo === undefined) {
+  const dots = (
+    <g class={`fill-${slug(color)}`} transform={box}>
+      <circle cx={5} cy={12} r={2.5} />
+      <circle cx={12} cy={12} r={2.5} />
+      <circle cx={19} cy={12} r={2.5} />
+    </g>
+  );
+  if (logo === undefined) return dots;
+  if (logo.color === "own") {
+    // A mode the logo doesn't show in draws the three-dot mark; on auto, whichever the reader's scheme shows.
+    const drawn = ownColor(ctx, logo, color, row);
+    if (logo.onLight && logo.onDark) return drawn;
+    const shows = logo.onLight ? "light" : "dark";
+    if (mode !== "auto") return mode === shows ? drawn : dots;
     return (
-      <g class={`fill-${slug(color)}`} transform={box}>
-        <circle cx={5} cy={12} r={2.5} />
-        <circle cx={12} cy={12} r={2.5} />
-        <circle cx={19} cy={12} r={2.5} />
-      </g>
+      <>
+        <g class={`only-${shows}`}>{drawn}</g>
+        <g class={`only-${shows === "light" ? "dark" : "light"}`}>{dots}</g>
+      </>
     );
   }
   if (logo.color === "chart") {
@@ -363,14 +390,51 @@ function mark(logo: LanguageLogo | undefined, color: ColorRole, row: number): Ch
       <g class="fill-mono-logo" transform={box}>
         <path d={logo.path} />
       </g>
-      <rect
-        class={`fill-${slug(color)}`}
-        y={(row + LEGEND.mark) / 2 + LEGEND.underGap}
-        width={LEGEND.mark}
-        height={LEGEND.under}
-        rx={LEGEND.under / 2}
-      />
+      {underBar(color, row)}
     </>
+  );
+}
+
+/**
+ * A logo drawn unchanged in its own colors, its chart color as a short bar under it, and any trademark symbol its owner
+ * requires at its top right, in the gap before the name.
+ */
+function ownColor(ctx: LayoutContext, logo: OwnColorLogo, color: ColorRole, row: number): Child {
+  const top = (row - LEGEND.mark) / 2;
+  return (
+    <>
+      <g transform={`translate(0 ${top}) scale(${LEGEND.mark / logo.size})`}>{logo.art.map(logoNode)}</g>
+      {underBar(color, row)}
+      {logo.mark === undefined ? null : (
+        <g transform={`translate(${LEGEND.mark + LEGEND.tmGap} ${top}) scale(${LEGEND.tmScale})`}>
+          <Line
+            style="caption"
+            color="text.muted"
+            fitted={ctx.fit("caption", logo.mark, LEGEND.markGap / LEGEND.tmScale)}
+            y={baseline("caption")}
+          />
+        </g>
+      )}
+    </>
+  );
+}
+
+/** One element of a full-color logo, as the generator checked it. */
+function logoNode(node: LogoNode): Child {
+  const [name, attributes, children] = node;
+  return jsx(name, { ...attributes, children: children.map(logoNode) });
+}
+
+/** A language's chart color as a short bar under its mark, in the row's spare height. */
+function underBar(color: ColorRole, row: number): Child {
+  return (
+    <rect
+      class={`fill-${slug(color)}`}
+      y={(row + LEGEND.mark) / 2 + LEGEND.underGap}
+      width={LEGEND.mark}
+      height={LEGEND.under}
+      rx={RADIUS.full}
+    />
   );
 }
 

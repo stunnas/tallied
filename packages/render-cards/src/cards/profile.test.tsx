@@ -181,7 +181,10 @@ describe("the profile card", () => {
 });
 
 describe("the language marks", () => {
-  const logo = (name: string) => LANGUAGE_LOGOS[name]?.path ?? "missing";
+  const logo = (name: string) => {
+    const found = LANGUAGE_LOGOS[name];
+    return found !== undefined && found.color !== "own" ? found.path : "missing";
+  };
   const legendOf = async (names: readonly string[], look: ProfileLook = NARROW) =>
     (
       await renderCard(
@@ -226,9 +229,45 @@ describe("the language marks", () => {
     );
   });
 
-  test("a language with no logo, and Other, keep the three-dot mark", async () => {
-    const svg = await legendOf(["Python", "Java", "Other"]);
-    expect(svg.match(/<circle cx="5" cy="12" r="2.5"\/>/g)).toHaveLength(3);
+  test("a logo whose owner forbids recolouring is drawn unchanged, its ids its own, with the chart color under it", async () => {
+    const svg = await legendOf(["Python", "Ruby"], { ...NARROW, mode: "light" });
+    // Python's gradients keep their colors, under ids no other part of the card uses.
+    expect(svg).toContain('<linearGradient id="logo-python-');
+    expect(svg).toMatch(/fill="url\(#logo-python-[^)]+\)"/);
+    expect(svg).toContain('stop-color="#5a9fd4"');
+    expect(svg).not.toMatch(/<g class="fill-chart-1" transform="[^"]+"><g fill=/);
+    expect(svg.match(/<rect class="fill-chart-[12]" y="18" width="12" height="2"/g)).toHaveLength(2);
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test("a trademark symbol its owner requires is drawn at the logo's top right, before the name", async () => {
+    const svg = await legendOf(["Python", "Jupyter Notebook", "Ruby"], { ...NARROW, mode: "light" });
+    expect(svg).toMatch(
+      /<g transform="translate\(14 [0-9.]+\) scale\(0\.5\)"><text class="t-caption fill-text-muted"[^>]*>™<\/text>/,
+    );
+    expect(svg).toMatch(/>®<\/text>/);
+    expect(svg.match(/>[™®]<\/text>/g)).toHaveLength(2);
+  });
+
+  test("a logo with no color that shows in a mode draws the three-dot mark there, and both on auto", async () => {
+    const dots = /<circle cx="5" cy="12" r="2.5"\/>/g;
+    // Common Lisp's logo is black: drawn on light, not on dark. SVG's is light orange: the other way round.
+    expect((await legendOf(["Common Lisp"], { ...NARROW, mode: "light" })).match(dots)).toBeNull();
+    expect((await legendOf(["Common Lisp"], { ...NARROW, mode: "dark" })).match(dots)).toHaveLength(1);
+    expect((await legendOf(["SVG"], { ...NARROW, mode: "light" })).match(dots)).toHaveLength(1);
+    expect((await legendOf(["SVG"], { ...NARROW, mode: "dark" })).match(dots)).toBeNull();
+    const auto = await legendOf(["Common Lisp"], { ...NARROW, mode: "auto" });
+    expect(auto).toMatch(/<g class="only-light"><g transform="[^"]+"><path d="[^"]+" fill="#000000"\/>/);
+    expect(auto).toMatch(/<g class="only-dark"><g class="fill-chart-1"[^>]*><circle cx="5"/);
+    expect(auto).toContain(
+      ".only-dark{display:none}@media (prefers-color-scheme: dark){.only-light{display:none}.only-dark{display:inline}}",
+    );
+  });
+
+  test("a language with no logo, and Other, keep the three-dot mark, whatever the name", async () => {
+    const svg = await legendOf(["Pony", "Java", "Other", "constructor"]);
+    expect(svg.match(/<circle cx="5" cy="12" r="2.5"\/>/g)).toHaveLength(4);
     expect(svg).not.toContain('fill-mono-logo"');
   });
 
@@ -247,11 +286,15 @@ describe("the language marks", () => {
     expect((await renderCard(profileCard({ ...FIGURES }, NARROW), FONTS)).alt).not.toContain("CC BY");
   });
 
-  test("every logo passes the card check, at both widths and in both modes", async () => {
+  test("every logo passes the card check, at both widths, in light, dark and auto", async () => {
     const names = Object.keys(LANGUAGE_LOGOS);
     for (let i = 0; i < names.length; i += 4) {
       for (const width of ["narrow", "wide"] as const) {
-        const look = { preset: "signal", mode: i % 8 === 0 ? "auto" : "light", width } as const;
+        const look = {
+          preset: "signal",
+          mode: (["light", "dark", "auto"] as const)[(i / 4) % 3] ?? "light",
+          width,
+        } as const;
         expect(await legendOf(names.slice(i, i + 4), look)).toContain("<svg");
       }
     }
@@ -268,6 +311,10 @@ const CTX = { width: 362, fit: (_style: unknown, text: string) => ({ text, cut: 
 
 /** How many rows the legend has: the distinct y of its entries' translates. */
 function legendRows(svg: string): number {
-  const legend = [...svg.matchAll(/<g transform="translate\([0-9.]+ ([0-9.]+)\)"><g class="fill-chart-/g)];
+  const legend = [
+    ...svg.matchAll(
+      /<g transform="translate\([0-9.]+ ([0-9.]+)\)">(?=<g (?:class="(?:fill-chart-|fill-mono-logo|only-)|transform="translate\(0 [0-9.]+\) scale))/g,
+    ),
+  ];
   return new Set(legend.map((m) => m[1])).size;
 }
