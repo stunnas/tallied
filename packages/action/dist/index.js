@@ -21172,7 +21172,6 @@ function maskAll(terms, setSecret) {
     if (term.length >= MIN_MASKED_LENGTH)
       setSecret(term);
 }
-
 // packages/render-cards/src/check/allow.ts
 var set = (...names) => new Set(names);
 var ELEMENTS = set("svg", "g", "defs", "title", "desc", "style", "symbol", "use", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan", "linearGradient", "radialGradient", "stop", "clipPath", "mask", "pattern", "filter", "feBlend", "feColorMatrix", "feComposite", "feDropShadow", "feFlood", "feGaussianBlur", "feMerge", "feMergeNode", "feOffset", "animate", "animateTransform", "set");
@@ -21224,6 +21223,7 @@ var MAX_FONT_URL_CHARS = 400000;
 var FONT_DATA_URL = /^data:font\/(?:woff2|woff|ttf|otf);base64,[A-Za-z0-9+/]+={0,2}$/;
 var ID_BODY = "[A-Za-z_][A-Za-z0-9_-]*";
 var ID = new RegExp(`^${ID_BODY}$`);
+
 // packages/render-cards/src/check/allow-css.ts
 var set2 = (...names) => new Set(names);
 var COLOR = ["rgb", "rgba", "hsl", "hsla"];

@@ -3,5 +3,12 @@
   "private": true,
   "type": "module",
   "description": "Will render profile cards to SVG from the data file; escapes outside text and checks cards against an allow-list.",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "sideEffects": false,
+  "dependencies": {
+    "harfbuzzjs": "1.6.4"
+  },
+  "devDependencies": {
+    "opentype.js": "2.0.0"
+  }
 }
