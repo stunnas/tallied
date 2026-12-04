@@ -18562,6 +18562,7 @@ var DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
     return `under ${hoursText(next ?? 1)}`;
   return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
 }).join(", ");
+var DURATION_HOUR_RANGES = DURATION_HOUR_BINS.map((low, index) => ({ fromHours: low, toHours: DURATION_HOUR_BINS[index + 1] }));
 function hourBin(from, to) {
   const hours = (Date.parse(to) - Date.parse(from)) / 3600000;
   if (Number.isNaN(hours))
@@ -18572,6 +18573,9 @@ function hourBin(from, to) {
       bin = index;
   });
   return String(bin);
+}
+function firstReviewsPublished(firstReviewTimes, kind) {
+  return firstReviewTimes && (kind === undefined || kind === "public");
 }
 var REVIEW_OUTCOMES = ["approved", "changesRequested", "commented", "dismissed"];
 function reviewOutcome(state) {
@@ -19168,7 +19172,7 @@ function publish(collected, config) {
         ...shows.lines ? { commitSizes: [...row.commitSizes] } : {},
         ...prFlowOf([row], {
           sizes: shows.lines,
-          firstReviews: config.firstReviewTimes && shown.kind === "public"
+          firstReviews: firstReviewsPublished(config.firstReviewTimes, shown.kind)
         }),
         ...shows.languages ? { languages: publishedLanguages([row]) } : {}
       });
@@ -19208,7 +19212,7 @@ function totals(rows, firstReviewTimes) {
   return {
     ...figures,
     ...style,
-    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewTimes }),
+    ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewsPublished(firstReviewTimes, undefined) }),
     languages: publishedLanguages(rows)
   };
 }

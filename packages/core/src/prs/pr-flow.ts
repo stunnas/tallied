@@ -19,6 +19,7 @@
 // ready is timed from its opening.
 
 import { COMMIT_SIZE_BINS, sizeBin } from "../commits/commit-style.ts";
+import type { DataFile } from "../schema/data-file.ts";
 
 /** Each time bin's lower bound in hours; DURATION_HOUR_BIN_TEXT names them. */
 export const DURATION_HOUR_BINS = [0, 1, 4, 24, 72, 168, 720] as const;
@@ -34,6 +35,10 @@ export const DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
   return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
 }).join(", ");
 
+/** Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end (undefined). */
+export const DURATION_HOUR_RANGES: readonly { readonly fromHours: number; readonly toHours: number | undefined }[] =
+  DURATION_HOUR_BINS.map((low, index) => ({ fromHours: low, toHours: DURATION_HOUR_BINS[index + 1] }));
+
 /** The bin, as a key "0" to "6", for the time from `from` to `to` (ISO instants); undefined if either won't parse. */
 export function hourBin(from: string, to: string): string | undefined {
   const hours = (Date.parse(to) - Date.parse(from)) / 3_600_000;
@@ -43,6 +48,17 @@ export function hourBin(from: string, to: string): string | undefined {
     if (hours >= low) bin = index;
   });
   return String(bin);
+}
+
+/**
+ * Whether first-review times are published in a row: only with `firstReviewTimes`, and then in group rows (`kind`
+ * undefined) and public repos' own rows. The leak test keeps its own copy of this rule, checked from the collected repos.
+ */
+export function firstReviewsPublished(
+  firstReviewTimes: boolean,
+  kind: DataFile["repos"][number]["kind"] | undefined,
+): boolean {
+  return firstReviewTimes && (kind === undefined || kind === "public");
 }
 
 /** The review outcomes, as the data file names them. */
