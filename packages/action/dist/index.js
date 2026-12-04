@@ -21832,23 +21832,17 @@ function trim(items) {
 }
 
 // packages/render-cards/src/escape.ts
-var TEXT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\r": "&#13;" };
-var ATTRIBUTE = {
-  ...TEXT,
-  '"': "&quot;",
-  "'": "&apos;",
-  "\t": "&#9;",
-  "\n": "&#10;"
-};
+var TEXT = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+var ATTRIBUTE = { ...TEXT, '"': "&quot;", "'": "&apos;", "\t": "&#9;" };
 var BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
-function withoutBidiControls(text) {
-  return text.replace(BIDI_CONTROLS, "").replace(/[\u2029\u0085]/g, " ");
+function bidiSafe(text) {
+  return text.replace(BIDI_CONTROLS, "").replace(/[\n\r\u0085\u2029]/g, " ");
 }
 function escapeText(text) {
-  return replaceable(withoutBidiControls(text)).replace(/[&<>\r]/g, (c) => TEXT[c] ?? c);
+  return replaceable(bidiSafe(text)).replace(/[&<>]/g, (c) => TEXT[c] ?? c);
 }
 function escapeAttribute(text) {
-  return replaceable(withoutBidiControls(text)).replace(/[&<>"'\t\n\r]/g, (c) => ATTRIBUTE[c] ?? c);
+  return replaceable(bidiSafe(text)).replace(/[&<>"'\t]/g, (c) => ATTRIBUTE[c] ?? c);
 }
 function isXmlChar(code) {
   return code === 9 || code === 10 || code === 13 || code >= 32 && code <= 55295 || code >= 57344 && code <= 65533 || code >= 65536 && code <= 1114111;
