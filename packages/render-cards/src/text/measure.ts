@@ -71,11 +71,22 @@ export function runs(text: string, faces: readonly Shaper[]): Run[] {
 
 /**
  * The width of `text` in px at `size` px, with `letterSpacing` px after every grapheme, as a browser applies CSS
- * letter-spacing. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first.
+ * letter-spacing, except that in text with a cursive script (CURSIVE) negative spacing isn't counted. Throws for a run
+ * over MAX_SHAPE_UNITS; fit() caps text first.
  */
+/**
+ * Characters of the cursive scripts, whose letters join, so browsers don't space them out (CSS Text 3 → letter-spacing).
+ * Which characters near them a browser still spaces depends on how it splits text into runs: Chromium spaces neither
+ * the letters nor the hyphens between them in an Arabic word, but does space the spaces, and part of a mixed line. So in
+ * text with any of them, width() counts letter spacing only where it widens the text, which can only overstate.
+ */
+const CURSIVE =
+  /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Mandaic}\p{Script=Hanifi_Rohingya}\p{Script=Phags_Pa}]/u;
+
 export function width(text: string, faces: readonly Shaper[], size: number, letterSpacing = 0): number {
   const shaped = runs(text, faces).reduce((sum, run) => sum + run.em, 0) * size;
-  return letterSpacing === 0 ? shaped : shaped + letterSpacing * graphemes(text).length;
+  const spacing = CURSIVE.test(text) ? Math.max(letterSpacing, 0) : letterSpacing;
+  return spacing === 0 ? shaped : shaped + spacing * graphemes(text).length;
 }
 
 export interface Fitted {
