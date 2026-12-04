@@ -4,7 +4,7 @@ import type { DataFile } from "../schema/data-file.ts";
 import { readDataFile } from "../schema/read-data-file.ts";
 import { checkShape, type ShapeRule } from "./leak-shape.ts";
 import { leakTest } from "./leak-test.ts";
-import { CUT_PREFIX_MIN, type TextRule } from "./leak-text.ts";
+import type { TextRule } from "./leak-text.ts";
 import { publish } from "./publish.ts";
 import { ACME_OWNER_ID, collected, config, DATABASE_ID, day, EXPOSE, ID, REPOS, repo } from "./publish-test-data.ts";
 
@@ -364,13 +364,14 @@ describe("leakTest scans the published text", () => {
     ["a cut name whose … is an entity", "<text>alph&#8230;</text>", "cut-name"],
     ["a cut name whose … is a named entity", "<p>alph&hellip;</p>", "cut-name"],
     ["a cut name followed by three dots", "alph...", "cut-name"],
+    ["a cut name whose … is the &mldr; entity", "<p>alph&mldr;</p>", "cut-name"],
   ])("finds %s", (_, text, rule) => {
     expect(run(text)).toContain(rule);
   });
 
   test.each([
     ["a longer word containing a short name", "alphabet soup"],
-    ["a name cut to fewer characters than count", `<text>${"alpha".slice(0, CUT_PREFIX_MIN - 1)}…</text>`],
+    ["a name cut to 3 characters", "<text>alp…</text>"],
     ["a cut that starts inside a longer word", "<text>xalph…</text>"],
     ["a private repo's first letters not followed by …", "alph and more"],
     ["a shown repo's full name", "octo-cat/site"],

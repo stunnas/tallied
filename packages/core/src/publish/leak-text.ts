@@ -149,7 +149,7 @@ function escapeRegExp(text: string): string {
 }
 
 /** The fewest characters of a cut name that count as showing it. */
-export const CUT_PREFIX_MIN = 4;
+const CUT_PREFIX_MIN = 4;
 
 /**
  * A pattern matching the start of any of `words`, at least CUT_PREFIX_MIN characters and shorter than the word, followed
