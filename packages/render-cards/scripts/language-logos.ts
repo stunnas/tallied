@@ -25,6 +25,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { contrastRatio } from "../../../tokens/contrast.ts";
 import manifest from "../logos/language-logos.json" with { type: "json" };
 import { colors, type Mode, PRESETS } from "../src/card/theme.ts";
 import { parseXml, type XmlElement } from "../src/check/xml.ts";
@@ -36,6 +37,8 @@ const CREDITS = "packages/render-cards/logos/LOGO-CREDITS.txt";
 const SHA = /^[0-9a-f]{40}$/;
 /** A file's path inside its source: lowercase names, no `..`, ending in .svg. */
 const FILE = /^(?:[a-z0-9][a-z0-9_-]*\/)*[a-z0-9][a-z0-9._-]*\.svg$/;
+/** A source's licence or data file's path: no `..`, no leading slash. */
+const SOURCE_FILE = /^(?:[A-Za-z0-9][A-Za-z0-9_-]*\/)*[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** A Simple Icons file: one path on the 24 by 24 grid, after its title. */
 const ICON =
   /^<svg role="img" viewBox="0 0 24 24" xmlns="http:\/\/www\.w3\.org\/2000\/svg"><title>[^<]*<\/title><path d="([^"]+)"\/><\/svg>\s*$/;
@@ -147,6 +150,8 @@ export type Art =
       readonly nodes: readonly LogoNode[];
       readonly onLight: boolean;
       readonly onDark: boolean;
+      /** The colors that decide whether it shows, each with the opacity it's drawn at. */
+      readonly colors: readonly Paint[];
     };
 
 /** Throws unless the logo's source, file, blob ID, color rule and mark are ones the script knows. */
@@ -189,24 +194,29 @@ export function simpleIconPath(name: string, bytes: Uint8Array): string {
   return path;
 }
 
-/** WCAG's contrast ratio between two #rrggbb or #rgb colors. */
-export function contrast(a: string, b: string): number {
-  const luminance = (hex: string) => {
-    const full = hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join("")}` : hex;
-    const [r, g, bl] = [1, 3, 5].map((i) => {
-      const c = Number.parseInt(full.slice(i, i + 2), 16) / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (bl ?? 0);
-  };
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+/** A #rgb color as #rrggbb, for the token file's contrast check, which reads six digits. */
+const sixDigits = (hex: string) => (hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join("")}` : hex);
+
+/** WCAG's contrast ratio between two colors, as the token tests work it out (tokens/contrast.ts). */
+export const contrast = (a: string, b: string) => contrastRatio(sixDigits(a), sixDigits(b));
+
+/** A color a logo paints with, and how opaque it is once its own and its parents' opacity are applied. */
+export type Paint = readonly [color: string, alpha: number];
+
+/** `color` at `alpha` over `card`, as the reader sees it. */
+function over([color, alpha]: Paint, card: string): string {
+  const [c, k] = [sixDigits(color), sixDigits(card)];
+  const mix = (i: number) =>
+    Math.round(Number.parseInt(c.slice(i, i + 2), 16) * alpha + Number.parseInt(k.slice(i, i + 2), 16) * (1 - alpha))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${mix(1)}${mix(3)}${mix(5)}`;
 }
 
-/** Whether any of the colors reaches 3:1 on every preset's card in the mode. */
-export function showsOn(mode: Mode, used: readonly string[]): boolean {
+/** Whether any of the paints, blended over the card at its opacity, reaches 3:1 on every preset's card in the mode. */
+export function showsOn(mode: Mode, used: readonly Paint[]): boolean {
   const cards = PRESETS.map((preset) => colors(preset, mode)["surface.card"]);
-  return used.some((color) => cards.every((card) => contrast(color, card) >= 3));
+  return used.some((paint) => cards.every((card) => contrast(over(paint, card), card) >= 3));
 }
 
 /**
@@ -218,7 +228,7 @@ export function fullColor(
   name: string,
   text: string,
   prefix: string,
-): { size: number; nodes: LogoNode[]; used: string[] } {
+): { size: number; nodes: LogoNode[]; used: Paint[] } {
   let root: XmlElement;
   try {
     root = parseXml(text.replace(/^<\?xml[^?]*\?>\s*/, ""));
@@ -240,8 +250,8 @@ export function fullColor(
     for (const child of element.children) if (child.kind === "element") collect(child);
   };
   collect(root);
-  const used: string[] = [];
-  const paint = (value: string, attribute: string): string => {
+  const used: Paint[] = [];
+  const paint = (value: string, attribute: string, alpha: number): string => {
     if (value === "none") return value;
     const ref = /^url\(#([A-Za-z0-9_-]+)\)$/.exec(value);
     if (ref !== null) {
@@ -250,13 +260,18 @@ export function fullColor(
     }
     const hex = NAMED[value] ?? value.toLowerCase();
     if (!HEX.test(hex)) throw new Error(`${name}'s ${attribute} "${value}" isn't hex, none or one of its gradients`);
-    used.push(hex);
+    used.push([hex, alpha]);
     return hex;
   };
   const SHAPES = new Set(["path", "circle", "ellipse", "rect", "polygon"]);
-  let inherits = false;
-  const convert = (element: XmlElement, filled: boolean): LogoNode => {
+  const SEE_THROUGH = ["opacity", "fill-opacity", "stop-opacity"];
+  let inherits: number | undefined;
+  // `filled`: an ancestor sets a fill. `alpha`: the opacity its ancestors leave it, by which its colors are weighed.
+  const convert = (element: XmlElement, filled: boolean, parentAlpha: number): LogoNode => {
     if (!FULL_COLOR_ELEMENTS.has(element.name)) throw new Error(`${name} has a ${element.name}`);
+    const alpha = element.attributes
+      .filter((a) => SEE_THROUGH.includes(a.name))
+      .reduce((product, a) => product * Math.min(1, Math.max(0, Number(a.value) || 0)), parentAlpha);
     const out: Record<string, string> = {};
     for (const a of element.attributes) {
       if (DROPPED.has(a.name)) continue;
@@ -265,18 +280,18 @@ export function fullColor(
         a.name === "id"
           ? `${prefix}${a.value}`
           : a.name === "fill" || a.name === "stop-color"
-            ? paint(a.value, a.name)
+            ? paint(a.value, a.name, alpha)
             : a.value;
     }
     if (element.name === "stop" && out["stop-color"] === undefined) throw new Error(`${name} has a stop with no color`);
     const hasFill = filled || out.fill !== undefined;
-    if (SHAPES.has(element.name) && !hasFill) inherits = true;
+    if (SHAPES.has(element.name) && !hasFill) inherits = Math.max(inherits ?? 0, alpha);
     const children: LogoNode[] = [];
     for (const child of element.children) {
       if (child.kind === "text") {
         if (child.text.trim() !== "") throw new Error(`${name} has text`);
       } else {
-        children.push(convert(child, hasFill || element.name.endsWith("Gradient")));
+        children.push(convert(child, hasFill || element.name.endsWith("Gradient"), alpha));
       }
     }
     return [element.name, out, children];
@@ -286,41 +301,72 @@ export function fullColor(
       if (child.text.trim() !== "") throw new Error(`${name} has text`);
       return [];
     }
-    return [convert(child, false)];
+    return [convert(child, false, 1)];
   });
   // A fill on the svg itself applies to everything inside, so it moves to a group around them; with none, SVG's
-  // default, black, is written out, so the logo never takes a fill from the card around it.
+  // default, black, is written out, so the logo never takes a fill from the card around it. It counts as a color the
+  // logo uses only when some opaque shape takes it.
   const counted = used.length;
-  const rootFill = paint(attrs.get("fill") ?? "#000000", "fill");
-  // The svg's fill counts as a color the logo uses only when some shape takes it.
-  if (!inherits) used.splice(counted);
-  return { size: Number(box[1]), nodes: [["g", { fill: rootFill }, nodes]], used: [...new Set(used)] };
+  const rootFill = paint(attrs.get("fill") ?? "#000000", "fill", inherits ?? 1);
+  if (inherits === undefined) used.splice(counted);
+  return {
+    size: Number(box[1]),
+    nodes: [["g", { fill: rootFill }, nodes]],
+    used: [...new Map(used.map((p) => [p.join("@"), p])).values()],
+  };
 }
 
 /** One logo's art from its file's bytes, checked against the manifest. */
-export function logoArt(logo: ManifestLogo, bytes: Uint8Array, slug: string): Art {
+export function logoArt(logo: ManifestLogo, bytes: Uint8Array): Art {
   const name = `${logo.source}/${logo.file}`;
   checkBlob(name, bytes, logo.gitBlob);
   if (logo.source === "simple-icons") {
     const path = simpleIconPath(name, bytes);
     if (logo.hex === undefined) return { kind: "path", path };
-    return shown(logo, 24, [["path", { d: path, fill: logo.hex.toLowerCase() }, []]], [logo.hex.toLowerCase()]);
+    return shown(logo, 24, [["path", { d: path, fill: logo.hex.toLowerCase() }, []]], [[logo.hex.toLowerCase(), 1]]);
   }
   if (bytes.byteLength > MAX_FULL_COLOR_BYTES) throw new Error(`${name} is over ${MAX_FULL_COLOR_BYTES} bytes`);
-  const art = fullColor(name, utf8(name, bytes), `logo-${slug}-`);
+  const art = fullColor(name, utf8(name, bytes), prefixOf(logo));
   return shown(logo, art.size, art.nodes, art.used);
 }
 
 /** A full-color logo's art, with the modes it shows in; throws when it shows in neither. */
-function shown(logo: ManifestLogo, size: number, nodes: readonly LogoNode[], used: readonly string[]): Art {
+function shown(logo: ManifestLogo, size: number, nodes: readonly LogoNode[], used: readonly Paint[]): Art {
   const onLight = showsOn("light", used);
   const onDark = showsOn("dark", used);
   if (!onLight && !onDark) throw new Error(`${logo.brand} has no color that shows on light or dark cards`);
-  return { kind: "full", size, nodes, onLight, onDark };
+  return { kind: "full", size, nodes, onLight, onDark, colors: used };
 }
 
-/** A logo's slug for ids: its brand in lowercase letters and digits. */
-export const slugOf = (brand: string) => brand.toLowerCase().replace(/[^a-z0-9]+/g, "");
+/** The prefix a full-color logo's ids take: its file's name, which no two logos share (logosModule refuses it). */
+export const prefixOf = (logo: ManifestLogo) =>
+  `logo-${(logo.file.split("/").pop() ?? "").replace(/\.svg$/, "").replace(/[^a-z0-9-]+/g, "-")}-`;
+
+const hasIds = (nodes: readonly LogoNode[]): boolean =>
+  nodes.some(([, attributes, children]) => attributes.id !== undefined || hasIds(children));
+
+/** Throws unless every source's name, licence path, data path and blob IDs are ones the script can safely read. */
+export function checkSources(sources: Readonly<Record<string, Source>>): void {
+  for (const [name, s] of Object.entries(sources)) {
+    if (!/^[a-z]+(?:-[a-z]+)*$/.test(name)) throw new Error(`"${name}" isn't a source name`);
+    if (!SHA.test(s.commit) || !SHA.test(s.licenseBlob))
+      throw new Error(`${name}'s commit or licence blob isn't a SHA`);
+    for (const path of [s.licensePath, ...(s.dataPath === undefined ? [] : [s.dataPath])]) {
+      if (!SOURCE_FILE.test(path) || path.split("/").includes(".."))
+        throw new Error(`"${path}" isn't a source file path`);
+    }
+    if (s.dataBlob !== undefined && !SHA.test(s.dataBlob)) throw new Error(`${name}'s data blob isn't a SHA`);
+  }
+}
+
+/** Throws unless each own-color Simple Icons shape's hex is the one Simple Icons gives it. */
+export function checkHexes(logos: readonly ManifestLogo[], hexes: ReadonlyMap<string, string>): void {
+  for (const logo of logos) {
+    if (logo.hex !== undefined && hexes.get(logo.brand) !== logo.hex.toLowerCase()) {
+      throw new Error(`${logo.brand}'s hex isn't Simple Icons' ${hexes.get(logo.brand)}`);
+    }
+  }
+}
 
 /** The generated module's source, one entry per language, in name order. */
 export function logosModule(
@@ -330,9 +376,16 @@ export function logosModule(
 ): string {
   const entries: [string, string][] = [];
   const seen = new Set<string>();
+  const prefixes = new Set<string>();
   for (const logo of logos) {
     const drawn = art.get(logo.brand);
     if (drawn === undefined) throw new Error(`no art for ${logo.brand}`);
+    // Ids must be unique in a card: one logo's ids can't meet another's, nor its own drawn for a second language.
+    if (drawn.kind === "full" && hasIds(drawn.nodes)) {
+      if (prefixes.has(prefixOf(logo))) throw new Error(`${logo.brand}'s ids share a prefix with another logo's`);
+      prefixes.add(prefixOf(logo));
+      if (logo.languages.length > 1) throw new Error(`${logo.brand} has ids, so it can stand for one language only`);
+    }
     for (const language of logo.languages) {
       if (seen.has(language)) throw new Error(`${language} has two logos`);
       seen.add(language);
@@ -347,6 +400,7 @@ export function logosModule(
               `size: ${drawn.size}`,
               `onLight: ${drawn.onLight}`,
               `onDark: ${drawn.onDark}`,
+              `colors: ${JSON.stringify(drawn.colors)}`,
               `art: ${JSON.stringify(drawn.nodes)}`,
             ]),
       ];
@@ -377,7 +431,7 @@ export function logosModule(
     "  readonly path: string;",
     "}",
     "",
-    "/** A logo drawn unchanged in its own colors, on a `size` by `size` grid. */",
+    "/** A logo in its own colors, on a `size` by `size` grid: the original unchanged, or a one-color logo's shape. */",
     "export interface OwnColorLogo extends LogoBase {",
     '  readonly color: "own";',
     "  readonly size: number;",
@@ -386,7 +440,9 @@ export function logosModule(
     "  readonly onLight: boolean;",
     "  /** The same on dark cards. */",
     "  readonly onDark: boolean;",
-    "  /** The trademark symbol its owner requires beside it. */",
+    "  /** The colors that decide onLight and onDark, each with the opacity it's drawn at. */",
+    "  readonly colors: readonly (readonly [color: string, alpha: number])[];",
+    "  /** The trademark symbol its owner requires, drawn after the language's name. */",
     '  readonly mark?: "™" | "®";',
     "}",
     "",
@@ -407,13 +463,21 @@ export function creditsText(
   sources: Readonly<Record<string, Source>>,
   checked: string,
   logos: readonly ManifestLogo[],
-  texts: { readonly sources: ReadonlyMap<string, string>; readonly notices: ReadonlyMap<string, string> },
+  texts: {
+    readonly sources: ReadonlyMap<string, string>;
+    readonly notices: ReadonlyMap<string, string>;
+    /** The licence Simple Icons' data lists for an icon, by brand, where it lists one. */
+    readonly listed: ReadonlyMap<string, string>;
+  },
 ): string {
   const rule = "-".repeat(80);
   const lines = logos.map((logo) =>
     [
       `${logo.brand} (${logo.languages.join(", ")}), from ${logo.source}`,
       `  Licence, as found: ${logo.license}`,
+      ...(logo.source === "simple-icons" && texts.listed.has(logo.brand)
+        ? [`  Simple Icons lists: ${texts.listed.get(logo.brand)}`]
+        : []),
       ...(logo.credit === undefined ? [] : [`  Credit: ${logo.credit}`]),
       ...(logo.licenseFiles ?? []).map((f) => `  Licence text below: ${f.repository}/blob/${f.commit}/${f.path}`),
     ].join("\n"),
@@ -431,8 +495,9 @@ export function creditsText(
   return `${[
     "Language logos, from the sources below. Each logo stays its owner's trademark and is used only to name the",
     "language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's chart color where its owner",
-    "allows that, draw it in black or white where its owner allows only those, and otherwise draw it unchanged in its own",
-    "colors, with any trademark symbol its owner requires. Each was kept because its owner's published guidelines, where",
+    "allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors",
+    "(the original unchanged, or a one-color logo's shape in that color), with any trademark symbol its owner requires",
+    "after the language's name. Each was kept because its owner's published guidelines, where",
     `any were found, don't forbid this use, and any licence found for it allows it, as checked on ${checked}.`,
     "",
     ...lines,
@@ -449,10 +514,7 @@ if (import.meta.main) {
   const sources = manifest.sources as Readonly<Record<SourceName, Source>>;
   const logos = manifest.logos as readonly ManifestLogo[];
   for (const logo of logos) checkEntry(logo, sources);
-  for (const [name, s] of Object.entries(sources)) {
-    if (!SHA.test(s.commit) || !SHA.test(s.licenseBlob))
-      throw new Error(`${name}'s commit or licence blob isn't a SHA`);
-  }
+  checkSources(sources);
   const read = (path: string, blob: string) => {
     const bytes = new Uint8Array(readFileSync(join(folder, path)));
     checkBlob(path, bytes, blob);
@@ -473,27 +535,20 @@ if (import.meta.main) {
   const data = sources["simple-icons"];
   if (data.dataPath === undefined || data.dataBlob === undefined)
     throw new Error("simple-icons has no data file pinned");
-  const hexes = new Map(
-    (
-      JSON.parse(utf8("data", read(join("simple-icons", data.dataPath), data.dataBlob))) as {
-        title: string;
-        hex: string;
-      }[]
-    ).map((icon) => [icon.title, `#${icon.hex.toLowerCase()}`]),
+  const icons = JSON.parse(utf8("data", read(join("simple-icons", data.dataPath), data.dataBlob))) as {
+    title: string;
+    hex: string;
+    license?: { type?: string };
+  }[];
+  checkHexes(logos, new Map(icons.map((icon) => [icon.title, `#${icon.hex.toLowerCase()}`])));
+  const listed = new Map(
+    icons.flatMap((icon) => (icon.license?.type === undefined ? [] : [[icon.title, icon.license.type] as const])),
   );
-  for (const logo of logos) {
-    if (logo.hex !== undefined && hexes.get(logo.brand) !== logo.hex.toLowerCase()) {
-      throw new Error(`${logo.brand}'s hex isn't Simple Icons' ${hexes.get(logo.brand)}`);
-    }
-  }
   const art = new Map(
-    logos.map((logo) => [
-      logo.brand,
-      logoArt(logo, read(join(logo.source, logo.file), logo.gitBlob), slugOf(logo.brand)),
-    ]),
+    logos.map((logo) => [logo.brand, logoArt(logo, read(join(logo.source, logo.file), logo.gitBlob))]),
   );
   const module = logosModule(sources, logos, art);
-  const credits = creditsText(sources, manifest.checked, logos, { sources: sourceTexts, notices });
+  const credits = creditsText(sources, manifest.checked, logos, { sources: sourceTexts, notices, listed });
   writeFileSync(OUT, module);
   writeFileSync(CREDITS, credits);
   console.log(`Wrote ${OUT} and ${CREDITS}: ${logos.length} logos.`);

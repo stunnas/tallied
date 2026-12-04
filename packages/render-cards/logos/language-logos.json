@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand-kept: each language logo Tallied draws, and where it comes from. Each was kept on 2026-12-04 because its owner's published guidelines, where any were found, don't forbid a card drawing it this way, and any licence found for it allows that; license records what was found, often none. color: chart = tinted in the language's chart color (the owner allows recolouring); mono = black or white only, as the owner allows (theme.ts's MONO_LOGO); own = unchanged, in its own colors (the owner forbids recolouring), with hex when the source is a one-color shape and mark when the owner requires a trademark symbol beside it. credit: carried in each card that draws the logo. licenseFiles: licence texts the logo's licence asks to travel with it. scripts/language-logos.ts reads this and the files at each source's commit and writes src/cards/language-logos.ts and LOGO-CREDITS.txt.",
+  "$comment": "Hand-kept: each language logo Tallied draws, and where it comes from. Each was kept on 2026-12-04 because its owner's published guidelines, where any were found, don't forbid a card drawing it this way, and any licence found for it allows that; license records what was found, often none. color: chart = tinted in the language's chart color (the owner allows recolouring); mono = black or white only, as the owner allows (theme.ts's MONO_LOGO); own = in its own colors because the owner forbids recolouring: the original unchanged, or, with hex, a one-color logo's Simple Icons shape in that color and mark when the owner requires a trademark symbol beside it. credit: carried in each card that draws the logo. licenseFiles: licence texts the logo's licence asks to travel with it. scripts/language-logos.ts reads this and the files at each source's commit and writes src/cards/language-logos.ts and LOGO-CREDITS.txt.",
   "checked": "2026-12-04",
   "sources": {
     "simple-icons": {
@@ -139,7 +139,7 @@
       "languages": ["C#"],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
-      "license": "CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered"
+      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
     },
     {
       "brand": "C++",
@@ -189,7 +189,8 @@
       "guidelines": "https://commons.wikimedia.org/wiki/File:Lisp_logo.svg",
       "license": "CC-BY-SA-4.0",
       "credit": "\"Lisp logo\" by Jooja, https://commons.wikimedia.org/wiki/File:Lisp_logo.svg, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); single-colour version by Simple Icons.",
-      "hex": "#000000"
+      "hex": "#000000",
+      "note": "A logo for Lisp in general: no official Common Lisp logo exists; kept as Claude's mapping."
     },
     {
       "brand": "Common Workflow Language",
@@ -282,7 +283,7 @@
       "languages": ["F#"],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
-      "license": "CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered"
+      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
     },
     {
       "brand": "Fortran",
@@ -319,16 +320,6 @@
           "gitBlob": "ff3966dd5214190efa0fdfebdb66521e4513f1cb"
         }
       ]
-    },
-    {
-      "brand": "Go",
-      "source": "simple-icons",
-      "file": "icons/go.svg",
-      "gitBlob": "0cadd56b11aaa504289e43853b5508e3cc79a5d5",
-      "languages": ["Go"],
-      "color": "mono",
-      "guidelines": "https://go.dev/brand",
-      "license": "trademark policy only (logo copyrighted by the Go authors; Google trademarks)"
     },
     {
       "brand": "Godot Engine",
@@ -377,7 +368,7 @@
       "languages": ["Haskell"],
       "color": "chart",
       "guidelines": null,
-      "license": "permissive, per the Haskell wiki (no licence file to copy)"
+      "license": "permissive, per the Haskell wiki (no licence file to copy); kept on the user's choice to keep logos with no licence file"
     },
     {
       "brand": "Haxe",
@@ -853,7 +844,7 @@
       "color": "chart",
       "guidelines": "https://rustfoundation.org/policies/logo-policy-and-media-guide/",
       "license": "CC-BY (version not stated on the page)",
-      "credit": "Rust logo, by the Rust Foundation, under CC BY as https://rustfoundation.org/policy/rust-trademark-policy/ states it (no version given). Recoloured: a change Tallied made, not approved by the Rust Foundation."
+      "credit": "Rust logo, by the Rust Foundation, under CC BY as https://rustfoundation.org/policies/logo-policy-and-media-guide/ states it (no version given); Simple Icons lists the logo as CC BY-SA 4.0, and the Rust Foundation's own CC BY grant is the one relied on. Recoloured: a change Tallied made, not approved by the Rust Foundation."
     },
     {
       "brand": "Scala",
@@ -864,18 +855,6 @@
       "color": "chart",
       "guidelines": null,
       "license": "not stated (EPFL trademark; informal 2009 forum statement 'we reserve all rights')"
-    },
-    {
-      "brand": "Slint",
-      "source": "simple-icons",
-      "file": "icons/slint.svg",
-      "gitBlob": "85417ca6be7f64e5885dcddcbee97c8fd4fcfda8",
-      "languages": ["Slint"],
-      "color": "own",
-      "guidelines": "https://github.com/slint-ui/slint/blob/master/logo/README.md",
-      "license": "CC-BY-ND-4.0",
-      "credit": "Slint logo, by SixtyFPS GmbH / Slint project, licensed under CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/), from https://github.com/slint-ui/slint/tree/master/logo",
-      "hex": "#2379f4"
     },
     {
       "brand": "Solidity",
@@ -907,18 +886,6 @@
       "color": "chart",
       "guidelines": "https://github.com/sveltejs/branding/blob/master/README.md",
       "license": "not stated (branding repo has no licence file)"
-    },
-    {
-      "brand": "SVG",
-      "source": "simple-icons",
-      "file": "icons/svg.svg",
-      "gitBlob": "1e3fa08c8a650f19455213795b286fec7b50c555",
-      "languages": ["SVG"],
-      "color": "own",
-      "guidelines": "https://www.w3.org/2009/08/svg-logos.html",
-      "license": "CC-BY-SA-4.0 (or W3C Document License with exceptions, at user's option)",
-      "credit": "W3C SVG Logo, by W3C, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://www.w3.org/2009/08/svg-logos.html",
-      "hex": "#ffb13b"
     },
     {
       "brand": "SystemVerilog",
@@ -1024,7 +991,7 @@
       "languages": ["Visual Basic .NET"],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
-      "license": "CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered"
+      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
     },
     {
       "brand": "Vyper",

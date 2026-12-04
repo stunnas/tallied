@@ -1,7 +1,8 @@
 Language logos, from the sources below. Each logo stays its owner's trademark and is used only to name the
 language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's chart color where its owner
-allows that, draw it in black or white where its owner allows only those, and otherwise draw it unchanged in its own
-colors, with any trademark symbol its owner requires. Each was kept because its owner's published guidelines, where
+allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors
+(the original unchanged, or a one-color logo's shape in that color), with any trademark symbol its owner requires
+after the language's name. Each was kept because its owner's published guidelines, where
 any were found, don't forbid this use, and any licence found for it allows it, as checked on 2026-12-04.
 
 .ENV (Dotenv), from simple-icons
@@ -11,6 +12,7 @@ any were found, don't forbid this use, and any licence found for it allows it, a
   Licence, as found: unknown
 Ada (Ada), from simple-icons
   Licence, as found: CC0-1.0
+  Simple Icons lists: CC0-1.0
 APL (APL), from devicon
   Licence, as found: CC0-1.0
 AutoHotkey (AutoHotkey), from simple-icons
@@ -24,7 +26,7 @@ B4X (B4X), from simple-icons
 C (C), from simple-icons
   Licence, as found: public domain (Wikimedia Commons: text ineligible for copyright)
 C# (C#), from dotnet-brand
-  Licence, as found: CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered
+  Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
 C++ (C++), from devicon
   Licence, as found: none (Standard C++ Foundation trademark permission)
 CMake (CMake), from simple-icons
@@ -54,17 +56,17 @@ Elm (Elm), from simple-icons
 Erlang (Erlang), from devicon
   Licence, as found: none (Commons treats logo as below copyright threshold; name is an Ericsson trademark)
 F# (F#), from dotnet-brand
-  Licence, as found: CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered
+  Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
 Fortran (Fortran), from simple-icons
   Licence, as found: MIT (fortran-lang.org repo licence; no logo-specific terms)
   Licence text below: https://github.com/fortran-lang/fortran-lang.org/blob/bbdc33ec7bfc06fa6111093ae9712a7f7837b555/LICENSE
 Gleam (Gleam), from simple-icons
   Licence, as found: Apache-2.0 (gleam-lang/website and gleam repos); branding page states no logo licence
+  Simple Icons lists: Apache-2.0
   Licence text below: https://github.com/gleam-lang/website/blob/1c924f4cd85a20be5e465cffad3334c323bd7e89/LICENCE
-Go (Go), from simple-icons
-  Licence, as found: trademark policy only (logo copyrighted by the Go authors; Google trademarks)
 Godot Engine (GDScript, Godot Resource), from simple-icons
   Licence, as found: CC-BY-4.0
+  Simple Icons lists: CC-BY-4.0
   Credit: Godot Engine logo, by the Godot Engine project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://godotengine.org/press/. Recoloured.
 GraphQL (GraphQL), from simple-icons
   Licence, as found: trademark policy only (LF Projects trademark policy)
@@ -72,7 +74,7 @@ Handlebars.js (Handlebars), from simple-icons
   Licence, as found: MIT (handlebars-lang/docs repo, (c) Yehuda Katz)
   Licence text below: https://github.com/handlebars-lang/docs/blob/c2c8848dc0edfc1e7db84cbed2b35a99a7e2c158/LICENSE
 Haskell (Haskell), from simple-icons
-  Licence, as found: permissive, per the Haskell wiki (no licence file to copy)
+  Licence, as found: permissive, per the Haskell wiki (no licence file to copy); kept on the user's choice to keep logos with no licence file
 Haxe (Haxe), from simple-icons
   Licence, as found: not stated
 HTML5 (HTML), from simple-icons
@@ -84,6 +86,7 @@ Idris (Idris), from devicon
   Licence text below: https://github.com/idris-lang/Idris2/blob/1a66c49a1e08cdd0b0a59adcc0921056de3cbfae/LICENSE
 JavaScript (JavaScript), from simple-icons
   Licence, as found: MIT
+  Simple Icons lists: MIT
   Licence text below: https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/LICENSE
 Jinja (Jinja), from simple-icons
   Licence, as found: not stated for logo (project BSD-3-Clause)
@@ -107,6 +110,7 @@ Luau (Luau), from simple-icons
   Licence text below: https://github.com/luau-lang/site/blob/1cd6a91a13403f21a6ef31ddf2fb35b4a8d2874a/LICENSE.md
 Markdown (Markdown), from simple-icons
   Licence, as found: CC0-1.0 (public domain dedication)
+  Simple Icons lists: CC0-1.0
 Marko (Marko), from simple-icons
   Licence, as found: none found (no licence file covers the logo)
 Max (Max), from simple-icons
@@ -128,6 +132,7 @@ Nushell (Nushell), from simple-icons
   Licence text below: https://github.com/nushell/nushell/blob/b707d49b1883663bceacafa42f4a201081429b95/LICENSE
 OCaml (OCaml), from simple-icons
   Licence, as found: 'liberal license' (Unlicense per Simple Icons / ocaml-logo repo)
+  Simple Icons lists: Unlicense
 Odin (Odin), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
@@ -145,6 +150,7 @@ Pug (Pug), from simple-icons
   Licence text below: https://github.com/pugjs/pug-logo/blob/61429fc45b5a411b83bdb5c99a61084d3054d1e6/LICENSE
 PureScript (PureScript), from simple-icons
   Licence, as found: CC-BY-4.0
+  Simple Icons lists: CC-BY-4.0
   Credit: PureScript logo, by Gareth Hughes, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/purescript/logo. Recoloured.
 Python (Python), from devicon
   Licence, as found: none (trademark policy only)
@@ -169,12 +175,10 @@ Ruby (Ruby), from devicon
   Credit: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/
 Rust (Rust), from simple-icons
   Licence, as found: CC-BY (version not stated on the page)
-  Credit: Rust logo, by the Rust Foundation, under CC BY as https://rustfoundation.org/policy/rust-trademark-policy/ states it (no version given). Recoloured: a change Tallied made, not approved by the Rust Foundation.
+  Simple Icons lists: CC-BY-SA-4.0
+  Credit: Rust logo, by the Rust Foundation, under CC BY as https://rustfoundation.org/policies/logo-policy-and-media-guide/ states it (no version given); Simple Icons lists the logo as CC BY-SA 4.0, and the Rust Foundation's own CC BY grant is the one relied on. Recoloured: a change Tallied made, not approved by the Rust Foundation.
 Scala (Scala), from simple-icons
   Licence, as found: not stated (EPFL trademark; informal 2009 forum statement 'we reserve all rights')
-Slint (Slint), from simple-icons
-  Licence, as found: CC-BY-ND-4.0
-  Credit: Slint logo, by SixtyFPS GmbH / Slint project, licensed under CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/), from https://github.com/slint-ui/slint/tree/master/logo
 Solidity (Solidity), from devicon
   Licence, as found: CC-BY-4.0
   Credit: Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html
@@ -182,9 +186,6 @@ Stylus (Stylus), from simple-icons
   Licence, as found: not stated
 Svelte (Svelte), from simple-icons
   Licence, as found: not stated (branding repo has no licence file)
-SVG (SVG), from simple-icons
-  Licence, as found: CC-BY-SA-4.0 (or W3C Document License with exceptions, at user's option)
-  Credit: W3C SVG Logo, by W3C, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://www.w3.org/2009/08/svg-logos.html
 SystemVerilog (SystemVerilog), from devicon
   Licence, as found: MIT (devicon)
   Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
@@ -197,15 +198,17 @@ Typst (Typst), from simple-icons
   Licence, as found: not stated (trademark terms)
 V (V), from simple-icons
   Licence, as found: MIT
+  Simple Icons lists: MIT
   Licence text below: https://github.com/vlang/v-logo/blob/eec050c901ed3afefce8cbe56092d55ed6770706/LICENSE
 Vala (Vala), from simple-icons
   Licence, as found: MIT (X11) per Wikimedia Commons; unofficial logo by elementary designers
+  Simple Icons lists: MIT
   Licence text below: https://github.com/elementary/website/blob/75b4d2ef710088e4dfbcc69eb42ee06b2a95f97d/LICENSE.md
 Verilog (Verilog), from devicon
   Licence, as found: MIT (devicon)
   Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
 Visual Basic .NET (Visual Basic .NET), from dotnet-brand
-  Licence, as found: CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered
+  Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
 Vyper (Vyper), from devicon
   Licence, as found: Apache-2.0 (vyper repo LICENSE, with an added clause excluding machine-learning programs)
   Credit: Vyper logo, © Vyper contributors, Apache License 2.0, https://github.com/vyperlang/vyper/blob/master/docs/_static/logo.svg
