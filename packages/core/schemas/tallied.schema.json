@@ -513,7 +513,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000000,
-            "description": "Releases the user published."
+            "description": "Releases the user published, in repos a source owns; left out of a row with none."
           },
           "testLines": {
             "type": "integer",
@@ -820,7 +820,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000000,
-            "description": "Releases the user published."
+            "description": "Releases the user published, in repos a source owns; left out of a row with none."
           },
           "testLines": {
             "type": "integer",

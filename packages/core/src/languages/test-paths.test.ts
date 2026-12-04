@@ -18,6 +18,9 @@ describe("isTestPath", () => {
     "app/models/user_spec.rb",
     "src/main/java/FooTest.java",
     "Sources/BarTests.swift",
+    "specs/thing.ts",
+    "testing/fixtures.go",
+    "src/App.TEST.ts",
   ])("counts %p as a test", (path) => {
     expect(isTestPath(path)).toBe(true);
   });
@@ -31,8 +34,21 @@ describe("isTestPath", () => {
     "src/Latest.java",
     "src/manifest.json",
     "test_app.ts",
+    "src/test.ts",
+    "conftest.py",
+    "testdata/input.json",
+    "fixtures/user.json",
+    "__mocks__/fs.ts",
+    // A declaration file, even one named like a test.
+    "src/types.test.d.ts",
   ])("doesn't count %p", (path) => {
     expect(isTestPath(path)).toBe(false);
+  });
+
+  test("counts a path exactly at the length limit, and leaves out one longer", () => {
+    const atLimit = `tests/${"a".repeat(MAX_CHECKED_PATH - "tests/".length - ".ts".length)}.ts`;
+    expect(atLimit).toHaveLength(MAX_CHECKED_PATH);
+    expect(isTestPath(atLimit)).toBe(true);
   });
 
   test("leaves out a path too long to check", () => {

@@ -211,6 +211,14 @@ describe("readDataFile refuses dates and zones that don't exist", () => {
 });
 
 describe("readDataFile accepts what the publisher writes", () => {
+  test("test lines exactly equal to a row's lines", () => {
+    const file = sample();
+    const [first, ...rest] = file.days;
+    expect(read({ ...file, days: [{ ...(first as DataFile["days"][number]), testLines: 135 }, ...rest] }).ok).toBe(
+      true,
+    );
+  });
+
   test("a repo row with no lines fields or commit sizes, as a counts-only anonymous row has", () => {
     const file = sample();
     const row = {

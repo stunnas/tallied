@@ -125,10 +125,10 @@ const PrSizes = Type.Array(Count, {
   description: `The user's PRs opened, by lines added plus removed (a PR with none is in no bin): ${COMMIT_SIZE_BIN_TEXT}.`,
 });
 
-// Releases a row at every show level carries, left out of a row with none.
-const activityExtras = {
-  releases: Type.Optional(Type.Integer({ ...COUNT_BOUNDS, description: "Releases the user published." })),
-};
+const Releases = Type.Integer({
+  ...COUNT_BOUNDS,
+  description: "Releases the user published, in repos a source owns; left out of a row with none.",
+});
 
 const TestLines = Type.Integer({
   ...COUNT_BOUNDS,
@@ -159,7 +159,7 @@ const GroupDay = Type.Object(
     commitSizes: CommitSizes,
     ...prCounts,
     prSizes: Type.Optional(PrSizes),
-    ...activityExtras,
+    releases: Type.Optional(Releases),
     testLines: Type.Optional(TestLines),
     languages: Languages,
   },
@@ -167,7 +167,7 @@ const GroupDay = Type.Object(
 );
 
 // A shown repo's day. What a row shows is visible in the file's shape: an anonymous row at show level "counts" has no
-// lines fields, commit sizes or PR sizes, and one at "counts" or "lines" has no languages.
+// lines fields, commit or PR sizes or test lines, and one at "counts" or "lines" has no languages.
 const RepoDay = Type.Object(
   {
     date: IsoDate,
@@ -181,7 +181,7 @@ const RepoDay = Type.Object(
     commitSizes: Type.Optional(CommitSizes),
     ...prCounts,
     prSizes: Type.Optional(PrSizes),
-    ...activityExtras,
+    releases: Type.Optional(Releases),
     testLines: Type.Optional(TestLines),
     languages: Type.Optional(Languages),
   },

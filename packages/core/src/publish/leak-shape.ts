@@ -3,6 +3,7 @@
 // are present:
 // - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
 //   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
+// - an anonymous repo entry carries no stars, forks or creation day;
 // - the private-repo count is present only with private.showCount;
 // - first-review times are present only with firstReviewTimes, and never in a private repo's own repoDays rows;
 // - an anonymous row at show level "counts" has no lines fields (imported lines included), commit or PR sizes or test
@@ -62,12 +63,14 @@ export function checkShape(
   const labelsSeen = new Set<number>();
   const countsOnlyKeys = new Set<string>();
   const noLanguageKeys = new Set<string>();
+  let reachShown = false;
   for (const row of file.repos) {
     let valid: boolean;
     if (row.kind === "anonymous") {
       const n = anonymousLabelNumber(row.name) ?? 0;
+      valid = showByNumber.has(n) && !labelsSeen.has(n);
       // An anonymous row never carries a repo's stars, forks or creation day, which could point at the project.
-      valid = showByNumber.has(n) && !labelsSeen.has(n) && !["stars", "forks", "created"].some((field) => field in row);
+      if (["stars", "forks", "created"].some((field) => field in row)) reachShown = true;
       labelsSeen.add(n);
       const show = showByNumber.get(n);
       // The rule is written out here on purpose, not taken from SHOW_LEVEL_FIELDS, which the publisher uses: the leak
@@ -87,7 +90,7 @@ export function checkShape(
     (countsOnlyKeys.has(r.repo) &&
       (LINE_FIELDS.some((field) => field in r) || "commitSizes" in r || "prSizes" in r || "testLines" in r)) ||
     (noLanguageKeys.has(r.repo) && "languages" in r);
-  if (file.repoDays.some(showsMore)) add("anonymous-row-shows-more");
+  if (reachShown || file.repoDays.some(showsMore)) add("anonymous-row-shows-more");
   // First-review times, a collaborator's timing: only with firstReviewTimes, and then never in a private repo's own row.
   // Which rows are public comes from the collected repos, not from the row's own kind.
   const publicNames = new Set(collected.repos.filter((r) => !r.private).map((r) => r.name.toLowerCase()));

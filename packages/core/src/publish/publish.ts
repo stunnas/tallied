@@ -20,7 +20,7 @@ import { sumLanguageLines } from "../languages/language-lines.ts";
 import { publishedLanguage } from "../languages/languages.ts";
 import { addPrFlow, firstReviewsPublished, type PrFlow } from "../prs/pr-flow.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
-import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
+import type { DataFile, DataFileRepo, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";
 import { SHOW_LEVEL_FIELDS } from "../schema/fields.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import {
@@ -29,12 +29,14 @@ import {
   type Collected,
   type CollectedDay,
   type CollectedRepo,
+  EXTRA_COUNTS,
   emptyActivity,
   emptyCommitStyle,
   LINE_FIELDS,
 } from "./collected.ts";
 import { planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
+import { addCounts } from "./sparse.ts";
 
 type LineField = (typeof LINE_FIELDS)[number];
 
@@ -111,7 +113,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
           sizes: shows.lines,
           firstReviews: firstReviewsPublished(config.firstReviewTimes, shown.kind),
         }),
-        ...extrasOf([row], shows.lines),
+        ...releasesAndTestLinesOf([row], { testLines: shows.lines }),
         ...(shows.languages ? { languages: publishedLanguages([row]) } : {}),
       });
     }
@@ -154,16 +156,20 @@ function totals(rows: readonly CollectedDay[], firstReviewTimes: boolean) {
     ...figures,
     ...style,
     ...prFlowOf(rows, { sizes: true, firstReviews: firstReviewsPublished(firstReviewTimes, undefined) }),
-    ...extrasOf(rows, true),
+    ...releasesAndTestLinesOf(rows, { testLines: true }),
     languages: publishedLanguages(rows),
   };
 }
 
-/** Releases and, with lines, test lines of a set of repo-days, each left out when zero. */
-function extrasOf(rows: readonly CollectedDay[], withLines: boolean): { releases?: number; testLines?: number } {
-  const releases = rows.reduce((sum, row) => sum + (row.releases ?? 0), 0);
-  const testLines = rows.reduce((sum, row) => sum + (row.testLines ?? 0), 0);
-  return { ...(releases > 0 ? { releases } : {}), ...(withLines && testLines > 0 ? { testLines } : {}) };
+/** Releases and, when asked for, test lines of a set of repo-days, each left out when zero. */
+function releasesAndTestLinesOf(
+  rows: readonly CollectedDay[],
+  include: { testLines: boolean },
+): { releases?: number; testLines?: number } {
+  let counts: Partial<Record<(typeof EXTRA_COUNTS)[number], number>> = {};
+  for (const row of rows) counts = addCounts(counts, row, EXTRA_COUNTS);
+  const { testLines, ...rest } = counts;
+  return { ...rest, ...(include.testLines && testLines !== undefined ? { testLines } : {}) };
 }
 
 /** The PR and review figures of a set of repo-days, with PR sizes and first-review times only when asked for. */
@@ -229,10 +235,10 @@ function keyNumber(key: string): number {
  * them: a private project's age or popularity could point at it.
  */
 function withReach(
-  shown: DataFile["repos"][number],
+  shown: DataFileRepo,
   repo: CollectedRepo | undefined,
   dayOf: (isoDate: string) => string | undefined,
-): DataFile["repos"][number] {
+): DataFileRepo {
   if (shown.kind === "anonymous" || repo === undefined) return shown;
   const created = repo.createdAt === undefined ? undefined : dayOf(repo.createdAt);
   return {

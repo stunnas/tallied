@@ -93,7 +93,7 @@ export const AnonymousNumber = Type.Integer({
 /** What an anonymous "Private project N" row shows; each step shows everything the one before it shows. */
 export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
 
-/** What a repo's own rows publish at each show level, beyond its daily counts, commit style and PR flow (lines include commit and PR sizes). */
+/** What a repo's own rows publish at each show level, beyond its daily counts, commit style and PR flow (lines include commit and PR sizes and test lines; releases are at every level). */
 export const SHOW_LEVEL_FIELDS: Readonly<
   Record<(typeof ANONYMOUS_SHOW_LEVELS)[number], { readonly lines: boolean; readonly languages: boolean }>
 > = {

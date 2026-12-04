@@ -383,8 +383,14 @@ describe("PR flow and review figures", () => {
 });
 
 describe("reach, releases and test lines", () => {
-  // Every shown repo has stars, forks and a creation time; the anonymous one's are never published.
-  const reached = REPOS.map((r) => ({ ...r, stars: 7, forks: 2, createdAt: "2025-06-30T23:30:00Z" }));
+  // Each repo has its own stars, forks and creation time, so a mix-up shows: the public and named repos' come out, and
+  // no unnamed private repo's figures or creation day appear anywhere in the file.
+  const reached = REPOS.map((r, i) => ({
+    ...r,
+    stars: 101 + i * 1000,
+    forks: 202 + i * 1000,
+    createdAt: `2025-06-${String(10 + i).padStart(2, "0")}T23:30:00Z`,
+  }));
   const tested = [
     { ...day(D, ID.pub, 1), releases: 1, testLines: 3 },
     { ...day(D, ID.anon, 4), releases: 2, testLines: 8 },
@@ -392,19 +398,38 @@ describe("reach, releases and test lines", () => {
 
   test("gives public and named repos their stars, forks and creation day, and the file the followers", () => {
     const out = publish({ ...collected(reached, tested), followers: 42, timezone: "Asia/Tokyo" }, cfg);
-    // 23:30 UTC on 30 June is 1 July in Tokyo.
+    // The public repo is REPOS[0]: 23:30 UTC on 10 June is 11 June in Tokyo.
     expect(out.repos.find((r) => r.key === "r1")).toEqual({
       key: "r1",
       kind: "public",
       name: "octo-cat/site",
-      stars: 7,
-      forks: 2,
-      created: "2025-07-01",
+      stars: 101,
+      forks: 202,
+      created: "2025-06-11",
     });
-    expect(out.repos.find((r) => r.key === "r2")).toMatchObject({ kind: "named", stars: 7, forks: 2 });
+    expect(out.repos.find((r) => r.key === "r2")).toMatchObject({
+      kind: "named",
+      stars: 1101,
+      forks: 1202,
+      created: "2025-06-12",
+    });
+    const text = JSON.stringify(out);
+    for (const [i, r] of reached.entries()) {
+      if (i < 2) continue;
+      for (const value of [String(r.stars), String(r.forks), `2025-06-${String(11 + i).padStart(2, "0")}`]) {
+        expect(text).not.toContain(value);
+      }
+    }
     expect(out.repos.find((r) => r.key === "r3")).toEqual({ key: "r3", kind: "anonymous", name: "Private project 1" });
     expect(out.followers).toBe(42);
     expect(readDataFile(JSON.stringify(out)).ok).toBe(true);
+  });
+
+  test("gives a creation day in a zone behind UTC, and none for a time that won't parse", () => {
+    const la = publish({ ...collected(reached, tested), timezone: "America/Los_Angeles" }, cfg);
+    expect(la.repos.find((r) => r.key === "r1")).toMatchObject({ created: "2025-06-10" });
+    const bad = REPOS.map((r) => ({ ...r, stars: 1, createdAt: "not a time" }));
+    expect(publish(collected(bad, tested), cfg).repos.find((r) => r.key === "r1")).not.toHaveProperty("created");
   });
 
   test("leaves out followers and a repo's reach when the source didn't give them", () => {
@@ -417,6 +442,9 @@ describe("reach, releases and test lines", () => {
     const out = publish(collected(REPOS, tested), cfg);
     expect(out.days.find((r) => r.group === "Studio")).toMatchObject({ releases: 3, testLines: 11 });
     expect(out.days.find((r) => r.group === null)).toMatchObject({ releases: 3, testLines: 11 });
+    expect(out.repoDays.find((r) => r.repo === "r1")).toMatchObject({ releases: 1, testLines: 3 });
+    // Client is acme's repos, which had none.
+    expect(out.days.find((r) => r.group === "Client")).not.toHaveProperty("releases");
     const quiet = publish(collected(REPOS, [day(D, ID.pub, 1)]), cfg);
     expect(quiet.days[0]).not.toHaveProperty("releases");
     expect(quiet.days[0]).not.toHaveProperty("testLines");

@@ -19,9 +19,11 @@ export interface CollectedRepo {
   readonly private: boolean;
   /** The labels of the groups the repo counts in, resolved from the config's sources and repos. */
   readonly groups: readonly string[];
-  /** Stars and forks now, and when the repo was created (ISO); published only for public and named repos. */
+  /** Its stars now; published only for a public or named repo. */
   readonly stars?: number;
+  /** Its forks now; published only for a public or named repo. */
   readonly forks?: number;
+  /** When it was created, as an ISO instant; published, as a day, only for a public or named repo. */
   readonly createdAt?: string;
 }
 
@@ -61,7 +63,7 @@ export interface CollectedDay extends Activity, CommitStyle, PrFlow {
   readonly languages: readonly LanguageLines[];
   /** Each of the day's commits' instants, in ms, for working out sessions across repos. Never published. */
   readonly commitTimes: readonly number[];
-  /** Releases the user published that day. */
+  /** Releases the user published that day, in a repo a source owns. */
   readonly releases?: number;
   /** Of the day's counted lines (linesAdded plus linesRemoved), those in test files (languages/test-paths.ts). */
   readonly testLines?: number;
@@ -120,6 +122,9 @@ export function addCommitStyle(into: CommitStyleTotals, from: CommitStyle): void
     into.commitSizes[bin] = (into.commitSizes[bin] ?? 0) + n;
   });
 }
+
+/** The counts a day carries beyond its activity, each left out when zero. */
+export const EXTRA_COUNTS = ["releases", "testLines"] as const satisfies readonly (keyof CollectedDay)[];
 
 export function emptyActivity(): { -readonly [K in keyof Activity]: number } {
   return {
