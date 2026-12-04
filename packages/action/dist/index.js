@@ -19001,26 +19001,28 @@ function buildChecks(terms, inDataFile) {
   add("forbidden-term", terms.forbidden ?? [], false);
   return checks;
 }
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
 var CUT_PREFIX_MIN = 4;
 function cutPrefixes(words) {
-  const literal = (c) => c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const bodies = [...new Set(words.map((w) => w.toLowerCase()))].flatMap((word) => {
     const chars = Array.from(word);
     if (chars.length <= CUT_PREFIX_MIN)
       return [];
     const rest = chars.slice(CUT_PREFIX_MIN, -1);
-    const tail = rest.reduceRight((inner, c) => `(?:${literal(c)}${inner})?`, "");
-    return [chars.slice(0, CUT_PREFIX_MIN).map(literal).join("") + tail];
+    const tail = rest.reduceRight((inner, c) => `(?:${escapeRegExp(c)}${inner})?`, "");
+    return [chars.slice(0, CUT_PREFIX_MIN).map(escapeRegExp).join("") + tail];
   });
   if (bodies.length === 0)
     return;
-  return new RegExp(`(?<![${WORD}])(?:${bodies.join("|")})\\s*…`, "u");
+  return new RegExp(`(?<![${WORD}])(?:${bodies.join("|")})\\s*(?:…|\\.{3})`, "u");
 }
 function alternation(words, wholeWord, caseSensitive) {
   const unique = [...new Set(words.filter((w) => w !== "").map((w) => caseSensitive ? w : w.toLowerCase()))];
   if (unique.length === 0)
     return;
-  const body = unique.sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|");
+  const body = unique.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
   return wholeWord ? new RegExp(`(?<![${WORD}])(?:${body})(?![${WORD}])`) : new RegExp(`(?:${body})`);
 }
 function notAsJsonKey(words) {
@@ -19074,7 +19076,17 @@ function decodePartly(run) {
   return out;
 }
 function entitiesDecoded(text) {
-  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sol: "/", period: "." };
+  const named = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    sol: "/",
+    period: ".",
+    hellip: "…",
+    mldr: "…"
+  };
   return text.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-z]+);/g, (whole, body) => {
     if (!body.startsWith("#"))
       return named[body] ?? whole;
@@ -21727,7 +21739,7 @@ function checkDeclarations(items, allowed, report, line) {
     }
     const property = name.value.toLowerCase();
     const spec = allowed.get(property);
-    if (spec === undefined || !report.bidi && BIDI_PROPERTIES.has(property)) {
+    if (spec === undefined || !report.bidiProperties && BIDI_PROPERTIES.has(property)) {
       report.add("css-property", line);
       continue;
     }
@@ -21830,7 +21842,7 @@ var ATTRIBUTE = {
 };
 var BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 function withoutBidiControls(text) {
-  return text.replace(BIDI_CONTROLS, "");
+  return text.replace(BIDI_CONTROLS, "").replace(/[\u2029\u0085]/g, " ");
 }
 function escapeText(text) {
   return replaceable(withoutBidiControls(text)).replace(/[&<>\r]/g, (c) => TEXT[c] ?? c);
@@ -22121,7 +22133,7 @@ function checkCard(svg, options = {}) {
     reference: (id, line) => references.push({ id, line }),
     embeddedFonts: new Set(options.embeddedFonts ?? []),
     fontFaces: true,
-    bidi: true
+    bidiProperties: true
   };
   const elements = allElements(root);
   if (elements.length > MAX_ELEMENTS)
