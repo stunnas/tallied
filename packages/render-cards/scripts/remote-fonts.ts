@@ -1,8 +1,9 @@
 // Writes fonts/remote.json: the fonts for other scripts that a run downloads only when a card's text needs them,
 // because they're too big to keep in the repo (the four CJK families alone are about 50 MB). For each, in the order
-// a card's text falls back to them: its file in github.com/google/fonts at SOURCE_COMMIT, its size, SHA-256 and git
-// blob ID (which remote.ts checks every download against), its variation axes, and the code points it covers that no
-// font before it in this list covers, as ranges. So a character goes to the first of them that has it.
+// a card's text falls back to them: its file in github.com/google/fonts at SOURCE_COMMIT (the same commit as the fonts
+// in the repo, from font-manifest.ts), its size and SHA-256 (which remote.ts checks every download against), its git
+// blob ID (to compare a download with google/fonts' tree by hand), its variation axes, and the code points it covers
+// that no font before it in this list covers, as ranges. So a character goes to the first of them that has it.
 //
 // The files are read from a folder they were downloaded into, laid out as google/fonts' `ofl/` folder is (one
 // folder per family); the script never downloads anything itself.
@@ -12,10 +13,9 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "opentype.js";
-import { gitBlobId } from "./font-manifest.ts";
+import { gitBlobId, SOURCE_COMMIT } from "./font-manifest.ts";
 
 const OUT = "packages/render-cards/fonts/remote.json";
-const SOURCE_COMMIT = "5bd87dfc525c8a0d1d8529d3684716e00c3fc59a";
 
 /** In fallback order: right-to-left scripts, then Chinese (Simplified before Traditional), Japanese, Korean, emoji. */
 const FONTS: readonly { family: string; folder: string; file: string }[] = [
@@ -35,9 +35,7 @@ if (import.meta.main) {
   const fonts = FONTS.map(({ family, folder, file }) => {
     const bytes = readFileSync(join(dir, folder, file));
     const font = parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-    const all = Object.keys((font.tables as unknown as { cmap: { glyphIndexMap: object } }).cmap.glyphIndexMap).map(
-      Number,
-    );
+    const all = Object.keys(font.tables.cmap?.glyphIndexMap ?? {}).map(Number);
     const fresh = all.filter((cp) => !seen.has(cp)).sort((a, b) => a - b);
     for (const cp of all) seen.add(cp);
     const covers: [number, number][] = [];

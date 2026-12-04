@@ -13,6 +13,7 @@ import { checkCard } from "../check/check-card.ts";
 import { chooseFace, FONT_FAMILIES, subsetFace } from "./faces.ts";
 import { fontFace } from "./font-face.ts";
 import { HARFBUZZ_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
+import { remoteFont } from "./remote.ts";
 import { subsetFont } from "./subset.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
@@ -89,7 +90,6 @@ describe("choosing a face", () => {
   test("a variable font is pinned at the weight, clamped to its range, with other axes at their defaults", () => {
     expect(chooseFace({ family: "Geist", weight: 600 })).toEqual({
       path: "geist/Geist[wght].ttf",
-      remote: false,
       weight: 600,
       axes: { wght: 600 },
     });
@@ -108,7 +108,6 @@ describe("choosing a face", () => {
   test("static files give the nearest weight: the heavier on a tie above 500, the lighter up to it", () => {
     expect(chooseFace({ family: "IBM Plex Mono", weight: 500 })).toEqual({
       path: "ibmplexmono/IBMPlexMono-Medium.ttf",
-      remote: false,
       weight: 500,
       axes: {},
     });
@@ -119,9 +118,11 @@ describe("choosing a face", () => {
   });
 
   test("a remote family is pinned from its manifest entry, and needs a remote source to be read", async () => {
+    const sc = remoteFont("Noto Sans SC");
+    if (sc === undefined) throw new Error("Noto Sans SC isn't a remote font");
     expect(chooseFace({ family: "Noto Sans SC", weight: 700 })).toEqual({
       path: "notosanssc/NotoSansSC[wght].ttf",
-      remote: true,
+      remote: sc,
       weight: 700,
       axes: { wght: 700 },
     });

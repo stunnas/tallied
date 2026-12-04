@@ -5,10 +5,9 @@
 
 import { readFile } from "node:fs/promises";
 import manifest from "../../fonts/fonts.json";
-import { type RemoteSource, remoteFont } from "./remote.ts";
+import { type Range, type RemoteFont, type RemoteSource, remoteFont } from "./remote.ts";
 import { subsetFont } from "./subset.ts";
 
-type Range = readonly [min: number, defaultValue: number, max: number];
 interface ManifestFile {
   readonly file: string;
   readonly sha256: string;
@@ -28,8 +27,8 @@ export const FONT_FAMILIES: readonly string[] = Object.keys(FAMILIES);
 export interface FaceChoice {
   /** The file's path inside the fonts folder, such as "geist/Geist[wght].ttf", or its google/fonts path for a remote font. */
   readonly path: string;
-  /** Whether the file is a remote font, which a RemoteSource supplies. */
-  readonly remote: boolean;
+  /** The remote font, for a family a RemoteSource supplies; undefined for a font in the repo. */
+  readonly remote?: RemoteFont;
   /** The weight the face is drawn at, after clamping to what the family has. */
   readonly weight: number;
   /** Where to pin each variation axis; empty for a static file. */
@@ -60,14 +59,14 @@ export function chooseFace(request: FaceRequest): FaceChoice {
   const remote = remoteFont(request.family);
   if (remote !== undefined) {
     const axes = pin(request, remote.axes);
-    return { path: `${remote.folder}/${remote.file}`, remote: true, weight: axes.wght ?? request.weight, axes };
+    return { path: `${remote.folder}/${remote.file}`, remote, weight: axes.wght ?? request.weight, axes };
   }
   const family = Object.hasOwn(FAMILIES, request.family) ? FAMILIES[request.family] : undefined;
   if (family === undefined) throw new Error(`no font files for "${request.family}"`);
   const variable = family.files.find((file) => file.axes !== undefined);
   if (variable?.axes !== undefined) {
     const axes = pin(request, variable.axes);
-    return { path: `${family.folder}/${variable.file}`, remote: false, weight: axes.wght ?? request.weight, axes };
+    return { path: `${family.folder}/${variable.file}`, weight: axes.wght ?? request.weight, axes };
   }
   // Static files: the nearest weight, and on a tie the heavier one above 500 and the lighter one up to it.
   const ranked = [...family.files].sort((a, b) => {
@@ -78,7 +77,7 @@ export function chooseFace(request: FaceRequest): FaceChoice {
   });
   const file = ranked[0];
   if (file === undefined) throw new Error(`"${request.family}" has no font files`);
-  return { path: `${family.folder}/${file.file}`, remote: false, weight: file.weight ?? request.weight, axes: {} };
+  return { path: `${family.folder}/${file.file}`, weight: file.weight ?? request.weight, axes: {} };
 }
 
 export interface SubsetFace extends FaceChoice {
@@ -98,10 +97,9 @@ export async function subsetFace(
   if (!fontsDir.pathname.endsWith("/")) throw new Error(`the fonts folder ${fontsDir.href} must end in "/"`);
   const choice = chooseFace(request);
   let font: Uint8Array;
-  if (choice.remote) {
-    const pinned = remoteFont(request.family);
-    if (remote === undefined || pinned === undefined) throw new Error(`${request.family} needs a remote font source`);
-    font = await remote.get(pinned);
+  if (choice.remote !== undefined) {
+    if (remote === undefined) throw new Error(`${request.family} needs a remote font source`);
+    font = await remote.get(choice.remote);
   } else font = new Uint8Array(await readFile(new URL(encodeURI(choice.path), fontsDir)));
   return { ...choice, bytes: await subsetFont(font, { text, axes: choice.axes }) };
 }

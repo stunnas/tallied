@@ -14,7 +14,7 @@
 
 import { type FaceRequest, subsetFace } from "../fonts/faces.ts";
 import { fontFace } from "../fonts/font-face.ts";
-import { REMOTE_FONTS, type RemoteSource, remoteFor } from "../fonts/remote.ts";
+import { REMOTE_FONTS, type RemoteFont, type RemoteSource, remoteFor } from "../fonts/remote.ts";
 import { ELLIPSIS, type Fitted, fit, graphemes, neededCodePoints, runs } from "../text/measure.ts";
 import { loadShaper, type Shaper } from "../text/shape.ts";
 import { type FaceRole, faceFamilies, type Preset, STYLES, type TypeStyle } from "./theme.ts";
@@ -63,6 +63,26 @@ function chainFor(preset: Preset, style: TypeStyle): FaceRequest[] {
 
 const keyOf = (request: FaceRequest) => `${request.family}|${request.weight}|${request.opticalSize ?? ""}`;
 
+/**
+ * The remote fonts that draw the graphemes in `texts` that no face in `chain` covers, in remote.ts's order: for each
+ * code point none of the chain's faces has, the first remote font that covers it.
+ */
+function remoteFontsFor(chain: readonly Face[], texts: Iterable<string>): RemoteFont[] {
+  const covered = (cp: number) => chain.some((face) => face.shaper?.covers(cp));
+  const wanted = new Set<string>();
+  for (const text of texts) {
+    for (const grapheme of graphemes(text)) {
+      const needed = neededCodePoints(grapheme);
+      if (chain.some((face) => needed.every((cp) => face.shaper?.covers(cp)))) continue;
+      for (const cp of needed) {
+        const font = covered(cp) ? undefined : remoteFor(cp);
+        if (font !== undefined) wanted.add(font.family);
+      }
+    }
+  }
+  return REMOTE_FONTS.filter((font) => wanted.has(font.family));
+}
+
 export async function prepareFonts(
   preset: Preset,
   texts: readonly CardText[],
@@ -102,24 +122,12 @@ export async function prepareFonts(
   try {
     for (const face of all) await load(face);
     if (remote !== undefined) {
-      // For each style, the remote fonts that cover a grapheme none of its preset faces does, appended in their order.
       for (const [style, chain] of chains) {
-        const wanted = new Set<string>();
-        for (const text of allowed.get(style) ?? []) {
-          for (const grapheme of graphemes(text)) {
-            const needed = neededCodePoints(grapheme);
-            if (chain.some((face) => needed.every((cp) => face.shaper?.covers(cp)))) continue;
-            for (const cp of needed) {
-              if (!chain.some((face) => face.shaper?.covers(cp))) {
-                const font = remoteFor(cp);
-                if (font !== undefined) wanted.add(font.family);
-              }
-            }
-          }
-        }
+        const texts = allowed.get(style) ?? [];
         const metrics = STYLES[style];
-        for (const font of REMOTE_FONTS.filter((f) => wanted.has(f.family))) {
-          const request: FaceRequest = { family: font.family, weight: metrics.weight, opticalSize: metrics.size };
+        for (const font of remoteFontsFor(chain, texts)) {
+          // No remote font has an optical size axis, so one face serves every style at the same weight.
+          const request: FaceRequest = { family: font.family, weight: metrics.weight };
           const key = keyOf(request);
           let face = faces.get(key);
           if (face === undefined) {
@@ -127,7 +135,7 @@ export async function prepareFonts(
             faces.set(key, face);
             all.push(face);
           }
-          for (const text of allowed.get(style) ?? []) face.candidates.add(text);
+          for (const text of texts) face.candidates.add(text);
           chain.push(face);
         }
       }

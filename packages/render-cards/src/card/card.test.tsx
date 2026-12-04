@@ -223,7 +223,43 @@ describe("a card's fonts for other scripts", () => {
     expect(fixtures.asked).toEqual([]);
   });
 
-  test("without a remote source, those characters fall to the reader's fonts and are measured at the fallback width", async () => {
+  test("only the style whose text needs a remote font gets it", async () => {
+    fixtures.asked = [];
+    const texts = [
+      { style: "body" as const, text: "שלום ok" },
+      { style: "label" as const, text: "plain" },
+    ];
+    const fonts = await prepareFonts("signal", texts, FONTS, fixtures);
+    expect(fixtures.asked).toEqual(["Noto Sans Hebrew"]);
+    for (const { style, text } of texts) fonts.fit(style, text, 10_000);
+    const { css } = await fonts.embed();
+    expect(css).toMatch(/\.t-body\{font-family:"f\d","f\d",sans-serif;/);
+    expect(css).toMatch(/\.t-label\{font-family:"f\d",sans-serif;/);
+  });
+
+  test("an emoji made of several code points (a keycap, a heart with its variation selector, a flag) goes to one font", async () => {
+    fixtures.asked = [];
+    const text = "#️⃣❤️🇯🇵";
+    const fonts = await prepareFonts("signal", [{ style: "body", text }], FONTS, fixtures);
+    expect(fixtures.asked).toEqual(["Noto Emoji"]);
+    fonts.fit("body", text, 10_000);
+    const { css } = await fonts.embed();
+    // Only the emoji face draws: the keycap's "#" goes with the rest of its grapheme, not to Geist.
+    expect(css).toContain(`.t-body{font-family:"f1",sans-serif;`);
+  });
+
+  test("a remote font that can't be had fails the card, and frees what was loaded", async () => {
+    const failing: RemoteSource = {
+      get: async (font) => {
+        throw new Error(`downloading ${font.family} failed`);
+      },
+    };
+    await expect(
+      renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, SCRIPTS), FONTS, failing),
+    ).rejects.toThrow("downloading Noto Sans Arabic failed");
+  });
+
+  test("without a remote source, those characters fall to the reader's fonts, and nothing more is embedded", async () => {
     const fonts = await prepareFonts("signal", [{ style: "body", text: SCRIPTS }], FONTS);
     fonts.fit("body", SCRIPTS, 10_000);
     const { urls } = await fonts.embed();
