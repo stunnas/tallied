@@ -156,6 +156,14 @@ describe("a full-color logo", () => {
     ]);
   });
 
+  test("writes out a stop's default color, black", () => {
+    const art = fullColor("x", svg('<linearGradient id="a"><stop offset="1"/></linearGradient>'), "p-");
+    expect(art.nodes[0]?.[2]).toEqual([
+      ["linearGradient", { id: "p-a" }, [["stop", { offset: "1", "stop-color": "#000000" }, []]]],
+    ]);
+    expect(art.used).toEqual([["#000000", 1]]);
+  });
+
   test("weighs a color by the opacity it and its parents are drawn at", () => {
     const art = fullColor("x", svg('<g opacity="0.5"><path d="M0 0" fill="#000" fill-opacity="0.4"/></g>'), "p-");
     expect(art.used).toEqual([["#000", 0.2]]);
@@ -177,6 +185,7 @@ describe("a full-color logo", () => {
       expect(() => fullColor("x", svg(inner), "p-")).toThrow(message);
     }
     expect(() => fullColor("x", svg("", 'viewBox="0 0 128 64"'), "p-")).toThrow("no square viewBox");
+    expect(fullColor("x", svg('<path d="M0 0"/>', 'xml:space="preserve" viewBox="0 0 128 128"'), "p-").size).toBe(128);
     expect(() => fullColor("x", svg("", 'viewBox="0 0 128 128" onload="x"'), "p-")).toThrow("svg has onload");
   });
 

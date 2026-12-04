@@ -132,6 +132,8 @@ export interface ManifestLogo {
   readonly mark?: string;
   readonly credit?: string;
   readonly licenseFiles?: readonly LicenseFile[];
+  /** The owner's rule this logo is drawn despite, at the maintainer's choice; listed in the credits. */
+  readonly ownerRule?: string;
 }
 
 /** One element of a full-color logo: its name, attributes and children. */
@@ -233,7 +235,8 @@ export function fullColor(
 ): { size: number; nodes: LogoNode[]; used: Paint[] } {
   let root: XmlElement;
   try {
-    root = parseXml(text.replace(/^<\?xml[^?]*\?>\s*/, ""));
+    // The XML declaration, and xml:space (which only changes whitespace in text, which a logo may not hold), go first.
+    root = parseXml(text.replace(/^<\?xml[^?]*\?>\s*/, "").replace(/^(<svg\b[^>]*?) xml:space="preserve"/, "$1"));
   } catch (error) {
     throw new Error(`${name} isn't plain SVG: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -285,7 +288,9 @@ export function fullColor(
             ? paint(a.value, a.name, alpha)
             : a.value;
     }
-    if (element.name === "stop" && out["stop-color"] === undefined) throw new Error(`${name} has a stop with no color`);
+    // A stop with no color is black, SVG's default, written out as for fills.
+    if (element.name === "stop" && out["stop-color"] === undefined)
+      out["stop-color"] = paint("#000000", "stop-color", alpha);
     const hasFill = filled || out.fill !== undefined;
     if (SHAPES.has(element.name) && !hasFill) inherits = Math.max(inherits ?? 0, alpha);
     const children: LogoNode[] = [];
@@ -491,6 +496,7 @@ export function creditsText(
         ? [`  Simple Icons lists: ${texts.listed.get(logo.brand)}`]
         : []),
       ...(logo.credit === undefined ? [] : [`  Credit: ${logo.credit}`]),
+      ...(logo.ownerRule === undefined ? [] : [`  Drawn despite the owner's rule: ${logo.ownerRule}`]),
       ...(logo.licenseFiles ?? []).map((f) => `  Licence text below: ${f.repository}/blob/${f.commit}/${f.path}`),
     ].join("\n"),
   );
@@ -509,8 +515,9 @@ export function creditsText(
     "language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's chart color where its owner",
     "allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors",
     "(the original unchanged, or a one-color logo's shape in that color), with any trademark symbol its owner requires",
-    "after the language's name. Each was kept because its owner's published guidelines, where",
-    `any were found, don't forbid this use, and any licence found for it allows it, as checked on ${checked}.`,
+    "after the language's name. Most were kept because the owner's published guidelines, where any were found, don't",
+    `forbid this use, and any licence found for it allows it, as checked on ${checked}. Some are drawn despite a rule`,
+    "their owner sets that a card can't meet, at the maintainer's choice; each says which below.",
     "",
     ...lines,
     "",
