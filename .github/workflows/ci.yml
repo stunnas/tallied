@@ -59,6 +59,10 @@ jobs:
         run: bun run lint
       - name: Type check (strict TypeScript)
         run: bun run typecheck
+      # Set up before the tests: a test bundles the card fonts' subsetter and runs it under the Action's Node.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24 # the runtime action.yml names
       - name: Tests
         run: bun run test
       - name: The committed Action bundle is what its source builds, byte for byte
@@ -66,9 +70,6 @@ jobs:
           bun run --silent build > /dev/null
           changed=$(git status --porcelain -- packages/action/dist)
           [ -z "$changed" ] || { echo "packages/action/dist doesn't match its source: run bun run build and commit it." >&2; exit 1; }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24 # the runtime action.yml names
       - name: The Action bundle runs under Node (read, then write to a local repo)
         run: node packages/action/scripts/smoke.ts
       - name: commitlint rejects plain messages, unknown types and messages it skips by default
