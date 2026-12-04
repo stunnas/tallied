@@ -238,10 +238,10 @@ it), at the maintainer's choice; `LOGO-CREDITS.txt` names each and its rule. The
 artwork: each card that draws one carries its licence, source and the change Tallied made, `LOGO-CREDITS.txt` carries
 the licence texts, and Tallied treats them as separate works carried beside its code, not part of it. Cards tint a logo in its
 language's chart color where the owner allows it, draw it in black or white where only those are allowed, and
-otherwise draw it in its own colors (the original unchanged, a one-color logo's shape in that color, or, for one drawn
-despite its owner's rule, a one-color version), with any
-trademark symbol its owner requires after the language's name. A logo in its own colors is drawn only in a mode one of
-its colors shows in.
+otherwise draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or,
+for one drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
+language's name. A logo in its own colors is drawn only in a mode one of its colors shows in, and where it would read
+as a dot rather than the logo, only in the other mode.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 Every other language keeps the three-dot mark.
