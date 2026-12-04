@@ -37,7 +37,10 @@ export const DURATION_HOUR_BIN_TEXT = DURATION_HOUR_BINS.map((low, index) => {
   return next === undefined ? `${hoursText(low)} or more` : `${hoursText(low)} to ${hoursText(next)}`;
 }).join(", ");
 
-/** Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end (undefined). */
+/**
+ * Each time bin's range in hours, the lower bound included and the upper not; the last has no upper end (undefined).
+ * Hours aren't whole numbers, so these aren't bins.ts's binRanges, whose ranges include both ends.
+ */
 export const DURATION_HOUR_RANGES: readonly { readonly fromHours: number; readonly toHours: number | undefined }[] =
   DURATION_HOUR_BINS.map((low, index) => ({ fromHours: low, toHours: DURATION_HOUR_BINS[index + 1] }));
 

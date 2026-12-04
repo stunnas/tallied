@@ -1,7 +1,7 @@
 // How a day's commits are described beyond their count: the hour each was made, its Conventional Commit type, its
 // subject's length, its size in lines changed, and the sessions they form. The collector fills these in, the publisher works out sessions across
 // repos, and the data file's schema takes its type keys, its size, subject-length and session-length bins, and their
-// descriptions from here. Bins are counted by bins.ts.
+// descriptions from here. Bins are counted by core's src/bins.ts.
 //
 // - Hour: the hour of the commit's author date in the configured time zone, 0 to 23.
 // - Type: the type before the colon of a Conventional Commit subject ("feat: …", "fix(scope)!: …"), in any letter

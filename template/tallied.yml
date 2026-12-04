@@ -2,8 +2,7 @@
 # Give private repos by node ID only, and keep names and emails out of free-text fields: see the template README's
 # Status for what isn't checked, and the Tallied README, "Private work", for what's published.
 schemaVersion: 0.9.0
-# Your IANA time zone, such as Europe/Berlin or America/New_York. Until it's set, days and hours count in UTC, and
-# figures read by time of day or by day wait for it.
+# Your IANA time zone, such as Europe/Berlin or America/New_York. Until it's set, days and hours count in UTC.
 # timezone: Europe/Berlin
 sources:
   # One source per token. The token lives in the `tallied-sources` environment's secret named here, never in this file.
