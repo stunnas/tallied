@@ -328,6 +328,11 @@ describe("readDataFile accepts what the publisher writes", () => {
       path: "/repoDays/0/commitSizes",
       message: "adds up to more than the row's commits",
     });
+    const tested = [{ ...file.repoDays[0], testLines: 136 } as DataFile["repoDays"][number]];
+    expect(issuesOf(read({ ...file, repoDays: tested }))).toContainEqual({
+      path: "/repoDays/0/testLines",
+      message: "is more than the row's lines",
+    });
     // Time bins run "0" to "6"; each record is checked by the schema, so the row's counts are left in step.
     for (const field of ["prFirstReviewHours", "reviewResponseHours"] as const) {
       for (const bin of ["7", "10", "-1"]) {

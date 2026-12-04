@@ -3,8 +3,10 @@
 // (the git half leaves its lines out anyway).
 //
 // - Directories: any path segment named test, tests, __tests__, spec, specs, e2e or testing, in any letter case.
-// - File names: *.test.* and *.spec.* (the JavaScript and TypeScript convention, any extension), *_test.* (Go, Python, Ruby and others), test_*.py
-//   (pytest), *_spec.rb (RSpec), and *Test.* or *Tests.* for Java, Kotlin, Scala, C#, Swift and PHP.
+// - File names: name.test.ext and name.spec.ext (the JavaScript and TypeScript convention) and name_test.ext (Go, Python,
+//   Ruby and others), each with a single extension, so a declaration file such as x.test.d.ts isn't a test; test_*.py
+//   (pytest) and *_spec.rb (RSpec); all of these in any letter case. And *Test.* or *Tests.*, with a capital T, for
+//   Java, Kotlin, Scala, C#, Swift and PHP.
 
 import { MAX_CHECKED_PATH } from "./paths.ts";
 

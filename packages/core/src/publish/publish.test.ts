@@ -416,7 +416,12 @@ describe("reach, releases and test lines", () => {
     const text = JSON.stringify(out);
     for (const [i, r] of reached.entries()) {
       if (i < 2) continue;
-      for (const value of [String(r.stars), String(r.forks), `2025-06-${String(11 + i).padStart(2, "0")}`]) {
+      for (const value of [
+        String(r.stars),
+        String(r.forks),
+        `2025-06-${String(11 + i).padStart(2, "0")}`,
+        r.createdAt,
+      ]) {
         expect(text).not.toContain(value);
       }
     }
@@ -426,8 +431,10 @@ describe("reach, releases and test lines", () => {
   });
 
   test("gives a creation day in a zone behind UTC, and none for a time that won't parse", () => {
-    const la = publish({ ...collected(reached, tested), timezone: "America/Los_Angeles" }, cfg);
-    expect(la.repos.find((r) => r.key === "r1")).toMatchObject({ created: "2025-06-10" });
+    // 03:30 UTC on 10 June is still 9 June in Los Angeles.
+    const early = REPOS.map((r) => ({ ...r, createdAt: "2025-06-10T03:30:00Z" }));
+    const la = publish({ ...collected(early, tested), timezone: "America/Los_Angeles" }, cfg);
+    expect(la.repos.find((r) => r.key === "r1")).toMatchObject({ created: "2025-06-09" });
     const bad = REPOS.map((r) => ({ ...r, stars: 1, createdAt: "not a time" }));
     expect(publish(collected(bad, tested), cfg).repos.find((r) => r.key === "r1")).not.toHaveProperty("created");
   });
@@ -443,8 +450,12 @@ describe("reach, releases and test lines", () => {
     expect(out.days.find((r) => r.group === "Studio")).toMatchObject({ releases: 3, testLines: 11 });
     expect(out.days.find((r) => r.group === null)).toMatchObject({ releases: 3, testLines: 11 });
     expect(out.repoDays.find((r) => r.repo === "r1")).toMatchObject({ releases: 1, testLines: 3 });
-    // Client is acme's repos, which had none.
-    expect(out.days.find((r) => r.group === "Client")).not.toHaveProperty("releases");
+    // Client is acme's repos: acme/beta (Client only) had a day with neither.
+    const withClient = publish(collected(REPOS, [...tested, day(D, ID.p2, 20)]), cfg);
+    const client = withClient.days.find((r) => r.group === "Client");
+    expect(client).toMatchObject({ commits: 20 });
+    expect(client).not.toHaveProperty("releases");
+    expect(client).not.toHaveProperty("testLines");
     const quiet = publish(collected(REPOS, [day(D, ID.pub, 1)]), cfg);
     expect(quiet.days[0]).not.toHaveProperty("releases");
     expect(quiet.days[0]).not.toHaveProperty("testLines");
