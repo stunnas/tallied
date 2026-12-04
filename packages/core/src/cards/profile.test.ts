@@ -62,9 +62,30 @@ describe("the profile card's figures", () => {
     expect(figures).toMatchObject({ login: "example", commits: 5, prsMerged: 4, reviews: 5 });
   });
 
-  test("the streak is the current one, up to the file's day", () => {
+  test("the streak is the current one, up to the file's day, not the year's longest", () => {
     const run = [0, 1, 2].map((n) => commits(addDays(TODAY, -n), 1));
-    expect(profileFigures(file([commits("2026-06-01", 1), ...run]), CONFIG, "example").streak).toBe(3);
+    const june = [0, 1, 2, 3, 4].map((n) => commits(addDays("2026-06-01", n), 1));
+    expect(profileFigures(file([...june, ...run]), CONFIG, "example").streak).toBe(3);
+    // A run that ended yesterday still counts while today is under way.
+    const yesterday = [1, 2].map((n) => commits(addDays(TODAY, -n), 1));
+    expect(profileFigures(file(yesterday), CONFIG, "example").streak).toBe(2);
+  });
+
+  test("a language under languages.minShare goes to Other", () => {
+    const languages = [
+      { name: "TypeScript", added: 900, removed: 0 },
+      { name: "Rust", added: 90, removed: 0 },
+      { name: "Go", added: 10, removed: 0 },
+    ];
+    const config = { ...CONFIG, languages: { top: 5, minShare: 0.05 } };
+    const figures = profileFigures(file([day("2026-06-01", { languages })]), config, "example");
+    expect(figures.languages.map((l) => l.name)).toEqual(["TypeScript", "Rust", "Other"]);
+  });
+
+  test("refuses a login that isn't a GitHub login, since it's drawn on the card", () => {
+    for (const login of ["", "-example", "exa mple", "example\u202e", "a".repeat(40)]) {
+      expect(() => profileFigures(file([]), CONFIG, login)).toThrow("isn't a GitHub login");
+    }
   });
 
   test("at most four languages and Other, even with languages.top above four", () => {

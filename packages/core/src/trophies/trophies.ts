@@ -12,6 +12,7 @@
 // A trophy read from a share or a median needs MIN_SAMPLE or more of what it reads (Fast Lane and Thorough, "over 10",
 // one more), or MIN_LINES lines changed, so a handful can't earn it. A trophy never names a repo.
 
+import { SHOWN_TROPHIES } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { ACTIVITY_TROPHIES } from "./activity.ts";
 import { COMMIT_STYLE_TROPHIES } from "./commit-style.ts";
@@ -21,6 +22,8 @@ import { PULL_REQUEST_TROPHIES } from "./pull-requests.ts";
 import { RHYTHM_TROPHIES } from "./rhythm.ts";
 import { type Definition, type TrophyCard, type TrophySetting, yearOf } from "./year.ts";
 
+/** The most trophies a profile card shows. */
+export { SHOWN_TROPHIES } from "../schema/config.ts";
 export { MIN_LINES, MIN_SAMPLE, TROPHY_CARDS, type TrophyCard, type TrophySetting } from "./year.ts";
 
 export interface Trophy {
@@ -88,7 +91,7 @@ export function trophies(file: DataFile): Trophy[] {
  * earned; with none named, the earned ones with the highest levels, ties in TROPHY_IDS' order. A name that isn't a
  * trophy throws.
  */
-export function shownTrophies(all: readonly Trophy[], picked?: readonly string[], count = 3): Trophy[] {
+export function shownTrophies(all: readonly Trophy[], picked?: readonly string[], count = SHOWN_TROPHIES): Trophy[] {
   const earned = all.filter((trophy) => trophy.level > 0);
   if (picked !== undefined && picked.length > 0) {
     for (const id of picked) if (!TROPHY_IDS.includes(id)) throw new Error(`"${id}" isn't a trophy`);
