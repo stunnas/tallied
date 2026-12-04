@@ -6963,6 +6963,18 @@ function binRanges(lows) {
     return { from: low, to: next === undefined ? undefined : next - 1 };
   });
 }
+function medianBin(counts) {
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  if (total === 0)
+    return;
+  let seen = 0;
+  for (const [bin, n] of counts.entries()) {
+    seen += n;
+    if (seen >= Math.ceil(total / 2))
+      return bin;
+  }
+  return;
+}
 
 // packages/core/src/commits/commit-style.ts
 var COMMIT_TYPES = [
@@ -13311,6 +13323,40 @@ function hourFormatter(timezone) {
     return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : undefined;
   };
 }
+function generatedDay(file) {
+  const day = dayFormatter(file.timezone)(file.generatedAt);
+  if (day === undefined)
+    throw new Error("the data file's generatedAt isn't a date");
+  return day;
+}
+function addDays(date, days) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+}
+function weekdayOf(date) {
+  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+function monthsBetween(first, last) {
+  const months = [];
+  let [year, month] = first.split("-").map(Number);
+  for (;; ) {
+    const current = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+    months.push(current);
+    if (current >= last)
+      return months;
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+}
+function filledMonths(byMonth, empty) {
+  const months = [...byMonth.keys()].sort();
+  const [first, last] = [months[0], months.at(-1)];
+  if (first === undefined || last === undefined)
+    return [];
+  return monthsBetween(first, last).map((month) => ({ month, value: byMonth.get(month) ?? empty() }));
+}
 // packages/core/src/languages/language-lines.ts
 function byLinesChanged(a, b) {
   return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -18600,6 +18646,38 @@ function isTestPath(path) {
     return true;
   return TEST_FILE_NAMES.some((pattern) => pattern.test(name));
 }
+// packages/core/src/metrics/scope.ts
+function inSpan(date, span) {
+  return (span.from === undefined || date >= span.from) && (span.to === undefined || date <= span.to);
+}
+function rowsIn(file, scope) {
+  if (scope.repo !== undefined) {
+    const key = scope.repo;
+    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date, scope));
+  }
+  const group = scope.group ?? null;
+  return file.days.filter((row) => row.group === group && inSpan(row.date, scope));
+}
+function shows(file, scope) {
+  if (scope.repo === undefined)
+    return { lines: true, languages: true };
+  const rows = file.repoDays.filter((row) => row.repo === scope.repo);
+  return { lines: rows.some((row) => ("linesAdded" in row)), languages: rows.some((row) => ("languages" in row)) };
+}
+function isActive(row) {
+  return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
+}
+function sizeBins(file, scope, sizesOf) {
+  if (!shows(file, scope).lines)
+    return;
+  const counts = COMMIT_SIZE_RANGES.map(() => 0);
+  for (const row of rowsIn(file, scope)) {
+    sizesOf(row)?.forEach((n, bin) => {
+      counts[bin] = (counts[bin] ?? 0) + n;
+    });
+  }
+  return COMMIT_SIZE_RANGES.map((range, bin) => ({ ...range, count: counts[bin] ?? 0 }));
+}
 // packages/core/src/publish/sparse.ts
 function addCounts(into, from, fields) {
   const out = {};
@@ -18676,6 +18754,160 @@ function addPrFlowInto(target, flow) {
   for (const field of [...COUNT_FIELDS, ...RECORD_FIELDS, "prSizes"])
     delete target[field];
   Object.assign(target, sum);
+}
+
+// packages/core/src/metrics/pr-and-review.ts
+function timeBins(records) {
+  const counts = DURATION_HOUR_RANGES.map(() => 0);
+  for (const record of records) {
+    for (const [bin, n] of Object.entries(record ?? {}))
+      counts[Number(bin)] = (counts[Number(bin)] ?? 0) + n;
+  }
+  return {
+    bins: DURATION_HOUR_RANGES.map((range, bin) => ({ ...range, count: counts[bin] ?? 0 })),
+    medianBin: medianBin(counts)
+  };
+}
+function firstReviewsShown(file, scope) {
+  if (scope.repo === undefined)
+    return firstReviewsPublished(file.settings.firstReviewTimes, undefined);
+  const repo = file.repos.find((r) => r.key === scope.repo);
+  return repo !== undefined && firstReviewsPublished(file.settings.firstReviewTimes, repo.kind);
+}
+function prFlow(file, scope = {}) {
+  const rows = rowsIn(file, scope);
+  let opened = 0;
+  let merged = 0;
+  let closed = 0;
+  for (const row of rows) {
+    opened += row.prsOpened;
+    merged += row.prsMerged;
+    closed += row.prsClosed ?? 0;
+  }
+  return {
+    opened,
+    merged,
+    closed,
+    mergedRate: merged + closed === 0 ? undefined : merged / (merged + closed),
+    timeToMerge: timeBins(rows.map((row) => row.prMergeHours)),
+    sizes: sizeBins(file, scope, (row) => row.prSizes),
+    firstReviewWait: firstReviewsShown(file, scope) ? timeBins(rows.map((row) => row.prFirstReviewHours)) : undefined
+  };
+}
+function reviewDepth(file, scope = {}) {
+  const rows = rowsIn(file, scope);
+  let reviews = 0;
+  let comments = 0;
+  const byOutcome = new Map;
+  for (const row of rows) {
+    reviews += row.reviews;
+    comments += row.reviewComments ?? 0;
+    for (const outcome of REVIEW_OUTCOMES) {
+      const n = row.reviewOutcomes?.[outcome] ?? 0;
+      if (n > 0)
+        byOutcome.set(outcome, (byOutcome.get(outcome) ?? 0) + n);
+    }
+  }
+  const withOutcome = [...byOutcome.values()].reduce((sum, n) => sum + n, 0);
+  return {
+    reviews,
+    outcomes: [...byOutcome.entries()].map(([outcome, count]) => ({ outcome, count, share: count / withOutcome })).sort((a, b) => b.count - a.count || REVIEW_OUTCOMES.indexOf(a.outcome) - REVIEW_OUTCOMES.indexOf(b.outcome)),
+    comments,
+    commentsPerReview: reviews === 0 ? 0 : comments / reviews,
+    responseTime: timeBins(rows.map((row) => row.reviewResponseHours))
+  };
+}
+// packages/core/src/metrics/reach-and-life.ts
+function monthlyCounts(items) {
+  const byMonth = new Map;
+  for (const { month, count } of items)
+    if (count > 0)
+      byMonth.set(month, (byMonth.get(month) ?? 0) + count);
+  return filledMonths(byMonth, () => 0).map(({ month, value }) => ({ month, count: value }));
+}
+function testShare(file, scope = {}) {
+  if (!shows(file, scope).lines)
+    return;
+  let testLines = 0;
+  let lines = 0;
+  for (const row of rowsIn(file, scope)) {
+    testLines += row.testLines ?? 0;
+    lines += (row.linesAdded ?? 0) + (row.linesRemoved ?? 0);
+  }
+  return lines === 0 ? undefined : { testLines, lines, share: testLines / lines };
+}
+function releases(file, scope = {}) {
+  const items = rowsIn(file, scope).map((row) => ({ month: row.date.slice(0, 7), count: row.releases ?? 0 }));
+  return { releases: items.reduce((sum, item) => sum + item.count, 0), byMonth: monthlyCounts(items) };
+}
+// packages/core/src/metrics/time-and-style.ts
+function streaks(file, scope = {}) {
+  const last = scope.to ?? generatedDay(file);
+  const active = new Set(rowsIn(file, { ...scope, to: last }).filter(isActive).map((row) => row.date));
+  const days = [...active].sort();
+  let longest = 0;
+  let longestFrom;
+  let longestTo;
+  let runStart;
+  let run = 0;
+  let previous;
+  for (const day of days) {
+    if (previous !== undefined && addDays(previous, 1) === day) {
+      run += 1;
+    } else {
+      run = 1;
+      runStart = day;
+    }
+    if (run > longest) {
+      longest = run;
+      longestFrom = runStart;
+      longestTo = day;
+    }
+    previous = day;
+  }
+  let current = 0;
+  let day = active.has(last) ? last : addDays(last, -1);
+  while (active.has(day)) {
+    current += 1;
+    day = addDays(day, -1);
+  }
+  return { current, longest, longestFrom, longestTo };
+}
+function timePatterns(file, scope = {}) {
+  const byWeekdayHour = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const row of rowsIn(file, scope)) {
+    const weekday = byWeekdayHour[weekdayOf(row.date)];
+    for (const [hour, commits] of Object.entries(row.commitHours)) {
+      weekday[Number(hour)] = (weekday[Number(hour)] ?? 0) + commits;
+    }
+  }
+  return {
+    byHour: Array.from({ length: 24 }, (_, hour) => byWeekdayHour.reduce((sum, day) => sum + (day[hour] ?? 0), 0)),
+    byWeekday: byWeekdayHour.map((day) => day.reduce((sum, n) => sum + n, 0)),
+    byWeekdayHour
+  };
+}
+function commitStyle(file, scope = {}) {
+  const rows = rowsIn(file, scope);
+  const byType = new Map;
+  let commits = 0;
+  for (const row of rows) {
+    commits += row.commits;
+    for (const type of COMMIT_TYPE_KEYS) {
+      const n = row.commitTypes[type] ?? 0;
+      if (n > 0)
+        byType.set(type, (byType.get(type) ?? 0) + n);
+    }
+  }
+  const typed = [...byType.values()].reduce((sum, n) => sum + n, 0);
+  const types = [...byType.entries()].map(([type, n]) => ({ type, commits: n, share: n / typed })).sort((a, b) => Number(a.type === "none") - Number(b.type === "none") || b.commits - a.commits || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+  const conventional = typed - (byType.get("none") ?? 0);
+  return {
+    commits,
+    types,
+    conventionalShare: typed === 0 ? 0 : conventional / typed,
+    sizes: sizeBins(file, scope, (row) => row.commitSizes)
+  };
 }
 // packages/core/src/publish/collected.ts
 var ACTIVITY_FIELDS = [
@@ -19881,6 +20113,385 @@ function lineIssues(row, table, index) {
     return [];
   return [{ path: pointer3(table, index, "testLines"), message: "is more than the row's lines" }];
 }
+// packages/core/src/trophies/trophies.ts
+var MIN_SAMPLE = 10;
+var MIN_LINES = 1000;
+var levels = (...thresholds) => () => thresholds;
+var yes = (earned) => earned ? 1 : 0;
+var sum2 = (values) => values.reduce((total, n) => total + n, 0);
+var percent = (share) => Math.round(share * 1000) / 10;
+function binTotals(rows, field) {
+  const totals = [];
+  for (const row of rows) {
+    row[field].forEach((n, bin) => {
+      totals[bin] = (totals[bin] ?? 0) + n;
+    });
+  }
+  return totals;
+}
+function languageLines(rows) {
+  const lines = new Map;
+  for (const row of rows) {
+    for (const language of row.languages ?? []) {
+      lines.set(language.name, (lines.get(language.name) ?? 0) + language.added + language.removed);
+    }
+  }
+  return lines;
+}
+function languageShares(year) {
+  const lines = languageLines(year.rows);
+  const total = sum2([...lines.values()]);
+  if (total < MIN_LINES)
+    return;
+  return [...lines.entries()].filter(([name]) => name !== OTHER_LANGUAGE).map(([, n]) => n / total);
+}
+function repoRows(year) {
+  return year.file.repoDays.filter((row) => row.date >= year.from && row.date <= year.to);
+}
+var mondayOf = (date) => addDays(date, -weekdayOf(date));
+var DEFINITIONS = [
+  {
+    id: "full-tally",
+    name: "Full Tally",
+    card: "activity",
+    needs: ["timezone"],
+    levels: (year) => {
+      let weeks = 0;
+      for (let monday = mondayOf(year.from);monday <= year.to; monday = addDays(monday, 7))
+        weeks += 1;
+      return [10, 20, 30, 40, weeks];
+    },
+    measure: (year) => new Set([...year.active].map(mondayOf)).size
+  },
+  {
+    id: "every-month",
+    name: "Every Month",
+    card: "activity",
+    needs: ["timezone"],
+    measure: (year) => {
+      const months = new Set([...year.active].map((date) => date.slice(0, 7)));
+      const first = `${year.to.slice(0, 7)}-01`;
+      let month = first;
+      for (let n = 0;n < 12; n++) {
+        month = addDays(month, -1).slice(0, 7);
+        if (!months.has(month))
+          return 0;
+        month = `${month}-01`;
+      }
+      return 1;
+    }
+  },
+  {
+    id: "long-gate",
+    name: "Long Gate",
+    card: "activity",
+    needs: ["timezone"],
+    levels: levels(7, 14, 30, 60, 100),
+    measure: (year) => streaks(year.file, { from: year.from, to: year.to }).longest
+  },
+  {
+    id: "steady",
+    name: "Steady",
+    card: "activity",
+    needs: ["timezone"],
+    levels: levels(25, 50, 100, 150, 200),
+    measure: (year) => year.active.size
+  },
+  {
+    id: "comeback",
+    name: "Comeback",
+    card: "activity",
+    needs: ["timezone"],
+    measure: (year) => {
+      const days = [...year.active].sort();
+      return yes(days.some((day, i) => i > 0 && addDays(days[i - 1] ?? day, 31) <= day));
+    }
+  },
+  {
+    id: "weekends-off",
+    name: "Weekends Off",
+    card: "activity",
+    needs: ["timezone"],
+    levels: levels(5, 10, 20, 30, 40),
+    measure: (year) => {
+      const workedThatWeek = (saturday) => [1, 2, 3, 4, 5].some((n) => year.active.has(addDays(saturday, -n)));
+      let off = 0;
+      for (let saturday = addDays(mondayOf(year.from), 5);addDays(saturday, 1) <= year.to; saturday = addDays(saturday, 7)) {
+        const quiet = !year.active.has(saturday) && !year.active.has(addDays(saturday, 1));
+        if (saturday >= year.from && quiet && workedThatWeek(saturday))
+          off += 1;
+      }
+      return off;
+    }
+  },
+  {
+    id: "night-owl",
+    name: "Night Owl",
+    card: "rhythm",
+    needs: ["timezone"],
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => sum2(timePatterns(year.file, { from: year.from, to: year.to }).byHour.slice(0, 5))
+  },
+  {
+    id: "early-bird",
+    name: "Early Bird",
+    card: "rhythm",
+    needs: ["timezone"],
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => sum2(timePatterns(year.file, { from: year.from, to: year.to }).byHour.slice(5, 8))
+  },
+  {
+    id: "nine-to-five",
+    name: "Nine to Five",
+    card: "rhythm",
+    needs: ["timezone"],
+    measure: (year) => {
+      const patterns = timePatterns(year.file, { from: year.from, to: year.to });
+      const commits = sum2(patterns.byHour);
+      if (commits < MIN_SAMPLE)
+        return;
+      const office = sum2(patterns.byWeekdayHour.slice(0, 5).map((hours) => sum2(hours.slice(9, 17))));
+      return yes(office >= 0.8 * commits);
+    }
+  },
+  {
+    id: "deep-work",
+    name: "Deep Work",
+    card: "rhythm",
+    levels: levels(3, 5, 10, 25, 50),
+    measure: (year) => binTotals(year.rows, "sessionLengths")[3] ?? 0
+  },
+  {
+    id: "quick-fix",
+    name: "Quick Fix",
+    card: "rhythm",
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => binTotals(year.rows, "sessionLengths")[0] ?? 0
+  },
+  {
+    id: "every-day-of-the-week",
+    name: "Every Day of the Week",
+    card: "rhythm",
+    needs: ["timezone"],
+    measure: (year) => {
+      const byWeekday = timePatterns(year.file, { from: year.from, to: year.to }).byWeekday;
+      const commits = sum2(byWeekday);
+      if (commits < MIN_SAMPLE)
+        return;
+      return yes(byWeekday.every((n) => n > 0.1 * commits));
+    }
+  },
+  {
+    id: "first-merge",
+    name: "First Merge",
+    card: "pull-requests",
+    measure: (year) => yes(prFlow(year.file, { from: year.from, to: year.to }).merged > 0)
+  },
+  {
+    id: "merge-train",
+    name: "Merge Train",
+    card: "pull-requests",
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => prFlow(year.file, { from: year.from, to: year.to }).merged
+  },
+  {
+    id: "fast-lane",
+    name: "Fast Lane",
+    card: "pull-requests",
+    measure: (year) => {
+      const flow = prFlow(year.file, { from: year.from, to: year.to });
+      if (flow.merged <= MIN_SAMPLE)
+        return;
+      return yes(flow.timeToMerge.medianBin === 0);
+    }
+  },
+  {
+    id: "second-pair-of-eyes",
+    name: "Second Pair of Eyes",
+    card: "pull-requests",
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => reviewDepth(year.file, { from: year.from, to: year.to }).reviews
+  },
+  {
+    id: "thorough",
+    name: "Thorough",
+    card: "pull-requests",
+    measure: (year) => {
+      const depth = reviewDepth(year.file, { from: year.from, to: year.to });
+      if (depth.reviews <= MIN_SAMPLE)
+        return;
+      return yes(depth.commentsPerReview >= 2);
+    }
+  },
+  {
+    id: "well-reviewed",
+    name: "Well Reviewed",
+    card: "pull-requests",
+    needs: ["firstReviewTimes"],
+    measure: (year) => {
+      const wait = prFlow(year.file, { from: year.from, to: year.to }).firstReviewWait;
+      if (wait === undefined || sum2(wait.bins.map((bin) => bin.count)) < MIN_SAMPLE)
+        return;
+      return yes(wait.medianBin !== undefined && (wait.bins[wait.medianBin]?.fromHours ?? 24) < 24);
+    }
+  },
+  {
+    id: "many-hands",
+    name: "Many Hands",
+    card: "pull-requests",
+    levels: levels(2, 3, 5, 7, 10),
+    measure: (year) => new Set(repoRows(year).filter((row) => row.prsMerged > 0).map((row) => row.repo)).size
+  },
+  {
+    id: "polyglot",
+    name: "Polyglot",
+    card: "languages",
+    levels: levels(2, 3, 5, 7, 10),
+    measure: (year) => [...languageLines(year.rows).entries()].filter(([name, n]) => name !== OTHER_LANGUAGE && n > 0).length
+  },
+  {
+    id: "well-rounded",
+    name: "Well Rounded",
+    card: "languages",
+    measure: (year) => {
+      const shares = languageShares(year);
+      return shares === undefined ? undefined : yes(shares.filter((share) => share > 0.1).length >= 3);
+    }
+  },
+  {
+    id: "specialist",
+    name: "Specialist",
+    card: "languages",
+    measure: (year) => {
+      const shares = languageShares(year);
+      return shares === undefined ? undefined : yes(shares.some((share) => share >= 0.8));
+    }
+  },
+  {
+    id: "bilingual",
+    name: "Bilingual",
+    card: "languages",
+    measure: (year) => {
+      const shares = languageShares(year);
+      return shares === undefined ? undefined : yes(shares.filter((share) => share > 0.3).length >= 2);
+    }
+  },
+  {
+    id: "committed",
+    name: "Committed",
+    card: "commit-style",
+    levels: levels(50, 100, 250, 500, 1000),
+    measure: (year) => commitStyle(year.file, { from: year.from, to: year.to }).commits
+  },
+  {
+    id: "tidy-history",
+    name: "Tidy History",
+    card: "commit-style",
+    levels: levels(50, 60, 70, 80, 90),
+    measure: (year) => {
+      const style = commitStyle(year.file, { from: year.from, to: year.to });
+      return style.commits < MIN_SAMPLE ? undefined : percent(style.conventionalShare);
+    }
+  },
+  {
+    id: "small-steps",
+    name: "Small Steps",
+    card: "commit-style",
+    measure: (year) => {
+      const counts = (commitStyle(year.file, { from: year.from, to: year.to }).sizes ?? []).map((bin) => bin.count);
+      if (sum2(counts) < MIN_SAMPLE)
+        return;
+      return yes((medianBin(counts) ?? Number.POSITIVE_INFINITY) <= 1);
+    }
+  },
+  {
+    id: "clear-subjects",
+    name: "Clear Subjects",
+    card: "commit-style",
+    measure: (year) => {
+      const counts = binTotals(year.rows, "subjectLengths");
+      if (sum2(counts) < MIN_SAMPLE)
+        return;
+      return yes((medianBin(counts) ?? Number.POSITIVE_INFINITY) <= 1);
+    }
+  },
+  {
+    id: "fixer",
+    name: "Fixer",
+    card: "commit-style",
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => typeCount(year, "fix")
+  },
+  {
+    id: "builder",
+    name: "Builder",
+    card: "commit-style",
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => typeCount(year, "feat")
+  },
+  {
+    id: "docs-keeper",
+    name: "Docs Keeper",
+    card: "commit-style",
+    levels: levels(3, 5, 10, 25, 50),
+    measure: (year) => typeCount(year, "docs")
+  },
+  {
+    id: "refactorer",
+    name: "Refactorer",
+    card: "commit-style",
+    levels: levels(3, 5, 10, 25, 50),
+    measure: (year) => typeCount(year, "refactor")
+  },
+  {
+    id: "shipped",
+    name: "Shipped",
+    card: "projects",
+    measure: (year) => yes(releases(year.file, { from: year.from, to: year.to }).releases > 0)
+  },
+  {
+    id: "shipper",
+    name: "Shipper",
+    card: "projects",
+    levels: levels(2, 3, 5, 10, 25),
+    measure: (year) => releases(year.file, { from: year.from, to: year.to }).releases
+  },
+  {
+    id: "test-minded",
+    name: "Test Minded",
+    card: "projects",
+    levels: levels(10, 20, 30, 40, 50),
+    measure: (year) => {
+      const share = testShare(year.file, { from: year.from, to: year.to });
+      return share === undefined || share.lines < MIN_LINES ? undefined : percent(share.share);
+    }
+  },
+  {
+    id: "starred",
+    name: "Starred",
+    card: "projects",
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => Math.max(0, ...year.file.repos.map((repo) => ("stars" in repo) ? repo.stars ?? 0 : 0))
+  },
+  {
+    id: "followed",
+    name: "Followed",
+    card: "projects",
+    levels: levels(5, 10, 25, 50, 100),
+    measure: (year) => year.file.followers ?? 0
+  },
+  {
+    id: "many-projects",
+    name: "Many Projects",
+    card: "projects",
+    levels: levels(2, 3, 5, 7, 10),
+    measure: (year) => new Set(repoRows(year).filter(isActive).map((row) => row.repo)).size
+  }
+];
+function typeCount(year, type) {
+  return commitStyle(year.file, { from: year.from, to: year.to }).types.find((t) => t.type === type)?.commits ?? 0;
+}
+var TROPHY_IDS = DEFINITIONS.map((d) => d.id);
 // packages/source-github/src/api/body.ts
 async function readCapped(response, maxBytes) {
   const declared = Number(response.headers.get("content-length") ?? "0");
