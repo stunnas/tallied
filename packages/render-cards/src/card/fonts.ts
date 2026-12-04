@@ -12,7 +12,7 @@
 // The widths match: a face pinned at the same weight has the same advances in any subset, and the kerning between
 // glyphs that are drawn stays with them.
 
-import { withoutBidiControls } from "../escape.ts";
+import { bidiSafe } from "../escape.ts";
 import { type FaceRequest, subsetFace } from "../fonts/faces.ts";
 import { fontFace } from "../fonts/font-face.ts";
 import { REMOTE_FONTS, type RemoteFont, type RemoteSource, remoteFor } from "../fonts/remote.ts";
@@ -106,7 +106,7 @@ export async function prepareFonts(
   // Without bidi controls, as escape.ts writes text, so the text measured is the text drawn and a control never asks
   // for a remote font.
   for (const { style, text: given } of texts) {
-    const text = withoutBidiControls(given);
+    const text = bidiSafe(given);
     if (!allowed.has(style)) allowed.set(style, new Set());
     allowed.get(style)?.add(text);
     if (!chains.has(style)) {
@@ -154,7 +154,7 @@ export async function prepareFonts(
   let embedded = false;
   return {
     fit(style, given, maxWidth) {
-      const text = withoutBidiControls(given);
+      const text = bidiSafe(given);
       if (embedded) throw new Error("the card's fonts were already embedded");
       // The message names the style, never the text, which may be outside text such as a repo name.
       if (!allowed.get(style)?.has(text)) throw new Error(`a ${style} text wasn't given to prepareFonts`);

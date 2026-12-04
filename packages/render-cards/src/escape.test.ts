@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { escapeAttribute, escapeText, isXmlChar, withoutBidiControls } from "./escape.ts";
+import { bidiSafe, escapeAttribute, escapeText, isXmlChar } from "./escape.ts";
 
 describe("escapeText", () => {
   test("escapes the characters that start markup", () => {
@@ -10,8 +10,8 @@ describe("escapeText", () => {
     expect(escapeText("&lt;")).toBe("&amp;lt;");
   });
 
-  test("keeps a carriage return as a reference, since XML would turn it into a line feed", () => {
-    expect(escapeText("a\rb\nc\td")).toBe("a&#13;b\nc\td");
+  test("turns line breaks into spaces, since each would end a bidi paragraph; keeps a tab", () => {
+    expect(escapeText("a\rb\nc\td")).toBe("a b c\td");
   });
 
   test.each([
@@ -36,7 +36,7 @@ describe("bidi controls", () => {
     const controls = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069";
     expect(escapeText(`a${controls}b`)).toBe("ab");
     expect(escapeAttribute(`a${controls}b`)).toBe("ab");
-    expect(withoutBidiControls(`a${controls}b`)).toBe("ab");
+    expect(bidiSafe(`a${controls}b`)).toBe("ab");
   });
 
   test("paragraph separators become spaces, so outside text can't start a new bidi paragraph", () => {
@@ -51,8 +51,8 @@ describe("bidi controls", () => {
 });
 
 describe("escapeAttribute", () => {
-  test("escapes both quotes, tabs and line breaks too", () => {
-    expect(escapeAttribute(`"x' onload="y\t\n\r`)).toBe("&quot;x&apos; onload=&quot;y&#9;&#10;&#13;");
+  test("escapes both quotes and tabs too, with line breaks as spaces", () => {
+    expect(escapeAttribute(`"x' onload="y\t\n\r`)).toBe("&quot;x&apos; onload=&quot;y&#9;  ");
   });
 });
 

@@ -12,13 +12,13 @@ import { MAX_CARD_BYTES, MAX_DEPTH, MAX_ELEMENTS, MAX_FONT_URL_CHARS } from "./c
 import { checkCard, checkUserCss } from "./check/check-card.ts";
 import type { CardRule } from "./check/violations.ts";
 import { parseXml, type XmlElement } from "./check/xml.ts";
-import { isXmlChar, withoutBidiControls } from "./escape.ts";
+import { bidiSafe, isXmlChar } from "./escape.ts";
 import { renderStubCard, renderStubLayout } from "./stub-layout.ts";
 
 /** A name as a card shows it: bidi controls removed, and characters XML can't hold become U+FFFD, as escape.ts says. */
 function asShown(name: string): string {
   let out = "";
-  for (const c of withoutBidiControls(name)) out += isXmlChar(c.codePointAt(0) ?? 0) ? c : "\ufffd";
+  for (const c of bidiSafe(name)) out += isXmlChar(c.codePointAt(0) ?? 0) ? c : "\ufffd";
   return out;
 }
 
@@ -442,7 +442,7 @@ describe("what a card may hold passes", () => {
     [
       "isolation and a direction, as attributes, a style and a style sheet",
       card(
-        '<style>text { unicode-bidi: plaintext }</style><text direction="rtl" unicode-bidi="isolate">x<tspan style="direction: ltr; unicode-bidi: isolate">y</tspan></text>',
+        '<style>text { unicode-bidi: plaintext }</style><text direction="rtl" unicode-bidi="isolate">x<tspan style="direction: ltr; unicode-bidi: isolate">y</tspan><tspan unicode-bidi="plaintext">z</tspan></text>',
       ),
     ],
     [

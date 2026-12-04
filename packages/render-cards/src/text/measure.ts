@@ -11,7 +11,7 @@
 //
 // Kerning between two runs in different faces isn't counted: a browser doesn't kern across fonts either.
 
-import { withoutBidiControls } from "../escape.ts";
+import { bidiSafe } from "../escape.ts";
 import { MAX_SHAPE_UNITS, type Shaper } from "./shape.ts";
 
 /** The assumed width, in em, of a grapheme no embedded face covers. */
@@ -86,7 +86,7 @@ const CURSIVE =
  * left out, as escape.ts leaves them out of what's drawn. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first.
  */
 export function width(given: string, faces: readonly Shaper[], size: number, letterSpacing = 0): number {
-  const text = withoutBidiControls(given);
+  const text = bidiSafe(given);
   const shaped = runs(text, faces).reduce((sum, run) => sum + run.em, 0) * size;
   const spacing = CURSIVE.test(text) ? Math.max(letterSpacing, 0) : letterSpacing;
   return spacing === 0 ? shaped : shaped + spacing * graphemes(text).length;
@@ -113,7 +113,7 @@ export function fit(
   maxWidth: number,
   letterSpacing = 0,
 ): Fitted {
-  const text = withoutBidiControls(given);
+  const text = bidiSafe(given);
   let parts = graphemes(text);
   let capped = false;
   if (text.length > MAX_SHAPE_UNITS) {

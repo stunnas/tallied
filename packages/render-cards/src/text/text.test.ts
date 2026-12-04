@@ -160,7 +160,7 @@ describe("measuring across faces", () => {
     expect(fitted.width).toBeLessThanOrEqual(plain);
   });
 
-  test("in text with a cursive script, letter spacing counts only where it widens, since browsers don't space it", () => {
+  test("in text with a cursive script, letter spacing counts only where it widens, since CSS Text 3 says not to and Chromium doesn't", () => {
     // Arabic: Chromium spaces neither its letters nor the hyphens between them, so a negative spacing isn't subtracted.
     const text = "ab مستودع-عربي";
     const plain = width(text, [orbitron, geist], 20);
