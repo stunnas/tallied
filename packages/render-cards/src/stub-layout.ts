@@ -1,5 +1,5 @@
 // A throwaway layout whose only job is to run the injection test (see injection.test.ts) through the real escaping
-// module and the real card check. The card renderer replaces it.
+// module and the real card check. A real card, rendered by renderCard, replaces it.
 
 import { type CardCheck, type CheckOptions, checkCard, checkUserCss } from "./check/check-card.ts";
 import { SVG_NS } from "./check/xml.ts";
