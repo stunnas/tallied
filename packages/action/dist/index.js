@@ -19813,6 +19813,11 @@ var MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 class ClientError extends Error {
   name = "ClientError";
+  status;
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
 }
 var defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function createClient(options) {
@@ -19864,7 +19869,7 @@ function createClient(options) {
       }
       if (response.status !== 200) {
         await response.body?.cancel();
-        throw new ClientError(`${what} failed: GitHub answered ${response.status}`);
+        throw new ClientError(`${what} failed: GitHub answered ${response.status}`, response.status);
       }
       let text;
       try {
