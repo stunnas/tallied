@@ -1,0 +1,165 @@
+Language logos: the paths of Simple Icons 16.39.0 (https://github.com/simple-icons/simple-icons, commit
+bc45c48635e9d453cae891be6f68c1cd665a383b), under CC0 1.0 below. Each logo stays its owner's trademark and is used only to name
+the language; Tallied isn't endorsed by any of them. Cards tint most logos in a chart color; a logo whose owner
+allows only black or white is drawn in those. Each was checked against its owner's guidelines on 2026-12-04.
+
+4D (4D)
+  Licence, as its owner states it: unknown
+Ada (Ada)
+  Licence, as its owner states it: CC0-1.0
+AutoHotkey (AutoHotkey)
+  Licence, as its owner states it: unknown (software is GPL-2.0)
+AutoIt (AutoIt)
+  Licence, as its owner states it: unknown
+B4X (B4X)
+  Licence, as its owner states it: unknown
+Browserslist (Browserslist)
+  Licence, as its owner states it: MIT (repo browserslist/browsersl.ist)
+C (C)
+  Licence, as its owner states it: public domain (Wikimedia Commons: text ineligible for copyright)
+CMake (CMake)
+  Licence, as its owner states it: unknown (CMAKE is a Kitware registered trademark)
+CoffeeScript (CoffeeScript)
+  Licence, as its owner states it: unknown (code is MIT)
+Crystal (Crystal)
+  Licence, as its owner states it: not stated for logo (site footer Apache-2.0)
+CSS (CSS)
+  Licence, as its owner states it: CC0-1.0
+.ENV (Dotenv)
+  Licence, as its owner states it: not stated for logo (repo motdotla/dotenv is BSD-2-Clause)
+EditorConfig (EditorConfig)
+  Licence, as its owner states it: CC-BY-3.0 (website repo, which holds the logos)
+  Credit: EditorConfig logo, by the EditorConfig project, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), from https://editorconfig.org. Recoloured.
+EJS (EJS)
+  Licence, as its owner states it: unknown (ejs-site repo shows no licence; EJS itself Apache-2.0)
+Elm (Elm)
+  Licence, as its owner states it: unknown (compiler BSD-3-Clause)
+Fortran (Fortran)
+  Licence, as its owner states it: MIT (fortran-lang.org repo licence; no logo-specific terms)
+Gleam (Gleam)
+  Licence, as its owner states it: Apache-2.0 (gleam-lang/website and gleam repos); branding page states no logo licence
+Go (Go)
+  Licence, as its owner states it: trademark policy only (logo copyrighted by the Go authors; Google trademarks)
+Godot Engine (GDScript, Godot Resource)
+  Licence, as its owner states it: CC-BY-4.0
+  Credit: Godot Engine logo, by the Godot Engine project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://godotengine.org/press/. Recoloured.
+GraphQL (GraphQL)
+  Licence, as its owner states it: trademark policy only (LF Projects trademark policy)
+Handlebars.js (Handlebars)
+  Licence, as its owner states it: MIT (handlebars-lang/docs repo, (c) Yehuda Katz)
+Haskell (Haskell)
+  Licence, as its owner states it: HaskellWiki 'simple permissive license' (MIT-like, no attribution clause)
+Haxe (Haxe)
+  Licence, as its owner states it: not stated
+HTML5 (HTML)
+  Licence, as its owner states it: CC-BY-3.0
+  Credit: HTML5 logo, by W3C, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), from https://www.w3.org/html/logo/. Recoloured.
+JavaScript (JavaScript)
+  Licence, as its owner states it: MIT
+Jinja (Jinja)
+  Licence, as its owner states it: not stated for logo (project BSD-3-Clause)
+JSON (JSON)
+  Licence, as its owner states it: public domain (Wikimedia Commons, below threshold of originality; author Douglas Crockford)
+Just (Just)
+  Licence, as its owner states it: CC0-1.0 (casey/just repo licence; no logo-specific terms)
+Less (Less)
+  Licence, as its owner states it: MIT (less/logo repo)
+Luau (Luau)
+  Licence, as its owner states it: MIT (luau-lang/site repo; no logo-specific terms)
+Markdown (Markdown)
+  Licence, as its owner states it: CC0-1.0 (public domain dedication)
+Marko (Marko)
+  Licence, as its owner states it: not stated (marko-js/website has no licence; marko repo is MIT)
+Max (Max)
+  Licence, as its owner states it: unknown (Cycling '74 trademark; logos provided on request)
+MDX (MDX)
+  Licence, as its owner states it: MIT (repository licence; no logo-specific licence)
+Mermaid (Mermaid)
+  Licence, as its owner states it: MIT (repository licence; no logo-specific licence)
+Nim (Nim)
+  Licence, as its owner states it: CC-BY-3.0 (nim-lang.org site content 'unless otherwise stated'; logo credited to Joseph Wecker, no logo-specific licence)
+  Credit: Nim logo, by Joseph Wecker, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), from https://nim-lang.org. Recoloured.
+Nunjucks (Nunjucks)
+  Licence, as its owner states it: BSD-2-Clause (repository licence; no logo-specific licence)
+Nushell (Nushell)
+  Licence, as its owner states it: MIT (repository licence; no logo-specific licence)
+OCaml (OCaml)
+  Licence, as its owner states it: 'liberal license' (Unlicense per Simple Icons / ocaml-logo repo)
+Perl (Perl)
+  Licence, as its owner states it: CC-BY-4.0
+  Credit: Perl logo, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://perl.org. Recoloured.
+PostCSS (PostCSS)
+  Licence, as its owner states it: CC-BY-4.0
+  Credit: PostCSS logo, by the PostCSS project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/postcss/brand. Recoloured.
+Pug (Pug)
+  Licence, as its owner states it: MIT
+PureScript (PureScript)
+  Licence, as its owner states it: CC-BY-4.0
+  Credit: PureScript logo, by Gareth Hughes, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/purescript/logo. Recoloured.
+Racket (Racket)
+  Licence, as its owner states it: not stated for logo (racket-lang-org repo under Apache-2.0/MIT)
+Reason (Reason)
+  Licence, as its owner states it: MIT (reasonml.github.io repository licence)
+Red (Red)
+  Licence, as its owner states it: not stated (site copyright Nenad Rakocevic & Red Foundation)
+Ren'Py (Ren'Py)
+  Licence, as its owner states it: not stated
+ReScript (ReScript)
+  Licence, as its owner states it: not stated
+Rust (Rust)
+  Licence, as its owner states it: CC-BY (version not stated on the page)
+  Credit: Rust logo, by the Rust Foundation, under CC BY (https://creativecommons.org/licenses/by/4.0/), from https://rustfoundation.org/policy/rust-trademark-policy/. Recoloured: a change Tallied made, not approved by the Rust Foundation.
+Scala (Scala)
+  Licence, as its owner states it: not stated (EPFL trademark; informal 2009 forum statement 'we reserve all rights')
+Stylus (Stylus)
+  Licence, as its owner states it: not stated
+Svelte (Svelte)
+  Licence, as its owner states it: not stated (branding repo has no licence file)
+SVG (SVG)
+  Licence, as its owner states it: Dual: W3C Document License (with exceptions) or CC-BY-SA-4.0, at user's option
+  Credit: W3C SVG Logo, by W3C, under the W3C Document License, from https://www.w3.org/2009/08/svg-logos.html. Recoloured.
+TOML (TOML)
+  Licence, as its owner states it: MIT (repo licence covers the logos folder)
+TypeScript (TypeScript)
+  Licence, as its owner states it: not stated
+Typst (Typst)
+  Licence, as its owner states it: not stated (trademark terms)
+V (V)
+  Licence, as its owner states it: MIT
+Vala (Vala)
+  Licence, as its owner states it: MIT (X11) per Wikimedia Commons; unofficial logo by elementary designers
+WebAssembly (WebAssembly)
+  Licence, as its owner states it: CC0-1.0
+YAML (YAML)
+  Licence, as its owner states it: public domain (Commons {{PD-textlogo}}, uploaded by YAML co-creator Ingy döt Net)
+
+# CC0 1.0 Universal
+
+## Statement of Purpose
+
+The laws of most jurisdictions throughout the world automatically confer exclusive Copyright and Related Rights (defined below) upon the creator and subsequent owner(s) (each and all, an “owner”) of an original work of authorship and/or a database (each, a “Work”).
+
+Certain owners wish to permanently relinquish those rights to a Work for the purpose of contributing to a commons of creative, cultural and scientific works (“Commons”) that the public can reliably and without fear of later claims of infringement build upon, modify, incorporate in other works, reuse and redistribute as freely as possible in any form whatsoever and for any purposes, including without limitation commercial purposes. These owners may contribute to the Commons to promote the ideal of a free culture and the further production of creative, cultural and scientific works, or to gain reputation or greater distribution for their Work in part through the use and efforts of others.
+
+For these and/or other purposes and motivations, and without any expectation of additional consideration or compensation, the person associating CC0 with a Work (the “Affirmer”), to the extent that he or she is an owner of Copyright and Related Rights in the Work, voluntarily elects to apply CC0 to the Work and publicly distribute the Work under its terms, with knowledge of his or her Copyright and Related Rights in the Work and the meaning and intended legal effect of CC0 on those rights.
+
+1. Copyright and Related Rights. A Work made available under CC0 may be protected by copyright and related or neighboring rights (“Copyright and Related Rights”). Copyright and Related Rights include, but are not limited to, the following:
+    1. the right to reproduce, adapt, distribute, perform, display, communicate, and translate a Work;
+    2. moral rights retained by the original author(s) and/or performer(s);
+    3. publicity and privacy rights pertaining to a person’s image or likeness depicted in a Work;
+    4. rights protecting against unfair competition in regards to a Work, subject to the limitations in paragraph 4(i), below;
+    5. rights protecting the extraction, dissemination, use and reuse of data in a Work;
+    6. database rights (such as those arising under Directive 96/9/EC of the European Parliament and of the Council of 11 March 1996 on the legal protection of databases, and under any national implementation thereof, including any amended or successor version of such directive); and
+    7. other similar, equivalent or corresponding rights throughout the world based on applicable law or treaty, and any national implementations thereof.
+
+2. Waiver. To the greatest extent permitted by, but not in contravention of, applicable law, Affirmer hereby overtly, fully, permanently, irrevocably and unconditionally waives, abandons, and surrenders all of Affirmer’s Copyright and Related Rights and associated claims and causes of action, whether now known or unknown (including existing as well as future claims and causes of action), in the Work (i) in all territories worldwide, (ii) for the maximum duration provided by applicable law or treaty (including future time extensions), (iii) in any current or future medium and for any number of copies, and (iv) for any purpose whatsoever, including without limitation commercial, advertising or promotional purposes (the “Waiver”). Affirmer makes the Waiver for the benefit of each member of the public at large and to the detriment of Affirmer’s heirs and successors, fully intending that such Waiver shall not be subject to revocation, rescission, cancellation, termination, or any other legal or equitable action to disrupt the quiet enjoyment of the Work by the public as contemplated by Affirmer’s express Statement of Purpose.
+
+3. Public License Fallback. Should any part of the Waiver for any reason be judged legally invalid or ineffective under applicable law, then the Waiver shall be preserved to the maximum extent permitted taking into account Affirmer’s express Statement of Purpose. In addition, to the extent the Waiver is so judged Affirmer hereby grants to each affected person a royalty-free, non transferable, non sublicensable, non exclusive, irrevocable and unconditional license to exercise Affirmer’s Copyright and Related Rights in the Work (i) in all territories worldwide, (ii) for the maximum duration provided by applicable law or treaty (including future time extensions), (iii) in any current or future medium and for any number of copies, and (iv) for any purpose whatsoever, including without limitation commercial, advertising or promotional purposes (the “License”). The License shall be deemed effective as of the date CC0 was applied by Affirmer to the Work. Should any part of the License for any reason be judged legally invalid or ineffective under applicable law, such partial invalidity or ineffectiveness shall not invalidate the remainder of the License, and in such case Affirmer hereby affirms that he or she will not (i) exercise any of his or her remaining Copyright and Related Rights in the Work or (ii) assert any associated claims and causes of action with respect to the Work, in either case contrary to Affirmer’s express Statement of Purpose.
+
+4. Limitations and Disclaimers.
+    1. No trademark or patent rights held by Affirmer are waived, abandoned, surrendered, licensed or otherwise affected by this document.
+    2. Affirmer offers the Work as-is and makes no representations or warranties of any kind concerning the Work, express, implied, statutory or otherwise, including without limitation warranties of title, merchantability, fitness for a particular purpose, non infringement, or the absence of latent or other defects, accuracy, or the present or absence of errors, whether or not discoverable, all to the greatest extent permissible under applicable law.
+    3. Affirmer disclaims responsibility for clearing rights of other persons that may apply to the Work or any use thereof, including without limitation any person’s Copyright and Related Rights in the Work. Further, Affirmer disclaims responsibility for obtaining any necessary consents, permissions or other rights required for any use of the Work.
+    4. Affirmer understands and acknowledges that Creative Commons is not a party to this document and has no duty or obligation with respect to this CC0 or use of the Work.
+
+For more information, please see <https://creativecommons.org/publicdomain/zero/1.0>.
