@@ -88,7 +88,7 @@ const CommitSizes = Type.Array(Count, {
 const SubjectLengths = Type.Array(Count, {
   minItems: SUBJECT_LENGTH_BINS.length,
   maxItems: SUBJECT_LENGTH_BINS.length,
-  description: `Non-merge commits by subject length in characters: ${SUBJECT_LENGTH_BIN_TEXT}. Only the length is kept, never the subject.`,
+  description: `Non-merge commits by subject length in characters: ${SUBJECT_LENGTH_BIN_TEXT}. Only the bin is kept, never the subject.`,
 });
 
 const SessionLengths = Type.Array(Count, {

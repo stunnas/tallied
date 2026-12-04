@@ -268,10 +268,28 @@ describe("readDataFile accepts what the publisher writes", () => {
       "adds up to more than the row's commits",
     ],
     [
-      "session lengths that don't add up to the sessions",
+      "session lengths that add up to more than the sessions",
       (row) => ({ ...row, sessionLengths: [1, 1, 0, 0] }),
       "/days/0/sessionLengths",
       "doesn't add up to the row's sessions",
+    ],
+    [
+      "session lengths that add up to fewer than the sessions",
+      (row) => ({ ...row, sessionLengths: [0, 0, 0, 0] }),
+      "/days/0/sessionLengths",
+      "doesn't add up to the row's sessions",
+    ],
+    [
+      "a session over two hours with fewer minutes than that",
+      (row) => ({ ...row, sessionLengths: [0, 0, 0, 1], sessionMinutes: 45 }),
+      "/days/0/sessionMinutes",
+      "doesn't fit the row's session lengths",
+    ],
+    [
+      "a session under 30 minutes with more minutes than that",
+      (row) => ({ ...row, sessionLengths: [1, 0, 0, 0], sessionMinutes: 45 }),
+      "/days/0/sessionMinutes",
+      "doesn't fit the row's session lengths",
     ],
     [
       "more test lines than lines",

@@ -416,7 +416,7 @@
             },
             "minItems": 5,
             "maxItems": 5,
-            "description": "Non-merge commits by subject length in characters: 0-29, 30-49, 50-71, 72-99, 100 or more. Only the length is kept, never the subject."
+            "description": "Non-merge commits by subject length in characters: 0-29, 30-49, 50-71, 72-99, 100 or more. Only the bin is kept, never the subject."
           },
           "sessions": {
             "type": "integer",
@@ -747,7 +747,7 @@
             },
             "minItems": 5,
             "maxItems": 5,
-            "description": "Non-merge commits by subject length in characters: 0-29, 30-49, 50-71, 72-99, 100 or more. Only the length is kept, never the subject."
+            "description": "Non-merge commits by subject length in characters: 0-29, 30-49, 50-71, 72-99, 100 or more. Only the bin is kept, never the subject."
           },
           "sessions": {
             "type": "integer",
