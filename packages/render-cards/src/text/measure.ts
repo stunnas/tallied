@@ -11,6 +11,7 @@
 //
 // Kerning between two runs in different faces isn't counted: a browser doesn't kern across fonts either.
 
+import { withoutBidiControls } from "../escape.ts";
 import { MAX_SHAPE_UNITS, type Shaper } from "./shape.ts";
 
 /** The assumed width, in em, of a grapheme no embedded face covers. */
@@ -70,12 +71,8 @@ export function runs(text: string, faces: readonly Shaper[]): Run[] {
 }
 
 /**
- * The width of `text` in px at `size` px, with `letterSpacing` px after every grapheme, as a browser applies CSS
- * letter-spacing, except that in text with a cursive script (CURSIVE) negative spacing isn't counted. Throws for a run
- * over MAX_SHAPE_UNITS; fit() caps text first.
- */
-/**
- * Characters of the cursive scripts, whose letters join, so browsers don't space them out (CSS Text 3 → letter-spacing).
+ * Characters of the cursive scripts, whose letters join, so they aren't spaced out: CSS Text 3 says not to,
+ * and Chromium doesn't.
  * Which characters near them a browser still spaces depends on how it splits text into runs: Chromium spaces neither
  * the letters nor the hyphens between them in an Arabic word, but does space the spaces, and part of a mixed line. So in
  * text with any of them, width() counts letter spacing only where it widens the text, which can only overstate.
@@ -83,7 +80,13 @@ export function runs(text: string, faces: readonly Shaper[]): Run[] {
 const CURSIVE =
   /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Mandaic}\p{Script=Hanifi_Rohingya}\p{Script=Phags_Pa}]/u;
 
-export function width(text: string, faces: readonly Shaper[], size: number, letterSpacing = 0): number {
+/**
+ * The width of `text` in px at `size` px, with `letterSpacing` px after every grapheme, as a browser applies CSS
+ * letter-spacing, except that in text with a cursive script (CURSIVE) negative spacing isn't counted. Bidi controls are
+ * left out, as escape.ts leaves them out of what's drawn. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first.
+ */
+export function width(given: string, faces: readonly Shaper[], size: number, letterSpacing = 0): number {
+  const text = withoutBidiControls(given);
   const shaped = runs(text, faces).reduce((sum, run) => sum + run.em, 0) * size;
   const spacing = CURSIVE.test(text) ? Math.max(letterSpacing, 0) : letterSpacing;
   return spacing === 0 ? shaped : shaped + spacing * graphemes(text).length;
@@ -103,7 +106,14 @@ export interface Fitted {
  * always do; or nothing when not even "…" fits. Text longer than
  * MAX_SHAPE_UNITS is cut to that first, at a grapheme boundary, since no card line holds that much.
  */
-export function fit(text: string, faces: readonly Shaper[], size: number, maxWidth: number, letterSpacing = 0): Fitted {
+export function fit(
+  given: string,
+  faces: readonly Shaper[],
+  size: number,
+  maxWidth: number,
+  letterSpacing = 0,
+): Fitted {
+  const text = withoutBidiControls(given);
   let parts = graphemes(text);
   let capped = false;
   if (text.length > MAX_SHAPE_UNITS) {
