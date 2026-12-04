@@ -2,16 +2,16 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { parse } from "opentype.js";
+import { drawnLines } from "../card-test-support.ts";
 import { checkCard } from "../check/check-card.ts";
 import type { RemoteSource } from "../fonts/remote.ts";
 import { renderSvg } from "../jsx/render.ts";
-import { type Fitted, width as measuredWidth, runs } from "../text/measure.ts";
-import { loadShaper } from "../text/shape.ts";
+import type { Fitted } from "../text/measure.ts";
 import { baseline, Line } from "./components.tsx";
 import { prepareFonts } from "./fonts.ts";
 import { CARD_WIDTHS, CardRefusedError, type CardSpec, renderCard } from "./render.tsx";
 import { TEXT_SAMPLES } from "./text-samples.ts";
-import { CARD, COLOR_ROLES, colors, faceFamilies, PRESETS, STYLES, type TypeStyle, themeCss } from "./theme.ts";
+import { CARD, COLOR_ROLES, colors, faceFamilies, PRESETS, STYLES, themeCss } from "./theme.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 const LONG = "@example · a-very-long-repository-name-that-will-not-fit-in-a-narrow-card";
@@ -320,47 +320,6 @@ describe("right-to-left and mixed text", () => {
     expect(line).toContain(` unicode-bidi="plaintext">مرحبا…</text>`);
   });
 });
-
-/**
- * Each line of text a card draws (its parts joined), measured again from the card as written: with the faces it embeds, in the order its
- * style's font-family lists them, so a face left out of the card or a glyph left out of a subset shows up here. Also
- * says whether any character fell to the reader's own fonts.
- */
-async function drawnLines(svg: string) {
-  const fonts = new Map<string, Uint8Array>();
-  for (const [, name, data] of svg.matchAll(
-    /@font-face\{font-family:"(f\d+)";src:url\("data:font\/ttf;base64,([^"]+)"\)/g,
-  )) {
-    fonts.set(name ?? "", Uint8Array.from(Buffer.from(data ?? "", "base64")));
-  }
-  const families = new Map<string, string[]>();
-  for (const [, style, list] of svg.matchAll(/\.t-([a-z-]+)\{font-family:([^;]+);/g)) {
-    families.set(
-      style ?? "",
-      [...(list ?? "").matchAll(/"(f\d+)"/g)].map((m) => m[1] ?? ""),
-    );
-  }
-  const fromXml = (t: string) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-  const lines: { style: TypeStyle; text: string; width: number; fallback: boolean }[] = [];
-  for (const [, style, inner] of svg.matchAll(/<text class="t-([a-z-]+) [^"]*"[^>]*>(.*?)<\/text>/g)) {
-    const text = (inner ?? "").replace(/<[^>]*>/g, "");
-    if (!(style !== undefined && style in STYLES)) throw new Error(`a line has an unknown style: ${style}`);
-    const lineStyle = style as TypeStyle;
-    const shapers = await Promise.all(
-      (families.get(lineStyle) ?? []).map((name) => loadShaper(fonts.get(name) ?? new Uint8Array())),
-    );
-    const metrics = STYLES[lineStyle];
-    const drawn = fromXml(text);
-    lines.push({
-      style: lineStyle,
-      text: drawn,
-      width: measuredWidth(drawn, shapers, metrics.size, metrics.letterSpacing),
-      fallback: runs(drawn, shapers).some((run) => run.face === undefined && run.text.trim() !== ""),
-    });
-    for (const shaper of shapers) shaper.dispose();
-  }
-  return lines;
-}
 
 describe("Card text fits", () => {
   test("the test fonts hold every character of the samples", () => {
