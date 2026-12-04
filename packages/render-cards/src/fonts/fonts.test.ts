@@ -12,7 +12,7 @@ import { MAX_FONT_URL_CHARS } from "../check/allow.ts";
 import { checkCard } from "../check/check-card.ts";
 import { chooseFace, FONT_FAMILIES, subsetFace } from "./faces.ts";
 import { fontFace } from "./font-face.ts";
-import { HARFBUZZ_SUBSET_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
+import { HARFBUZZ_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
 import { subsetFont } from "./subset.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
@@ -76,12 +76,12 @@ describe("the font files", () => {
   });
 
   test("the subsetter's wasm is checked against its pinned hash", () => {
-    expect(wasmProblem(new Uint8Array([1]), "0".repeat(64))).toBe(
+    expect(wasmProblem(new Uint8Array([1]), "harfbuzz-subset.wasm", "0".repeat(64))).toBe(
       `harfbuzz-subset.wasm has SHA-256 4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a, not the pinned ${"0".repeat(64)}`,
     );
     const wasm = readFileSync(fileURLToPath(import.meta.resolve("harfbuzzjs/dist/harfbuzz-subset.wasm")));
-    expect(wasmProblem(wasm)).toBeUndefined();
-    expect(HARFBUZZ_SUBSET_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(wasmProblem(wasm, "harfbuzz-subset.wasm")).toBeUndefined();
+    for (const hash of Object.values(HARFBUZZ_SHA256)) expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
