@@ -18,7 +18,10 @@ export const FALLBACK_EM = 1.5;
 
 export const ELLIPSIS = "…";
 
-/** Code points a face may leave without a glyph: the zero-width joiner and the variation selectors VS1 to VS256. */
+/**
+ * Code points a face may leave without a glyph: the zero-width joiner and the variation selectors VS1 to VS256. Other
+ * invisible characters, such as the zero-width non-joiner, still need the face to have them.
+ */
 const IGNORABLE = /[\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/u;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -42,7 +45,7 @@ function faceFor(grapheme: string, faces: readonly Shaper[]): number | undefined
   return index === -1 ? undefined : index;
 }
 
-/** `text` split into runs, each with the face that draws it and its width. */
+/** `text` split into runs, each with the face that draws it and its width. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first. */
 export function runs(text: string, faces: readonly Shaper[]): Run[] {
   const groups: { text: string; face: number | undefined; count: number }[] = [];
   for (const grapheme of graphemes(text)) {
@@ -61,7 +64,7 @@ export function runs(text: string, faces: readonly Shaper[]): Run[] {
   });
 }
 
-/** The width of `text` in px at `size` px. */
+/** The width of `text` in px at `size` px. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first. */
 export function width(text: string, faces: readonly Shaper[], size: number): number {
   return runs(text, faces).reduce((sum, run) => sum + run.em, 0) * size;
 }

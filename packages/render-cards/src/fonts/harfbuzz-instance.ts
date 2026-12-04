@@ -3,15 +3,19 @@
 //
 // A trap (a WebAssembly.RuntimeError) or an abort thrown from a host import unwinds out of the wasm without restoring
 // its stack pointer or its allocator, so the instance's state is unknown afterwards. Such an instance is "poisoned":
-// nothing runs in it again, not even the frees that would normally follow, and the next load makes a fresh one. Like
-// Emscripten's own loader, which refuses every call after an abort.
+// nothing runs in it again, not even the frees that would normally follow, and the next load makes a fresh one, as
+// Emscripten's own loader refuses every call after an abort. The engine's own stack overflow (a RangeError) unwinds the
+// same way, so any error from a call into the wasm counts, except the HarfBuzzErrors this code throws on purpose.
+
+/** An error this code throws on purpose, after a check, with the instance still in a known state. */
+export class HarfBuzzError extends Error {}
 
 /** Thrown by a host import when the wasm calls abort or exit. */
 export class HarfBuzzAbort extends Error {}
 
-/** Whether `error` left the instance in an unknown state. */
+/** Whether `error`, thrown during a call into the wasm, may have left the instance in an unknown state. */
 export function isTrap(error: unknown): boolean {
-  return error instanceof WebAssembly.RuntimeError || error instanceof HarfBuzzAbort;
+  return !(error instanceof HarfBuzzError);
 }
 
 /** One wasm instance, loaded on first use and replaced after it fails. */
@@ -22,26 +26,39 @@ export interface Loader<T extends object> {
   poison(instance: T): void;
   /** Throws when `instance` was poisoned. */
   assertUsable(instance: T): void;
+  isPoisoned(instance: T): boolean;
 }
 
 export function loader<T extends object>(load: () => Promise<T>): Loader<T> {
   let loaded: Promise<T> | undefined;
+  let current: T | undefined;
   const poisoned = new WeakSet<T>();
   return {
     get() {
-      loaded ??= load().catch((error: unknown) => {
-        loaded = undefined;
-        throw error;
-      });
+      loaded ??= load().then(
+        (instance) => {
+          current = instance;
+          return instance;
+        },
+        (error: unknown) => {
+          loaded = undefined;
+          throw error;
+        },
+      );
       return loaded;
     },
     poison(instance) {
       poisoned.add(instance);
-      loaded = undefined;
+      // Forgotten only if it's still the one get() hands out, not a newer instance loaded since.
+      if (current === instance) {
+        current = undefined;
+        loaded = undefined;
+      }
     },
     assertUsable(instance) {
-      if (poisoned.has(instance)) throw new Error("HarfBuzz failed earlier in this instance; load a new one");
+      if (poisoned.has(instance)) throw new HarfBuzzError("HarfBuzz failed earlier in this instance; load a new one");
     },
+    isPoisoned: (instance) => poisoned.has(instance),
   };
 }
 
@@ -69,7 +86,7 @@ const MEMORY_MODE_WRITABLE = 2;
  */
 export function createFace(hb: HarfBuzzFace, font: Uint8Array): { data: number; face: number } {
   const data = hb.malloc(font.byteLength);
-  if (data === 0) throw new Error("HarfBuzz ran out of memory for the font");
+  if (data === 0) throw new HarfBuzzError("HarfBuzz ran out of memory for the font");
   new Uint8Array(hb.memory.buffer).set(font, data);
   const blob = hb.hb_blob_create(data, font.byteLength, MEMORY_MODE_WRITABLE, 0, 0);
   const face = hb.hb_face_create(blob, 0);

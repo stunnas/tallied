@@ -9,6 +9,7 @@ import {
   createFace,
   fromBase64,
   HarfBuzzAbort,
+  HarfBuzzError,
   type HarfBuzzFace,
   isTrap,
   loader,
@@ -32,7 +33,10 @@ interface HarfBuzz extends HarfBuzzFace {
   hb_shape(font: number, buffer: number, features: number, featureCount: number): void;
 }
 
-/** Text made only of default-ignorable code points, such as joiners and variation selectors. */
+/**
+ * Text made only of default-ignorable code points, such as joiners and variation selectors: what HarfBuzz drops when
+ * shaping. Wider than measure.ts's IGNORABLE, which only says which code points don't decide a grapheme's face.
+ */
 const INVISIBLE_ONLY = /^\p{Default_Ignorable_Code_Point}+$/u;
 
 /** hb_glyph_info_t and hb_glyph_position_t are each five 32-bit fields. */
@@ -163,7 +167,9 @@ export async function loadShaper(font: Uint8Array): Promise<Shaper> {
       const unitsPerEm = hb.hb_face_get_upem(face);
       fontHandle = hb.hb_font_create(face);
       glyph = hb.malloc(4);
-      if (unitsPerEm === 0 || fontHandle === 0 || glyph === 0) throw new Error("HarfBuzz couldn't read the font");
+      // A guard: fontProblem has already required a head table, so units per em shouldn't be 0.
+      if (unitsPerEm === 0 || fontHandle === 0 || glyph === 0)
+        throw new HarfBuzzError("HarfBuzz couldn't read the font");
       ready = true;
       return unitsPerEm;
     },
@@ -191,7 +197,7 @@ export async function loadShaper(font: Uint8Array): Promise<Shaper> {
         () => {
           buffer = hb.hb_buffer_create();
           utf16 = hb.malloc(text.length * 2);
-          if (buffer === 0 || utf16 === 0) throw new Error("HarfBuzz ran out of memory for the text");
+          if (buffer === 0 || utf16 === 0) throw new HarfBuzzError("HarfBuzz ran out of memory for the text");
           const units = new Uint16Array(hb.memory.buffer, utf16, text.length);
           for (let i = 0; i < text.length; i++) units[i] = text.charCodeAt(i);
           hb.hb_buffer_add_utf16(buffer, utf16, text.length, 0, text.length);
@@ -202,7 +208,7 @@ export async function loadShaper(font: Uint8Array): Promise<Shaper> {
           // glyphs means a failed allocation inside HarfBuzz, which empties the buffer rather than failing.
           if (count === 0) {
             if (INVISIBLE_ONLY.test(text)) return { em: 0, missing: false };
-            throw new Error("HarfBuzz couldn't shape the text");
+            throw new HarfBuzzError("HarfBuzz couldn't shape the text");
           }
           const infos = hb.hb_buffer_get_glyph_infos(buffer, 0);
           const positions = hb.hb_buffer_get_glyph_positions(buffer, 0);
@@ -226,12 +232,7 @@ export async function loadShaper(font: Uint8Array): Promise<Shaper> {
       if (disposed) return;
       disposed = true;
       // An instance that failed is never touched again, so its memory goes with it.
-      try {
-        shaper.assertUsable(hb);
-      } catch {
-        return;
-      }
-      free();
+      if (!shaper.isPoisoned(hb)) free();
     },
   };
 }

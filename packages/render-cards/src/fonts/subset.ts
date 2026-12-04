@@ -3,7 +3,7 @@
 // one weight, no variations, and no names but its copyright and license notices and its style and axis labels, so a
 // card names the face only by its neutral @font-face name (font-face.ts), never as a modified copy of a named font.
 
-import { createFace, fromBase64, type HarfBuzzFace, isTrap, loader } from "./harfbuzz-instance.ts";
+import { createFace, fromBase64, HarfBuzzError, type HarfBuzzFace, isTrap, loader } from "./harfbuzz-instance.ts";
 import { harfbuzzWasm } from "./harfbuzz-wasm.ts" with { type: "macro" };
 
 /** The C functions this file calls, as the wasm exports them. Pointers and handles are numbers. */
@@ -41,7 +41,7 @@ const subsetter = loader(async () => {
 
 /** An OpenType tag such as "wght" as the 32-bit number HarfBuzz takes. */
 function tag(name: string): number {
-  if (!/^[\x20-\x7e]{4}$/.test(name)) throw new Error(`"${name}" isn't a four-character axis tag`);
+  if (!/^[\x20-\x7e]{4}$/.test(name)) throw new HarfBuzzError(`"${name}" isn't a four-character axis tag`);
   return [...name].reduce((value, char) => value * 256 + char.charCodeAt(0), 0);
 }
 
@@ -69,7 +69,7 @@ export async function subsetFont(font: Uint8Array, options: SubsetOptions): Prom
   let trapped = false;
   try {
     input = hb.hb_subset_input_create_or_fail();
-    if (input === 0) throw new Error("HarfBuzz couldn't start a subset");
+    if (input === 0) throw new HarfBuzzError("HarfBuzz couldn't start a subset");
     ({ data, face } = createFace(hb, font));
 
     const unicodes = hb.hb_subset_input_unicode_set(input);
@@ -81,16 +81,16 @@ export async function subsetFont(font: Uint8Array, options: SubsetOptions): Prom
     hb.hb_subset_input_pin_all_axes_to_default(input, face);
     for (const [axis, value] of Object.entries(options.axes)) {
       if (!hb.hb_subset_input_pin_axis_location(input, face, tag(axis), value)) {
-        throw new Error(`the font has no "${axis}" axis to pin`);
+        throw new HarfBuzzError(`the font has no "${axis}" axis to pin`);
       }
     }
 
     result = hb.hb_subset_or_fail(face, input);
-    if (result === 0) throw new Error("HarfBuzz couldn't subset the font");
+    if (result === 0) throw new HarfBuzzError("HarfBuzz couldn't subset the font");
     resultBlob = hb.hb_face_reference_blob(result);
     const start = hb.hb_blob_get_data(resultBlob, 0);
     const bytes = new Uint8Array(hb.memory.buffer).slice(start, start + hb.hb_blob_get_length(resultBlob));
-    if (bytes.byteLength === 0) throw new Error("HarfBuzz couldn't subset the font");
+    if (bytes.byteLength === 0) throw new HarfBuzzError("HarfBuzz couldn't subset the font");
     return bytes;
   } catch (error) {
     // A trap leaves the instance's memory in an unknown state: don't clean up inside it, and don't use it again.

@@ -139,6 +139,8 @@ describe("measuring across faces", () => {
     expect(runs("a\u{e0100}", [baseOnly]).map((r) => r.face)).toEqual([0]);
     // A lone joiner goes to the first face.
     expect(runs("\u200d", [baseOnly, withAccent]).map((r) => r.face)).toEqual([0]);
+    // HarfBuzz drops a lone joiner, so it shapes to nothing, which isn't a failure.
+    expect(baseOnly.shape("\u200d")).toEqual({ em: 0, missing: false });
     // "e" plus a combining accent goes whole to the face that has both, not split across faces.
     expect(runs("e\u0301", [baseOnly, withAccent]).map((r) => [r.text, r.face])).toEqual([["e\u0301", 1]]);
     baseOnly.dispose();
