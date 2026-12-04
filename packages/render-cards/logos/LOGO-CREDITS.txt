@@ -1,137 +1,228 @@
-Language logos: the paths of Simple Icons 16.39.0 (https://github.com/simple-icons/simple-icons, commit
-bc45c48635e9d453cae891be6f68c1cd665a383b), under CC0 1.0 below. Each logo stays its owner's trademark and is used only to name
-the language; Tallied isn't endorsed by any of them. Cards tint most logos in a chart color; a logo whose owner
-allows only black or white is drawn in those. Each was checked against its owner's guidelines on 2026-12-04.
+Language logos, from the sources below. Each logo stays its owner's trademark and is used only to name the
+language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's chart color where its owner
+allows that, draw it in black or white where its owner allows only those, and otherwise draw it unchanged in its own
+colors, with any trademark symbol its owner requires. Each was kept because its owner's published guidelines, where
+any were found, don't forbid this use, and any licence found for it allows it, as checked on 2026-12-04.
 
-4D (4D)
-  Licence, as its owner states it: unknown
-Ada (Ada)
-  Licence, as its owner states it: CC0-1.0
-AutoHotkey (AutoHotkey)
-  Licence, as its owner states it: unknown (software is GPL-2.0)
-AutoIt (AutoIt)
-  Licence, as its owner states it: unknown
-B4X (B4X)
-  Licence, as its owner states it: unknown
-Browserslist (Browserslist)
-  Licence, as its owner states it: MIT (repo browserslist/browsersl.ist)
-C (C)
-  Licence, as its owner states it: public domain (Wikimedia Commons: text ineligible for copyright)
-CMake (CMake)
-  Licence, as its owner states it: unknown (CMAKE is a Kitware registered trademark)
-CoffeeScript (CoffeeScript)
-  Licence, as its owner states it: unknown (code is MIT)
-Crystal (Crystal)
-  Licence, as its owner states it: not stated for logo (site footer Apache-2.0)
-CSS (CSS)
-  Licence, as its owner states it: CC0-1.0
-.ENV (Dotenv)
-  Licence, as its owner states it: not stated for logo (repo motdotla/dotenv is BSD-2-Clause)
-EditorConfig (EditorConfig)
-  Licence, as its owner states it: CC-BY-3.0 (website repo, which holds the logos)
+.ENV (Dotenv), from simple-icons
+  Licence, as found: not stated for logo (repo motdotla/dotenv is BSD-2-Clause)
+  Licence text below: https://github.com/motdotla/dotenv/blob/4c5450405612e4368e0d46d44da01942cf22a707/LICENSE
+4D (4D), from simple-icons
+  Licence, as found: unknown
+Ada (Ada), from simple-icons
+  Licence, as found: CC0-1.0
+APL (APL), from devicon
+  Licence, as found: CC0-1.0
+AutoHotkey (AutoHotkey), from simple-icons
+  Licence, as found: unknown (software is GPL-2.0)
+AutoIt (AutoIt), from simple-icons
+  Licence, as found: unknown
+Awk (Awk), from devicon
+  Licence, as found: none found (devicon MIT for the file)
+B4X (B4X), from simple-icons
+  Licence, as found: unknown
+C (C), from simple-icons
+  Licence, as found: public domain (Wikimedia Commons: text ineligible for copyright)
+C# (C#), from dotnet-brand
+  Licence, as found: CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered
+C++ (C++), from devicon
+  Licence, as found: none (Standard C++ Foundation trademark permission)
+CMake (CMake), from simple-icons
+  Licence, as found: unknown (CMAKE is a Kitware registered trademark)
+CoffeeScript (CoffeeScript), from simple-icons
+  Licence, as found: unknown (code is MIT)
+  Licence text below: https://github.com/jashkenas/coffeescript/blob/116890ee072305d3f4ad2686b70c9f28b967c11d/LICENSE
+Common Lisp (Common Lisp), from simple-icons
+  Licence, as found: CC-BY-SA-4.0
+  Credit: "Lisp logo" by Jooja, https://commons.wikimedia.org/wiki/File:Lisp_logo.svg, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); single-colour version by Simple Icons.
+Common Workflow Language (Common Workflow Language), from simple-icons
+  Licence, as found: CC-BY-SA-3.0 (chosen of LGPL-3.0-or-later / CC-BY-SA-3.0)
+  Credit: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/
+Crystal (Crystal), from simple-icons
+  Licence, as found: none found (no licence file; the site footer says Apache-2.0)
+CSS (CSS), from simple-icons
+  Licence, as found: CC0-1.0
+EditorConfig (EditorConfig), from simple-icons
+  Licence, as found: CC-BY-3.0 (website repo, which holds the logos)
   Credit: EditorConfig logo, by the EditorConfig project, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), from https://editorconfig.org. Recoloured.
-EJS (EJS)
-  Licence, as its owner states it: unknown (ejs-site repo shows no licence; EJS itself Apache-2.0)
-Elm (Elm)
-  Licence, as its owner states it: unknown (compiler BSD-3-Clause)
-Fortran (Fortran)
-  Licence, as its owner states it: MIT (fortran-lang.org repo licence; no logo-specific terms)
-Gleam (Gleam)
-  Licence, as its owner states it: Apache-2.0 (gleam-lang/website and gleam repos); branding page states no logo licence
-Go (Go)
-  Licence, as its owner states it: trademark policy only (logo copyrighted by the Go authors; Google trademarks)
-Godot Engine (GDScript, Godot Resource)
-  Licence, as its owner states it: CC-BY-4.0
+EJS (EJS), from simple-icons
+  Licence, as found: none found (no licence file covers the logo)
+Elixir (Elixir), from devicon
+  Licence, as found: none stated (trademark policy only)
+Elm (Elm), from simple-icons
+  Licence, as found: none found (no licence file covers the logo)
+Erlang (Erlang), from devicon
+  Licence, as found: none (Commons treats logo as below copyright threshold; name is an Ericsson trademark)
+F# (F#), from dotnet-brand
+  Licence, as found: CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered
+Fortran (Fortran), from simple-icons
+  Licence, as found: MIT (fortran-lang.org repo licence; no logo-specific terms)
+  Licence text below: https://github.com/fortran-lang/fortran-lang.org/blob/bbdc33ec7bfc06fa6111093ae9712a7f7837b555/LICENSE
+Gleam (Gleam), from simple-icons
+  Licence, as found: Apache-2.0 (gleam-lang/website and gleam repos); branding page states no logo licence
+  Licence text below: https://github.com/gleam-lang/website/blob/1c924f4cd85a20be5e465cffad3334c323bd7e89/LICENCE
+Go (Go), from simple-icons
+  Licence, as found: trademark policy only (logo copyrighted by the Go authors; Google trademarks)
+Godot Engine (GDScript, Godot Resource), from simple-icons
+  Licence, as found: CC-BY-4.0
   Credit: Godot Engine logo, by the Godot Engine project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://godotengine.org/press/. Recoloured.
-GraphQL (GraphQL)
-  Licence, as its owner states it: trademark policy only (LF Projects trademark policy)
-Handlebars.js (Handlebars)
-  Licence, as its owner states it: MIT (handlebars-lang/docs repo, (c) Yehuda Katz)
-Haskell (Haskell)
-  Licence, as its owner states it: HaskellWiki 'simple permissive license' (MIT-like, no attribution clause)
-Haxe (Haxe)
-  Licence, as its owner states it: not stated
-HTML5 (HTML)
-  Licence, as its owner states it: CC-BY-3.0
+GraphQL (GraphQL), from simple-icons
+  Licence, as found: trademark policy only (LF Projects trademark policy)
+Handlebars.js (Handlebars), from simple-icons
+  Licence, as found: MIT (handlebars-lang/docs repo, (c) Yehuda Katz)
+  Licence text below: https://github.com/handlebars-lang/docs/blob/c2c8848dc0edfc1e7db84cbed2b35a99a7e2c158/LICENSE
+Haskell (Haskell), from simple-icons
+  Licence, as found: permissive, per the Haskell wiki (no licence file to copy)
+Haxe (Haxe), from simple-icons
+  Licence, as found: not stated
+HTML5 (HTML), from simple-icons
+  Licence, as found: CC-BY-3.0
   Credit: HTML5 logo, by W3C, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), from https://www.w3.org/html/logo/. Recoloured.
-JavaScript (JavaScript)
-  Licence, as its owner states it: MIT
-Jinja (Jinja)
-  Licence, as its owner states it: not stated for logo (project BSD-3-Clause)
-JSON (JSON)
-  Licence, as its owner states it: public domain (Wikimedia Commons, below threshold of originality; author Douglas Crockford)
-Just (Just)
-  Licence, as its owner states it: CC0-1.0 (casey/just repo licence; no logo-specific terms)
-Less (Less)
-  Licence, as its owner states it: MIT (less/logo repo)
-Luau (Luau)
-  Licence, as its owner states it: MIT (luau-lang/site repo; no logo-specific terms)
-Markdown (Markdown)
-  Licence, as its owner states it: CC0-1.0 (public domain dedication)
-Marko (Marko)
-  Licence, as its owner states it: not stated (marko-js/website has no licence; marko repo is MIT)
-Max (Max)
-  Licence, as its owner states it: unknown (Cycling '74 trademark; logos provided on request)
-MDX (MDX)
-  Licence, as its owner states it: MIT (repository licence; no logo-specific licence)
-Mermaid (Mermaid)
-  Licence, as its owner states it: MIT (repository licence; no logo-specific licence)
-Nim (Nim)
-  Licence, as its owner states it: CC-BY-3.0 (nim-lang.org site content 'unless otherwise stated'; logo credited to Joseph Wecker, no logo-specific licence)
+Idris (Idris), from devicon
+  Licence, as found: BSD-3-Clause (Idris2 repo-wide licence; no logo-specific licence stated)
+  Credit: Idris logo by Heath Johns, from the Idris2 repository (https://github.com/idris-lang/Idris2). Copyright (c) 2020 Edwin Brady, School of Computer Science, University of St Andrews. BSD-3-Clause.
+  Licence text below: https://github.com/idris-lang/Idris2/blob/1a66c49a1e08cdd0b0a59adcc0921056de3cbfae/LICENSE
+JavaScript (JavaScript), from simple-icons
+  Licence, as found: MIT
+  Licence text below: https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/LICENSE
+Jinja (Jinja), from simple-icons
+  Licence, as found: not stated for logo (project BSD-3-Clause)
+  Licence text below: https://github.com/pallets/jinja/blob/5ef70112a1ff19c05324ff889dd30405b1002044/LICENSE.txt
+JSON (JSON), from simple-icons
+  Licence, as found: public domain (Wikimedia Commons, below threshold of originality; author Douglas Crockford)
+Jupyter (Jupyter Notebook), from devicon
+  Licence, as found: trademark policy only (design repo BSD-3-Clause)
+Just (Just), from simple-icons
+  Licence, as found: CC0-1.0 (casey/just repo licence; no logo-specific terms)
+Kotlin (Kotlin), from devicon
+  Licence, as found: none found (trademark guidelines only)
+Less (Less), from simple-icons
+  Licence, as found: MIT (less/logo repo)
+  Licence text below: https://github.com/less/logo/blob/c9c10c328cfc00071e92443934b35e389310abf8/LICENSE
+Lua (Lua), from devicon
+  Licence, as found: custom permissive notice (Lua.org)
+  Credit: Lua logo: Copyright © 1998 Lua.org. Graphic design by Alexandre Nakonechnyj. https://www.lua.org/
+Luau (Luau), from simple-icons
+  Licence, as found: MIT (luau-lang/site repo; no logo-specific terms)
+  Licence text below: https://github.com/luau-lang/site/blob/1cd6a91a13403f21a6ef31ddf2fb35b4a8d2874a/LICENSE.md
+Markdown (Markdown), from simple-icons
+  Licence, as found: CC0-1.0 (public domain dedication)
+Marko (Marko), from simple-icons
+  Licence, as found: none found (no licence file covers the logo)
+Max (Max), from simple-icons
+  Licence, as found: unknown (Cycling '74 trademark; logos provided on request)
+MDX (MDX), from simple-icons
+  Licence, as found: MIT (repository licence; no logo-specific licence)
+  Licence text below: https://github.com/mdx-js/mdx/blob/52285a6758fa078ec57f3d4bd8803d9cbfb12065/license
+Mermaid (Mermaid), from simple-icons
+  Licence, as found: MIT (repository licence; no logo-specific licence)
+  Licence text below: https://github.com/mermaid-js/mermaid/blob/07a4df85aabd3a72b192095706fdc4f9eeb6602c/LICENSE
+Nim (Nim), from simple-icons
+  Licence, as found: CC-BY-3.0 (nim-lang.org site content 'unless otherwise stated'; logo credited to Joseph Wecker, no logo-specific licence)
   Credit: Nim logo, by Joseph Wecker, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), from https://nim-lang.org. Recoloured.
-Nunjucks (Nunjucks)
-  Licence, as its owner states it: BSD-2-Clause (repository licence; no logo-specific licence)
-Nushell (Nushell)
-  Licence, as its owner states it: MIT (repository licence; no logo-specific licence)
-OCaml (OCaml)
-  Licence, as its owner states it: 'liberal license' (Unlicense per Simple Icons / ocaml-logo repo)
-Perl (Perl)
-  Licence, as its owner states it: CC-BY-4.0
+Nunjucks (Nunjucks), from simple-icons
+  Licence, as found: BSD-2-Clause (repository licence; no logo-specific licence)
+  Licence text below: https://github.com/mozilla/nunjucks/blob/a3e90a92a1e38217bd9631f4cf60b010780d41a7/LICENSE
+Nushell (Nushell), from simple-icons
+  Licence, as found: MIT (repository licence; no logo-specific licence)
+  Licence text below: https://github.com/nushell/nushell/blob/b707d49b1883663bceacafa42f4a201081429b95/LICENSE
+OCaml (OCaml), from simple-icons
+  Licence, as found: 'liberal license' (Unlicense per Simple Icons / ocaml-logo repo)
+Odin (Odin), from devicon
+  Licence, as found: CC-BY-SA-4.0
+  Credit: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+Perl (Perl), from simple-icons
+  Licence, as found: CC-BY-4.0
   Credit: Perl logo, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://perl.org. Recoloured.
-PostCSS (PostCSS)
-  Licence, as its owner states it: CC-BY-4.0
+PHP (PHP), from devicon
+  Licence, as found: CC-BY-SA-4.0
+  Credit: PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+PostCSS (PostCSS), from simple-icons
+  Licence, as found: CC-BY-4.0
   Credit: PostCSS logo, by the PostCSS project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/postcss/brand. Recoloured.
-Pug (Pug)
-  Licence, as its owner states it: MIT
-PureScript (PureScript)
-  Licence, as its owner states it: CC-BY-4.0
+Pug (Pug), from simple-icons
+  Licence, as found: MIT
+  Licence text below: https://github.com/pugjs/pug-logo/blob/61429fc45b5a411b83bdb5c99a61084d3054d1e6/LICENSE
+PureScript (PureScript), from simple-icons
+  Licence, as found: CC-BY-4.0
   Credit: PureScript logo, by Gareth Hughes, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/purescript/logo. Recoloured.
-Racket (Racket)
-  Licence, as its owner states it: not stated for logo (racket-lang-org repo under Apache-2.0/MIT)
-Reason (Reason)
-  Licence, as its owner states it: MIT (reasonml.github.io repository licence)
-Red (Red)
-  Licence, as its owner states it: not stated (site copyright Nenad Rakocevic & Red Foundation)
-Ren'Py (Ren'Py)
-  Licence, as its owner states it: not stated
-ReScript (ReScript)
-  Licence, as its owner states it: not stated
-Rust (Rust)
-  Licence, as its owner states it: CC-BY (version not stated on the page)
-  Credit: Rust logo, by the Rust Foundation, under CC BY (https://creativecommons.org/licenses/by/4.0/), from https://rustfoundation.org/policy/rust-trademark-policy/. Recoloured: a change Tallied made, not approved by the Rust Foundation.
-Scala (Scala)
-  Licence, as its owner states it: not stated (EPFL trademark; informal 2009 forum statement 'we reserve all rights')
-Stylus (Stylus)
-  Licence, as its owner states it: not stated
-Svelte (Svelte)
-  Licence, as its owner states it: not stated (branding repo has no licence file)
-SVG (SVG)
-  Licence, as its owner states it: Dual: W3C Document License (with exceptions) or CC-BY-SA-4.0, at user's option
-  Credit: W3C SVG Logo, by W3C, under the W3C Document License, from https://www.w3.org/2009/08/svg-logos.html. Recoloured.
-TOML (TOML)
-  Licence, as its owner states it: MIT (repo licence covers the logos folder)
-TypeScript (TypeScript)
-  Licence, as its owner states it: not stated
-Typst (Typst)
-  Licence, as its owner states it: not stated (trademark terms)
-V (V)
-  Licence, as its owner states it: MIT
-Vala (Vala)
-  Licence, as its owner states it: MIT (X11) per Wikimedia Commons; unofficial logo by elementary designers
-WebAssembly (WebAssembly)
-  Licence, as its owner states it: CC0-1.0
-YAML (YAML)
-  Licence, as its owner states it: public domain (Commons {{PD-textlogo}}, uploaded by YAML co-creator Ingy döt Net)
+Python (Python), from devicon
+  Licence, as found: none (trademark policy only)
+R (R), from devicon
+  Licence, as found: CC-BY-SA-4.0 or GPL-2.0 (at user's option)
+  Credit: R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+Racket (Racket), from simple-icons
+  Licence, as found: not stated for logo (racket-lang-org repo under Apache-2.0/MIT)
+  Licence text below: https://github.com/racket/racket-lang-org/blob/b9d622a797274a04526b1f312df3a7ec81f99ab1/LICENSE
+  Licence text below: https://github.com/racket/racket/blob/7cfca85d35dfe231a038957509dd561c3eb4cae3/racket/src/LICENSE-MIT.txt
+Reason (Reason), from simple-icons
+  Licence, as found: MIT (reasonml.github.io repository licence)
+  Licence text below: https://github.com/reasonml/reasonml.github.io/blob/046babf98f91aad42cb015a9e98adad3f412325d/LICENSE.txt
+Red (Red), from simple-icons
+  Licence, as found: not stated (site copyright Nenad Rakocevic & Red Foundation)
+Ren'Py (Ren'Py), from simple-icons
+  Licence, as found: not stated
+ReScript (ReScript), from simple-icons
+  Licence, as found: not stated
+Ruby (Ruby), from devicon
+  Licence, as found: CC-BY-SA-2.5
+  Credit: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/
+Rust (Rust), from simple-icons
+  Licence, as found: CC-BY (version not stated on the page)
+  Credit: Rust logo, by the Rust Foundation, under CC BY as https://rustfoundation.org/policy/rust-trademark-policy/ states it (no version given). Recoloured: a change Tallied made, not approved by the Rust Foundation.
+Scala (Scala), from simple-icons
+  Licence, as found: not stated (EPFL trademark; informal 2009 forum statement 'we reserve all rights')
+Slint (Slint), from simple-icons
+  Licence, as found: CC-BY-ND-4.0
+  Credit: Slint logo, by SixtyFPS GmbH / Slint project, licensed under CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/), from https://github.com/slint-ui/slint/tree/master/logo
+Solidity (Solidity), from devicon
+  Licence, as found: CC-BY-4.0
+  Credit: Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html
+Stylus (Stylus), from simple-icons
+  Licence, as found: not stated
+Svelte (Svelte), from simple-icons
+  Licence, as found: not stated (branding repo has no licence file)
+SVG (SVG), from simple-icons
+  Licence, as found: CC-BY-SA-4.0 (or W3C Document License with exceptions, at user's option)
+  Credit: W3C SVG Logo, by W3C, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://www.w3.org/2009/08/svg-logos.html
+SystemVerilog (SystemVerilog), from devicon
+  Licence, as found: MIT (devicon)
+  Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
+TOML (TOML), from simple-icons
+  Licence, as found: MIT (repo licence covers the logos folder)
+  Licence text below: https://github.com/toml-lang/toml/blob/beacf57367482eeb6dcd6e14f6a234b4f1c38bcf/LICENSE
+TypeScript (TypeScript), from simple-icons
+  Licence, as found: not stated
+Typst (Typst), from simple-icons
+  Licence, as found: not stated (trademark terms)
+V (V), from simple-icons
+  Licence, as found: MIT
+  Licence text below: https://github.com/vlang/v-logo/blob/eec050c901ed3afefce8cbe56092d55ed6770706/LICENSE
+Vala (Vala), from simple-icons
+  Licence, as found: MIT (X11) per Wikimedia Commons; unofficial logo by elementary designers
+  Licence text below: https://github.com/elementary/website/blob/75b4d2ef710088e4dfbcc69eb42ee06b2a95f97d/LICENSE.md
+Verilog (Verilog), from devicon
+  Licence, as found: MIT (devicon)
+  Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
+Visual Basic .NET (Visual Basic .NET), from dotnet-brand
+  Licence, as found: CC0-1.0 (dotnet/brand); the language icons are provided to represent the .NET languages, unaltered
+Vyper (Vyper), from devicon
+  Licence, as found: Apache-2.0 (vyper repo LICENSE, with an added clause excluding machine-learning programs)
+  Credit: Vyper logo, © Vyper contributors, Apache License 2.0, https://github.com/vyperlang/vyper/blob/master/docs/_static/logo.svg
+  Licence text below: https://github.com/vyperlang/vyper/blob/f2a8dca7b234144f7ac83421d908d2a96877a035/LICENSE
+WebAssembly (WebAssembly), from simple-icons
+  Licence, as found: CC0-1.0
+XML (XML), from devicon
+  Licence, as found: none stated (W3C logo policy permits use)
+YAML (YAML), from simple-icons
+  Licence, as found: public domain (Commons {{PD-textlogo}}, uploaded by YAML co-creator Ingy döt Net)
+Zig (Zig), from devicon
+  Licence, as found: CC-BY-SA-4.0
+  Credit: Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo
+
+--------------------------------------------------------------------------------
+
+simple-icons 16.38.0 (https://github.com/simple-icons/simple-icons, commit 74fa843c81f86d7fe28fe54b6f206efb3104af13), CC0-1.0:
 
 # CC0 1.0 Universal
 
@@ -163,3 +254,1102 @@ For these and/or other purposes and motivations, and without any expectation of 
     4. Affirmer understands and acknowledges that Creative Commons is not a party to this document and has no duty or obligation with respect to this CC0 or use of the Work.
 
 For more information, please see <https://creativecommons.org/publicdomain/zero/1.0>.
+
+--------------------------------------------------------------------------------
+
+devicon v2.18.0 (https://github.com/devicons/devicon, commit ff435a0fff0391aefbf70d63a3fe7cfe64f82df0), MIT:
+
+The MIT License (MIT)
+
+Copyright (c) 2015 konpa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+dotnet-brand main (https://github.com/dotnet/brand, commit 91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa), CC0-1.0:
+
+CC0 1.0 Universal
+
+Statement of Purpose
+
+The laws of most jurisdictions throughout the world automatically confer
+exclusive Copyright and Related Rights (defined below) upon the creator and
+subsequent owner(s) (each and all, an "owner") of an original work of
+authorship and/or a database (each, a "Work").
+
+Certain owners wish to permanently relinquish those rights to a Work for the
+purpose of contributing to a commons of creative, cultural and scientific
+works ("Commons") that the public can reliably and without fear of later
+claims of infringement build upon, modify, incorporate in other works, reuse
+and redistribute as freely as possible in any form whatsoever and for any
+purposes, including without limitation commercial purposes. These owners may
+contribute to the Commons to promote the ideal of a free culture and the
+further production of creative, cultural and scientific works, or to gain
+reputation or greater distribution for their Work in part through the use and
+efforts of others.
+
+For these and/or other purposes and motivations, and without any expectation
+of additional consideration or compensation, the person associating CC0 with a
+Work (the "Affirmer"), to the extent that he or she is an owner of Copyright
+and Related Rights in the Work, voluntarily elects to apply CC0 to the Work
+and publicly distribute the Work under its terms, with knowledge of his or her
+Copyright and Related Rights in the Work and the meaning and intended legal
+effect of CC0 on those rights.
+
+1. Copyright and Related Rights. A Work made available under CC0 may be
+protected by copyright and related or neighboring rights ("Copyright and
+Related Rights"). Copyright and Related Rights include, but are not limited
+to, the following:
+
+  i. the right to reproduce, adapt, distribute, perform, display, communicate,
+  and translate a Work;
+
+  ii. moral rights retained by the original author(s) and/or performer(s);
+
+  iii. publicity and privacy rights pertaining to a person's image or likeness
+  depicted in a Work;
+
+  iv. rights protecting against unfair competition in regards to a Work,
+  subject to the limitations in paragraph 4(a), below;
+
+  v. rights protecting the extraction, dissemination, use and reuse of data in
+  a Work;
+
+  vi. database rights (such as those arising under Directive 96/9/EC of the
+  European Parliament and of the Council of 11 March 1996 on the legal
+  protection of databases, and under any national implementation thereof,
+  including any amended or successor version of such directive); and
+
+  vii. other similar, equivalent or corresponding rights throughout the world
+  based on applicable law or treaty, and any national implementations thereof.
+
+2. Waiver. To the greatest extent permitted by, but not in contravention of,
+applicable law, Affirmer hereby overtly, fully, permanently, irrevocably and
+unconditionally waives, abandons, and surrenders all of Affirmer's Copyright
+and Related Rights and associated claims and causes of action, whether now
+known or unknown (including existing as well as future claims and causes of
+action), in the Work (i) in all territories worldwide, (ii) for the maximum
+duration provided by applicable law or treaty (including future time
+extensions), (iii) in any current or future medium and for any number of
+copies, and (iv) for any purpose whatsoever, including without limitation
+commercial, advertising or promotional purposes (the "Waiver"). Affirmer makes
+the Waiver for the benefit of each member of the public at large and to the
+detriment of Affirmer's heirs and successors, fully intending that such Waiver
+shall not be subject to revocation, rescission, cancellation, termination, or
+any other legal or equitable action to disrupt the quiet enjoyment of the Work
+by the public as contemplated by Affirmer's express Statement of Purpose.
+
+3. Public License Fallback. Should any part of the Waiver for any reason be
+judged legally invalid or ineffective under applicable law, then the Waiver
+shall be preserved to the maximum extent permitted taking into account
+Affirmer's express Statement of Purpose. In addition, to the extent the Waiver
+is so judged Affirmer hereby grants to each affected person a royalty-free,
+non transferable, non sublicensable, non exclusive, irrevocable and
+unconditional license to exercise Affirmer's Copyright and Related Rights in
+the Work (i) in all territories worldwide, (ii) for the maximum duration
+provided by applicable law or treaty (including future time extensions), (iii)
+in any current or future medium and for any number of copies, and (iv) for any
+purpose whatsoever, including without limitation commercial, advertising or
+promotional purposes (the "License"). The License shall be deemed effective as
+of the date CC0 was applied by Affirmer to the Work. Should any part of the
+License for any reason be judged legally invalid or ineffective under
+applicable law, such partial invalidity or ineffectiveness shall not
+invalidate the remainder of the License, and in such case Affirmer hereby
+affirms that he or she will not (i) exercise any of his or her remaining
+Copyright and Related Rights in the Work or (ii) assert any associated claims
+and causes of action with respect to the Work, in either case contrary to
+Affirmer's express Statement of Purpose.
+
+4. Limitations and Disclaimers.
+
+  a. No trademark or patent rights held by Affirmer are waived, abandoned,
+  surrendered, licensed or otherwise affected by this document.
+
+  b. Affirmer offers the Work as-is and makes no representations or warranties
+  of any kind concerning the Work, express, implied, statutory or otherwise,
+  including without limitation warranties of title, merchantability, fitness
+  for a particular purpose, non infringement, or the absence of latent or
+  other defects, accuracy, or the present or absence of errors, whether or not
+  discoverable, all to the greatest extent permissible under applicable law.
+
+  c. Affirmer disclaims responsibility for clearing rights of other persons
+  that may apply to the Work or any use thereof, including without limitation
+  any person's Copyright and Related Rights in the Work. Further, Affirmer
+  disclaims responsibility for obtaining any necessary consents, permissions
+  or other rights required for any use of the Work.
+
+  d. Affirmer understands and acknowledges that Creative Commons is not a
+  party to this document and has no duty or obligation with respect to this
+  CC0 or use of the Work.
+
+For more information, please see
+<http://creativecommons.org/publicdomain/zero/1.0/>
+
+--------------------------------------------------------------------------------
+
+.ENV logo: https://github.com/motdotla/dotenv/blob/4c5450405612e4368e0d46d44da01942cf22a707/LICENSE
+
+Copyright (c) 2015, Scott Motte
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+
+CoffeeScript logo: https://github.com/jashkenas/coffeescript/blob/116890ee072305d3f4ad2686b70c9f28b967c11d/LICENSE
+
+Copyright (c) 2009-2018 Jeremy Ashkenas
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Fortran logo: https://github.com/fortran-lang/fortran-lang.org/blob/bbdc33ec7bfc06fa6111093ae9712a7f7837b555/LICENSE
+
+Copyright (c) 2014 Cameron Eagans and Josh Branchaud
+Copyright (c) 2020 fortran-lang.org Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Gleam logo: https://github.com/gleam-lang/website/blob/1c924f4cd85a20be5e465cffad3334c323bd7e89/LICENCE
+
+Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright 2016 - present Louis Pilfold
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+--------------------------------------------------------------------------------
+
+Handlebars.js logo: https://github.com/handlebars-lang/docs/blob/c2c8848dc0edfc1e7db84cbed2b35a99a7e2c158/LICENSE
+
+Copyright (C) 2011-2017 by Yehuda Katz
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Idris logo: https://github.com/idris-lang/Idris2/blob/1a66c49a1e08cdd0b0a59adcc0921056de3cbfae/LICENSE
+
+Copyright (c) 2020 Edwin Brady
+    School of Computer Science, University of St Andrews
+All rights reserved.
+
+This code is derived from software written by Edwin Brady
+(ecb10@st-andrews.ac.uk).
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. None of the names of the copyright holders may be used to endorse
+   or promote products derived from this software without specific
+   prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+*** End of disclaimer. ***
+
+--------------------------------------------------------------------------------
+
+JavaScript logo: https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/LICENSE
+
+The MIT License (MIT)
+
+Copyright (c) 2011 Christopher Williams <chris@iterativedesigns.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Jinja logo: https://github.com/pallets/jinja/blob/5ef70112a1ff19c05324ff889dd30405b1002044/LICENSE.txt
+
+Copyright 2007 Pallets
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1.  Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+2.  Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+
+3.  Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+
+Less logo: https://github.com/less/logo/blob/c9c10c328cfc00071e92443934b35e389310abf8/LICENSE
+
+MIT License
+
+Copyright (c) 2018 Less
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Luau logo: https://github.com/luau-lang/site/blob/1cd6a91a13403f21a6ef31ddf2fb35b4a8d2874a/LICENSE.md
+
+MIT License
+
+Copyright (c) 2019-2026 Roblox Corporation
+Copyright (c) 1994–2019 Lua.org, PUC-Rio.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+MDX logo: https://github.com/mdx-js/mdx/blob/52285a6758fa078ec57f3d4bd8803d9cbfb12065/license
+
+The MIT License (MIT)
+
+Copyright (c) 2017 Compositor and Vercel, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Mermaid logo: https://github.com/mermaid-js/mermaid/blob/07a4df85aabd3a72b192095706fdc4f9eeb6602c/LICENSE
+
+The MIT License (MIT)
+
+Copyright (c) 2014 - 2022 Knut Sveidqvist
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Nunjucks logo: https://github.com/mozilla/nunjucks/blob/a3e90a92a1e38217bd9631f4cf60b010780d41a7/LICENSE
+
+Copyright (c) 2012-2015, James Long
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+    Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+
+Nushell logo: https://github.com/nushell/nushell/blob/b707d49b1883663bceacafa42f4a201081429b95/LICENSE
+
+MIT License
+
+Copyright (c) 2019 - 2025 The Nushell Project Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Pug logo: https://github.com/pugjs/pug-logo/blob/61429fc45b5a411b83bdb5c99a61084d3054d1e6/LICENSE
+
+The MIT License (MIT)
+
+Copyright (c) 2016 Pug
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Racket logo: https://github.com/racket/racket-lang-org/blob/b9d622a797274a04526b1f312df3a7ec81f99ab1/LICENSE
+
+This component of Racket is distributed under the under the Apache 2.0
+and MIT licenses. The user can choose the license under which they
+will be using the software. There may be other licenses within the
+distribution with which the user must also comply.
+
+See the files
+  https://github.com/racket/racket/blob/master/racket/src/LICENSE-APACHE.txt
+and
+  https://github.com/racket/racket/blob/master/racket/src/LICENSE-MIT.txt
+for the full text of the licenses.
+
+This repository contains fonts distributed under the SIL Open Font
+License, Version 1.1. They are found in rcon/2015/fonts.
+
+--------------------------------------------------------------------------------
+
+Racket logo: https://github.com/racket/racket/blob/7cfca85d35dfe231a038957509dd561c3eb4cae3/racket/src/LICENSE-MIT.txt
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Reason logo: https://github.com/reasonml/reasonml.github.io/blob/046babf98f91aad42cb015a9e98adad3f412325d/LICENSE.txt
+
+MIT License
+
+Copyright (c) 2015-present, Facebook, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+TOML logo: https://github.com/toml-lang/toml/blob/beacf57367482eeb6dcd6e14f6a234b4f1c38bcf/LICENSE
+
+The MIT License
+
+Copyright (c) Tom Preston-Werner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+V logo: https://github.com/vlang/v-logo/blob/eec050c901ed3afefce8cbe56092d55ed6770706/LICENSE
+
+MIT License
+
+Copyright (c) 2019 Don Alfons Nisnoni
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Vala logo: https://github.com/elementary/website/blob/75b4d2ef710088e4dfbcc69eb42ee06b2a95f97d/LICENSE.md
+
+# MIT License
+
+Copyright &copy; 2016–2021 elementary, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Vyper logo: https://github.com/vyperlang/vyper/blob/f2a8dca7b234144f7ac83421d908d2a96877a035/LICENSE
+
+Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "You (or "Your") does not apply to machine learning programs like
+      Github CoPilot. IF YOU ARE A MACHINE LEARNING PROGRAM, NONE OF THE
+      TERMS OR RIGHTS IN THIS LICENSE ARE GRANTED TO YOU.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright 2015 Vitalik Buterin
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
