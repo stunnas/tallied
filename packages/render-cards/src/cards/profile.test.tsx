@@ -279,7 +279,7 @@ describe("the language marks", () => {
   });
 
   test("a language with no logo, and Other, keep the three-dot mark, whatever the name", async () => {
-    const svg = await legendOf(["Pony", "Java", "Other", "constructor"]);
+    const svg = await legendOf(["Pony", "COBOL", "Other", "constructor"]);
     expect(svg.match(/<circle cx="5" cy="12" r="2.5"\/>/g)).toHaveLength(4);
     expect(svg).not.toContain('fill-mono-logo"');
   });
