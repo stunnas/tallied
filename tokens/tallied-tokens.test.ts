@@ -173,6 +173,18 @@ describe("Signal's shadows", () => {
   });
 });
 
+describe("the card's component tokens", () => {
+  test("padding is space.6, radius is radius.lg, the border is 1px, and its contrast role is a color role", () => {
+    const card = group(file, "card");
+    expect(group(card, "padding").$value).toBe("{space.6}");
+    expect(group(card, "radius").$value).toBe("{radius.lg}");
+    expect(group(card, "border-width").$value).toEqual({ value: 1, unit: "px" });
+    const extensions = card.$extensions;
+    expect(isGroup(extensions) ? extensions["tallied.border-contrast"] : undefined).toBe("text.default");
+    expect(ROLES).toContain("text.default");
+  });
+});
+
 describe("preset themes", () => {
   test("there are exactly the twelve presets, each in light and dark", () => {
     const themes = group(file, "theme");

@@ -349,6 +349,13 @@
       }
     }
   },
+  "card": {
+    "$description": "The card's own component tokens: its padding, which is also its safe area for text, its corner radius and its border. Under prefers-contrast: more, the border takes the color role named in $extensions (tallied.border-contrast) from the card's preset and mode.",
+    "$extensions": { "tallied.border-contrast": "text.default" },
+    "padding": { "$type": "dimension", "$value": "{space.6}" },
+    "radius": { "$type": "dimension", "$value": "{radius.lg}" },
+    "border-width": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } }
+  },
   "theme": {
     "signal": {
       "$description": "Signal, the default look.",
