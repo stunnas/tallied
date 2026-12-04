@@ -64,9 +64,13 @@ export function runs(text: string, faces: readonly Shaper[]): Run[] {
   });
 }
 
-/** The width of `text` in px at `size` px. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first. */
-export function width(text: string, faces: readonly Shaper[], size: number): number {
-  return runs(text, faces).reduce((sum, run) => sum + run.em, 0) * size;
+/**
+ * The width of `text` in px at `size` px, with `letterSpacing` px after every grapheme, as a browser applies CSS
+ * letter-spacing. Throws for a run over MAX_SHAPE_UNITS; fit() caps text first.
+ */
+export function width(text: string, faces: readonly Shaper[], size: number, letterSpacing = 0): number {
+  const shaped = runs(text, faces).reduce((sum, run) => sum + run.em, 0) * size;
+  return letterSpacing === 0 ? shaped : shaped + letterSpacing * graphemes(text).length;
 }
 
 export interface Fitted {
@@ -78,12 +82,12 @@ export interface Fitted {
 }
 
 /**
- * `text` as it fits in `maxWidth` px at `size` px: whole when it fits, otherwise a grapheme prefix that fits with "…"
+ * `text` as it fits in `maxWidth` px at `size` px, with `letterSpacing` as width() takes it: whole when it fits, otherwise a grapheme prefix that fits with "…"
  * after it (trailing spaces dropped before the "…"), the longest one when widths grow with the prefix, as they almost
  * always do; or nothing when not even "…" fits. Text longer than
  * MAX_SHAPE_UNITS is cut to that first, at a grapheme boundary, since no card line holds that much.
  */
-export function fit(text: string, faces: readonly Shaper[], size: number, maxWidth: number): Fitted {
+export function fit(text: string, faces: readonly Shaper[], size: number, maxWidth: number, letterSpacing = 0): Fitted {
   let parts = graphemes(text);
   let capped = false;
   if (text.length > MAX_SHAPE_UNITS) {
@@ -98,11 +102,11 @@ export function fit(text: string, faces: readonly Shaper[], size: number, maxWid
     capped = true;
   }
   if (!capped) {
-    const whole = width(text, faces, size);
+    const whole = width(text, faces, size, letterSpacing);
     if (whole <= maxWidth) return { text, cut: false, width: whole };
   }
   const cutAt = (count: number) => `${parts.slice(0, count).join("").trimEnd()}${ELLIPSIS}`;
-  const fits = (count: number) => width(cutAt(count), faces, size) <= maxWidth;
+  const fits = (count: number) => width(cutAt(count), faces, size, letterSpacing) <= maxWidth;
   // Halving assumes a longer prefix is never narrower. Kerning can break that by a little, and then the prefix kept
   // may be a grapheme or so shorter than the longest that fits; it always fits.
   let low = 0;
@@ -114,5 +118,5 @@ export function fit(text: string, faces: readonly Shaper[], size: number, maxWid
   }
   if (low === 0 && !fits(0)) return { text: "", cut: true, width: 0 };
   const fitted = cutAt(low);
-  return { text: fitted, cut: true, width: width(fitted, faces, size) };
+  return { text: fitted, cut: true, width: width(fitted, faces, size, letterSpacing) };
 }
