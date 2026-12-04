@@ -59,6 +59,10 @@ describe("the manifest's entries and sources", () => {
     expect(() => checkEntry({ ...one, color: "own", hex: "red" }, SOURCES)).toThrow("isn't a color");
     expect(() => checkEntry({ ...one, source: "devicon", color: "own", mark: "©" }, SOURCES)).toThrow("isn't ™ or ®");
     expect(() => checkEntry({ ...one, mark: "™" }, SOURCES)).toThrow("has a mark but isn't own-color");
+    expect(() => checkEntry({ ...one, only: "light" }, SOURCES)).toThrow("only isn't light or dark");
+    expect(() => checkEntry({ ...one, source: "devicon", color: "own", only: "dim" }, SOURCES)).toThrow(
+      "only isn't light or dark",
+    );
     const licenseFiles = [
       { repository: "https://github.com/x/y", commit: "0".repeat(40), path: "LICENSE", gitBlob: "x" },
     ];
@@ -186,6 +190,9 @@ describe("a full-color logo", () => {
     }
     expect(() => fullColor("x", svg("", 'viewBox="0 0 128 64"'), "p-")).toThrow("no square viewBox");
     expect(fullColor("x", svg('<path d="M0 0"/>', 'xml:space="preserve" viewBox="0 0 128 128"'), "p-").size).toBe(128);
+    // Only the root's xml:space="preserve" is dropped: anywhere else, or any other value, is still refused.
+    expect(() => fullColor("x", svg('<g xml:space="preserve"><path d="M0 0"/></g>'), "p-")).toThrow("isn't plain SVG");
+    expect(() => fullColor("x", svg("", 'xml:space="default" viewBox="0 0 128 128"'), "p-")).toThrow("isn't plain SVG");
     expect(() => fullColor("x", svg("", 'viewBox="0 0 128 128" onload="x"'), "p-")).toThrow("svg has onload");
   });
 
@@ -203,6 +210,11 @@ describe("a full-color logo", () => {
     expect(showsOn("light", [["#000000", 0.2]])).toBe(false);
     expect(own('<path d="M0 0"/>')).toMatchObject({ onLight: true, onDark: false });
     expect(own('<path d="M0 0" fill="#ffffff"/>')).toMatchObject({ onLight: false, onDark: true });
+    // `only` narrows a logo to one mode, and can't widen one.
+    const both = '<path d="M0 0" fill="#000000"/><path d="M0 0" fill="#ffffff"/>';
+    expect(own(both, { only: "light" })).toMatchObject({ onLight: true, onDark: false });
+    // Narrowed to a mode it doesn't show in, it shows in none, which the script refuses.
+    expect(() => own('<path d="M0 0" fill="#ffffff"/>', { only: "light" })).toThrow("shows on light or dark");
     expect(() => own('<path d="M0 0" fill="#000000" opacity="0.1"/>')).toThrow("shows on light or dark");
   });
 
@@ -265,7 +277,10 @@ describe("the generated module", () => {
   test("each full-color logo's modes still match today's tokens", () => {
     for (const l of Object.values(LANGUAGE_LOGOS)) {
       if (l.color !== "own") continue;
-      expect([l.brand, showsOn("light", l.colors), showsOn("dark", l.colors)]).toEqual([l.brand, l.onLight, l.onDark]);
+      const only = LOGOS.find((m) => m.brand === l.brand)?.only;
+      const light = showsOn("light", l.colors) && only !== "dark";
+      const dark = showsOn("dark", l.colors) && only !== "light";
+      expect([l.brand, light, dark]).toEqual([l.brand, l.onLight, l.onDark]);
     }
   });
 
@@ -302,6 +317,7 @@ describe("the credits", () => {
     ...logo(icon(PATH)),
     credit: "Example logo, by Someone, CC BY 4.0.",
     licenseFiles,
+    ownerRule: "at least 24 px tall.",
   };
   const text = creditsText({ "simple-icons": SOURCES["simple-icons"] as Source }, "2026-12-04", [sample], {
     sources: new Map([["simple-icons", "SOURCE LICENCE TEXT"]]),
@@ -316,6 +332,7 @@ describe("the credits", () => {
         "  Licence, as found: none found",
         "  Simple Icons lists: CC-BY-SA-4.0",
         "  Credit: Example logo, by Someone, CC BY 4.0.",
+        "  Drawn despite the owner's rule: at least 24 px tall.",
         `  Licence text below: https://github.com/example/logo/blob/${"a".repeat(40)}/LICENSE`,
       ].join("\n"),
     );
@@ -344,6 +361,7 @@ describe("the credits", () => {
     for (const l of LOGOS) {
       expect(written).toContain(`${l.brand} (${l.languages.join(", ")}), from ${l.source}`);
       if (l.credit !== undefined) expect(written).toContain(l.credit);
+      if (l.ownerRule !== undefined) expect(written).toContain(`  Drawn despite the owner's rule: ${l.ownerRule}`);
       for (const f of l.licenseFiles ?? []) expect(written).toContain(`${f.repository}/blob/${f.commit}/${f.path}\n\n`);
     }
     for (const [name, s] of Object.entries(SOURCES)) expect(written).toContain(`${name} ${s.release} (${s.repository}`);

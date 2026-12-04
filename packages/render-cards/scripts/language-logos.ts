@@ -4,7 +4,9 @@
 // LOGO-CREDITS.txt once its bundle holds the logos (see packages/action/scripts/build.ts).
 //
 // The manifest is kept by hand. It lists only the logos kept after a check of their owners' published guidelines,
-// where any were found, and of any licence found for them (its $comment says what that check allows), with the Linguist
+// where any were found, and of any licence found for them (its $comment says what that check allows), or drawn despite
+// a rule their owner sets, at the maintainer's choice (ownerRule, that rule, printed in the credits),
+// with the Linguist
 // language names each stands for, how it's colored, any trademark symbol its owner requires, any credit, and any licence
 // texts that must travel with it. Every other language, and Other, keeps the three-dot mark.
 //
@@ -134,6 +136,11 @@ export interface ManifestLogo {
   readonly licenseFiles?: readonly LicenseFile[];
   /** The owner's rule this logo is drawn despite, at the maintainer's choice; listed in the credits. */
   readonly ownerRule?: string;
+  /**
+   * A full-color logo drawn in this mode only, though a color passes in the other too: for one whose passing color is
+   * too small a part of it to read there. It can only narrow what the contrast check allows, never widen it.
+   */
+  readonly only?: string;
 }
 
 /** One element of a full-color logo: its name, attributes and children. */
@@ -172,6 +179,9 @@ export function checkEntry(logo: ManifestLogo, sources: Readonly<Record<string, 
     throw new Error(`${logo.brand}'s mark isn't ™ or ®`);
   // Only an own-color logo carries its owner's symbol on the card, so a symbol anywhere else would never be drawn.
   if (logo.mark !== undefined && logo.color !== "own") throw new Error(`${logo.brand} has a mark but isn't own-color`);
+  if (logo.only !== undefined && (logo.color !== "own" || (logo.only !== "light" && logo.only !== "dark"))) {
+    throw new Error(`${logo.brand}'s only isn't light or dark on an own-color logo`);
+  }
   for (const file of logo.licenseFiles ?? []) {
     if (!SHA.test(file.gitBlob)) throw new Error(`${logo.brand}'s licence file blob ID isn't a SHA`);
   }
@@ -339,8 +349,8 @@ export function logoArt(logo: ManifestLogo, bytes: Uint8Array): Art {
 
 /** A full-color logo's art, with the modes it shows in; throws when it shows in neither. */
 function shown(logo: ManifestLogo, size: number, nodes: readonly LogoNode[], used: readonly Paint[]): Art {
-  const onLight = showsOn("light", used);
-  const onDark = showsOn("dark", used);
+  const onLight = showsOn("light", used) && logo.only !== "dark";
+  const onDark = showsOn("dark", used) && logo.only !== "light";
   if (!onLight && !onDark) throw new Error(`${logo.brand} has no color that shows on light or dark cards`);
   return { kind: "full", size, nodes, onLight, onDark, colors: used };
 }
@@ -517,7 +527,9 @@ export function creditsText(
     "(the original unchanged, or a one-color logo's shape in that color), with any trademark symbol its owner requires",
     "after the language's name. Most were kept because the owner's published guidelines, where any were found, don't",
     `forbid this use, and any licence found for it allows it, as checked on ${checked}. Some are drawn despite a rule`,
-    "their owner sets that a card can't meet, at the maintainer's choice; each says which below.",
+    "their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside",
+    "it), at the maintainer's choice; each says which below. The GPL logos (GNU Emacs, fish shell) are separate works,",
+    "carried beside Tallied's code with their licence texts below, and each card that draws one carries its credit.",
     "",
     ...lines,
     "",
