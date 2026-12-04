@@ -358,12 +358,18 @@ describe("leakTest scans the published text", () => {
     ["an owner's node ID from the collected repos, not passed in", `owner ${ACME_OWNER_ID}`, "unnamed-owner"],
     ["one of the user's emails", "mail OCTO@work.example.com", "email"],
     ["a forbidden term", "uses tallied_acme_token", "forbidden-term"],
+    ["a private repo's name cut to fit a card", "<text>acme/alp…</text>", "cut-name"],
+    ["a private repo's short name cut to 4 characters", "<text>alph…</text>", "cut-name"],
+    ["a cut name with a space before the …", "<text>Alph …</text>", "cut-name"],
+    ["a cut name whose … is an entity", "<text>alph&#8230;</text>", "cut-name"],
   ])("finds %s", (_, text, rule) => {
     expect(run(text)).toContain(rule);
   });
 
   test.each([
     ["a longer word containing a short name", "alphabet soup"],
+    ["a name cut to fewer than 4 characters", "<text>alp…</text>"],
+    ["a private repo's first letters not followed by …", "alph and more"],
     ["a shown repo's full name", "octo-cat/site"],
     ["Tallied's own anonymous label", "Private project 1"],
     ["an anonymous row's node ID, which the config already publishes", ID.anon],

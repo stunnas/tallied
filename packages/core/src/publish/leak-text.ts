@@ -4,6 +4,10 @@
 // (double encoding and more), but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the
 // rule, the file and the line, never the text that matched, so reporting it can't leak it.
 //
+// A name a card cut to fit is caught too: the first 4 or more characters of a private repo's name (owner/name, and its
+// short name unless it's a published word) or an unnamed owner's login, followed by "…". A shown name cut to the same
+// letters fails the test as well, which is safe; a cut shorter than 4 characters isn't counted.
+//
 // Private repos' numeric IDs are matched as whole numbers. A count that happens to equal one fails the test too, which
 // is safe: such IDs are large, so it's rare. Not covered here: owners' numeric IDs, which aren't collected; logs and
 // the run's log, where packages/action/src/mask.ts masks private names instead; sources will need to mask what they
@@ -11,7 +15,13 @@
 
 import { shortName } from "./collected.ts";
 
-export type TextRule = "private-repo-name" | "private-repo-id" | "unnamed-owner" | "email" | "forbidden-term";
+export type TextRule =
+  | "private-repo-name"
+  | "private-repo-id"
+  | "unnamed-owner"
+  | "cut-name"
+  | "email"
+  | "forbidden-term";
 
 export interface TextViolation {
   readonly rule: TextRule;
@@ -124,9 +134,32 @@ function buildChecks(terms: LeakTerms, inDataFile: boolean): Check[] {
     false,
     true,
   );
+  const cut = cutPrefixes([...repoWords, ...keyWords, ...terms.unnamedOwners.map((o) => o.login)]);
+  if (cut !== undefined) checks.push({ rule: "cut-name", caseSensitive: false, pattern: cut });
   add("email", terms.emails, false);
   add("forbidden-term", terms.forbidden ?? [], false);
   return checks;
+}
+
+/** The fewest characters of a cut name that count as showing it. */
+export const CUT_PREFIX_MIN = 4;
+
+/**
+ * A pattern matching the start of any of `words`, at least CUT_PREFIX_MIN characters and shorter than the word, followed
+ * by "…" (spaces between allowed), at the start of a word. Each word is one nested group, `alph(?:a(?:-(?:x)?)?)?`, so
+ * a long name doesn't become a long list of prefixes.
+ */
+function cutPrefixes(words: readonly string[]): RegExp | undefined {
+  const literal = (c: string) => c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const bodies = [...new Set(words.map((w) => w.toLowerCase()))].flatMap((word) => {
+    const chars = Array.from(word);
+    if (chars.length <= CUT_PREFIX_MIN) return [];
+    const rest = chars.slice(CUT_PREFIX_MIN, -1);
+    const tail = rest.reduceRight((inner, c) => `(?:${literal(c)}${inner})?`, "");
+    return [chars.slice(0, CUT_PREFIX_MIN).map(literal).join("") + tail];
+  });
+  if (bodies.length === 0) return undefined;
+  return new RegExp(`(?<![${WORD}])(?:${bodies.join("|")})\\s*\u2026`, "u");
 }
 
 /** A pattern matching any of `words`, as whole words (not part of a longer name) when `wholeWord`. */
