@@ -27,7 +27,7 @@ const VENDORED = [
   },
   {
     file: "packages/render-cards/src/cards/language-logos.ts",
-    name: "Simple Icons language logos, each its owner's trademark",
+    name: "Language logos from Simple Icons, devicon and dotnet/brand, each its owner's trademark",
     license: "packages/render-cards/logos/LOGO-CREDITS.txt",
     whenBundled: true,
   },
