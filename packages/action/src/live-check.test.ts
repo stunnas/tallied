@@ -80,6 +80,7 @@ function day(
     commitHours: commits === 0 ? {} : { "12": commits },
     commitTypes: commits === 0 ? {} : { feat: commits },
     commitSizes: [commits, 0, 0, 0, 0, 0],
+    subjectLengths: [commits, 0, 0, 0, 0],
     ...(merged === 0 ? {} : { prMergeHours: { "1": merged } }),
   };
 }
