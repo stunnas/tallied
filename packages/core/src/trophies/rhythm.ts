@@ -1,5 +1,5 @@
 // The Rhythm card's trophies, read from commit hours and weekdays (each waiting for a time zone) and session lengths
-// (which don't depend on one).
+// (whose minutes don't depend on one).
 
 import { countIn, type Definition, earnedIf, ladder, MIN_SAMPLE, sum } from "./year.ts";
 

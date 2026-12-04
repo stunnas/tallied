@@ -9,10 +9,11 @@
 //   twice; a day with only a merged PR is active for streaks but blank here. Its ends must be real dates and the span
 //   at most MAX_CALENDAR_DAYS; a span that ends before it starts has no days.
 // - time patterns: commits by hour of the day, by weekday (Monday first) and by both, in the file's time zone.
-// - sessions: how many, their minutes, and the average session's length (commits/commit-style.ts defines a session).
+// - sessions: how many, their minutes, the average session's length, and how many fall in each length bin
+//   (commits/commit-style.ts defines a session).
 // - commit style: commits by Conventional Commit type, largest first and none last, the share that follow the
-//   convention (merges never do: commits/commit-style.ts), and commits by size bin; a repo whose show level has no
-//   lines has no sizes, which is undefined rather than zero.
+//   convention (merges never do: commits/commit-style.ts), commits by size bin and by subject-length bin; a repo whose
+//   show level has no lines has no sizes, which is undefined rather than zero.
 
 import {
   COMMIT_TYPE_KEYS,

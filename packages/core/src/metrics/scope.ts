@@ -1,6 +1,6 @@
 // Which rows a metric reads, shared by every metric: all groups together (the default), one group by its label, or one
 // shown repo by its key, and an optional span of dates, both ends included; what makes a day active; and adding up
-// size bins, which a repo whose show level has no lines doesn't show.
+// bins (binCounts), with size bins, which a repo whose show level has no lines doesn't show.
 
 import { COMMIT_SIZE_RANGES } from "../commits/commit-style.ts";
 import type { DataFile, GroupDayRow, RepoDayRow } from "../schema/data-file.ts";

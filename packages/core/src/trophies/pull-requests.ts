@@ -24,6 +24,7 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
     measure: (year) => {
       if (year.flow.merged <= MIN_SAMPLE) return undefined;
       const median = medianOf(year.flow.timeToMerge.bins);
+      // A time bin's toHours isn't in it, so a bin ending at 1 holds merges under an hour.
       return earnedIf(median?.toHours !== undefined && median.toHours <= 1);
     },
   },
@@ -51,6 +52,7 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
       const wait = year.flow.firstReviewWait;
       if (wait === undefined || sum(wait.bins.map((bin) => bin.count)) < MIN_SAMPLE) return undefined;
       const median = medianOf(wait.bins);
+      // toHours isn't in its bin: the bins ending at 24 or sooner hold waits under a day.
       return earnedIf(median?.toHours !== undefined && median.toHours <= 24);
     },
   },

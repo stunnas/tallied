@@ -31,7 +31,7 @@ export type TrophyCard = (typeof TROPHY_CARDS)[number];
  */
 export type TrophySetting = "timezone" | "firstReviewTimes";
 
-/** The fewest commits, reviews or first reviews a share or median is read from; "over" in a rule means one more. */
+/** The fewest commits, merges, reviews or first reviews a share or median is read from; "over" means one more. */
 export const MIN_SAMPLE = 10;
 
 /** The fewest lines changed a share of lines is read from. */

@@ -34,7 +34,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
     card: "activity",
     needs: ["timezone"],
     // Activity in each of the twelve whole calendar months before the current one, so a month only just begun can't
-    // take it away. The oldest can start up to 30 days before the year, and is read in full.
+    // take it away. The oldest can start up to a month (at most 32 days) before the year, and is read in full.
     measure: (year) => {
       const first = monthStart(year.to, 12);
       const months = new Set(

@@ -12,6 +12,7 @@
 // A trophy read from a share or a median needs MIN_SAMPLE or more of what it reads (Fast Lane and Thorough, "over 10",
 // one more), or MIN_LINES lines changed, so a handful can't earn it. A trophy never names a repo.
 
+import type { DataFile } from "../schema/data-file.ts";
 import { ACTIVITY_TROPHIES } from "./activity.ts";
 import { COMMIT_STYLE_TROPHIES } from "./commit-style.ts";
 import { LANGUAGE_TROPHIES } from "./languages.ts";
@@ -56,7 +57,7 @@ const DEFINITIONS: readonly Definition[] = [
 export const TROPHY_IDS: readonly string[] = DEFINITIONS.map((d) => d.id);
 
 /** Every trophy, earned or not, in TROPHY_IDS' order. */
-export function trophies(file: Parameters<typeof yearOf>[0]): Trophy[] {
+export function trophies(file: DataFile): Trophy[] {
   const year = yearOf(file);
   const on: Record<TrophySetting, boolean> = {
     timezone: file.timezoneSet,
