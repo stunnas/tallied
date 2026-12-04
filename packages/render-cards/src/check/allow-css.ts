@@ -11,6 +11,8 @@ export interface ValueSpec {
   readonly functions: ReadonlySet<string>;
   readonly urls: UrlRule;
   readonly strings: boolean;
+  /** When set, the value is exactly one of these keywords and nothing else. */
+  readonly keywords?: ReadonlySet<string>;
 }
 
 const COLOR = ["rgb", "rgba", "hsl", "hsla"];
@@ -42,6 +44,14 @@ const COLOR_VALUE = spec(COLOR);
 const REFERENCE = spec([], "fragment");
 
 const plain = (...names: string[]) => names.map((n) => [n, PLAIN] as const);
+const oneOf = (...keywords: string[]): ValueSpec => ({ ...PLAIN, keywords: new Set(keywords) });
+
+/**
+ * Text direction, for right-to-left and mixed text: never the override values (`bidi-override`, `isolate-override`),
+ * which would reverse what a name says. Only Tallied's own layouts may set them; a user's CSS may not, so it can't undo
+ * the build's isolation (checkUserCss).
+ */
+export const BIDI_PROPERTIES = set("direction", "unicode-bidi");
 
 /** Properties allowed in style rules, `style` attributes and keyframes. No custom properties, no `transition`. */
 export const PROPERTIES: ReadonlyMap<string, ValueSpec> = new Map([
@@ -58,6 +68,8 @@ export const PROPERTIES: ReadonlyMap<string, ValueSpec> = new Map([
   ["transform", spec(TRANSFORM)],
   ["animation", spec(TIMING)],
   ["animation-timing-function", spec(TIMING)],
+  ["direction", oneOf("ltr", "rtl")],
+  ["unicode-bidi", oneOf("isolate", "plaintext")],
   ...plain(
     "opacity",
     "fill-opacity",

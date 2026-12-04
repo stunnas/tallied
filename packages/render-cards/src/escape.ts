@@ -3,6 +3,8 @@
 // and `>`, and a carriage return as a character reference; escapeAttribute also escapes both quotes, and tabs and
 // line feeds as character references (an XML parser would otherwise turn them into spaces). Characters XML can't
 // hold at all (most C0 controls, unpaired surrogates, U+FFFE and U+FFFF) become U+FFFD, the replacement character.
+// Both also remove the bidi control characters (BIDI_CONTROLS), so outside text can't reverse what's around it or end
+// the isolation a layout puts it in; anything that measures text first removes them the same way (withoutBidiControls).
 // Core's published-text check refuses the C0 controls but not the rest, and this module doesn't rely on it. The
 // output is also safe in HTML text and quoted HTML attributes, though not in HTML's raw-text elements (`<style>` and
 // `<script>` outside SVG), which don't decode entities.
@@ -16,14 +18,25 @@ const ATTRIBUTE: Record<string, string> = {
   "\n": "&#10;",
 };
 
+/**
+ * The bidi control characters in core's hidden-character list for published text: the Arabic letter mark, the
+ * left-to-right and right-to-left marks, embeddings and overrides (U+202A-202E) and isolates (U+2066-2069).
+ */
+export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+
+/** `text` without BIDI_CONTROLS. */
+export function withoutBidiControls(text: string): string {
+  return text.replace(BIDI_CONTROLS, "");
+}
+
 /** Text that may go between tags, such as in `<text>`, `<title>` or `<style>`. */
 export function escapeText(text: string): string {
-  return replaceable(text).replace(/[&<>\r]/g, (c) => TEXT[c] ?? c);
+  return replaceable(withoutBidiControls(text)).replace(/[&<>\r]/g, (c) => TEXT[c] ?? c);
 }
 
 /** Text that may go inside a quoted attribute value, with either kind of quote. */
 export function escapeAttribute(text: string): string {
-  return replaceable(text).replace(/[&<>"'\t\n\r]/g, (c) => ATTRIBUTE[c] ?? c);
+  return replaceable(withoutBidiControls(text)).replace(/[&<>"'\t\n\r]/g, (c) => ATTRIBUTE[c] ?? c);
 }
 
 /** XML 1.0's Char production: the characters an XML document can hold. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { escapeAttribute, escapeText, isXmlChar } from "./escape.ts";
+import { escapeAttribute, escapeText, isXmlChar, withoutBidiControls } from "./escape.ts";
 
 describe("escapeText", () => {
   test("escapes the characters that start markup", () => {
@@ -28,6 +28,20 @@ describe("escapeText", () => {
 
   test("keeps paired surrogates (characters outside the BMP)", () => {
     expect(escapeText("a\u{1f600}b")).toBe("a\u{1f600}b");
+  });
+});
+
+describe("bidi controls", () => {
+  test("are removed from text and attributes, so outside text can't reverse or end an isolation", () => {
+    const controls = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069";
+    expect(escapeText(`a${controls}b`)).toBe("ab");
+    expect(escapeAttribute(`a${controls}b`)).toBe("ab");
+    expect(withoutBidiControls(`a${controls}b`)).toBe("ab");
+  });
+
+  test("leave the joiners and variation selectors that emoji are made of", () => {
+    const emoji = "👩\u200d💻 ❤\ufe0f #\ufe0f\u20e3";
+    expect(escapeText(emoji)).toBe(emoji);
   });
 });
 

@@ -5,6 +5,7 @@
 import { ELEMENTS, FONT_DATA_URL, ID, MAX_FONT_URL_CHARS } from "./allow.ts";
 import {
   AT_RULES,
+  BIDI_PROPERTIES,
   FONT_FACE_PROPERTIES,
   MEDIA_FEATURES,
   PROPERTIES,
@@ -25,6 +26,8 @@ export interface Report {
   readonly embeddedFonts: ReadonlySet<string>;
   /** False for a user's own CSS, which may not declare fonts at all, not even one the build embedded. */
   readonly fontFaces: boolean;
+  /** False for a user's own CSS, which may not set BIDI_PROPERTIES, so it can't undo the build's isolation. */
+  readonly bidi: boolean;
 }
 
 type Items = readonly CssComponent[];
@@ -180,8 +183,9 @@ export function checkDeclarations(
       report.add("css-syntax", line);
       continue;
     }
-    const spec = allowed.get(name.value.toLowerCase());
-    if (spec === undefined) {
+    const property = name.value.toLowerCase();
+    const spec = allowed.get(property);
+    if (spec === undefined || (!report.bidi && BIDI_PROPERTIES.has(property))) {
       report.add("css-property", line);
       continue;
     }
@@ -191,6 +195,14 @@ export function checkDeclarations(
 
 /** A property's value: tokens it may hold, functions from its spec, and URLs as its spec allows. */
 export function checkValue(items: Items, spec: ValueSpec, report: Report, line: number): void {
+  if (spec.keywords !== undefined) {
+    const words = items.filter((c) => c.type !== "whitespace");
+    const only = words[0];
+    if (words.length !== 1 || only?.type !== "ident" || !spec.keywords.has(only.value.toLowerCase())) {
+      report.add("css-value", line);
+    }
+    return;
+  }
   for (const c of items) {
     switch (c.type) {
       case "whitespace":

@@ -12,13 +12,13 @@ import { MAX_CARD_BYTES, MAX_DEPTH, MAX_ELEMENTS, MAX_FONT_URL_CHARS } from "./c
 import { checkCard, checkUserCss } from "./check/check-card.ts";
 import type { CardRule } from "./check/violations.ts";
 import { parseXml, type XmlElement } from "./check/xml.ts";
-import { isXmlChar } from "./escape.ts";
+import { isXmlChar, withoutBidiControls } from "./escape.ts";
 import { renderStubCard, renderStubLayout } from "./stub-layout.ts";
 
-/** A name as a card shows it: characters XML can't hold become U+FFFD, as escape.ts says. */
+/** A name as a card shows it: bidi controls removed, and characters XML can't hold become U+FFFD, as escape.ts says. */
 function asShown(name: string): string {
   let out = "";
-  for (const c of name) out += isXmlChar(c.codePointAt(0) ?? 0) ? c : "\ufffd";
+  for (const c of withoutBidiControls(name)) out += isXmlChar(c.codePointAt(0) ?? 0) ? c : "\ufffd";
   return out;
 }
 
@@ -44,6 +44,7 @@ const CRAFTED_NAMES = [
   "control\u0000\u001b\ufffe chars",
   "lone \ud800 surrogate",
   "emoji \u{1f600} and \u202e override",
+  "a stray isolate end \u2069 and an isolate start \u2067",
 ];
 
 describe("outside text stays text", () => {
@@ -97,6 +98,13 @@ describe("a crafted template (user CSS) can't get out of its style sheet", () =>
 
   test("user CSS checked on its own reports line 1, whatever line the problem is on", () => {
     expect(checkUserCss("\n\nrect:hover { fill: red }")).toEqual([{ rule: "css-selector", line: 1 }]);
+  });
+
+  test.each([
+    ["direction as a property", ".row { direction: rtl }"],
+    ["unicode-bidi as a property", ".row { unicode-bidi: isolate }"],
+  ])("refused when it sets %s, so it can't undo the build's isolation", (_, css) => {
+    expect(checkUserCss(css)).toEqual([{ rule: "css-property", line: 1 }]);
   });
 
   test("a plain user rule passes", () => {
@@ -359,6 +367,17 @@ const REFUSED: [string, string, CardRule][] = [
   ["a unit not on the list", card("<style>rect { stroke-width: 1in }</style>"), "css-value"],
   ["url() with two arguments", card('<style>rect { fill: url("#t" "#t") }</style>'), "css-url"],
   ["format() with an ident", card(`<style>@font-face { src: url("${FONT}") format(woff2) }</style>`), "css-value"],
+  // Bidi that would reverse what a name says: only isolation and a direction are allowed
+  ["a bidi override as a property", card('<text style="unicode-bidi: bidi-override">x</text>'), "css-value"],
+  ["an isolate override as an attribute", card('<text unicode-bidi="isolate-override">x</text>'), "css-value"],
+  ["an embedding in a style sheet", card("<style>text { unicode-bidi: embed }</style>"), "css-value"],
+  ["two directions", card('<text direction="rtl ltr">x</text>'), "css-value"],
+  ["a direction that isn't one", card('<text direction="inherit">x</text>'), "css-value"],
+  [
+    "an animated unicode-bidi",
+    card('<set href="#t" attributeName="unicode-bidi" to="bidi-override"/>'),
+    "animation-target",
+  ],
   // Text where it doesn't belong, and the wrong root
   ["text directly in a group", card("<g>hello</g>"), "text-outside-text"],
   ["a root that isn't svg", '<g xmlns="http://www.w3.org/2000/svg"/>', "element"],
@@ -419,6 +438,12 @@ describe("the card check refuses what a card may not hold", () => {
 
 describe("what a card may hold passes", () => {
   test.each([
+    [
+      "isolation and a direction, as attributes, a style and a style sheet",
+      card(
+        '<style>text { unicode-bidi: plaintext }</style><text direction="rtl" unicode-bidi="isolate">x<tspan style="direction: ltr; unicode-bidi: isolate">y</tspan></text>',
+      ),
+    ],
     [
       "a load-time SMIL animation",
       card('<animate href="#t" attributeName="opacity" from="0" to="1" dur="0.4s" fill="freeze"/>'),
