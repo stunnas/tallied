@@ -10,10 +10,10 @@
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
 // ProfileFigures this mirrors; the Action's profile-card test keeps the two in step).
 // Each language's legend mark is its logo where it has one (language-logos.ts says how each may be drawn): tinted in
-// its chart color, or in black or white, or in its own colors (the original unchanged, or a one-color logo's shape in
-// its color), with any trademark symbol its owner requires after the name; the last two carry the chart color as a
-// bar under the logo. A language with no logo, and Other, keep the three-dot
-// mark, as does a full-color logo in a mode none of its colors shows in. A logo whose licence asks for credit puts it
+// its chart color, or in black or white, or in its own colors (the original unchanged in appearance, a one-color logo's
+// shape in its color, or a one-color version), with any trademark symbol its owner requires after the name; the last
+// two carry the chart color as a bar under the logo. A language with no logo, and Other, keep the three-dot mark, as
+// does a full-color logo in a mode it isn't drawn in (none of its colors shows there, or the manifest keeps it out). A logo whose licence asks for credit puts it
 // in the card's <metadata>.
 
 import { baseline, Line, type LinePart } from "../card/components.tsx";
@@ -391,7 +391,7 @@ function mark(logo: LanguageLogo | undefined, color: ColorRole, row: number, mod
   );
 }
 
-/** Whether a card in `mode` draws the logo: always, except a full-color one in a mode none of its colors shows in. */
+/** Whether a card in `mode` draws the logo: always, except a full-color one in a mode its onLight or onDark rules out. */
 function drawnIn(logo: LanguageLogo, mode: CardMode): boolean {
   if (logo.color !== "own" || mode === "auto") return true;
   return mode === "light" ? logo.onLight : logo.onDark;

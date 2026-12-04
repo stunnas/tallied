@@ -1,7 +1,8 @@
 Language logos, from the sources below. Each logo stays its owner's trademark and is used only to name the
 language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's chart color where its owner
 allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors
-(the original unchanged, or a one-color logo's shape in that color), with any trademark symbol its owner requires
+(the original unchanged in appearance, a one-color logo's shape in that color, or, for one drawn despite its owner's
+rule, a one-color version), with any trademark symbol its owner requires
 after the language's name. Most were kept because the owner's published guidelines, where any were found, don't
 forbid this use, and any licence found for it allows it, as checked on 2026-12-04. Some are drawn despite a rule
 their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside
@@ -76,7 +77,7 @@ F# (F#), from dotnet-brand
   Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
 fish shell (fish), from devicon
   Licence, as found: GPL-2.0-only, as Simple Icons records for the fish logo; the drawing is devicon's, whose source isn't recorded
-  Credit: fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).
+  Credit: fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).
   Licence text below: https://github.com/spdx/license-list-data/blob/31ba1a50e5397e00a304dbadc76531740e89ee48/text/GPL-2.0-only.txt
 Fortran (Fortran), from simple-icons
   Licence, as found: MIT (fortran-lang.org repo licence; no logo-specific terms)
