@@ -1,21 +1,35 @@
-// The weekly live check: the run's own read path (collect, then readRun's publish, leak test and card check) against
-// GitHub's real API, for one public account, with the template's config. Fixture tests replay saved answers, so they
-// can't see GitHub change; this can. It runs on a schedule and by hand, never on a PR or a push, with the workflow's
-// own token: read-only, and no stored secrets.
+// The weekly live check: the run's own read path (collect, then readRun's publish and leak test) against GitHub's real
+// API, for one public account, with the template's config. Fixture tests replay saved answers, so they can't see
+// GitHub change; this can. The workflow runs it on a schedule and by hand, never on a PR or a push, with its own token:
+// read-only, and no stored secrets.
 //
-// That token acts for the workflow, not for a user, so three reads that ask "who am I" are answered for the checked
-// account from its public profile instead (asAccount): the Viewer and Followers queries, and the REST list of the
-// token's own repos (empty: the check sees public repos only). Everything else goes to GitHub as the run sends it.
+// That token acts for the workflow, not for a user, so the reads that ask who the token is are answered for the
+// checked account instead (asAccount): source-github's Viewer and Followers queries, matched by their exact text and
+// answered from the account's public profile, and the REST list of the token's own repos, answered as empty. Every
+// other read goes to GitHub as the run sends it, so one asking who the token is in another way gets GitHub's own
+// answer for the workflow, and collect's check that the token acts for the Tallied repo's owner stops the run.
+//
+// The check reads public data only, and enforces that itself rather than trusting the token: it refuses a token that
+// can list a private repo before collecting, and fails on any private repo collected.
 //
 // A check that silently read nothing would pass, so it also proves it read: the account's activity in one repo over a
 // fixed, past span must match KNOWN exactly. Those days can't change, so a mismatch means GitHub, or Tallied's reading
 // of it, changed.
 
-import { readDataFile } from "@tallied/core";
-import { type Client, type CollectInput, type CollectResult, collect, createClient } from "@tallied/source-github";
+import { readConfig, readDataFile } from "@tallied/core";
+import {
+  type Client,
+  type CollectInput,
+  type CollectResult,
+  collect,
+  createClient,
+  FOLLOWERS_QUERY,
+  SourceError,
+  VIEWER_QUERY,
+} from "@tallied/source-github";
 
 import { DATA_FILE_PATH } from "./paths.ts";
-import { readRun } from "./read-run.ts";
+import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 
 /** The public account the check reads. It owns this repo, so its activity here is known. */
 export const LIVE_ACCOUNT = "stunnas";
@@ -45,6 +59,9 @@ export const KNOWN = {
 
 const FIGURES = ["commits", "prsOpened", "prsMerged", "releases"] as const;
 
+/** The read that asks for the token's own private repos; the workflow's token is refused it. */
+const PRIVATE_REPOS_PATH = "/user/repos?visibility=private&per_page=1";
+
 interface PublicAccount {
   readonly login: string;
   readonly id: string;
@@ -54,9 +71,8 @@ interface PublicAccount {
 }
 
 /**
- * A client that answers the "who am I" reads for `login` from its public profile, and sends every other read to
- * `client`. A read it doesn't recognise goes to GitHub as it is, where the workflow's token fails it, so a renamed
- * query stops the check rather than reading the wrong account.
+ * A client that answers the reads asking who the token is for `login`, and sends every other read to `client`. See
+ * the header for which reads, and why one it doesn't recognise is safe.
  */
 export function asAccount(client: Client, login: string): Client {
   let account: Promise<PublicAccount> | undefined;
@@ -67,18 +83,20 @@ export function asAccount(client: Client, login: string): Client {
         { login },
       )
       .then((answer) => {
-        if (answer.data.user === null) throw new Error(`no public account ${login}`);
+        if (answer.errors.length > 0)
+          throw new SourceError("live check: the account's public profile couldn't be read");
+        if (answer.data?.user == null) throw new SourceError("live check: the account has no public profile");
         return answer.data.user;
       });
     return account;
   };
   return {
     async graphql<T>(query: string, variables: Record<string, unknown>) {
-      if (query.startsWith("query Viewer ")) {
+      if (query === VIEWER_QUERY) {
         const { login: name, id, databaseId, createdAt } = await profile();
         return { data: { viewer: { login: name, id, databaseId, createdAt } } as T, errors: [] };
       }
-      if (query.startsWith("query Followers ")) {
+      if (query === FOLLOWERS_QUERY) {
         const { followers } = await profile();
         return { data: { viewer: { followers } } as T, errors: [] };
       }
@@ -89,6 +107,16 @@ export function asAccount(client: Client, login: string): Client {
       return client.rest<T>(path);
     },
   };
+}
+
+/** Whether the token can list a private repo of its own. A refused or failed read counts as no. */
+export async function seesPrivateRepos(client: Client): Promise<boolean> {
+  try {
+    const repos = await client.rest<unknown>(PRIVATE_REPOS_PATH);
+    return Array.isArray(repos) && repos.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Where the collected activity differs from KNOWN, one line per figure, or nothing when it matches. */
@@ -111,7 +139,9 @@ export function knownProblems(result: Pick<CollectResult, "repos" | "days">): st
 export interface LiveCheckInput {
   /** The template's tallied.yml, as a user's setup starts. */
   readonly configText: string;
-  /** The workflow's own token. */
+  /** The config's path, for problem messages. */
+  readonly configName: string;
+  /** The workflow's own token, or any token that sees no private repo. */
   readonly token: string;
   readonly now: Date;
   /** Tests stand in for GitHub and for collect. */
@@ -121,69 +151,75 @@ export interface LiveCheckInput {
 
 export interface LiveCheckResult {
   readonly problems: readonly string[];
-  /** Markdown for the job summary: counts and the check's verdict, never the account's repo names. */
+  /**
+   * Markdown for the job summary: counts and the verdict. A failure lists the problems, which name config places,
+   * sources by label, and the known public repo, never another repo.
+   */
   readonly summary: string;
 }
 
 export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult> {
   const base = input.client ?? createClient({ token: input.token });
-  const client = asAccount(base, LIVE_ACCOUNT);
-  const first = readRun({
-    configText: input.configText,
-    configName: "template/tallied.yml",
-    now: input.now,
-    talliedOwner: LIVE_ACCOUNT,
-    approved: undefined,
-    approveWidening: true,
-  });
-  if (!first.ok) return finish(first.problems, undefined);
-  const result = await (input.collect ?? collect)({
-    config: first.config,
-    sources: first.config.sources.map((source) => ({
-      label: source.label,
-      token: input.token,
-      ownerLogin: LIVE_ACCOUNT,
-    })),
-    emails: [],
-    talliedOwner: LIVE_ACCOUNT,
-    now: input.now,
-    clientFor: () => client,
-  });
+  const parsed = readConfig(input.configText);
+  // An invalid config collects nothing; readRun reports it.
+  if (!parsed.ok) return finish(runProblems(input, undefined), undefined);
+  if (await seesPrivateRepos(base)) {
+    return finish(["live check: the token can see private repos; use one that sees public data only"], undefined);
+  }
+  const config = publishingConfig(parsed.value, undefined, true);
+  let result: CollectResult;
+  try {
+    result = await (input.collect ?? collect)({
+      config,
+      sources: config.sources.map((source) => ({ label: source.label, token: input.token, ownerLogin: LIVE_ACCOUNT })),
+      emails: [],
+      talliedOwner: LIVE_ACCOUNT,
+      now: input.now,
+      clientFor: () => asAccount(base, LIVE_ACCOUNT),
+    });
+  } catch (error) {
+    if (error instanceof SourceError) return finish([error.message], undefined);
+    // The error's class is set by code, never by outside data, so it can be named; its message can't.
+    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    return finish([`live check: collecting failed unexpectedly${kind}`], undefined);
+  }
+  if (result.repos.some((repo) => repo.private)) {
+    return finish(["live check: a private repo was collected; the check reads public data only"], result);
+  }
+  const problems = runProblems(input, result);
+  return finish(problems.length > 0 ? problems : knownProblems(result), result);
+}
+
+/**
+ * readRun's problems (the config's, the sources', the data file's size and the leak test's), then whether the data
+ * file reads back against its schema, which checks more than publish's types do (such as hours adding up to commits).
+ */
+function runProblems(input: LiveCheckInput, result: CollectResult | undefined): readonly string[] {
   const run = readRun({
     configText: input.configText,
-    configName: "template/tallied.yml",
+    configName: input.configName,
     now: input.now,
     talliedOwner: LIVE_ACCOUNT,
     approved: undefined,
     approveWidening: true,
-    activity: {
-      repos: result.repos,
-      days: result.days,
-      ...(result.followers === undefined ? {} : { followers: result.followers }),
-    },
-    terms: result.terms,
-    sourceProblems: result.problems,
+    ...(result === undefined
+      ? {}
+      : { activity: activityOf(result), terms: result.terms, sourceProblems: result.problems }),
   });
-  if (!run.ok) return finish(run.problems, result);
+  if (!run.ok) return run.problems;
   const dataFile = run.files.find((file) => file.path === DATA_FILE_PATH);
-  const parsed = dataFile === undefined ? undefined : readDataFile(dataFile.text);
-  const schemaProblems =
-    parsed === undefined
-      ? [`${DATA_FILE_PATH} wasn't produced`]
-      : parsed.ok
-        ? []
-        : [`${DATA_FILE_PATH} doesn't read back against its schema (${parsed.issues.length} issues)`];
-  return finish([...schemaProblems, ...knownProblems(result)], result);
+  if (dataFile === undefined) return [`${DATA_FILE_PATH} wasn't produced`];
+  const parsed = readDataFile(dataFile.text);
+  return parsed.ok ? [] : [`${DATA_FILE_PATH} doesn't read back against its schema (${parsed.issues.length} issues)`];
 }
 
 function finish(problems: readonly string[], result: CollectResult | undefined): LiveCheckResult {
   const lines = ["## Tallied live check", ""];
   if (result !== undefined) {
-    const shown = result.repos.filter((repo) => !repo.private).length;
-    lines.push(`Read ${result.repos.length} repos (${shown} public) and ${result.days.length} repo-days.`, "");
+    lines.push(`Read ${result.repos.length} repos and ${result.days.length} repo-days.`, "");
   }
   if (problems.length === 0) {
-    lines.push("Passed: the data file passed the schema, leak and card checks, and the known input matched.");
+    lines.push("Passed: the data file passed the schema and leak checks, and the known input matched.");
   } else {
     lines.push("Failed:", "", ...problems.map((problem) => `- ${problem}`));
   }

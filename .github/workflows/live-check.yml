@@ -1,5 +1,6 @@
-# The weekly live check: runs Tallied's read path on main against GitHub's real API for one public account, and
-# checks the result against a known, fixed span of that account's activity (packages/action/src/live-check.ts).
+# The weekly live check: runs Tallied's read path against GitHub's real API for one public account (on main when
+# scheduled, on the chosen branch when started by hand), and checks the result against a known, fixed span of that
+# account's activity (packages/action/src/live-check.ts).
 # Fixture tests can't see GitHub change; this can. It never runs on a PR or a push, so an unchanged commit going red
 # blocks nothing; it has read-only permissions and only the workflow's own token, no stored secrets.
 # Actions are pinned to full commit SHAs (tag in the comment) so a changed tag can't change what runs.
@@ -17,7 +18,7 @@ concurrency:
 permissions: {}
 
 env:
-  BUN_VERSION: 1.4.4 # released 2026-10-22; the same Bun as CI
+  BUN_VERSION: 1.4.4 # released 2026-10-22; CI checks it matches ci.yml's
 
 jobs:
   live-check:

@@ -1,11 +1,22 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { SCHEMA_VERSION } from "@tallied/core";
-import { type Client, type CollectResult, identifySource } from "@tallied/source-github";
+import {
+  type Client,
+  type CollectInput,
+  type CollectResult,
+  FOLLOWERS_QUERY,
+  identifySource,
+  SourceError,
+  VIEWER_QUERY,
+} from "@tallied/source-github";
 
-import { asAccount, KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck } from "./live-check.ts";
+import { asAccount, KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck, seesPrivateRepos } from "./live-check.ts";
 
 const NOW = new Date("2026-12-07T06:00:00Z");
 const PROFILE = { login: LIVE_ACCOUNT, id: "U_live", databaseId: 4242, createdAt: "2020-01-01T00:00:00Z" };
+const CONFIG_NAME = "template/tallied.yml";
 const CONFIG = [
   `schemaVersion: ${SCHEMA_VERSION}`,
   "timezone: UTC",
@@ -15,8 +26,11 @@ const CONFIG = [
   "    secret: TALLIED_SOURCE_1",
 ].join("\n");
 
-/** A stand-in for GitHub as the workflow's token sees it: no viewer of its own, and no /user/repos. */
-function workflowToken(seen: string[] = []): Client {
+/**
+ * A stand-in for GitHub as the workflow's token sees it: any read of its own viewer fails, and every REST read is
+ * refused, including the list of its own repos. `privateRepos` makes it a token that can list private repos.
+ */
+function workflowToken(seen: string[] = [], privateRepos = false): Client {
   return {
     async graphql<T>(query: string) {
       seen.push(query.split(/[ ({]/)[1] ?? query);
@@ -30,7 +44,9 @@ function workflowToken(seen: string[] = []): Client {
       throw new Error(`unexpected query: ${query}`);
     },
     async rest<T>(path: string): Promise<T> {
-      throw new Error(`unexpected REST read: ${path}`);
+      seen.push(path);
+      if (privateRepos && path.startsWith("/user/repos?")) return [{ private: true }] as T;
+      throw new Error(`refused REST read: ${path}`);
     },
   };
 }
@@ -38,12 +54,16 @@ function workflowToken(seen: string[] = []): Client {
 const REPO = { id: "R_tallied", name: KNOWN.repo, private: false, groups: ["all"] };
 
 /** A row whose commit style and merge times add up to its counts, as the data file's schema requires. */
-function day(date: string, figures: Partial<Record<"commits" | "prsOpened" | "prsMerged" | "releases", number>>) {
+function day(
+  date: string,
+  figures: Partial<Record<"commits" | "prsOpened" | "prsMerged" | "releases", number>>,
+  repo = REPO.id,
+) {
   const commits = figures.commits ?? 0;
   const merged = figures.prsMerged ?? 0;
   return {
     date,
-    repo: REPO.id,
+    repo,
     commits: 0,
     prsOpened: 0,
     prsMerged: 0,
@@ -64,42 +84,84 @@ function day(date: string, figures: Partial<Record<"commits" | "prsOpened" | "pr
 }
 
 const knownDays = KNOWN.days.map(({ date, ...figures }) => day(date, figures));
+const withCommits = (date: string, commits: number) =>
+  knownDays.map((d) => (d.date === date ? day(d.date, { ...d, commits }) : d));
+
+const collected = (extra: Partial<CollectResult> = {}): CollectResult => ({
+  repos: [REPO],
+  days: knownDays,
+  followers: 7,
+  terms: { unnamedOwners: [], emails: [] },
+  problems: [],
+  ...extra,
+});
+
+const check = (
+  collect: (input: CollectInput) => Promise<CollectResult>,
+  extra: { configText?: string; client?: Client } = {},
+) =>
+  liveCheck({
+    configText: CONFIG,
+    configName: CONFIG_NAME,
+    token: "t",
+    now: NOW,
+    client: workflowToken(),
+    collect,
+    ...extra,
+  });
 
 describe("asAccount", () => {
-  test("answers the source's identity reads from the account's public profile", async () => {
+  test("answers source-github's own identity reads from the account's public profile", async () => {
     const seen: string[] = [];
     const identity = await identifySource(asAccount(workflowToken(seen), LIVE_ACCOUNT), "s1", LIVE_ACCOUNT);
     expect(identity.viewer).toEqual(PROFILE);
     expect(identity.owner.login).toBe(LIVE_ACCOUNT);
     expect(seen).not.toContain("Viewer");
+    expect(seen.some((read) => read.startsWith("/user/repos"))).toBe(false);
   });
 
-  test("answers the followers read, and reads the profile once", async () => {
+  test("answers source-github's followers read, and reads the profile once", async () => {
     const seen: string[] = [];
     const client = asAccount(workflowToken(seen), LIVE_ACCOUNT);
-    await client.graphql("query Viewer { viewer { login id databaseId createdAt } }", {});
-    const answer = await client.graphql<{ viewer: { followers: { totalCount: number } } }>(
-      "query Followers { viewer { followers { totalCount } } }",
-      {},
-    );
+    await client.graphql(VIEWER_QUERY, {});
+    const answer = await client.graphql<{ viewer: { followers: { totalCount: number } } }>(FOLLOWERS_QUERY, {});
     expect(answer.data.viewer.followers.totalCount).toBe(7);
     expect(seen.filter((name) => name === "Account")).toHaveLength(1);
   });
 
-  test("sends a read it doesn't recognise to GitHub, where it fails", async () => {
+  test("sends any other read to GitHub, where the workflow's token fails it", async () => {
     const client = asAccount(workflowToken(), LIVE_ACCOUNT);
     await expect(client.graphql("query Me { viewer { login } }", {})).rejects.toThrow("no user");
-    await expect(client.rest("/user/emails")).rejects.toThrow("unexpected REST read");
+    await expect(client.graphql(VIEWER_QUERY.replace("createdAt", "createdAt email"), {})).rejects.toThrow("no user");
+    await expect(client.rest("/user/emails")).rejects.toThrow("refused REST read");
   });
 
-  test("stops when the account has no public profile", async () => {
-    const missing: Client = {
-      graphql: async <T>() => ({ data: { user: null } as T, errors: [] }),
+  test("stops when the account has no public profile, or its read has errors", async () => {
+    const answering = (answer: { data: unknown; errors: { type: string }[] }): Client => ({
+      graphql: async <T>() => answer as { data: T; errors: { type: string }[] },
       rest: async <T>() => [] as T,
-    };
-    await expect(asAccount(missing, LIVE_ACCOUNT).graphql("query Viewer { viewer { login } }", {})).rejects.toThrow(
-      "no public account",
-    );
+    });
+    await expect(
+      asAccount(answering({ data: { user: null }, errors: [] }), LIVE_ACCOUNT).graphql(VIEWER_QUERY, {}),
+    ).rejects.toThrow("live check: the account has no public profile");
+    await expect(
+      asAccount(answering({ data: { user: PROFILE }, errors: [{ type: "FORBIDDEN" }] }), LIVE_ACCOUNT).graphql(
+        VIEWER_QUERY,
+        {},
+      ),
+    ).rejects.toThrow("live check: the account's public profile couldn't be read");
+  });
+});
+
+describe("seesPrivateRepos", () => {
+  test("is false when the token is refused its repo list, or lists none", async () => {
+    expect(await seesPrivateRepos(workflowToken())).toBe(false);
+    const none: Client = { graphql: async <T>() => ({ data: {} as T, errors: [] }), rest: async <T>() => [] as T };
+    expect(await seesPrivateRepos(none)).toBe(false);
+  });
+
+  test("is true when the token lists a private repo", async () => {
+    expect(await seesPrivateRepos(workflowToken([], true))).toBe(true);
   });
 });
 
@@ -118,98 +180,129 @@ describe("knownProblems", () => {
     ]);
   });
 
-  test("fails when the repo wasn't collected, or was collected as private", () => {
-    expect(knownProblems({ repos: [], days: knownDays })).toEqual([`known input: ${KNOWN.repo} wasn't collected`]);
-    expect(knownProblems({ repos: [{ ...REPO, private: true }], days: knownDays })).toHaveLength(1);
+  test("ignores another repo's rows on the known days", () => {
+    const other = KNOWN.days.map(({ date, ...figures }) => day(date, figures, "R_other"));
+    const repos = [REPO, { ...REPO, id: "R_other", name: "x/y" }];
+    expect(knownProblems({ repos, days: other })).toEqual(knownProblems({ repos: [REPO], days: [] }));
   });
 
-  test("a read that found nothing fails", () => {
-    expect(knownProblems({ repos: [REPO], days: [] }).length).toBeGreaterThan(0);
+  test("fails when the repo wasn't collected, or was collected as private", () => {
+    const missing = [`known input: ${KNOWN.repo} wasn't collected`];
+    expect(knownProblems({ repos: [], days: knownDays })).toEqual(missing);
+    expect(knownProblems({ repos: [{ ...REPO, private: true }], days: knownDays })).toEqual(missing);
+  });
+
+  test("a read that found nothing fails on every non-zero figure", () => {
+    const nonZero = KNOWN.days.flatMap((d) => [d.commits, d.prsOpened, d.prsMerged, d.releases]).filter((n) => n > 0);
+    const problems = knownProblems({ repos: [REPO], days: [] });
+    expect(problems).toHaveLength(nonZero.length);
+    expect(problems[0]).toBe(`known input: ${KNOWN.repo} on 2026-12-01: commits is 0, expected 3`);
   });
 });
 
 describe("liveCheck", () => {
-  const collected = (extra: Partial<CollectResult> = {}): CollectResult => ({
-    repos: [REPO],
-    days: knownDays,
-    followers: 7,
-    terms: { unnamedOwners: [], emails: [] },
-    problems: [],
-    ...extra,
-  });
-
   test("collects as the account through asAccount, and passes on the known input", async () => {
-    let input: Parameters<NonNullable<Parameters<typeof liveCheck>[0]["collect"]>>[0] | undefined;
-    const result = await liveCheck({
-      configText: CONFIG,
-      token: "t",
-      now: NOW,
-      client: workflowToken(),
-      collect: async (given) => {
-        input = given;
-        return collected();
-      },
+    let input: CollectInput | undefined;
+    const result = await check(async (given) => {
+      input = given;
+      return collected();
     });
     expect(result.problems).toEqual([]);
-    expect(result.summary).toContain("Passed");
+    expect(result.summary).toContain("Passed: the data file passed the schema and leak checks");
     expect(input?.talliedOwner).toBe(LIVE_ACCOUNT);
     expect(input?.emails).toEqual([]);
     expect(input?.sources).toEqual([{ label: "s1", token: "t", ownerLogin: LIVE_ACCOUNT }]);
-    const viewer = await input
-      ?.clientFor?.("t")
-      .graphql<{ viewer: { login: string } }>("query Viewer { viewer { login id databaseId createdAt } }", {});
+    const viewer = await input?.clientFor?.("t").graphql<{ viewer: { login: string } }>(VIEWER_QUERY, {});
     expect(viewer?.data.viewer.login).toBe(LIVE_ACCOUNT);
   });
 
-  test("fails on a figure that differs, and the summary lists it", async () => {
-    const days = knownDays.map((d) => (d.date === "2026-12-02" ? day(d.date, { ...d, commits: 0 }) : d));
-    const result = await liveCheck({
-      configText: CONFIG,
-      token: "t",
-      now: NOW,
-      client: workflowToken(),
-      collect: async () => collected({ days }),
-    });
-    expect(result.problems).toEqual([`known input: ${KNOWN.repo} on 2026-12-02: commits is 0, expected 4`]);
-    expect(result.summary).toContain("Failed");
+  test("runs on the template's own config, which has one source in UTC", async () => {
+    let input: CollectInput | undefined;
+    const configText = readFileSync(resolve(import.meta.dir, "../../../template/tallied.yml"), "utf8");
+    const result = await check(
+      async (given) => {
+        input = given;
+        return collected();
+      },
+      { configText },
+    );
+    expect(result.problems).toEqual([]);
+    expect(input?.sources).toHaveLength(1);
+    expect(input?.config.timezone).toBe("UTC");
   });
 
-  test("fails on a source's problem, before the known input is compared", async () => {
-    const result = await liveCheck({
-      configText: CONFIG,
-      token: "t",
-      now: NOW,
-      client: workflowToken(),
-      collect: async () => collected({ problems: ["source s1: a GraphQL query failed"] }),
-    });
+  test("fails on a figure that differs; the summary lists it and names only the known public repo", async () => {
+    const result = await check(async () => collected({ days: withCommits("2026-12-02", 0) }));
+    expect(result.problems).toEqual([`known input: ${KNOWN.repo} on 2026-12-02: commits is 0, expected 4`]);
+    expect(result.summary).toContain("Failed");
+    expect(result.summary.match(/[\w-]+\/[\w-]+/g)).toEqual([KNOWN.repo]);
+  });
+
+  test("a source's problem stops the check before the known input is compared", async () => {
+    const result = await check(async () =>
+      collected({ days: withCommits("2026-12-02", 0), problems: ["source s1: a GraphQL query failed"] }),
+    );
     expect(result.problems).toEqual(["source s1: a GraphQL query failed"]);
+  });
+
+  test("a read that fails is reported in the summary, not thrown", async () => {
+    const failed = await check(async () => {
+      throw new SourceError("source s1: GitHub answered 403");
+    });
+    expect(failed.problems).toEqual(["source s1: GitHub answered 403"]);
+    expect(failed.summary).toContain("- source s1: GitHub answered 403");
+
+    const unexpected = await check(async () => {
+      throw new TypeError("secret detail");
+    });
+    expect(unexpected.problems).toEqual(["live check: collecting failed unexpectedly (TypeError)"]);
+    expect(unexpected.summary).not.toContain("secret detail");
+  });
+
+  test("refuses a token that can list private repos, without collecting", async () => {
+    let called = false;
+    const result = await check(
+      async () => {
+        called = true;
+        return collected();
+      },
+      { client: workflowToken([], true) },
+    );
+    expect(result.problems).toEqual([
+      "live check: the token can see private repos; use one that sees public data only",
+    ]);
+    expect(called).toBe(false);
+  });
+
+  test("fails on a private repo collected", async () => {
+    const repos = [REPO, { ...REPO, id: "R_p", name: "a/b", private: true }];
+    const result = await check(async () => collected({ repos }));
+    expect(result.problems).toEqual(["live check: a private repo was collected; the check reads public data only"]);
   });
 
   test("fails on a config the run can't read, without collecting", async () => {
     let called = false;
-    const result = await liveCheck({
-      configText: "schemaVersion: 0.0.1\n",
-      token: "t",
-      now: NOW,
-      client: workflowToken(),
-      collect: async () => {
+    const result = await check(
+      async () => {
         called = true;
         return collected();
       },
-    });
+      { configText: "schemaVersion: 0.0.1\n" },
+    );
     expect(result.problems.length).toBeGreaterThan(0);
+    expect(result.problems.every((problem) => problem.startsWith(CONFIG_NAME))).toBe(true);
     expect(called).toBe(false);
   });
 
-  test("the summary gives counts, never a repo's name", async () => {
-    const result = await liveCheck({
-      configText: CONFIG,
-      token: "t",
-      now: NOW,
-      client: workflowToken(),
-      collect: async () => collected(),
-    });
-    expect(result.summary).toContain("Read 1 repos (1 public) and 3 repo-days.");
-    expect(result.summary).not.toContain("tallied/");
+  test("fails when the data file doesn't read back against its schema", async () => {
+    const broken = knownDays.map((d) => ({ ...d, commitHours: {} }));
+    const result = await check(async () => collected({ days: broken }));
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toMatch(/^tallied\.json doesn't read back against its schema/);
+  });
+
+  test("the summary gives counts", async () => {
+    const result = await check(async () => collected());
+    expect(result.summary).toContain("Read 1 repos and 3 repo-days.");
   });
 });

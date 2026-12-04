@@ -1,11 +1,14 @@
-// Runs the weekly live check (src/live-check.ts) with the workflow's own token, writes its summary to the job
-// summary, and fails the step on any problem. Only .github/workflows/live-check.yml runs it, on a schedule or by hand.
+// Runs the live check (src/live-check.ts), writes its summary to the job summary when there is one, and fails on any
+// problem. .github/workflows/live-check.yml runs it weekly with the workflow's own token. It can also run locally with
+// a token that sees no private repo; it refuses one that does.
 //
 // Usage: GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { liveCheck } from "../src/live-check.ts";
+
+const CONFIG = "template/tallied.yml";
 
 const token = process.env.GITHUB_TOKEN ?? "";
 if (token === "") {
@@ -14,7 +17,8 @@ if (token === "") {
 }
 
 const result = await liveCheck({
-  configText: readFileSync(resolve("template/tallied.yml"), "utf8"),
+  configText: readFileSync(resolve(CONFIG), "utf8"),
+  configName: CONFIG,
   token,
   now: new Date(),
 });
