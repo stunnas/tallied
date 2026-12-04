@@ -13,13 +13,14 @@ export { type ApiDay, apiDays } from "./api/daily.ts";
 export { SourceError } from "./api/errors.ts";
 export {
   type ElsewhereRead,
+  FOLLOWERS_QUERY,
   type ReadSourceInput,
   readElsewhere,
   readSource,
   type SourceRead,
 } from "./api/read-source.ts";
 export { type GithubRelease, type GithubRepo, repoByName, reposById } from "./api/repos.ts";
-export { type Account, identifySource, type SourceIdentity } from "./api/source.ts";
+export { type Account, identifySource, type SourceIdentity, VIEWER_QUERY } from "./api/source.ts";
 export { type CollectInput, type CollectResult, type CollectTerms, collect, type SourceToken } from "./collect.ts";
 export {
   type CoAuthoredLines,

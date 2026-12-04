@@ -19813,6 +19813,11 @@ var MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 class ClientError extends Error {
   name = "ClientError";
+  status;
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
 }
 var defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function createClient(options) {
@@ -19864,7 +19869,7 @@ function createClient(options) {
       }
       if (response.status !== 200) {
         await response.body?.cancel();
-        throw new ClientError(`${what} failed: GitHub answered ${response.status}`);
+        throw new ClientError(`${what} failed: GitHub answered ${response.status}`, response.status);
       }
       let text;
       try {
@@ -20341,8 +20346,9 @@ async function identifySource(client, label, ownerLogin) {
   }
   return { viewer, owner: givenOwner ?? await readOwnerById(client, label, detected) };
 }
+var VIEWER_QUERY = "query Viewer { viewer { login id databaseId createdAt } }";
 async function readViewer(client, label) {
-  const data = await query(label, () => client.graphql("query Viewer { viewer { login id databaseId createdAt } }", {}));
+  const data = await query(label, () => client.graphql(VIEWER_QUERY, {}));
   return data.viewer;
 }
 var OWNER_FIELDS = "__typename login id ... on User { databaseId } ... on Organization { databaseId }";
@@ -20370,6 +20376,7 @@ function ownerFrom(node, label) {
 }
 
 // packages/source-github/src/api/read-source.ts
+var FOLLOWERS_QUERY = "query Followers { viewer { followers { totalCount } } }";
 async function readSource(input) {
   const { client, label } = input;
   const identity = await identifySource(client, label, input.ownerLogin);
@@ -20377,7 +20384,7 @@ async function readSource(input) {
   const scope = { owner: { login: identity.owner.login, kind: identity.owner.kind } };
   const options = readOptions(identity, scope, input.now);
   const releases = await releasesBy(client, label, repos.map((repo) => repo.id), identity.viewer.login);
-  const data = await query(label, () => client.graphql("query Followers { viewer { followers { totalCount } } }", {}));
+  const data = await query(label, () => client.graphql(FOLLOWERS_QUERY, {}));
   return {
     label,
     identity,
@@ -22278,6 +22285,13 @@ function withCss(report, line, run) {
   }
 }
 // packages/action/src/read-run.ts
+function activityOf(result) {
+  return {
+    repos: result.repos,
+    days: result.days,
+    ...result.followers === undefined ? {} : { followers: result.followers }
+  };
+}
 function publishingConfig(config, approved, approveWidening) {
   return approveWidening ? config : narrowToApproved(config, approved);
 }
@@ -22584,11 +22598,7 @@ async function collectSources(wf, env, outside, now, input) {
     });
     maskAll([...privateTerms(result), ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""])], wf.setSecret);
     return {
-      activity: {
-        repos: result.repos,
-        days: result.days,
-        ...result.followers === undefined ? {} : { followers: result.followers }
-      },
+      activity: activityOf(result),
       terms: result.terms,
       sourceProblems: [...result.problems]
     };

@@ -79,6 +79,17 @@ export type ReadRunResult =
     }
   | { readonly ok: false; readonly problems: readonly string[] };
 
+/** What readRun takes as `activity` from a collect result: repos and days, and followers when read. */
+export function activityOf(
+  result: Pick<Collected, "repos" | "days"> & { readonly followers?: number | undefined },
+): Pick<Collected, "repos" | "days" | "followers"> {
+  return {
+    repos: result.repos,
+    days: result.days,
+    ...(result.followers === undefined ? {} : { followers: result.followers }),
+  };
+}
+
 /** The config a run publishes with: as written when it approves, otherwise narrowed to the approved settings. */
 export function publishingConfig(
   config: ResolvedConfig,

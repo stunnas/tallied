@@ -17,7 +17,7 @@ import { type CollectInput, type CollectResult, collect, SourceError } from "@ta
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { fetchBaseline } from "./baseline.ts";
 import { maskAll, privateTerms } from "./mask.ts";
-import { publishingConfig, readRun } from "./read-run.ts";
+import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 import { type Workflow, workflow } from "./workflow.ts";
 import { writeBranch } from "./write-branch.ts";
 
@@ -185,11 +185,7 @@ async function collectSources(
       wf.setSecret,
     );
     return {
-      activity: {
-        repos: result.repos,
-        days: result.days,
-        ...(result.followers === undefined ? {} : { followers: result.followers }),
-      },
+      activity: activityOf(result),
       terms: result.terms,
       sourceProblems: [...result.problems],
     };

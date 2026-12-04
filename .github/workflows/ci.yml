@@ -20,8 +20,8 @@ concurrency:
 permissions:
   contents: read
 
-# Pinned, at least two weeks old, and bumped by hand; test locally with the same Bun. setup-bun downloads this release
-# from Bun's own GitHub releases by version.
+# Pinned, at least two weeks old, and bumped by hand, with live-check.yml's copy (checked below); test locally with the
+# same Bun. setup-bun downloads this release from Bun's own GitHub releases by version.
 env:
   BUN_VERSION: 1.4.4 # released 2026-10-22
 
@@ -50,6 +50,11 @@ jobs:
           types=$(jq -r '.devDependencies["@types/bun"]' package.json)
           [ "$(bun --version)" = "$types" ] \
             || { echo "Bun is $(bun --version) but @types/bun is $types: bump them together." >&2; exit 1; }
+      - name: live-check.yml runs the same Bun (bump BUN_VERSION in both workflows together)
+        run: |
+          live=$(sed -n 's/^  BUN_VERSION: \([^ ]*\).*/\1/p' .github/workflows/live-check.yml)
+          [ "$live" = "$BUN_VERSION" ] \
+            || { echo "live-check.yml has BUN_VERSION $live but ci.yml has $BUN_VERSION: bump them together." >&2; exit 1; }
       - name: Format and lint (Biome)
         run: bun run lint
       - name: Type check (strict TypeScript)

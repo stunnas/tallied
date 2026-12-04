@@ -29,6 +29,14 @@ export const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 export class ClientError extends Error {
   override readonly name = "ClientError";
+
+  /** GitHub's HTTP status, when GitHub answered with one other than 200. */
+  readonly status: number | undefined;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export interface ClientOptions {
@@ -110,7 +118,7 @@ export function createClient(options: ClientOptions): Client {
       }
       if (response.status !== 200) {
         await response.body?.cancel();
-        throw new ClientError(`${what} failed: GitHub answered ${response.status}`);
+        throw new ClientError(`${what} failed: GitHub answered ${response.status}`, response.status);
       }
       let text: string;
       try {
