@@ -6,11 +6,13 @@
 // That token acts for the workflow, not for a user, so the reads that ask who the token is are answered for the
 // checked account instead (asAccount): source-github's Viewer and Followers queries, matched by their exact text and
 // answered from the account's public profile, and the REST list of the token's own repos, answered as empty. Every
-// other read goes to GitHub as the run sends it, so one asking who the token is in another way gets GitHub's own
-// answer for the workflow, and collect's check that the token acts for the Tallied repo's owner stops the run.
+// other read goes to GitHub as the run sends it, so one asking who the token is in another way gets GitHub's own answer
+// for the workflow's token, which is expected to be a refusal (shown by the tests' stand-in, and on GitHub only once the
+// check has run there).
 //
-// The check reads public data only, and enforces that itself rather than trusting the token: it refuses a token that
-// can list a private repo before collecting, and fails on any private repo collected.
+// The check reads public data only, and enforces that itself rather than trusting the token: before collecting it asks
+// GitHub for the token's private repos and goes on only when GitHub refuses or lists none, stopping when it lists one
+// or doesn't answer; and it fails on any private repo collected.
 //
 // A check that silently read nothing would pass, so it also proves it read: the account's activity in one repo over a
 // fixed, past span must match KNOWN exactly. Those days can't change, so a mismatch means GitHub, or Tallied's reading
@@ -19,6 +21,7 @@
 import { readConfig, readDataFile } from "@tallied/core";
 import {
   type Client,
+  ClientError,
   type CollectInput,
   type CollectResult,
   collect,
@@ -62,6 +65,12 @@ const FIGURES = ["commits", "prsOpened", "prsMerged", "releases"] as const;
 /** The read that asks for the token's own private repos; the workflow's token is refused it. */
 const PRIVATE_REPOS_PATH = "/user/repos?visibility=private&per_page=1";
 
+/** The start of source-github's own list of the token's repos (api/source.ts), the one read answered as empty. */
+const OWN_REPOS_PREFIX = "/user/repos?per_page=100&page=";
+
+/** HTTP statuses that mean GitHub refused the token the read, rather than failed to answer. */
+const REFUSED = new Set([401, 403, 404]);
+
 interface PublicAccount {
   readonly login: string;
   readonly id: string;
@@ -103,20 +112,25 @@ export function asAccount(client: Client, login: string): Client {
       return client.graphql<T>(query, variables);
     },
     async rest<T>(path: string) {
-      if (path.startsWith("/user/repos?")) return [] as T;
+      if (path.startsWith(OWN_REPOS_PREFIX)) return [] as T;
       return client.rest<T>(path);
     },
   };
 }
 
-/** Whether the token can list a private repo of its own. A refused or failed read counts as no. */
-export async function seesPrivateRepos(client: Client): Promise<boolean> {
+/**
+ * Whether the token can list a private repo of its own: "none" when GitHub refuses the read or lists none, "some" when
+ * it lists one, and "unknown" when it doesn't answer or answers something else, which the check treats as a stop.
+ */
+export async function privateRepoAccess(client: Client): Promise<"none" | "some" | "unknown"> {
+  let repos: unknown;
   try {
-    const repos = await client.rest<unknown>(PRIVATE_REPOS_PATH);
-    return Array.isArray(repos) && repos.length > 0;
-  } catch {
-    return false;
+    repos = await client.rest<unknown>(PRIVATE_REPOS_PATH);
+  } catch (error) {
+    return error instanceof ClientError && error.status !== undefined && REFUSED.has(error.status) ? "none" : "unknown";
   }
+  if (!Array.isArray(repos)) return "unknown";
+  return repos.length === 0 ? "none" : "some";
 }
 
 /** Where the collected activity differs from KNOWN, one line per figure, or nothing when it matches. */
@@ -163,8 +177,15 @@ export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult>
   const parsed = readConfig(input.configText);
   // An invalid config collects nothing; readRun reports it.
   if (!parsed.ok) return finish(runProblems(input, undefined), undefined);
-  if (await seesPrivateRepos(base)) {
+  const access = await privateRepoAccess(base);
+  if (access === "some") {
     return finish(["live check: the token can see private repos; use one that sees public data only"], undefined);
+  }
+  if (access === "unknown") {
+    return finish(
+      ["live check: GitHub didn't say whether the token sees private repos, so nothing was read"],
+      undefined,
+    );
   }
   const config = publishingConfig(parsed.value, undefined, true);
   let result: CollectResult;
@@ -208,6 +229,7 @@ function runProblems(input: LiveCheckInput, result: CollectResult | undefined): 
   });
   if (!run.ok) return run.problems;
   const dataFile = run.files.find((file) => file.path === DATA_FILE_PATH);
+  // A guard: readRun always produces the data file when it's ok.
   if (dataFile === undefined) return [`${DATA_FILE_PATH} wasn't produced`];
   const parsed = readDataFile(dataFile.text);
   return parsed.ok ? [] : [`${DATA_FILE_PATH} doesn't read back against its schema (${parsed.issues.length} issues)`];

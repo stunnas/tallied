@@ -1,6 +1,7 @@
 // Runs the live check (src/live-check.ts), writes its summary to the job summary when there is one, and fails on any
 // problem. .github/workflows/live-check.yml runs it weekly with the workflow's own token. It can also run locally with
-// a token that sees no private repo; it refuses one that does.
+// a token that sees no private repo; it stops before reading anything when GitHub lists one for the token, or
+// doesn't answer.
 //
 // Usage: GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts
 import { appendFileSync, readFileSync } from "node:fs";

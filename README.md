@@ -39,15 +39,16 @@ the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version
 | `gitleaks git --redact`                                    | Scans the history for secrets                                                 |
 | `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with a token that sees no private repo            |
 
-**The live check.** Tests replay saved GitHub answers, so they can't see GitHub change. `.github/workflows/live-check.yml`
-runs every Monday on `main`, and by hand on the branch it's started on, never on a PR or a push. It runs the Action's
-read path against GitHub's real API for one public account (`stunnas`), with the template's `tallied.yml`, and checks
-the data file with the leak test and its schema. The workflow's own token acts for no user, so the reads that ask who
-the token is are answered for that account: its identity and followers from its public profile, and its list of
-private repos as empty. The check reads public data only: it refuses a token that can list a private repo, and fails
-on any private repo collected. To prove it really read, the account's commits, PRs and releases in `stunnas/tallied`
-over 2026-12-01 to 2026-12-03 must match fixed figures exactly (`packages/action/src/live-check.ts`). A red run blocks
-nothing; it means GitHub, or Tallied's reading of it, changed.
+**The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
+`.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
+or a push. It runs the Action's read path against GitHub's real API for one public account (`stunnas`), with the
+template's `tallied.yml`, and checks the data file with the leak test and its schema. The workflow's own token acts for
+no user, so the reads that ask who the token is are answered for that account: its identity and followers from its
+public profile, and its own repo list as empty. The check reads public data only: before collecting it asks GitHub for
+the token's private repos and stops unless GitHub refuses or lists none, and it fails on any private repo collected. To
+prove it really read, the account's commits, PRs and releases in `stunnas/tallied` over 2026-12-01 to 2026-12-03 must
+match fixed figures exactly (`packages/action/src/live-check.ts`). A red run blocks nothing; it means GitHub, or
+Tallied's reading of it, changed.
 
 ## Config and data file schemas
 

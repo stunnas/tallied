@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { SCHEMA_VERSION } from "@tallied/core";
 import {
   type Client,
+  ClientError,
   type CollectInput,
   type CollectResult,
   FOLLOWERS_QUERY,
@@ -12,7 +13,7 @@ import {
   VIEWER_QUERY,
 } from "@tallied/source-github";
 
-import { asAccount, KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck, seesPrivateRepos } from "./live-check.ts";
+import { asAccount, KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck, privateRepoAccess } from "./live-check.ts";
 
 const NOW = new Date("2026-12-07T06:00:00Z");
 const PROFILE = { login: LIVE_ACCOUNT, id: "U_live", databaseId: 4242, createdAt: "2020-01-01T00:00:00Z" };
@@ -28,7 +29,7 @@ const CONFIG = [
 
 /**
  * A stand-in for GitHub as the workflow's token sees it: any read of its own viewer fails, and every REST read is
- * refused, including the list of its own repos. `privateRepos` makes it a token that can list private repos.
+ * refused with a 403, including the list of its own repos. `privateRepos` makes it a token that can list private repos.
  */
 function workflowToken(seen: string[] = [], privateRepos = false): Client {
   return {
@@ -46,7 +47,7 @@ function workflowToken(seen: string[] = [], privateRepos = false): Client {
     async rest<T>(path: string): Promise<T> {
       seen.push(path);
       if (privateRepos && path.startsWith("/user/repos?")) return [{ private: true }] as T;
-      throw new Error(`refused REST read: ${path}`);
+      throw new ClientError(`a REST read failed: GitHub answered 403 (${path})`, 403);
     },
   };
 }
@@ -133,7 +134,8 @@ describe("asAccount", () => {
     const client = asAccount(workflowToken(), LIVE_ACCOUNT);
     await expect(client.graphql("query Me { viewer { login } }", {})).rejects.toThrow("no user");
     await expect(client.graphql(VIEWER_QUERY.replace("createdAt", "createdAt email"), {})).rejects.toThrow("no user");
-    await expect(client.rest("/user/emails")).rejects.toThrow("refused REST read");
+    await expect(client.rest("/user/emails")).rejects.toThrow("GitHub answered 403");
+    await expect(client.rest("/user/repos?type=all")).rejects.toThrow("GitHub answered 403");
   });
 
   test("stops when the account has no public profile, or its read has errors", async () => {
@@ -153,15 +155,33 @@ describe("asAccount", () => {
   });
 });
 
-describe("seesPrivateRepos", () => {
-  test("is false when the token is refused its repo list, or lists none", async () => {
-    expect(await seesPrivateRepos(workflowToken())).toBe(false);
-    const none: Client = { graphql: async <T>() => ({ data: {} as T, errors: [] }), rest: async <T>() => [] as T };
-    expect(await seesPrivateRepos(none)).toBe(false);
+/** A client whose every REST read gives `answer`, or throws it when it's an error. */
+const restAnswering = (answer: unknown): Client => ({
+  graphql: async <T>() => ({ data: {} as T, errors: [] }),
+  rest: async <T>() => {
+    if (answer instanceof Error) throw answer;
+    return answer as T;
+  },
+});
+
+describe("privateRepoAccess", () => {
+  test("is none when GitHub refuses the token its repo list, or lists none", async () => {
+    expect(await privateRepoAccess(workflowToken())).toBe("none");
+    for (const status of [401, 404]) {
+      expect(await privateRepoAccess(restAnswering(new ClientError("refused", status)))).toBe("none");
+    }
+    expect(await privateRepoAccess(restAnswering([]))).toBe("none");
   });
 
-  test("is true when the token lists a private repo", async () => {
-    expect(await seesPrivateRepos(workflowToken([], true))).toBe(true);
+  test("is some when the token lists a private repo", async () => {
+    expect(await privateRepoAccess(workflowToken([], true))).toBe("some");
+  });
+
+  test("is unknown when GitHub doesn't answer, fails, or answers something else", async () => {
+    expect(await privateRepoAccess(restAnswering(new ClientError("GitHub answered 502", 502)))).toBe("unknown");
+    expect(await privateRepoAccess(restAnswering(new ClientError("no answer from GitHub")))).toBe("unknown");
+    expect(await privateRepoAccess(restAnswering(new TypeError("fetch failed")))).toBe("unknown");
+    expect(await privateRepoAccess(restAnswering({ message: "odd" }))).toBe("unknown");
   });
 });
 
@@ -257,6 +277,11 @@ describe("liveCheck", () => {
     });
     expect(unexpected.problems).toEqual(["live check: collecting failed unexpectedly (TypeError)"]);
     expect(unexpected.summary).not.toContain("secret detail");
+
+    const notAnError = await check(async () => {
+      throw "secret detail";
+    });
+    expect(notAnError.problems).toEqual(["live check: collecting failed unexpectedly"]);
   });
 
   test("refuses a token that can list private repos, without collecting", async () => {
@@ -270,6 +295,21 @@ describe("liveCheck", () => {
     );
     expect(result.problems).toEqual([
       "live check: the token can see private repos; use one that sees public data only",
+    ]);
+    expect(called).toBe(false);
+  });
+
+  test("stops without collecting when GitHub doesn't say whether the token sees private repos", async () => {
+    let called = false;
+    const result = await check(
+      async () => {
+        called = true;
+        return collected();
+      },
+      { client: restAnswering(new ClientError("GitHub answered 503", 503)) },
+    );
+    expect(result.problems).toEqual([
+      "live check: GitHub didn't say whether the token sees private repos, so nothing was read",
     ]);
     expect(called).toBe(false);
   });
