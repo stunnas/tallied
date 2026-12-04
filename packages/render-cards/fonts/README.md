@@ -32,11 +32,14 @@ from, they're under the SIL Open Font License 1.1, each with its family's `OFL.t
 ## Updating
 
 1. Copy the new files and `OFL.txt` from google/fonts into the family's folder, and set the commit and its date in
-   `scripts/font-manifest.ts`. For a new family, also add it to `FAMILIES` there.
+   `scripts/font-manifest.ts`. For a new family, also add it to `FAMILIES` there; for a new remote family, add it to
+   `FONTS` in `scripts/remote-fonts.ts`.
 2. Run `bun run fonts` from the repo root.
 3. Download the seven remote files (see `remote.json` for their folders and names) from
-   `https://raw.githubusercontent.com/google/fonts/<commit>/ofl/<folder>/<file>` into a scratch folder with the same
+   `https://raw.githubusercontent.com/google/fonts/<commit>/ofl/<folder>/<file>` (with the file name's `[` and `]`
+   written `%5B` and `%5D`, or with `curl -g`) into a scratch folder with the same
    layout, and run `bun packages/render-cards/scripts/remote-fonts.ts <that folder>`.
 4. Compare each file's `gitBlob`, in `fonts.json` and `remote.json`, with
    `gh api "repos/google/fonts/git/trees/<commit>:ofl/<folder>"`.
-5. Run the tests. The fixtures don't need remaking unless a test's characters change.
+5. Run the tests. The fixtures don't need remaking unless a test's characters change: they stay subsets of the files at
+   the commit they were made from. When one is remade, copy its family's `OFL.txt` again from that same commit.
