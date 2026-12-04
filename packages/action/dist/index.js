@@ -18549,6 +18549,126 @@ function isActive(row) {
   return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
 }
 
+// packages/core/src/schema/config.ts
+var SHOWN_TROPHIES = 3;
+var DEFAULTS = {
+  countReposYouDontOwn: true,
+  timezone: "UTC",
+  coAuthoredLines: "none",
+  languagesTop: 5,
+  languagesMinShare: 0.01,
+  showCount: false,
+  firstReviewTimes: false,
+  anonymousShow: "everything",
+  groupLabel: "All"
+};
+var Source = _Object_({
+  label: SourceLabel,
+  kind: Literal("github", { description: "Where the activity comes from. Only GitHub for now." }),
+  secret: SourceSecret
+}, { additionalProperties: false });
+var RepoRef = Union([RepoNodeId, PublicRepoName], {
+  description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
+});
+var Group = _Object_({
+  label: GroupLabel,
+  sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
+  repos: Optional(_Array_(RepoRef, {
+    maxItems: 2000,
+    description: "Single repos that count here, with your commits, PRs, reviews and issues in them (for a private repo outside every source owner that only a source after the first can see, only its commits and lines). Not forks."
+  })),
+  countReposYouDontOwn: Optional(Boolean2({ description: "This group's own countReposYouDontOwn; it needs at least one source." }))
+}, { additionalProperties: false });
+var ConfigSchema = _Object_({
+  schemaVersion: SchemaVersion,
+  timezone: Optional(TimeZone),
+  sources: _Array_(Source, { minItems: 1, maxItems: 99 }),
+  groups: Optional(_Array_(Group, { minItems: 1, maxItems: 20 })),
+  private: Optional(_Object_({
+    default: Optional(Enum(["totals"], { description: "Private repos appear only in totals." })),
+    anonymousRows: Optional(_Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: Optional(AnonymousShow) }, { additionalProperties: false }), {
+      maxItems: 500,
+      description: 'Private repos shown as "Private project N": each by node ID, with its number N and, optionally, what its own row shows.'
+    })),
+    anonymousShow: Optional(Enum(ANONYMOUS_SHOW_LEVELS, {
+      description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`
+    })),
+    showCount: Optional(Boolean2({
+      description: `Publish how many private repos were counted. A count of 1 or 2 points at specific projects. Default ${DEFAULTS.showCount}.`
+    }))
+  }, { additionalProperties: false })),
+  named: Optional(_Object_({
+    repos: Optional(_Array_(RepoNodeId, { maxItems: 500, description: "Private repos shown by name." })),
+    owners: Optional(_Array_(OwnerLogin, { maxItems: 100, description: "Owners shown by name." }))
+  }, { additionalProperties: false })),
+  firstReviewTimes: Optional(Boolean2({
+    description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's. Default ${DEFAULTS.firstReviewTimes}.`
+  })),
+  countReposYouDontOwn: Optional(Boolean2({
+    description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`
+  })),
+  coAuthoredLines: Optional(Enum(["none", "split", "full"], {
+    description: `Lines from a commit someone else is also on (another author, or a Co-authored-by trailer that isn't a bot or empty): none, split equally between them, or full. Such commits still count as commits. Default ${DEFAULTS.coAuthoredLines}.`
+  })),
+  exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning."), { maxItems: 100 })),
+  languages: Optional(_Object_({
+    top: Optional(Integer({
+      minimum: 3,
+      maximum: 8,
+      description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`
+    })),
+    minShare: Optional(Number2({
+      minimum: 0,
+      maximum: 0.2,
+      description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
+    }))
+  }, { additionalProperties: false })),
+  cards: Optional(_Object_({
+    trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
+      maxItems: SHOWN_TROPHIES,
+      description: "Up to three trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels."
+    }))
+  }, { additionalProperties: false }))
+}, {
+  additionalProperties: false,
+  title: "Tallied config",
+  description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
+});
+function resolveConfig(config) {
+  const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
+  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  return {
+    schemaVersion: config.schemaVersion,
+    timezone: config.timezone,
+    sources: config.sources,
+    groups: groups.map((group) => ({
+      label: group.label,
+      sources: group.sources ?? [],
+      repos: group.repos ?? [],
+      countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn
+    })),
+    private: {
+      default: "totals",
+      anonymousRows: (config.private?.anonymousRows ?? []).map((row) => ({
+        id: row.id,
+        number: row.number,
+        show: row.show ?? config.private?.anonymousShow ?? DEFAULTS.anonymousShow
+      })),
+      showCount: config.private?.showCount ?? DEFAULTS.showCount
+    },
+    named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
+    firstReviewTimes: config.firstReviewTimes ?? DEFAULTS.firstReviewTimes,
+    countReposYouDontOwn,
+    coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
+    exclude: config.exclude ?? [],
+    languages: {
+      top: config.languages?.top ?? DEFAULTS.languagesTop,
+      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare
+    },
+    cards: { trophies: config.cards?.trophies ?? [] }
+  };
+}
+
 // packages/core/src/publish/sparse.ts
 function addCounts(into, from, fields) {
   const out = {};
@@ -19911,124 +20031,6 @@ function describeChange(change) {
 }
 function rank(level) {
   return ANONYMOUS_SHOW_LEVELS.indexOf(level);
-}
-// packages/core/src/schema/config.ts
-var DEFAULTS = {
-  countReposYouDontOwn: true,
-  timezone: "UTC",
-  coAuthoredLines: "none",
-  languagesTop: 5,
-  languagesMinShare: 0.01,
-  showCount: false,
-  firstReviewTimes: false,
-  anonymousShow: "everything",
-  groupLabel: "All"
-};
-var Source = _Object_({
-  label: SourceLabel,
-  kind: Literal("github", { description: "Where the activity comes from. Only GitHub for now." }),
-  secret: SourceSecret
-}, { additionalProperties: false });
-var RepoRef = Union([RepoNodeId, PublicRepoName], {
-  description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
-});
-var Group = _Object_({
-  label: GroupLabel,
-  sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
-  repos: Optional(_Array_(RepoRef, {
-    maxItems: 2000,
-    description: "Single repos that count here, with your commits, PRs, reviews and issues in them (for a private repo outside every source owner that only a source after the first can see, only its commits and lines). Not forks."
-  })),
-  countReposYouDontOwn: Optional(Boolean2({ description: "This group's own countReposYouDontOwn; it needs at least one source." }))
-}, { additionalProperties: false });
-var ConfigSchema = _Object_({
-  schemaVersion: SchemaVersion,
-  timezone: Optional(TimeZone),
-  sources: _Array_(Source, { minItems: 1, maxItems: 99 }),
-  groups: Optional(_Array_(Group, { minItems: 1, maxItems: 20 })),
-  private: Optional(_Object_({
-    default: Optional(Enum(["totals"], { description: "Private repos appear only in totals." })),
-    anonymousRows: Optional(_Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: Optional(AnonymousShow) }, { additionalProperties: false }), {
-      maxItems: 500,
-      description: 'Private repos shown as "Private project N": each by node ID, with its number N and, optionally, what its own row shows.'
-    })),
-    anonymousShow: Optional(Enum(ANONYMOUS_SHOW_LEVELS, {
-      description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`
-    })),
-    showCount: Optional(Boolean2({
-      description: `Publish how many private repos were counted. A count of 1 or 2 points at specific projects. Default ${DEFAULTS.showCount}.`
-    }))
-  }, { additionalProperties: false })),
-  named: Optional(_Object_({
-    repos: Optional(_Array_(RepoNodeId, { maxItems: 500, description: "Private repos shown by name." })),
-    owners: Optional(_Array_(OwnerLogin, { maxItems: 100, description: "Owners shown by name." }))
-  }, { additionalProperties: false })),
-  firstReviewTimes: Optional(Boolean2({
-    description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's. Default ${DEFAULTS.firstReviewTimes}.`
-  })),
-  countReposYouDontOwn: Optional(Boolean2({
-    description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`
-  })),
-  coAuthoredLines: Optional(Enum(["none", "split", "full"], {
-    description: `Lines from a commit someone else is also on (another author, or a Co-authored-by trailer that isn't a bot or empty): none, split equally between them, or full. Such commits still count as commits. Default ${DEFAULTS.coAuthoredLines}.`
-  })),
-  exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning."), { maxItems: 100 })),
-  languages: Optional(_Object_({
-    top: Optional(Integer({
-      minimum: 3,
-      maximum: 8,
-      description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`
-    })),
-    minShare: Optional(Number2({
-      minimum: 0,
-      maximum: 0.2,
-      description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
-    }))
-  }, { additionalProperties: false })),
-  cards: Optional(_Object_({
-    trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
-      maxItems: 3,
-      description: "Up to three trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels."
-    }))
-  }, { additionalProperties: false }))
-}, {
-  additionalProperties: false,
-  title: "Tallied config",
-  description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
-});
-function resolveConfig(config) {
-  const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
-  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
-  return {
-    schemaVersion: config.schemaVersion,
-    timezone: config.timezone,
-    sources: config.sources,
-    groups: groups.map((group) => ({
-      label: group.label,
-      sources: group.sources ?? [],
-      repos: group.repos ?? [],
-      countReposYouDontOwn: group.countReposYouDontOwn ?? countReposYouDontOwn
-    })),
-    private: {
-      default: "totals",
-      anonymousRows: (config.private?.anonymousRows ?? []).map((row) => ({
-        id: row.id,
-        number: row.number,
-        show: row.show ?? config.private?.anonymousShow ?? DEFAULTS.anonymousShow
-      })),
-      showCount: config.private?.showCount ?? DEFAULTS.showCount
-    },
-    named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
-    firstReviewTimes: config.firstReviewTimes ?? DEFAULTS.firstReviewTimes,
-    countReposYouDontOwn,
-    coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
-    exclude: config.exclude ?? [],
-    languages: {
-      top: config.languages?.top ?? DEFAULTS.languagesTop,
-      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare
-    },
-    cards: { trophies: config.cards?.trophies ?? [] }
-  };
 }
 // node_modules/.bun/yaml@2.9.1/node_modules/yaml/dist/index.js
 var composer = require_composer();
