@@ -139,10 +139,18 @@ export function faceFamilies(preset: Preset): Record<FaceRole, string> {
 }
 
 /**
- * A logo whose owner allows it only in black or white (cards/language-logos.ts): black on light, white on dark, exactly,
- * whatever the preset's text colors are.
+ * The color for a logo whose owner allows it only in black or white (cards/language-logos.ts), in each mode, from the
+ * card's tallied.mono-logo token: black on light, white on dark, exactly, whatever the preset's text colors are.
  */
-export const MONO_LOGO: Readonly<Record<Mode, string>> = { light: "#000000", dark: "#ffffff" };
+export const MONO_LOGO: Readonly<Record<Mode, string>> = (() => {
+  const value = (tokens.card.$extensions as Record<string, unknown>)["tallied.mono-logo"] as Record<string, unknown>;
+  const hex = (mode: Mode) => {
+    const color = value?.[mode];
+    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`card's mono-logo has no ${mode}`);
+    return color;
+  };
+  return { light: hex("light"), dark: hex("dark") };
+})();
 
 function colorRules(values: Record<ColorRole, string>, mode: Mode): string {
   const roles = COLOR_ROLES.map(
@@ -163,10 +171,14 @@ export function themeCss(preset: Preset, mode: CardMode): string {
     const values = colors(preset, mode);
     return `${colorRules(values, mode)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
   }
+  // A logo that shows only in one scheme (cards/profile.tsx) is drawn twice on auto, each under the scheme it suits.
+  const schemes =
+    ".only-dark{display:none}@media (prefers-color-scheme: dark){.only-light{display:none}.only-dark{display:inline}}";
   const light = colors(preset, "light");
   const dark = colors(preset, "dark");
   return (
     `${colorRules(light, "light")}${border(light)}@media (prefers-color-scheme: dark){${colorRules(dark, "dark")}${border(dark)}}` +
+    schemes +
     `@media (prefers-contrast: more){${contrast(light)}}` +
     `@media (prefers-color-scheme: dark) and (prefers-contrast: more){${contrast(dark)}}`
   );
