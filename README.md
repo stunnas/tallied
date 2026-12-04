@@ -228,3 +228,9 @@ equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL 
 with its `OFL.txt` (see that folder's README), and so are the Noto subsets the tests use in
 `packages/render-cards/src/fonts/fixtures/`, each with its family's `OFL.txt` beside it; HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
 and `src/text/shape.ts` inline, are under the licenses in `packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt`.
+The language logos in `packages/render-cards/src/cards/language-logos.ts` are paths from
+[Simple Icons](https://github.com/simple-icons/simple-icons), under CC0 1.0, and each stays its owner's trademark,
+used only to name the language. Only logos whose owners' guidelines and licences allow a card to draw them are kept,
+each listed with its licence and any credit in `packages/render-cards/logos/language-logos.json` and
+`LOGO-CREDITS.txt` beside it; `packages/render-cards/scripts/language-logos.ts` says how to update them. Every other
+language keeps the three-dot mark.
