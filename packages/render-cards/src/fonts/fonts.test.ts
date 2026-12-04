@@ -89,6 +89,7 @@ describe("choosing a face", () => {
   test("a variable font is pinned at the weight, clamped to its range, with other axes at their defaults", () => {
     expect(chooseFace({ family: "Geist", weight: 600 })).toEqual({
       path: "geist/Geist[wght].ttf",
+      remote: false,
       weight: 600,
       axes: { wght: 600 },
     });
@@ -107,6 +108,7 @@ describe("choosing a face", () => {
   test("static files give the nearest weight: the heavier on a tie above 500, the lighter up to it", () => {
     expect(chooseFace({ family: "IBM Plex Mono", weight: 500 })).toEqual({
       path: "ibmplexmono/IBMPlexMono-Medium.ttf",
+      remote: false,
       weight: 500,
       axes: {},
     });
@@ -114,6 +116,18 @@ describe("choosing a face", () => {
     expect(chooseFace({ family: "IBM Plex Mono", weight: 450 }).weight).toBe(400);
     expect(chooseFace({ family: "IBM Plex Mono", weight: 900 }).weight).toBe(700);
     expect(chooseFace({ family: "VT323", weight: 700 }).weight).toBe(400);
+  });
+
+  test("a remote family is pinned from its manifest entry, and needs a remote source to be read", async () => {
+    expect(chooseFace({ family: "Noto Sans SC", weight: 700 })).toEqual({
+      path: "notosanssc/NotoSansSC[wght].ttf",
+      remote: true,
+      weight: 700,
+      axes: { wght: 700 },
+    });
+    await expect(subsetFace({ family: "Noto Sans SC", weight: 700 }, "漢", FONTS)).rejects.toThrow(
+      "needs a remote font source",
+    );
   });
 
   test("a family Tallied doesn't ship is refused", () => {

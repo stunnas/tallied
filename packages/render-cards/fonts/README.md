@@ -12,6 +12,19 @@ Cards are meant to embed only a subset of a file, never the whole of it: only th
 variation axis pinned, under a neutral name such as `f1`. The subset keeps the font's copyright and license notices
 and drops its family and font names, since some of these families reserve their names for unmodified copies.
 
+## Fonts for other scripts
+
+Arabic, Hebrew, Chinese (Simplified and Traditional), Japanese, Korean and emoji come from Noto families too big to
+keep here (the four CJK families alone are about 50 MB). `remote.json` pins each at the same google/fonts commit, with
+its size, SHA-256, git blob ID and variation axes, and lists, in the order text falls back to them, the code points
+each covers that none before it does. A run downloads one only when a card's text has a character no preset face
+covers and that font does (`src/fonts/remote.ts`), and uses it only if its size and SHA-256 match.
+
+`bun packages/render-cards/scripts/remote-fonts.ts <folder>` rewrites `remote.json` from the files downloaded into a
+folder laid out like google/fonts' `ofl/`. The tests use small subsets of five of them, in `src/fonts/fixtures/`, made
+with fontTools' `pyftsubset` (`--text` with the test characters, `--layout-features='*'`, `--no-hinting`), which keeps
+their variation axes; like the families they come from, they're under the SIL Open Font License 1.1.
+
 ## Updating
 
 1. Copy the new files and `OFL.txt` from google/fonts into the family's folder, and set the commit and its date in

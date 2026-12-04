@@ -2,7 +2,9 @@
 //
 // Each style draws through a chain of faces: the preset's face for the style's role (display, text or mono), then the
 // preset's other faces, at the style's weight, so a character its own face lacks falls back to another embedded face
-// first (measure.ts); after them comes the generic family, for characters no embedded face covers.
+// first (measure.ts). When the style's text has characters none of those covers, and a remote source is given, the
+// remote fonts that cover them come next, in remote.ts's order (Arabic, Hebrew, Chinese, Japanese, Korean, emoji),
+// downloaded only then. After them comes the generic family, for characters no embedded face covers.
 //
 // Measuring needs a face before the card's final text is known, since fitting decides it, so it takes two passes:
 // prepare() cuts each face down to every candidate text that may use it (plus "…") and loads shapers; after layout,
@@ -12,7 +14,8 @@
 
 import { type FaceRequest, subsetFace } from "../fonts/faces.ts";
 import { fontFace } from "../fonts/font-face.ts";
-import { ELLIPSIS, type Fitted, fit, runs } from "../text/measure.ts";
+import { REMOTE_FONTS, type RemoteSource, remoteFor } from "../fonts/remote.ts";
+import { ELLIPSIS, type Fitted, fit, graphemes, neededCodePoints, runs } from "../text/measure.ts";
 import { loadShaper, type Shaper } from "../text/shape.ts";
 import { type FaceRole, faceFamilies, type Preset, STYLES, type TypeStyle } from "./theme.ts";
 
@@ -60,7 +63,12 @@ function chainFor(preset: Preset, style: TypeStyle): FaceRequest[] {
 
 const keyOf = (request: FaceRequest) => `${request.family}|${request.weight}|${request.opticalSize ?? ""}`;
 
-export async function prepareFonts(preset: Preset, texts: readonly CardText[], fontsDir: URL): Promise<CardFonts> {
+export async function prepareFonts(
+  preset: Preset,
+  texts: readonly CardText[],
+  fontsDir: URL,
+  remote?: RemoteSource,
+): Promise<CardFonts> {
   const faces = new Map<string, Face>();
   const chains = new Map<TypeStyle, Face[]>();
   const allowed = new Map<TypeStyle, Set<string>>();
@@ -87,10 +95,43 @@ export async function prepareFonts(preset: Preset, texts: readonly CardText[], f
   const dispose = () => {
     for (const face of all) face.shaper?.dispose();
   };
+  const load = async (face: Face) => {
+    const text = [...face.candidates, ELLIPSIS].join("");
+    face.shaper = await loadShaper((await subsetFace(face.request, text, fontsDir, remote)).bytes);
+  };
   try {
-    for (const face of all) {
-      const text = [...face.candidates, ELLIPSIS].join("");
-      face.shaper = await loadShaper((await subsetFace(face.request, text, fontsDir)).bytes);
+    for (const face of all) await load(face);
+    if (remote !== undefined) {
+      // For each style, the remote fonts that cover a grapheme none of its preset faces does, appended in their order.
+      for (const [style, chain] of chains) {
+        const wanted = new Set<string>();
+        for (const text of allowed.get(style) ?? []) {
+          for (const grapheme of graphemes(text)) {
+            const needed = neededCodePoints(grapheme);
+            if (chain.some((face) => needed.every((cp) => face.shaper?.covers(cp)))) continue;
+            for (const cp of needed) {
+              if (!chain.some((face) => face.shaper?.covers(cp))) {
+                const font = remoteFor(cp);
+                if (font !== undefined) wanted.add(font.family);
+              }
+            }
+          }
+        }
+        const metrics = STYLES[style];
+        for (const font of REMOTE_FONTS.filter((f) => wanted.has(f.family))) {
+          const request: FaceRequest = { family: font.family, weight: metrics.weight, opticalSize: metrics.size };
+          const key = keyOf(request);
+          let face = faces.get(key);
+          if (face === undefined) {
+            face = { key, request, candidates: new Set(), drawn: new Set() };
+            faces.set(key, face);
+            all.push(face);
+          }
+          for (const text of allowed.get(style) ?? []) face.candidates.add(text);
+          chain.push(face);
+        }
+      }
+      for (const face of all) if (face.shaper === undefined) await load(face);
     }
   } catch (error) {
     dispose();
@@ -133,7 +174,7 @@ export async function prepareFonts(preset: Preset, texts: readonly CardText[], f
       for (const face of all) {
         const text = [...face.drawn].join("");
         if (text === "") continue;
-        const subset = await subsetFace(face.request, text, fontsDir);
+        const subset = await subsetFace(face.request, text, fontsDir, remote);
         const name = `f${names.size + 1}`;
         names.set(face.key, name);
         // Declared at the weight the style asks for, even when the family's nearest is another (VT323 has only 400):

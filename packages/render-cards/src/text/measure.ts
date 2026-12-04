@@ -38,8 +38,13 @@ export interface Run {
   readonly em: number;
 }
 
+/** The code points a face must have to draw `grapheme`: all of them but joiners and variation selectors. */
+export function neededCodePoints(grapheme: string): number[] {
+  return [...grapheme].filter((char) => !IGNORABLE.test(char)).map((char) => char.codePointAt(0) ?? 0);
+}
+
 function faceFor(grapheme: string, faces: readonly Shaper[]): number | undefined {
-  const codePoints = [...grapheme].filter((char) => !IGNORABLE.test(char)).map((char) => char.codePointAt(0) ?? 0);
+  const codePoints = neededCodePoints(grapheme);
   if (codePoints.length === 0) return faces.length > 0 ? 0 : undefined;
   const index = faces.findIndex((face) => codePoints.every((cp) => face.covers(cp)));
   return index === -1 ? undefined : index;
