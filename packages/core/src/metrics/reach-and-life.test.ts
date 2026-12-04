@@ -20,7 +20,8 @@ function repoDay(
 }
 
 // Generated on 1 July 2026 (UTC). r1 (public) was last active on 3 January, 179 days before; r2 (named) on 2 January,
-// 180 days before; r3 (public) never in the file; r4 is anonymous, with activity that must never count.
+// 180 days before; r3 (public) has no activity in the file; r4 is anonymous, at counts, with activity that must never
+// count.
 function file(extra: Partial<DataFile> = {}): DataFile {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -49,7 +50,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
     repoDays: [
       repoDay("2026-01-03", "r1", { commits: 1, linesAdded: 50, linesRemoved: 10, testLines: 12, releases: 1 }),
       repoDay("2026-01-02", "r2", { commits: 1, linesAdded: 30, linesRemoved: 10, testLines: 18 }),
-      repoDay("2026-06-30", "r4", { commits: 5 }),
+      { date: "2026-06-30", repo: "r4", ...NONE, commits: 5, ...QUIET },
       // An anonymous row at counts: no lines.
       { date: "2026-01-02", repo: "r4", ...NONE, commits: 1, ...QUIET },
     ],
@@ -64,6 +65,8 @@ describe("reach", () => {
 
   test("never counts an anonymous repo, keeps to a span, and gives no followers when the file has none", () => {
     expect(reach(file(), { from: "2026-01-03" }).reposContributedTo).toBe(1);
+    // Up to the 2nd, only r2 was active: r1's day is the 3rd.
+    expect(reach(file(), { to: "2026-01-02" }).reposContributedTo).toBe(1);
     const { followers: _, ...withoutFollowers } = file();
     expect(reach(withoutFollowers).followers).toBeUndefined();
   });
@@ -92,12 +95,33 @@ describe("projectLife", () => {
   test("judges activity up to the span's last day, so a repo is active as of an earlier day", () => {
     const back = projectLife(file(), { to: "2026-03-01" });
     expect(back.repos.map((repo) => repo.state)).toEqual(["active", "active", "dormant"]);
-    // r3 was created after the 1st of January, so a span ending then started only r1.
-    expect(projectLife(file(), { to: "2025-12-31" }).startedByMonth).toEqual([{ month: "2025-11", count: 1 }]);
+    // r2 and r3 were created in January 2026, so a span ending on 31 December has only r1, and none of its activity.
+    const early = projectLife(file(), { to: "2025-12-31" });
+    expect(early.repos).toEqual([
+      { key: "r1", name: "octo-cat/site", created: "2025-11-20", lastActive: undefined, state: "dormant" },
+    ]);
+    expect(early.startedByMonth).toEqual([{ month: "2025-11", count: 1 }]);
+  });
+
+  test("doesn't let the span's first day change a repo's state, and lists a repo with no creation day", () => {
+    const later = projectLife(file(), { from: "2026-02-01" });
+    expect(later.repos.map((repo) => repo.state)).toEqual(["active", "dormant", "dormant"]);
+    const undated = file({ repos: [{ key: "r1", kind: "public", name: "octo-cat/site" }] });
+    expect(projectLife(undated)).toEqual({
+      repos: [{ key: "r1", name: "octo-cat/site", created: undefined, lastActive: "2026-01-03", state: "active" }],
+      active: 1,
+      dormant: 0,
+      startedByMonth: [],
+    });
   });
 });
 
 describe("testShare", () => {
+  test("gives a share of 0 when there are lines but none in tests", () => {
+    const untested = file({ days: [day("2026-01-02", { commits: 1, linesAdded: 10, linesRemoved: 0 })] });
+    expect(testShare(untested)).toEqual({ testLines: 0, lines: 10, share: 0 });
+  });
+
   test("gives test lines out of all lines, and undefined for a repo with no lines shown or no lines", () => {
     expect(testShare(file())).toEqual({ testLines: 30, lines: 100, share: 0.3 });
     expect(testShare(file(), { repo: "r2" })).toEqual({ testLines: 18, lines: 40, share: 0.45 });
@@ -118,5 +142,15 @@ describe("releases", () => {
     });
     expect(releases(file(), { repo: "r1" })).toEqual({ releases: 1, byMonth: [{ month: "2026-01", count: 1 }] });
     expect(releases(file(), { repo: "r2" })).toEqual({ releases: 0, byMonth: [] });
+  });
+});
+
+describe("an empty file", () => {
+  test("gives zeros, no followers, no months and no test share", () => {
+    const { followers: _, ...rest } = file({ repos: [], days: [], repoDays: [] });
+    expect(reach(rest)).toEqual({ stars: 0, forks: 0, reposContributedTo: 0, followers: undefined });
+    expect(projectLife(rest)).toEqual({ repos: [], active: 0, dormant: 0, startedByMonth: [] });
+    expect(testShare(rest)).toBeUndefined();
+    expect(releases(rest)).toEqual({ releases: 0, byMonth: [] });
   });
 });

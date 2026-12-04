@@ -18,16 +18,22 @@ export type MetricScope = (
 
 export type Row = GroupDayRow | RepoDayRow;
 
+/** A span of days, both ends included, for a metric over the whole file rather than one group or repo. */
+export type MetricSpan = Pick<MetricScope, "from" | "to"> & { readonly group?: never; readonly repo?: never };
+
+/** Whether a YYYY-MM-DD date is in a span, both ends included. */
+export function inSpan(date: string, span: { readonly from?: string; readonly to?: string }): boolean {
+  return (span.from === undefined || date >= span.from) && (span.to === undefined || date <= span.to);
+}
+
 /** The rows a scope picks, in date order. */
 export function rowsIn(file: DataFile, scope: MetricScope): Row[] {
-  const inSpan = (date: string) =>
-    (scope.from === undefined || date >= scope.from) && (scope.to === undefined || date <= scope.to);
   if (scope.repo !== undefined) {
     const key = scope.repo;
-    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date));
+    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date, scope));
   }
   const group = scope.group ?? null;
-  return file.days.filter((row) => row.group === group && inSpan(row.date));
+  return file.days.filter((row) => row.group === group && inSpan(row.date, scope));
 }
 
 /** Whether the scope's rows can show lines and languages: always for groups, by the row's level for a repo. */

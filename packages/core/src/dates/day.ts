@@ -75,3 +75,11 @@ export function monthsBetween(first: string, last: string): string[] {
     }
   }
 }
+
+/** Each month from the first to the last in `byMonth`, in order, with `empty()` for a month it doesn't have. */
+export function filledMonths<T>(byMonth: ReadonlyMap<string, T>, empty: () => T): { month: string; value: T }[] {
+  const months = [...byMonth.keys()].sort();
+  const [first, last] = [months[0], months.at(-1)];
+  if (first === undefined || last === undefined) return [];
+  return monthsBetween(first, last).map((month) => ({ month, value: byMonth.get(month) ?? empty() }));
+}
