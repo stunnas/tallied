@@ -18,8 +18,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["bun"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "@tallied/render-cards"
+    "jsx": "react-jsx"
   },
   "include": [
     "packages/*/src/**/*.ts",
