@@ -318,6 +318,19 @@
           ],
           "description": "light, dark, or auto to follow the reader's color scheme. Default auto."
         },
+        "languageColors": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "language"
+            },
+            {
+              "type": "string",
+              "const": "preset"
+            }
+          ],
+          "description": "language to draw each language in its own color (GitHub's), fitted to the card; preset for the preset's chart colors. Default language."
+        },
         "trophies": {
           "type": "array",
           "items": {

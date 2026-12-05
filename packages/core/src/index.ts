@@ -125,6 +125,7 @@ export {
   wideningChanges,
 } from "./publish/widening.ts";
 export {
+  CARD_LANGUAGE_COLORS,
   CARD_LAYOUTS,
   CARD_MODES,
   CARD_PRESETS,

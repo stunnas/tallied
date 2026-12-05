@@ -44,6 +44,11 @@ export const CARD_PRESETS = [
 ] as const;
 /** Light, dark, or following the reader's color scheme. */
 export const CARD_MODES = ["auto", "light", "dark"] as const;
+/**
+ * Where a card's language colors come from: each language's own (GitHub's color for it), or the preset's chart colors
+ * (render-cards' LANGUAGE_COLOR_SOURCES; the Action's profile-card test keeps the two lists equal).
+ */
+export const CARD_LANGUAGE_COLORS = ["language", "preset"] as const;
 
 export const DEFAULTS = {
   countReposYouDontOwn: true,
@@ -63,6 +68,7 @@ export const DEFAULTS = {
   cardLayout: "signal",
   cardPreset: "signal",
   cardMode: "auto",
+  cardLanguageColors: "language",
 } as const;
 
 const Source = Type.Object(
@@ -216,6 +222,14 @@ export const ConfigSchema = Type.Object(
               },
             ),
           ),
+          languageColors: Type.Optional(
+            Type.Union(
+              CARD_LANGUAGE_COLORS.map((name) => Type.Literal(name)),
+              {
+                description: `language to draw each language in its own color (GitHub's), fitted to the card; preset for the preset's chart colors. Default ${DEFAULTS.cardLanguageColors}.`,
+              },
+            ),
+          ),
           trophies: Type.Optional(
             Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
               maxItems: SHOWN_TROPHIES,
@@ -271,6 +285,7 @@ export interface ResolvedConfig {
     readonly layout: (typeof CARD_LAYOUTS)[number];
     readonly preset: (typeof CARD_PRESETS)[number];
     readonly mode: (typeof CARD_MODES)[number];
+    readonly languageColors: (typeof CARD_LANGUAGE_COLORS)[number];
     readonly trophies: readonly string[];
   };
 }
@@ -310,6 +325,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
       layout: config.cards?.layout ?? DEFAULTS.cardLayout,
       preset: config.cards?.preset ?? DEFAULTS.cardPreset,
       mode: config.cards?.mode ?? DEFAULTS.cardMode,
+      languageColors: config.cards?.languageColors ?? DEFAULTS.cardLanguageColors,
       trophies: config.cards?.trophies ?? [],
     },
   };
