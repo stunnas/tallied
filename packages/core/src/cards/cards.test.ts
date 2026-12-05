@@ -307,6 +307,26 @@ describe("the Commit style card's figures", () => {
     expect([figures.smallShare, figures.smallLines]).toEqual([0.6, 50]);
   });
 
+  test("merges are skipped: they leave the count, Other and the Conventional share", () => {
+    // 6 commits, 2 of them merges (typed none, with no subject length or size); 1 untyped non-merge commit.
+    const figures = commitStyleFigures(
+      file([
+        day(FIRST, {
+          commits: 6,
+          commitTypes: { feat: 2, fix: 1, none: 3 },
+          subjectLengths: [0, 4, 0, 0, 0],
+          commitSizes: [4, 0, 0, 0, 0, 0],
+        }),
+      ]),
+    );
+    expect(figures.commits).toBe(4);
+    expect(figures.types.map((t) => [t.type, t.share])).toEqual([
+      ["feat", 0.5],
+      ["fix", 0.25],
+    ]);
+    expect([figures.other, figures.conventionalShare, figures.smallShare]).toEqual([0.25, 0.75, 1]);
+  });
+
   test("an untyped commit is never a named type, and an empty year has no ranges and no types", () => {
     const untyped = commitStyleFigures(
       file([
@@ -333,7 +353,7 @@ describe("the Projects card's figures", () => {
     { key: "r2", kind: "public", name: "octo/two", stars: 90, created: "2020-01-01" },
     { key: "r3", kind: "named", name: "octo/secret", stars: 1000, created: "2020-01-01" },
     { key: "r4", kind: "public", name: "octo/three", stars: 5, created: "2020-01-01" },
-    { key: "r5", kind: "public", name: "octo/four", stars: 1, created: "2020-01-01" },
+    { key: "r5", kind: "public", name: "octo/four", created: "2020-01-01" },
   ];
   type RepoDay = DataFile["repoDays"][number];
   const repoDay = (date: string, repo: string, extra: Partial<RepoDay> = {}): RepoDay => ({
@@ -350,12 +370,15 @@ describe("the Projects card's figures", () => {
     const repoDays = [
       // r1 was active early in the year, so it counts as active in the year but is quiet now (over 180 days ago).
       repoDay(FIRST, "r1", { commits: 1, releases: 2 }),
+      // Releases before the year aren't counted, for the repo or in all.
+      repoDay(addDays(FIRST, -1), "r1", { releases: 5 }),
       repoDay("2026-12-01", "r2", { commits: 1 }),
       repoDay("2026-11-01", "r3", { commits: 1 }),
     ];
     const figures = projectsFigures(file(days, { repos, repoDays, followers: 7, privateRepos: 2 }));
     expect([figures.reposActive, figures.active, figures.quiet]).toEqual([3, 2, 3]);
-    expect([figures.stars, figures.followers, figures.releases]).toEqual([1101, 7, 2]);
+    // r5 has no star count: it counts as none.
+    expect([figures.stars, figures.followers, figures.releases]).toEqual([1100, 7, 2]);
     expect(figures.testShare).toBeCloseTo(0.25);
     // Public repos only, most stars first, ties by name; the named private repo, with the most stars, isn't listed.
     expect(figures.top).toEqual([
