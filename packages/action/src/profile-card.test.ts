@@ -93,7 +93,7 @@ describe("the profile card from a data file", () => {
       FONTS,
     );
     expect(card.alt).toBe(
-      "@octo, past year: 0 commits (merges skipped), 0 PRs merged, 0 reviews, 0-day streak. Languages: no languages yet. 1 public repo (private work counted, not named).",
+      "@octo, past year: 0 commits (merge commits skipped), 0 PRs merged, 0 reviews, 0-day streak. Languages: no languages yet. 1 public repo (private work counted, not named).",
     );
   });
 });
