@@ -68,7 +68,8 @@ export interface Releases {
   readonly byMonth: readonly MonthCount[];
 }
 
-type PublicOrNamedRepo = Extract<DataFileRepo, { kind: "public" | "named" }>;
+/** A repo with an entry of its own: public, or private and named. */
+export type PublicOrNamedRepo = Extract<DataFileRepo, { kind: "public" | "named" }>;
 
 /** The public and named repos, which have entries of their own. */
 function publicAndNamedRepos(file: DataFile): PublicOrNamedRepo[] {

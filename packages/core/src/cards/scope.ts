@@ -6,6 +6,7 @@
 // subject only when it has an entry of its own as public or named, so a private repo with an anonymous row, or none,
 // never gets a card.
 
+import type { PublicOrNamedRepo } from "../metrics/reach-and-life.ts";
 import type { MetricScope } from "../metrics/scope.ts";
 import type { ScopedCard } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -43,7 +44,7 @@ export function scopeLabel(file: DataFile, scope?: CardScope): ScopeLabel | unde
 }
 
 /** A shown repo's entry by its key: public or named, the only kinds a card may be for; anything else throws. */
-export function shownRepo(file: DataFile, key: string): Extract<DataFile["repos"][number], { stars?: number }> {
+export function shownRepo(file: DataFile, key: string): PublicOrNamedRepo {
   const repo = file.repos.find((r) => r.key === key);
   if (repo === undefined || repo.kind === "anonymous") throw new Error("a scoped card's repo isn't public or named");
   return repo;
