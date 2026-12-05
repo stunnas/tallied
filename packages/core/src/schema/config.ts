@@ -50,6 +50,11 @@ export const CARD_MODES = ["auto", "light", "dark"] as const;
  */
 export const CARD_LANGUAGE_COLORS = ["language", "preset"] as const;
 /**
+ * The presets that take their own colors for languages unless tallied.yml sets languageColors (render-cards'
+ * PRESET_COLORED; the Action's profile-card test keeps the two equal).
+ */
+export const CARD_PRESET_COLORED = ["monochrome", "high-contrast"] as const;
+/**
  * What marks each language on a card: its logo, or a square in its color (render-cards' LANGUAGE_MARKS; the Action's
  * profile-card test keeps the two lists equal).
  */
@@ -231,8 +236,7 @@ export const ConfigSchema = Type.Object(
             Type.Union(
               CARD_LANGUAGE_COLORS.map((name) => Type.Literal(name)),
               {
-                description:
-                  "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset and every other preset language.",
+                description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset and every other preset language.`,
               },
             ),
           ),

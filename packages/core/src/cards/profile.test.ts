@@ -83,6 +83,21 @@ describe("the profile card's figures", () => {
     expect(figures.languages.map((l) => l.name)).toEqual(["TypeScript", "Rust", "Other"]);
   });
 
+  test("each language carries the color GitHub draws it in, and Other none", () => {
+    const languages = [
+      { name: "TypeScript", added: 900, removed: 0 },
+      { name: "Rust", added: 90, removed: 0 },
+      { name: "Go", added: 10, removed: 0 },
+    ];
+    const config = { ...CONFIG, languages: { top: 5, minShare: 0.05 } };
+    const figures = profileFigures(file([day("2026-06-01", { languages })]), config, "example");
+    expect(figures.languages.map(({ name, color }) => ({ name, color }))).toEqual([
+      { name: "TypeScript", color: "#3178c6" },
+      { name: "Rust", color: "#dea584" },
+      { name: "Other", color: undefined },
+    ]);
+  });
+
   test("refuses a login that isn't a GitHub login, since it's drawn on the card", () => {
     for (const login of ["", "-example", "exa mple", "example\u202e", "a".repeat(40)]) {
       expect(() => profileFigures(file([]), CONFIG, login)).toThrow("isn't a GitHub login");

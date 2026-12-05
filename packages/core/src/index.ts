@@ -129,6 +129,7 @@ export {
   CARD_LANGUAGE_MARKS,
   CARD_LAYOUTS,
   CARD_MODES,
+  CARD_PRESET_COLORED,
   CARD_PRESETS,
   type Config,
   type ConfigGroup,

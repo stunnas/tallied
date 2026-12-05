@@ -75,6 +75,7 @@ describe("extractLanguages", () => {
     ["extensions that aren't a list", "Go:\n  type: programming\n  extensions: .go\n", /plain file names/],
     ["a color that isn't #rrggbb", 'Go:\n  type: programming\n  color: "#0ad"\n', /isn't #rrggbb/],
     ["a color that's a CSS name", "Go:\n  type: programming\n  color: blue\n", /isn't #rrggbb/],
+    ["a color that's a number", "Go:\n  type: programming\n  color: 123\n", /isn't #rrggbb/],
   ])("refuses a language with %s", (_, yaml, error) => {
     expect(() => extractLanguages(yaml)).toThrow(error);
   });
