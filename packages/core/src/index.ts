@@ -6,6 +6,7 @@ export { type ProjectsFigures, projectsFigures } from "./cards/projects.ts";
 export { type HourRange, type PullRequestsFigures, pullRequestsFigures } from "./cards/pull-requests.ts";
 export { type RhythmFigures, rhythmFigures } from "./cards/rhythm.ts";
 export { type CardScope, type ResolvedScope, resolveCardScope, type ScopeLabel } from "./cards/scope.ts";
+export { type SplitFigures, type SplitSide, splitFigures } from "./cards/split.ts";
 export { CARD_LANGUAGES } from "./cards/year.ts";
 export {
   COMMIT_SIZE_BIN_TEXT,
