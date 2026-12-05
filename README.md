@@ -232,8 +232,8 @@ no browser and nothing installed at run time. A user's workflow (`template/.gith
 each job's permissions) calls it pinned to a commit SHA, once per job, so each job holds only what it needs:
 
 - `read` holds the source tokens and can only read. `command: read` reads the config and the deployed baseline,
-  applies the widening gate, collects from the sources the approved config lists, publishes, and runs the leak test,
-  the card check and the data file's size limit; the job uploads the files only if all pass.
+  applies the widening gate, collects from the sources the approved config lists, publishes, draws the cards, and runs
+  the leak test, the card check and the data file's size limit; the job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
@@ -257,6 +257,18 @@ waiting in its job summary, by its place in `tallied.yml`, never by an ID or log
 no `tallied.json` yet, has nothing approved, so it collects nothing until its owner approves the sources. A baseline
 that exists but can't be read stops any run without approval, so a passing failure never resets what was approved.
 Approval is only as safe as the default branch and the Pages site; `template/README.md` says how to protect both.
+
+**Cards** (`packages/action/src/draw-cards.ts`). Each run draws the seven cards, each extra card in `cards.scoped` and
+the Split card from the data file it just made, at both widths, in the look `tallied.yml` sets, and publishes them
+beside `tallied.json`: `cards/<card>.svg` (830 px) and `cards/<card>-narrow.svg` (410 px), `cards/split.svg`, and
+`cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path.
+`cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
+card, loaded from the Pages site, with its alt text. Every card goes through the leak test and the card check like the
+data file. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs): their
+base64 holds many short "words" by chance, any of which could match a short private name and stop every run. The card
+check reads the card as published, and refuses a font from anywhere else. Fonts for other scripts are downloaded only
+when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
+run's own in the runner's temp folder, each checked against its size and SHA-256 (`packages/render-cards/fonts/README.md`).
 
 The bundle is committed, with the license notices of the third-party code inside it
 (`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
@@ -287,7 +299,9 @@ Linguist's language names, types, colors, extensions and file names, and its ven
 copies the path rules of its `generated.rb` and rewrites vendored patterns that backtrack badly (`VENDOR_REWRITES`) to
 equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL Open Font License 1.1, each family
 with its `OFL.txt` (see that folder's README), and so are the Noto subsets the tests use in
-`packages/render-cards/src/fonts/fixtures/`, each with its family's `OFL.txt` beside it; HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
+`packages/render-cards/src/fonts/fixtures/`, each with its family's `OFL.txt` beside it, and the subsets of Noto Sans
+Arabic, Hebrew, SC, TC, JP and KR and Noto Emoji a card embeds when its text needs them, downloaded from google/fonts
+(each family's `OFL.txt` is in its folder there); HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
 and `src/text/shape.ts` inline, are under the licenses in `packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt`.
 The language logos in `packages/render-cards/src/cards/language-logos.ts` come from
 [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0 1.0), [devicon](https://github.com/devicons/devicon)
