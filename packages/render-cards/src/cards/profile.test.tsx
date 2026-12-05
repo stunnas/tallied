@@ -334,6 +334,47 @@ describe("the language marks", () => {
       }
     }
   });
+
+  test("every logo passes the card check as a one-color shape too: black or white on Monochrome, tinted when recolored", async () => {
+    const names = Object.keys(LANGUAGE_LOGOS);
+    const looks = [
+      { ...NARROW, preset: "monochrome", mode: "auto" },
+      { ...NARROW, mode: "auto", languageLogos: "recolor" },
+    ] as const;
+    for (let i = 0; i < names.length; i += 4) {
+      for (const look of looks) expect(await legendOf(names.slice(i, i + 4), look)).toContain("<svg");
+    }
+  });
+
+  test("on Monochrome, a logo its owner asks not be recolored is its one-color shape in black or white, credited", async () => {
+    const java = LANGUAGE_LOGOS.Java;
+    const solidity = LANGUAGE_LOGOS.Solidity;
+    if (java?.color !== "own" || solidity?.color !== "own") throw new Error("Java and Solidity are own-color logos");
+    const svg = await legendOf(["Java", "Solidity"], { ...NARROW, preset: "monochrome" });
+    for (const [color] of java.colors) expect(svg).not.toContain(`fill="${color}"`);
+    expect(svg.match(/<g class="fill-mono-logo" transform="translate\(0 [0-9.]+\) scale\([0-9.]+\)">/g)).toHaveLength(
+      2,
+    );
+    expect(svg).toContain(".fill-mono-logo{fill:#ffffff}");
+    expect(svg).toContain(solidity.credit ?? "a credit");
+    // With the languages' own colors asked for, Monochrome draws them in their own colors again.
+    const colored = await legendOf(["Java"], { ...NARROW, preset: "monochrome", languageColors: "language" });
+    expect(colored).not.toContain('fill-mono-logo"');
+    expect(colored).toContain(`fill="${java.colors[0]?.[0]}"`);
+  });
+
+  test("set to recolor, every logo is tinted in its language's color, whatever its owner allows", async () => {
+    const svg = await legendOf(["Java", "GraphQL", "TypeScript"], { ...NARROW, languageLogos: "recolor" });
+    // Java takes its logo's blue as its own color; GraphQL and TypeScript, with none here, chart colors.
+    const tinted = svg.match(
+      /<g class="fill-(?:lang|chart)-[0-9]" transform="translate\(0 [0-9.]+\) scale\([0-9.]+\)">/g,
+    );
+    expect(tinted).toHaveLength(3);
+    expect(svg).toContain('<g class="fill-lang-1" transform=');
+    expect(svg).not.toContain('class="fill-mono-logo"');
+    const java = LANGUAGE_LOGOS.Java;
+    for (const [color] of java?.color === "own" ? java.colors : []) expect(svg).not.toContain(`fill="${color}"`);
+  });
 });
 
 /** A string as a regular expression matching it exactly. */

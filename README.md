@@ -167,7 +167,7 @@ The Languages card (`packages/render-cards/src/cards/languages.tsx`) draws each 
 and how many lines that is, and the Activity card (`packages/render-cards/src/cards/activity.tsx`) draws the year as
 a tally, each week's active days as strokes with every fifth striking the four before it, with the streaks; core
 works out both cards' figures (`packages/core/src/cards/`). The Activity card names the time zone days count in, or
-UTC while `tallied.yml` sets none. A card's look is five settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
+UTC while `tallied.yml` sets none. A card's look is seven settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each card draws all
 three, the pieces they share in `packages/render-cards/src/cards/shared/`), `preset` (any of the twelve, `signal` by default) and `mode` (`auto`, the
 default, follows the reader's light or dark scheme; `light` or `dark` fixes it). Each layout also has its own corner radius.
@@ -179,7 +179,12 @@ its logo's other colors, then GitHub's, then a free chart color; a language with
 chart colors; `packages/render-cards/src/cards/shared/language-colors.ts`);
 `preset` takes the preset's chart colors. Left out, Monochrome and High contrast take `preset`, so their palettes stay
 theirs, and every other preset takes `language`. `languageMarks` says what marks each language: `logo`, the default,
-its logo where it has one, or `square`, a square in its color in the logo's place. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
+its logo where it has one, or `square`, a square in its color in the logo's place. `languageLogos` says how logos
+whose owners ask that they not be recolored are drawn: `respect`, the default, draws each as its owner allows (below),
+and `recolor` tints every logo in its language's color, against some owners' rules. `languageColorOverrides` picks a
+color (`#rrggbb`) for any language, by its Linguist name or `Other`, used in place of the one the card would pick under
+either source and fitted the same way; the card's other languages keep apart from it, and leaving a language out
+restores its default color. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
 read and checked but change nothing until it does.
 
 ## The Action
@@ -259,7 +264,10 @@ language's color where the owner allows it, draw it in black or white where only
 draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or, for one
 drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
 language's name. A logo in its own colors is drawn in both modes, however faint, since the name beside it says which
-language it is.
+language it is. A card that takes its preset's colors (Monochrome and High contrast unless `languageColors` says
+otherwise) draws such a logo as a one-color version in black or white instead, so its palette stays its own: a Simple
+Icons shape of the same logo, devicon's one-color "plain" version, or the logo itself where it has one color already,
+each named in `LOGO-CREDITS.txt`.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 With `logo` marks, every other language keeps the three-dot mark.

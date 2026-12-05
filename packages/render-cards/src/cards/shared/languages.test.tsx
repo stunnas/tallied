@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { themeCss } from "../../card/theme.ts";
 import { renderSvg } from "../../jsx/render.ts";
 import type { LanguageLogo } from "../language-logos.ts";
-import { logoCredits, mark, type ShownLanguage } from "./languages.tsx";
+import { LANGUAGE_LOGOS } from "../language-logos.ts";
+import { logoCredits, logoDrawing, mark, type ShownLanguage } from "./languages.tsx";
 
 // A logo in its own colors kept to light cards, as a manifest `only: light` would keep it (no logo sets one now), with
 // a credit to carry while it's drawn.
@@ -16,6 +17,7 @@ const LIGHT_ONLY: LanguageLogo = {
   colors: [["#123456", 1]],
   art: [["path", { d: "M0 0h24v24H0z", fill: "#123456" }, []]],
   credit: "Test logo, credited.",
+  shape: { size: 24, nodes: [["path", { d: "M0 0h24v24H0z" }, []]] },
 };
 const language: ShownLanguage = {
   name: "Test",
@@ -25,10 +27,47 @@ const language: ShownLanguage = {
   paint: "lang-1",
   square: false,
   logo: LIGHT_ONLY,
+  drawing: "own",
 };
 const drawn = (mode: "light" | "dark" | "auto", shown: ShownLanguage = language) =>
   renderSvg(<g>{mark(shown, 20, mode)}</g>);
 const dots = /<circle cx="5" cy="12" r="2.5"\/>/;
+
+describe("how a logo is drawn", () => {
+  const look = { layout: "signal", width: "narrow", mode: "auto" } as const;
+  const own = LANGUAGE_LOGOS.Java;
+  const mono = LANGUAGE_LOGOS.GraphQL;
+  const tinted = LANGUAGE_LOGOS.TypeScript;
+  if (own === undefined || mono === undefined || tinted === undefined) throw new Error("missing a logo");
+  const drawings = (extra: object) =>
+    [own, mono, tinted].map((logo) => logoDrawing(logo, { ...look, preset: "signal", ...extra }));
+
+  test("as its owner allows: in its own colors, black or white, or tinted", () => {
+    expect(drawings({})).toEqual(["own", "mono", "tint"]);
+  });
+
+  test("in black or white for one kept in its own colors, on a card that takes the preset's colors", () => {
+    expect(drawings({ preset: "monochrome" })).toEqual(["mono", "mono", "tint"]);
+    expect(drawings({ preset: "high-contrast" })).toEqual(["mono", "mono", "tint"]);
+    expect(drawings({ languageColors: "preset" })).toEqual(["mono", "mono", "tint"]);
+    expect(drawings({ preset: "monochrome", languageColors: "language" })).toEqual(["own", "mono", "tint"]);
+  });
+
+  test("tinted, every one, when the look recolors them", () => {
+    expect(drawings({ languageLogos: "recolor" })).toEqual(["tint", "tint", "tint"]);
+    expect(drawings({ preset: "monochrome", languageLogos: "recolor" })).toEqual(["tint", "tint", "tint"]);
+  });
+
+  test("as its one-color shape, scaled from its own grid, when not in its own colors", () => {
+    const java = { ...language, logo: own, drawing: "mono" as const };
+    const svg = drawn("dark", java);
+    const size = own.color === "own" ? own.shape.size : 0;
+    // A 12 px mark centred in a 20 px line, scaled from the shape's own grid.
+    expect(svg).toContain(`<g class="fill-mono-logo" transform="translate(0 4) scale(${12 / size})">`);
+    expect(svg).not.toMatch(dots);
+    expect(logoCredits([{ ...java, logo: LIGHT_ONLY }], "dark")).toEqual(["Test logo, credited."]);
+  });
+});
 
 describe("a logo kept to one mode", () => {
   test("is drawn in that mode, three dots in the other, and both on auto, each under its scheme", () => {

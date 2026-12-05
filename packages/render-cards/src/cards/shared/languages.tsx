@@ -3,9 +3,10 @@
 // the preset), its share, and its mark, as one bar of shares and as a legend. Other always takes the last chart color.
 //
 // Each language's mark is what the look's languageMarks names. With "logo" (the default) it's the language's logo where
-// it has one (language-logos.ts says how each may be drawn): tinted in the language's color, or in black or white, or in
-// its own colors, unchanged; a language with no logo, and Other, keep the three-dot mark in its color. With "square",
-// every language is marked by a square in its color, and no logo is drawn. A logo whose licence asks for credit puts it in the card's <metadata>.
+// it has one, drawn as logoDrawing says: tinted in the language's color, or in black or white, or in its own colors,
+// unchanged; a language with no logo, and Other, keep the three-dot mark in its color. With "square", every language
+// is marked by a square in its color, and no logo is drawn. A logo whose licence asks for credit puts it in the card's
+// <metadata>.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { CardText } from "../../card/fonts.ts";
@@ -16,7 +17,7 @@ import { jsx } from "../../jsx/jsx-runtime.ts";
 import type { Child } from "../../jsx/render.ts";
 import { LANGUAGE_LOGOS, type LanguageLogo, type LogoNode, type OwnColorLogo } from "../language-logos.ts";
 import { lineHeight } from "./blocks.tsx";
-import { CHART_ROLES, languagePaints } from "./language-colors.ts";
+import { CHART_ROLES, colorSource, languagePaints } from "./language-colors.ts";
 import { percent } from "./words.ts";
 
 /** The chart colors: one per language in order, and the last always Other's, when a card takes the preset's colors. */
@@ -40,6 +41,24 @@ export interface ShownLanguage {
   readonly square: boolean;
   /** The logo its mark draws; undefined for one with none, Other, and every language when the marks are squares. */
   readonly logo: LanguageLogo | undefined;
+  /** How its logo is drawn (logoDrawing); "tint" for a language with no logo, which draws nothing from it. */
+  readonly drawing: LogoDrawing;
+}
+
+/** How a logo is drawn: in its own colors, in black or white, or tinted in its language's color. */
+export type LogoDrawing = "own" | "mono" | "tint";
+
+/**
+ * How a card draws `logo`, as language-logos.ts says its owner allows and the look asks:
+ * - every logo tinted in its language's color when the look's languageLogos is "recolor", against some owners' rules;
+ * - otherwise one its owner lets cards tint, tinted; one its owner allows only in black or white, in those;
+ * - and one its owner asks not be recolored in its own colors, except on a card that takes the preset's colors
+ *   (colorSource), whose palette is its point, where its one-color shape is drawn in black or white.
+ */
+export function logoDrawing(logo: LanguageLogo, look: CardLook): LogoDrawing {
+  if (look.languageLogos === "recolor" || logo.color === "chart") return "tint";
+  if (logo.color === "mono") return "mono";
+  return colorSource(look) === "preset" ? "mono" : "own";
 }
 
 /**
@@ -47,7 +66,9 @@ export interface ShownLanguage {
  * add. A language with no share draws nothing in the bar, so it's left out. Each keeps the figures it came from as
  * `source`.
  */
-export function shownLanguages<T extends { readonly name: string; readonly share: number; readonly color?: string }>(
+export function shownLanguages<
+  T extends { readonly name: string; readonly share: number; readonly color?: string; readonly colorChosen?: true },
+>(
   languages: readonly T[],
   look: CardLook,
 ): { readonly languages: (ShownLanguage & { readonly source: T })[]; readonly classes: readonly ExtraColor[] } {
@@ -55,7 +76,12 @@ export function shownLanguages<T extends { readonly name: string; readonly share
   const square = look.languageMarks === "square";
   const logoOf = (name: string) => (square || !Object.hasOwn(LANGUAGE_LOGOS, name) ? undefined : LANGUAGE_LOGOS[name]);
   const { paints, classes } = languagePaints(
-    visible.map((l) => ({ name: l.name, ...(l.color === undefined ? {} : { color: l.color }), logo: logoOf(l.name) })),
+    visible.map((l) => ({
+      name: l.name,
+      ...(l.color === undefined ? {} : { color: l.color }),
+      chosen: l.colorChosen === true,
+      logo: logoOf(l.name),
+    })),
     look,
   );
   return {
@@ -74,6 +100,7 @@ export function shownLanguages<T extends { readonly name: string; readonly share
         paint,
         square,
         logo,
+        drawing: logo === undefined ? "tint" : logoDrawing(logo, look),
         source: l,
       };
     }),
@@ -83,9 +110,7 @@ export function shownLanguages<T extends { readonly name: string; readonly share
 /** The credits the drawn logos need, each once: none for a logo shown as three dots in this card's mode. */
 export function logoCredits(languages: readonly ShownLanguage[], mode: CardMode): string[] {
   return [
-    ...new Set(
-      languages.flatMap((l) => (l.logo?.credit === undefined || !drawnIn(l.logo, mode) ? [] : [l.logo.credit])),
-    ),
+    ...new Set(languages.flatMap((l) => (l.logo?.credit === undefined || !drawnIn(l, mode) ? [] : [l.logo.credit]))),
   ];
 }
 
@@ -179,10 +204,10 @@ export function mark(language: ShownLanguage, row: number, mode: CardMode, size:
     </g>
   );
   if (logo === undefined) return dots;
-  if (logo.color === "own") {
+  if (logo.color === "own" && language.drawing === "own") {
     // A mode the manifest's `only` keeps the logo out of draws the three-dot mark; on auto, whichever the scheme shows.
     const drawn = ownColor(logo, row, size);
-    if (mode !== "auto") return drawnIn(logo, mode) ? drawn : dots;
+    if (mode !== "auto") return drawnIn(language, mode) ? drawn : dots;
     if (logo.onLight && logo.onDark) return drawn;
     const shows = logo.onLight ? "light" : "dark";
     return (
@@ -192,24 +217,23 @@ export function mark(language: ShownLanguage, row: number, mode: CardMode, size:
       </>
     );
   }
-  if (logo.color === "chart") {
-    return (
-      <g class={`fill-${paint}`} transform={box}>
-        <path d={logo.path} />
-      </g>
-    );
-  }
-  // Black or white only: the logo in those.
+  // Otherwise its one-color shape: tinted in the language's color, or black or white.
+  const shape = logo.color === "own" ? logo.shape : { size: 24, nodes: [["path", { d: logo.path }, []] as const] };
+  const fill = language.drawing === "mono" ? "mono-logo" : paint;
   return (
-    <g class="fill-mono-logo" transform={box}>
-      <path d={logo.path} />
+    <g class={`fill-${fill}`} transform={`translate(0 ${(row - size) / 2}) scale(${size / shape.size})`}>
+      {shape.nodes.map(logoNode)}
     </g>
   );
 }
 
-/** Whether a card in `mode` draws the logo: always, except a full-color one in a mode the manifest's `only` rules out. */
-export function drawnIn(logo: LanguageLogo, mode: CardMode): boolean {
-  if (logo.color !== "own" || mode === "auto") return true;
+/**
+ * Whether a card in `mode` draws the language's logo: always, except one drawn in its own colors in a mode the
+ * manifest's `only` rules out.
+ */
+export function drawnIn(language: ShownLanguage, mode: CardMode): boolean {
+  const { logo } = language;
+  if (logo?.color !== "own" || language.drawing !== "own" || mode === "auto") return true;
   return mode === "light" ? logo.onLight : logo.onDark;
 }
 

@@ -36,6 +36,7 @@ const ownLogo = (paints: readonly (readonly [string, number])[]): LanguageLogo =
   onDark: true,
   colors: paints,
   art: [],
+  shape: { size: 24, nodes: [] },
 });
 const names = (l: readonly ColorCandidate[], extra: Partial<CardLook> = {}) => languagePaints(l, look(extra)).paints;
 
@@ -162,6 +163,32 @@ describe("picking each language's color", () => {
     // With every chart color but Other's taken, a fifth colorless language takes the last of them.
     const five = names(["A", "B", "C", "D", "E"].map((n) => lang(n)));
     expect(five).toEqual(["chart-1", "chart-2", "chart-3", "chart-4", "chart-4"]);
+  });
+
+  test("a color tallied.yml picks is used in place of the card's own pick, fitted, whatever the source", () => {
+    const picked = (color: string, name = "Rust"): ColorCandidate => ({ ...lang(name, color), chosen: true });
+    const card = (mode: "light" | "dark") => colors("signal", mode)["surface.card"];
+    const red = { light: fitted("#ff0000", card("light"), "light"), dark: fitted("#ff0000", card("dark"), "dark") };
+    // In place of GitHub's color, and of the logo's for one in its own colors.
+    for (const source of ["language", "preset"] as const) {
+      const { paints, classes } = languagePaints(
+        [lang("TypeScript", "#3178c6"), picked("#ff0000", "Java"), picked("#FF0000", "Other")],
+        look({ languageColors: source }),
+      );
+      const valuesOf = (paint: string | undefined) => classes.find((c) => c.name === paint)?.values;
+      expect([valuesOf(paints[1]), valuesOf(paints[2])]).toEqual([red, red]);
+      expect(paints[0]).toBe(source === "preset" ? "chart-1" : "lang-1");
+    }
+  });
+
+  test("a picked color is taken first, so the card's other languages keep apart from it", () => {
+    // TypeScript's own blue is too close to the blue picked for Rust, which comes after it, so TypeScript moves.
+    const { paints, classes } = languagePaints(
+      [lang("TypeScript", "#3178c6"), { ...lang("Rust", "#3178c6"), chosen: true }],
+      look(),
+    );
+    expect(paints).toEqual(["chart-1", "lang-1"]);
+    expect(classes[0]?.values.light).toBe("#3178c6");
   });
 
   test("picks the same colors whether the card is light, dark or follows the reader", () => {

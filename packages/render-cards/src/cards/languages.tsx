@@ -60,6 +60,8 @@ export interface LanguagesFigures {
     readonly share: number;
     readonly lines: number;
     readonly color?: string;
+    /** Set when tallied.yml picked the color, which is then used in place of the one the card would pick. */
+    readonly colorChosen?: true;
   }[];
   /** How many languages had lines changed, Other not counted as one. */
   readonly count: number;
