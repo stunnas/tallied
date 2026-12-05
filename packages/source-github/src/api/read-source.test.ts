@@ -8,7 +8,7 @@ import { ownedRepos, releasesBy, repoByName, reposById } from "./repos.ts";
 
 const NOW = new Date("2026-12-03T12:00:00Z");
 
-function source() {
+function source(followers: unknown = { data: { user: { followers: { totalCount: 14 } } } }) {
   const searches: string[] = [];
   const github = fakeGithub({
     rest: {
@@ -68,7 +68,7 @@ function source() {
           ],
         },
       }),
-      Followers: () => ({ data: { user: { followers: { totalCount: 14 } } } }),
+      Followers: () => followers,
       Search: (variables) => {
         const query = String(variables.query);
         searches.push(query);
@@ -102,6 +102,13 @@ function source() {
 }
 
 describe("readSource", () => {
+  test("stops, naming the source, when GitHub no longer finds the user for the follower count", async () => {
+    const { github } = source({ data: { user: null } });
+    await expect(
+      readSource({ client: fakeClient(github), label: "s1", userLogin: ME.login, now: NOW }),
+    ).rejects.toThrow("source s1: the Tallied repo's owner wasn't found");
+  });
+
   test("reads who the source is, the owner's repos with the user's releases, and the user's activity there", async () => {
     const { github, searches } = source();
     const read = await readSource({ client: fakeClient(github), label: "s1", userLogin: ME.login, now: NOW });
@@ -112,6 +119,10 @@ describe("readSource", () => {
     ]);
     expect(read.releases).toEqual([{ repo: "R_1", publishedAt: "2026-05-01T00:00:00Z", prerelease: false }]);
     expect(read.followers).toBe(14);
+    // The followers are the user's, read by the Tallied repo's owner, whoever the source's owner is.
+    expect(github.requests.find((request) => request.operation === "Followers")?.variables).toEqual({
+      login: ME.login,
+    });
     expect(read.pullRequests.map((item) => item.id)).toEqual(["PR_1"]);
     expect(read.issues.map((item) => item.id)).toEqual(["I_1"]);
     expect(

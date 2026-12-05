@@ -2,8 +2,8 @@
 // source's token is the run App's installation token for that owner, minted for each run by the workflow. It acts for no
 // user (GraphQL's viewer is the App's bot), so the user is the account that owns the Tallied repo, looked up by login.
 // The owner is the account the App's installation belongs to: an installation belongs to exactly one account, so every
-// repo `GET /installation/repositories` lists has that owner. Only a run App's token can make that call, so a token of
-// any other kind (a personal access token, say) stops the read. A read also stops, naming only the source's label,
+// repo `GET /installation/repositories` lists has that owner. Only an App installation token can make that call, so a
+// token of any other kind (a personal access token, say) stops the read. A read also stops, naming only the source's label,
 // when the installation lists no repo (the App was given none) or repos of more than one owner (a malformed answer).
 //
 // A repo listed without its owner's account number stops the read, so a malformed answer can't hide a second owner.
@@ -66,13 +66,15 @@ async function installationRepos(client: Client, label: string, page: number): P
     return await client.rest<InstallationRepos>(`/installation/repositories?per_page=100&page=${page}`);
   } catch (error) {
     if (error instanceof ClientError && (error.status === 401 || error.status === 403)) {
-      throw new SourceError(`source ${label}: its token isn't the run App's (GitHub answered ${error.status})`);
+      throw new SourceError(
+        `source ${label}: its token isn't an App installation token (GitHub answered ${error.status})`,
+      );
     }
     return guarded(label, () => Promise.reject(error));
   }
 }
 
-/** The read of the user, by login. Exported so a stand-in for it can match it exactly (the Action's live check). */
+/** The read of the user, by login. Exported so the live check's tests can match it exactly. */
 export const USER_QUERY = "query User($login: String!) { user(login: $login) { login id databaseId createdAt } }";
 
 async function readUser(client: Client, label: string, login: string): Promise<SourceIdentity["user"]> {

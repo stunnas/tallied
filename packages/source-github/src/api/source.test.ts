@@ -41,7 +41,7 @@ describe("identifySource", () => {
   });
 
   test.each([401, 403])(
-    "stops on a token that isn't the run App's (GitHub answers %i), naming only the source",
+    "stops on a token that isn't an App installation token (GitHub answers %i), naming only the source",
     async (status) => {
       const github = fakeGithub({
         graphql: { User: user },
@@ -50,7 +50,9 @@ describe("identifySource", () => {
       });
       const error = await identifySource(fakeClient(github), "s3", ME.login).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(SourceError);
-      expect(String(error)).toBe(`SourceError: source s3: its token isn't the run App's (GitHub answered ${status})`);
+      expect(String(error)).toBe(
+        `SourceError: source s3: its token isn't an App installation token (GitHub answered ${status})`,
+      );
     },
   );
 
@@ -95,6 +97,13 @@ describe("identifySource", () => {
       {},
       ME.login,
       /didn't name the token's owner/,
+    ],
+    [
+      "an owner lookup that gives no GitHub login",
+      { [PAGE_1]: { repositories: [repo(ORG.databaseId)] }, [`/user/${ORG.databaseId}`]: { login: "not a login!" } },
+      {},
+      ME.login,
+      /named an owner that isn't a GitHub login/,
     ],
     [
       "an owner lookup that names another account",

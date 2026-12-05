@@ -13,7 +13,6 @@ export { type ApiDay, apiDays } from "./api/daily.ts";
 export { SourceError } from "./api/errors.ts";
 export {
   type ElsewhereRead,
-  FOLLOWERS_QUERY,
   type ReadSourceInput,
   readElsewhere,
   readSource,

@@ -5,7 +5,7 @@
 
 import { type ActivityLists, issues, pullRequests, type ReadOptions, reviews, type Scope } from "./activity.ts";
 import type { Client } from "./client.ts";
-import { query } from "./errors.ts";
+import { query, SourceError } from "./errors.ts";
 import { type GithubRelease, type GithubRepo, ownedRepos, releasesBy, reposById } from "./repos.ts";
 import { identifySource, type SourceIdentity } from "./source.ts";
 
@@ -32,8 +32,8 @@ export interface ReadSourceInput {
   readonly now: Date;
 }
 
-/** The read of the user's follower count. Exported so a stand-in for it can match it exactly (the Action's live check). */
-export const FOLLOWERS_QUERY = "query Followers($login: String!) { user(login: $login) { followers { totalCount } } }";
+/** The read of the user's follower count. */
+const FOLLOWERS_QUERY = "query Followers($login: String!) { user(login: $login) { followers { totalCount } } }";
 
 export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
   const { client, label } = input;
@@ -48,14 +48,16 @@ export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
     identity.user.login,
   );
   const data = await query(label, () =>
-    client.graphql<{ user: { followers: { totalCount: number } } }>(FOLLOWERS_QUERY, { login: identity.user.login }),
+    client.graphql<{ user: { followers: { totalCount: number } } | null }>(FOLLOWERS_QUERY, {
+      login: identity.user.login,
+    }),
   );
   return {
     label,
     identity,
     repos,
     releases,
-    followers: data.user.followers.totalCount,
+    followers: followersOf(data.user, label),
     ...(await activityIn(client, label, options)),
   };
 }
@@ -87,4 +89,10 @@ async function activityIn(client: Client, label: string, options: ReadOptions): 
     reviews: await reviews(client, label, options),
     issues: await issues(client, label, options),
   };
+}
+
+/** The user's follower count, or a stop naming the source when GitHub no longer finds the user. */
+function followersOf(user: { followers: { totalCount: number } } | null, label: string): number {
+  if (user === null) throw new SourceError(`source ${label}: the Tallied repo's owner wasn't found`);
+  return user.followers.totalCount;
 }
