@@ -19358,7 +19358,7 @@ var ConfigSchema = _Object_({
     languageLogos: Optional(Union(CARD_LANGUAGE_LOGOS.map((name) => Literal(name)), {
       description: `respect to draw each logo as its owner allows (in its own colors where the owner asks that it not be recolored, or in black or white on a card that takes the preset's colors); recolor to tint every logo in its language's color, against some owners' rules. Default ${DEFAULTS.cardLanguageLogos}.`
     })),
-    languageColorOverrides: Optional(Record(String2({ minLength: 1, maxLength: 100 }), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
+    languageColorOverrides: Optional(Record(String2(), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
       description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick; still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),

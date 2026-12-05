@@ -90,8 +90,12 @@ const notices = folders.map((folder) => {
 
 // A vendored file shows up in the bundle as its own `// <path>` module comment.
 // The logos' data has a name of its own, so a bundle that holds it without its module comment fails here rather than
-// leaving its notice out. Matched as a whole word, since other names (core's CARD_LANGUAGE_LOGOS) contain it.
-if (/\bLANGUAGE_LOGOS\b/.test(bundle) && !bundle.includes("\n// packages/render-cards/src/cards/language-logos.ts\n")) {
+// leaving its notice out. Matched as a whole word, since other names (core's CARD_LANGUAGE_LOGOS) contain it, with any
+// number Bun adds to a name it renames.
+if (
+  /\bLANGUAGE_LOGOS\d*\b/.test(bundle) &&
+  !bundle.includes("\n// packages/render-cards/src/cards/language-logos.ts\n")
+) {
   console.error("The bundle holds the language logos without their module comment: check Bun's module comments.");
   process.exit(1);
 }
