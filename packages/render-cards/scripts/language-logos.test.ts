@@ -242,7 +242,9 @@ describe("a full-color logo", () => {
     expect(() => logoArt({ ...fullLogo, oneColor }, two)).toThrow("oneColor file wasn't read");
     // A devicon plain file in more than one color isn't one color after all.
     const plain = { source: "devicon", file: "icons/example/example-plain.svg", gitBlob: gitBlobId(two) };
-    expect(() => logoArt({ ...fullLogo, oneColor: plain }, two, two)).toThrow("has more than one color");
+    expect(() => logoArt({ ...fullLogo, oneColor: plain }, two, two)).toThrow(
+      "example-plain.svg has more than one color",
+    );
   });
 
   test("its oneColor is refused anywhere but on a full-color file, or from a source the script doesn't know", () => {
@@ -288,6 +290,14 @@ describe("a full-color logo", () => {
   test("its oneColorCredit goes with a full-color logo's credit, and nowhere else", () => {
     const full = { ...logo(icon(PATH)), source: "devicon", color: "own", credit: "C." };
     expect(() => checkEntry({ ...full, oneColorCredit: "C, recoloured." }, SOURCES)).not.toThrow();
+    // One a licence forbids recoloring is never drawn in one color, so it has no oneColorCredit.
+    expect(() => checkEntry({ ...full, neverRecolor: "its licence" }, SOURCES)).not.toThrow();
+    expect(() => checkEntry({ ...full, neverRecolor: "its licence", oneColorCredit: "C." }, SOURCES)).toThrow(
+      "has a oneColorCredit",
+    );
+    expect(() => checkEntry({ ...logo(icon(PATH)), neverRecolor: "its licence" }, SOURCES)).toThrow(
+      "has neverRecolor but isn't a full-color logo",
+    );
     expect(() => checkEntry(full, SOURCES)).toThrow("has a oneColorCredit");
     expect(() => checkEntry({ ...logo(icon(PATH)), credit: "C.", oneColorCredit: "C." }, SOURCES)).toThrow(
       "has a oneColorCredit",

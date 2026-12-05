@@ -62,7 +62,7 @@ CoffeeScript (CoffeeScript), from simple-icons
 Common Workflow Language (Common Workflow Language), from simple-icons
   Licence, as found: CC-BY-SA-3.0 (chosen of LGPL-3.0-or-later / CC-BY-SA-3.0)
   Credit: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons.
-  Credit when drawn in one color: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons; recoloured by Tallied on 2026-12-05.
+  Credit when drawn in one color: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons; recoloured by Tallied on 2026-12-05, and this recolored version is shared under the same licence, CC BY-SA 3.0.
 Crystal (Crystal), from simple-icons
   Licence, as found: none found (no licence file; the site footer says Apache-2.0)
 CSS (CSS), from simple-icons
@@ -226,7 +226,7 @@ Odin (Odin), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
   One-color version: simple-icons/icons/odin.svg
-  Credit when drawn in one color: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
+  Credit when drawn in one color: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recolored version is shared under the same licence, CC BY-SA 4.0.
 Perl (Perl), from simple-icons
   Licence, as found: CC-BY-4.0
   Credit: Perl logo, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://perl.org. Recoloured.
@@ -235,7 +235,7 @@ PHP (PHP), from devicon
   Credit: PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
   One-color version: simple-icons/icons/php.svg
   Simple Icons lists for it: CC-BY-SA-4.0
-  Credit when drawn in one color: PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
+  Credit when drawn in one color: PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recolored version is shared under the same licence, CC BY-SA 4.0.
 PostCSS (PostCSS), from simple-icons
   Licence, as found: CC-BY-4.0
   Credit: PostCSS logo, by the PostCSS project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/postcss/brand. Recoloured.
@@ -265,7 +265,7 @@ R (R), from devicon
   Credit: R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
   One-color version: simple-icons/icons/r.svg
   Simple Icons lists for it: CC-BY-SA-4.0
-  Credit when drawn in one color: R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
+  Credit when drawn in one color: R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recolored version is shared under the same licence, CC BY-SA 4.0.
 Racket (Racket), from simple-icons
   Licence, as found: not stated for logo (racket-lang-org repo under Apache-2.0/MIT)
   Licence text below: https://github.com/racket/racket-lang-org/blob/b9d622a797274a04526b1f312df3a7ec81f99ab1/LICENSE
@@ -284,13 +284,13 @@ Robot Framework (RobotFramework), from simple-icons
   Simple Icons lists: CC-BY-NC-SA-4.0
   Credit: Robot Framework® and its visual identity are registered trademarks of Robot Framework Foundation, used with permission (https://github.com/robotframework/visual-identity).
   Drawn despite the owner's rule: a 22 px digital minimum is suggested.
-  Credit when drawn in one color: Robot Framework® and its visual identity are registered trademarks of Robot Framework Foundation (https://github.com/robotframework/visual-identity); recoloured by Tallied on 2026-12-05, outside the unaltered use its licence permits.
+  Never recolored (the three-dot mark is drawn instead): its licence, the Robot Framework Visual Identity License 2.0, allows only unaltered use
 Ruby (Ruby), from devicon
   Licence, as found: CC-BY-SA-2.5
   Credit: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/
   One-color version: simple-icons/icons/ruby.svg
   Simple Icons lists for it: CC-BY-SA-2.5
-  Credit when drawn in one color: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
+  Credit when drawn in one color: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recolored version is shared under the same licence, CC BY-SA 2.5.
 Rust (Rust), from simple-icons
   Licence, as found: CC-BY (version not stated on the page)
   Simple Icons lists: CC-BY-SA-4.0
@@ -362,7 +362,7 @@ Zig (Zig), from devicon
   Credit: Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo
   One-color version: simple-icons/icons/zig.svg
   Simple Icons lists for it: CC-BY-SA-4.0
-  Credit when drawn in one color: Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
+  Credit when drawn in one color: Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recolored version is shared under the same licence, CC BY-SA 4.0.
 
 --------------------------------------------------------------------------------
 

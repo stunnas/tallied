@@ -22,7 +22,8 @@
 // Every full-color logo also gets a one-color shape (`shape`), for the cards that draw it in black or white or tint it
 // (src/cards/shared/languages.tsx says when): the manifest's `oneColor` file, a Simple Icons shape or a devicon "plain"
 // version, read and checked like the logo's own file; or, for a logo already in one color, its own art. Its colors,
-// gradients and ids are dropped, so the card's class paints it. A full-color logo with neither stops the script.
+// gradients and ids are dropped, so the card's class paints it. A full-color logo with neither stops the script. The
+// manifest's oneColor and oneColorCredit become the generated module's `shape` and `shapeCredit`.
 //
 // To update: pick each source's release (or, for dotnet/brand, a commit) at least 14 days old, resolve its tag to a
 // commit, fetch the files at that commit and note their blob IDs from `gh api repos/<repo>/git/trees/<commit>?recursive=1`,
@@ -151,6 +152,11 @@ export interface ManifestLogo {
    * that Tallied recolored it. Required with a credit on a full-color logo.
    */
   readonly oneColorCredit?: string;
+  /**
+   * Why a full-color logo may never be drawn recolored: where a licence, not only a trademark guideline, forbids it. A
+   * card that would recolor it draws the three-dot mark instead.
+   */
+  readonly neverRecolor?: string;
 }
 
 /** A one-color version of a logo: a Simple Icons shape or a devicon "plain" file, pinned like the logo's own. */
@@ -210,8 +216,14 @@ export function checkEntry(logo: ManifestLogo, sources: Readonly<Record<string, 
   for (const file of logo.licenseFiles ?? []) {
     if (!SHA.test(file.gitBlob)) throw new Error(`${logo.brand}'s licence file blob ID isn't a SHA`);
   }
-  if ((logo.color === "own" && logo.credit !== undefined) !== (logo.oneColorCredit !== undefined)) {
-    throw new Error(`${logo.brand}: a full-color logo with a credit has a oneColorCredit, and no other logo does`);
+  if (logo.neverRecolor !== undefined && logo.color !== "own") {
+    throw new Error(`${logo.brand} has neverRecolor but isn't a full-color logo`);
+  }
+  const recolorable = logo.color === "own" && logo.neverRecolor === undefined;
+  if ((recolorable && logo.credit !== undefined) !== (logo.oneColorCredit !== undefined)) {
+    throw new Error(
+      `${logo.brand}: a full-color logo with a credit that may be recolored has a oneColorCredit, and no other logo does`,
+    );
   }
   const one = logo.oneColor;
   if (one !== undefined) {
@@ -520,6 +532,7 @@ export function logosModule(
         `color: ${JSON.stringify(logo.color)}`,
         ...(logo.credit === undefined ? [] : [`credit: ${JSON.stringify(logo.credit)}`]),
         ...(logo.oneColorCredit === undefined ? [] : [`shapeCredit: ${JSON.stringify(logo.oneColorCredit)}`]),
+        ...(logo.neverRecolor === undefined ? [] : ["neverRecolor: true"]),
         ...(logo.mark === undefined ? [] : [`mark: ${JSON.stringify(logo.mark)}`]),
         ...(drawn.kind === "path"
           ? [`path: ${JSON.stringify(drawn.path)}`]
@@ -549,7 +562,7 @@ export function logosModule(
     "interface LogoBase {",
     "  /** The logo's owner's name for it. */",
     "  readonly brand: string;",
-    "  /** The credit its licence asks for, carried in each card that draws it. */",
+    "  /** The credit its licence asks for, carried in each card that draws it, unless `shapeCredit` replaces it. */",
     "  readonly credit?: string;",
     "}",
     "",
@@ -578,10 +591,12 @@ export function logosModule(
     "  readonly colors: readonly (readonly [color: string, alpha: number])[];",
     "  /** The trademark symbol its owner requires, drawn after the language's name. */",
     '  readonly mark?: "™" | "®";',
-    "  /** The credit a card carries in place of `credit` when it draws `shape`. */",
+    "  /** The credit a card carries in place of `credit` when it draws `shape` (the manifest's oneColorCredit). */",
     "  readonly shapeCredit?: string;",
+    "  /** Set where a licence forbids recoloring it: a card that would recolor it draws the three-dot mark instead. */",
+    "  readonly neverRecolor?: true;",
     "  /**",
-    "   * Its one-color shape on a `size` by `size` grid, with no colors of its own: drawn in black or white, or tinted,",
+    "   * Its one-color shape on its own `shape.size` grid, with no colors of its own: drawn in black or white, or tinted,",
     "   * where a card doesn't draw the logo in its own colors.",
     "   */",
     "  readonly shape: { readonly size: number; readonly nodes: readonly LogoNode[] };",
@@ -628,6 +643,9 @@ export function creditsText(
         ? [`  Simple Icons lists for it: ${texts.listedFiles.get(logo.oneColor.file)}`]
         : []),
       ...(logo.oneColorCredit === undefined ? [] : [`  Credit when drawn in one color: ${logo.oneColorCredit}`]),
+      ...(logo.neverRecolor === undefined
+        ? []
+        : [`  Never recolored (the three-dot mark is drawn instead): ${logo.neverRecolor}`]),
       ...(logo.licenseFiles ?? []).map((f) => `  Licence text below: ${f.repository}/blob/${f.commit}/${f.path}`),
     ].join("\n"),
   );
@@ -710,6 +728,18 @@ if (import.meta.main) {
       icon.license?.type === undefined ? [] : [[file, icon.license.type] as const],
     ),
   );
+  // A one-color version under a licence that asks for credit is drawn only with a credit for it.
+  for (const logo of logos) {
+    const license = logo.oneColor === undefined ? undefined : listedFiles.get(logo.oneColor.file);
+    if (
+      license !== undefined &&
+      license !== "CC0-1.0" &&
+      logo.oneColorCredit === undefined &&
+      logo.neverRecolor === undefined
+    ) {
+      throw new Error(`${logo.brand}'s one-color version is listed under ${license}, so it needs a oneColorCredit`);
+    }
+  }
   checkHexes(logos, new Map(icons.map((icon) => [icon.title, `#${icon.hex.toLowerCase()}`])));
   const listed = new Map(
     icons.flatMap((icon) => (icon.license?.type === undefined ? [] : [[icon.title, icon.license.type] as const])),
