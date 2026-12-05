@@ -79,7 +79,6 @@ interface Texts {
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const WEEKS = "WEEKS";
-/** Rows of the tally, by width. */
 /** Rows of the tally, by width: enough that each week's column is at least a glyph wide, so glyphs draw full size. */
 const TALLY_ROWS = { narrow: 5, wide: 2 } as const;
 
