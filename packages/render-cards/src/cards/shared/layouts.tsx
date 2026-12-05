@@ -12,6 +12,7 @@ import type { CardWidth, Layout, LayoutContext } from "../../card/render.tsx";
 import { CARD, type CardMode, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
 import { breakInTwo, header, lineHeight, stack, type TitlePart, WORDMARKS, wordSplits } from "./blocks.tsx";
+import { type ColumnChart, columnChart } from "./columns.tsx";
 import { LEGEND, mark, type ShownLanguage } from "./languages.tsx";
 
 /** A figure as Instrument's grid and Ledger's rows show it: its label and its value. */
@@ -74,6 +75,9 @@ const LEDGER_BAND = Math.max(lineHeight("body"), lineHeight("figure"));
 /** A Ledger row's padding above and below its band, for a card's own ruled rows to match the figure rows. */
 export const LEDGER_ROW = { padY: ROW.padY, band: LEDGER_BAND };
 const SECTION = { above: SPACE[5] };
+
+/** The space above a Ledger section name, for a column beside one to start level with it. */
+export const LEDGER_SECTION_ABOVE = SECTION.above;
 
 /** Ledger's header over its heavy rule. */
 export function ledgerHeading(ctx: LayoutContext, title: readonly TitlePart[], w: number): Layout {
@@ -216,21 +220,32 @@ export function besideHero(hero: Layout, beside: Layout): Layout {
 
 const LEDGER_COLUMN_GAP = SPACE[7];
 
-/** A wide Ledger card's column width: half the width, less the gap between the two. */
-export const ledgerHalf = (w: number) => (w - LEDGER_COLUMN_GAP) / 2;
+/** Half of `w` less `gap`: the width of each of two columns `gap` apart. */
+export const halfOf = (w: number, gap: number) => (w - gap) / 2;
 
-/** Two Ledger columns side by side, each ledgerHalf() wide, tops aligned. */
-export function ledgerSideBySide(left: Layout, right: Layout, w: number): Layout {
+/** Two columns side by side, each halfOf(w, gap) wide and `gap` apart, tops aligned. */
+export function sideBySide(left: Layout, right: Layout, w: number, gap: number): Layout {
   return {
     height: Math.max(left.height, right.height),
     tree: (
       <>
         {left.tree}
-        <g transform={`translate(${ledgerHalf(w) + LEDGER_COLUMN_GAP} 0)`}>{right.tree}</g>
+        <g transform={`translate(${halfOf(w, gap) + gap} 0)`}>{right.tree}</g>
       </>
     ),
   };
 }
+
+/** A wide Ledger card's column width: half the width, less the gap between the two. */
+export const ledgerHalf = (w: number) => halfOf(w, LEDGER_COLUMN_GAP);
+
+/** Two Ledger columns side by side, each ledgerHalf() wide, tops aligned. */
+export const ledgerSideBySide = (left: Layout, right: Layout, w: number): Layout =>
+  sideBySide(left, right, w, LEDGER_COLUMN_GAP);
+
+/** A chart under its Ledger section name: the name is the chart's label, which the chart then leaves out. */
+export const ledgerChart = (ctx: LayoutContext, chart: ColumnChart, w: number, gap: number): Layout =>
+  stack([ledgerSection(ctx, chart.label, w), columnChart(ctx, { ...chart, label: "" }, w, gap)], 0);
 
 /** The name of Ledger's languages section. */
 export const LANGUAGES_SECTION = "LANGUAGES";

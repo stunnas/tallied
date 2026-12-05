@@ -120,17 +120,25 @@ function outlinePath(paint: string, x: number, sw: number, roundStart: boolean, 
  * A `w` by `h` rectangle at (`x`, `y`) outlined in `paint`, its stroke drawn inside it, so an outline and a fill of the
  * same size line up; `rx` rounds its corners (from the rectangle's edge, the stroke's corners follow).
  */
-export function outlineRect(paint: string, x: number, y: number, w: number, h: number, rx = 0): Child {
-  const inset = CARD.borderWidth / 2;
+export function outlineRect(
+  paint: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rx = 0,
+  stroke: number = CARD.borderWidth,
+): Child {
+  const inset = stroke / 2;
   return (
     <rect
       class={`stroke-${paint}`}
       fill="none"
-      stroke-width={CARD.borderWidth}
+      stroke-width={stroke}
       x={x + inset}
       y={y + inset}
-      width={Math.max(0, w - CARD.borderWidth)}
-      height={Math.max(0, h - CARD.borderWidth)}
+      width={Math.max(0, w - stroke)}
+      height={Math.max(0, h - stroke)}
       {...(rx > 0 ? { rx: Math.max(0, rx - inset) } : {})}
     />
   );

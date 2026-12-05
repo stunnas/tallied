@@ -2,7 +2,8 @@
 // A ruled table of labelled rows, each a label at the left and two values in right-aligned columns at the right, as the
 // Projects card lists its top repos (name, stars, releases) and the Split card compares public and private. Each value
 // column is as wide as its widest entry (and its heading, when the table has headings), a long label is cut to the
-// room the columns leave, and every row has a hairline rule under it. Ledger passes its own row padding and band
+// room the columns leave (unless `labelsWhole` keeps labels whole and narrows the wider value column instead), and every
+// row has a hairline rule under it. Ledger passes its own row padding and band
 // (shared/layouts.tsx's LEDGER_ROW) so a table matches its figure rows.
 
 import { baseline, Line } from "../../card/components.tsx";
@@ -28,7 +29,8 @@ export interface TableLook {
   /**
    * Whether labels stay whole, short fixed labels against values of any length: each value column then takes what its
    * widest entry needs, and when the two don't fit beside the widest label, only the wider is narrowed and its values
-   * cut. Otherwise (a list of names, say) values stay whole and a long label is cut.
+   * cut; only when even that column can't make room is a label cut, as a last resort. Otherwise (a list of names, say)
+   * values stay whole and a long label is cut.
    */
   readonly labelsWhole?: boolean;
   /** The padding above and below each row's band, and the band's height. */

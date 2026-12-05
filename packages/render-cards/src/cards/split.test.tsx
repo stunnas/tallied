@@ -57,11 +57,13 @@ const cases = CARD_LAYOUTS.flatMap((layout) =>
 // The longest top language a card can show, and a year all on one side.
 const LONGEST = { ...SPLIT, public: { ...SPLIT.public, topLanguage: "Jupyter Notebook" } };
 const ALL_PUBLIC = { ...SPLIT, private: NONE };
+const ALL_PRIVATE = { ...SPLIT, public: NONE };
 
 describe.each([
   ["a usual year", SPLIT],
   ["the longest top language", LONGEST],
   ["a year all public", ALL_PUBLIC],
+  ["a year all private", ALL_PRIVATE],
 ] as const)("the Split card, %s", (_, figures) => {
   test.each(cases)(
     "%s layout, %s, %s: passes the card check, and every line fits uncut",
@@ -160,6 +162,17 @@ describe("the Split card", () => {
     );
     expect(card.svg).not.toContain('class="stroke-play"');
     expect(texts).toContain("PRIVATE BY HOUR");
+  });
+
+  test("a year all private: 0%, 100% private, the outlined segment alone, and no public highlight", async () => {
+    const card = await renderCard(splitCard(ALL_PRIVATE, look("signal")), FONTS);
+    const texts = (await drawnLines(card.svg)).map((l) => l.text);
+    expect(texts).toEqual(
+      expect.arrayContaining(["0%", "of commits public · 100% private", "Public 0", "Private 488"]),
+    );
+    expect(card.svg).not.toMatch(/<rect class="fill-(accent|play)" x=/);
+    expect(card.svg).toContain('class="stroke-play" fill="none" stroke-width="2"');
+    expect(texts).toContain("PUBLIC BY HOUR");
   });
 
   test("a year with no commits draws dashes, an empty bar, no highlight, and says so", async () => {

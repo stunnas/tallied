@@ -185,8 +185,7 @@ given and the top language on each side; and commits by hour on each side, each 
 commits skip merges and its commits by hour include them, as on the Commit style and Rhythm cards. The data file keeps
 no split of its own: every repo it lists as public has rows of its own, so the public side adds those up and the
 private side is the totals less them (`packages/core/src/cards/split.ts`). Private repos count as private, named or
-not; so does a public repo of a source owner that isn't in `named.owners`, which is collected as private so its name
-never shows, so its work is drawn as private until that owner is named. That's exact for everything a row adds up but
+not, and so do the public repos that count like private ones (the `named.owners` rule above). That's exact for everything a row adds up but
 not for sessions, which run across repos, so the card leaves them out. The private side never names a repo; with one
 private repo, its activity is drawn as "private". Core works out
 every card's figures (`packages/core/src/cards/`). The Activity, Rhythm and Split cards name the time zone they count in, or
@@ -211,8 +210,8 @@ either source and fitted the same way, with the language's logo tinted in it so 
 languages, Other included, keep apart from it where a color allows (under `preset`, by passing over chart colors too
 close to it), and leaving a language out restores its default color.
 
-`cards.scoped` lists extra cards, up to 20, each any of these seven (the Split card isn't one) (`profile`, `languages`, `activity`, `rhythm`,
-`pull-requests`, `commit-style`, `projects`) counting one group, by the label `groups` gives it (or `All` when `groups`
+`cards.scoped` lists extra cards, up to 20, each any of these seven cards (`profile`, `languages`, `activity`, `rhythm`,
+`pull-requests`, `commit-style`, `projects`; the Split card isn't one) counting one group, by the label `groups` gives it (or `All` when `groups`
 lists none), or one repo: a public repo as `owner/name`, or a private repo in `named.repos` by its node ID, as
 `tallied.yml` names private repos everywhere. A private repo with no name, or with an anonymous row, never gets a card,
 and a public repo collected as private can't either (`packages/core/src/cards/scope.ts`); the run reports a private repo

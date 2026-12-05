@@ -25,22 +25,25 @@ import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.t
 import { SPACE } from "../card/theme.ts";
 import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
-import { type ColumnChart, columnChart, columnChartTexts } from "./shared/columns.tsx";
+import { type ColumnChart, columnChart, columnChartTexts, HOUR_TICKS } from "./shared/columns.tsx";
 import {
   besideHero,
   figureGrid,
   figureGridTexts,
+  halfOf,
   INSTRUMENT,
   type LabelledFigure,
   LEDGER_ROW,
+  LEDGER_SECTION_ABOVE,
+  ledgerChart,
   ledgerFigures,
   ledgerFigureTexts,
   ledgerHalf,
   ledgerHeading,
-  ledgerSection,
   ledgerSideBySide,
   SIGNAL_BESIDE_X,
   SIGNAL_WIDE_HERO,
+  sideBySide,
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
@@ -87,7 +90,6 @@ interface Texts {
 
 const CARD_NAME = "Public and private";
 const HEADINGS = ["PUBLIC", "PRIVATE"] as const;
-const HOUR_TICKS = [0, 6, 12, 18].map((at) => ({ at, text: String(at).padStart(2, "0") }));
 /** The most tied hours a chart's label names before counting the rest ("+2"). */
 const NAMED_TIES = 2;
 
@@ -249,20 +251,13 @@ const stackedCharts = (ctx: LayoutContext, t: Texts, w: number) =>
   stack([columnChart(ctx, t.publicHours, w, SPACE[1]), columnChart(ctx, t.privateHours, w, SPACE[1])], SPACE[4]);
 
 /** The two hour charts side by side, as Rhythm sets its two charts when wide. */
-function sideBySideCharts(ctx: LayoutContext, t: Texts, w: number): Layout {
-  const half = (w - SPACE[6]) / 2;
-  const left = columnChart(ctx, t.publicHours, half, SPACE[1]);
-  const right = columnChart(ctx, t.privateHours, half, SPACE[1]);
-  return {
-    height: Math.max(left.height, right.height),
-    tree: (
-      <>
-        {left.tree}
-        <g transform={`translate(${half + SPACE[6]} 0)`}>{right.tree}</g>
-      </>
-    ),
-  };
-}
+const sideBySideCharts = (ctx: LayoutContext, t: Texts, w: number): Layout =>
+  sideBySide(
+    columnChart(ctx, t.publicHours, halfOf(w, SPACE[6]), SPACE[1]),
+    columnChart(ctx, t.privateHours, halfOf(w, SPACE[6]), SPACE[1]),
+    w,
+    SPACE[6],
+  );
 
 function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
@@ -315,15 +310,23 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
 
 function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const section = (chart: ColumnChart, width: number) =>
-    stack([ledgerSection(ctx, chart.label, width), columnChart(ctx, { ...chart, label: "" }, width, SPACE[1])], 0);
-  const charts = (width: number) => [section(t.publicHours, width), spacer(SPACE[3]), section(t.privateHours, width)];
-  const sides = (width: number) => [bar(ctx, t, width), spacer(SPACE[4]), sideTable(ctx, t, width, true)];
+  const charts = (width: number) => [
+    ledgerChart(ctx, t.publicHours, width, SPACE[1]),
+    spacer(SPACE[3]),
+    ledgerChart(ctx, t.privateHours, width, SPACE[1]),
+  ];
+  // The bar opens the left column level with the space above the charts' first section name on the right.
+  const sides = (width: number, top: number) => [
+    spacer(top),
+    bar(ctx, t, width),
+    spacer(SPACE[4]),
+    sideTable(ctx, t, width, true),
+  ];
   const half = ledgerHalf(w);
   const body =
     look.width === "wide"
-      ? [ledgerSideBySide(stack(sides(half), 0), stack(charts(half), 0), w)]
-      : [...sides(w), ...charts(w)];
+      ? [ledgerSideBySide(stack(sides(half, LEDGER_SECTION_ABOVE), 0), stack(charts(half), 0), w)]
+      : [...sides(w, 0), ...charts(w)];
   return stack(
     [
       ledgerHeading(ctx, t.title, w),

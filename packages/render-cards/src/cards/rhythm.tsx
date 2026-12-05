@@ -18,18 +18,18 @@ import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
-import { type ColumnChart, columnChart, columnChartTexts } from "./shared/columns.tsx";
+import { type ColumnChart, columnChart, columnChartTexts, HOUR_TICKS } from "./shared/columns.tsx";
 import {
   besideHero,
   figureGrid,
   figureGridTexts,
   INSTRUMENT,
   type LabelledFigure,
+  ledgerChart,
   ledgerFigures,
   ledgerFigureTexts,
   ledgerHalf,
   ledgerHeading,
-  ledgerSection,
   ledgerSideBySide,
   SIGNAL_BESIDE_X,
   SIGNAL_WIDE_HERO,
@@ -72,12 +72,8 @@ interface Texts {
 }
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const HOUR_TICKS = [0, 6, 12, 18];
 /** Between the hour chart's columns and the weekday chart's, from the space scale. */
 const GAPS = { hour: SPACE[1], weekday: SPACE[3] };
-
-/** An hour of the day as a clock reads it (shared/words.ts), re-exported for the cards that name hours. */
-export { clockHour };
 
 /** Minutes as hours and minutes, rounded first: "1h 34m", or minutes alone under an hour; `spaced`, "1 h 34 m". */
 export function duration(minutes: number, spaced = false): string {
@@ -126,7 +122,7 @@ function textsOf(figures: RhythmFigures): Texts {
       label: "BY HOUR",
       values: figures.byHour,
       highlight: figures.busiestHour,
-      ticks: HOUR_TICKS.map((at) => ({ at, text: String(at).padStart(2, "0") })),
+      ticks: HOUR_TICKS,
       centredTicks: false,
     },
     byWeekday: {
@@ -250,8 +246,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
 function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const half = ledgerHalf(w);
-  const section = (chart: ColumnChart, width: number, gap: number) =>
-    stack([ledgerSection(ctx, chart.label, width), columnChart(ctx, { ...chart, label: "" }, width, gap)], 0);
+  const section = (chart: ColumnChart, width: number, gap: number) => ledgerChart(ctx, chart, width, gap);
   const body =
     look.width === "wide"
       ? [
