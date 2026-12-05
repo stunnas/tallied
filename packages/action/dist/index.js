@@ -34310,19 +34310,23 @@ async function drawCards(input) {
     spec: (width) => cardSpec(card, input, undefined, look(width))
   }));
   const seen = new Set;
+  const repeats = [];
   config.cards.scoped.forEach((entry, i) => {
     const resolved = resolveCardScope(input.dataFile, entry, input.keyOfId);
     if (!resolved.ok) {
       problems.push(`${input.configName} /cards/scoped/${i}: ${resolved.message}`);
       return;
     }
-    const key = JSON.stringify([entry.card, resolved.scope]);
-    if (seen.has(key))
+    const { scope } = resolved;
+    const key = `${entry.card}\x00${"group" in scope ? `group:${scope.group}` : `repo:${scope.repo}`}`;
+    if (seen.has(key)) {
+      repeats.push(`/cards/scoped/${i}`);
       return;
+    }
     seen.add(key);
     planned.push({
       path: `${CARDS_DIR}/${entry.card}-${i + 1}`,
-      spec: (width) => cardSpec(entry.card, input, resolved.scope, look(width))
+      spec: (width) => cardSpec(entry.card, input, scope, look(width))
     });
   });
   planned.push({
@@ -34349,7 +34353,7 @@ async function drawCards(input) {
   }
   const snippet = snippetOf(images);
   files.push({ path: SNIPPET_PATH, text: snippet });
-  return { files, snippet, fonts, problems };
+  return { files, snippet, fonts, repeats, problems };
 }
 function cardSpec(card, input, scope, look) {
   const file = input.dataFile;
@@ -34430,7 +34434,7 @@ async function readRun(input) {
   });
   files.push(...drawn?.files ?? []);
   const baseline = input.baseline ?? (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
-  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + (drawn === undefined ? "" : cardsSummary(drawn.snippet));
+  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -34482,7 +34486,7 @@ function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
 `)}
 `;
 }
-function cardsSummary(snippet) {
+function cardsSummary(snippet, repeats = []) {
   return [
     "",
     "### Cards",
@@ -34490,6 +34494,7 @@ function cardsSummary(snippet) {
     "The cards are in `cards/` on the Pages site. To show them in a README, paste the snippet below (also in",
     "`cards/README.md` there).",
     "",
+    ...repeats.length === 0 ? [] : [`Not drawn, since each repeats an earlier card for the same group or repo: ${repeats.join(", ")}.`, ""],
     "<details><summary>README snippet</summary>",
     "",
     "```html",
