@@ -17,6 +17,7 @@ const LIGHT_ONLY: LanguageLogo = {
   colors: [["#123456", 1]],
   art: [["path", { d: "M0 0h24v24H0z", fill: "#123456" }, []]],
   credit: "Test logo, credited.",
+  shapeCredit: "Test logo, in one color, recoloured.",
   shape: { size: 24, nodes: [["path", { d: "M0 0h24v24H0z" }, []]] },
 };
 const language: ShownLanguage = {
@@ -58,6 +59,11 @@ describe("how a logo is drawn", () => {
     expect(drawings({ preset: "monochrome", languageLogos: "recolor" })).toEqual(["tint", "tint", "tint"]);
   });
 
+  test("tinted when tallied.yml picks its language's color, so the legend shows the pick", () => {
+    const picked = [own, mono, tinted].map((logo) => logoDrawing(logo, { ...look, preset: "monochrome" }, true));
+    expect(picked).toEqual(["tint", "tint", "tint"]);
+  });
+
   test("as its one-color shape, scaled from its own grid, when not in its own colors", () => {
     const java = { ...language, logo: own, drawing: "mono" as const };
     const svg = drawn("dark", java);
@@ -65,7 +71,12 @@ describe("how a logo is drawn", () => {
     // A 12 px mark centred in a 20 px line, scaled from the shape's own grid.
     expect(svg).toContain(`<g class="fill-mono-logo" transform="translate(0 4) scale(${12 / size})">`);
     expect(svg).not.toMatch(dots);
-    expect(logoCredits([{ ...java, logo: LIGHT_ONLY }], "dark")).toEqual(["Test logo, credited."]);
+    // One kept to one mode is drawn in both as its shape, with its one-color version's credit.
+    const lightOnly = { ...language, logo: LIGHT_ONLY, drawing: "mono" as const };
+    expect(drawn("dark", lightOnly)).toContain('<g class="fill-mono-logo" transform=');
+    expect(drawn("dark", lightOnly)).not.toMatch(dots);
+    expect(logoCredits([lightOnly], "dark")).toEqual(["Test logo, in one color, recoloured."]);
+    expect(logoCredits([language], "light")).toEqual(["Test logo, credited."]);
   });
 });
 

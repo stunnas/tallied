@@ -162,6 +162,26 @@ describe("the languages card", () => {
 });
 
 describe("the languages' colors and marks", () => {
+  test("a color tallied.yml picks reaches the card: its bar segment and its logo, tinted, take it", async () => {
+    const figures: LanguagesFigures = {
+      ...LANGUAGES,
+      languages: [
+        { name: "Java", share: 0.6, lines: 600, color: "#ff0000", colorChosen: true },
+        { name: "Go", share: 0.4, lines: 400, color: "#00add8" },
+      ],
+    };
+    const svg = (await renderCard(languagesCard(figures, { ...look("signal"), mode: "light" }), FONTS)).svg;
+    expect(svg).toMatch(/\.fill-lang-1\{fill:#[0-9a-f]{6}\}/);
+    expect(svg).toMatch(/<rect class="fill-lang-1" x="0" /);
+    expect(svg).toMatch(/<g class="fill-lang-1" transform="translate\(0 [0-9.]+\) scale\([0-9.]+\)">/);
+    const java = LANGUAGE_LOGOS.Java;
+    for (const [color] of java?.color === "own" ? java.colors : []) expect(svg).not.toContain(`fill="${color}"`);
+    // The same figure without colorChosen is Java's own logo, in its own colors.
+    const unpicked = { ...figures, languages: figures.languages.map(({ colorChosen: _, ...l }) => l) };
+    const own = (await renderCard(languagesCard(unpicked, { ...look("signal"), mode: "light" }), FONTS)).svg;
+    expect(own).toContain(`fill="${java?.color === "own" ? java.colors[0]?.[0] : ""}"`);
+  });
+
   const COLORED: LanguagesFigures = {
     languages: [
       { name: "TypeScript", share: 0.4, lines: 400, color: "#3178c6" },

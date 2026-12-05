@@ -1,12 +1,12 @@
 /** @jsxImportSource @tallied/render-cards */
 // The languages as every card draws them: each with its color (language-colors.ts picks it, from the language itself or
-// the preset), its share, and its mark, as one bar of shares and as a legend. Other always takes the last chart color.
+// the preset, or as tallied.yml picks it), its share, and its mark, as one bar of shares and as a legend.
 //
 // Each language's mark is what the look's languageMarks names. With "logo" (the default) it's the language's logo where
 // it has one, drawn as logoDrawing says: tinted in the language's color, or in black or white, or in its own colors,
 // unchanged; a language with no logo, and Other, keep the three-dot mark in its color. With "square", every language
 // is marked by a square in its color, and no logo is drawn. A logo whose licence asks for credit puts it in the card's
-// <metadata>.
+// <metadata>: its one-color version's credit where that's what's drawn.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { CardText } from "../../card/fonts.ts";
@@ -20,7 +20,10 @@ import { lineHeight } from "./blocks.tsx";
 import { CHART_ROLES, colorSource, languagePaints } from "./language-colors.ts";
 import { percent } from "./words.ts";
 
-/** The chart colors: one per language in order, and the last always Other's, when a card takes the preset's colors. */
+/**
+ * The chart colors: one per language in order, and the last Other's, when a card takes the preset's colors
+ * (language-colors.ts says how picked colors change that).
+ */
 export const LANGUAGE_COLORS = CHART_ROLES;
 
 const BAR = { height: SPACE[3], gap: SPACE[1] };
@@ -50,13 +53,14 @@ export type LogoDrawing = "own" | "mono" | "tint";
 
 /**
  * How a card draws `logo`, as language-logos.ts says its owner allows and the look asks:
- * - every logo tinted in its language's color when the look's languageLogos is "recolor", against some owners' rules;
+ * - every logo tinted in its language's color when the look's languageLogos is "recolor", against some owners' rules,
+ *   and a logo whose language's color tallied.yml picks (`colorChosen`), so the legend shows the picked color;
  * - otherwise one its owner lets cards tint, tinted; one its owner allows only in black or white, in those;
  * - and one its owner asks not be recolored in its own colors, except on a card that takes the preset's colors
  *   (colorSource), whose palette is its point, where its one-color shape is drawn in black or white.
  */
-export function logoDrawing(logo: LanguageLogo, look: CardLook): LogoDrawing {
-  if (look.languageLogos === "recolor" || logo.color === "chart") return "tint";
+export function logoDrawing(logo: LanguageLogo, look: CardLook, colorChosen = false): LogoDrawing {
+  if (look.languageLogos === "recolor" || colorChosen || logo.color === "chart") return "tint";
   if (logo.color === "mono") return "mono";
   return colorSource(look) === "preset" ? "mono" : "own";
 }
@@ -79,7 +83,7 @@ export function shownLanguages<
     visible.map((l) => ({
       name: l.name,
       ...(l.color === undefined ? {} : { color: l.color }),
-      chosen: l.colorChosen === true,
+      ...(l.colorChosen === true ? { colorChosen: true as const } : {}),
       logo: logoOf(l.name),
     })),
     look,
@@ -100,7 +104,7 @@ export function shownLanguages<
         paint,
         square,
         logo,
-        drawing: logo === undefined ? "tint" : logoDrawing(logo, look),
+        drawing: logo === undefined ? "tint" : logoDrawing(logo, look, l.colorChosen === true),
         source: l,
       };
     }),
@@ -110,8 +114,19 @@ export function shownLanguages<
 /** The credits the drawn logos need, each once: none for a logo shown as three dots in this card's mode. */
 export function logoCredits(languages: readonly ShownLanguage[], mode: CardMode): string[] {
   return [
-    ...new Set(languages.flatMap((l) => (l.logo?.credit === undefined || !drawnIn(l, mode) ? [] : [l.logo.credit]))),
+    ...new Set(
+      languages.flatMap((l) => {
+        const credit = creditOf(l);
+        return credit === undefined || !drawnIn(l, mode) ? [] : [credit];
+      }),
+    ),
   ];
+}
+
+/** The credit a language's logo needs as drawn: its one-color version's when that's what's drawn. */
+function creditOf({ logo, drawing }: ShownLanguage): string | undefined {
+  if (logo?.color === "own" && drawing !== "own") return logo.shapeCredit ?? logo.credit;
+  return logo?.credit;
 }
 
 /** The languages' shares as one bar, each segment its language's color; with no languages, an empty bar. */

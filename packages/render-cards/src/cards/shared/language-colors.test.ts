@@ -166,7 +166,7 @@ describe("picking each language's color", () => {
   });
 
   test("a color tallied.yml picks is used in place of the card's own pick, fitted, whatever the source", () => {
-    const picked = (color: string, name = "Rust"): ColorCandidate => ({ ...lang(name, color), chosen: true });
+    const picked = (color: string, name = "Rust"): ColorCandidate => ({ ...lang(name, color), colorChosen: true });
     const card = (mode: "light" | "dark") => colors("signal", mode)["surface.card"];
     const red = { light: fitted("#ff0000", card("light"), "light"), dark: fitted("#ff0000", card("dark"), "dark") };
     // In place of GitHub's color, and of the logo's for one in its own colors.
@@ -181,10 +181,45 @@ describe("picking each language's color", () => {
     }
   });
 
+  test("from the preset's colors, the others pass over a chart color too close to a pick, Other's included", () => {
+    const theme = colors("signal", "light");
+    const preset = look({ languageColors: "preset" });
+    const pick = (name: string, color: string): ColorCandidate => ({ ...lang(name, color), colorChosen: true });
+    // Rust's pick is chart.1 itself, so TypeScript takes chart.2, Go chart.3, and Other keeps chart.5.
+    const first = languagePaints(
+      [lang("TypeScript"), pick("Rust", theme["chart.1"]), lang("Go"), lang("Other")],
+      preset,
+    );
+    expect(first.paints).toEqual(["chart-2", "lang-1", "chart-3", "chart-5"]);
+    // A pick at chart.5 sends Other to the next chart color left. High contrast's chart.5 already reaches 3:1, so the
+    // pick, fitted, stays chart.5 (Signal's would be darkened away from it).
+    const contrast = colors("high-contrast", "light");
+    const other = languagePaints(
+      [pick("Rust", contrast["chart.5"]), lang("Go"), lang("Other")],
+      look({ preset: "high-contrast" }),
+    );
+    expect(other.paints).toEqual(["lang-1", "chart-1", "chart-2"]);
+    // With no pick, the chart colors in order, as before.
+    expect(languagePaints([lang("TypeScript"), lang("Go"), lang("Other")], preset).paints).toEqual([
+      "chart-1",
+      "chart-2",
+      "chart-5",
+    ]);
+  });
+
+  test("a picked color for Other is kept apart from like any other pick", () => {
+    // Other's pick is TypeScript's own blue, so TypeScript takes a chart color.
+    const { paints } = languagePaints(
+      [lang("TypeScript", "#3178c6"), { ...lang("Other", "#3178c6"), colorChosen: true }],
+      look(),
+    );
+    expect(paints).toEqual(["chart-1", "lang-1"]);
+  });
+
   test("a picked color is taken first, so the card's other languages keep apart from it", () => {
     // TypeScript's own blue is too close to the blue picked for Rust, which comes after it, so TypeScript moves.
     const { paints, classes } = languagePaints(
-      [lang("TypeScript", "#3178c6"), { ...lang("Rust", "#3178c6"), chosen: true }],
+      [lang("TypeScript", "#3178c6"), { ...lang("Rust", "#3178c6"), colorChosen: true }],
       look(),
     );
     expect(paints).toEqual(["chart-1", "lang-1"]);
