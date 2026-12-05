@@ -93,7 +93,10 @@ describe("readRun and the widening gate", () => {
     const result = await run(config());
     if (!result.ok) throw new Error(result.problems.join("\n"));
     expect(result.wideningApproved).toBe(false);
-    expect(result.changes).toEqual([{ kind: "source", path: "/sources/0" }]);
+    expect(result.changes).toEqual([
+      { kind: "source", path: "/sources/0" },
+      { kind: "split-card", path: "/cards" },
+    ]);
     expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources).toEqual([]);
     expect(result.summary).toContain("No approved settings yet");
     expect(result.summary).toContain("/sources/0: a new source");
@@ -106,7 +109,7 @@ describe("readRun and the widening gate", () => {
     expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources.map((s: { label: string }) => s.label)).toEqual([
       "s1",
     ]);
-    expect(result.summary).toContain("Published 1 change(s) you approved");
+    expect(result.summary).toContain("Published 2 change(s) you approved");
   });
 
   test("with the approved settings as baseline, nothing waits on a scheduled run", async () => {
@@ -282,6 +285,19 @@ describe("a run that draws cards", () => {
     expect(text(DATA_FILE_PATH)).toContain('"acme/site"');
     expect(text("cards/projects-1.svg")).toContain("acme/site");
     for (const file of result.files) expect([file.path, file.text.includes("secret-app")]).toEqual([file.path, false]);
+  });
+
+  test("the Split card waits for the owner's approval, then is drawn", async () => {
+    const waiting = await run(config(), { cards });
+    if (!waiting.ok) throw new Error(waiting.problems.join("\n"));
+    expect(waiting.files.some((f) => f.path.startsWith("cards/split"))).toBe(false);
+    expect(waiting.files.find((f) => f.path === "cards/README.md")?.text).not.toContain("split.svg");
+    expect(waiting.summary).toContain("/cards: the Split card, your public against your private work");
+    expect(JSON.parse(waiting.files[0]?.text ?? "{}").settings.splitCard).toBe(false);
+    const approved = await run(config(), { approveWidening: true, cards });
+    if (!approved.ok) throw new Error(approved.problems.join("\n"));
+    expect(approved.files.map((f) => f.path)).toContain("cards/split.svg");
+    expect(JSON.parse(approved.files[0]?.text ?? "{}").settings.splitCard).toBe(true);
   });
 
   test("a scoped card naming a collected repo by node ID is drawn, through the data file's own key", async () => {

@@ -72,6 +72,7 @@ const FILE: DataFile = {
     namedOwners: [],
     showCount: false,
     firstReviewTimes: false,
+    splitCard: false,
   },
   repos: [],
   days: [],

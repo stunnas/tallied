@@ -1,6 +1,7 @@
 // The cards a run publishes, drawn from the data file it just made: the seven cards over all groups, each extra card
 // cards.scoped lists, and the Split card, each at both widths, in the look tallied.yml sets (cards.layout, cards.preset,
-// cards.mode and the language settings). They go to cards/ beside tallied.json:
+// cards.mode and the language settings), the Split card only once the Tallied repo's owner has approved its first
+// publish. They go to cards/ beside tallied.json:
 //
 // - cards/<card>.svg (wide, 830 px) and cards/<card>-narrow.svg (410 px), <card> as cards.scoped names it, and
 //   cards/split.svg and cards/split-narrow.svg;
@@ -131,10 +132,13 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
       spec: (width) => cardSpec(entry.card, input, scope, look(width)),
     });
   });
-  planned.push({
-    path: `${CARDS_DIR}/split`,
-    spec: (width) => splitCard(splitFigures(input.dataFile), look(width)),
-  });
+  // The Split card only once its first publish is approved (widening.ts): until then the published config has it off.
+  if (config.splitCard) {
+    planned.push({
+      path: `${CARDS_DIR}/split`,
+      spec: (width) => splitCard(splitFigures(input.dataFile), look(width)),
+    });
+  }
 
   const files: OutputFile[] = [];
   const fonts = new Map<string, readonly string[]>();
