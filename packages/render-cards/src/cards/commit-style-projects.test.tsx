@@ -162,7 +162,7 @@ describe("the projects card", () => {
   test("says the repos, their state, the reach and the top repos in its alt text", async () => {
     const { alt } = await renderCard(projectsCard(PROJECTS, look("signal")), FONTS);
     expect(alt).toBe(
-      "Projects, past year: 12 public and named repos with activity: 9 active and 3 quiet, with none in the last 180 days. 1,210 stars, 214 followers, 14 releases; test share, by lines changed, 31%. Top public repos: example/tallied, 1,234 stars, 6 releases; example/ferrule, 264 stars, 1 release; example/dotfiles, 1 star, no releases. Across 12 repos, 3 private, counted, not named.",
+      "Projects, past year: 12 public and named repos with activity: 9 active and 3 quiet, with no activity in the last 180 days. 1,210 stars, 214 followers, 14 releases; test share, by lines changed, 31%. Top public repos: example/tallied, 1,234 stars, 6 releases; example/ferrule, 264 stars, 1 release; example/dotfiles, 1 star, no releases. Across 12 repos, 3 private, counted, not named.",
     );
   });
 

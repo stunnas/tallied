@@ -10,8 +10,8 @@
 //
 // Repo-level figures (repos with activity, active and quiet, stars) cover public and named repos only; an unnamed
 // private repo never enters them (core's metrics/reach-and-life.ts). Only public repos are listed by name. A quiet repo
-// has had no activity of the user's in DORMANT_AFTER_DAYS days (core's dormant); no repo data says whether a repo is
-// archived, so the drawing's Archived isn't shown.
+// had activity of the user's in the year but none in the last `quietAfterDays` days (core's DORMANT_AFTER_DAYS); no
+// repo data says whether a repo is archived, so the drawing's Archived isn't shown.
 //
 // It takes figures, not the data file: what each counts is core's job (core's cards/projects.ts, whose ProjectsFigures
 // this mirrors; the Action's cards test keeps the two in step).
@@ -132,7 +132,7 @@ function description(figures: ProjectsFigures): string {
   const followers =
     figures.followers === undefined ? "followers not shown" : plural(figures.followers, "follower", "followers");
   const tests = figures.testShare === undefined ? "not shown" : percent(figures.testShare);
-  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity: ${count(figures.active)} active and ${count(figures.quiet)} quiet, with none in the last ${plural(figures.quietAfterDays, "day", "days")}. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share, by lines changed, ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
+  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity: ${count(figures.active)} active and ${count(figures.quiet)} quiet, with no activity in the last ${plural(figures.quietAfterDays, "day", "days")}. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share, by lines changed, ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
 }
 
 export function projectsCard(figures: ProjectsFigures, look: CardLook): CardSpec {
