@@ -5,7 +5,7 @@ import type { CardLook } from "../../card/render.tsx";
 import type { ExtraColor } from "../../card/theme.ts";
 import type { TitlePart } from "../shared/blocks.tsx";
 import { type ShownLanguage, shownLanguages } from "../shared/languages.tsx";
-import { count, plural } from "../shared/words.ts";
+import { count, plural, reposText } from "../shared/words.ts";
 
 export interface ProfileFigures {
   /** The GitHub login the card is for, without "@". */
@@ -69,12 +69,6 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
     languages: shown.languages,
     colors: shown.classes,
     trophies: figures.trophies.map((t) => t.name),
-    meta: metaText(figures.repos),
+    meta: reposText(figures.repos),
   };
-}
-
-function metaText(repos: ProfileFigures["repos"]): string {
-  return repos.private === undefined
-    ? `${plural(repos.public, "public repo", "public repos")} · private work counted, not named`
-    : `${plural(repos.public + repos.private, "repo", "repos")} · ${count(repos.private)} private, counted, not named`;
 }

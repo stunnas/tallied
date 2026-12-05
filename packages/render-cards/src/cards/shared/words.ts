@@ -1,5 +1,5 @@
-// How cards write numbers: counts with thousands separators, plurals, shares as whole percents, and large counts in
-// short form.
+// How cards write numbers: counts with thousands separators, plurals, shares as whole percents, large counts in short
+// form, and the repos a card counts.
 
 export const count = (n: number) => n.toLocaleString("en-US");
 
@@ -17,4 +17,14 @@ export function compact(n: number): string {
   const short = (value: number, unit: string) => `${Number.parseFloat(value.toFixed(1))}${unit}`;
   if (Math.round(n / 100) < 10_000) return short(n / 1000, "k");
   return short(n / 1_000_000, "M");
+}
+
+/**
+ * The repos a card counts, as its meta line says them: the public ones by number, and the private ones by number only
+ * when private.showCount publishes it, never by name.
+ */
+export function reposText(repos: { readonly public: number; readonly private?: number }): string {
+  return repos.private === undefined
+    ? `${plural(repos.public, "public repo", "public repos")} · private work counted, not named`
+    : `${plural(repos.public + repos.private, "repo", "repos")} · ${count(repos.private)} private, counted, not named`;
 }
