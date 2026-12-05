@@ -1,5 +1,6 @@
 // What the Split card shows, worked out from the data file over the past year (the 365 days ending on the day the file
-// was made, as every card counts it): where the user's work went, public against private. Always on, for every user.
+// was made, as every card counts it): where the user's work went, public against private. For every user, with no setting,
+// once the Tallied repo's owner approves its first publish (publish/widening.ts).
 //
 // The data file keeps no split of its own: every repo it lists as public has rows of its own, so the public side adds
 // those up, and the private side is the all-groups totals less the public side. Private repos count as private, named

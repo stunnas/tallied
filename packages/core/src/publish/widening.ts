@@ -5,7 +5,8 @@
 // The approved settings are the `settings` of the data file the run last deployed to Pages: its baseline. The baseline
 // is untrusted input, so it can only narrow: narrowing takes what the config and the baseline both allow, and nothing
 // the baseline lists is ever added. With no baseline (a first setup), nothing counts as approved: no source is
-// collected, no repo is named, no anonymous row is shown and the count stays off. A baseline that exists but can't be
+// collected, no repo is named, no anonymous row is shown, the count and first-review times stay off and the Split
+// card isn't published. A baseline that exists but can't be
 // read stops any run without approval instead (packages/action/src/baseline.ts), so a passing failure never resets what
 // was approved.
 //
@@ -23,7 +24,8 @@ import { ANONYMOUS_SHOW_LEVELS } from "../schema/fields.ts";
 export type ApprovedSettings = DataFile["settings"];
 
 /**
- * One change that would show more. `path` is where it is in tallied.yml, such as `/named/repos/1`: the run summary
+ * One change that would show more. `path` is where it is in tallied.yml, such as `/named/repos/1` (the Split card,
+ * which has no setting, by `/cards`): the run summary
  * names changes by place, never by an ID or login, so it can't name anything before it's approved.
  */
 export type WideningChange =
