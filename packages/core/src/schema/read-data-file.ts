@@ -135,7 +135,8 @@ function minutesFitLengths(minutes: number, lengths: readonly number[]): boolean
 
 /**
  * A row's commit style must agree with its commits: every commit has one hour and one type, at most one size and at
- * most one subject length; every session has one length.
+ * most one subject length, and those with no subject length (merges) are no more than the commits typed none; every
+ * session has one length.
  */
 function commitIssues(
   row: {

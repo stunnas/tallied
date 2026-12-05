@@ -58,7 +58,8 @@ writes, and `tallied.json`, the data file every output will read. Each is writte
 the TypeScript types and the JSON Schema. `readConfig` and `readDataFile` check a file in stages: size, parsing,
 version, schema, then the rules a schema can't express (such as references between fields, repeated entries, real dates
 and time zones, language names from GitHub Linguist's list in daily and per-repo rows, commit hours and types that add
-up to each row's commits, subject lengths no more than its commits, session lengths that add up to its sessions and
+up to each row's commits, subject lengths no more than its commits and no more commits without one than commits typed
+none, session lengths that add up to its sessions and
 agree with their minutes, merge times and review outcomes that add up to its merged PRs and reviews, and test lines
 within each row's lines). They return the problems from the first stage that finds any, each as a path into the file and
 a message that never contains a value read from the file. The published copies in `packages/core/schemas/` are generated
