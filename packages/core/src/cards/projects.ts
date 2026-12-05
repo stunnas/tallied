@@ -3,9 +3,9 @@
 // repos only, the ones with entries of their own (metrics/reach-and-life.ts); an unnamed private repo never enters them.
 //
 // - reposActive: public and named repos the user was active in over the year.
-// - active, quiet: every public and named repo that exists by the file's day, not only those with activity in the year,
-//   by state: active if the user was active in it within the last DORMANT_AFTER_DAYS days, otherwise quiet (core's
-//   dormant, which includes a repo with no activity of the user's at all).
+// - active, quiet: those repos with activity, split by when the user was last active in one: active within the last
+//   DORMANT_AFTER_DAYS days (core's active, all of which had activity in the year), quiet before that; the two add up
+//   to reposActive. quietAfterDays: DORMANT_AFTER_DAYS.
 // - stars: across public and named repos, as the file was made; followers: undefined when the file has none.
 // - releases: the user's releases in the year, in every repo a source owns.
 // - testShare: lines in test files out of all lines changed in the year, from 0 to 1; undefined with none shown.
@@ -13,7 +13,7 @@
 //   year. Only public repos are named here, never a named private one.
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
 
-import { projectLife, reach, releases, testShare } from "../metrics/reach-and-life.ts";
+import { DORMANT_AFTER_DAYS, projectLife, reach, releases, testShare } from "../metrics/reach-and-life.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { cardRepos, pastYear } from "./year.ts";
 
@@ -24,6 +24,7 @@ export interface ProjectsFigures {
   readonly reposActive: number;
   readonly active: number;
   readonly quiet: number;
+  readonly quietAfterDays: number;
   readonly stars: number;
   readonly followers: number | undefined;
   readonly releases: number;
@@ -48,7 +49,8 @@ export function projectsFigures(file: DataFile): ProjectsFigures {
   return {
     reposActive: reposContributedTo,
     active: life.active,
-    quiet: life.dormant,
+    quiet: Math.max(0, reposContributedTo - life.active),
+    quietAfterDays: DORMANT_AFTER_DAYS,
     stars,
     followers,
     releases: releases(file, year).releases,

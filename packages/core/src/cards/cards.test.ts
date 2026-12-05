@@ -342,8 +342,11 @@ describe("the Commit style card's figures", () => {
     const empty = commitStyleFigures(file([]));
     expect(empty).toMatchObject({ commits: 0, types: [], other: 0, typicalSize: undefined, subjectLength: undefined });
     expect(empty.smallShare).toBeUndefined();
-    const fewTypes = commitStyleFigures(file([day(FIRST, { commits: 3, commitTypes: { feat: 1, fix: 1, docs: 1 } })]));
-    expect(fewTypes.other).toBe(0);
+    const fewTypes = commitStyleFigures(
+      file([day(FIRST, { commits: 3, commitTypes: { feat: 1, fix: 1, docs: 1 }, subjectLengths: [0, 3, 0, 0, 0] })]),
+    );
+    expect([fewTypes.commits, fewTypes.types.length, fewTypes.other]).toEqual([3, 3, 0]);
+    for (const t of fewTypes.types) expect(t.share).toBeCloseTo(1 / 3);
   });
 });
 
@@ -376,7 +379,9 @@ describe("the Projects card's figures", () => {
       repoDay("2026-11-01", "r3", { commits: 1 }),
     ];
     const figures = projectsFigures(file(days, { repos, repoDays, followers: 7, privateRepos: 2 }));
-    expect([figures.reposActive, figures.active, figures.quiet]).toEqual([3, 2, 3]);
+    // Of the 3 repos with activity in the year, r2 and r3 within the last 180 days, r1 before that; r4 and r5, with none,
+    // aren't counted.
+    expect([figures.reposActive, figures.active, figures.quiet, figures.quietAfterDays]).toEqual([3, 2, 1, 180]);
     // r5 has no star count: it counts as none.
     expect([figures.stars, figures.followers, figures.releases]).toEqual([1100, 7, 2]);
     expect(figures.testShare).toBeCloseTo(0.25);
