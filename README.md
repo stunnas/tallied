@@ -179,7 +179,13 @@ Conventional Commits, the median subject length and the share of small commits, 
 in ranges too, so they show as "< 50". The Projects card (`packages/render-cards/src/cards/projects.tsx`) draws how
 many public and named repos had activity in the year, how many of those are active or quiet (no activity of the user's
 in the last 180 days), stars, followers, releases and test share, and, wide, the top three public repos by stars; a private
-repo is never listed by name. Core works out
+repo is never listed by name. The Split card (`packages/render-cards/src/cards/split.tsx`) draws where the work went,
+public against private, for every user with no setting: the public share of commits, lines changed, PRs merged, reviews
+given and the top language on each side, and commits by hour on each side. The data file keeps no split of its own:
+every public repo has rows of its own, so the public side adds those up and the private side is the totals less them
+(`packages/core/src/cards/split.ts`). That's exact for everything a row adds up but not for sessions, which run across
+repos, so the card leaves them out. Named private repos count as private, and the private side never names a repo; with
+one private repo, its activity is drawn as "private". Core works out
 every card's figures (`packages/core/src/cards/`). The Activity and Rhythm cards name the time zone they count in, or
 UTC while `tallied.yml` sets none. A card's look is seven settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each card draws all

@@ -46,6 +46,7 @@ export { type ProjectsFigures, projectsCard } from "./cards/projects.tsx";
 export { type HourRange, type PullRequestsFigures, pullRequestsCard } from "./cards/pull-requests.tsx";
 export { type RhythmFigures, rhythmCard } from "./cards/rhythm.tsx";
 export { PRESET_COLORED } from "./cards/shared/language-colors.ts";
+export { type SplitFigures, type SplitSide, splitCard } from "./cards/split.tsx";
 export { type IconShape, TROPHY_ICONS } from "./cards/trophy-icons.ts";
 export {
   FONT_DATA_URL,
