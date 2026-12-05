@@ -19393,12 +19393,15 @@ var ConfigSchema = _Object_({
   title: "Tallied config",
   description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
 });
+function groupsOf(config) {
+  return config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+}
 function groupLabels(config) {
-  return config.groups === undefined ? [DEFAULTS.groupLabel] : config.groups.map((group) => group.label);
+  return groupsOf(config).map((group) => group.label);
 }
 function resolveConfig(config) {
   const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
-  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  const groups = groupsOf(config);
   return {
     schemaVersion: config.schemaVersion,
     timezone: config.timezone,
@@ -22181,8 +22184,13 @@ async function collect(input) {
       entries.set(repo.id, { repo, source: first, groups: new Set(elsewhereGroups), clone });
     }
   }
-  const problems = await addGroupRepos(input, sources, entries, owners);
-  problems.push(...await scopedNameProblems(input, sources, owners));
+  const rules = {
+    sourceOwners: owners.map((owner) => owner.databaseId),
+    namedOwners: config.named.owners,
+    talliedOwner: input.talliedOwner
+  };
+  const problems = await addGroupRepos(input, sources, entries, rules);
+  problems.push(...await scopedNameProblems(input, sources, rules));
   const unnamedOwnerIds = new Set(owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId));
   problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
   if (problems.length > 0) {
@@ -22308,7 +22316,7 @@ function checkIdentities(reads) {
   }
   return first;
 }
-async function addGroupRepos(input, sources, entries, owners) {
+async function addGroupRepos(input, sources, entries, rules) {
   const first = sources[0];
   const groupAt = new Map;
   const named = [];
@@ -22323,11 +22331,7 @@ async function addGroupRepos(input, sources, entries, owners) {
         byId.push({ place, id: ref });
     });
   });
-  const checked = await checkNamedRepos(first.client, first.token.label, named, {
-    sourceOwners: owners.map((owner) => owner.databaseId),
-    namedOwners: input.config.named.owners,
-    talliedOwner: input.talliedOwner
-  });
+  const checked = await checkNamedRepos(first.client, first.token.label, named, rules);
   const problems = [...checked.problems];
   for (const want of [...checked.repos, ...byId]) {
     let entry = entries.get(want.id);
@@ -22355,17 +22359,12 @@ async function addGroupRepos(input, sources, entries, owners) {
   }
   return problems;
 }
-async function scopedNameProblems(input, sources, owners) {
+async function scopedNameProblems(input, sources, rules) {
   const named = input.config.cards.scoped.flatMap((entry, i) => ("repo" in entry) && entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, name: entry.repo }] : []);
   if (named.length === 0)
     return [];
   const first = sources[0];
-  const checked = await checkNamedRepos(first.client, first.token.label, named, {
-    sourceOwners: owners.map((owner) => owner.databaseId),
-    namedOwners: input.config.named.owners,
-    talliedOwner: input.talliedOwner
-  });
-  return [...checked.problems];
+  return [...(await checkNamedRepos(first.client, first.token.label, named, rules)).problems];
 }
 function listedPublicIdProblems(config, entries, unnamedOwnerIds) {
   const hiddenPublic = (id) => {
