@@ -9,8 +9,8 @@
 //
 // The check reads public data only, and enforces that itself rather than trusting the token: before collecting it reads
 // the repos the token's installation can read and goes on only when GitHub marks every one public, stopping on any
-// other, on a refusal (a token that isn't an installation's) and on no answer; and it fails on any private repo
-// collected.
+// other, on a refusal (a token that isn't an installation's), on no answer, on an odd answer and on more than one
+// page (privateRepoAccess); and it fails on any private repo collected.
 //
 // A check that silently read nothing would pass, so it also proves it read: the account's activity in one repo over a
 // fixed, past span must match KNOWN exactly. Those days can't change, so a mismatch means GitHub, or Tallied's reading

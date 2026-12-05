@@ -152,6 +152,7 @@ describe("privateRepoAccess", () => {
     const page = Array.from({ length: 100 }, () => ({ private: false }));
     expect(await privateRepoAccess(restAnswering({ total_count: 101, repositories: page }))).toBe("unknown");
     expect(await privateRepoAccess(restAnswering(new ClientError("GitHub answered 502", 502)))).toBe("unknown");
+    expect(await privateRepoAccess(restAnswering({ repositories: [] }))).toBe("unknown");
     expect(await privateRepoAccess(restAnswering(new ClientError("no answer from GitHub")))).toBe("unknown");
     expect(await privateRepoAccess(restAnswering(new TypeError("fetch failed")))).toBe("unknown");
     expect(await privateRepoAccess(restAnswering({ message: "odd" }))).toBe("unknown");

@@ -102,6 +102,29 @@ function source(followers: unknown = { data: { user: { followers: { totalCount: 
 }
 
 describe("readSource", () => {
+  test("reads the user's followers by the user's login, not the source owner's", async () => {
+    // The App is installed on an org, so the source's owner and the user differ.
+    const org = fakeGithub({
+      rest: {
+        "/installation/repositories?per_page=100&page=1": { repositories: [{ owner: { id: ORG.databaseId } }] },
+        [`/user/${ORG.databaseId}`]: { login: ORG.login },
+      },
+      graphql: {
+        User: () => ({ data: { user: ME } }),
+        Owner: () => ({ data: { repositoryOwner: { __typename: "Organization", ...ORG } } }),
+        OwnedRepos: () => ({
+          data: { repositoryOwner: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } },
+        }),
+        Releases: () => ({ data: { nodes: [] } }),
+        Followers: () => ({ data: { user: { followers: { totalCount: 14 } } } }),
+        Search: () => searchPage([]),
+      },
+    });
+    const read = await readSource({ client: fakeClient(org), label: "s1", userLogin: ME.login, now: NOW });
+    expect(read.identity.owner.login).toBe(ORG.login);
+    expect(org.requests.find((request) => request.operation === "Followers")?.variables).toEqual({ login: ME.login });
+  });
+
   test("stops, naming the source, when GitHub no longer finds the user for the follower count", async () => {
     const { github } = source({ data: { user: null } });
     await expect(
@@ -119,7 +142,6 @@ describe("readSource", () => {
     ]);
     expect(read.releases).toEqual([{ repo: "R_1", publishedAt: "2026-05-01T00:00:00Z", prerelease: false }]);
     expect(read.followers).toBe(14);
-    // The followers are the user's, read by the Tallied repo's owner, whoever the source's owner is.
     expect(github.requests.find((request) => request.operation === "Followers")?.variables).toEqual({
       login: ME.login,
     });
