@@ -1,6 +1,6 @@
 // Runs main's read command end to end, with a fake fetch standing in for the Pages API and site, and a temporary
 // folder for the config, the event payload and out-dir.
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,14 +8,18 @@ import { join } from "node:path";
 import { SCHEMA_VERSION } from "@tallied/core";
 import type { CollectInput, CollectResult } from "@tallied/source-github";
 import { SourceError } from "@tallied/source-github";
-import { main } from "./main.ts";
+import { main, pagesAddress } from "./main.ts";
 import { readRun } from "./read-run.ts";
 import { workflow } from "./workflow.ts";
 
 const API = "https://api.github.test";
-const SITE = "https://octo-cat.github.io/stats/";
+// A custom domain, so a snippet from the Pages API's address can't be mistaken for the default one.
+const SITE = "https://stats.example.com/";
+const DEFAULT_SITE = "https://octo-cat.github.io/stats/";
 const CONFIG = `schemaVersion: ${SCHEMA_VERSION}\nsources:\n  - label: s1\n    kind: github\n    secret: TALLIED_SOURCE_1\n`;
 
+// Each read draws every card, at both widths.
+setDefaultTimeout(30_000);
 let root = "";
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "tallied-main-test-"));
@@ -27,8 +31,8 @@ afterEach(async () => {
 });
 
 /** The data file an approved run deploys: the baseline that approves source s1. */
-function approvedFile(): string {
-  const result = readRun({
+async function approvedFile(): Promise<string> {
+  const result = await readRun({
     configText: CONFIG,
     configName: "tallied.yml",
     now: new Date("2026-12-01T06:00:00Z"),
@@ -50,7 +54,7 @@ function fakeFetch(site: Site): typeof fetch {
       if (site === "broken") return new Response("", { status: 502 });
       return Response.json({ html_url: SITE });
     }
-    if (url.startsWith(`${SITE}tallied.json`)) return new Response(approvedFile());
+    if (url.startsWith(`${SITE}tallied.json`)) return new Response(await approvedFile());
     throw new TypeError("fetch failed");
   }) as typeof fetch;
 }
@@ -120,6 +124,7 @@ async function read(site: Site, env: Record<string, string> = {}, approve = "", 
     GITHUB_RUN_ATTEMPT: "1",
     GITHUB_EVENT_PATH: join(root, "event.json"),
     GITHUB_STEP_SUMMARY: "summary.md",
+    RUNNER_TEMP: root,
     ...TOKENS,
     ...env,
   };
@@ -131,13 +136,21 @@ async function read(site: Site, env: Record<string, string> = {}, approve = "", 
   );
   let error: Error | undefined;
   try {
-    await main(wf, fullEnv, { fetch: fakeFetch(site), now: () => new Date("2026-12-02T06:00:00Z"), collect });
+    await main(wf, fullEnv, {
+      fetch: fakeFetch(site),
+      now: () => new Date("2026-12-02T06:00:00Z"),
+      collect,
+      // No test may download fonts: a card needing one fails instead.
+      remoteFonts: { get: () => Promise.reject(new Error("no downloads in tests")) },
+    });
   } catch (e) {
     error = e as Error;
   }
   const out = join(root, "out", "tallied.json");
   const written = existsSync(out) ? JSON.parse(await readFile(out, "utf8")) : undefined;
-  return { error, summary: summary.join(""), log: log.join(""), written };
+  const snippet = join(root, "out", "cards", "README.md");
+  const cards = existsSync(snippet) ? await readFile(snippet, "utf8") : undefined;
+  return { error, summary: summary.join(""), log: log.join(""), written, cards };
 }
 
 const byHand = { GITHUB_EVENT_NAME: "workflow_dispatch" };
@@ -145,10 +158,19 @@ const labels = (file: { settings: { sources: { label: string }[] } }) => file.se
 
 describe("main read", () => {
   test("a scheduled run publishes what the deployed baseline approved", async () => {
-    const { error, written, summary } = await read("deployed");
+    const { error, written, summary, cards } = await read("deployed");
     expect(error).toBeUndefined();
     expect(labels(written)).toEqual(["s1"]);
     expect(summary).toContain("nothing is waiting");
+    // The cards are drawn too, and the snippet loads them from the address the Pages API gave.
+    expect(existsSync(join(root, "out", "cards", "split-narrow.svg"))).toBe(true);
+    expect(cards).toContain(`<img src="${SITE}cards/profile.svg"`);
+    expect(summary).toContain("### Cards");
+  });
+
+  test("before Pages is on, the snippet uses the address GitHub gives a Pages site by default", async () => {
+    const { cards } = await read("no-pages");
+    expect(cards).toContain(`<img src="${DEFAULT_SITE}cards/profile.svg"`);
   });
 
   test("a first setup publishes no sources, and the summary says why", async () => {
@@ -165,10 +187,12 @@ describe("main read", () => {
   });
 
   test("the owner's approved run on the default branch publishes even past a broken baseline", async () => {
-    const { error, written, summary } = await read("broken", byHand, "true");
+    const { error, written, summary, cards } = await read("broken", byHand, "true");
     expect(error).toBeUndefined();
     expect(labels(written)).toEqual(["s1"]);
     expect(summary).toContain("this run approved the config as written");
+    // The Pages API failed, so the snippet falls back to the default address.
+    expect(cards).toContain(`<img src="${DEFAULT_SITE}cards/profile.svg"`);
   });
 
   test("the owner's run with the box ticked on another branch approves nothing", async () => {
@@ -313,5 +337,12 @@ describe("main read", () => {
   test("the token is masked before anything else is logged", async () => {
     const { log } = await read("deployed");
     expect(log.startsWith("::add-mask::ghs_test")).toBe(true);
+  });
+});
+
+describe("the Pages address", () => {
+  test("is <owner>.github.io/<repo>/, in lowercase for the owner, or the root for a repo named <owner>.github.io", () => {
+    expect(pagesAddress("Octo-Cat/Stats")).toBe("https://octo-cat.github.io/Stats/");
+    expect(pagesAddress("octo-cat/Octo-Cat.github.io")).toBe("https://octo-cat.github.io/");
   });
 });

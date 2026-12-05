@@ -123,3 +123,16 @@ describe("a logo kept to one mode", () => {
     expect(themeCss("signal", "light")).not.toContain("only-");
   });
 });
+
+describe("the logos' licences", () => {
+  // The Action's bundle, Apache-2.0, holds every logo, so none may be used under the GPL (fish's and GNU Emacs's are
+  // left out for this; those languages keep the three-dot mark).
+  test("no logo is used under the GPL", () => {
+    for (const [name, logo] of Object.entries(LANGUAGE_LOGOS)) {
+      const credits = [logo.credit ?? "", "shapeCredit" in logo ? (logo.shapeCredit ?? "") : ""].join(" ");
+      expect([name, /\bGPL\b|General Public License/.test(credits)]).toEqual([name, false]);
+    }
+    expect(Object.hasOwn(LANGUAGE_LOGOS, "fish")).toBe(false);
+    expect(Object.hasOwn(LANGUAGE_LOGOS, "Emacs Lisp")).toBe(false);
+  });
+});

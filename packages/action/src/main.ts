@@ -2,20 +2,25 @@
 //
 // - `read`: reads the config and the deployed baseline, applies the widening gate, collects from the sources the
 //   published config lists (each source's token from the env var its config entry names, `<secret>_OWNER` when set,
-//   and TALLIED_EMAILS), publishes, runs the leak test, the card check and the data file's size limit, and writes the
-//   files to `out-dir` only when every check passes. The workflow then uploads that folder. The job summary lists what
+//   and TALLIED_EMAILS), publishes, draws the cards (fonts for other scripts downloaded into a folder of the run's own),
+//   runs the leak test, the card check and the data file's size limit, and writes the files to `out-dir` only when
+//   every check passes. The workflow then uploads that folder. The job summary lists what
 //   was approved or is waiting. Every token, email, owner and private name the run learns is masked in the log before
 //   anything about the run is logged, except terms too short to mask (mask.ts).
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve, sep } from "node:path";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { type ResolvedConfig, readConfig } from "@tallied/core";
+import { githubSource, type RemoteSource } from "@tallied/render-cards";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { fetchBaseline } from "./baseline.ts";
+import { errorKind } from "./error-kind.ts";
 import { maskAll, privateTerms } from "./mask.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 import { type Workflow, workflow } from "./workflow.ts";
@@ -27,7 +32,12 @@ export interface Outside {
   readonly now?: () => Date;
   /** Stands in for the sources in tests. */
   readonly collect?: (input: CollectInput) => Promise<CollectResult>;
+  /** Stands in for the download of fonts for other scripts in tests. */
+  readonly remoteFonts?: RemoteSource;
 }
+
+/** The fonts render-cards keeps, beside the bundle in the Action's checkout (dist/ and src/ are both two levels in). */
+const FONTS_DIR = new URL("../../render-cards/fonts/", import.meta.url);
 
 export async function main(
   wf: Workflow = workflow(),
@@ -97,7 +107,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
         talliedOwner,
       })
     : { sourceProblems: [] };
-  const result = readRun({
+  const result = await readRun({
     configText,
     configName: inputs.configPath,
     now,
@@ -107,6 +117,14 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,
     ...(refusal === undefined ? {} : { approvalRefusal: refusal }),
+    cards: {
+      fontsDir: FONTS_DIR,
+      remote: outside.remoteFonts ?? (await remoteFonts(env)),
+      site:
+        baseline.outcome === "failed"
+          ? pagesAddress(inputs.repository)
+          : (baseline.site ?? pagesAddress(inputs.repository)),
+    },
   });
   if (!result.ok) {
     for (const problem of result.problems) wf.error(problem);
@@ -192,9 +210,31 @@ async function collectSources(
   } catch (error) {
     if (error instanceof SourceError) return { sourceProblems: [error.message] };
     // The error's class is set by code, never by outside data, so it can be named; its message can't.
-    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    const kind = errorKind(error);
     throw new Error(`Collecting from the sources failed unexpectedly${kind}; nothing was written.`);
   }
+}
+
+/**
+ * Fonts for other scripts, downloaded from google/fonts at the pinned commit into a folder of this run's own inside the
+ * runner's temp folder, and checked against their pins (render-cards' remote.ts). The folder is made on every read and
+ * never removed: the runner clears its temp folder after each job.
+ */
+async function remoteFonts(env: NodeJS.ProcessEnv): Promise<RemoteSource> {
+  const dir = await mkdtemp(join(env.RUNNER_TEMP || tmpdir(), "tallied-fonts-"));
+  return githubSource({ cacheDir: pathToFileURL(`${dir}${sep}`) });
+}
+
+/**
+ * The address GitHub gives a Pages site by default, for when the Pages API gave none (a first run, before Pages is
+ * on) or the baseline failed: https://<owner>.github.io/<repo>/, or the root for a repo named <owner>.github.io. It assumes github.com: on
+ * GitHub Enterprise Server the snippet's address is right only once the Pages API gives one.
+ */
+export function pagesAddress(repository: string): string {
+  const [owner = "", name = ""] = repository.toLowerCase().split("/");
+  return name === `${owner}.github.io`
+    ? `https://${name}/`
+    : `https://${owner}.github.io/${repository.split("/")[1] ?? ""}/`;
 }
 
 /**

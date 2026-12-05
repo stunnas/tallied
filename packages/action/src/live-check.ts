@@ -30,7 +30,7 @@ import {
   SourceError,
   VIEWER_QUERY,
 } from "@tallied/source-github";
-
+import { errorKind } from "./error-kind.ts";
 import { DATA_FILE_PATH } from "./paths.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 
@@ -176,7 +176,7 @@ export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult>
   const base = input.client ?? createClient({ token: input.token });
   const parsed = readConfig(input.configText);
   // An invalid config collects nothing; readRun reports it.
-  if (!parsed.ok) return finish(runProblems(input, undefined), undefined);
+  if (!parsed.ok) return finish(await runProblems(input, undefined), undefined);
   const access = await privateRepoAccess(base);
   if (access === "some") {
     return finish(["live check: the token can see private repos; use one that sees public data only"], undefined);
@@ -201,13 +201,13 @@ export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult>
   } catch (error) {
     if (error instanceof SourceError) return finish([error.message], undefined);
     // The error's class is set by code, never by outside data, so it can be named; its message can't.
-    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    const kind = errorKind(error);
     return finish([`live check: collecting failed unexpectedly${kind}`], undefined);
   }
   if (result.repos.some((repo) => repo.private)) {
     return finish(["live check: a private repo was collected; the check reads public data only"], result);
   }
-  const problems = runProblems(input, result);
+  const problems = await runProblems(input, result);
   return finish(problems.length > 0 ? problems : knownProblems(result), result);
 }
 
@@ -215,8 +215,8 @@ export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult>
  * readRun's problems (the config's, the sources', the data file's size and the leak test's), then whether the data
  * file reads back against its schema, which checks more than publish's types do (such as hours adding up to commits).
  */
-function runProblems(input: LiveCheckInput, result: CollectResult | undefined): readonly string[] {
-  const run = readRun({
+async function runProblems(input: LiveCheckInput, result: CollectResult | undefined): Promise<readonly string[]> {
+  const run = await readRun({
     configText: input.configText,
     configName: input.configName,
     now: input.now,

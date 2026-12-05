@@ -1,5 +1,5 @@
 // A Bun macro: Bun runs it when it bundles or loads subset.ts or src/text/shape.ts, and puts the string it returns in
-// place of the call, so any bundle that includes them (the Action, once it renders cards) carries HarfBuzz's
+// place of the call, so any bundle that includes them (the Action) carries HarfBuzz's
 // subsetter (harfbuzz-subset.wasm) or shaper (harfbuzz.wasm) inline and needs no file beside it. It runs only on
 // Tallied's own machines and CI, never in a user's run. That's also why harfbuzzjs is a runtime dependency although
 // nothing imports it at run time: its code ships inside the bundle, and its licenses with it (HARFBUZZ-LICENSES.txt,

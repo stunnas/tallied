@@ -222,18 +222,18 @@ followers, the repo count and the top repos list. Projects for one repo shows th
 or No activity) with its stars, releases and test share; for a group, only releases and test share, since repos aren't
 counted by group. The usual cards stay as they are.
 
-A run doesn't draw or publish cards yet, so the settings under `cards`, `cards.trophies` and `cards.scoped` included,
-are read and checked but change nothing until it does.
+A run draws the cards in the look these settings set ("The Action" → **Cards**).
 
 ## The Action
 
 `action.yml` runs `packages/action/dist/index.js` on the runner's own Node 24: one JavaScript file, with no container,
-no browser and nothing installed at run time. A user's workflow (`template/.github/workflows/tallied.yml`, which sets
+no browser and nothing installed at run time. It reads the fonts it keeps from `packages/render-cards/fonts/` in the
+Action's checkout, and may download fonts for other scripts (see **Cards** below). A user's workflow (`template/.github/workflows/tallied.yml`, which sets
 each job's permissions) calls it pinned to a commit SHA, once per job, so each job holds only what it needs:
 
 - `read` holds the source tokens and can only read. `command: read` reads the config and the deployed baseline,
-  applies the widening gate, collects from the sources the approved config lists, publishes, and runs the leak test,
-  the card check and the data file's size limit; the job uploads the files only if all pass.
+  applies the widening gate, collects from the sources the approved config lists, publishes, draws the cards, and runs
+  the leak test, the card check and the data file's size limit; the job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
@@ -258,10 +258,26 @@ no `tallied.json` yet, has nothing approved, so it collects nothing until its ow
 that exists but can't be read stops any run without approval, so a passing failure never resets what was approved.
 Approval is only as safe as the default branch and the Pages site; `template/README.md` says how to protect both.
 
+**Cards** (`packages/action/src/draw-cards.ts`). Each run draws the seven cards, each extra card in `cards.scoped` and
+the Split card from the data file it just made, at both widths, in the look `tallied.yml` sets, and publishes them
+beside `tallied.json`: `cards/<card>.svg` (830 px) and `cards/<card>-narrow.svg` (410 px), `cards/split.svg`, and
+`cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path. An entry
+that repeats an earlier one (the same repo given once as owner/name and once by node ID) isn't drawn again, and the job
+summary names it by its place in `cards.scoped`.
+`cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
+card, loaded from the Pages site, with its alt text. Every card goes through the leak test, as the data file does, and the
+card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
+base64 holds many short "words" by chance, any of which could match a short private name and stop every run. The card
+check reads the card as published, and refuses a font from anywhere else. Fonts for other scripts are downloaded only
+when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
+run's own in the runner's temp folder, each checked against its size and SHA-256 (`packages/render-cards/fonts/README.md`).
+
 The bundle is committed, with the license notices of the third-party code inside it
 (`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
 `dist/`; CI rebuilds both files and fails on any byte difference, then runs the bundle under Node. Dependabot can't
-rebuild, so its PRs for `typebox` or `yaml` fail CI until someone runs `bun run build` on the branch and commits. It
+rebuild, so its PRs for any package the bundle holds (`typebox`, `yaml`, and `harfbuzzjs`, whose wasm the bundle
+inlines, and whose pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts` must be updated too) fail CI until
+someone runs `bun run build` on the branch and commits. It
 uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
 rather than bundling the Actions toolkit and its HTTP client.
 
@@ -287,7 +303,9 @@ Linguist's language names, types, colors, extensions and file names, and its ven
 copies the path rules of its `generated.rb` and rewrites vendored patterns that backtrack badly (`VENDOR_REWRITES`) to
 equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL Open Font License 1.1, each family
 with its `OFL.txt` (see that folder's README), and so are the Noto subsets the tests use in
-`packages/render-cards/src/fonts/fixtures/`, each with its family's `OFL.txt` beside it; HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
+`packages/render-cards/src/fonts/fixtures/`, each with its family's `OFL.txt` beside it, and the subsets of Noto Sans
+Arabic, Hebrew, SC, TC, JP and KR and Noto Emoji a card embeds when its text needs them, downloaded from google/fonts
+(each family's `OFL.txt` is in its folder there); HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
 and `src/text/shape.ts` inline, are under the licenses in `packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt`.
 The language logos in `packages/render-cards/src/cards/language-logos.ts` come from
 [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0 1.0), [devicon](https://github.com/devicons/devicon)
@@ -295,9 +313,8 @@ The language logos in `packages/render-cards/src/cards/language-logos.ts` come f
 name the language. Most logos are kept because their owner's published guidelines, where any were found, don't
 forbid a card drawing them that way, and any licence found allows that; for many no licence was found. Some are drawn
 despite a rule their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside
-it), at the maintainer's choice; `LOGO-CREDITS.txt` names each and its rule. The Emacs Lisp and fish logos are GPL
-artwork: each card that draws one carries its licence, source and the change Tallied made, `LOGO-CREDITS.txt` carries
-the licence texts, and Tallied treats them as separate works carried beside its code, not part of it. Cards tint a logo in its
+it), at the maintainer's choice; `LOGO-CREDITS.txt` names each and its rule. Emacs Lisp and fish have no logo, since theirs
+are GPL artwork and the Action's bundle holds every logo: they keep the three-dot mark. Cards tint a logo in its
 language's color where the owner allows it, draw it in black or white where only those are allowed, and otherwise
 draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or, for one
 drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
