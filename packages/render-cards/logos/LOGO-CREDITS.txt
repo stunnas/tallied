@@ -4,8 +4,9 @@ allows that, draw it in black or white where its owner allows only those, and ot
 (the original unchanged in appearance, a one-color logo's shape in that color, or, for one drawn despite its owner's
 rule, a one-color version), with any trademark symbol its owner requires
 after the language's name. A card that takes its preset's colors draws a logo kept in its own colors as a one-color
-version in black or white; and where Tallied's user chooses to recolor every logo, each is tinted in its
-language's color, against some owners' rules.
+version in black or white, against some owners' rules; where Tallied's user picks a language's color, or chooses to
+recolor every logo, a logo is tinted in its language's color, also against some owners' rules. A card drawing a
+one-color version carries the credit given for it below.
 Most were kept because the owner's published guidelines, where any were found, don't
 forbid this use, and any licence found for it allows it, as checked on 2026-12-04. Some are drawn despite a rule
 their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside
@@ -61,6 +62,7 @@ CoffeeScript (CoffeeScript), from simple-icons
 Common Workflow Language (Common Workflow Language), from simple-icons
   Licence, as found: CC-BY-SA-3.0 (chosen of LGPL-3.0-or-later / CC-BY-SA-3.0)
   Credit: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons.
+  Credit when drawn in one color: Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons; recoloured by Tallied on 2026-12-05.
 Crystal (Crystal), from simple-icons
   Licence, as found: none found (no licence file; the site footer says Apache-2.0)
 CSS (CSS), from simple-icons
@@ -93,6 +95,8 @@ fish shell (fish), from devicon
   Licence, as found: GPL-2.0-only, as Simple Icons records for the fish logo; the drawing is devicon's, whose source isn't recorded
   Credit: fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).
   One-color version: simple-icons/icons/fishshell.svg
+  Simple Icons lists for it: GPL-2.0-only
+  Credit when drawn in one color: fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
   Licence text below: https://github.com/spdx/license-list-data/blob/31ba1a50e5397e00a304dbadc76531740e89ee48/text/GPL-2.0-only.txt
 Fortran (Fortran), from simple-icons
   Licence, as found: MIT (fortran-lang.org repo licence; no logo-specific terms)
@@ -108,6 +112,8 @@ GNU Emacs (Emacs Lisp), from devicon
   Licence, as found: GPL-3.0-or-later
   Credit: GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html), from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons (the licence text is copied from GitHub's emacs-mirror), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).
   One-color version: simple-icons/icons/gnuemacs.svg
+  Simple Icons lists for it: GPL-2.0-or-later
+  Credit when drawn in one color: GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons, in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons), which lists it under the GNU GPL version 2 or later; used here under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html); recoloured by Tallied on 2026-12-05.
   Licence text below: https://github.com/emacs-mirror/emacs/blob/8cdd8b920a80e4c61270b0a90f51fb4c8db85c6e/COPYING
 Go (Go), from simple-icons
   Licence, as found: none found (Google trademark; logo copyright the Go authors)
@@ -139,6 +145,7 @@ HTML5 (HTML), from simple-icons
 Idris (Idris), from devicon
   Licence, as found: BSD-3-Clause (Idris2 repo-wide licence; no logo-specific licence stated)
   Credit: Idris logo by Heath Johns, from the Idris2 repository (https://github.com/idris-lang/Idris2). Copyright (c) 2020 Edwin Brady, School of Computer Science, University of St Andrews. BSD-3-Clause.
+  Credit when drawn in one color: Idris logo by Heath Johns, from the Idris2 repository (https://github.com/idris-lang/Idris2). Copyright (c) 2020 Edwin Brady, School of Computer Science, University of St Andrews. BSD-3-Clause. Recoloured by Tallied on 2026-12-05.
   Licence text below: https://github.com/idris-lang/Idris2/blob/1a66c49a1e08cdd0b0a59adcc0921056de3cbfae/LICENSE
 Java (Java), from devicon
   Licence, as found: none found (Oracle trademark)
@@ -168,6 +175,7 @@ Lua (Lua), from devicon
   Licence, as found: custom permissive notice (Lua.org)
   Credit: Lua logo: Copyright © 1998 Lua.org. Graphic design by Alexandre Nakonechnyj. https://www.lua.org/
   One-color version: simple-icons/icons/lua.svg
+  Credit when drawn in one color: Lua logo: Copyright © 1998 Lua.org. Graphic design by Alexandre Nakonechnyj. https://www.lua.org/; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
 Luau (Luau), from simple-icons
   Licence, as found: MIT (luau-lang/site repo; no logo-specific terms)
   Licence text below: https://github.com/luau-lang/site/blob/1cd6a91a13403f21a6ef31ddf2fb35b4a8d2874a/LICENSE.md
@@ -199,6 +207,8 @@ NixOS (Nix), from devicon
   Credit: NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), as drawn by devicon (https://github.com/devicons/devicon) in flat colors, a change from the guide's gradients.
   Drawn despite the owner's rule: the logomark at least 24 px tall on screen, and in its gradients rather than flat colors.
   One-color version: simple-icons/icons/nixos.svg
+  Simple Icons lists for it: CC-BY-4.0
+  Credit when drawn in one color: NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons) from the NixOS flat logomark; recoloured by Tallied on 2026-12-05.
 NumPy (NumPy), from devicon
   Licence, as found: not stated
   Drawn despite the owner's rule: the logomark at least 20 px wide.
@@ -216,6 +226,7 @@ Odin (Odin), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
   One-color version: simple-icons/icons/odin.svg
+  Credit when drawn in one color: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
 Perl (Perl), from simple-icons
   Licence, as found: CC-BY-4.0
   Credit: Perl logo, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://perl.org. Recoloured.
@@ -223,6 +234,8 @@ PHP (PHP), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
   One-color version: simple-icons/icons/php.svg
+  Simple Icons lists for it: CC-BY-SA-4.0
+  Credit when drawn in one color: PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
 PostCSS (PostCSS), from simple-icons
   Licence, as found: CC-BY-4.0
   Credit: PostCSS logo, by the PostCSS project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/postcss/brand. Recoloured.
@@ -251,6 +264,8 @@ R (R), from devicon
   Licence, as found: CC-BY-SA-4.0 or GPL-2.0 (at user's option)
   Credit: R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
   One-color version: simple-icons/icons/r.svg
+  Simple Icons lists for it: CC-BY-SA-4.0
+  Credit when drawn in one color: R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
 Racket (Racket), from simple-icons
   Licence, as found: not stated for logo (racket-lang-org repo under Apache-2.0/MIT)
   Licence text below: https://github.com/racket/racket-lang-org/blob/b9d622a797274a04526b1f312df3a7ec81f99ab1/LICENSE
@@ -269,10 +284,13 @@ Robot Framework (RobotFramework), from simple-icons
   Simple Icons lists: CC-BY-NC-SA-4.0
   Credit: Robot Framework® and its visual identity are registered trademarks of Robot Framework Foundation, used with permission (https://github.com/robotframework/visual-identity).
   Drawn despite the owner's rule: a 22 px digital minimum is suggested.
+  Credit when drawn in one color: Robot Framework® and its visual identity are registered trademarks of Robot Framework Foundation (https://github.com/robotframework/visual-identity); recoloured by Tallied on 2026-12-05, outside the unaltered use its licence permits.
 Ruby (Ruby), from devicon
   Licence, as found: CC-BY-SA-2.5
   Credit: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/
   One-color version: simple-icons/icons/ruby.svg
+  Simple Icons lists for it: CC-BY-SA-2.5
+  Credit when drawn in one color: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
 Rust (Rust), from simple-icons
   Licence, as found: CC-BY (version not stated on the page)
   Simple Icons lists: CC-BY-SA-4.0
@@ -283,6 +301,8 @@ Solidity (Solidity), from devicon
   Licence, as found: CC-BY-4.0
   Credit: Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html
   One-color version: simple-icons/icons/solidity.svg
+  Simple Icons lists for it: CC-BY-4.0
+  Credit when drawn in one color: Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
 Stylus (Stylus), from simple-icons
   Licence, as found: not stated
 Svelte (Svelte), from simple-icons
@@ -294,6 +314,7 @@ Swift (Swift), from devicon
 SystemVerilog (SystemVerilog), from devicon
   Licence, as found: MIT (devicon)
   Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
+  Credit when drawn in one color: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon; recoloured by Tallied on 2026-12-05.
 Terraform (Terraform Template), from devicon
   Licence, as found: none found (logos not licensed to the public)
   Drawn despite the owner's rule: use only on your own site to identify and link to the project; other uses need written approval.
@@ -316,12 +337,14 @@ Vala (Vala), from simple-icons
 Verilog (Verilog), from devicon
   Licence, as found: MIT (devicon)
   Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
+  Credit when drawn in one color: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon; recoloured by Tallied on 2026-12-05.
 Visual Basic .NET (Visual Basic .NET), from dotnet-brand
   Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
   One-color version: devicon/icons/visualbasic/visualbasic-plain.svg
 Vyper (Vyper), from devicon
   Licence, as found: Apache-2.0 (vyper repo LICENSE, with an added clause excluding machine-learning programs)
   Credit: Vyper logo, © Vyper contributors, Apache License 2.0, https://github.com/vyperlang/vyper/blob/master/docs/_static/logo.svg
+  Credit when drawn in one color: Vyper logo, © Vyper contributors, Apache License 2.0, https://github.com/vyperlang/vyper/blob/master/docs/_static/logo.svg; recoloured by Tallied on 2026-12-05.
   Licence text below: https://github.com/vyperlang/vyper/blob/f2a8dca7b234144f7ac83421d908d2a96877a035/LICENSE
 WebAssembly (WebAssembly), from simple-icons
   Licence, as found: CC0-1.0
@@ -338,6 +361,8 @@ Zig (Zig), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo
   One-color version: simple-icons/icons/zig.svg
+  Simple Icons lists for it: CC-BY-SA-4.0
+  Credit when drawn in one color: Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.
 
 --------------------------------------------------------------------------------
 

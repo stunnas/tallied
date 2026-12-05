@@ -17,6 +17,7 @@ import {
   prefixOf,
   type Source,
   simpleIconPath,
+  simpleIconsSlug,
 } from "./language-logos.ts";
 
 const SOURCES = manifest.sources as Readonly<Record<string, Source>>;
@@ -210,7 +211,7 @@ describe("a full-color logo", () => {
   test("in one color, takes its own art as its shape, without its colors, gradients or ids", () => {
     const art = own(
       '<defs><linearGradient id="a"><stop offset="0" stop-color="#123456"/></linearGradient></defs>' +
-        '<path id="p" d="M0 0" fill="#123456" opacity="0.5"/><path d="M1 1" fill="none"/>',
+        '<path id="p" d="M0 0" fill="#123456" fill-opacity="1"/><path d="M1 1" fill="none"/>',
     );
     expect(art.kind === "full" ? art.shape : undefined).toEqual({
       size: 128,
@@ -258,6 +259,51 @@ describe("a full-color logo", () => {
     expect(() => checkEntry({ ...full, oneColor: { ...oneColor, gitBlob: "x" } }, SOURCES)).toThrow(
       "oneColor blob ID isn't a SHA",
     );
+    // A source the manifest names but doesn't pin here.
+    const onlyDevicon = { devicon: SOURCES.devicon as Source };
+    expect(() => checkEntry({ ...full, oneColor }, onlyDevicon)).toThrow("oneColor source isn't pinned");
+    expect(() => checkEntry({ ...logo(icon(PATH)), color: "own", hex: "#123456", oneColor }, SOURCES)).toThrow(
+      "isn't a full-color file",
+    );
+  });
+
+  test("takes a devicon plain oneColor file in one color as its shape, without its color", () => {
+    const two = encode(svg('<path d="M0 0" fill="#000000"/><path d="M1 1" fill="#ffffff"/>'));
+    const plainBytes = encode(svg('<path id="a" d="M2 2" fill="#EA2D2E"/>'));
+    const plain = { source: "devicon", file: "icons/example/example-plain.svg", gitBlob: gitBlobId(plainBytes) };
+    const art = logoArt(logo(two, { source: "devicon", color: "own", oneColor: plain }), two, plainBytes);
+    expect(art.kind === "full" ? art.shape : undefined).toEqual({
+      size: 128,
+      nodes: [["g", {}, [["path", { d: "M2 2" }, []]]]],
+    });
+  });
+
+  test("refuses a oneColor file's bytes for a logo that names none, and art in one color at more than one opacity", () => {
+    const one = encode(svg('<path d="M0 0" fill="#000000"/>'));
+    expect(() => logoArt(logo(one, { source: "devicon", color: "own" }), one, one)).toThrow("no oneColor to read");
+    const layered = encode(svg('<path d="M0 0" fill="#000000"/><path d="M1 1" fill="#000000" opacity="0.5"/>'));
+    expect(() => logoArt(logo(layered, { source: "devicon", color: "own" }), layered)).toThrow("needs a oneColor file");
+  });
+
+  test("its oneColorCredit goes with a full-color logo's credit, and nowhere else", () => {
+    const full = { ...logo(icon(PATH)), source: "devicon", color: "own", credit: "C." };
+    expect(() => checkEntry({ ...full, oneColorCredit: "C, recoloured." }, SOURCES)).not.toThrow();
+    expect(() => checkEntry(full, SOURCES)).toThrow("has a oneColorCredit");
+    expect(() => checkEntry({ ...logo(icon(PATH)), credit: "C.", oneColorCredit: "C." }, SOURCES)).toThrow(
+      "has a oneColorCredit",
+    );
+  });
+
+  test("finds a Simple Icons file by its title, as Simple Icons names its files", () => {
+    expect(["C++", ".NET", "GNU Emacs", "fish shell", "NixOS", "Pokémon", "Ťřá & Co"].map(simpleIconsSlug)).toEqual([
+      "cplusplus",
+      "dotnet",
+      "gnuemacs",
+      "fishshell",
+      "nixos",
+      "pokemon",
+      "traandco",
+    ]);
   });
 
   test("takes its ids' prefix from its file's name", () => {
@@ -371,10 +417,21 @@ describe("the credits", () => {
     licenseFiles,
     ownerRule: "at least 24 px tall.",
   };
-  const text = creditsText({ "simple-icons": SOURCES["simple-icons"] as Source }, "2026-12-04", [sample], {
+  const full: ManifestLogo = {
+    ...logo(icon(PATH)),
+    brand: "Full",
+    languages: ["Full"],
+    source: "devicon",
+    color: "own",
+    credit: "Full logo, CC BY 4.0.",
+    oneColor: { source: "simple-icons", file: "icons/full.svg", gitBlob: "c".repeat(40) },
+    oneColorCredit: "Full logo, CC BY 4.0, in one color as Simple Icons draws it; recoloured.",
+  };
+  const text = creditsText({ "simple-icons": SOURCES["simple-icons"] as Source }, "2026-12-04", [sample, full], {
     sources: new Map([["simple-icons", "SOURCE LICENCE TEXT"]]),
     notices: new Map([["b".repeat(40), "NOTICE TEXT"]]),
     listed: new Map([["Example", "CC-BY-SA-4.0"]]),
+    listedFiles: new Map([["icons/full.svg", "CC-BY-4.0"]]),
   });
 
   test("list each logo with its licence as found, what Simple Icons lists, its credit and where its licence text is", () => {
@@ -389,6 +446,17 @@ describe("the credits", () => {
       ].join("\n"),
     );
     expect(text).toContain("as checked on 2026-12-04.");
+  });
+
+  test("list a one-color version with what Simple Icons lists for it and the credit a card carries when drawing it", () => {
+    expect(text).toContain(
+      [
+        "  Credit: Full logo, CC BY 4.0.",
+        "  One-color version: simple-icons/icons/full.svg",
+        "  Simple Icons lists for it: CC-BY-4.0",
+        "  Credit when drawn in one color: Full logo, CC BY 4.0, in one color as Simple Icons draws it; recoloured.",
+      ].join("\n"),
+    );
   });
 
   test("carry each source's licence and each logo's licence text, each in its own section", () => {
@@ -413,6 +481,8 @@ describe("the credits", () => {
     for (const l of LOGOS) {
       expect(written).toContain(`${l.brand} (${l.languages.join(", ")}), from ${l.source}`);
       if (l.credit !== undefined) expect(written).toContain(l.credit);
+      if (l.oneColorCredit !== undefined)
+        expect(written).toContain(`  Credit when drawn in one color: ${l.oneColorCredit}`);
       if (l.ownerRule !== undefined) expect(written).toContain(`  Drawn despite the owner's rule: ${l.ownerRule}`);
       for (const f of l.licenseFiles ?? []) expect(written).toContain(`${f.repository}/blob/${f.commit}/${f.path}\n\n`);
     }
