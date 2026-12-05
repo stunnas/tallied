@@ -1,0 +1,20 @@
+// How cards write numbers: counts with thousands separators, plurals, shares as whole percents, and large counts in
+// short form.
+
+export const count = (n: number) => n.toLocaleString("en-US");
+
+export const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
+
+/** A share from 0 to 1 as a whole percent; a share above 0 but under half a percent is "<1%". */
+export const percent = (share: number) => (share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`);
+
+/**
+ * A count in short form: as it is under 1,000, then in thousands ("84.2k") or millions ("1.3M") to one decimal, the
+ * ".0" dropped ("12k"). A count that rounds up to the next unit takes it ("999,960" is "1M", not "1000k").
+ */
+export function compact(n: number): string {
+  if (n < 1000) return count(n);
+  const short = (value: number, unit: string) => `${Number.parseFloat(value.toFixed(1))}${unit}`;
+  if (Math.round(n / 100) < 10_000) return short(n / 1000, "k");
+  return short(n / 1_000_000, "M");
+}

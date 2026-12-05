@@ -4,29 +4,28 @@
 // and a legend, an optional row of up to three trophies, and a meta line under a rule. Narrow, it's one column; wide,
 // the hero sits left of the pills, bar and legend, with the trophies and the meta line under both. With trophies shown,
 // the streak pill drops its play-colored outline, so the badges are the card's one play color. Pills are round-ended,
-// and the wide card's hero column is a fixed width (WIDE_HERO).
+// and the wide card's hero column is a fixed width (shared/layouts.tsx's SIGNAL_WIDE_HERO).
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
 import { SPACE } from "../../card/theme.ts";
 import type { Fitted } from "../../text/measure.ts";
-import { bar, header, legend, legendTexts, lineHeight, meta, rows, stack, trophyRow, type Wordmark } from "./parts.tsx";
+import { header, headerTexts, lineHeight, meta, rows, stack, WORDMARKS } from "../shared/blocks.tsx";
+import { bar, legend, legendTexts } from "../shared/languages.tsx";
+import { besideHero, SIGNAL_BESIDE_X, SIGNAL_WIDE_HERO, signalHero, signalHeroTexts } from "../shared/layouts.tsx";
 import type { ProfileFigures, Texts } from "./texts.ts";
+import { trophyRow } from "./trophies.tsx";
 
 const GAP = SPACE[4];
 const PILL = { padX: SPACE[3], padY: SPACE[2], gap: SPACE[3] };
-const WORDMARK: Wordmark = { style: "label", color: "accent" };
-/** The wide card's hero column, wide enough for a six-digit count at the hero size. */
-const WIDE_HERO = 260;
 
 export function signalTexts(t: Texts): CardText[] {
   return [
-    { style: WORDMARK.style, text: t.wordmark },
-    { style: "hero-figure", text: t.hero },
-    { style: "caption", text: t.heroCaption },
+    ...headerTexts(t.title, WORDMARKS.signal),
+    ...signalHeroTexts(t.hero, t.heroCaption),
     ...t.pills.map((p) => ({ style: "caption" as const, text: p.text })),
-    ...legendTexts(t),
+    ...legendTexts(t.languages),
   ];
 }
 
@@ -36,54 +35,34 @@ export function signal(ctx: LayoutContext, figures: ProfileFigures, t: Texts, lo
 
 function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const blocks = [header(ctx, figures, t, w, WORDMARK), hero(ctx, t, w), pills(ctx, t, w), bar(t, w)];
-  if (t.languages.length > 0) blocks.push(legend(ctx, t, w, 2, look.mode));
+  const blocks = [
+    header(ctx, t.title, w, WORDMARKS.signal),
+    signalHero(ctx, t.hero, t.heroCaption, w),
+    pills(ctx, t, w),
+    bar(t.languages, w),
+  ];
+  if (t.languages.length > 0) blocks.push(legend(ctx, t.languages, w, 2, look.mode));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, t, w));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, GAP);
 }
 
 function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const columnX = WIDE_HERO + SPACE[6];
-  const right = w - columnX;
+  const right = w - SIGNAL_BESIDE_X;
   const column = stack(
-    [pills(ctx, t, right), bar(t, right), ...(t.languages.length > 0 ? [legend(ctx, t, right, 3, look.mode)] : [])],
+    [
+      pills(ctx, t, right),
+      bar(t.languages, right),
+      ...(t.languages.length > 0 ? [legend(ctx, t.languages, right, 3, look.mode)] : []),
+    ],
     SPACE[4],
   );
-  const left = hero(ctx, t, WIDE_HERO);
-  const height = Math.max(left.height, column.height);
-  const middle: Layout = {
-    height,
-    tree: (
-      <>
-        <g transform={`translate(0 ${(height - left.height) / 2})`}>{left.tree}</g>
-        <g transform={`translate(${columnX} ${(height - column.height) / 2})`}>{column.tree}</g>
-      </>
-    ),
-  };
-  const blocks = [header(ctx, figures, t, w, WORDMARK), middle];
+  const middle = besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), column);
+  const blocks = [header(ctx, t.title, w, WORDMARKS.signal), middle];
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, t, w));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, GAP);
-}
-
-function hero(ctx: LayoutContext, t: Texts, w: number): Layout {
-  const top = lineHeight("hero-figure") + SPACE[2];
-  return {
-    height: top + lineHeight("caption"),
-    tree: (
-      <>
-        <Line style="hero-figure" fitted={ctx.fit("hero-figure", t.hero, w)} y={baseline("hero-figure")} />
-        <Line
-          style="caption"
-          fitted={ctx.fit("caption", t.heroCaption, w)}
-          y={baseline("caption", top)}
-          color="text.muted"
-        />
-      </>
-    ),
-  };
 }
 
 function pills(ctx: LayoutContext, t: Texts, w: number): Layout {

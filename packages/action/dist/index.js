@@ -13226,6 +13226,127 @@ function weekdayOf(date) {
   return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 }
 
+// packages/core/src/bins.ts
+function binOf(lows, value) {
+  let bin;
+  lows.forEach((low, index) => {
+    if (value >= low)
+      bin = index;
+  });
+  return bin;
+}
+function binRanges(lows) {
+  return lows.map((low, index) => {
+    const next = lows[index + 1];
+    return { from: low, to: next === undefined ? undefined : next - 1 };
+  });
+}
+function medianBin(counts) {
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  if (total === 0)
+    return;
+  let seen = 0;
+  for (const [bin, n] of counts.entries()) {
+    seen += n;
+    if (seen >= Math.ceil(total / 2))
+      return bin;
+  }
+  return;
+}
+
+// packages/core/src/commits/commit-style.ts
+var COMMIT_TYPES = [
+  "feat",
+  "fix",
+  "docs",
+  "style",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "revert"
+];
+var COMMIT_TYPE_KEYS = [...COMMIT_TYPES, "none"];
+var KNOWN_TYPES = new Set(COMMIT_TYPES);
+var CONVENTIONAL = /^([a-z]+)(?:\([^()\r\n]*\))?!?: \S/i;
+function commitTypeOf(subject) {
+  const type = CONVENTIONAL.exec(subject)?.[1]?.toLowerCase();
+  return type !== undefined && KNOWN_TYPES.has(type) ? type : "none";
+}
+var IMPORT_THRESHOLD = 5000;
+var COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, IMPORT_THRESHOLD + 1];
+var COMMIT_SIZE_RANGES = binRanges(COMMIT_SIZE_BINS);
+var COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_RANGES.map(({ from, to }) => to === undefined ? `over ${(from - 1).toLocaleString("en-US")}` : `${from.toLocaleString("en-US")}-${to.toLocaleString("en-US")}`).join(", ");
+function sizeBin(lines) {
+  return binOf(COMMIT_SIZE_BINS, lines);
+}
+function binText(lows, unit = "") {
+  return binRanges(lows).map(({ from, to }) => to === undefined ? `${from}${unit} or more` : `${from}-${to}${unit}`).join(", ");
+}
+var SUBJECT_LENGTH_BINS = [0, 30, 50, 72, 100];
+var SUBJECT_LENGTH_RANGES = binRanges(SUBJECT_LENGTH_BINS);
+var SUBJECT_LENGTH_BIN_TEXT = binText(SUBJECT_LENGTH_BINS);
+function subjectLengthBin(subject) {
+  return binOf(SUBJECT_LENGTH_BINS, Array.from(subject).length) ?? 0;
+}
+var SESSION_GAP_MINUTES = 120;
+var SESSION_LENGTH_BINS = [0, 30, 60, 121];
+var SESSION_LENGTH_RANGES = binRanges(SESSION_LENGTH_BINS);
+var SESSION_LENGTH_BIN_TEXT = binText(SESSION_LENGTH_BINS, " minutes");
+function sessionLengthBin(minutes) {
+  return binOf(SESSION_LENGTH_BINS, minutes) ?? 0;
+}
+function emptySessionLengths() {
+  return Array(SESSION_LENGTH_BINS.length).fill(0);
+}
+function sessionsByDate(times) {
+  const sorted = [...times].sort((a, b) => a.at - b.at);
+  const result = new Map;
+  let start;
+  let last = 0;
+  const close = () => {
+    if (start === undefined)
+      return;
+    const day = result.get(start.date) ?? {
+      sessions: 0,
+      minutes: 0,
+      lengths: emptySessionLengths()
+    };
+    const minutes = Math.round((last - start.at) / 60000);
+    day.sessions += 1;
+    day.minutes += minutes;
+    const bin = sessionLengthBin(minutes);
+    day.lengths[bin] = (day.lengths[bin] ?? 0) + 1;
+    result.set(start.date, day);
+  };
+  for (const time of sorted) {
+    if (start === undefined || time.at - last > SESSION_GAP_MINUTES * 60000) {
+      close();
+      start = time;
+    }
+    last = time.at;
+  }
+  close();
+  return result;
+}
+
+// packages/core/src/metrics/scope.ts
+function inSpan(date, span) {
+  return (span.from === undefined || date >= span.from) && (span.to === undefined || date <= span.to);
+}
+function rowsIn(file, scope) {
+  if (scope.repo !== undefined) {
+    const key = scope.repo;
+    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date, scope));
+  }
+  const group = scope.group ?? null;
+  return file.days.filter((row) => row.group === group && inSpan(row.date, scope));
+}
+function isActive(row) {
+  return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
+}
 // packages/core/src/languages/language-lines.ts
 function byLinesChanged(a, b) {
   return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -18426,129 +18547,6 @@ function languageOfPath(path) {
   }
   return OTHER_LANGUAGE;
 }
-
-// packages/core/src/bins.ts
-function binOf(lows, value) {
-  let bin;
-  lows.forEach((low, index) => {
-    if (value >= low)
-      bin = index;
-  });
-  return bin;
-}
-function binRanges(lows) {
-  return lows.map((low, index) => {
-    const next = lows[index + 1];
-    return { from: low, to: next === undefined ? undefined : next - 1 };
-  });
-}
-function medianBin(counts) {
-  const total = counts.reduce((sum, n) => sum + n, 0);
-  if (total === 0)
-    return;
-  let seen = 0;
-  for (const [bin, n] of counts.entries()) {
-    seen += n;
-    if (seen >= Math.ceil(total / 2))
-      return bin;
-  }
-  return;
-}
-
-// packages/core/src/commits/commit-style.ts
-var COMMIT_TYPES = [
-  "feat",
-  "fix",
-  "docs",
-  "style",
-  "refactor",
-  "perf",
-  "test",
-  "build",
-  "ci",
-  "chore",
-  "revert"
-];
-var COMMIT_TYPE_KEYS = [...COMMIT_TYPES, "none"];
-var KNOWN_TYPES = new Set(COMMIT_TYPES);
-var CONVENTIONAL = /^([a-z]+)(?:\([^()\r\n]*\))?!?: \S/i;
-function commitTypeOf(subject) {
-  const type = CONVENTIONAL.exec(subject)?.[1]?.toLowerCase();
-  return type !== undefined && KNOWN_TYPES.has(type) ? type : "none";
-}
-var IMPORT_THRESHOLD = 5000;
-var COMMIT_SIZE_BINS = [1, 10, 50, 200, 1000, IMPORT_THRESHOLD + 1];
-var COMMIT_SIZE_RANGES = binRanges(COMMIT_SIZE_BINS);
-var COMMIT_SIZE_BIN_TEXT = COMMIT_SIZE_RANGES.map(({ from, to }) => to === undefined ? `over ${(from - 1).toLocaleString("en-US")}` : `${from.toLocaleString("en-US")}-${to.toLocaleString("en-US")}`).join(", ");
-function sizeBin(lines) {
-  return binOf(COMMIT_SIZE_BINS, lines);
-}
-function binText(lows, unit = "") {
-  return binRanges(lows).map(({ from, to }) => to === undefined ? `${from}${unit} or more` : `${from}-${to}${unit}`).join(", ");
-}
-var SUBJECT_LENGTH_BINS = [0, 30, 50, 72, 100];
-var SUBJECT_LENGTH_RANGES = binRanges(SUBJECT_LENGTH_BINS);
-var SUBJECT_LENGTH_BIN_TEXT = binText(SUBJECT_LENGTH_BINS);
-function subjectLengthBin(subject) {
-  return binOf(SUBJECT_LENGTH_BINS, Array.from(subject).length) ?? 0;
-}
-var SESSION_GAP_MINUTES = 120;
-var SESSION_LENGTH_BINS = [0, 30, 60, 121];
-var SESSION_LENGTH_RANGES = binRanges(SESSION_LENGTH_BINS);
-var SESSION_LENGTH_BIN_TEXT = binText(SESSION_LENGTH_BINS, " minutes");
-function sessionLengthBin(minutes) {
-  return binOf(SESSION_LENGTH_BINS, minutes) ?? 0;
-}
-function emptySessionLengths() {
-  return Array(SESSION_LENGTH_BINS.length).fill(0);
-}
-function sessionsByDate(times) {
-  const sorted = [...times].sort((a, b) => a.at - b.at);
-  const result = new Map;
-  let start;
-  let last = 0;
-  const close = () => {
-    if (start === undefined)
-      return;
-    const day = result.get(start.date) ?? {
-      sessions: 0,
-      minutes: 0,
-      lengths: emptySessionLengths()
-    };
-    const minutes = Math.round((last - start.at) / 60000);
-    day.sessions += 1;
-    day.minutes += minutes;
-    const bin = sessionLengthBin(minutes);
-    day.lengths[bin] = (day.lengths[bin] ?? 0) + 1;
-    result.set(start.date, day);
-  };
-  for (const time of sorted) {
-    if (start === undefined || time.at - last > SESSION_GAP_MINUTES * 60000) {
-      close();
-      start = time;
-    }
-    last = time.at;
-  }
-  close();
-  return result;
-}
-
-// packages/core/src/metrics/scope.ts
-function inSpan(date, span) {
-  return (span.from === undefined || date >= span.from) && (span.to === undefined || date <= span.to);
-}
-function rowsIn(file, scope) {
-  if (scope.repo !== undefined) {
-    const key = scope.repo;
-    return file.repoDays.filter((row) => row.repo === key && inSpan(row.date, scope));
-  }
-  const group = scope.group ?? null;
-  return file.days.filter((row) => row.group === group && inSpan(row.date, scope));
-}
-function isActive(row) {
-  return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
-}
-
 // packages/core/src/schema/config.ts
 var SHOWN_TROPHIES = 3;
 var CARD_LAYOUTS = ["signal", "instrument", "ledger"];

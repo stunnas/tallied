@@ -1,15 +1,14 @@
-// What every trophy reads: the card's year, the 365 days ending on the day the data file was made, with the metrics
+// What every trophy reads: the card's year (cards/year.ts's pastYear), with the metrics
 // several trophies share worked out at most once, and the shape of a trophy's definition.
 
 import { medianBin } from "../bins.ts";
-import { addDays, generatedDay } from "../dates/day.ts";
+import { pastYear } from "../cards/year.ts";
 import type { LanguageLineCount } from "../languages/language-lines.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { type PrFlowMetric, prFlow, type ReviewDepthMetric, reviewDepth } from "../metrics/pr-and-review.ts";
 import { type Releases, releases, type TestShare, testShare } from "../metrics/reach-and-life.ts";
 import { type CountBin, inSpan, isActive, type Row, rowsIn } from "../metrics/scope.ts";
 import {
-  CALENDAR_DAYS,
   type CommitStyleSummary,
   commitStyle,
   type Sessions,
@@ -60,8 +59,7 @@ export interface Year {
 }
 
 export function yearOf(file: DataFile): Year {
-  const to = generatedDay(file);
-  const from = addDays(to, -(CALENDAR_DAYS - 1));
+  const { from, to } = pastYear(file);
   const span = { from, to };
   const rows = rowsIn(file, span);
   const cache = new Map<string, unknown>();

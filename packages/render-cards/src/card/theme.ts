@@ -70,7 +70,7 @@ function role(name: string): ColorRole {
 }
 
 /** The space scale's steps, in px: SPACE[4] is space.4. */
-export const SPACE: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, number>> = {
+export const SPACE: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10, number>> = {
   1: px("space.1"),
   2: px("space.2"),
   3: px("space.3"),
@@ -79,6 +79,8 @@ export const SPACE: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, number>> = {
   6: px("space.6"),
   7: px("space.7"),
   8: px("space.8"),
+  9: px("space.9"),
+  10: px("space.10"),
 };
 
 /** The radius scale, in px. */

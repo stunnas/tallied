@@ -1,6 +1,7 @@
 /** @jsxImportSource @tallied/render-cards */
 // The profile card, in the layout its look names (profile/signal.tsx, profile/instrument.tsx, profile/ledger.tsx),
-// each as its approved design draws it, with the pieces they share in profile/parts.tsx. Every layout says the same
+// each as its approved design draws it, with the pieces every card shares in shared/ and the trophy row in
+// profile/trophies.tsx. Every layout says the same
 // things: the login, commits, PRs merged and reviews in the past year, the current streak, up to four languages and
 // Other, an optional row of up to three trophies, and a meta line counting repos, private ones never named. So the
 // card's <desc> and alt text are the same in every layout.
@@ -13,16 +14,19 @@ import type { CardText } from "../card/fonts.ts";
 import type { CardLayout, CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { instrument, instrumentTexts } from "./profile/instrument.tsx";
 import { ledger, ledgerTexts } from "./profile/ledger.tsx";
-import { drawnIn } from "./profile/parts.tsx";
 import { signal, signalTexts } from "./profile/signal.tsx";
-import { count, type ProfileFigures, plural, type Texts, textsOf } from "./profile/texts.ts";
+import type { ProfileFigures, Texts } from "./profile/texts.ts";
+import { textsOf } from "./profile/texts.ts";
+import { logoCredits } from "./shared/languages.tsx";
+import { count, plural } from "./shared/words.ts";
 
-export { LANGUAGE_COLORS, type ProfileFigures } from "./profile/texts.ts";
+export type { ProfileFigures } from "./profile/texts.ts";
+export { LANGUAGE_COLORS } from "./shared/languages.tsx";
 
 export type ProfileLook = CardLook;
 
 interface ProfileLayout {
-  /** The texts only this layout fits, beside the login line, trophies and meta line every layout draws. */
+  /** The texts only this layout fits, beside the trophies and meta line every layout draws. */
   texts(t: Texts, figures: ProfileFigures, look: CardLook): CardText[];
   draw(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardLook): Layout;
 }
@@ -55,17 +59,8 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
     title: `Tallied profile card for @${figures.login}`,
     description: description(figures, t),
     // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
-    credits: [
-      ...new Set(
-        t.languages.flatMap((l) =>
-          l.logo?.credit === undefined || !drawnIn(l.logo, look.mode) ? [] : [l.logo.credit],
-        ),
-      ),
-    ],
+    credits: logoCredits(t.languages, look.mode),
     texts: [
-      { style: "label", text: t.loginBefore },
-      { style: "label", text: figures.login },
-      { style: "label", text: t.loginAfter },
       ...layout.texts(t, figures, look),
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
       { style: "caption", text: t.meta },

@@ -1,0 +1,21 @@
+// What every card counts over: the past year, the 365 days ending on the day the data file was made (the same year the
+// trophies read, trophies/year.ts), and how many languages a card can show.
+
+import { addDays, generatedDay } from "../dates/day.ts";
+import { CALENDAR_DAYS } from "../metrics/time-and-style.ts";
+import type { ResolvedConfig } from "../schema/config.ts";
+import type { DataFile } from "../schema/data-file.ts";
+
+/** The most languages a card shows before Other: it has five chart colors, four for languages and one for Other. */
+export const CARD_LANGUAGES = 4;
+
+/** The past year's first and last days. */
+export function pastYear(file: DataFile): { readonly from: string; readonly to: string } {
+  const to = generatedDay(file);
+  return { from: addDays(to, -(CALENDAR_DAYS - 1)), to };
+}
+
+/** languages.top capped at CARD_LANGUAGES, and languages.minShare, as linesAndLanguages takes them. */
+export function cardLanguageSettings(config: Pick<ResolvedConfig, "languages">) {
+  return { top: Math.min(config.languages.top, CARD_LANGUAGES), minShare: config.languages.minShare };
+}

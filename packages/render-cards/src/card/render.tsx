@@ -21,7 +21,7 @@ import { CARD, type CardMode, type Preset, slug, type TypeStyle, themeCss } from
 export const CARD_WIDTHS = ["narrow", "wide"] as const;
 export type CardWidth = (typeof CARD_WIDTHS)[number];
 
-/** How a card arranges its figures: Signal's hero and pills, Instrument's figure grid, or Ledger's ruled rows. */
+/** How a card arranges its figures: Signal's hero number, Instrument's figure grid, or Ledger's ruled rows. */
 export const CARD_LAYOUTS = ["signal", "instrument", "ledger"] as const;
 export type CardLayout = (typeof CARD_LAYOUTS)[number];
 
