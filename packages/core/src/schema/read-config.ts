@@ -3,7 +3,7 @@
 import { isAlias, parseDocument, visit } from "yaml";
 import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import { TROPHY_IDS } from "../trophies/trophies.ts";
-import { type Config, ConfigSchema, type ResolvedConfig, resolveConfig } from "./config.ts";
+import { type Config, ConfigSchema, DEFAULTS, type ResolvedConfig, resolveConfig } from "./config.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
 import { isTimeZone, publishingIssues, repoKey } from "./rules.ts";
 import { versionIssue } from "./version.ts";
@@ -114,6 +114,23 @@ function meaningIssues(config: Config): Issue[] {
       issues.push({ path: pointer("groups", g), message: "has no sources and no repos" });
     }
   });
+  // A group card names a group tallied.yml lists (or the one group there is when it lists none); a card for the same
+  // group or repo twice would be drawn twice.
+  const groupLabels = new Set(groups.length === 0 ? [DEFAULTS.groupLabel] : groups.map((g) => g.label));
+  const scoped = config.cards?.scoped ?? [];
+  scoped.forEach((entry, i) => {
+    if ("group" in entry && !groupLabels.has(entry.group)) {
+      issues.push({ path: pointer("cards", "scoped", i, "group"), message: "names no group in groups" });
+    }
+  });
+  issues.push(
+    ...repeatIssues(
+      scoped,
+      (entry) => `${entry.card} ${"group" in entry ? `group ${entry.group}` : `repo ${repoKey(entry.repo)}`}`,
+      (i) => pointer("cards", "scoped", i),
+      "repeats another scoped card",
+    ),
+  );
   if (config.timezone !== undefined && !isTimeZone(config.timezone)) {
     issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
   }
