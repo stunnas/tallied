@@ -140,6 +140,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
       namedOwners: [...config.named.owners],
       showCount: config.private.showCount,
       firstReviewTimes: config.firstReviewTimes,
+      splitCard: config.splitCard,
     },
     repos: [...exposure.shown.entries()].map(([id, shown]) => withReach(shown, reposById.get(id), dayOf)),
     days,

@@ -348,6 +348,11 @@ export interface ResolvedConfig {
   };
   readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
   readonly firstReviewTimes: boolean;
+  /**
+   * Whether the run publishes the Split card, public against private. tallied.yml has no setting for it: it's always
+   * on, and false only in a config narrowed until the Tallied repo's owner approves its first publish (widening.ts).
+   */
+  readonly splitCard: boolean;
   readonly countReposYouDontOwn: boolean;
   readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
@@ -405,6 +410,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
     firstReviewTimes: config.firstReviewTimes ?? DEFAULTS.firstReviewTimes,
+    splitCard: true,
     countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
     exclude: config.exclude ?? [],

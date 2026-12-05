@@ -72,6 +72,7 @@ describe("no generated code", () => {
         namedOwners: [],
         showCount: false,
         firstReviewTimes: false,
+        splitCard: false,
       },
       repos: [],
       days: [],

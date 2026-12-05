@@ -43,6 +43,7 @@ function sample(): DataFile {
       namedOwners: ["octo-cat"],
       showCount: false,
       firstReviewTimes: false,
+      splitCard: false,
     },
     repos: [
       { key: "r1", kind: "public", name: "octo-cat/hello.world" },

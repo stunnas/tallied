@@ -10,7 +10,8 @@
 // was approved.
 //
 // The widening changes: a new source (or an approved source's label given another kind or secret), a new named repo or
-// owner, a new anonymous row, a row's `show` level raised, and `showCount` or `firstReviewTimes` turned on. Everything else only adds work to
+// owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, and the Split
+// card's first publish (it has no setting, so it waits until a baseline records `splitCard`). Everything else only adds work to
 // totals or regroups it, and isn't gated. A release that makes a show level publish more (as schema version 0.5.0 did,
 // adding languages at `everything`) must change `schemaVersion` so the old baseline doesn't read and the next run needs
 // the owner's approval: its minor version before 1.0, its major version from 1.0 (version.ts reads an older minor then).
@@ -27,7 +28,7 @@ export type ApprovedSettings = DataFile["settings"];
  */
 export type WideningChange =
   | {
-      readonly kind: "source" | "named-repo" | "named-owner" | "show-count" | "first-review-times";
+      readonly kind: "source" | "named-repo" | "named-owner" | "show-count" | "first-review-times" | "split-card";
       readonly path: string;
     }
   | { readonly kind: "anonymous-row"; readonly path: string; readonly show: AnonymousShowLevel }
@@ -61,6 +62,8 @@ export function wideningChanges(config: ResolvedConfig, approved: ApprovedSettin
   if (config.firstReviewTimes && !ok.firstReviewTimes) {
     changes.push({ kind: "first-review-times", path: "/firstReviewTimes" });
   }
+  // The Split card has no place in tallied.yml, so its change is named by the cards section it belongs to.
+  if (config.splitCard && !ok.splitCard) changes.push({ kind: "split-card", path: "/cards" });
   return changes;
 }
 
@@ -86,6 +89,7 @@ export function narrowToApproved(config: ResolvedConfig, approved: ApprovedSetti
       showCount: config.private.showCount && ok.showCount,
     },
     firstReviewTimes: config.firstReviewTimes && ok.firstReviewTimes,
+    splitCard: config.splitCard && ok.splitCard,
   };
 }
 
@@ -102,6 +106,7 @@ interface ApprovedLookup {
   readonly rows: ReadonlyMap<string, AnonymousShowLevel>;
   readonly showCount: boolean;
   readonly firstReviewTimes: boolean;
+  readonly splitCard: boolean;
 }
 
 /**
@@ -119,6 +124,7 @@ function approvedLookup(approved: ApprovedSettings | undefined): ApprovedLookup 
     rows: new Map((approved?.anonymousRows ?? []).map((r) => [r.id, r.show])),
     showCount: approved?.showCount === true,
     firstReviewTimes: approved?.firstReviewTimes === true,
+    splitCard: approved?.splitCard === true,
   };
 }
 
@@ -139,6 +145,8 @@ export function describeChange(change: WideningChange): string {
       return `${change.path}: the private-repo count turned on`;
     case "first-review-times":
       return `${change.path}: first-review times, a collaborator's timing, turned on`;
+    case "split-card":
+      return `${change.path}: the Split card, your public against your private work, published for the first time`;
   }
 }
 

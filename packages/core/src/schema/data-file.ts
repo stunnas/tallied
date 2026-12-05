@@ -253,6 +253,10 @@ const ApprovedSettings = Type.Object(
     namedOwners: Type.Array(OwnerLogin, { maxItems: 100 }),
     showCount: Type.Boolean(),
     firstReviewTimes: Type.Boolean(),
+    splitCard: Type.Boolean({
+      description:
+        "Whether the Split card, public against private, is published: true once the Tallied repo's owner has approved its first publish.",
+    }),
   },
   { additionalProperties: false },
 );

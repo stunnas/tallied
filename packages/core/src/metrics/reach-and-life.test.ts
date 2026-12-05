@@ -43,6 +43,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
       namedOwners: [],
       showCount: false,
       firstReviewTimes: false,
+      splitCard: false,
     },
     followers: 42,
     repos: [
