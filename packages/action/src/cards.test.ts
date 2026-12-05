@@ -1,4 +1,4 @@
-// The Languages and Activity cards end to end: core works out their figures from a data file and render-cards draws
+// The Languages, Activity, Rhythm and Pull requests cards end to end: core works out their figures from a data file and render-cards draws
 // them, so the two must agree on the figures' shape.
 
 import { describe, expect, test } from "bun:test";
@@ -8,14 +8,22 @@ import {
   type DataFile,
   type LanguagesFigures,
   languagesFigures,
+  type PullRequestsFigures,
+  pullRequestsFigures,
+  type RhythmFigures,
+  rhythmFigures,
   SCHEMA_VERSION,
 } from "@tallied/core";
 import {
   activityCard,
   type ActivityFigures as DrawnActivity,
   type LanguagesFigures as DrawnLanguages,
+  type PullRequestsFigures as DrawnPullRequests,
+  type RhythmFigures as DrawnRhythm,
   languagesCard,
+  pullRequestsCard,
   renderCard,
+  rhythmCard,
 } from "@tallied/render-cards";
 
 // core and render-cards each declare the figures; each must be the other.
@@ -24,7 +32,11 @@ const sameFigures: [
   DrawnLanguages extends LanguagesFigures ? true : false,
   ActivityFigures extends DrawnActivity ? true : false,
   DrawnActivity extends ActivityFigures ? true : false,
-] = [true, true, true, true];
+  RhythmFigures extends DrawnRhythm ? true : false,
+  DrawnRhythm extends RhythmFigures ? true : false,
+  PullRequestsFigures extends DrawnPullRequests ? true : false,
+  DrawnPullRequests extends PullRequestsFigures ? true : false,
+] = [true, true, true, true, true, true, true, true];
 void sameFigures;
 
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
@@ -48,7 +60,7 @@ const FILE: DataFile = {
   repoDays: [],
 };
 
-describe("the Languages and Activity cards from a data file", () => {
+describe("the Languages, Activity, Rhythm and Pull requests cards from a data file", () => {
   test("core's figures for an empty year draw as cards that pass the card check", async () => {
     const languages = await renderCard(
       languagesCard(languagesFigures(FILE, { languages: { top: 5, minShare: 0.01 } }), {
@@ -66,5 +78,15 @@ describe("the Languages and Activity cards from a data file", () => {
     );
     expect(activity.alt).toContain("in 0 of 53 weeks");
     expect(activity.alt).toContain("Days count in UTC (no time zone set).");
+    const rhythm = await renderCard(
+      rhythmCard(rhythmFigures(FILE), { layout: "instrument", preset: "signal", mode: "auto", width: "narrow" }),
+      FONTS,
+    );
+    expect(rhythm.alt).toContain("Rhythm, past year: no commits;");
+    const prs = await renderCard(
+      pullRequestsCard(pullRequestsFigures(FILE), { layout: "signal", preset: "signal", mode: "auto", width: "wide" }),
+      FONTS,
+    );
+    expect(prs.alt).toContain("0 merged of 0 opened");
   });
 });

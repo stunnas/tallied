@@ -4,6 +4,8 @@ import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import { activityFigures } from "./activity.ts";
 import { languagesFigures } from "./languages.ts";
+import { pullRequestsFigures } from "./pull-requests.ts";
+import { rhythmFigures } from "./rhythm.ts";
 
 // The year ends on Friday 4 December 2026, the day the file was made, and starts on Friday 5 December 2025.
 const TODAY = "2026-12-04";
@@ -197,5 +199,77 @@ describe("the Activity card's figures", () => {
     const figures = activityFigures(file([]));
     expect(figures.weeks.every((week) => week.activeDays === 0)).toBe(true);
     expect([figures.streak, figures.longest, figures.activeDays]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("the Rhythm card's figures", () => {
+  test("count commits by hour and weekday over the year, with the busiest of each and the sessions' average", () => {
+    const days = [
+      // Before the year: left out.
+      day(addDays(FIRST, -1), { commits: 9, commitHours: { "3": 9 }, sessions: 9, sessionMinutes: 900 }),
+      // Friday 5 December 2025 and Tuesday 1 December 2026.
+      day(FIRST, { commits: 3, commitHours: { "9": 1, "21": 2 }, sessions: 2, sessionMinutes: 100 }),
+      day("2026-12-01", { commits: 4, commitHours: { "21": 3, "8": 1 }, sessions: 1, sessionMinutes: 50 }),
+    ];
+    const figures = rhythmFigures(file(days));
+    expect(figures.byHour).toHaveLength(24);
+    expect(figures.byHour[21]).toBe(5);
+    expect(figures.byHour[3]).toBe(0);
+    expect(figures.byWeekday).toEqual([0, 4, 0, 0, 3, 0, 0]);
+    expect([figures.busiestHour, figures.busiestWeekday]).toEqual([21, 1]);
+    expect([figures.sessions, figures.averageMinutes]).toEqual([3, 50]);
+    expect(figures.sessionGapMinutes).toBe(120);
+    expect(figures.timezone).toBe("Europe/Berlin");
+  });
+
+  test("a tie goes to the earliest; a year with no commits has no busiest hour or day, and no time zone while unset", () => {
+    const tied = rhythmFigures(file([day(FIRST, { commits: 2, commitHours: { "14": 1, "9": 1 } })]));
+    expect(tied.busiestHour).toBe(9);
+    const none = rhythmFigures(file([], { timezoneSet: false }));
+    expect([none.busiestHour, none.busiestWeekday, none.sessions, none.averageMinutes]).toEqual([
+      undefined,
+      undefined,
+      0,
+      0,
+    ]);
+    expect(none.timezone).toBeUndefined();
+  });
+});
+
+describe("the Pull requests card's figures", () => {
+  test("count PRs and reviews over the year, with the range holding each middle time", () => {
+    const days = [
+      day(addDays(FIRST, -1), { prsOpened: 50, prsMerged: 50 }),
+      // Merge times: 2 in bin 1 (1 to 4 h), 1 in bin 3 (1 to 3 days); the middle is bin 1.
+      day(FIRST, { prsOpened: 4, prsMerged: 3, prsClosed: 1, prMergeHours: { "1": 2, "3": 1 } }),
+      day("2026-06-01", { reviews: 4, reviewComments: 6, reviewResponseHours: { "0": 3, "2": 1 } }),
+    ];
+    // A named private repo isn't public, so it isn't in the public count.
+    const repos: DataFile["repos"] = [
+      { key: "r1", kind: "public", name: "octo/one" },
+      { key: "r2", kind: "named", name: "octo/two" },
+    ];
+    const figures = pullRequestsFigures(file(days, { repos }));
+    expect([figures.opened, figures.merged, figures.closed]).toEqual([4, 3, 1]);
+    expect(figures.mergeTime).toEqual({ fromHours: 1, toHours: 4 });
+    expect([figures.reviews, figures.commentsPerReview]).toEqual([4, 1.5]);
+    // First-review times aren't published, so the wait is the user's own review response.
+    expect(figures.waitTime).toEqual({ kind: "response", range: { fromHours: 0, toHours: 1 } });
+    expect(figures.repos).toEqual({ public: 1 });
+  });
+
+  test("the wait is for someone else's first review where the file publishes those, and has no range with none", () => {
+    const settings = { ...file([]).settings, firstReviewTimes: true };
+    const published = pullRequestsFigures(
+      file([day(FIRST, { prsOpened: 1, prFirstReviewHours: { "6": 1 } })], { settings }),
+    );
+    expect(published.waitTime).toEqual({ kind: "firstReview", range: { fromHours: 720, toHours: undefined } });
+    const empty = pullRequestsFigures(file([], { settings }));
+    expect(empty.waitTime).toEqual({ kind: "firstReview", range: undefined });
+    expect([empty.mergeTime, empty.commentsPerReview]).toEqual([undefined, 0]);
+  });
+
+  test("counts private repos only when the file publishes their number", () => {
+    expect(pullRequestsFigures(file([], { privateRepos: 3 })).repos).toEqual({ public: 0, private: 3 });
   });
 });

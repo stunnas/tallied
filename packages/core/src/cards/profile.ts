@@ -16,7 +16,7 @@ import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { GITHUB_LOGIN } from "../schema/fields.ts";
 import { shownTrophies, trophies } from "../trophies/trophies.ts";
-import { cardLanguageSettings, pastYear, withColor } from "./year.ts";
+import { cardLanguageSettings, cardRepos, pastYear, withColor } from "./year.ts";
 
 export interface ProfileFigures {
   readonly login: string;
@@ -59,9 +59,6 @@ export function profileFigures(
       withColor({ name, share }, config.cards.languageColorOverrides),
     ),
     trophies: shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name })),
-    repos: {
-      public: file.repos.filter((repo) => repo.kind === "public").length,
-      ...(file.privateRepos === undefined ? {} : { private: file.privateRepos }),
-    },
+    repos: cardRepos(file),
   };
 }

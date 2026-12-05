@@ -283,6 +283,6 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       blocks.push(ledgerSection(ctx, LANGUAGES_SECTION, w), ledgerLanguageRows(ctx, t.rows, ledgerValue, w, look.mode));
     }
   }
-  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, false));
+  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false }));
   return stack(blocks, 0);
 }

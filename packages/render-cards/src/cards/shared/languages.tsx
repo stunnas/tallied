@@ -17,6 +17,7 @@ import { SPACE } from "../../card/theme.ts";
 import { jsx } from "../../jsx/jsx-runtime.ts";
 import type { Child } from "../../jsx/render.ts";
 import { LANGUAGE_LOGOS, type LanguageLogo, type LogoNode, type OwnColorLogo } from "../language-logos.ts";
+import { segmentedBar } from "./bar.tsx";
 import { lineHeight } from "./blocks.tsx";
 import { CHART_ROLES, colorSource, languagePaints } from "./language-colors.ts";
 import { percent } from "./words.ts";
@@ -27,7 +28,6 @@ import { percent } from "./words.ts";
  */
 export const LANGUAGE_COLORS = CHART_ROLES;
 
-const BAR = { height: SPACE[3], gap: SPACE[1] };
 export const LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
 
 export { OTHER } from "./language-colors.ts";
@@ -146,34 +146,13 @@ function creditOf({ logo, drawing }: ShownLanguage): string | undefined {
   return logo?.credit;
 }
 
-/** The languages' shares as one bar, each segment its language's color; with no languages, an empty bar. */
+/** The languages' shares as one bar, each segment its language's color; with no languages, an empty bar (bar.tsx). */
 export function bar(languages: readonly ShownLanguage[], w: number): Layout {
-  if (languages.length === 0) {
-    return {
-      height: BAR.height,
-      tree: <rect class="fill-border-subtle" width={w} height={BAR.height} rx={BAR.height / 2} />,
-    };
-  }
-  const room = w - BAR.gap * (languages.length - 1);
-  let x = 0;
-  const segments = languages.map((language) => {
-    const sw = room * language.share;
-    const segment = <rect class={`fill-${language.paint}`} x={x} width={sw} height={BAR.height} />;
-    x += sw + BAR.gap;
-    return segment;
-  });
-  // The bar's ends are round: a clip the shape of the whole bar.
-  return {
-    height: BAR.height,
-    tree: (
-      <g clip-path="url(#language-bar)">
-        <clipPath id="language-bar">
-          <rect width={w} height={BAR.height} rx={BAR.height / 2} />
-        </clipPath>
-        {segments}
-      </g>
-    ),
-  };
+  return segmentedBar(
+    languages.map((language) => ({ share: language.share, paint: language.paint })),
+    w,
+    "language-bar",
+  );
 }
 
 /** The texts the legend may fit: each language's name, and its share after a space. */
