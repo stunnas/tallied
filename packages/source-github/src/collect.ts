@@ -49,7 +49,7 @@ import {
 } from "@tallied/core";
 import type { ActivityLists } from "./api/activity.ts";
 import { type Client, createClient } from "./api/client.ts";
-import { checkNamedRepos, type NamedRepoRef, shownOwnerLogins } from "./api/config-repos.ts";
+import { checkNamedRepos, type NamedRepoRef, type NamedRepoRules, shownOwnerLogins } from "./api/config-repos.ts";
 import { apiDays } from "./api/daily.ts";
 import { SourceError } from "./api/errors.ts";
 import { readElsewhere, readSource, type SourceRead } from "./api/read-source.ts";
@@ -154,8 +154,13 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     }
   }
 
-  const problems = await addGroupRepos(input, sources, entries, owners);
-  problems.push(...(await scopedNameProblems(input, sources, owners)));
+  const rules = {
+    sourceOwners: owners.map((owner) => owner.databaseId),
+    namedOwners: config.named.owners,
+    talliedOwner: input.talliedOwner,
+  };
+  const problems = await addGroupRepos(input, sources, entries, rules);
+  problems.push(...(await scopedNameProblems(input, sources, rules)));
   const unnamedOwnerIds = new Set(
     owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
   );
@@ -290,7 +295,7 @@ async function addGroupRepos(
   input: CollectInput,
   sources: readonly Source[],
   entries: Map<string, Entry>,
-  owners: readonly SourceIdentity["owner"][],
+  rules: NamedRepoRules,
 ): Promise<string[]> {
   const first = sources[0] as Source;
   const groupAt = new Map<string, string>();
@@ -304,11 +309,7 @@ async function addGroupRepos(
       else byId.push({ place, id: ref });
     });
   });
-  const checked = await checkNamedRepos(first.client, first.token.label, named, {
-    sourceOwners: owners.map((owner) => owner.databaseId),
-    namedOwners: input.config.named.owners,
-    talliedOwner: input.talliedOwner,
-  });
+  const checked = await checkNamedRepos(first.client, first.token.label, named, rules);
   const problems = [...checked.problems];
   for (const want of [...checked.repos, ...byId]) {
     let entry = entries.get(want.id);
@@ -342,19 +343,14 @@ async function addGroupRepos(
 async function scopedNameProblems(
   input: CollectInput,
   sources: readonly Source[],
-  owners: readonly SourceIdentity["owner"][],
+  rules: NamedRepoRules,
 ): Promise<string[]> {
   const named: NamedRepoRef[] = input.config.cards.scoped.flatMap((entry, i) =>
     "repo" in entry && entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, name: entry.repo }] : [],
   );
   if (named.length === 0) return [];
   const first = sources[0] as Source;
-  const checked = await checkNamedRepos(first.client, first.token.label, named, {
-    sourceOwners: owners.map((owner) => owner.databaseId),
-    namedOwners: input.config.named.owners,
-    talliedOwner: input.talliedOwner,
-  });
-  return [...checked.problems];
+  return [...(await checkNamedRepos(first.client, first.token.label, named, rules)).problems];
 }
 
 /** The config's node-ID entries that point at a public repo of an unnamed source owner, whose ID shows its name. */

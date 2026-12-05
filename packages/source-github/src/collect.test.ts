@@ -397,6 +397,14 @@ describe("collect", () => {
     // A public repo given by name is fine, and adds no repo of its own.
     const open = setup({}, { cards: { scoped: [{ card: "rhythm", repo: "octo-cat/tool" }] } });
     expect((await collect(open.input)).problems).toEqual([]);
+    // A source owner's public repo, collected as private while its owner isn't in named.owners, can't be named either.
+    const scoped = { cards: { scoped: [{ card: "rhythm", repo: "acme-labs/open-tool" }] } };
+    const hidden = setup({}, scoped, [REPOS.client, REPOS.openTool]);
+    expect((await collect(hidden.input)).problems).toEqual([
+      "cards.scoped[0].repo: its owner is a source owner that isn't in named.owners",
+    ]);
+    const shown = setup({}, { ...scoped, named: { owners: ["acme-labs"] } }, [REPOS.client, REPOS.openTool]);
+    expect((await collect(shown.input)).problems).toEqual([]);
   });
 
   test("reports a group repo it can't use by its place in the config, and then reads no history", async () => {
