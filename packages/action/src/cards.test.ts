@@ -1,0 +1,70 @@
+// The Languages and Activity cards end to end: core works out their figures from a data file and render-cards draws
+// them, so the two must agree on the figures' shape.
+
+import { describe, expect, test } from "bun:test";
+import {
+  type ActivityFigures,
+  activityFigures,
+  type DataFile,
+  type LanguagesFigures,
+  languagesFigures,
+  SCHEMA_VERSION,
+} from "@tallied/core";
+import {
+  activityCard,
+  type ActivityFigures as DrawnActivity,
+  type LanguagesFigures as DrawnLanguages,
+  languagesCard,
+  renderCard,
+} from "@tallied/render-cards";
+
+// core and render-cards each declare the figures; each must be the other.
+const sameFigures: [
+  LanguagesFigures extends DrawnLanguages ? true : false,
+  DrawnLanguages extends LanguagesFigures ? true : false,
+  ActivityFigures extends DrawnActivity ? true : false,
+  DrawnActivity extends ActivityFigures ? true : false,
+] = [true, true, true, true];
+void sameFigures;
+
+const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
+
+const FILE: DataFile = {
+  schemaVersion: SCHEMA_VERSION,
+  generatedAt: "2026-12-04T12:00:00Z",
+  timezone: "UTC",
+  timezoneSet: false,
+  settings: {
+    sources: [],
+    groups: [],
+    anonymousRows: [],
+    namedRepos: [],
+    namedOwners: [],
+    showCount: false,
+    firstReviewTimes: false,
+  },
+  repos: [],
+  days: [],
+  repoDays: [],
+};
+
+describe("the Languages and Activity cards from a data file", () => {
+  test("core's figures for an empty year draw as cards that pass the card check", async () => {
+    const languages = await renderCard(
+      languagesCard(languagesFigures(FILE, { languages: { top: 5, minShare: 0.01 } }), {
+        layout: "signal",
+        preset: "signal",
+        mode: "auto",
+        width: "narrow",
+      }),
+      FONTS,
+    );
+    expect(languages.alt).toContain("by lines changed: none yet.");
+    const activity = await renderCard(
+      activityCard(activityFigures(FILE), { layout: "ledger", preset: "signal", mode: "auto", width: "wide" }),
+      FONTS,
+    );
+    expect(activity.alt).toContain("in 0 of 53 weeks");
+    expect(activity.alt).toContain("Days count in UTC (no time zone set).");
+  });
+});

@@ -163,7 +163,11 @@ Tallied's own small JSX runtime (`packages/render-cards/src/jsx/`), which builds
 attribute value as it builds them. Every card goes through the card check before it's returned. The profile card (`packages/render-cards/src/cards/profile.tsx`)
 draws figures that core works out from the data file over the past year (`packages/core/src/cards/profile.ts`), with up
 to three trophies (`packages/core/src/trophies/`, picked in `tallied.yml` under `cards.trophies`, or the highest levels).
-A card's look is three settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
+The Languages card (`packages/render-cards/src/cards/languages.tsx`) draws each language's share of lines changed
+and how many lines that is, and the Activity card (`packages/render-cards/src/cards/activity.tsx`) draws the year as
+a tally, each week's active days as strokes with every fifth striking the four before it, beside the streaks; core
+works out both cards' figures (`packages/core/src/cards/`). The Activity card names the time zone days count in, or
+UTC while `tallied.yml` sets none. A card's look is three settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number and pills; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each in
 `packages/render-cards/src/cards/profile/`), `preset` (any of the twelve, `signal` by default) and `mode` (`auto`, the
 default, follows the reader's light or dark scheme; `light` or `dark` fixes it). Each layout also has its own corner radius. A run doesn't draw or publish
