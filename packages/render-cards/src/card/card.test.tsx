@@ -111,11 +111,15 @@ describe("the theme", () => {
       widths: { narrow: 410, wide: 830 },
       padding: 24,
       radius: 12,
+      radii: { instrument: 8, ledger: 4 },
       borderWidth: 1,
+      ruleHeavy: 2,
       border: "border.subtle",
       borderContrast: "text.default",
     });
     expect(CARD_WIDTHS).toEqual(["narrow", "wide"]);
+    expect(STYLES["figure-large"]).toEqual({ role: "mono", size: 24, lineHeight: 32, weight: 500, letterSpacing: 0 });
+    expect(STYLES["label-mono"]).toEqual({ role: "mono", size: 11, lineHeight: 16, weight: 400, letterSpacing: 0.88 });
     expect(STYLES["hero-figure"]).toEqual({
       role: "display",
       size: 48,
@@ -456,6 +460,13 @@ describe("rendering a card", () => {
   test("refuses a width that isn't one of the card's", async () => {
     const look = { layout: "signal", preset: "signal", mode: "auto", width: "medium" } as unknown as CardSpec["look"];
     await expect(renderCard(sample(look), FONTS)).rejects.toThrow(`"medium" isn't a card width`);
+  });
+
+  test("refuses a layout that isn't one of the three, rather than drawing a default frame", async () => {
+    for (const layout of ["grid", "constructor"]) {
+      const look = { layout, preset: "signal", mode: "auto", width: "narrow" } as unknown as CardSpec["look"];
+      await expect(renderCard(sample(look), FONTS)).rejects.toThrow(`"${layout}" isn't a card layout`);
+    }
   });
 
   test("rounds a fractional layout height up", async () => {

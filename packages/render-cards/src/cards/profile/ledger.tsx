@@ -1,23 +1,26 @@
 /** @jsxImportSource @tallied/render-cards */
-// The profile card in the Ledger layout, as its approved design draws it: a header with the login and the wordmark in
-// small mono over a heavy rule in the text color, then ruled rows, each a muted label and its figure at the right end:
-// the four figures, then the languages, each with its mark, under a "LANGUAGES" label. Narrow, it's one column; wide,
-// the figures and the languages sit side by side, and the label is left out, as drawn. The optional trophies follow
-// under a "TROPHIES" label, as the badge row the other layouts draw, then the meta line, which needs no rule of its own:
-// the last row's rule sits over it. Other is a row like any language, so the rows add up to 100%.
+// The profile card in the Ledger layout, after its approved design: a header with the login, and the wordmark in small
+// mono, over a heavy rule in the text color, then ruled rows, each a muted label and its figure at the right end: the
+// four figures, then the languages, each with its mark, under a "LANGUAGES" label. Narrow, it's one column; wide, the
+// figures and the languages sit side by side and the label is left out, as drawn, and with no languages the figures take
+// the whole width. The optional trophies follow under a "TROPHIES" label, as the badge row the other layouts draw, then
+// the meta line, which has no rule of its own: it sits under the last row's rule, or under the badges.
+//
+// Where it departs from the drawing: Other is a row like any language (the drawing leaves it out), so every language's
+// share is shown; labels take the body style (15 px, the drawing's 14 px has no type style); gaps snap to the space
+// scale; and the trophies, which the drawing doesn't show, are added. So it's taller than drawn.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
-import type { CardMode } from "../../card/theme.ts";
-import { SPACE } from "../../card/theme.ts";
+import { CARD, type CardMode, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
 import { header, LEGEND, lineHeight, mark, meta, stack, trophyRow, type Wordmark } from "./parts.tsx";
 import type { ProfileFigures, ShownLanguage, Texts } from "./texts.ts";
 
 const WORDMARK: Wordmark = { style: "label-mono", color: "text.muted" };
-const HEADER = { gap: SPACE[4], rule: 2 };
-const ROW = { padY: SPACE[3], gap: SPACE[4], rule: 1 };
+const HEADER = { gap: SPACE[4], rule: CARD.ruleHeavy };
+const ROW = { padY: SPACE[3], gap: SPACE[4], rule: CARD.borderWidth };
 /** The band a row's text sits in: the taller of its label's and its figure's lines. */
 const BAND = Math.max(lineHeight("body"), lineHeight("figure"));
 const SECTION = { above: SPACE[5] };
@@ -25,14 +28,14 @@ const COLUMN_GAP = SPACE[7];
 const LANGUAGES = "LANGUAGES";
 const TROPHIES = "TROPHIES";
 
-export function ledgerTexts(t: Texts, figures: ProfileFigures): CardText[] {
+export function ledgerTexts(t: Texts, figures: ProfileFigures, look: CardLook): CardText[] {
   return [
     { style: WORDMARK.style, text: t.wordmark },
     ...t.figures.flatMap((f) => [
       { style: "body" as const, text: f.label },
       { style: "figure" as const, text: f.value },
     ]),
-    ...(t.languages.length > 0 ? [{ style: "label-mono" as const, text: LANGUAGES }] : []),
+    ...(t.languages.length > 0 && look.width === "narrow" ? [{ style: "label-mono" as const, text: LANGUAGES }] : []),
     ...t.languages.flatMap((l) => [
       { style: "body" as const, text: l.name },
       { style: "figure" as const, text: l.percent },
@@ -44,7 +47,7 @@ export function ledgerTexts(t: Texts, figures: ProfileFigures): CardText[] {
 export function ledger(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const blocks = [heading(ctx, figures, t, w)];
-  if (look.width === "wide") {
+  if (look.width === "wide" && t.languages.length > 0) {
     const half = (w - COLUMN_GAP) / 2;
     const left = figureRows(ctx, t, half);
     const right = languageRows(ctx, t.languages, half, look.mode);

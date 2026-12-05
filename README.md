@@ -166,7 +166,7 @@ to three trophies (`packages/core/src/trophies/`, picked in `tallied.yml` under 
 A card's look is three settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number and pills; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures, in
 `packages/render-cards/src/cards/profile/`), `preset` (any of the twelve, `signal` by default) and `mode` (`auto`, the
-default, follows the reader's light or dark scheme). Each layout also has its own corner radius. A run doesn't draw or publish
+default, follows the reader's light or dark scheme; `light` or `dark` fixes it). Each layout also has its own corner radius. A run doesn't draw or publish
 cards yet, so these settings, like `cards.trophies`, are read and checked but change nothing until it does.
 
 ## The Action

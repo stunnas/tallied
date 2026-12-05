@@ -23,7 +23,7 @@ export type ProfileLook = CardLook;
 
 interface ProfileLayout {
   /** The texts only this layout fits, beside the login line, trophies and meta line every layout draws. */
-  texts(t: Texts, figures: ProfileFigures): CardText[];
+  texts(t: Texts, figures: ProfileFigures, look: CardLook): CardText[];
   draw(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardLook): Layout;
 }
 
@@ -66,7 +66,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
       { style: "label", text: t.loginBefore },
       { style: "label", text: figures.login },
       { style: "label", text: t.loginAfter },
-      ...layout.texts(t, figures),
+      ...layout.texts(t, figures, look),
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
       { style: "caption", text: t.meta },
     ],

@@ -11,7 +11,7 @@ import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
 import { SPACE } from "../../card/theme.ts";
 import type { Fitted } from "../../text/measure.ts";
-import { bar, header, legend, lineHeight, meta, rows, stack, trophyRow, type Wordmark } from "./parts.tsx";
+import { bar, header, legend, legendTexts, lineHeight, meta, rows, stack, trophyRow, type Wordmark } from "./parts.tsx";
 import type { ProfileFigures, Texts } from "./texts.ts";
 
 const GAP = SPACE[4];
@@ -26,7 +26,7 @@ export function signalTexts(t: Texts): CardText[] {
     { style: "hero-figure", text: t.hero },
     { style: "caption", text: t.heroCaption },
     ...t.pills.map((p) => ({ style: "caption" as const, text: p.text })),
-    ...t.languages.map((l) => ({ style: "figure" as const, text: l.text })),
+    ...legendTexts(t),
   ];
 }
 

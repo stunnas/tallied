@@ -16,6 +16,7 @@ export {
 } from "./card/render.tsx";
 export {
   CARD,
+  CARD_MODES,
   type CardMode,
   COLOR_ROLES,
   type ColorRole,

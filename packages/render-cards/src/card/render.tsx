@@ -15,7 +15,7 @@ import type { RemoteSource } from "../fonts/remote.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { type CardText, prepareFonts } from "./fonts.ts";
-import { CARD, type CardMode, type Preset, RADIUS, slug, type TypeStyle, themeCss } from "./theme.ts";
+import { CARD, type CardMode, type Preset, slug, type TypeStyle, themeCss } from "./theme.ts";
 
 /** The card's widths, by name; their px values are the token file's card.width-narrow and card.width-wide. */
 export const CARD_WIDTHS = ["narrow", "wide"] as const;
@@ -25,11 +25,11 @@ export type CardWidth = (typeof CARD_WIDTHS)[number];
 export const CARD_LAYOUTS = ["signal", "instrument", "ledger"] as const;
 export type CardLayout = (typeof CARD_LAYOUTS)[number];
 
-/** Each layout's corner radius: Signal's is the card token's; Instrument's is squarer and Ledger's squarer still. */
+/** Each layout's corner radius, from the card's tokens: Instrument's is squarer than Signal's, and Ledger's squarer still. */
 export const FRAME_RADIUS: Readonly<Record<CardLayout, number>> = {
   signal: CARD.radius,
-  instrument: RADIUS.md,
-  ledger: RADIUS.sm,
+  instrument: CARD.radii.instrument,
+  ledger: CARD.radii.ledger,
 };
 
 export interface CardLook {

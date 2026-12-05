@@ -278,8 +278,8 @@ describe("the language marks", () => {
       FONTS,
     );
     expect(card.svg).toContain(">Python™ 50%</text>");
-    // "Jupyter Notebook® 30%" is cut to fit a narrow cell, keeping its symbol; the alt text has it whole.
-    expect(card.svg).toContain(">Jupyter Notebook®…</text>");
+    // "Jupyter Notebook® 30%" is cut to fit a narrow cell: the name shortens and the share stays; the alt text has it whole.
+    expect(card.svg).toMatch(/>Jupyter [^<]*… 30%<\/text>/);
     expect(card.svg).toContain(">Ruby 20%</text>");
     expect(card.alt).toContain("Languages: Python™ 50%, Jupyter Notebook® 30%, Ruby 20%.");
   });
@@ -429,11 +429,43 @@ describe("the profile card's layouts", () => {
 
   test("with no languages and no trophies, Instrument keeps an empty bar and Ledger leaves the sections out", async () => {
     const empty = { ...FIGURES, languages: [], trophies: [] };
-    const instrument = await renderCard(profileCard(empty, look("instrument")), FONTS);
-    expect(instrument.svg).toContain('<rect class="fill-border-subtle" width="362" height="8"');
-    const ledger = await renderCard(profileCard(empty, look("ledger")), FONTS);
-    expect(ledger.svg).not.toContain("LANGUAGES");
-    expect(ledger.svg).not.toContain("TROPHIES");
+    for (const [width, inner] of [
+      ["narrow", 362],
+      ["wide", 782],
+    ] as const) {
+      const instrument = await renderCard(profileCard(empty, look("instrument", width)), FONTS);
+      expect(instrument.alt).toContain("Languages: no languages yet.");
+      expect(instrument.svg).toContain(`<rect class="fill-border-subtle" width="${inner}" height="8"`);
+      expect(instrument.svg).not.toContain('class="t-figure ');
+      const ledger = await renderCard(profileCard(empty, look("ledger", width)), FONTS);
+      expect(ledger.alt).toContain("Languages: no languages yet.");
+      expect(ledger.svg).not.toContain("LANGUAGES");
+      expect(ledger.svg).not.toContain("TROPHIES");
+      // Only the four figures' rows, each across the whole width: wide has no empty languages column.
+      const rules = [
+        ...ledger.svg.matchAll(/<rect class="fill-border-subtle" y="[0-9.]+" width="([0-9.]+)" height="1"\/>/g),
+      ];
+      expect(rules.map((m) => m[1])).toEqual(Array(4).fill(String(inner)));
+    }
+  });
+
+  test("a legend cut to fit keeps the share and shortens the name", async () => {
+    const languages = [
+      { name: "Jupyter Notebook", share: 0.4 },
+      { name: "Objective-C++", share: 0.35 },
+      { name: "TypeScript", share: 0.25 },
+    ];
+    for (const layout of ["signal", "instrument"] as const) {
+      for (const width of CARD_WIDTHS) {
+        const card = await renderCard(
+          profileCard({ ...FIGURES, languages }, { ...look(layout, width), mode: "light" }),
+          FONTS,
+        );
+        const legend = (await drawnLines(card.svg)).filter((l) => l.style === "figure").map((l) => l.text);
+        expect(legend).toHaveLength(3);
+        for (const [i, share] of ["40%", "35%", "25%"].entries()) expect(legend[i]).toEndWith(` ${share}`);
+      }
+    }
   });
 
   test("one of each reads in the singular in the figures' labels", async () => {

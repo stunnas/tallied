@@ -1,14 +1,18 @@
 /** @jsxImportSource @tallied/render-cards */
-// The profile card in the Instrument layout, as its approved design draws it: a header with the login and the wordmark
-// in small mono, a grid of four labelled figures in large mono (two columns narrow, four wide), the languages as a bar
-// and a legend, an optional row of up to three trophies, and a meta line under a rule. It has no hero number and no
-// pills: commits is the grid's first figure.
+// The profile card in the Instrument layout, after its approved design: a header with the login, and the wordmark in
+// small mono, a grid of four labelled figures in large mono (two columns narrow, four wide), the languages as a bar and
+// a legend, an optional row of up to three trophies, and a meta line under a rule. It has no hero number and no pills:
+// commits is the grid's first figure.
+//
+// Where it departs from the drawing: the legend keeps the 14 px figure style the Signal layout uses (drawn at 11 px), so
+// narrow it takes two columns, not three; gaps snap to the space scale; and the trophies, which the drawing doesn't
+// show, are added. So it's taller than drawn.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
 import { SPACE } from "../../card/theme.ts";
-import { bar, header, legend, lineHeight, meta, stack, trophyRow, type Wordmark } from "./parts.tsx";
+import { bar, header, legend, legendTexts, lineHeight, meta, stack, trophyRow, type Wordmark } from "./parts.tsx";
 import type { ProfileFigures, Texts } from "./texts.ts";
 
 const GAP = SPACE[5];
@@ -24,7 +28,7 @@ export function instrumentTexts(t: Texts): CardText[] {
       { style: "caption" as const, text: f.label },
       { style: "figure-large" as const, text: f.value },
     ]),
-    ...t.languages.map((l) => ({ style: "figure" as const, text: l.text })),
+    ...legendTexts(t),
   ];
 }
 

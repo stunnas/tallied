@@ -17,6 +17,7 @@ import {
 } from "@tallied/core";
 import {
   CARD_LAYOUTS,
+  CARD_MODES,
   type ProfileFigures as DrawnFigures,
   LANGUAGE_COLORS,
   LANGUAGE_LOGOS,
@@ -39,7 +40,7 @@ describe("the profile card from a data file", () => {
   test("tallied.yml offers exactly the layouts, presets and modes render-cards draws", () => {
     expect([...CONFIG_LAYOUTS]).toEqual([...CARD_LAYOUTS]);
     expect([...CONFIG_PRESETS].sort()).toEqual([...PRESETS].sort());
-    expect([...CONFIG_MODES].sort()).toEqual(["auto", "dark", "light"]);
+    expect([...CONFIG_MODES]).toEqual([...CARD_MODES]);
   });
 
   test("render-cards has an icon for every trophy core can earn, and none for another", () => {

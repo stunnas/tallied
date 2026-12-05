@@ -10,9 +10,10 @@
 // shows there, or the manifest keeps it out).
 
 import { baseline, Line, type LinePart } from "../../card/components.tsx";
+import type { CardText } from "../../card/fonts.ts";
 import type { Layout, LayoutContext } from "../../card/render.tsx";
 import type { CardMode, ColorRole } from "../../card/theme.ts";
-import { RADIUS, SPACE, STYLES, slug, type TypeStyle } from "../../card/theme.ts";
+import { CARD, RADIUS, SPACE, STYLES, slug, type TypeStyle } from "../../card/theme.ts";
 import { jsx } from "../../jsx/jsx-runtime.ts";
 import type { Child } from "../../jsx/render.ts";
 import type { Fitted } from "../../text/measure.ts";
@@ -20,7 +21,7 @@ import type { LanguageLogo, LogoNode, OwnColorLogo } from "../language-logos.ts"
 import { type IconShape, TROPHY_ICONS } from "../trophy-icons.ts";
 import type { ProfileFigures, ShownLanguage, Texts } from "./texts.ts";
 
-export const BAR = { height: SPACE[3], gap: SPACE[1] };
+const BAR = { height: SPACE[3], gap: SPACE[1] };
 const BADGE = {
   box: SPACE[6],
   icon: SPACE[4],
@@ -124,7 +125,18 @@ export function bar(t: Texts, w: number): Layout {
   };
 }
 
-/** Each language's mark and its name and share, in `columns` columns. */
+/** The texts the legend may fit: each language's name, and its share after a space. */
+export function legendTexts(t: Texts): CardText[] {
+  return t.languages.flatMap((l) => [
+    { style: "figure" as const, text: l.name },
+    { style: "figure" as const, text: ` ${l.percent}` },
+  ]);
+}
+
+/**
+ * Each language's mark and its name and share, in `columns` columns. The share is fitted first and the name takes the
+ * width left, so a cut shortens the name and never hides the share.
+ */
 export function legend(ctx: LayoutContext, t: Texts, w: number, columns: number, mode: CardMode): Layout {
   const cell = (w - LEGEND.colGap * (columns - 1)) / columns;
   const row = lineHeight("figure");
@@ -132,12 +144,14 @@ export function legend(ctx: LayoutContext, t: Texts, w: number, columns: number,
   const trees = t.languages.map((language, i) => {
     const x = (i % columns) * (cell + LEGEND.colGap);
     const y = Math.floor(i / columns) * (row + LEGEND.rowGap);
+    const share = ctx.fit("figure", ` ${language.percent}`);
+    const name = ctx.fit("figure", language.name, cell - LEGEND.mark - LEGEND.markGap - share.width);
     return (
       <g transform={`translate(${x} ${y})`}>
         {mark(language, row, mode)}
         <Line
           style="figure"
-          fitted={ctx.fit("figure", language.text, cell - LEGEND.mark - LEGEND.markGap)}
+          fitted={[{ fitted: name }, { fitted: share }]}
           x={LEGEND.mark + LEGEND.markGap}
           y={baseline("figure")}
         />
@@ -293,14 +307,14 @@ export function trophyRow(ctx: LayoutContext, figures: ProfileFigures, w: number
   return { height: laid.height, tree: <>{trees}</> };
 }
 
-/** The meta line, under a rule when `ruled`. */
+/** The meta line, under a hairline rule when `ruled`. */
 export function meta(ctx: LayoutContext, t: Texts, w: number, ruled = true): Layout {
-  const top = ruled ? 1 + SPACE[3] : 0;
+  const top = ruled ? CARD.borderWidth + SPACE[3] : 0;
   return {
     height: top + lineHeight("caption"),
     tree: (
       <>
-        {ruled ? <rect class="fill-border-subtle" width={w} height={1} /> : null}
+        {ruled ? <rect class="fill-border-subtle" width={w} height={CARD.borderWidth} /> : null}
         <Line style="caption" fitted={ctx.fit("caption", t.meta, w)} y={baseline("caption", top)} color="text.muted" />
       </>
     ),
