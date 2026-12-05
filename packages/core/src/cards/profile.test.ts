@@ -25,8 +25,9 @@ function day(date: string, extra: Partial<Day> = {}): Day {
   return { date, group: null, ...NONE, ...LINES, ...QUIET, commitSizes: [0, 0, 0, 0, 0, 0], languages: [], ...extra };
 }
 
+/** `n` non-merge commits, each with a subject length, as a real file gives them. */
 const commits = (date: string, n: number) =>
-  day(date, { commits: n, commitHours: { "10": n }, commitTypes: { feat: n } });
+  day(date, { commits: n, commitHours: { "10": n }, commitTypes: { feat: n }, subjectLengths: [0, n, 0, 0, 0] });
 
 function file(days: Day[], extra: Partial<DataFile> = {}): DataFile {
   return {
@@ -57,10 +58,28 @@ describe("the profile card's figures", () => {
     const days = [
       commits(addDays(FIRST, -1), 100),
       commits(FIRST, 3),
-      day("2026-06-01", { commits: 2, commitHours: { "9": 2 }, commitTypes: { fix: 2 }, prsMerged: 4, reviews: 5 }),
+      day("2026-06-01", {
+        commits: 2,
+        commitHours: { "9": 2 },
+        commitTypes: { fix: 2 },
+        subjectLengths: [2, 0, 0, 0, 0],
+        prsMerged: 4,
+        reviews: 5,
+      }),
     ];
     const figures = profileFigures(file(days), CONFIG, "example");
     expect(figures).toMatchObject({ login: "example", commits: 5, prsMerged: 4, reviews: 5 });
+  });
+
+  test("skips merges in its commit total, as the Commit style card and the Committed trophy do", () => {
+    // 6 commits, 2 of them merges (typed none, with no subject length).
+    const merged = day(FIRST, {
+      commits: 6,
+      commitHours: { "10": 6 },
+      commitTypes: { feat: 4, none: 2 },
+      subjectLengths: [0, 4, 0, 0, 0],
+    });
+    expect(profileFigures(file([merged]), CONFIG, "example").commits).toBe(4);
   });
 
   test("the streak is the current one, up to the file's day, not the year's longest", () => {
