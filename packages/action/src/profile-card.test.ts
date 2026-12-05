@@ -3,6 +3,9 @@
 
 import { describe, expect, test } from "bun:test";
 import {
+  CARD_LAYOUTS as CONFIG_LAYOUTS,
+  CARD_MODES as CONFIG_MODES,
+  CARD_PRESETS as CONFIG_PRESETS,
   type DataFile,
   isKnownLanguage,
   OTHER_LANGUAGE,
@@ -13,9 +16,11 @@ import {
   TROPHY_IDS,
 } from "@tallied/core";
 import {
+  CARD_LAYOUTS,
   type ProfileFigures as DrawnFigures,
   LANGUAGE_COLORS,
   LANGUAGE_LOGOS,
+  PRESETS,
   profileCard,
   renderCard,
   TROPHY_ICONS,
@@ -31,6 +36,12 @@ void sameFigures;
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
 
 describe("the profile card from a data file", () => {
+  test("tallied.yml offers exactly the layouts, presets and modes render-cards draws", () => {
+    expect([...CONFIG_LAYOUTS]).toEqual([...CARD_LAYOUTS]);
+    expect([...CONFIG_PRESETS].sort()).toEqual([...PRESETS].sort());
+    expect([...CONFIG_MODES].sort()).toEqual(["auto", "dark", "light"]);
+  });
+
   test("render-cards has an icon for every trophy core can earn, and none for another", () => {
     expect(Object.keys(TROPHY_ICONS).sort()).toEqual([...TROPHY_IDS].sort());
   });
@@ -64,7 +75,10 @@ describe("the profile card from a data file", () => {
       repoDays: [],
     };
     const figures = profileFigures(file, { languages: { top: 5, minShare: 0.01 }, cards: { trophies: [] } }, "octo");
-    const card = await renderCard(profileCard(figures, { preset: "signal", mode: "auto", width: "narrow" }), FONTS);
+    const card = await renderCard(
+      profileCard(figures, { layout: "signal", preset: "signal", mode: "auto", width: "narrow" }),
+      FONTS,
+    );
     expect(card.alt).toBe(
       "@octo, past year: 0 commits, 0 PRs merged, 0 reviews, 0-day streak. Languages: no languages yet. 1 public repo (private work counted, not named).",
     );

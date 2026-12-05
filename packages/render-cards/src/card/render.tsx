@@ -1,8 +1,8 @@
 /** @jsxImportSource @tallied/render-cards */
 // Renders a card: the frame every card shares, the layout a card supplies, its fonts and colors, and the card check.
 //
-// - The frame is the card's background and border (CARD's radius, border width and border roles, the border taking its
-//   contrast role under prefers-contrast: more), and a <title> and <desc> the card is labelled by. Text is fitted to
+// - The frame is the card's background and border (its layout's corner radius, CARD's border width and border roles, the
+//   border taking its contrast role under prefers-contrast: more), and a <title> and <desc> the card is labelled by. Text is fitted to
 //   the safe area, CARD.padding inside the edge; a clipPath along the inside of the border is only a backstop, there so
 //   glyphs reaching above or below their line box aren't cut.
 // - A layout gets the safe area's width and a context to fit text with, and returns its height and its tree, drawn
@@ -15,13 +15,25 @@ import type { RemoteSource } from "../fonts/remote.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { type CardText, prepareFonts } from "./fonts.ts";
-import { CARD, type CardMode, type Preset, slug, type TypeStyle, themeCss } from "./theme.ts";
+import { CARD, type CardMode, type Preset, RADIUS, slug, type TypeStyle, themeCss } from "./theme.ts";
 
 /** The card's widths, by name; their px values are the token file's card.width-narrow and card.width-wide. */
 export const CARD_WIDTHS = ["narrow", "wide"] as const;
 export type CardWidth = (typeof CARD_WIDTHS)[number];
 
+/** How a card arranges its figures: Signal's hero and pills, Instrument's figure grid, or Ledger's ruled rows. */
+export const CARD_LAYOUTS = ["signal", "instrument", "ledger"] as const;
+export type CardLayout = (typeof CARD_LAYOUTS)[number];
+
+/** Each layout's corner radius: Signal's is the card token's; Instrument's is squarer and Ledger's squarer still. */
+export const FRAME_RADIUS: Readonly<Record<CardLayout, number>> = {
+  signal: CARD.radius,
+  instrument: RADIUS.md,
+  ledger: RADIUS.sm,
+};
+
 export interface CardLook {
+  readonly layout: CardLayout;
   readonly preset: Preset;
   readonly mode: CardMode;
   readonly width: CardWidth;
@@ -82,6 +94,8 @@ export class CardRefusedError extends Error {
 export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteSource): Promise<RenderedCard> {
   const { look } = spec;
   if (!Object.hasOwn(CARD.widths, look.width)) throw new Error(`"${look.width}" isn't a card width`);
+  if (!Object.hasOwn(FRAME_RADIUS, look.layout)) throw new Error(`"${look.layout}" isn't a card layout`);
+  const radius = FRAME_RADIUS[look.layout];
   const cardWidth = CARD.widths[look.width];
   const pad = CARD.padding;
   const inner = cardWidth - pad * 2;
@@ -116,7 +130,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteS
             y={border}
             width={cardWidth - border * 2}
             height={height - border * 2}
-            rx={Math.max(CARD.radius - border, 0)}
+            rx={Math.max(radius - border, 0)}
           />
         </clipPath>
       </defs>
@@ -126,7 +140,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteS
         y={border / 2}
         width={cardWidth - border}
         height={height - border}
-        rx={CARD.radius}
+        rx={radius}
         stroke-width={border}
       />
       <g clip-path="url(#inside)">

@@ -93,7 +93,17 @@ export const CARD = {
   borderContrast: role("tallied.border-contrast"),
 };
 
-export const TYPE_STYLES = ["hero-figure", "heading", "title", "body", "label", "caption", "figure"] as const;
+export const TYPE_STYLES = [
+  "hero-figure",
+  "heading",
+  "title",
+  "body",
+  "label",
+  "caption",
+  "figure",
+  "figure-large",
+  "label-mono",
+] as const;
 export type TypeStyle = (typeof TYPE_STYLES)[number];
 /** Which of a preset's faces a type style takes: display, text or mono (the token file's tallied.faceRoles). */
 export type FaceRole = "display" | "text" | "mono";

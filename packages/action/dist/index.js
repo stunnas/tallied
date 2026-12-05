@@ -18551,6 +18551,22 @@ function isActive(row) {
 
 // packages/core/src/schema/config.ts
 var SHOWN_TROPHIES = 3;
+var CARD_LAYOUTS = ["signal", "instrument", "ledger"];
+var CARD_PRESETS = [
+  "signal",
+  "instrument",
+  "ledger",
+  "monochrome",
+  "high-contrast",
+  "matrix",
+  "synthwave",
+  "sunrise",
+  "deep-sea",
+  "forest",
+  "bubblegum",
+  "ember"
+];
+var CARD_MODES = ["auto", "light", "dark"];
 var DEFAULTS = {
   countReposYouDontOwn: true,
   timezone: "UTC",
@@ -18560,7 +18576,10 @@ var DEFAULTS = {
   showCount: false,
   firstReviewTimes: false,
   anonymousShow: "everything",
-  groupLabel: "All"
+  groupLabel: "All",
+  cardLayout: "signal",
+  cardPreset: "signal",
+  cardMode: "auto"
 };
 var Source = _Object_({
   label: SourceLabel,
@@ -18624,6 +18643,15 @@ var ConfigSchema = _Object_({
     }))
   }, { additionalProperties: false })),
   cards: Optional(_Object_({
+    layout: Optional(Union(CARD_LAYOUTS.map((name) => Literal(name)), {
+      description: `How the cards arrange their figures: ${CARD_LAYOUTS.join(", ")}. Default ${DEFAULTS.cardLayout}.`
+    })),
+    preset: Optional(Union(CARD_PRESETS.map((name) => Literal(name)), {
+      description: `The cards' colors and faces, any of the ${CARD_PRESETS.length} presets. Default ${DEFAULTS.cardPreset}.`
+    })),
+    mode: Optional(Union(CARD_MODES.map((name) => Literal(name)), {
+      description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`
+    })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
       description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`
@@ -18665,7 +18693,12 @@ function resolveConfig(config) {
       top: config.languages?.top ?? DEFAULTS.languagesTop,
       minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare
     },
-    cards: { trophies: config.cards?.trophies ?? [] }
+    cards: {
+      layout: config.cards?.layout ?? DEFAULTS.cardLayout,
+      preset: config.cards?.preset ?? DEFAULTS.cardPreset,
+      mode: config.cards?.mode ?? DEFAULTS.cardMode,
+      trophies: config.cards?.trophies ?? []
+    }
   };
 }
 

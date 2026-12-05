@@ -257,7 +257,11 @@ describe("a card's fonts for other scripts", () => {
       },
     };
     await expect(
-      renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, SCRIPTS), FONTS, failing),
+      renderCard(
+        sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }, SCRIPTS),
+        FONTS,
+        failing,
+      ),
     ).rejects.toThrow("downloading Noto Sans Arabic failed");
   });
 
@@ -270,7 +274,7 @@ describe("a card's fonts for other scripts", () => {
 
   test("a card with them passes the card check", async () => {
     const card = await renderCard(
-      sample({ preset: "ledger", mode: "auto", width: "narrow" }, SCRIPTS),
+      sample({ layout: "signal", preset: "ledger", mode: "auto", width: "narrow" }, SCRIPTS),
       FONTS,
       fixtures,
     );
@@ -281,7 +285,10 @@ describe("a card's fonts for other scripts", () => {
 describe("right-to-left and mixed text", () => {
   test("bidi controls in a name are removed from what's drawn, the <desc> and the alt text", async () => {
     const name = "\u202eevil\u2069 name\u2066";
-    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, name), FONTS);
+    const card = await renderCard(
+      sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }, name),
+      FONTS,
+    );
     expect(card.svg).not.toMatch(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u);
     expect(card.svg).toContain(">evil name</text>");
     expect(card.svg).toContain('<desc id="card-desc">1,284 commits this year by evil name</desc>');
@@ -343,7 +350,7 @@ describe("Card text fits", () => {
     const fitted: { name: string; style: string; fitted: Fitted; width: number }[] = [];
     const card = await renderCard(
       {
-        look: { preset, mode: "auto", width },
+        look: { layout: "signal", preset, mode: "auto", width },
         title: "Text samples",
         description: Object.values(TEXT_SAMPLES).join(" / "),
         texts: [
@@ -405,7 +412,7 @@ describe("rendering a card", () => {
     test(`${preset}: passes the card check in every mode at both widths`, async () => {
       for (const mode of ["auto", "light", "dark"] as const) {
         for (const width of CARD_WIDTHS) {
-          const card = await renderCard(sample({ preset, mode, width }), FONTS);
+          const card = await renderCard(sample({ layout: "signal", preset, mode, width }), FONTS);
           expect(card.width).toBe(CARD.widths[width]);
           expect(card.height).toBe(92 + CARD.padding * 2);
           expect(card.svg).toStartWith(`<svg xmlns="http://www.w3.org/2000/svg" width="${CARD.widths[width]}"`);
@@ -417,7 +424,7 @@ describe("rendering a card", () => {
   test("fits text to the safe area, not the card's width", async () => {
     for (const width of CARD_WIDTHS) {
       const seen: Seen = { width: 0, fitted: [] };
-      await renderCard(sample({ preset: "signal", mode: "auto", width }, LONG, seen), FONTS);
+      await renderCard(sample({ layout: "signal", preset: "signal", mode: "auto", width }, LONG, seen), FONTS);
       expect(seen.width).toBe(CARD.widths[width] - CARD.padding * 2);
       for (const fitted of seen.fitted) expect(fitted.width).toBeLessThanOrEqual(seen.width);
     }
@@ -429,12 +436,15 @@ describe("rendering a card", () => {
     expect(whole).toBeGreaterThan(CARD.widths.narrow - CARD.padding * 2);
     expect(whole).toBeLessThanOrEqual(CARD.widths.narrow);
     const seen: Seen = { width: 0, fitted: [] };
-    await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, between, seen), FONTS);
+    await renderCard(
+      sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }, between, seen),
+      FONTS,
+    );
     expect(seen.fitted[0]?.cut).toBe(true);
   });
 
   test("draws the frame from the card tokens", async () => {
-    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }), FONTS);
+    const card = await renderCard(sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }), FONTS);
     expect(card.svg).toContain(
       `<rect class="card-border fill-surface-card stroke-border-subtle" x="0.5" y="0.5" width="409" height="139" rx="12" stroke-width="1"/>`,
     );
@@ -444,13 +454,13 @@ describe("rendering a card", () => {
   });
 
   test("refuses a width that isn't one of the card's", async () => {
-    const look = { preset: "signal", mode: "auto", width: "medium" } as unknown as CardSpec["look"];
+    const look = { layout: "signal", preset: "signal", mode: "auto", width: "medium" } as unknown as CardSpec["look"];
     await expect(renderCard(sample(look), FONTS)).rejects.toThrow(`"medium" isn't a card width`);
   });
 
   test("rounds a fractional layout height up", async () => {
     const card = await renderCard(
-      sample({ preset: "signal", mode: "auto", width: "narrow" }, LONG, undefined, 92.4),
+      sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }, LONG, undefined, 92.4),
       FONTS,
     );
     expect(card.height).toBe(Math.ceil(92.4 + CARD.padding * 2));
@@ -461,7 +471,10 @@ describe("rendering a card", () => {
   });
 
   test("is labelled by its title and description, and returns the description, unescaped, as alt text", async () => {
-    const card = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }, "<b>@me</b>"), FONTS);
+    const card = await renderCard(
+      sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }, "<b>@me</b>"),
+      FONTS,
+    );
     expect(card.svg).toContain(`role="img" aria-labelledby="card-title card-desc"`);
     expect(card.svg).toContain(`<title id="card-title">Profile card</title>`);
     expect(card.svg).toContain(`<desc id="card-desc">1,284 commits this year by &lt;b&gt;@me&lt;/b&gt;</desc>`);
@@ -469,23 +482,26 @@ describe("rendering a card", () => {
   });
 
   test("cuts text that doesn't fit the safe area and keeps the whole of it in the description", async () => {
-    const narrow = await renderCard(sample({ preset: "signal", mode: "auto", width: "narrow" }), FONTS);
-    const wide = await renderCard(sample({ preset: "signal", mode: "auto", width: "wide" }), FONTS);
+    const narrow = await renderCard(
+      sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }),
+      FONTS,
+    );
+    const wide = await renderCard(sample({ layout: "signal", preset: "signal", mode: "auto", width: "wide" }), FONTS);
     expect(narrow.svg).toContain("…</text>");
     expect(narrow.svg).toContain(LONG);
     expect(wide.svg).toContain(`>${LONG}</text>`);
   });
 
   test("renders the same card from the same spec", async () => {
-    const look = { preset: "ledger", mode: "auto", width: "wide" } as const;
+    const look = { layout: "signal", preset: "ledger", mode: "auto", width: "wide" } as const;
     expect((await renderCard(sample(look), FONTS)).svg).toBe((await renderCard(sample(look), FONTS)).svg);
   });
 
   test("returns only what the card check passed, and throws when it refuses", async () => {
-    const card = await renderCard(sample({ preset: "ledger", mode: "dark", width: "wide" }), FONTS);
+    const card = await renderCard(sample({ layout: "signal", preset: "ledger", mode: "dark", width: "wide" }), FONTS);
     expect(checkCard(card.svg, { embeddedFonts: urlsOf(card.svg) })).toEqual({ ok: true, svg: card.svg });
     const bad: CardSpec = {
-      ...sample({ preset: "signal", mode: "auto", width: "narrow" }),
+      ...sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }),
       layout: () => ({ height: 10, tree: <rect style="fill:url(https://example.com/x.png)" /> }),
     };
     await expect(renderCard(bad, FONTS)).rejects.toThrow(CardRefusedError);
@@ -493,7 +509,7 @@ describe("rendering a card", () => {
 
   test("a layout that throws passes its error on", async () => {
     const bad: CardSpec = {
-      ...sample({ preset: "signal", mode: "auto", width: "narrow" }),
+      ...sample({ layout: "signal", preset: "signal", mode: "auto", width: "narrow" }),
       layout: () => {
         throw new Error("layout failed");
       },

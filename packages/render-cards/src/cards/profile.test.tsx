@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CARD_WIDTHS, renderCard } from "../card/render.tsx";
+import { CARD_LAYOUTS, CARD_WIDTHS, FRAME_RADIUS, renderCard } from "../card/render.tsx";
 import { CARD, PRESETS } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
 import { LANGUAGE_LOGOS } from "./language-logos.ts";
@@ -29,12 +29,14 @@ const FIGURES: ProfileFigures = {
 };
 
 describe("the profile card", () => {
-  const cases = PRESETS.flatMap((preset) => CARD_WIDTHS.map((width) => [preset, width] as const));
+  const cases = CARD_LAYOUTS.flatMap((layout) =>
+    PRESETS.flatMap((preset) => CARD_WIDTHS.map((width) => [layout, preset, width] as const)),
+  );
 
   test.each(cases)(
-    "%s, %s: passes the card check, and every line fits, drawn in the faces it embeds",
-    async (preset, width) => {
-      const card = await renderCard(profileCard(FIGURES, { preset, mode: "auto", width }), FONTS);
+    "%s layout, %s, %s: passes the card check, and every line fits, drawn in the faces it embeds",
+    async (layout, preset, width) => {
+      const card = await renderCard(profileCard(FIGURES, { layout, preset, mode: "auto", width }), FONTS);
       for (const line of await drawnLines(card.svg)) {
         expect([line.text, line.width <= CARD.widths[width] - CARD.padding * 2]).toEqual([line.text, true]);
         expect([line.text, line.fallback]).toEqual([line.text, false]);
@@ -43,7 +45,10 @@ describe("the profile card", () => {
   );
 
   test("says everything it shows in its <desc> and alt text", async () => {
-    const card = await renderCard(profileCard(FIGURES, { preset: "signal", mode: "dark", width: "narrow" }), FONTS);
+    const card = await renderCard(
+      profileCard(FIGURES, { layout: "signal", preset: "signal", mode: "dark", width: "narrow" }),
+      FONTS,
+    );
     expect(card.alt).toBe(
       "@example, past year: 1,284 commits, 96 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named).",
     );
@@ -53,24 +58,34 @@ describe("the profile card", () => {
 
   test("with trophies, the streak pill has no play-colored outline; without them, it has one", async () => {
     const outlines = async (figures: ProfileFigures) =>
-      (await renderCard(profileCard(figures, { preset: "signal", mode: "dark", width: "narrow" }), FONTS)).svg.match(
-        /class="fill-accent-soft stroke-play"/g,
-      )?.length ?? 0;
+      (
+        await renderCard(
+          profileCard(figures, { layout: "signal", preset: "signal", mode: "dark", width: "narrow" }),
+          FONTS,
+        )
+      ).svg.match(/class="fill-accent-soft stroke-play"/g)?.length ?? 0;
     expect(await outlines(FIGURES)).toBe(0);
     expect(await outlines({ ...FIGURES, trophies: [] })).toBe(1);
   });
 
   test("names private repos only by count, and only when the count is published", async () => {
     const meta = async (repos: ProfileFigures["repos"]) =>
-      (await renderCard(profileCard({ ...FIGURES, repos }, { preset: "signal", mode: "dark", width: "wide" }), FONTS))
-        .alt;
+      (
+        await renderCard(
+          profileCard({ ...FIGURES, repos }, { layout: "signal", preset: "signal", mode: "dark", width: "wide" }),
+          FONTS,
+        )
+      ).alt;
     expect(await meta({ public: 9 })).toContain("9 public repos (private work counted, not named).");
     expect(await meta({ public: 1, private: 0 })).toContain("1 repo, 0 of them private (counted, not named).");
   });
 
   test("one of each, in the singular", async () => {
     const one = { ...FIGURES, commits: 1, prsMerged: 1, reviews: 1, streak: 1, repos: { public: 1 } };
-    const card = await renderCard(profileCard(one, { preset: "signal", mode: "dark", width: "narrow" }), FONTS);
+    const card = await renderCard(
+      profileCard(one, { layout: "signal", preset: "signal", mode: "dark", width: "narrow" }),
+      FONTS,
+    );
     expect(card.alt).toContain("past year: 1 commit, 1 PR merged, 1 review, 1-day streak");
     expect(card.alt).toContain("1 public repo (");
     expect(card.svg).toContain(">commit in the past year</text>");
@@ -79,7 +94,7 @@ describe("the profile card", () => {
   test("a login too long for the header is cut, and kept whole in <desc>", async () => {
     const login = "an-unusually-long-github-login-name-here";
     const card = await renderCard(
-      profileCard({ ...FIGURES, login }, { preset: "signal", mode: "dark", width: "narrow" }),
+      profileCard({ ...FIGURES, login }, { layout: "signal", preset: "signal", mode: "dark", width: "narrow" }),
       FONTS,
     );
     // The login is its own isolated part of the header line, cut, between "@" and " · past year".
@@ -90,7 +105,10 @@ describe("the profile card", () => {
   test("a year with no languages and no trophies still draws, an empty bar and no legend", async () => {
     const empty = { ...FIGURES, commits: 0, languages: [], trophies: [] };
     for (const width of CARD_WIDTHS) {
-      const card = await renderCard(profileCard(empty, { preset: "signal", mode: "dark", width }), FONTS);
+      const card = await renderCard(
+        profileCard(empty, { layout: "signal", preset: "signal", mode: "dark", width }),
+        FONTS,
+      );
       expect(card.alt).toContain("Languages: no languages yet.");
       expect(card.svg).not.toContain("language-bar");
       expect(card.svg).not.toContain('class="t-figure');
@@ -98,7 +116,10 @@ describe("the profile card", () => {
   });
 
   test("draws each trophy's icon, and has one for every trophy", async () => {
-    const card = await renderCard(profileCard(FIGURES, { preset: "signal", mode: "dark", width: "narrow" }), FONTS);
+    const card = await renderCard(
+      profileCard(FIGURES, { layout: "signal", preset: "signal", mode: "dark", width: "narrow" }),
+      FONTS,
+    );
     // Night Owl's moon.
     expect(card.svg).toContain('d="M20 14.5A8 8 0 1 1 9.5 4a6.2 6.2 0 0 0 10.5 10.5z"');
     expect(() =>
@@ -308,7 +329,7 @@ describe("the language marks", () => {
     const names = Object.keys(LANGUAGE_LOGOS);
     for (let i = 0; i < names.length; i += 4) {
       for (const width of ["narrow", "wide"] as const) {
-        const look = { preset: "signal", mode: "auto", width } as const;
+        const look = { layout: "signal", preset: "signal", mode: "auto", width } as const;
         expect(await legendOf(names.slice(i, i + 4), look)).toContain("<svg");
       }
     }
@@ -320,7 +341,7 @@ function exactly(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const NARROW = { preset: "signal", mode: "dark", width: "narrow" } as const;
+const NARROW = { layout: "signal", preset: "signal", mode: "dark", width: "narrow" } as const;
 const CTX = { width: 362, fit: (_style: unknown, text: string) => ({ text, cut: false, width: text.length * 7 }) };
 
 /** How many rows the legend has: the distinct y of its entries' translates. */
@@ -332,3 +353,98 @@ function legendRows(svg: string): number {
   ];
   return new Set(legend.map((m) => m[1])).size;
 }
+
+describe("the profile card's layouts", () => {
+  const look = (layout: (typeof CARD_LAYOUTS)[number], width: "narrow" | "wide" = "narrow") =>
+    ({ ...NARROW, layout, width }) as const;
+
+  test("every layout says the same things, so the alt text doesn't change with it", async () => {
+    const alts = await Promise.all(
+      CARD_LAYOUTS.map(async (layout) => (await renderCard(profileCard(FIGURES, look(layout)), FONTS)).alt),
+    );
+    expect(new Set(alts).size).toBe(1);
+  });
+
+  test("each layout's frame takes its own corner radius", async () => {
+    expect(FRAME_RADIUS).toEqual({ signal: CARD.radius, instrument: 8, ledger: 4 });
+    for (const layout of CARD_LAYOUTS) {
+      const svg = (await renderCard(profileCard(FIGURES, look(layout)), FONTS)).svg;
+      expect(svg).toMatch(new RegExp(`<rect class="card-border[^"]*"[^>]* rx="${FRAME_RADIUS[layout]}"`));
+    }
+  });
+
+  test("a layout that isn't one throws, rather than drawing a default", () => {
+    const bad = { ...NARROW, layout: "grid" } as unknown as ProfileLook;
+    expect(() => profileCard(FIGURES, bad)).toThrow('"grid" isn\'t a card layout');
+  });
+
+  test("Instrument draws the four figures in large mono, two columns narrow and four wide, and no hero or pills", async () => {
+    for (const [width, columns] of [
+      ["narrow", 2],
+      ["wide", 4],
+    ] as const) {
+      const card = await renderCard(profileCard(FIGURES, look("instrument", width)), FONTS);
+      const values = (await drawnLines(card.svg)).filter((line) => line.style === "figure-large").map((l) => l.text);
+      expect(values).toEqual(["1,284", "96", "141", "23 days"]);
+      expect(card.svg).not.toContain(`class="t-hero-figure`);
+      expect(card.svg).not.toContain(`class="fill-accent-soft`);
+      const xs = [
+        ...card.svg.matchAll(/<g transform="translate\(([0-9.]+) [0-9.]+\)"><text class="t-caption fill-text-muted"/g),
+      ];
+      expect(new Set(xs.map((m) => m[1])).size).toBe(columns);
+    }
+  });
+
+  test("Ledger draws a ruled row per figure and per language, Other included, under a LANGUAGES label", async () => {
+    const card = await renderCard(profileCard(FIGURES, look("ledger")), FONTS);
+    const lines = await drawnLines(card.svg);
+    expect(lines.filter((l) => l.style === "body").map((l) => l.text)).toEqual([
+      "Commits",
+      "PRs merged",
+      "Reviews",
+      "Current streak",
+      "TypeScript",
+      "Rust",
+      "Go",
+      "Python™",
+      "Other",
+    ]);
+    expect(lines.filter((l) => l.style === "label-mono").map((l) => l.text)).toEqual([
+      "tallied",
+      "LANGUAGES",
+      "TROPHIES",
+    ]);
+    // Nine rows, each over a hairline rule, and the header's heavier rule in the text color.
+    expect(card.svg.match(/<rect class="fill-border-subtle" y="[0-9.]+" width="362" height="1"\/>/g)).toHaveLength(9);
+    expect(card.svg).toMatch(/<rect class="fill-text-default" y="[0-9.]+" width="362" height="2"\/>/);
+    expect(card.svg).not.toContain("language-bar");
+  });
+
+  test("wide Ledger sets the figures and the languages side by side, with no LANGUAGES label", async () => {
+    const card = await renderCard(profileCard({ ...FIGURES, trophies: [] }, look("ledger", "wide")), FONTS);
+    const lines = await drawnLines(card.svg);
+    expect(lines.filter((l) => l.style === "label-mono").map((l) => l.text)).toEqual(["tallied"]);
+    expect(card.svg.match(/width="375" height="1"\/>/g)).toHaveLength(9);
+  });
+
+  test("with no languages and no trophies, Instrument keeps an empty bar and Ledger leaves the sections out", async () => {
+    const empty = { ...FIGURES, languages: [], trophies: [] };
+    const instrument = await renderCard(profileCard(empty, look("instrument")), FONTS);
+    expect(instrument.svg).toContain('<rect class="fill-border-subtle" width="362" height="8"');
+    const ledger = await renderCard(profileCard(empty, look("ledger")), FONTS);
+    expect(ledger.svg).not.toContain("LANGUAGES");
+    expect(ledger.svg).not.toContain("TROPHIES");
+  });
+
+  test("one of each reads in the singular in the figures' labels", async () => {
+    const one = { ...FIGURES, commits: 1, prsMerged: 1, reviews: 1, streak: 1 };
+    const lines = await drawnLines((await renderCard(profileCard(one, look("ledger")), FONTS)).svg);
+    expect(
+      lines
+        .filter((l) => l.style === "body")
+        .map((l) => l.text)
+        .slice(0, 4),
+    ).toEqual(["Commit", "PR merged", "Review", "Current streak"]);
+    expect(lines.some((l) => l.text === "1 day")).toBe(true);
+  });
+});
