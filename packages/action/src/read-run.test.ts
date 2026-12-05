@@ -1,7 +1,15 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readDataFile, SCHEMA_VERSION, scanText } from "@tallied/core";
 import { DATA_FILE_PATH } from "./paths.ts";
-import { cardProblems, leakProblem, readRun, runSummary, toSeconds, withoutFontData } from "./read-run.ts";
+import {
+  cardProblems,
+  cardsSummary,
+  leakProblem,
+  readRun,
+  runSummary,
+  toSeconds,
+  withoutFontData,
+} from "./read-run.ts";
 
 // The card tests draw every card, at both widths, some of them twice.
 setDefaultTimeout(30_000);
@@ -276,6 +284,22 @@ describe("a run that draws cards", () => {
     for (const file of result.files) expect([file.path, file.text.includes("secret-app")]).toEqual([file.path, false]);
   });
 
+  test("a scoped card naming a collected repo by node ID is drawn, through the data file's own key", async () => {
+    const activity = {
+      repos: [
+        { id: "R_kgDOpublic1", name: "octo-cat/open-tool", private: false, groups: ["All"] },
+        { id: "R_kgDOnamed01", name: "octo-cat/side-thing", private: true, groups: ["All"] },
+      ],
+      days: [],
+    };
+    const result = await run(
+      config("named:\n  repos: [R_kgDOnamed01]\ncards:\n  scoped:\n    - { card: activity, repo: R_kgDOnamed01 }"),
+      { approveWidening: true, activity, cards },
+    );
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(result.files.find((f) => f.path === "cards/activity-1.svg")?.text).toContain("octo-cat/side-thing");
+  });
+
   test("a card the run can't draw stops it, naming the card or its place in the config", async () => {
     const result = await run(config("cards:\n  scoped:\n    - { card: profile, repo: R_kgDOunknown }"), {
       approveWidening: true,
@@ -306,6 +330,15 @@ describe("a run that draws cards", () => {
     );
     const problems = leaking.ok ? [] : leaking.problems;
     expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in cards/rhythm-1.svg"))).toBe(true);
+  });
+});
+
+describe("the cards summary", () => {
+  test("names repeated scoped entries by their place, then folds the snippet", () => {
+    const text = cardsSummary("<img>", ["/cards/scoped/1"]);
+    expect(text).toContain("repeats an earlier card for the same group or repo: /cards/scoped/1.");
+    expect(text.indexOf("/cards/scoped/1")).toBeLessThan(text.indexOf("<details>"));
+    expect(cardsSummary("<img>")).not.toContain("Not drawn");
   });
 });
 

@@ -152,6 +152,8 @@ describe("the cards a run draws", () => {
       "cards/activity-3.svg",
       "cards/activity-3-narrow.svg",
     ]);
+    expect(drawn.repeats).toEqual(["/cards/scoped/1"]);
+    expect(drawn.snippet).not.toContain("rhythm-2");
   });
 
   test("a scoped entry that names nothing in the data file stops the run, by its place in the config", async () => {

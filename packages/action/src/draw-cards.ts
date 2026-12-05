@@ -82,6 +82,8 @@ export interface DrawnCards {
   readonly snippet: string;
   /** Each card's embedded fonts, by its path, for the card check the run makes again before upload. */
   readonly fonts: ReadonlyMap<string, readonly string[]>;
+  /** The places in cards.scoped of entries not drawn because they repeat an earlier one, such as "/cards/scoped/2". */
+  readonly repeats: readonly string[];
   readonly problems: readonly string[];
 }
 
@@ -110,18 +112,23 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
   // The same card for the same group or repo is drawn once, under its first place in the list: a repo given once as
   // owner/name and once by node ID resolves to the same key, which the config's own check can't see.
   const seen = new Set<string>();
+  const repeats: string[] = [];
   config.cards.scoped.forEach((entry, i) => {
     const resolved = resolveCardScope(input.dataFile, entry, input.keyOfId);
     if (!resolved.ok) {
       problems.push(`${input.configName} /cards/scoped/${i}: ${resolved.message}`);
       return;
     }
-    const key = JSON.stringify([entry.card, resolved.scope]);
-    if (seen.has(key)) return;
+    const { scope } = resolved;
+    const key = `${entry.card}\0${"group" in scope ? `group:${scope.group}` : `repo:${scope.repo}`}`;
+    if (seen.has(key)) {
+      repeats.push(`/cards/scoped/${i}`);
+      return;
+    }
     seen.add(key);
     planned.push({
       path: `${CARDS_DIR}/${entry.card}-${i + 1}`,
-      spec: (width) => cardSpec(entry.card, input, resolved.scope, look(width)),
+      spec: (width) => cardSpec(entry.card, input, scope, look(width)),
     });
   });
   planned.push({
@@ -151,7 +158,7 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
   }
   const snippet = snippetOf(images);
   files.push({ path: SNIPPET_PATH, text: snippet });
-  return { files, snippet, fonts, problems };
+  return { files, snippet, fonts, repeats, problems };
 }
 
 function cardSpec(card: CardName, input: DrawInput, scope: CardScope | undefined, look: CardLook): CardSpec {

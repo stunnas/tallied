@@ -151,7 +151,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
   const summary =
     runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) +
-    (drawn === undefined ? "" : cardsSummary(drawn.snippet));
+    (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -221,8 +221,11 @@ export function runSummary(
   return `${lines.join("\n")}\n`;
 }
 
-/** The cards part of the job summary: the README snippet, folded so the summary stays short. */
-export function cardsSummary(snippet: string): string {
+/**
+ * The cards part of the job summary: any cards.scoped entries not drawn because they repeat an earlier one, by their
+ * place in the config, then the README snippet, folded so the summary stays short.
+ */
+export function cardsSummary(snippet: string, repeats: readonly string[] = []): string {
   return [
     "",
     "### Cards",
@@ -230,6 +233,9 @@ export function cardsSummary(snippet: string): string {
     "The cards are in `cards/` on the Pages site. To show them in a README, paste the snippet below (also in",
     "`cards/README.md` there).",
     "",
+    ...(repeats.length === 0
+      ? []
+      : [`Not drawn, since each repeats an earlier card for the same group or repo: ${repeats.join(", ")}.`, ""]),
     "<details><summary>README snippet</summary>",
     "",
     "```html",
