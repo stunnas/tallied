@@ -17,17 +17,7 @@
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
-import {
-  header,
-  headerTexts,
-  META_BREAK,
-  meta,
-  spacer,
-  stack,
-  type TitlePart,
-  WORDMARKS,
-  wordSplits,
-} from "./shared/blocks.tsx";
+import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import { type ColumnChart, columnChart, columnChartTexts } from "./shared/columns.tsx";
 import {
   besideHero,
@@ -46,6 +36,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
+import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { count, plural } from "./shared/words.ts";
 
 export interface RhythmFigures {
@@ -63,6 +54,8 @@ export interface RhythmFigures {
   readonly sessionGapMinutes: number;
   /** The IANA zone hours count in, or undefined while tallied.yml sets none (UTC). */
   readonly timezone: string | undefined;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 interface Texts {
@@ -116,7 +109,7 @@ function textsOf(figures: RhythmFigures): Texts {
   const hour = figures.busiestHour === undefined ? undefined : clockHour(figures.busiestHour);
   const average = duration(figures.averageMinutes);
   return {
-    title: [{ text: "Rhythm · past year" }],
+    title: scopedTitle("Rhythm", figures.scope),
     hero: hour ?? "—",
     heroCaption: hour === undefined ? "no commits in the past year" : `busiest hour · ${day}s busiest day`,
     sessions: [
@@ -143,7 +136,10 @@ function textsOf(figures: RhythmFigures): Texts {
       ticks: WEEKDAYS.map((name, at) => ({ at, text: name.slice(0, 3).toUpperCase() })),
       centredTicks: true,
     },
-    meta: `In ${figures.timezone ?? "UTC"} · a gap over ${gapText(figures.sessionGapMinutes)} ends a session`,
+    meta: withScope(
+      `In ${figures.timezone ?? "UTC"} · a gap over ${gapText(figures.sessionGapMinutes)} ends a session`,
+      figures.scope,
+    ),
   };
 }
 
@@ -156,7 +152,7 @@ function description(figures: RhythmFigures): string {
   const hours = figures.byHour.map((n, hour) => `${clockHour(hour)} ${count(n)}`).join(", ");
   const days = figures.byWeekday.map((n, i) => `${WEEKDAYS[i]} ${count(n)}`).join(", ");
   const gap = spokenDuration(figures.sessionGapMinutes);
-  return `Rhythm, past year: ${when}; ${plural(figures.sessions, "session", "sessions")}, ${spokenDuration(figures.averageMinutes)} on average; a gap over ${gap} ends a session. Commits by hour: ${hours}. By weekday: ${days}. Times in ${zone}.`;
+  return `${spokenLead("Rhythm", figures.scope)}: ${when}; ${plural(figures.sessions, "session", "sessions")}, ${spokenDuration(figures.averageMinutes)} on average; a gap over ${gap} ends a session. Commits by hour: ${hours}. By weekday: ${days}. Times in ${zone}.`;
 }
 
 export function rhythmCard(figures: RhythmFigures, look: CardLook): CardSpec {
@@ -165,14 +161,9 @@ export function rhythmCard(figures: RhythmFigures, look: CardLook): CardSpec {
   const t = textsOf(figures);
   return {
     look,
-    title: "Tallied rhythm card",
+    title: svgTitle("rhythm", figures.scope),
     description: description(figures),
-    texts: [
-      ...layout.texts(t),
-      ...columnChartTexts(t.byHour),
-      ...columnChartTexts(t.byWeekday),
-      ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
-    ],
+    texts: [...layout.texts(t), ...columnChartTexts(t.byHour), ...columnChartTexts(t.byWeekday), ...metaTexts(t.meta)],
     layout: (ctx) => layout.draw(ctx, t, look),
   };
 }
@@ -230,7 +221,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
         signalHero(ctx, t.hero, t.heroCaption, w),
         charts(ctx, t, w, look),
         figureGrid(ctx, t.sessions, w, 2),
-        meta(ctx, t.meta, w, { breaks: true }),
+        meta(ctx, t.meta, w),
       ],
       SPACE[4],
     );
@@ -238,11 +229,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const right = w - SIGNAL_BESIDE_X;
   const beside = stack([charts(ctx, t, right, look), figureGrid(ctx, t.sessions, right, 2)], SPACE[4]);
   return stack(
-    [
-      top,
-      besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside),
-      meta(ctx, t.meta, w, { breaks: true }),
-    ],
+    [top, besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside), meta(ctx, t.meta, w)],
     SPACE[4],
   );
 }
@@ -254,7 +241,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.figures, w, INSTRUMENT.columns[look.width].grid),
       charts(ctx, t, w, look),
-      meta(ctx, t.meta, w, { breaks: true }),
+      meta(ctx, t.meta, w),
     ],
     INSTRUMENT.gap,
   );
@@ -277,8 +264,5 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
           spacer(SPACE[3]),
           section(t.byWeekday, w, GAPS.weekday),
         ];
-  return stack(
-    [ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false, breaks: true })],
-    0,
-  );
+  return stack([ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false })], 0);
 }

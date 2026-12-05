@@ -12,28 +12,53 @@
 // - top: up to TOP_REPOS public repos, most stars first (ties by name), each with its stars and its releases in the
 //   year. Only public repos are named here, never a named private one.
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
+//
+// A scoped card (cards/scope.ts) shows only what counts for its group or repo, so it takes another shape. For one repo:
+// its state, active (activity in the year, the last within DORMANT_AFTER_DAYS days), quiet (activity in the year,
+// none in the last DORMANT_AFTER_DAYS days) or none (no activity in the year), its stars, and its releases and test share. For a group: releases and
+// test share only, since repo entries say nothing of groups. Followers, which only the account has, the top list and
+// the repo count are left out of both.
 
 import { DORMANT_AFTER_DAYS, projectLife, reach, releases, testShare } from "../metrics/reach-and-life.ts";
+import { isActive, rowsIn } from "../metrics/scope.ts";
 import type { DataFile } from "../schema/data-file.ts";
+import { type CardScope, type ScopeLabel, scopedYear, shownRepo } from "./scope.ts";
 import { cardRepos, pastYear } from "./year.ts";
 
 /** How many repos the wide card lists. */
 export const TOP_REPOS = 3;
 
-export interface ProjectsFigures {
-  readonly reposActive: number;
-  readonly active: number;
-  readonly quiet: number;
+interface Shared {
   readonly quietAfterDays: number;
-  readonly stars: number;
-  readonly followers: number | undefined;
+  /** The user's releases in the year, in what the card counts. */
   readonly releases: number;
+  /** Lines in test files out of all lines changed, from 0 to 1; undefined with none shown. */
   readonly testShare: number | undefined;
-  readonly top: readonly { readonly name: string; readonly stars: number; readonly releases: number }[];
-  readonly repos: { readonly public: number; readonly private?: number };
 }
 
-export function projectsFigures(file: DataFile): ProjectsFigures {
+/** A repo's state on its own card: active, quiet, or none with no activity in the year. */
+export type RepoState = "active" | "quiet" | "none";
+
+export type ProjectsFigures =
+  | (Shared & {
+      readonly scope?: undefined;
+      readonly reposActive: number;
+      readonly active: number;
+      readonly quiet: number;
+      readonly stars: number;
+      readonly followers: number | undefined;
+      readonly top: readonly { readonly name: string; readonly stars: number; readonly releases: number }[];
+      readonly repos: { readonly public: number; readonly private?: number };
+    })
+  | (Shared & {
+      readonly scope: ScopeLabel & { readonly kind: "repo" };
+      readonly state: RepoState;
+      readonly stars: number;
+    })
+  | (Shared & { readonly scope: ScopeLabel & { readonly kind: "group" } });
+
+export function projectsFigures(file: DataFile, scope?: CardScope): ProjectsFigures {
+  if (scope !== undefined) return scopedProjects(file, scope);
   const year = pastYear(file);
   const life = projectLife(file, year);
   const top = file.repos
@@ -62,4 +87,18 @@ export function projectsFigures(file: DataFile): ProjectsFigures {
     top,
     repos: cardRepos(file),
   };
+}
+
+function scopedProjects(file: DataFile, scope: CardScope): ProjectsFigures {
+  const year = scopedYear(file, scope);
+  const shared = {
+    quietAfterDays: DORMANT_AFTER_DAYS,
+    releases: releases(file, year).releases,
+    testShare: testShare(file, year)?.share,
+  };
+  if ("group" in scope) return { ...shared, scope: { kind: "group", label: scope.group } };
+  const repo = shownRepo(file, scope.repo);
+  const life = projectLife(file, pastYear(file)).repos.find((r) => r.key === repo.key);
+  const state: RepoState = !rowsIn(file, year).some(isActive) ? "none" : life?.state === "active" ? "active" : "quiet";
+  return { ...shared, scope: { kind: "repo", name: repo.name }, state, stars: repo.stars ?? 0 };
 }

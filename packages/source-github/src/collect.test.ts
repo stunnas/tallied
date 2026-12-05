@@ -352,6 +352,12 @@ describe("collect", () => {
         ],
         private: { anonymousRows: [{ id: "R_open", number: 1 }] },
         named: { repos: ["R_open", "R_client"] },
+        cards: {
+          scoped: [
+            { card: "rhythm", group: "Work" },
+            { card: "rhythm", repo: "R_open" },
+          ],
+        },
       },
       [REPOS.client, REPOS.openTool],
     );
@@ -360,6 +366,7 @@ describe("collect", () => {
       "groups[0].repos[0]: a public repo of an owner not in named.owners; its node ID would show its name",
       "private.anonymousRows[0]: a public repo of an owner not in named.owners; its node ID would show its name",
       "named.repos[0]: a public repo of an owner not in named.owners; its node ID would show its name",
+      "cards.scoped[1].repo: a public repo of an owner not in named.owners; its node ID would show its name",
     ]);
     const named = setup({}, { named: { owners: ["acme-labs"], repos: ["R_open"] } }, [REPOS.client, REPOS.openTool]);
     expect((await collect(named.input)).problems).toEqual([]);
@@ -378,6 +385,26 @@ describe("collect", () => {
     await expect(
       collect({ ...input, sources: [s1 as SourceToken, s2 as SourceToken, { label: "s9", token: "x" }] }),
     ).rejects.toThrow("source s9: not in the config");
+  });
+
+  test("reports a scoped card's private repo given by name, so it stays out of the config, and reads no history", async () => {
+    const { input, clones } = setup({}, { cards: { scoped: [{ card: "rhythm", repo: "octo-cat/secret-plan" }] } });
+    const result = await collect(input);
+    expect(result.problems).toEqual([
+      "cards.scoped[0].repo: that repo is private; give it by its node ID so its name stays out of the config",
+    ]);
+    expect(clones).toEqual([]);
+    // A public repo given by name is fine, and adds no repo of its own.
+    const open = setup({}, { cards: { scoped: [{ card: "rhythm", repo: "octo-cat/tool" }] } });
+    expect((await collect(open.input)).problems).toEqual([]);
+    // A source owner's public repo, collected as private while its owner isn't in named.owners, can't be named either.
+    const scoped = { cards: { scoped: [{ card: "rhythm", repo: "acme-labs/open-tool" }] } };
+    const hidden = setup({}, scoped, [REPOS.client, REPOS.openTool]);
+    expect((await collect(hidden.input)).problems).toEqual([
+      "cards.scoped[0].repo: its owner is a source owner that isn't in named.owners",
+    ]);
+    const shown = setup({}, { ...scoped, named: { owners: ["acme-labs"] } }, [REPOS.client, REPOS.openTool]);
+    expect((await collect(shown.input)).problems).toEqual([]);
   });
 
   test("reports a group repo it can't use by its place in the config, and then reads no history", async () => {

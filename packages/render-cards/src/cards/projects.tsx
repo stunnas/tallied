@@ -25,13 +25,12 @@ import {
   header,
   headerTexts,
   lineHeight,
-  META_BREAK,
   meta,
+  metaTexts,
   spacer,
   stack,
   type TitlePart,
   WORDMARKS,
-  wordSplits,
 } from "./shared/blocks.tsx";
 import {
   besideHero,
@@ -49,24 +48,43 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { compact, count, percent, plural, reposText } from "./shared/words.ts";
+import { acrossOrScope, onlyText, type ScopeLabel, scopedTitle, spokenLead, svgTitle } from "./shared/scope.ts";
+import { compact, count, percent, plural } from "./shared/words.ts";
 
-export interface ProjectsFigures {
-  /** Public and named repos the user was active in over the year. */
-  readonly reposActive: number;
-  /** Of those, active within the last `quietAfterDays` days, and quiet before that; the two add up to reposActive. */
-  readonly active: number;
-  readonly quiet: number;
+interface Shared {
+  /** The days without activity after which a repo is quiet (core's DORMANT_AFTER_DAYS). */
   readonly quietAfterDays: number;
-  readonly stars: number;
-  readonly followers: number | undefined;
   readonly releases: number;
   /** Lines in test files out of all lines changed, 0 to 1; undefined with none shown. */
   readonly testShare: number | undefined;
-  /** Up to three public repos, most stars first, each with its stars and its releases in the year. */
-  readonly top: readonly { readonly name: string; readonly stars: number; readonly releases: number }[];
-  readonly repos: { readonly public: number; readonly private?: number };
 }
+
+/** A repo's state on its own card: active, quiet, or none with no activity in the year. */
+export type RepoState = "active" | "quiet" | "none";
+
+/**
+ * Over all groups: public and named repos with activity, split into active (within the last `quietAfterDays` days)
+ * and quiet, stars, followers, the top public repos and the repo count. For one repo (core's cards/scope.ts): its
+ * state and stars. For a group: only releases and test share, since repos aren't counted by group.
+ */
+export type ProjectsFigures =
+  | (Shared & {
+      readonly scope?: undefined;
+      readonly reposActive: number;
+      readonly active: number;
+      readonly quiet: number;
+      readonly stars: number;
+      readonly followers: number | undefined;
+      /** Up to three public repos, most stars first, each with its stars and its releases in the year. */
+      readonly top: readonly { readonly name: string; readonly stars: number; readonly releases: number }[];
+      readonly repos: { readonly public: number; readonly private?: number };
+    })
+  | (Shared & {
+      readonly scope: ScopeLabel & { readonly kind: "repo" };
+      readonly state: RepoState;
+      readonly stars: number;
+    })
+  | (Shared & { readonly scope: ScopeLabel & { readonly kind: "group" } });
 
 interface Texts {
   readonly title: readonly TitlePart[];
@@ -86,53 +104,103 @@ const REPOS = "REPOS";
 const stars = (n: number) => (n === 1 ? "1 star" : `${compact(n)} stars`);
 const releaseCount = (n: number) => (n === 0 ? "No releases" : plural(n, "release", "releases"));
 
+const STATE_WORDS: Readonly<Record<RepoState, string>> = { active: "Active", quiet: "Quiet", none: "No activity" };
+
+function stateCaption(state: RepoState, days: number): string {
+  if (state === "none") return "no activity of yours in the past year";
+  return `${state === "active" ? "activity" : "no activity"} of yours in the last ${plural(days, "day", "days")}`;
+}
+
 function textsOf(figures: ProjectsFigures): Texts {
-  const followers = figures.followers === undefined ? "—" : compact(figures.followers);
   const tests = figures.testShare === undefined ? "—" : percent(figures.testShare);
-  const total = figures.active + figures.quiet;
-  const share = (n: number) => (total === 0 ? 0 : n / total);
+  const releasesFigure = { label: "Releases", value: count(figures.releases) };
+  const testsFigure = { label: "Test share", value: tests };
+  const title = scopedTitle("Projects", figures.scope);
+  const method = "test share by lines changed";
+  if (figures.scope === undefined) {
+    const followers = figures.followers === undefined ? "—" : compact(figures.followers);
+    const total = figures.active + figures.quiet;
+    const share = (n: number) => (total === 0 ? 0 : n / total);
+    return {
+      title,
+      hero: count(figures.reposActive),
+      heroCaption: `public and named ${figures.reposActive === 1 ? "repo" : "repos"} with activity`,
+      figures: [
+        { label: "Stars", value: compact(figures.stars) },
+        { label: "Followers", value: followers },
+        releasesFigure,
+        testsFigure,
+      ],
+      allFigures: [
+        { label: "Repos with activity", value: count(figures.reposActive) },
+        { label: "Quiet repos", value: count(figures.quiet) },
+        { label: "Stars", value: compact(figures.stars) },
+        { label: "Followers", value: followers },
+        releasesFigure,
+        testsFigure,
+      ],
+      parts: [
+        // As the Pull requests card's merged and closed: active filled in the accent, quiet outlined in the muted text
+        // color, so the two differ by shape as well as color where a preset's colors are close (Matrix, High contrast).
+        { text: `Active ${count(figures.active)}`, share: share(figures.active), paint: "accent" },
+        { text: `Quiet ${count(figures.quiet)}`, share: share(figures.quiet), paint: "text-muted", outline: true },
+      ],
+      top: figures.top.map((repo) => ({
+        name: repo.name,
+        stars: stars(repo.stars),
+        releases: releaseCount(repo.releases),
+      })),
+      meta: `${acrossOrScope(figures)} · ${method}`,
+    };
+  }
+  const meta = `${onlyText(figures.scope)} · ${method}`;
+  if ("state" in figures) {
+    const starsFigure = { label: "Stars", value: compact(figures.stars) };
+    return {
+      title,
+      hero: STATE_WORDS[figures.state],
+      heroCaption: stateCaption(figures.state, figures.quietAfterDays),
+      figures: [starsFigure, releasesFigure, testsFigure],
+      allFigures: [{ label: "State", value: STATE_WORDS[figures.state] }, starsFigure, releasesFigure, testsFigure],
+      parts: [],
+      top: [],
+      meta,
+    };
+  }
+  // Repos aren't counted by group: only what counts is drawn, releases leading.
   return {
-    title: [{ text: "Projects · past year" }],
-    hero: count(figures.reposActive),
-    heroCaption: `public and named ${figures.reposActive === 1 ? "repo" : "repos"} with activity`,
-    figures: [
-      { label: "Stars", value: compact(figures.stars) },
-      { label: "Followers", value: followers },
-      { label: "Releases", value: count(figures.releases) },
-      { label: "Test share", value: tests },
-    ],
-    allFigures: [
-      { label: "Repos with activity", value: count(figures.reposActive) },
-      { label: "Quiet repos", value: count(figures.quiet) },
-      { label: "Stars", value: compact(figures.stars) },
-      { label: "Followers", value: followers },
-      { label: "Releases", value: count(figures.releases) },
-      { label: "Test share", value: tests },
-    ],
-    parts: [
-      // As the Pull requests card's merged and closed: active filled in the accent, quiet outlined in the muted text
-      // color, so the two differ by shape as well as color where a preset's colors are close (Matrix, High contrast).
-      { text: `Active ${count(figures.active)}`, share: share(figures.active), paint: "accent" },
-      { text: `Quiet ${count(figures.quiet)}`, share: share(figures.quiet), paint: "text-muted", outline: true },
-    ],
-    top: figures.top.map((repo) => ({
-      name: repo.name,
-      stars: stars(repo.stars),
-      releases: releaseCount(repo.releases),
-    })),
-    meta: `Across ${reposText(figures.repos)} · test share by lines changed`,
+    title,
+    hero: count(figures.releases),
+    heroCaption: `${figures.releases === 1 ? "release" : "releases"} in the past year`,
+    figures: [testsFigure],
+    allFigures: [releasesFigure, testsFigure],
+    parts: [],
+    top: [],
+    meta,
   };
 }
 
 function description(figures: ProjectsFigures): string {
-  const top =
-    figures.top.length === 0
-      ? "No public repos to list."
-      : `Top public repos: ${figures.top.map((r) => `${r.name}, ${plural(r.stars, "star", "stars")}, ${releaseCount(r.releases).toLowerCase()}`).join("; ")}.`;
-  const followers =
-    figures.followers === undefined ? "followers not shown" : plural(figures.followers, "follower", "followers");
   const tests = figures.testShare === undefined ? "not shown" : percent(figures.testShare);
-  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity: ${count(figures.active)} active and ${count(figures.quiet)} quiet, with no activity in the last ${plural(figures.quietAfterDays, "day", "days")}. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share, by lines changed, ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
+  const releasesAndTests = `${plural(figures.releases, "release", "releases")}; test share, by lines changed, ${tests}`;
+  const lead = spokenLead("Projects", figures.scope);
+  if (figures.scope === undefined) {
+    const top =
+      figures.top.length === 0
+        ? "No public repos to list."
+        : `Top public repos: ${figures.top.map((r) => `${r.name}, ${plural(r.stars, "star", "stars")}, ${releaseCount(r.releases).toLowerCase()}`).join("; ")}.`;
+    const followers =
+      figures.followers === undefined ? "followers not shown" : plural(figures.followers, "follower", "followers");
+    return `${lead}: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity: ${count(figures.active)} active and ${count(figures.quiet)} quiet, with no activity in the last ${plural(figures.quietAfterDays, "day", "days")}. ${plural(figures.stars, "star", "stars")}, ${followers}, ${releasesAndTests}. ${top} ${acrossOrScope(figures, ", ")}.`;
+  }
+  if ("state" in figures) {
+    const state =
+      figures.state === "none"
+        ? stateCaption(figures.state, figures.quietAfterDays)
+        : `${figures.state}, with ${stateCaption(figures.state, figures.quietAfterDays)}`;
+    return `${lead}: ${state}. ${plural(figures.stars, "star", "stars")}, ${releasesAndTests}.`;
+  }
+  return `${lead}: ${releasesAndTests}. Repos and stars aren't counted by group.`;
 }
 
 export function projectsCard(figures: ProjectsFigures, look: CardLook): CardSpec {
@@ -141,13 +209,13 @@ export function projectsCard(figures: ProjectsFigures, look: CardLook): CardSpec
   const t = textsOf(figures);
   return {
     look,
-    title: "Tallied projects card",
+    title: svgTitle("projects", figures.scope),
     description: description(figures),
     texts: [
       ...layout.texts(t),
       ...barLegendTexts(t.parts),
       ...(look.width === "wide" ? topTexts(t) : []),
-      ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
+      ...metaTexts(t.meta),
     ],
     layout: (ctx) => layout.draw(ctx, t, look),
   };
@@ -181,7 +249,9 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], ProjectsLayout>> = {
   },
 };
 
-const states = (ctx: LayoutContext, t: Texts, w: number) => barWithLegend(ctx, t.parts, w, "state-bar");
+/** The active and quiet bar, for a card over all groups only: a scoped card has nothing to split. */
+const states = (ctx: LayoutContext, t: Texts, w: number): Layout[] =>
+  t.parts.length === 0 ? [] : [barWithLegend(ctx, t.parts, w, "state-bar")];
 
 function topTexts(t: Texts): CardText[] {
   return t.top.flatMap((repo) => [
@@ -242,21 +312,21 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       [
         top,
         signalHero(ctx, t.hero, t.heroCaption, w),
-        states(ctx, t, w),
+        ...states(ctx, t, w),
         figureGrid(ctx, t.figures, w, 2),
-        meta(ctx, t.meta, w, { breaks: true }),
+        meta(ctx, t.meta, w),
       ],
       SPACE[4],
     );
   }
   const right = w - SIGNAL_BESIDE_X;
-  const beside = stack([states(ctx, t, right), figureGrid(ctx, t.figures, right, t.figures.length)], SPACE[4]);
+  const beside = stack([...states(ctx, t, right), figureGrid(ctx, t.figures, right, t.figures.length)], SPACE[4]);
   return stack(
     [
       top,
       besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside),
       topRepos(ctx, t, w),
-      meta(ctx, t.meta, w, { breaks: true }),
+      meta(ctx, t.meta, w),
     ],
     SPACE[4],
   );
@@ -270,9 +340,9 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
     [
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.allFigures, w, columns),
-      states(ctx, t, w),
+      ...states(ctx, t, w),
       ...(look.width === "wide" ? [topRepos(ctx, t, w)] : []),
-      meta(ctx, t.meta, w, { breaks: true }),
+      meta(ctx, t.meta, w),
     ],
     INSTRUMENT.gap,
   );
@@ -286,11 +356,10 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
     [
       ledgerHeading(ctx, t.title, w),
       ledgerFigures(ctx, t.allFigures, w, look.width),
-      spacer(SPACE[4]),
-      states(ctx, t, w),
+      ...(t.parts.length === 0 ? [] : [spacer(SPACE[4]), ...states(ctx, t, w)]),
       ...repos,
       spacer(SPACE[3]),
-      meta(ctx, t.meta, w, { ruled: false, breaks: true }),
+      meta(ctx, t.meta, w, { ruled: false }),
     ],
     0,
   );

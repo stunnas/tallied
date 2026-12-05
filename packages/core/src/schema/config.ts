@@ -3,7 +3,7 @@
 // source labels are neutral (s1, s2), secrets are given by name and never by value, private.anonymousRows and
 // named.repos take repo node IDs only, each anonymous row stores its own number, and owner IDs are refused wherever a
 // repo is expected. What it can't check offline: a group's
-// repos may be given as owner/name, which is meant for public repos only; confirming a repo is public needs the
+// repos and a scoped card's repo may be given as owner/name, which is meant for public repos only; confirming a repo is public needs the
 // sources' live data, so that check belongs to the run. Free-text fields such as group labels could still hold a
 // name or an email, which no check can rule out, so they are left to the user.
 import Type from "typebox";
@@ -65,6 +65,20 @@ export const CARD_LANGUAGE_MARKS = ["logo", "square"] as const;
  * Action's profile-card test keeps the two lists equal).
  */
 export const CARD_LANGUAGE_LOGOS = ["respect", "recolor"] as const;
+/** The cards Tallied draws, by the name cards.scoped uses for each. */
+export const CARD_NAMES = [
+  "profile",
+  "languages",
+  "activity",
+  "rhythm",
+  "pull-requests",
+  "commit-style",
+  "projects",
+] as const;
+
+/** The most extra cards cards.scoped may list. */
+export const MAX_SCOPED_CARDS = 20;
+
 /** The most languages cards.languageColorOverrides may name. */
 export const MAX_LANGUAGE_COLOR_OVERRIDES = 100;
 
@@ -102,6 +116,13 @@ const Source = Type.Object(
 const RepoRef = Type.Union([RepoNodeId, PublicRepoName], {
   description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name.",
 });
+
+const CardName = Type.Enum(CARD_NAMES, { description: `A card: ${CARD_NAMES.join(", ")}.` });
+
+const ScopedCardSchema = Type.Union([
+  Type.Object({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
+  Type.Object({ card: CardName, repo: RepoRef }, { additionalProperties: false }),
+]);
 
 const Group = Type.Object(
   {
@@ -273,6 +294,13 @@ export const ConfigSchema = Type.Object(
                 "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color.",
             }),
           ),
+          scoped: Type.Optional(
+            Type.Array(ScopedCardSchema, {
+              maxItems: MAX_SCOPED_CARDS,
+              description:
+                "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are.",
+            }),
+          ),
           trophies: Type.Optional(
             Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
               maxItems: SHOWN_TROPHIES,
@@ -335,12 +363,27 @@ export interface ResolvedConfig {
     /** The colors tallied.yml picks, by language name, each color in lowercase hex; empty when it picks none. */
     readonly languageColorOverrides: Readonly<Record<string, string>>;
     readonly trophies: readonly string[];
+    /** The extra cards tallied.yml lists, each for one group or one repo; empty when it lists none. */
+    readonly scoped: readonly ScopedCard[];
   };
+}
+
+/** An extra card for one group, by its label, or one repo, as tallied.yml names it (owner/name or a node ID). */
+export type ScopedCard = Type.Static<typeof ScopedCardSchema>;
+
+/** The groups tallied.yml lists, or, when it lists none, one group holding every source. */
+function groupsOf(config: Pick<Config, "groups" | "sources">): NonNullable<Config["groups"]> {
+  return config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+}
+
+/** The groups' labels, as groupsOf gives the groups. */
+export function groupLabels(config: Pick<Config, "groups" | "sources">): string[] {
+  return groupsOf(config).map((group) => group.label);
 }
 
 export function resolveConfig(config: Config): ResolvedConfig {
   const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
-  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  const groups = groupsOf(config);
   return {
     schemaVersion: config.schemaVersion,
     timezone: config.timezone,
@@ -380,6 +423,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
         Object.entries(config.cards?.languageColorOverrides ?? {}).map(([name, color]) => [name, color.toLowerCase()]),
       ),
       trophies: config.cards?.trophies ?? [],
+      scoped: config.cards?.scoped ?? [],
     },
   };
 }

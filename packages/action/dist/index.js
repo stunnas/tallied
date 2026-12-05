@@ -19263,6 +19263,16 @@ var CARD_LANGUAGE_COLORS = ["language", "preset"];
 var CARD_PRESET_COLORED = ["monochrome", "high-contrast"];
 var CARD_LANGUAGE_MARKS = ["logo", "square"];
 var CARD_LANGUAGE_LOGOS = ["respect", "recolor"];
+var CARD_NAMES = [
+  "profile",
+  "languages",
+  "activity",
+  "rhythm",
+  "pull-requests",
+  "commit-style",
+  "projects"
+];
+var MAX_SCOPED_CARDS = 20;
 var MAX_LANGUAGE_COLOR_OVERRIDES = 100;
 var DEFAULTS = {
   countReposYouDontOwn: true,
@@ -19288,6 +19298,11 @@ var Source = _Object_({
 var RepoRef = Union([RepoNodeId, PublicRepoName], {
   description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
 });
+var CardName = Enum(CARD_NAMES, { description: `A card: ${CARD_NAMES.join(", ")}.` });
+var ScopedCardSchema = Union([
+  _Object_({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
+  _Object_({ card: CardName, repo: RepoRef }, { additionalProperties: false })
+]);
 var Group = _Object_({
   label: GroupLabel,
   sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
@@ -19364,6 +19379,10 @@ var ConfigSchema = _Object_({
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
       description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
+    scoped: Optional(_Array_(ScopedCardSchema, {
+      maxItems: MAX_SCOPED_CARDS,
+      description: "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are."
+    })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
       description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`
@@ -19374,9 +19393,15 @@ var ConfigSchema = _Object_({
   title: "Tallied config",
   description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
 });
+function groupsOf(config) {
+  return config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+}
+function groupLabels(config) {
+  return groupsOf(config).map((group) => group.label);
+}
 function resolveConfig(config) {
   const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
-  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  const groups = groupsOf(config);
   return {
     schemaVersion: config.schemaVersion,
     timezone: config.timezone,
@@ -19413,7 +19438,8 @@ function resolveConfig(config) {
       languageMarks: config.cards?.languageMarks ?? DEFAULTS.cardLanguageMarks,
       languageLogos: config.cards?.languageLogos ?? DEFAULTS.cardLanguageLogos,
       languageColorOverrides: Object.fromEntries(Object.entries(config.cards?.languageColorOverrides ?? {}).map(([name, color]) => [name, color.toLowerCase()])),
-      trophies: config.cards?.trophies ?? []
+      trophies: config.cards?.trophies ?? [],
+      scoped: config.cards?.scoped ?? []
     }
   };
 }
@@ -20905,6 +20931,14 @@ function meaningIssues(config) {
       issues.push({ path: pointer3("groups", g), message: "has no sources and no repos" });
     }
   });
+  const groupNames = new Set(groupLabels(config));
+  const scoped = config.cards?.scoped ?? [];
+  scoped.forEach((entry, i) => {
+    if ("group" in entry && !groupNames.has(entry.group)) {
+      issues.push({ path: pointer3("cards", "scoped", i, "group"), message: "names no group in groups" });
+    }
+  });
+  issues.push(...repeatIssues(scoped, (entry) => `${entry.card} ${"group" in entry ? `group ${entry.group}` : `repo ${repoKey(entry.repo)}`}`, (i) => pointer3("cards", "scoped", i), "repeats another scoped card"));
   if (config.timezone !== undefined && !isTimeZone(config.timezone)) {
     issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
   }
@@ -22150,7 +22184,13 @@ async function collect(input) {
       entries.set(repo.id, { repo, source: first, groups: new Set(elsewhereGroups), clone });
     }
   }
-  const problems = await addGroupRepos(input, sources, entries, owners);
+  const rules = {
+    sourceOwners: owners.map((owner) => owner.databaseId),
+    namedOwners: config.named.owners,
+    talliedOwner: input.talliedOwner
+  };
+  const problems = await addGroupRepos(input, sources, entries, rules);
+  problems.push(...await scopedNameProblems(input, sources, rules));
   const unnamedOwnerIds = new Set(owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId));
   problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
   if (problems.length > 0) {
@@ -22276,7 +22316,7 @@ function checkIdentities(reads) {
   }
   return first;
 }
-async function addGroupRepos(input, sources, entries, owners) {
+async function addGroupRepos(input, sources, entries, rules) {
   const first = sources[0];
   const groupAt = new Map;
   const named = [];
@@ -22291,11 +22331,7 @@ async function addGroupRepos(input, sources, entries, owners) {
         byId.push({ place, id: ref });
     });
   });
-  const checked = await checkNamedRepos(first.client, first.token.label, named, {
-    sourceOwners: owners.map((owner) => owner.databaseId),
-    namedOwners: input.config.named.owners,
-    talliedOwner: input.talliedOwner
-  });
+  const checked = await checkNamedRepos(first.client, first.token.label, named, rules);
   const problems = [...checked.problems];
   for (const want of [...checked.repos, ...byId]) {
     let entry = entries.get(want.id);
@@ -22323,6 +22359,13 @@ async function addGroupRepos(input, sources, entries, owners) {
   }
   return problems;
 }
+async function scopedNameProblems(input, sources, rules) {
+  const named = input.config.cards.scoped.flatMap((entry, i) => ("repo" in entry) && entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, name: entry.repo }] : []);
+  if (named.length === 0)
+    return [];
+  const first = sources[0];
+  return [...(await checkNamedRepos(first.client, first.token.label, named, rules)).problems];
+}
 function listedPublicIdProblems(config, entries, unnamedOwnerIds) {
   const hiddenPublic = (id) => {
     const repo = entries.get(id)?.repo;
@@ -22331,7 +22374,8 @@ function listedPublicIdProblems(config, entries, unnamedOwnerIds) {
   const listed = [
     ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
     ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
-    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id }))
+    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id })),
+    ...config.cards.scoped.flatMap((entry, i) => ("repo" in entry) && !entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, id: entry.repo }] : [])
   ];
   return listed.filter(({ id }) => hiddenPublic(id)).map(({ place }) => `${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
 }

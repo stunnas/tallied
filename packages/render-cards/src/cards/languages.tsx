@@ -16,7 +16,17 @@ import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { CARD, type ExtraColor, SPACE } from "../card/theme.ts";
-import { header, headerTexts, lineHeight, meta, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
+import {
+  header,
+  headerTexts,
+  lineHeight,
+  meta,
+  metaTexts,
+  spacer,
+  stack,
+  type TitlePart,
+  WORDMARKS,
+} from "./shared/blocks.tsx";
 import {
   bar,
   LEGEND,
@@ -48,6 +58,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
+import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { compact, count, plural } from "./shared/words.ts";
 
 export interface LanguagesFigures {
@@ -67,6 +78,8 @@ export interface LanguagesFigures {
   readonly count: number;
   /** All lines changed in the year. */
   readonly lines: number;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 /** A shown language with its lines changed, short ("84.2k lines") and in full for the alt text. */
@@ -97,7 +110,7 @@ function textsOf(figures: LanguagesFigures, look: CardLook): Texts {
   const top = rows[0];
   const topIsOther = top?.source.name === OTHER;
   return {
-    title: [{ text: "Languages · past year" }],
+    title: scopedTitle("Languages", figures.scope),
     hero: top === undefined ? "0%" : top.percent,
     heroCaption:
       top === undefined
@@ -114,7 +127,10 @@ function textsOf(figures: LanguagesFigures, look: CardLook): Texts {
         ? []
         : [{ label: topIsOther ? "Other languages" : `${top.name} share`, value: top.percent }]),
     ],
-    meta: `${plural(figures.count, "language", "languages")} · generated, vendored and lock files skipped`,
+    meta: withScope(
+      `${plural(figures.count, "language", "languages")} · generated, vendored and lock files skipped`,
+      figures.scope,
+    ),
   };
 }
 
@@ -126,7 +142,7 @@ function description(figures: LanguagesFigures, t: Texts): string {
     t.rows.length === 0
       ? "none yet"
       : t.rows.map((r) => `${r.name} ${spoken(r.percent)} (${r.linesInFull})`).join(", ");
-  return `Languages, past year, by lines changed: ${languages}. ${plural(figures.count, "language", "languages")}, ${plural(figures.lines, "line", "lines")} changed in all; generated, vendored and lock files skipped.`;
+  return `${spokenLead("Languages", figures.scope)}, by lines changed: ${languages}. ${plural(figures.count, "language", "languages")}, ${plural(figures.lines, "line", "lines")} changed in all; generated, vendored and lock files skipped.`;
 }
 
 export function languagesCard(figures: LanguagesFigures, look: CardLook): CardSpec {
@@ -135,11 +151,11 @@ export function languagesCard(figures: LanguagesFigures, look: CardLook): CardSp
   const t = textsOf(figures, look);
   return {
     look,
-    title: "Tallied languages card",
+    title: svgTitle("languages", figures.scope),
     description: description(figures, t),
     colors: t.colors,
     credits: logoCredits(t.rows, look.mode),
-    texts: [...layout.texts(t, look), { style: "caption", text: t.meta }],
+    texts: [...layout.texts(t, look), ...metaTexts(t.meta)],
     layout: (ctx) => layout.draw(ctx, t, look),
   };
 }

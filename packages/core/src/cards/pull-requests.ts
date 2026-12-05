@@ -11,10 +11,14 @@
 //   (`firstReview`), where the file publishes those (tallied.yml's firstReviewTimes), or else for the user's response
 //   to a review request (`response`); its range undefined with none.
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
+//
+// With a scope (cards/scope.ts), every figure counts only that group or repo, and `scope` names it, and repos is
+// undefined, since the card names its scope instead.
 
 import { prFlow, reviewDepth, type TimeBins } from "../metrics/pr-and-review.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { cardRepos, pastYear } from "./year.ts";
+import { type CardScope, type ScopeLabel, scopedYear, scopeLabel } from "./scope.ts";
+import { cardRepos } from "./year.ts";
 
 /** A time range in hours, from `fromHours` up to `toHours`, which is undefined for the last range, with no end. */
 export interface HourRange {
@@ -22,7 +26,7 @@ export interface HourRange {
   readonly toHours: number | undefined;
 }
 
-export interface PullRequestsFigures {
+interface PullRequestsCounts {
   readonly opened: number;
   readonly merged: number;
   readonly closed: number;
@@ -30,19 +34,25 @@ export interface PullRequestsFigures {
   readonly reviews: number;
   readonly commentsPerReview: number;
   readonly waitTime: { readonly kind: "firstReview" | "response"; readonly range: HourRange | undefined };
-  readonly repos: { readonly public: number; readonly private?: number };
 }
+
+/** The repos counted, as year.ts's cardRepos gives them, on a card over all groups; a scoped card names its scope. */
+export type PullRequestsFigures = PullRequestsCounts &
+  (
+    | { readonly scope?: undefined; readonly repos: { readonly public: number; readonly private?: number } }
+    | { readonly scope: ScopeLabel; readonly repos?: undefined }
+  );
 
 const medianRange = ({ bins, medianBin }: TimeBins): HourRange | undefined => {
   const bin = medianBin === undefined ? undefined : bins[medianBin];
   return bin === undefined ? undefined : { fromHours: bin.fromHours, toHours: bin.toHours };
 };
 
-export function pullRequestsFigures(file: DataFile): PullRequestsFigures {
-  const year = pastYear(file);
+export function pullRequestsFigures(file: DataFile, scope?: CardScope): PullRequestsFigures {
+  const year = scopedYear(file, scope);
   const flow = prFlow(file, year);
   const depth = reviewDepth(file, year);
-  return {
+  const figures = {
     opened: flow.opened,
     merged: flow.merged,
     closed: flow.closed,
@@ -51,8 +61,8 @@ export function pullRequestsFigures(file: DataFile): PullRequestsFigures {
     commentsPerReview: depth.commentsPerReview,
     waitTime:
       flow.firstReviewWait === undefined
-        ? { kind: "response", range: medianRange(depth.responseTime) }
-        : { kind: "firstReview", range: medianRange(flow.firstReviewWait) },
-    repos: cardRepos(file),
+        ? { kind: "response" as const, range: medianRange(depth.responseTime) }
+        : { kind: "firstReview" as const, range: medianRange(flow.firstReviewWait) },
   };
+  return scope === undefined ? { ...figures, repos: cardRepos(file) } : { ...figures, scope: scopeLabel(file, scope) };
 }

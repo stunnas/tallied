@@ -7,11 +7,13 @@
 // - sessions: coding sessions, a run of commits with no gap of more than SESSION_GAP_MINUTES (commits/commit-style.ts); averageMinutes: their
 //   total minutes over their count, 0 with none. sessionGapMinutes: that gap.
 // - timezone: the IANA zone hours count in, or undefined while tallied.yml sets none and they count in UTC.
+//
+// With a scope (cards/scope.ts), every figure counts only that group or repo, and `scope` names it.
 
 import { SESSION_GAP_MINUTES } from "../commits/commit-style.ts";
 import { sessions, timePatterns } from "../metrics/time-and-style.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { pastYear } from "./year.ts";
+import { type CardScope, type ScopeLabel, scopedYear, scopeLabel } from "./scope.ts";
 
 export interface RhythmFigures {
   readonly byHour: readonly number[];
@@ -22,6 +24,8 @@ export interface RhythmFigures {
   readonly averageMinutes: number;
   readonly sessionGapMinutes: number;
   readonly timezone: string | undefined;
+  /** The group or repo the card counts, or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 /** The index of the largest entry, the earliest on a tie; undefined when every entry is 0. */
@@ -33,8 +37,8 @@ function busiest(counts: readonly number[]): number | undefined {
   return best;
 }
 
-export function rhythmFigures(file: DataFile): RhythmFigures {
-  const year = pastYear(file);
+export function rhythmFigures(file: DataFile, scope?: CardScope): RhythmFigures {
+  const year = scopedYear(file, scope);
   const { byHour, byWeekday } = timePatterns(file, year);
   const { sessions: count, averageMinutes } = sessions(file, year);
   return {
@@ -46,5 +50,6 @@ export function rhythmFigures(file: DataFile): RhythmFigures {
     averageMinutes,
     sessionGapMinutes: SESSION_GAP_MINUTES,
     timezone: file.timezoneSet ? file.timezone : undefined,
+    scope: scopeLabel(file, scope),
   };
 }

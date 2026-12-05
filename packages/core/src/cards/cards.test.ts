@@ -381,6 +381,7 @@ describe("the Projects card's figures", () => {
       repoDay("2026-11-01", "r3", { commits: 1 }),
     ];
     const figures = projectsFigures(file(days, { repos, repoDays, followers: 7, privateRepos: 2 }));
+    if (figures.scope !== undefined) throw new Error("expected a card over all groups");
     // Of the 3 repos with activity in the year, r2 and r3 within the last 180 days, r1 before that; r4 and r5, with none,
     // aren't counted.
     expect([figures.reposActive, figures.active, figures.quiet, figures.quietAfterDays]).toEqual([3, 2, 1, 180]);
@@ -398,6 +399,7 @@ describe("the Projects card's figures", () => {
 
   test("an empty file has nothing to list and no test share", () => {
     const figures = projectsFigures(file([]));
+    if (figures.scope !== undefined) throw new Error("expected a card over all groups");
     expect(figures).toMatchObject({ reposActive: 0, active: 0, quiet: 0, stars: 0, releases: 0, top: [] });
     expect([figures.followers, figures.testShare]).toEqual([undefined, undefined]);
   });

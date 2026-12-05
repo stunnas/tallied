@@ -1,6 +1,7 @@
-// The check the config schema can't make offline: a group's repo given as owner/name must be public, and its owner,
-// when that owner is one of the sources' owners, must be in named.owners or own the user's Tallied repo, since the
-// name shows the owner. Each problem names the repo by its place in the config (groups[0].repos[2]), never by name.
+// The check the config schema can't make offline: a group's or a scoped card's repo given as owner/name must be
+// public, and its owner, when that owner is one of the sources' owners, must be in named.owners or own the user's
+// Tallied repo, since the name shows the owner. Each problem names the repo by its place in the config
+// (groups[0].repos[2], cards.scoped[0].repo), never by name.
 // A repo the token can't see is refused too: whether it's public can't be confirmed.
 
 import type { Client } from "./client.ts";

@@ -26,6 +26,7 @@ import {
   headerTexts,
   lineHeight,
   meta,
+  metaTexts,
   rows,
   spacer,
   stack,
@@ -47,6 +48,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
+import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { plural } from "./shared/words.ts";
 
 export interface ActivityFigures {
@@ -59,6 +61,8 @@ export interface ActivityFigures {
   readonly weeks: readonly { readonly monday: string; readonly activeDays: number }[];
   /** The IANA zone days count in, or undefined while tallied.yml sets none (UTC). */
   readonly timezone: string | undefined;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 interface Texts {
@@ -97,7 +101,7 @@ function rowLabels(figures: ActivityFigures, rowCount: number): string[] {
 function textsOf(figures: ActivityFigures): Texts {
   const weeks = `${activeWeeks(figures)} of ${figures.weeks.length}`;
   return {
-    title: [{ text: "Activity · past year" }],
+    title: scopedTitle("Activity", figures.scope),
     hero: days(figures.streak),
     heroCaption: `current streak · longest ${days(figures.longest)}`,
     wideFigures: [
@@ -113,14 +117,17 @@ function textsOf(figures: ActivityFigures): Texts {
     ],
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
     key: { marks: "Each mark is a day with activity; five make a gate", none: "No activity", now: "This week" },
-    meta: `${plural(figures.activeDays, "active day", "active days")} · days in ${figures.timezone ?? "UTC"}`,
+    meta: withScope(
+      `${plural(figures.activeDays, "active day", "active days")} · days in ${figures.timezone ?? "UTC"}`,
+      figures.scope,
+    ),
   };
 }
 
 function description(figures: ActivityFigures): string {
   const zone = figures.timezone === undefined ? "UTC (no time zone set)" : figures.timezone;
   const now = figures.weeks.at(-1)?.activeDays ?? 0;
-  return `Activity, past year: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks. This week so far: ${plural(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
+  return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks. This week so far: ${plural(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 
 export function activityCard(figures: ActivityFigures, look: CardLook): CardSpec {
@@ -129,13 +136,13 @@ export function activityCard(figures: ActivityFigures, look: CardLook): CardSpec
   const t = textsOf(figures);
   return {
     look,
-    title: "Tallied activity card",
+    title: svgTitle("activity", figures.scope),
     description: description(figures),
     texts: [
       ...layout.texts(t),
       ...t.labels[look.width].map((text) => ({ style: "label-mono" as const, text })),
       ...Object.values(t.key).map((text) => ({ style: "caption" as const, text })),
-      { style: "caption", text: t.meta },
+      ...metaTexts(t.meta),
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look),
   };

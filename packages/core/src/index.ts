@@ -5,6 +5,7 @@ export { type ProfileFigures, profileFigures } from "./cards/profile.ts";
 export { type ProjectsFigures, projectsFigures } from "./cards/projects.ts";
 export { type HourRange, type PullRequestsFigures, pullRequestsFigures } from "./cards/pull-requests.ts";
 export { type RhythmFigures, rhythmFigures } from "./cards/rhythm.ts";
+export { type CardScope, type ResolvedScope, resolveCardScope, type ScopeLabel } from "./cards/scope.ts";
 export { CARD_LANGUAGES } from "./cards/year.ts";
 export {
   COMMIT_SIZE_BIN_TEXT,
@@ -134,14 +135,17 @@ export {
   CARD_LANGUAGE_MARKS,
   CARD_LAYOUTS,
   CARD_MODES,
+  CARD_NAMES,
   CARD_PRESET_COLORED,
   CARD_PRESETS,
   type Config,
   type ConfigGroup,
   ConfigSchema,
   DEFAULTS,
+  MAX_SCOPED_CARDS,
   type ResolvedConfig,
   resolveConfig,
+  type ScopedCard,
 } from "./schema/config.ts";
 export {
   type DataFile,

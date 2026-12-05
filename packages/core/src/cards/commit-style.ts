@@ -12,12 +12,14 @@
 //   undefined with no commits.
 // - smallShare: commits under SMALL_LINES lines changed, out of the commits with a size, from 0 to 1; undefined with
 //   none, or where lines aren't shown. smallLines: SMALL_LINES.
+//
+// With a scope (cards/scope.ts), every figure counts only that group or repo, and `scope` names it.
 
 import { medianBin } from "../bins.ts";
 import { COMMIT_SIZE_BINS, type CommitType } from "../commits/commit-style.ts";
 import { commitStyle } from "../metrics/time-and-style.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { pastYear } from "./year.ts";
+import { type CardScope, type ScopeLabel, scopedYear, scopeLabel } from "./scope.ts";
 
 /** How many types the card names before folding the rest into Other: the bar has five colors, one for Other. */
 export const CARD_TYPES = 4;
@@ -39,6 +41,8 @@ export interface CommitStyleFigures {
   readonly subjectLength: CountRange | undefined;
   readonly smallShare: number | undefined;
   readonly smallLines: number;
+  /** The group or repo the card counts, or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 const middle = (bins: readonly { from: number; to: number | undefined; count: number }[]): CountRange | undefined => {
@@ -49,8 +53,8 @@ const middle = (bins: readonly { from: number; to: number | undefined; count: nu
 
 const sum = (counts: readonly { readonly count: number }[]) => counts.reduce((total, bin) => total + bin.count, 0);
 
-export function commitStyleFigures(file: DataFile): CommitStyleFigures {
-  const style = commitStyle(file, pastYear(file));
+export function commitStyleFigures(file: DataFile, scope?: CardScope): CommitStyleFigures {
+  const style = commitStyle(file, scopedYear(file, scope));
   // style.types is largest first, ties by name, with none last; named types keep that order.
   const named = style.types.filter((t): t is typeof t & { type: Exclude<CommitType, "none"> } => t.type !== "none");
   const kept = named.slice(0, CARD_TYPES);
@@ -67,5 +71,6 @@ export function commitStyleFigures(file: DataFile): CommitStyleFigures {
     subjectLength: middle(style.subjectLengths),
     smallShare: small === undefined || sized === 0 ? undefined : sum(small) / sized,
     smallLines: SMALL_LINES,
+    scope: scopeLabel(file, scope),
   };
 }

@@ -21,17 +21,7 @@ import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
 import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
-import {
-  header,
-  headerTexts,
-  META_BREAK,
-  meta,
-  spacer,
-  stack,
-  type TitlePart,
-  WORDMARKS,
-  wordSplits,
-} from "./shared/blocks.tsx";
+import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import {
   besideHero,
   figureGrid,
@@ -46,7 +36,8 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { count, plural, reposText } from "./shared/words.ts";
+import { acrossOrScope, type ReposOrScope, scopedTitle, spokenLead, svgTitle } from "./shared/scope.ts";
+import { count, plural } from "./shared/words.ts";
 
 /** A time range in hours, from `fromHours` up to `toHours`, undefined for the last range, with no end. */
 export interface HourRange {
@@ -54,7 +45,7 @@ export interface HourRange {
   readonly toHours: number | undefined;
 }
 
-export interface PullRequestsFigures {
+interface PullRequestsCounts {
   readonly opened: number;
   readonly merged: number;
   /** Closed without merging. */
@@ -65,8 +56,10 @@ export interface PullRequestsFigures {
   readonly commentsPerReview: number;
   /** The median wait: for someone else's first review where published, else the user's response to a review request. */
   readonly waitTime: { readonly kind: "firstReview" | "response"; readonly range: HourRange | undefined };
-  readonly repos: { readonly public: number; readonly private?: number };
 }
+
+/** The repos counted on a card over all groups; a scoped card names its group or repo instead (shared/scope.ts). */
+export type PullRequestsFigures = PullRequestsCounts & ReposOrScope;
 
 interface Texts {
   readonly title: readonly TitlePart[];
@@ -112,7 +105,7 @@ function textsOf(figures: PullRequestsFigures): Texts {
     { label: wait, value: upTo(figures.waitTime.range) },
   ];
   return {
-    title: [{ text: "Pull requests · past year" }],
+    title: scopedTitle("Pull requests", figures.scope),
     hero: count(figures.merged),
     heroCaption: `${figures.merged === 1 ? "pull request" : "pull requests"} merged · of ${count(figures.opened)} opened`,
     figures: figuresOf,
@@ -125,13 +118,13 @@ function textsOf(figures: PullRequestsFigures): Texts {
       { text: `Merged ${count(figures.merged)}`, share: outcomeShare(figures, figures.merged), ...OUTCOMES.merged },
       { text: `Closed ${count(figures.closed)}`, share: outcomeShare(figures, figures.closed), ...OUTCOMES.closed },
     ],
-    meta: `Across ${reposText(figures.repos)}`,
+    meta: acrossOrScope(figures),
   };
 }
 
 function description(figures: PullRequestsFigures): string {
   const wait = waitLabel(figures).toLowerCase();
-  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} ${figures.commentsPerReview === 1 ? "comment" : "comments"} per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. Across ${reposText(figures.repos, ", ")}.`;
+  return `${spokenLead("Pull requests", figures.scope)}: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} ${figures.commentsPerReview === 1 ? "comment" : "comments"} per review, ${wait} ${spokenUpTo(figures.waitTime.range)}.${figures.scope === undefined ? ` ${acrossOrScope(figures, ", ")}.` : ""}`;
 }
 
 export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): CardSpec {
@@ -140,13 +133,9 @@ export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): 
   const t = textsOf(figures);
   return {
     look,
-    title: "Tallied pull requests card",
+    title: svgTitle("pull requests", figures.scope),
     description: description(figures),
-    texts: [
-      ...layout.texts(t),
-      ...barLegendTexts(t.parts),
-      ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
-    ],
+    texts: [...layout.texts(t), ...barLegendTexts(t.parts), ...metaTexts(t.meta)],
     layout: (ctx) => layout.draw(ctx, t, look),
   };
 }
@@ -200,7 +189,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
         signalHero(ctx, t.hero, t.heroCaption, w),
         outcomes(ctx, t, w),
         figureGrid(ctx, t.figures, w, 2),
-        meta(ctx, t.meta, w, { breaks: true }),
+        meta(ctx, t.meta, w),
       ],
       SPACE[4],
     );
@@ -208,11 +197,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const right = w - SIGNAL_BESIDE_X;
   const beside = stack([outcomes(ctx, t, right), figureGrid(ctx, t.figures, right, t.figures.length, 2)], SPACE[4]);
   return stack(
-    [
-      top,
-      besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside),
-      meta(ctx, t.meta, w, { breaks: true }),
-    ],
+    [top, besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside), meta(ctx, t.meta, w)],
     SPACE[4],
   );
 }
@@ -226,7 +211,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.allFigures, w, columns),
       outcomes(ctx, t, w),
-      meta(ctx, t.meta, w, { breaks: true }),
+      meta(ctx, t.meta, w),
     ],
     INSTRUMENT.gap,
   );
@@ -241,7 +226,7 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       spacer(SPACE[4]),
       outcomes(ctx, t, w),
       spacer(SPACE[3]),
-      meta(ctx, t.meta, w, { ruled: false, breaks: true }),
+      meta(ctx, t.meta, w, { ruled: false }),
     ],
     0,
   );

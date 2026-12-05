@@ -51,6 +51,7 @@ describe("readConfig accepts", () => {
           languageLogos: "respect",
           languageColorOverrides: {},
           trophies: [],
+          scoped: [],
         },
       },
     });
@@ -80,7 +81,7 @@ countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
 languages: { top: 8, minShare: 0.02 }
-cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, languageMarks: square, languageLogos: recolor, languageColorOverrides: { TypeScript: "#ABCDEF", Other: "#123456" }, trophies: [night-owl, full-tally] }
+cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, languageMarks: square, languageLogos: recolor, languageColorOverrides: { TypeScript: "#ABCDEF", Other: "#123456" }, trophies: [night-owl, full-tally], scoped: [{ card: rhythm, group: Studio }, { card: languages, repo: octo-cat/hello }] }
 `);
     expect(result).toEqual({
       ok: true,
@@ -120,6 +121,10 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, l
           languageLogos: "recolor",
           languageColorOverrides: { TypeScript: "#abcdef", Other: "#123456" },
           trophies: ["night-owl", "full-tally"],
+          scoped: [
+            { card: "rhythm", group: "Studio" },
+            { card: "languages", repo: "octo-cat/hello" },
+          ],
         },
       },
     });
@@ -140,6 +145,7 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, l
       languageLogos: "respect",
       languageColorOverrides: {},
       trophies: [],
+      scoped: [],
     });
     expect(cards("cards: { trophies: [steady] }\n")).toEqual({
       layout: "signal",
@@ -150,6 +156,7 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, l
       languageLogos: "respect",
       languageColorOverrides: {},
       trophies: ["steady"],
+      scoped: [],
     });
   });
 
@@ -235,6 +242,36 @@ describe("readConfig refuses a config whose parts don't fit together", () => {
     ]);
   });
 
+  test("up to 20 scoped cards", () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => `    - { card: rhythm, repo: octo/r${i} }\n`).join("");
+    expect(readConfig(withSource(`cards:\n  scoped:\n${twenty}`)).ok).toBe(true);
+  });
+
+  test("a scoped card for a group tallied.yml doesn't list, and the same scoped card twice", () => {
+    const text = withSource(
+      "cards:\n  scoped:\n    - { card: rhythm, group: Work }\n    - { card: rhythm, repo: Octo-Cat/Hello }\n    - { card: rhythm, repo: octo-cat/hello }\n",
+    );
+    expect(issuesOf(readConfig(text))).toEqual([
+      { path: "/cards/scoped/0/group", message: "names no group in groups" },
+      { path: "/cards/scoped/2", message: "repeats another scoped card" },
+    ]);
+    // The same group on two cards is two cards; the same card for the same group twice is a repeat.
+    expect(
+      issuesOf(
+        readConfig(
+          withSource(
+            "cards:\n  scoped:\n    - { card: rhythm, group: All }\n    - { card: activity, group: All }\n    - { card: rhythm, group: All }\n",
+          ),
+        ),
+      ),
+    ).toEqual([{ path: "/cards/scoped/2", message: "repeats another scoped card" }]);
+    // A node ID is read without knowing whether the repo is public or named: the run's resolution refuses one that
+    // isn't (cards/scope.ts), and the collector reports a hidden public repo's (source-github's collect.ts).
+    expect(readConfig(withSource(`cards:\n  scoped:\n    - { card: rhythm, repo: ${REPO_ID} }\n`)).ok).toBe(true);
+    // With no groups listed, the one group there is takes the default label.
+    expect(readConfig(withSource("cards:\n  scoped:\n    - { card: activity, group: All }\n")).ok).toBe(true);
+  });
+
   test("a group with no sources and no repos", () => {
     expect(issuesOf(readConfig(withSource("groups:\n  - { label: Empty }\n")))).toEqual([
       { path: "/groups/0", message: "has no sources and no repos" },
@@ -310,6 +347,23 @@ groups:
     ["a layout name in capitals", "cards: { layout: Signal }\n", "/cards/layout"],
     ["a preset that isn't one of the twelve", "cards: { preset: neon }\n", "/cards/preset"],
     ["a mode that isn't auto, light or dark", "cards: { mode: dim }\n", "/cards/mode"],
+    [
+      "more scoped cards than the limit",
+      `cards:\n  scoped:\n${Array.from({ length: 21 }, (_, i) => `    - { card: rhythm, repo: octo/r${i} }\n`).join("")}`,
+      "/cards/scoped",
+    ],
+    ["a scoped card that isn't a card", "cards: { scoped: [{ card: split, group: All }] }\n", "/cards/scoped/0/card"],
+    [
+      "a scoped card with both a group and a repo",
+      "cards: { scoped: [{ card: rhythm, group: All, repo: a/b }] }\n",
+      "/cards/scoped/0",
+    ],
+    ["a scoped card with neither a group nor a repo", "cards: { scoped: [{ card: rhythm }] }\n", "/cards/scoped/0"],
+    [
+      "a scoped repo that's neither owner/name nor a node ID",
+      "cards: { scoped: [{ card: rhythm, repo: hello }] }\n",
+      "/cards/scoped/0",
+    ],
     ["a layout that isn't a name", "cards: { layout: 1 }\n", "/cards/layout"],
     [
       "a language color source that isn't language or preset",

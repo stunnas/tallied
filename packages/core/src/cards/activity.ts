@@ -7,11 +7,14 @@
 //   in the year had activity; the last is the current week. A week at either end counts only its days in the year.
 // - activeDays: days in the year with activity.
 // - timezone: the IANA zone days count in, or undefined while tallied.yml sets none and days count in UTC.
+//
+// With a scope (cards/scope.ts), every figure counts only that group or repo, and `scope` names it.
 
 import { addDays, weekdayOf } from "../dates/day.ts";
 import { isActive, rowsIn } from "../metrics/scope.ts";
 import { streaks } from "../metrics/time-and-style.ts";
 import type { DataFile } from "../schema/data-file.ts";
+import { type CardScope, type ScopeLabel, scopeLabel, scopeTarget } from "./scope.ts";
 import { pastYear } from "./year.ts";
 
 export interface ActivityFigures {
@@ -20,12 +23,15 @@ export interface ActivityFigures {
   readonly activeDays: number;
   readonly weeks: readonly { readonly monday: string; readonly activeDays: number }[];
   readonly timezone: string | undefined;
+  /** The group or repo the card counts, or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
-export function activityFigures(file: DataFile): ActivityFigures {
+export function activityFigures(file: DataFile, scope?: CardScope): ActivityFigures {
   const { from, to } = pastYear(file);
+  const target = scopeTarget(scope);
   const active = new Set(
-    rowsIn(file, { from, to })
+    rowsIn(file, { from, to, ...target })
       .filter(isActive)
       .map((row) => row.date),
   );
@@ -36,10 +42,11 @@ export function activityFigures(file: DataFile): ActivityFigures {
     weeks.push({ monday, activeDays: days });
   }
   return {
-    streak: streaks(file, { to }).current,
-    longest: streaks(file, { from, to }).longest,
+    streak: streaks(file, { to, ...target }).current,
+    longest: streaks(file, { from, to, ...target }).longest,
     activeDays: active.size,
     weeks,
     timezone: file.timezoneSet ? file.timezone : undefined,
+    scope: scopeLabel(file, scope),
   };
 }

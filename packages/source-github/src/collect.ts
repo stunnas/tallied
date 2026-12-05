@@ -16,7 +16,9 @@
 // - Names: a public repo of a source owner that isn't in named.owners (and doesn't own the Tallied repo) is collected
 //   as private, so it counts in every total but its name, which shows the owner, is never published. Its node ID, unlike
 //   a private repo's, resolves to its name for anyone, so the config may not list it by node ID (in a group's `repos`,
-//   `anonymousRows` or `named.repos`): that is reported as a problem.
+//   `anonymousRows`, `named.repos` or a scoped card's `repo`): that is reported as a problem. A scoped card's repo given
+//   as owner/name is checked as a group's is (api/config-repos.ts): a private repo, or one collected as private, is
+//   reported, so its name doesn't sit in the config.
 // - Lines: a repo's history is cloned and counted (git/count.ts) when the repo isn't empty and is a source owner's,
 //   one a group lists in `repos`, or one where the user has a merged PR, since only merged work is in a repo you don't
 //   own. Only the user's own commits have their files read. Lines of a commit over the import threshold are counted
@@ -47,7 +49,7 @@ import {
 } from "@tallied/core";
 import type { ActivityLists } from "./api/activity.ts";
 import { type Client, createClient } from "./api/client.ts";
-import { checkNamedRepos, type NamedRepoRef, shownOwnerLogins } from "./api/config-repos.ts";
+import { checkNamedRepos, type NamedRepoRef, type NamedRepoRules, shownOwnerLogins } from "./api/config-repos.ts";
 import { apiDays } from "./api/daily.ts";
 import { SourceError } from "./api/errors.ts";
 import { readElsewhere, readSource, type SourceRead } from "./api/read-source.ts";
@@ -152,7 +154,13 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     }
   }
 
-  const problems = await addGroupRepos(input, sources, entries, owners);
+  const rules = {
+    sourceOwners: owners.map((owner) => owner.databaseId),
+    namedOwners: config.named.owners,
+    talliedOwner: input.talliedOwner,
+  };
+  const problems = await addGroupRepos(input, sources, entries, rules);
+  problems.push(...(await scopedNameProblems(input, sources, rules)));
   const unnamedOwnerIds = new Set(
     owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId),
   );
@@ -287,7 +295,7 @@ async function addGroupRepos(
   input: CollectInput,
   sources: readonly Source[],
   entries: Map<string, Entry>,
-  owners: readonly SourceIdentity["owner"][],
+  rules: NamedRepoRules,
 ): Promise<string[]> {
   const first = sources[0] as Source;
   const groupAt = new Map<string, string>();
@@ -301,11 +309,7 @@ async function addGroupRepos(
       else byId.push({ place, id: ref });
     });
   });
-  const checked = await checkNamedRepos(first.client, first.token.label, named, {
-    sourceOwners: owners.map((owner) => owner.databaseId),
-    namedOwners: input.config.named.owners,
-    talliedOwner: input.talliedOwner,
-  });
+  const checked = await checkNamedRepos(first.client, first.token.label, named, rules);
   const problems = [...checked.problems];
   for (const want of [...checked.repos, ...byId]) {
     let entry = entries.get(want.id);
@@ -332,6 +336,23 @@ async function addGroupRepos(
   return problems;
 }
 
+/**
+ * The scoped cards' repos given as owner/name that can't be named that way: a private repo, or a public one of a
+ * source owner that isn't in named.owners (collected as private). Only problems: a scoped card adds no repo.
+ */
+async function scopedNameProblems(
+  input: CollectInput,
+  sources: readonly Source[],
+  rules: NamedRepoRules,
+): Promise<string[]> {
+  const named: NamedRepoRef[] = input.config.cards.scoped.flatMap((entry, i) =>
+    "repo" in entry && entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, name: entry.repo }] : [],
+  );
+  if (named.length === 0) return [];
+  const first = sources[0] as Source;
+  return [...(await checkNamedRepos(first.client, first.token.label, named, rules)).problems];
+}
+
 /** The config's node-ID entries that point at a public repo of an unnamed source owner, whose ID shows its name. */
 function listedPublicIdProblems(
   config: ResolvedConfig,
@@ -346,6 +367,9 @@ function listedPublicIdProblems(
     ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
     ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
     ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id })),
+    ...config.cards.scoped.flatMap((entry, i) =>
+      "repo" in entry && !entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, id: entry.repo }] : [],
+    ),
   ];
   return listed
     .filter(({ id }) => hiddenPublic(id))

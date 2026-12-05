@@ -3,7 +3,8 @@
 // each as its approved design draws it, with the pieces every card shares in shared/ and the trophy row in
 // profile/trophies.tsx. Every layout says the same
 // things: the login, commits, PRs merged and reviews in the past year, the current streak, up to four languages and
-// Other, an optional row of up to three trophies, and a meta line counting repos, private ones never named. So the
+// Other, an optional row of up to three trophies, and a meta line counting repos, private ones never named (or, on a
+// scoped card, naming its group or repo). So the
 // card's <desc> and alt text are the same in every layout.
 //
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
@@ -17,7 +18,9 @@ import { ledger, ledgerTexts } from "./profile/ledger.tsx";
 import { signal, signalTexts } from "./profile/signal.tsx";
 import type { ProfileFigures, Texts } from "./profile/texts.ts";
 import { textsOf } from "./profile/texts.ts";
+import { metaTexts } from "./shared/blocks.tsx";
 import { logoCredits } from "./shared/languages.tsx";
+import { spokenFor, svgTitle } from "./shared/scope.ts";
 import { count, plural } from "./shared/words.ts";
 
 export type { ProfileFigures } from "./profile/texts.ts";
@@ -46,11 +49,14 @@ function description(figures: ProfileFigures, t: Texts): string {
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
   const commits = plural(figures.commits, "commit", "commits");
   const pills = t.pills.map((p) => p.text).join(", ");
-  const meta =
-    figures.repos.private === undefined
-      ? `${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named)`
-      : `${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named)`;
-  return `@${figures.login}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
+  // A scoped card's alt text names its scope at the start, so it doesn't repeat it at the end as the meta line does.
+  const repos =
+    figures.scope !== undefined
+      ? ""
+      : figures.repos.private === undefined
+        ? ` ${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named).`
+        : ` ${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named).`;
+  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {
@@ -59,7 +65,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
   const t = textsOf(figures, look);
   return {
     look,
-    title: `Tallied profile card for @${figures.login}`,
+    title: svgTitle("profile", figures.scope, `@${figures.login}`),
     description: description(figures, t),
     colors: t.colors,
     // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
@@ -67,7 +73,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
     texts: [
       ...layout.texts(t, figures, look),
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
-      { style: "caption", text: t.meta },
+      ...metaTexts(t.meta),
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look),
   };

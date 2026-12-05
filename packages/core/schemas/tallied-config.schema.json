@@ -368,6 +368,79 @@
           "maxProperties": 100,
           "description": "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
         },
+        "scoped": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "card",
+                  "group"
+                ],
+                "properties": {
+                  "card": {
+                    "enum": [
+                      "profile",
+                      "languages",
+                      "activity",
+                      "rhythm",
+                      "pull-requests",
+                      "commit-style",
+                      "projects"
+                    ],
+                    "description": "A card: profile, languages, activity, rhythm, pull-requests, commit-style, projects."
+                  },
+                  "group": {
+                    "type": "string",
+                    "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,40}$",
+                    "description": "A group's label. It is published, so it shouldn't name a client or employer."
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "card",
+                  "repo"
+                ],
+                "properties": {
+                  "card": {
+                    "enum": [
+                      "profile",
+                      "languages",
+                      "activity",
+                      "rhythm",
+                      "pull-requests",
+                      "commit-style",
+                      "projects"
+                    ],
+                    "description": "A card: profile, languages, activity, rhythm, pull-requests, commit-style, projects."
+                  },
+                  "repo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+                        "description": "A GitHub repository node ID. Private repos are referred to only this way."
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$",
+                        "description": "A repository as owner/name."
+                      }
+                    ],
+                    "description": "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxItems": 20,
+          "description": "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are."
+        },
         "trophies": {
           "type": "array",
           "items": {

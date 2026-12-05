@@ -5,9 +5,10 @@ import type { CardLook } from "../../card/render.tsx";
 import type { ExtraColor } from "../../card/theme.ts";
 import type { TitlePart } from "../shared/blocks.tsx";
 import { type ShownLanguage, shownLanguages } from "../shared/languages.tsx";
+import { onlyText, type ReposOrScope, scopePhrase } from "../shared/scope.ts";
 import { count, plural, reposText } from "../shared/words.ts";
 
-export interface ProfileFigures {
+interface ProfileCounts {
   /** The GitHub login the card is for, without "@". */
   readonly login: string;
   /** Non-merge commits in the past year: core skips merges, as the alt text says. */
@@ -29,9 +30,13 @@ export interface ProfileFigures {
   }[];
   /** The trophies to show, up to three, in order. */
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
-  /** Public repos counted, and private ones only when the user publishes how many (private.showCount). */
-  readonly repos: { readonly public: number; readonly private?: number };
 }
+
+/**
+ * Public repos counted, and private ones only when the user publishes how many (private.showCount), on a card over all
+ * groups; a scoped card names its group or repo instead (shared/scope.ts).
+ */
+export type ProfileFigures = ProfileCounts & ReposOrScope;
 
 /** Everything the card writes, worked out once. */
 export interface Texts {
@@ -52,17 +57,22 @@ export interface Texts {
 export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
   const outlined = figures.trophies.length === 0;
   const shown = shownLanguages(figures.languages, look);
+  // A scoped card names its scope beside its commit total, where a quick look reads it.
+  const where = figures.scope === undefined ? undefined : `in ${scopePhrase(figures.scope)}`;
   return {
     title: [{ text: "@" }, { text: figures.login, isolate: true }, { text: " · past year" }],
     hero: count(figures.commits),
-    heroCaption: `${figures.commits === 1 ? "commit" : "commits"} in the past year`,
+    heroCaption: `${figures.commits === 1 ? "commit" : "commits"} ${where ?? "in the past year"}`,
     pills: [
       { text: plural(figures.prsMerged, "PR merged", "PRs merged"), outlined: false },
       { text: plural(figures.reviews, "review", "reviews"), outlined: false },
       { text: `${count(figures.streak)}-day streak`, outlined },
     ],
     figures: [
-      { label: figures.commits === 1 ? "Commit" : "Commits", value: count(figures.commits) },
+      {
+        label: `${figures.commits === 1 ? "Commit" : "Commits"}${where === undefined ? "" : ` ${where}`}`,
+        value: count(figures.commits),
+      },
       { label: figures.prsMerged === 1 ? "PR merged" : "PRs merged", value: count(figures.prsMerged) },
       { label: figures.reviews === 1 ? "Review" : "Reviews", value: count(figures.reviews) },
       { label: "Current streak", value: plural(figures.streak, "day", "days") },
@@ -70,6 +80,6 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
     languages: shown.languages,
     colors: shown.classes,
     trophies: figures.trophies.map((t) => t.name),
-    meta: reposText(figures.repos),
+    meta: figures.scope === undefined ? reposText(figures.repos) : onlyText(figures.scope),
   };
 }
