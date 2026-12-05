@@ -15,8 +15,7 @@ import type { DataFile } from "../schema/data-file.ts";
 import { cardLanguageSettings, pastYear, withColor } from "./year.ts";
 
 export interface LanguagesFigures {
-  /** Up to four languages and Other, largest first and Other last. */
-  /** Each with its color where Linguist gives one (year.ts's withColor). */
+  /** Up to four languages and Other, largest first and Other last, each with its color where Linguist gives one (year.ts's withColor). */
   readonly languages: readonly {
     readonly name: string;
     readonly share: number;

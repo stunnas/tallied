@@ -23,7 +23,8 @@ export function isKnownLanguage(name: string): boolean {
 
 /**
  * The color GitHub draws a language in (Linguist's), as lowercase #rrggbb, or undefined for a language it gives none,
- * a name not on the list, and Other. Cards take it for the language, fitted to their background.
+ * a name not on the list, and Other. Cards take it for the language, fitted to their background, unless the card takes
+ * the preset's colors or the language's logo gives it one.
  */
 export function languageColor(name: string): string | undefined {
   return isKnownLanguage(name) ? FILES[name]?.color : undefined;

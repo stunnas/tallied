@@ -52,7 +52,7 @@ export function extractLanguageNames(yamlText: string): string[] {
   return Object.keys(extractLanguages(yamlText));
 }
 
-/** Each language's type, extensions and file names, keyed by name in file order. */
+/** Each language's type, color (where it has one), extensions and file names, keyed by name in file order. */
 export function extractLanguages(yamlText: string): Record<string, LanguageFiles> {
   const document = parse(yamlText, "languages.yml");
   if (!isMap(document.contents)) throw new Error("languages.yml's top level isn't a mapping");
