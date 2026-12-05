@@ -261,10 +261,12 @@ Approval is only as safe as the default branch and the Pages site; `template/REA
 **Cards** (`packages/action/src/draw-cards.ts`). Each run draws the seven cards, each extra card in `cards.scoped` and
 the Split card from the data file it just made, at both widths, in the look `tallied.yml` sets, and publishes them
 beside `tallied.json`: `cards/<card>.svg` (830 px) and `cards/<card>-narrow.svg` (410 px), `cards/split.svg`, and
-`cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path.
+`cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path. An entry
+that repeats an earlier one (the same repo given once as owner/name and once by node ID) isn't drawn again, and the job
+summary names it by its place in `cards.scoped`.
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
 card, loaded from the Pages site, with its alt text. Every card goes through the leak test, as the data file does, and the
-card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs): their
+card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
 base64 holds many short "words" by chance, any of which could match a short private name and stop every run. The card
 check reads the card as published, and refuses a font from anywhere else. Fonts for other scripts are downloaded only
 when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the

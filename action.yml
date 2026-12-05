@@ -1,7 +1,7 @@
 # The Tallied Action. A user's workflow (template/.github/workflows/tallied.yml) calls it pinned to a commit SHA, once
 # per job: `read` in the job that holds the source tokens, `write` in the job that may push to the tallied branch.
 name: Tallied
-description: Counts your coding activity, private work included without naming it, and writes your stats data file.
+description: Counts your coding activity, private work included without naming it, and writes your stats data file and cards.
 branding:
   icon: bar-chart-2
   color: green
