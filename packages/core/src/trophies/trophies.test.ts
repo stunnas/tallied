@@ -26,9 +26,15 @@ function day(date: string, extra: Partial<Day> = {}): Day {
   return { date, group: null, ...NONE, ...LINES, ...QUIET, commitSizes: [0, 0, 0, 0, 0, 0], languages: [], ...extra };
 }
 
-/** A day with `n` commits at `hour`, typed `type` (feat by default). */
+/** A day with `n` non-merge commits at `hour`, typed feat, each with a subject of 30 to 49 characters. */
 function commits(date: string, n: number, hour = 10, extra: Partial<Day> = {}): Day {
-  return day(date, { commits: n, commitHours: { [String(hour)]: n }, commitTypes: { feat: n }, ...extra });
+  return day(date, {
+    commits: n,
+    commitHours: { [String(hour)]: n },
+    commitTypes: { feat: n },
+    subjectLengths: [0, n, 0, 0, 0],
+    ...extra,
+  });
 }
 
 function repoDay(date: string, repo: string, extra: Partial<RepoDay> = {}): RepoDay {
@@ -383,8 +389,15 @@ describe("languages", () => {
 
 describe("commit style", () => {
   test("Tidy History reads the share of Conventional Commits, in percent", () => {
-    const tidy = day("2026-06-01", { commits: 10, commitHours: { "10": 10 }, commitTypes: { feat: 7, none: 3 } });
+    const tidy = commits("2026-06-01", 10, 10, { commitTypes: { feat: 7, none: 3 } });
     expect(pick(of(file([tidy]), "tidy-history"))).toEqual({ level: 3, value: 70, next: 80 });
+    // Merges are skipped: 4 more commits, typed none with no subject length, leave the share and Committed as they were.
+    const merged = commits("2026-06-01", 14, 10, {
+      commitTypes: { feat: 7, none: 7 },
+      subjectLengths: [0, 10, 0, 0, 0],
+    });
+    expect(pick(of(file([merged]), "tidy-history"))).toEqual({ level: 3, value: 70, next: 80 });
+    expect(of(file([merged]), "committed").value).toBe(10);
     expect(of(file([commits("2026-06-01", 9)]), "tidy-history").value).toBeUndefined();
   });
 
@@ -408,6 +421,7 @@ describe("commit style", () => {
       commits: 40,
       commitHours: { "10": 40 },
       commitTypes: { fix: 12, feat: 20, docs: 5, refactor: 3 },
+      subjectLengths: [0, 40, 0, 0, 0],
     });
     expect(pick(of(file([typed]), "fixer"))).toEqual({ level: 2, value: 12, next: 25 });
     expect(pick(of(file([typed]), "builder"))).toEqual({ level: 2, value: 20, next: 25 });

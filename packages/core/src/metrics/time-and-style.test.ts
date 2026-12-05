@@ -29,6 +29,7 @@ const DAYS = [
     commitHours: { "9": 1, "14": 1 },
     commitTypes: { feat: 1, fix: 1 },
     commitSizes: [1, 1, 0, 0, 0, 0],
+    subjectLengths: [2, 0, 0, 0, 0],
     sessions: 2,
   }),
   day("2026-03-03", { prsOpened: 1 }),
@@ -37,6 +38,7 @@ const DAYS = [
     commitHours: { "23": 3 },
     commitTypes: { none: 2, docs: 1 },
     commitSizes: [0, 0, 2, 0, 0, 1],
+    subjectLengths: [0, 3, 0, 0, 0],
     sessions: 1,
     sessionMinutes: 45,
   }),
@@ -46,10 +48,17 @@ const DAYS = [
     commitHours: { "0": 1 },
     commitTypes: { feat: 1 },
     commitSizes: [1, 0, 0, 0, 0, 0],
+    subjectLengths: [1, 0, 0, 0, 0],
     sessions: 1,
   }),
   day("2026-03-09", { issuesOpened: 1 }),
-  day("2026-03-04", { group: "Work", commits: 3, commitHours: { "23": 3 }, commitTypes: { none: 2, docs: 1 } }),
+  day("2026-03-04", {
+    group: "Work",
+    commits: 3,
+    commitHours: { "23": 3 },
+    commitTypes: { none: 2, docs: 1 },
+    subjectLengths: [0, 3, 0, 0, 0],
+  }),
 ];
 
 function file(extra: Partial<DataFile> = {}): DataFile {
@@ -81,6 +90,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
         commitHours: { "9": 1 },
         commitTypes: { feat: 1 },
         commitSizes: [1, 0, 0, 0, 0, 0],
+        subjectLengths: [1, 0, 0, 0, 0],
       },
       {
         date: "2026-03-02",
@@ -90,6 +100,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
         ...QUIET,
         commitHours: { "14": 1 },
         commitTypes: { fix: 1 },
+        subjectLengths: [1, 0, 0, 0, 0],
       },
     ],
     ...extra,
@@ -299,6 +310,25 @@ describe("commitStyle", () => {
       conventionalShare: 1,
       sizes: undefined,
     });
-    expect(commitStyle(file({ days: [] }))).toMatchObject({ commits: 0, types: [], conventionalShare: 0 });
+    expect(commitStyle(file({ days: [] }))).toMatchObject({ commits: 0, merges: 0, types: [], conventionalShare: 0 });
+  });
+
+  test("skips merges: typed none with no subject length, they leave the count, none and the share", () => {
+    // 5 commits, 2 of them merges; 1 untyped non-merge commit.
+    const merged = file({
+      days: [day("2026-03-02", { commits: 5, commitTypes: { feat: 2, none: 3 }, subjectLengths: [1, 2, 0, 0, 0] })],
+    });
+    expect(commitStyle(merged)).toMatchObject({
+      commits: 3,
+      merges: 2,
+      types: [
+        { type: "feat", commits: 2, share: 2 / 3 },
+        { type: "none", commits: 1, share: 1 / 3 },
+      ],
+      conventionalShare: 2 / 3,
+    });
+    // Only merges: none leaves the types altogether.
+    const onlyMerges = file({ days: [day("2026-03-02", { commits: 2, commitTypes: { none: 2 } })] });
+    expect(commitStyle(onlyMerges)).toMatchObject({ commits: 0, merges: 2, types: [], conventionalShare: 0 });
   });
 });

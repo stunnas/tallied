@@ -1,4 +1,5 @@
-// The Commit style card's trophies.
+// The Commit style card's trophies. Like the card, they skip merges: the commit-style metric they read counts only
+// non-merge commits (metrics/time-and-style.ts), so Committed counts those and Tidy History's share is of those.
 
 import type { CommitType } from "../commits/commit-style.ts";
 import { type Definition, earnedIf, ladder, MIN_SAMPLE, medianOf, percent, sum, type Year } from "./year.ts";
