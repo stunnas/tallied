@@ -66,6 +66,9 @@ type PerMode = Record<Mode, string>;
  */
 const MODES: readonly Mode[] = ["light", "dark"];
 const perMode = (value: (mode: Mode) => string): PerMode => ({ light: value("light"), dark: value("dark") });
+/** How close `values` comes to any of `colors`, in either mode: the smallest OKLab distance (Infinity for none). */
+const gap = (colors: readonly PerMode[], values: PerMode) =>
+  Math.min(Infinity, ...colors.flatMap((c) => MODES.map((m) => distance(c[m], values[m]))));
 
 export function languagePaints(languages: readonly ColorCandidate[], look: CardLook): LanguagePaints {
   const theme = perModeTheme(look.preset);
@@ -82,13 +85,17 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
   // Picked colors are taken first, so the languages left keep apart from them.
   const picks = picked.filter((p) => p !== undefined);
   const gapToPicks = (role: ColorRole) =>
-    Math.min(Infinity, ...picks.flatMap((p) => MODES.map((m) => distance(p[m], theme[m][role]))));
+    gap(
+      picks,
+      perMode((m) => theme[m][role]),
+    );
   const nearPick = (role: ColorRole) => gapToPicks(role) < MIN_DISTANCE;
   // Other keeps the last chart color unless a pick is too close to it.
   const otherKeepsLast = !nearPick("chart.5");
   if (colorSource(look) === "preset") {
     // The chart colors in order, passing over any too close to a picked one; Other keeps the last unless it's too
-    // close, when it takes the next one left. With none left, the chart color farthest from the picks.
+    // close, when it takes the next one left. With none left, the chart color farthest from the picks, which may be
+    // Other's.
     const roles = CHART_ROLES.slice(0, -1).filter((r) => !nearPick(r));
     const farthest = CHART_ROLES.reduce((a, b) => (gapToPicks(b) > gapToPicks(a) ? b : a));
     let next = 0;
@@ -104,8 +111,7 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
   }
   const taken: PerMode[] = [...picks];
   const usedRoles = new Set<ColorRole>();
-  const nearest = (values: PerMode) =>
-    Math.min(Infinity, ...taken.flatMap((t) => MODES.map((m) => distance(t[m], values[m]))));
+  const nearest = (values: PerMode) => gap(taken, values);
   const takeRole = (role: ColorRole) => {
     usedRoles.add(role);
     taken.push(perMode((m) => theme[m][role]));

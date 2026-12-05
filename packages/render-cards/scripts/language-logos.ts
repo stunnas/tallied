@@ -194,7 +194,10 @@ export type Art =
       readonly shape: Shape;
     };
 
-/** Throws unless the logo's source, file, blob ID, color rule and mark are ones the script knows. */
+/**
+ * Throws unless the logo's fields are ones the script knows and agree with each other: source, file, blob ID, color
+ * rule, mark, only, licence files, oneColor, oneColorCredit and neverRecolor.
+ */
 export function checkEntry(logo: ManifestLogo, sources: Readonly<Record<string, Source>>): void {
   if (!Object.hasOwn(sources, logo.source)) throw new Error(`${logo.brand}'s source "${logo.source}" isn't pinned`);
   if (!FILE.test(logo.file) || logo.file.split("/").includes("..")) throw new Error(`"${logo.file}" isn't a logo path`);

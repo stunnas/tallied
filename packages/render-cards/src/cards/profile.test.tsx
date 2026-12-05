@@ -170,7 +170,7 @@ describe("the profile card", () => {
       expect(line.width <= CARD.widths.narrow - CARD.padding * 2).toBe(true);
   });
 
-  test("Other always takes the last chart color, however few languages come before it", async () => {
+  test("with no picked colors, Other takes the last chart color, however few languages come before it", async () => {
     const languages = [
       { name: "TypeScript", share: 0.6 },
       { name: "Other", share: 0.4 },

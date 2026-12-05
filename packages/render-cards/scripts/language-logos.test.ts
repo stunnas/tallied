@@ -312,7 +312,13 @@ describe("a full-color logo", () => {
       { title: "Shared", license: { type: "CC-BY-SA-4.0" } },
       { title: "Free", license: { type: "CC0-1.0" } },
       { title: "Plain" },
+      { title: "Named Otherwise", slug: "named" },
     ];
+    // An icon whose data gives a slug is found under it, not under its title's.
+    expect(() => checkOneColorListings([{ ...full, oneColor: shape("icons/named.svg") }], icons)).not.toThrow();
+    expect(() => checkOneColorListings([{ ...full, oneColor: shape("icons/namedotherwise.svg") }], icons)).toThrow(
+      "isn't an icon Simple Icons' data lists",
+    );
     expect(checkOneColorListings([{ ...full, oneColor: shape("icons/plain.svg") }], icons)).toEqual(
       new Map([
         ["icons/shared.svg", "CC-BY-SA-4.0"],
@@ -474,7 +480,14 @@ describe("the credits", () => {
     oneColor: { source: "simple-icons", file: "icons/full.svg", gitBlob: "c".repeat(40) },
     oneColorCredit: "Full logo, CC BY 4.0, in one color as Simple Icons draws it; recoloured.",
   };
-  const text = creditsText({ "simple-icons": SOURCES["simple-icons"] as Source }, "2026-12-04", [sample, full], {
+  const plain: ManifestLogo = {
+    ...full,
+    brand: "Plain",
+    languages: ["Plain"],
+    oneColor: { source: "devicon", file: "icons/plain/plain-plain.svg", gitBlob: "d".repeat(40) },
+    oneColorCredit: "Plain logo, recoloured.",
+  };
+  const text = creditsText({ "simple-icons": SOURCES["simple-icons"] as Source }, "2026-12-04", [sample, full, plain], {
     sources: new Map([["simple-icons", "SOURCE LICENCE TEXT"]]),
     notices: new Map([["b".repeat(40), "NOTICE TEXT"]]),
     listed: new Map([["Example", "CC-BY-SA-4.0"]]),
@@ -493,6 +506,12 @@ describe("the credits", () => {
       ].join("\n"),
     );
     expect(text).toContain("as checked on 2026-12-04.");
+  });
+
+  test("list a devicon one-color version without a Simple Icons listing", () => {
+    const entry = text.slice(text.indexOf("Plain (Plain)"), text.indexOf("\n\n", text.indexOf("Plain (Plain)")));
+    expect(entry).toContain("  One-color version: devicon/icons/plain/plain-plain.svg");
+    expect(entry).not.toContain("Simple Icons lists for it");
   });
 
   test("list a one-color version with what Simple Icons lists for it and the credit a card carries when drawing it", () => {

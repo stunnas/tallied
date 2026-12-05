@@ -217,14 +217,18 @@ describe("picking each language's color", () => {
     );
     // Chart.5 is the only one the picks leave alone: the language takes it, as Other does.
     expect(paints).toEqual(["lang-1", "lang-2", "lang-3", "lang-4", "chart-5", "chart-5"]);
-    // With every chart color too close to a pick, the farthest: chart.4, whose pick is a little off it.
-    const offFour = mixed(contrast["chart.4"], 0, 0.03);
-    const close = [contrast["chart.1"], contrast["chart.2"], contrast["chart.3"], contrast["chart.5"], offFour];
+    // With every chart color too close to a pick, the farthest: chart.1, whose pick is a little off it (neither the
+    // last language's chart.4 nor Other's chart.5, so only the farthest rule picks it).
+    const offOne = mixed(contrast["chart.1"], 0, 0.03);
+    const offBy = distance(fitted(offOne, contrast["surface.card"], "light"), contrast["chart.1"]);
+    expect(offBy).toBeGreaterThan(0);
+    expect(offBy).toBeLessThan(MIN_DISTANCE);
+    const close = [contrast["chart.2"], contrast["chart.3"], contrast["chart.4"], contrast["chart.5"], offOne];
     const crowded = languagePaints(
       [...close.map((c, i) => pick(`P${i}`, c)), lang("Imaginary")],
       look({ preset: "high-contrast", languageColors: "preset" }),
     );
-    expect(crowded.paints[5]).toBe("chart-4");
+    expect(crowded.paints[5]).toBe("chart-1");
   });
 
   test("from each language's own colors, Other leaves the last chart color to a pick too close to it", () => {
