@@ -11,10 +11,14 @@
 //   (`firstReview`), where the file publishes those (tallied.yml's firstReviewTimes), or else for the user's response
 //   to a review request (`response`); its range undefined with none.
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
+//
+// With a scope (cards/scope.ts), every figure counts only that group or repo, and `scope` names it, and repos is
+// undefined, since the card names its scope instead.
 
 import { prFlow, reviewDepth, type TimeBins } from "../metrics/pr-and-review.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { cardRepos, pastYear } from "./year.ts";
+import { type CardScope, type ScopeLabel, scopedYear, scopeLabel } from "./scope.ts";
+import { cardRepos } from "./year.ts";
 
 /** A time range in hours, from `fromHours` up to `toHours`, which is undefined for the last range, with no end. */
 export interface HourRange {
@@ -30,7 +34,10 @@ export interface PullRequestsFigures {
   readonly reviews: number;
   readonly commentsPerReview: number;
   readonly waitTime: { readonly kind: "firstReview" | "response"; readonly range: HourRange | undefined };
-  readonly repos: { readonly public: number; readonly private?: number };
+  /** The repos counted, as year.ts's cardRepos gives them; undefined for a scoped card, which names its scope. */
+  readonly repos: { readonly public: number; readonly private?: number } | undefined;
+  /** The group or repo the card counts, or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 const medianRange = ({ bins, medianBin }: TimeBins): HourRange | undefined => {
@@ -38,8 +45,8 @@ const medianRange = ({ bins, medianBin }: TimeBins): HourRange | undefined => {
   return bin === undefined ? undefined : { fromHours: bin.fromHours, toHours: bin.toHours };
 };
 
-export function pullRequestsFigures(file: DataFile): PullRequestsFigures {
-  const year = pastYear(file);
+export function pullRequestsFigures(file: DataFile, scope?: CardScope): PullRequestsFigures {
+  const year = scopedYear(file, scope);
   const flow = prFlow(file, year);
   const depth = reviewDepth(file, year);
   return {
@@ -53,6 +60,7 @@ export function pullRequestsFigures(file: DataFile): PullRequestsFigures {
       flow.firstReviewWait === undefined
         ? { kind: "response", range: medianRange(depth.responseTime) }
         : { kind: "firstReview", range: medianRange(flow.firstReviewWait) },
-    repos: cardRepos(file),
+    repos: scope === undefined ? cardRepos(file) : undefined,
+    scope: scopeLabel(file, scope),
   };
 }

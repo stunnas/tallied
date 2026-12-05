@@ -11,6 +11,9 @@
 // - trophies: up to SHOWN_TROPHIES, as shownTrophies picks them, from cards.trophies when it names any.
 // - login: a GitHub login, or it throws.
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
+//
+// With a scope (cards/scope.ts), commits, PRs merged, reviews, the streak and languages count only that group or repo;
+// trophies, which the whole account earns, are left out, and repos is undefined, since the card names its scope.
 
 import { activityCounts, linesAndLanguages } from "../metrics/core-metrics.ts";
 import { commitStyle, streaks } from "../metrics/time-and-style.ts";
@@ -18,6 +21,7 @@ import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { GITHUB_LOGIN } from "../schema/fields.ts";
 import { shownTrophies, trophies } from "../trophies/trophies.ts";
+import { type CardScope, type ScopeLabel, scopeLabel, scopeTarget } from "./scope.ts";
 import { cardLanguageSettings, cardRepos, pastYear, withColor } from "./year.ts";
 
 export interface ProfileFigures {
@@ -36,7 +40,10 @@ export interface ProfileFigures {
     readonly colorChosen?: true;
   }[];
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
-  readonly repos: { readonly public: number; readonly private?: number };
+  /** Undefined on a scoped card, which names its scope. */
+  readonly repos: { readonly public: number; readonly private?: number } | undefined;
+  /** The group or repo the card counts, or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 export function profileFigures(
@@ -46,22 +53,28 @@ export function profileFigures(
       Partial<Pick<ResolvedConfig["cards"], "languageColorOverrides">>;
   },
   login: string,
+  scope?: CardScope,
 ): ProfileFigures {
   // The login is outside text on the card: only a real GitHub login, so nothing else can reach it.
   if (!GITHUB_LOGIN.test(login)) throw new Error("the profile card's login isn't a GitHub login");
   const { from, to } = pastYear(file);
-  const counts = activityCounts(file, { from, to });
-  const languages = linesAndLanguages(file, cardLanguageSettings(config), { from, to }).languages;
+  const target = scopeTarget(scope);
+  const counts = activityCounts(file, { from, to, ...target });
+  const languages = linesAndLanguages(file, cardLanguageSettings(config), { from, to, ...target }).languages;
   return {
     login,
-    commits: commitStyle(file, { from, to }).commits,
+    commits: commitStyle(file, { from, to, ...target }).commits,
     prsMerged: counts.prsMerged,
     reviews: counts.reviews,
-    streak: streaks(file, { to }).current,
+    streak: streaks(file, { to, ...target }).current,
     languages: (languages ?? []).map(({ name, share }) =>
       withColor({ name, share }, config.cards.languageColorOverrides),
     ),
-    trophies: shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name })),
-    repos: cardRepos(file),
+    trophies:
+      scope === undefined
+        ? shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name }))
+        : [],
+    repos: scope === undefined ? cardRepos(file) : undefined,
+    scope: scopeLabel(file, scope),
   };
 }
