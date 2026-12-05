@@ -95,8 +95,14 @@ const vendored = VENDORED.map((v) => {
   return `${v.name} (${v.file})\n\n${readFileSync(v.license, "utf8").trim()}\n`;
 });
 
-const inlined = INLINED.filter((i) => bundle.includes(`\n// ${i.module}\n`)).map(
-  (i) => `${i.name} (inlined into ${i.module})\n\n${readFileSync(i.license, "utf8").trim()}\n`,
+// Modules that share a license file share one notice, naming each, so the same text isn't written twice.
+const inlinedByLicense = new Map<string, (typeof INLINED)[number][]>();
+for (const i of INLINED.filter((i) => bundle.includes(`\n// ${i.module}\n`))) {
+  inlinedByLicense.set(i.license, [...(inlinedByLicense.get(i.license) ?? []), i]);
+}
+const inlined = [...inlinedByLicense].map(
+  ([license, items]) =>
+    `${items.map((i) => `${i.name} (inlined into ${i.module})`).join("\n")}\n\n${readFileSync(license, "utf8").trim()}\n`,
 );
 // Inlined wasm starts with its magic bytes, "AGFzbQ" in base64: if the bundle holds some but no INLINED module was
 // found, Bun's module comments changed and a notice would be left out.
