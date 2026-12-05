@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import manifest from "../logos/language-logos.json" with { type: "json" };
-import { LANGUAGE_LOGOS } from "../src/cards/language-logos.ts";
+import { LANGUAGE_LOGOS, type LogoNode } from "../src/cards/language-logos.ts";
 import { gitBlobId } from "./font-manifest.ts";
 import {
   type Art,
@@ -121,6 +121,7 @@ describe("reading a file", () => {
       onLight: true,
       onDark: true,
       colors: [["#b5314c", 1]],
+      shape: { size: 24, nodes: [["path", { d: PATH }, []]] },
     });
     expect(logoArt(logo(bytes), bytes)).toEqual({ kind: "path", path: PATH });
   });
@@ -197,13 +198,66 @@ describe("a full-color logo", () => {
   test("is drawn in both modes whatever its colors, unless the manifest's `only` keeps it to one", () => {
     expect(own('<path d="M0 0"/>')).toMatchObject({ onLight: true, onDark: true });
     expect(own('<path d="M0 0" fill="#ffffff" opacity="0.1"/>')).toMatchObject({ onLight: true, onDark: true });
-    const both = '<path d="M0 0" fill="#000000"/><path d="M0 0" fill="#ffffff"/>';
-    expect(own(both, { only: "light" })).toMatchObject({ onLight: true, onDark: false });
-    expect(own(both, { only: "dark" })).toMatchObject({ onLight: false, onDark: true });
+    const black = '<path d="M0 0" fill="#000000"/>';
+    expect(own(black, { only: "light" })).toMatchObject({ onLight: true, onDark: false });
+    expect(own(black, { only: "dark" })).toMatchObject({ onLight: false, onDark: true });
   });
 
   test("refuses a file over the byte budget a 12 px mark needs", () => {
     expect(() => own(`<path d="M0 0${" h1".repeat(MAX_FULL_COLOR_BYTES / 3)}"/>`)).toThrow("is over");
+  });
+
+  test("in one color, takes its own art as its shape, without its colors, gradients or ids", () => {
+    const art = own(
+      '<defs><linearGradient id="a"><stop offset="0" stop-color="#123456"/></linearGradient></defs>' +
+        '<path id="p" d="M0 0" fill="#123456" opacity="0.5"/><path d="M1 1" fill="none"/>',
+    );
+    expect(art.kind === "full" ? art.shape : undefined).toEqual({
+      size: 128,
+      nodes: [
+        [
+          "g",
+          {},
+          [
+            ["path", { d: "M0 0" }, []],
+            ["path", { d: "M1 1", fill: "none" }, []],
+          ],
+        ],
+      ],
+    });
+  });
+
+  test("in more than one color, takes its shape from its oneColor file, checked like its own", () => {
+    const two = encode(svg('<path d="M0 0" fill="#000000"/><path d="M1 1" fill="#ffffff"/>'));
+    const fullLogo = logo(two, { source: "devicon", color: "own" });
+    expect(() => logoArt(fullLogo, two)).toThrow("needs a oneColor file");
+    const shapeBytes = icon(PATH);
+    const oneColor = { source: "simple-icons", file: "icons/example.svg", gitBlob: gitBlobId(shapeBytes) };
+    const art = logoArt({ ...fullLogo, oneColor }, two, shapeBytes);
+    expect(art.kind === "full" ? art.shape : undefined).toEqual({ size: 24, nodes: [["path", { d: PATH }, []]] });
+    expect(() => logoArt({ ...fullLogo, oneColor: { ...oneColor, gitBlob: "0".repeat(40) } }, two, shapeBytes)).toThrow(
+      "not the pinned",
+    );
+    expect(() => logoArt({ ...fullLogo, oneColor }, two)).toThrow("oneColor file wasn't read");
+    // A devicon plain file in more than one color isn't one color after all.
+    const plain = { source: "devicon", file: "icons/example/example-plain.svg", gitBlob: gitBlobId(two) };
+    expect(() => logoArt({ ...fullLogo, oneColor: plain }, two, two)).toThrow("has more than one color");
+  });
+
+  test("its oneColor is refused anywhere but on a full-color file, or from a source the script doesn't know", () => {
+    const full = { ...logo(icon(PATH)), source: "devicon", color: "own" };
+    const oneColor = { source: "simple-icons", file: "icons/example.svg", gitBlob: "a".repeat(40) };
+    expect(() => checkEntry({ ...full, oneColor }, SOURCES)).not.toThrow();
+    expect(() => checkEntry({ ...logo(icon(PATH)), oneColor }, SOURCES)).toThrow("isn't a full-color file");
+    expect(() => checkEntry({ ...full, oneColor: { ...oneColor, source: "dotnet-brand" } }, SOURCES)).toThrow(
+      "isn't simple-icons or devicon",
+    );
+    expect(() => checkEntry({ ...full, oneColor: { ...oneColor, file: "../x.svg" } }, SOURCES)).toThrow(
+      "isn't a logo path",
+    );
+    expect(() => checkEntry({ ...full, oneColor: { ...oneColor, gitBlob: "x" } }, SOURCES)).toThrow(
+      "oneColor blob ID isn't a SHA",
+    );
   });
 
   test("takes its ids' prefix from its file's name", () => {
@@ -213,13 +267,14 @@ describe("a full-color logo", () => {
 });
 
 describe("the generated module", () => {
-  const withIds: Art = {
+  const withIds: Extract<Art, { kind: "full" }> = {
     kind: "full",
     size: 24,
     nodes: [["linearGradient", { id: "logo-example-a" }, []]],
     onLight: true,
     onDark: true,
     colors: [],
+    shape: { size: 24, nodes: [] },
   };
 
   test("refuses a language with two logos, a logo with no art, and ids that could meet in one card", () => {
@@ -266,6 +321,20 @@ describe("the generated module", () => {
     }
   });
 
+  test("gives every full-color logo a one-color shape with no colors of its own", () => {
+    const PAINTED = (key: string, value: string) =>
+      (key === "fill" && value !== "none") || key === "id" || /color|opacity/.test(key);
+    const colorsIn = (nodes: readonly LogoNode[]): string[] =>
+      nodes.flatMap(([, attributes, children]) => [
+        ...Object.entries(attributes).flatMap(([k, v]) => (PAINTED(k, v) ? [k] : [])),
+        ...colorsIn(children),
+      ]);
+    for (const l of Object.values(LANGUAGE_LOGOS)) {
+      if (l.color !== "own") continue;
+      expect([l.brand, l.shape.nodes.length > 0, colorsIn(l.shape.nodes)]).toEqual([l.brand, true, []]);
+    }
+  });
+
   test("is what the script writes from the manifest and the art it holds", async () => {
     const generated = await Bun.file(new URL("../src/cards/language-logos.ts", import.meta.url)).text();
     const art = new Map<string, Art>(
@@ -282,6 +351,7 @@ describe("the generated module", () => {
                 onLight: drawn.onLight,
                 onDark: drawn.onDark,
                 colors: drawn.colors,
+                shape: drawn.shape,
               }
             : { kind: "path", path: drawn.path },
         ];

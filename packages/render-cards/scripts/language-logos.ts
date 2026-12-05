@@ -19,6 +19,11 @@
 // unchanged in both modes, whatever its contrast, since the language's name beside it says which language it is; a
 // manifest `only` would keep it to one mode, the other drawing the three-dot mark, but no logo sets one now.
 //
+// Every full-color logo also gets a one-color shape (`shape`), for the cards that draw it in black or white or tint it
+// (src/cards/shared/languages.tsx says when): the manifest's `oneColor` file, a Simple Icons shape or a devicon "plain"
+// version, read and checked like the logo's own file; or, for a logo already in one color, its own art. Its colors,
+// gradients and ids are dropped, so the card's class paints it. A full-color logo with neither stops the script.
+//
 // To update: pick each source's release (or, for dotnet/brand, a commit) at least 14 days old, resolve its tag to a
 // commit, fetch the files at that commit and note their blob IDs from `gh api repos/<repo>/git/trees/<commit>?recursive=1`,
 // re-read each owner's guidelines and licence for any logo whose file changed or that's added, update the manifest
@@ -139,6 +144,21 @@ export interface ManifestLogo {
    * None sets it now.
    */
   readonly only?: string;
+  /** The one-color version of a full-color logo, where its own art has more than one color. */
+  readonly oneColor?: OneColorFile;
+}
+
+/** A one-color version of a logo: a Simple Icons shape or a devicon "plain" file, pinned like the logo's own. */
+export interface OneColorFile {
+  readonly source: string;
+  readonly file: string;
+  readonly gitBlob: string;
+}
+
+/** A one-color shape: its grid's size and its elements, with no colors of their own. */
+export interface Shape {
+  readonly size: number;
+  readonly nodes: readonly LogoNode[];
 }
 
 /** One element of a full-color logo: its name, attributes and children. */
@@ -159,6 +179,8 @@ export type Art =
       readonly onDark: boolean;
       /** The colors that decide whether it shows, each with the opacity it's drawn at. */
       readonly colors: readonly Paint[];
+      /** Its one-color shape, for a card that draws it in black or white or tints it. */
+      readonly shape: Shape;
     };
 
 /** Throws unless the logo's source, file, blob ID, color rule and mark are ones the script knows. */
@@ -182,6 +204,18 @@ export function checkEntry(logo: ManifestLogo, sources: Readonly<Record<string, 
   }
   for (const file of logo.licenseFiles ?? []) {
     if (!SHA.test(file.gitBlob)) throw new Error(`${logo.brand}'s licence file blob ID isn't a SHA`);
+  }
+  const one = logo.oneColor;
+  if (one !== undefined) {
+    if (logo.color !== "own" || logo.hex !== undefined) {
+      throw new Error(`${logo.brand} has a oneColor but isn't a full-color file`);
+    }
+    if (one.source !== "simple-icons" && one.source !== "devicon") {
+      throw new Error(`${logo.brand}'s oneColor source isn't simple-icons or devicon`);
+    }
+    if (!Object.hasOwn(sources, one.source)) throw new Error(`${logo.brand}'s oneColor source isn't pinned`);
+    if (!FILE.test(one.file) || one.file.split("/").includes("..")) throw new Error(`"${one.file}" isn't a logo path`);
+    if (!SHA.test(one.gitBlob)) throw new Error(`${logo.brand}'s oneColor blob ID isn't a SHA`);
   }
 }
 
@@ -309,23 +343,79 @@ export function fullColor(
   };
 }
 
-/** One logo's art from its file's bytes, checked against the manifest. */
-export function logoArt(logo: ManifestLogo, bytes: Uint8Array): Art {
+/**
+ * One logo's art from its file's bytes, checked against the manifest; for a full-color logo with a `oneColor` file,
+ * that file's bytes too, for its shape.
+ */
+export function logoArt(logo: ManifestLogo, bytes: Uint8Array, oneColorBytes?: Uint8Array): Art {
   const name = `${logo.source}/${logo.file}`;
   checkBlob(name, bytes, logo.gitBlob);
   if (logo.source === "simple-icons") {
     const path = simpleIconPath(name, bytes);
     if (logo.hex === undefined) return { kind: "path", path };
-    return shown(logo, 24, [["path", { d: path, fill: logo.hex.toLowerCase() }, []]], [[logo.hex.toLowerCase(), 1]]);
+    const hex = logo.hex.toLowerCase();
+    const shape = { size: 24, nodes: [["path", { d: path }, []]] as const };
+    return shown(logo, 24, [["path", { d: path, fill: hex }, []]], [[hex, 1]], shape);
   }
+  const art = fullFile(name, bytes, prefixOf(logo));
+  return shown(logo, art.size, art.nodes, art.used, shapeOf(logo, art, oneColorBytes));
+}
+
+function fullFile(name: string, bytes: Uint8Array, prefix: string) {
   if (bytes.byteLength > MAX_FULL_COLOR_BYTES) throw new Error(`${name} is over ${MAX_FULL_COLOR_BYTES} bytes`);
-  const art = fullColor(name, utf8(name, bytes), prefixOf(logo));
-  return shown(logo, art.size, art.nodes, art.used);
+  return fullColor(name, utf8(name, bytes), prefix);
+}
+
+/** A full-color logo's one-color shape: its `oneColor` file's, or its own art's when that has one color. */
+function shapeOf(
+  logo: ManifestLogo,
+  art: { size: number; nodes: readonly LogoNode[]; used: readonly Paint[] },
+  oneColorBytes: Uint8Array | undefined,
+): Shape {
+  const one = logo.oneColor;
+  if (one === undefined) {
+    if (oneColorBytes !== undefined) throw new Error(`${logo.brand} has no oneColor to read`);
+    if (new Set(art.used.map(([c]) => c)).size !== 1) {
+      throw new Error(`${logo.brand} has more than one color, so it needs a oneColor file`);
+    }
+    return { size: art.size, nodes: oneColor(art.nodes) };
+  }
+  if (oneColorBytes === undefined) throw new Error(`${logo.brand}'s oneColor file wasn't read`);
+  const name = `${one.source}/${one.file}`;
+  checkBlob(name, oneColorBytes, one.gitBlob);
+  if (one.source === "simple-icons")
+    return { size: 24, nodes: [["path", { d: simpleIconPath(name, oneColorBytes) }, []]] };
+  const plain = fullFile(name, oneColorBytes, "unused-");
+  if (new Set(plain.used.map(([c]) => c)).size !== 1) throw new Error(`${name} has more than one color`);
+  return { size: plain.size, nodes: oneColor(plain.nodes) };
+}
+
+/** What a one-color shape drops: gradients, and the stops and definitions they live in. */
+const NON_SHAPE = new Set(["defs", "linearGradient", "radialGradient", "stop"]);
+/** The attributes a one-color shape drops: its colors, how see-through they are, and ids nothing points at now. */
+const PAINT = new Set(["fill", "fill-opacity", "opacity", "id"]);
+
+/** `nodes` with their colors, gradients and ids taken out, so the class around them paints every shape. */
+export function oneColor(nodes: readonly LogoNode[]): LogoNode[] {
+  return nodes.flatMap(([name, attributes, children]): LogoNode[] => {
+    if (NON_SHAPE.has(name)) return [];
+    const kept = Object.fromEntries(
+      Object.entries(attributes).filter(([key, value]) => !PAINT.has(key) || (key === "fill" && value === "none")),
+    );
+    return [[name, kept, oneColor(children)]];
+  });
 }
 
 /** A full-color logo's art, with the modes it's drawn in: both, unless its manifest's `only` keeps it to one. */
-function shown(logo: ManifestLogo, size: number, nodes: readonly LogoNode[], used: readonly Paint[]): Art {
-  return { kind: "full", size, nodes, onLight: logo.only !== "dark", onDark: logo.only !== "light", colors: used };
+function shown(
+  logo: ManifestLogo,
+  size: number,
+  nodes: readonly LogoNode[],
+  used: readonly Paint[],
+  shape: Shape,
+): Art {
+  const onLight = logo.only !== "dark";
+  return { kind: "full", size, nodes, onLight, onDark: logo.only !== "light", colors: used, shape };
 }
 
 /** The prefix a full-color logo's ids take: its file's name, which no two logos share (logosModule refuses it). */
@@ -402,6 +492,7 @@ export function logosModule(
               `onDark: ${drawn.onDark}`,
               `colors: ${JSON.stringify(drawn.colors)}`,
               `art: ${JSON.stringify(drawn.nodes)}`,
+              `shape: ${JSON.stringify(drawn.shape)}`,
             ]),
       ];
       entries.push([language, `  ${JSON.stringify(language)}: { ${fields.join(", ")} },`]);
@@ -450,6 +541,11 @@ export function logosModule(
     "  readonly colors: readonly (readonly [color: string, alpha: number])[];",
     "  /** The trademark symbol its owner requires, drawn after the language's name. */",
     '  readonly mark?: "™" | "®";',
+    "  /**",
+    "   * Its one-color shape on a `size` by `size` grid, with no colors of its own: drawn in black or white, or tinted,",
+    "   * where a card doesn't draw the logo in its own colors.",
+    "   */",
+    "  readonly shape: { readonly size: number; readonly nodes: readonly LogoNode[] };",
     "}",
     "",
     "export type LanguageLogo = ShapeLogo | OwnColorLogo;",
@@ -486,6 +582,7 @@ export function creditsText(
         : []),
       ...(logo.credit === undefined ? [] : [`  Credit: ${logo.credit}`]),
       ...(logo.ownerRule === undefined ? [] : [`  Drawn despite the owner's rule: ${logo.ownerRule}`]),
+      ...(logo.oneColor === undefined ? [] : [`  One-color version: ${logo.oneColor.source}/${logo.oneColor.file}`]),
       ...(logo.licenseFiles ?? []).map((f) => `  Licence text below: ${f.repository}/blob/${f.commit}/${f.path}`),
     ].join("\n"),
   );
@@ -505,7 +602,10 @@ export function creditsText(
     "allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors",
     "(the original unchanged in appearance, a one-color logo's shape in that color, or, for one drawn despite its owner's",
     "rule, a one-color version), with any trademark symbol its owner requires",
-    "after the language's name. Most were kept because the owner's published guidelines, where any were found, don't",
+    "after the language's name. A card that takes its preset's colors draws a logo kept in its own colors as a one-color",
+    "version in black or white; and where Tallied's user chooses to recolor every logo, each is tinted in its",
+    "language's color, against some owners' rules.",
+    "Most were kept because the owner's published guidelines, where any were found, don't",
     `forbid this use, and any licence found for it allows it, as checked on ${checked}. Some are drawn despite a rule`,
     "their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside",
     "it), at the maintainer's choice; each says which below. The GPL logos (GNU Emacs, fish shell) are separate works,",
@@ -556,7 +656,11 @@ if (import.meta.main) {
     icons.flatMap((icon) => (icon.license?.type === undefined ? [] : [[icon.title, icon.license.type] as const])),
   );
   const art = new Map(
-    logos.map((logo) => [logo.brand, logoArt(logo, read(join(logo.source, logo.file), logo.gitBlob))]),
+    logos.map((logo) => {
+      const one = logo.oneColor;
+      const oneBytes = one === undefined ? undefined : read(join(one.source, one.file), one.gitBlob);
+      return [logo.brand, logoArt(logo, read(join(logo.source, logo.file), logo.gitBlob), oneBytes)];
+    }),
   );
   const module = logosModule(sources, logos, art);
   const credits = creditsText(sources, manifest.checked, logos, { sources: sourceTexts, notices, listed });

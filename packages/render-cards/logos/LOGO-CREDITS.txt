@@ -3,7 +3,10 @@ language; Tallied isn't endorsed by any of them. Cards tint a logo in its langua
 allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors
 (the original unchanged in appearance, a one-color logo's shape in that color, or, for one drawn despite its owner's
 rule, a one-color version), with any trademark symbol its owner requires
-after the language's name. Most were kept because the owner's published guidelines, where any were found, don't
+after the language's name. A card that takes its preset's colors draws a logo kept in its own colors as a one-color
+version in black or white; and where Tallied's user chooses to recolor every logo, each is tinted in its
+language's color, against some owners' rules.
+Most were kept because the owner's published guidelines, where any were found, don't
 forbid this use, and any licence found for it allows it, as checked on 2026-12-04. Some are drawn despite a rule
 their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside
 it), at the maintainer's choice; each says which below. The GPL logos (GNU Emacs, fish shell) are separate works,
@@ -19,9 +22,11 @@ Ada (Ada), from simple-icons
   Simple Icons lists: CC0-1.0
 APL (APL), from devicon
   Licence, as found: CC0-1.0
+  One-color version: devicon/icons/apl/apl-plain.svg
 Astro (Astro), from devicon
   Licence, as found: none stated for the logo
   Drawn despite the owner's rule: at least 24 px tall; the logomark alone only with written consent.
+  One-color version: simple-icons/icons/astro.svg
 AutoHotkey (AutoHotkey), from simple-icons
   Licence, as found: unknown (software is GPL-2.0)
 AutoIt (AutoIt), from simple-icons
@@ -37,13 +42,17 @@ C (C), from simple-icons
   Licence, as found: public domain (Wikimedia Commons: text ineligible for copyright)
 C# (C#), from dotnet-brand
   Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
+  One-color version: devicon/icons/csharp/csharp-plain.svg
 C++ (C++), from devicon
   Licence, as found: none (Standard C++ Foundation trademark permission)
+  One-color version: simple-icons/icons/cplusplus.svg
 Ceylon (Ceylon), from devicon
   Licence, as found: none found (Eclipse Foundation trademark)
+  One-color version: devicon/icons/ceylon/ceylon-plain.svg
 Clojure (Clojure), from devicon
   Licence, as found: none found (Rich Hickey's trademark)
   Drawn despite the owner's rule: use needs Rich Hickey's approval.
+  One-color version: simple-icons/icons/clojure.svg
 CMake (CMake), from simple-icons
   Licence, as found: unknown (CMAKE is a Kitware registered trademark)
 CoffeeScript (CoffeeScript), from simple-icons
@@ -59,9 +68,11 @@ CSS (CSS), from simple-icons
 Dart (Dart), from devicon
   Licence, as found: none found (Google trademark)
   Drawn despite the owner's rule: any logo use the guidelines don't list needs Google's written permission.
+  One-color version: simple-icons/icons/dart.svg
 Docker (Dockerfile), from devicon
   Licence, as found: none found (trademark policy only)
   Drawn despite the owner's rule: logos used only after Docker's authorization, the symbol at least 24 px tall, in one of five approved colourways.
+  One-color version: simple-icons/icons/docker.svg
 EditorConfig (EditorConfig), from simple-icons
   Licence, as found: CC-BY-3.0 (website repo, which holds the logos)
   Credit: EditorConfig logo, by the EditorConfig project, under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), from https://editorconfig.org. Recoloured.
@@ -69,15 +80,19 @@ EJS (EJS), from simple-icons
   Licence, as found: none found (no licence file covers the logo)
 Elixir (Elixir), from devicon
   Licence, as found: none stated (trademark policy only)
+  One-color version: simple-icons/icons/elixir.svg
 Elm (Elm), from simple-icons
   Licence, as found: none found (no licence file covers the logo)
 Erlang (Erlang), from devicon
   Licence, as found: none (Commons treats logo as below copyright threshold; name is an Ericsson trademark)
+  One-color version: simple-icons/icons/erlang.svg
 F# (F#), from dotnet-brand
   Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
+  One-color version: simple-icons/icons/fsharp.svg
 fish shell (fish), from devicon
   Licence, as found: GPL-2.0-only, as Simple Icons records for the fish logo; the drawing is devicon's, whose source isn't recorded
   Credit: fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).
+  One-color version: simple-icons/icons/fishshell.svg
   Licence text below: https://github.com/spdx/license-list-data/blob/31ba1a50e5397e00a304dbadc76531740e89ee48/text/GPL-2.0-only.txt
 Fortran (Fortran), from simple-icons
   Licence, as found: MIT (fortran-lang.org repo licence; no logo-specific terms)
@@ -92,6 +107,7 @@ Gleam (Gleam), from simple-icons
 GNU Emacs (Emacs Lisp), from devicon
   Licence, as found: GPL-3.0-or-later
   Credit: GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html), from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons (the licence text is copied from GitHub's emacs-mirror), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).
+  One-color version: simple-icons/icons/gnuemacs.svg
   Licence text below: https://github.com/emacs-mirror/emacs/blob/8cdd8b920a80e4c61270b0a90f51fb4c8db85c6e/COPYING
 Go (Go), from simple-icons
   Licence, as found: none found (Google trademark; logo copyright the Go authors)
@@ -103,6 +119,7 @@ Godot Engine (GDScript, Godot Resource), from simple-icons
 Gradle (Gradle), from devicon
   Licence, as found: none found (trademark policy only)
   Drawn despite the owner's rule: any use needs a written agreement, with a trademark notice.
+  One-color version: simple-icons/icons/gradle.svg
 GraphQL (GraphQL), from simple-icons
   Licence, as found: trademark policy only (LF Projects trademark policy)
 Handlebars.js (Handlebars), from simple-icons
@@ -111,6 +128,7 @@ Handlebars.js (Handlebars), from simple-icons
 HAProxy (HAProxy), from devicon
   Licence, as found: none found (trademark policy only)
   Drawn despite the owner's rule: websites need written permission, and a trademark footnote on every page.
+  One-color version: simple-icons/icons/haproxy.svg
 Haskell (Haskell), from simple-icons
   Licence, as found: permissive, as the Haskell wiki states it; no licence file is published to copy
 Haxe (Haxe), from simple-icons
@@ -125,6 +143,7 @@ Idris (Idris), from devicon
 Java (Java), from devicon
   Licence, as found: none found (Oracle trademark)
   Drawn despite the owner's rule: Oracle logos need a licence, and Java icon use needs prior approval from Oracle's Java brand team.
+  One-color version: devicon/icons/java/java-plain.svg
 JavaScript (JavaScript), from simple-icons
   Licence, as found: MIT
   Simple Icons lists: MIT
@@ -136,16 +155,19 @@ JSON (JSON), from simple-icons
   Licence, as found: public domain (Wikimedia Commons, below threshold of originality; author Douglas Crockford)
 Jupyter (Jupyter Notebook), from devicon
   Licence, as found: trademark policy only (design repo BSD-3-Clause)
+  One-color version: simple-icons/icons/jupyter.svg
 Just (Just), from simple-icons
   Licence, as found: CC0-1.0 (casey/just repo licence; no logo-specific terms)
 Kotlin (Kotlin), from devicon
   Licence, as found: none found (trademark guidelines only)
+  One-color version: simple-icons/icons/kotlin.svg
 Less (Less), from simple-icons
   Licence, as found: MIT (less/logo repo)
   Licence text below: https://github.com/less/logo/blob/c9c10c328cfc00071e92443934b35e389310abf8/LICENSE
 Lua (Lua), from devicon
   Licence, as found: custom permissive notice (Lua.org)
   Credit: Lua logo: Copyright © 1998 Lua.org. Graphic design by Alexandre Nakonechnyj. https://www.lua.org/
+  One-color version: simple-icons/icons/lua.svg
 Luau (Luau), from simple-icons
   Licence, as found: MIT (luau-lang/site repo; no logo-specific terms)
   Licence text below: https://github.com/luau-lang/site/blob/1cd6a91a13403f21a6ef31ddf2fb35b4a8d2874a/LICENSE.md
@@ -157,6 +179,7 @@ Marko (Marko), from simple-icons
 MATLAB (MATLAB), from devicon
   Licence, as found: none found (MathWorks trademark)
   Drawn despite the owner's rule: the logo with its wordmark and ®, not in lists, and only with MathWorks' permission.
+  One-color version: devicon/icons/matlab/matlab-plain.svg
 Max (Max), from simple-icons
   Licence, as found: unknown (Cycling '74 trademark; logos provided on request)
 MDX (MDX), from simple-icons
@@ -175,9 +198,11 @@ NixOS (Nix), from devicon
   Licence, as found: CC-BY-4.0, as Simple Icons records it; the NixOS branding guide states no licence
   Credit: NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), as drawn by devicon (https://github.com/devicons/devicon) in flat colors, a change from the guide's gradients.
   Drawn despite the owner's rule: the logomark at least 24 px tall on screen, and in its gradients rather than flat colors.
+  One-color version: simple-icons/icons/nixos.svg
 NumPy (NumPy), from devicon
   Licence, as found: not stated
   Drawn despite the owner's rule: the logomark at least 20 px wide.
+  One-color version: simple-icons/icons/numpy.svg
 Nunjucks (Nunjucks), from simple-icons
   Licence, as found: BSD-2-Clause (repository licence; no logo-specific licence)
   Licence text below: https://github.com/mozilla/nunjucks/blob/a3e90a92a1e38217bd9631f4cf60b010780d41a7/LICENSE
@@ -190,21 +215,25 @@ OCaml (OCaml), from simple-icons
 Odin (Odin), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: "Odin emblem" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+  One-color version: simple-icons/icons/odin.svg
 Perl (Perl), from simple-icons
   Licence, as found: CC-BY-4.0
   Credit: Perl logo, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://perl.org. Recoloured.
 PHP (PHP), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+  One-color version: simple-icons/icons/php.svg
 PostCSS (PostCSS), from simple-icons
   Licence, as found: CC-BY-4.0
   Credit: PostCSS logo, by the PostCSS project, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/postcss/brand. Recoloured.
 PowerShell (PowerShell), from devicon
   Licence, as found: none found (Microsoft trademark)
   Drawn despite the owner's rule: Microsoft logos and product icons need a licence first.
+  One-color version: devicon/icons/powershell/powershell-plain.svg
 Prisma (Prisma), from devicon
   Licence, as found: none found
   Drawn despite the owner's rule: the press kit asks anyone using its assets to get in touch first.
+  One-color version: simple-icons/icons/prisma.svg
 Pug (Pug), from simple-icons
   Licence, as found: MIT
   Licence text below: https://github.com/pugjs/pug-logo/blob/61429fc45b5a411b83bdb5c99a61084d3054d1e6/LICENSE
@@ -217,9 +246,11 @@ PureScript (PureScript), from simple-icons
   Credit: PureScript logo, by Gareth Hughes, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://github.com/purescript/logo. Recoloured.
 Python (Python), from devicon
   Licence, as found: none (trademark policy only)
+  One-color version: simple-icons/icons/python.svg
 R (R), from devicon
   Licence, as found: CC-BY-SA-4.0 or GPL-2.0 (at user's option)
   Credit: R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+  One-color version: simple-icons/icons/r.svg
 Racket (Racket), from simple-icons
   Licence, as found: not stated for logo (racket-lang-org repo under Apache-2.0/MIT)
   Licence text below: https://github.com/racket/racket-lang-org/blob/b9d622a797274a04526b1f312df3a7ec81f99ab1/LICENSE
@@ -241,6 +272,7 @@ Robot Framework (RobotFramework), from simple-icons
 Ruby (Ruby), from devicon
   Licence, as found: CC-BY-SA-2.5
   Credit: Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/
+  One-color version: simple-icons/icons/ruby.svg
 Rust (Rust), from simple-icons
   Licence, as found: CC-BY (version not stated on the page)
   Simple Icons lists: CC-BY-SA-4.0
@@ -250,6 +282,7 @@ Scala (Scala), from simple-icons
 Solidity (Solidity), from devicon
   Licence, as found: CC-BY-4.0
   Credit: Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html
+  One-color version: simple-icons/icons/solidity.svg
 Stylus (Stylus), from simple-icons
   Licence, as found: not stated
 Svelte (Svelte), from simple-icons
@@ -257,12 +290,14 @@ Svelte (Svelte), from simple-icons
 Swift (Swift), from devicon
   Licence, as found: none found (Apple trademark)
   Drawn despite the owner's rule: the bird may not be used alone, at least 30 px on screen, and only in course materials, publications and app promotion.
+  One-color version: simple-icons/icons/swift.svg
 SystemVerilog (SystemVerilog), from devicon
   Licence, as found: MIT (devicon)
   Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
 Terraform (Terraform Template), from devicon
   Licence, as found: none found (logos not licensed to the public)
   Drawn despite the owner's rule: use only on your own site to identify and link to the project; other uses need written approval.
+  One-color version: simple-icons/icons/terraform.svg
 TOML (TOML), from simple-icons
   Licence, as found: MIT (repo licence covers the logos folder)
   Licence text below: https://github.com/toml-lang/toml/blob/beacf57367482eeb6dcd6e14f6a234b4f1c38bcf/LICENSE
@@ -283,6 +318,7 @@ Verilog (Verilog), from devicon
   Credit: devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon
 Visual Basic .NET (Visual Basic .NET), from dotnet-brand
   Licence, as found: dotnet/brand's repo licence is CC0-1.0; its README calls these icons "provided for usage to represent the .NET languages", unaltered, and states no separate copyright for them
+  One-color version: devicon/icons/visualbasic/visualbasic-plain.svg
 Vyper (Vyper), from devicon
   Licence, as found: Apache-2.0 (vyper repo LICENSE, with an added clause excluding machine-learning programs)
   Credit: Vyper logo, © Vyper contributors, Apache License 2.0, https://github.com/vyperlang/vyper/blob/master/docs/_static/logo.svg
@@ -292,13 +328,16 @@ WebAssembly (WebAssembly), from simple-icons
 Wolfram Language (Wolfram Language), from devicon
   Licence, as found: none found
   Drawn despite the owner's rule: public use only with Wolfram's permission.
+  One-color version: simple-icons/icons/wolframlanguage.svg
 XML (XML), from devicon
   Licence, as found: none stated (W3C logo policy permits use)
+  One-color version: simple-icons/icons/xml.svg
 YAML (YAML), from simple-icons
   Licence, as found: public domain (Commons {{PD-textlogo}}, uploaded by YAML co-creator Ingy döt Net)
 Zig (Zig), from devicon
   Licence, as found: CC-BY-SA-4.0
   Credit: Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo
+  One-color version: simple-icons/icons/zig.svg
 
 --------------------------------------------------------------------------------
 
