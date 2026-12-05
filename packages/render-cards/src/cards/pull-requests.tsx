@@ -3,7 +3,7 @@
 // reviews the user gave, in the layout its look names.
 // - Signal, as its approved design draws it: PRs merged as the hero number, of those opened, then a bar of merged and
 //   closed with its legend, four figures, and a meta line under a rule. Wide, the hero sits left of the bar, the legend
-//   and the four figures, two by two so their labels fit.
+//   and the four figures in a row, as drawn, their labels breaking onto a second line where they don't fit.
 // - Instrument, derived from the profile card's: a grid of six figures, then the bar and its legend, and the meta line.
 // - Ledger, derived from the profile card's: ruled rows for the six figures (wide, in two columns of three), then the bar
 //   and its legend, and the meta line.
@@ -22,6 +22,7 @@ import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
+import { segmentedBar } from "./shared/bar.tsx";
 import {
   header,
   headerTexts,
@@ -39,11 +40,9 @@ import {
   figureGridTexts,
   INSTRUMENT,
   type LabelledFigure,
-  ledgerFigureRows,
+  ledgerFigures,
   ledgerFigureTexts,
-  ledgerHalf,
   ledgerHeading,
-  ledgerSideBySide,
   SIGNAL_BESIDE_X,
   SIGNAL_WIDE_HERO,
   signalHero,
@@ -91,10 +90,22 @@ export function upTo(range: HourRange | undefined): string {
   return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
 }
 
+/** A range as the alt text says it, so a screen reader reads words: "under 24 hours", "30 days or more", "none". */
+export function spokenUpTo(range: HourRange | undefined): string {
+  if (range === undefined) return "none";
+  const days = (hours: number) => plural(Math.round(hours / 24), "day", "days");
+  if (range.toHours === undefined) return `${days(range.fromHours)} or more`;
+  return `under ${range.toHours <= 24 ? plural(range.toHours, "hour", "hours") : days(range.toHours)}`;
+}
+
 const perReview = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
+/** The fourth figure's label: the first-review wait where published, else the user's own review response. */
+const waitLabel = (figures: PullRequestsFigures) =>
+  figures.waitTime.kind === "firstReview" ? "Median first review" : "Median review response";
+
 function textsOf(figures: PullRequestsFigures): Texts {
-  const wait = figures.waitTime.kind === "firstReview" ? "Median first review" : "Median review response";
+  const wait = waitLabel(figures);
   const figuresOf: LabelledFigure[] = [
     { label: "Median time to merge", value: upTo(figures.mergeTime) },
     { label: "Reviews given", value: count(figures.reviews) },
@@ -117,8 +128,8 @@ function textsOf(figures: PullRequestsFigures): Texts {
 }
 
 function description(figures: PullRequestsFigures): string {
-  const wait = figures.waitTime.kind === "firstReview" ? "median first review" : "median review response";
-  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${upTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} comments per review, ${wait} ${upTo(figures.waitTime.range)}. Across ${reposText(figures.repos)}.`;
+  const wait = waitLabel(figures).toLowerCase();
+  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} comments per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. Across ${reposText(figures.repos)}.`;
 }
 
 export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): CardSpec {
@@ -162,39 +173,21 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], PullRequestsLayout>> = {
   },
 };
 
-const BAR = { height: SPACE[3], gap: SPACE[1] };
 /** Each outcome's paint: merged in the accent, closed in the muted text color. */
 const OUTCOMES = ["accent", "text-muted"] as const;
 
-/** Merged and closed as one bar, each segment its share; with neither, an empty bar. */
+/** Merged and closed as one bar, each segment its share; with neither, an empty bar (shared/bar.tsx). */
 function outcomeBar(figures: PullRequestsFigures, w: number): Layout {
   const total = figures.merged + figures.closed;
-  if (total === 0) {
-    return {
-      height: BAR.height,
-      tree: <rect class="fill-border-subtle" width={w} height={BAR.height} rx={BAR.height / 2} />,
-    };
-  }
-  const parts = [figures.merged, figures.closed].map((n, i) => ({ n, paint: OUTCOMES[i] })).filter((p) => p.n > 0);
-  const room = w - BAR.gap * (parts.length - 1);
-  let x = 0;
-  const segments = parts.map((part) => {
-    const sw = (room * part.n) / total;
-    const segment = <rect class={`fill-${part.paint}`} x={x} width={sw} height={BAR.height} />;
-    x += sw + BAR.gap;
-    return segment;
-  });
-  return {
-    height: BAR.height,
-    tree: (
-      <g clip-path="url(#outcome-bar)">
-        <clipPath id="outcome-bar">
-          <rect width={w} height={BAR.height} rx={BAR.height / 2} />
-        </clipPath>
-        {segments}
-      </g>
-    ),
-  };
+  const share = (n: number) => (total === 0 ? 0 : n / total);
+  return segmentedBar(
+    [
+      { share: share(figures.merged), paint: OUTCOMES[0] },
+      { share: share(figures.closed), paint: OUTCOMES[1] },
+    ],
+    w,
+    "outcome-bar",
+  );
 }
 
 /** The bar's legend: a swatch in each outcome's paint and its count, wrapping when it doesn't fit. */
@@ -207,7 +200,7 @@ function legend(ctx: LayoutContext, t: Texts, w: number): Layout {
       width: swatch + SPACE[2] + fitted.width,
       tree: (
         <>
-          <rect class={`fill-${OUTCOMES[i]}`} y={(height - swatch) / 2} width={swatch} height={swatch} rx={SPACE[1]} />
+          <rect class={`fill-${OUTCOMES[i]}`} y={(height - swatch) / 2} width={swatch} height={swatch} />
           <Line style="label-mono" fitted={fitted} x={swatch + SPACE[2]} y={baseline("label-mono")} />
         </>
       ),
@@ -251,7 +244,10 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
     );
   }
   const right = w - SIGNAL_BESIDE_X;
-  const beside = stack([outcomes(ctx, figures, t, right), figureGrid(ctx, t.figures, right, 2)], SPACE[4]);
+  const beside = stack(
+    [outcomes(ctx, figures, t, right), figureGrid(ctx, t.figures, right, t.figures.length, 2)],
+    SPACE[4],
+  );
   return stack(
     [top, besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside), meta(ctx, t.meta, w)],
     SPACE[4],
@@ -260,6 +256,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
 
 function instrument(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
+  // Six figures sit three to a row wide, two even rows, where Instrument's four columns would leave two alone.
   const columns = look.width === "wide" ? 3 : INSTRUMENT.columns.narrow.grid;
   return stack(
     [
@@ -274,20 +271,10 @@ function instrument(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, 
 
 function ledger(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const half = ledgerHalf(w);
-  const split = Math.ceil(t.allFigures.length / 2);
-  const rowsOfFigures =
-    look.width === "wide"
-      ? ledgerSideBySide(
-          ledgerFigureRows(ctx, t.allFigures.slice(0, split), half),
-          ledgerFigureRows(ctx, t.allFigures.slice(split), half),
-          w,
-        )
-      : ledgerFigureRows(ctx, t.allFigures, w);
   return stack(
     [
       ledgerHeading(ctx, t.title, w),
-      rowsOfFigures,
+      ledgerFigures(ctx, t.allFigures, w, look.width),
       spacer(SPACE[4]),
       outcomes(ctx, figures, t, w),
       spacer(SPACE[3]),

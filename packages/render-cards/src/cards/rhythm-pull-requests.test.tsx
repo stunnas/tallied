@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CARD_LAYOUTS, CARD_WIDTHS, type CardLook, renderCard } from "../card/render.tsx";
 import { CARD, PRESETS } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
-import { type PullRequestsFigures, pullRequestsCard, upTo } from "./pull-requests.tsx";
+import { type PullRequestsFigures, pullRequestsCard, spokenUpTo, upTo } from "./pull-requests.tsx";
 import { clockHour, duration, type RhythmFigures, rhythmCard } from "./rhythm.tsx";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
@@ -48,7 +48,9 @@ describe.each([
     "%s layout, %s, %s: passes the card check, and every line fits uncut",
     async (layout, preset, width) => {
       const card = await renderCard(make({ layout, preset, mode: "auto", width }), FONTS);
-      for (const line of await drawnLines(card.svg)) {
+      const lines = await drawnLines(card.svg);
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) {
         expect([line.text, line.width <= CARD.widths[width] - CARD.padding * 2]).toEqual([line.text, true]);
         expect([line.text, line.fallback]).toEqual([line.text, false]);
         // Nothing is cut: a cut line ends in an ellipsis.
@@ -71,8 +73,10 @@ describe.each([
 describe("the rhythm card", () => {
   test("says the busiest hour and day, the sessions, every hour and weekday, and the time zone in its alt text", async () => {
     const { alt } = await renderCard(rhythmCard(RHYTHM, look("signal")), FONTS);
-    expect(alt).toContain("busiest hour 9 pm, busiest day Tuesday; 312 sessions, 1h 40m on average.");
-    expect(alt).toContain("21: 14");
+    expect(alt).toContain(
+      "busiest hour 9 pm, busiest day Tuesday; 312 sessions, 1 hour 40 minutes on average; a gap over 2 hours ends a session.",
+    );
+    expect(alt).toContain("9 pm 14, 10 pm 9");
     expect(alt).toContain("Tuesday 52");
     expect(alt).toContain("Times in America/New_York.");
   });
@@ -83,17 +87,35 @@ describe("the rhythm card", () => {
     );
     expect(lines).toContain("9 pm");
     expect(lines).toContain("busiest hour · Tuesdays busiest day");
-    expect(lines).toContain("In America/New_York · a 2 h gap ends a session");
+    expect(lines).toContain("In America/New_York · a gap over 2 h ends a session");
     expect(lines).toContain("Average session");
   });
 
-  test("draws a column for each hour and weekday, the largest full height, one with nothing as a stub", async () => {
+  test("draws a column for each hour and weekday, the busiest in play, the largest full height, none as a stub", async () => {
     const { svg } = await renderCard(rhythmCard(RHYTHM, look("signal")), FONTS);
-    const accent = svg.match(/<rect class="fill-accent"/g) ?? [];
+    const accent = svg.match(/<rect class="fill-accent" x=/g) ?? [];
+    const play = [
+      ...svg.matchAll(/<rect class="fill-play" x="[0-9.]+" y="[0-9.]+" width="[0-9.]+" height="([0-9.]+)"/g),
+    ];
     const stubs = svg.match(/<rect class="fill-border-subtle" x=/g) ?? [];
-    // 24 hours and 7 weekdays, five hours with no commits.
-    expect([accent.length, stubs.length]).toEqual([24 + 7 - 5, 5]);
-    expect(svg).toMatch(/<rect class="fill-accent" x="[0-9.]+" y="[0-9.]+" width="[0-9.]+" height="32"/);
+    // 24 hours and 7 weekdays, five hours with no commits, the busiest hour and weekday in play, each full height.
+    expect([accent.length, play.length, stubs.length]).toEqual([24 + 7 - 5 - 2, 2, 5]);
+    expect(play.map((m) => m[1])).toEqual(["32", "32"]);
+  });
+
+  test("a column with a little is twice a stub's height, so it differs by shape where colors are close", async () => {
+    const few = { ...RHYTHM, byHour: RHYTHM.byHour.map((n, hour) => (hour === 1 ? 1 : n * 100)) };
+    for (const preset of ["high-contrast", "signal"] as const) {
+      const { svg } = await renderCard(rhythmCard(few, { ...look("signal"), preset }), FONTS);
+      const heights = [
+        ...svg.matchAll(
+          /<rect class="fill-(accent|border-subtle)" x="[0-9.]+" y="[0-9.]+" width="[0-9.]+" height="([0-9.]+)"/g,
+        ),
+      ];
+      const stub = heights.filter((m) => m[1] === "border-subtle").map((m) => Number(m[2]));
+      const least = Math.min(...heights.filter((m) => m[1] === "accent").map((m) => Number(m[2])));
+      expect([new Set(stub).size, stub[0], least]).toEqual([1, 2, 4]);
+    }
   });
 
   test("a year with no commits draws every column as a stub, a dash for the busiest hour, and says so", async () => {
@@ -109,8 +131,9 @@ describe("the rhythm card", () => {
     };
     for (const layout of CARD_LAYOUTS) {
       const card = await renderCard(rhythmCard(empty, look(layout)), FONTS);
-      expect(card.svg).not.toContain('class="fill-accent" x=');
-      expect(card.alt).toContain("Rhythm, past year: no commits; 0 sessions, 0m on average.");
+      expect(card.svg).not.toMatch(/class="fill-(accent|play)" x=/);
+      expect(card.svg.match(/<rect class="fill-border-subtle" x=/g)).toHaveLength(24 + 7);
+      expect(card.alt).toContain("Rhythm, past year: no commits; 0 sessions, 0 minutes on average;");
       expect(card.alt).toContain("Times in UTC (no time zone set).");
     }
     const lines = (await drawnLines((await renderCard(rhythmCard(empty, look("signal")), FONTS)).svg)).map(
@@ -130,7 +153,7 @@ describe("the pull requests card", () => {
   test("says the PRs, the times, the reviews and the repos in its alt text", async () => {
     const { alt } = await renderCard(pullRequestsCard(PRS, look("signal")), FONTS);
     expect(alt).toBe(
-      "Pull requests, past year: 88 merged of 96 opened, 5 closed without merging; median time to merge < 24 h. 141 reviews given, 2.4 comments per review, median review response < 1 h. Across 9 repos · 3 private, counted, not named.",
+      "Pull requests, past year: 88 merged of 96 opened, 5 closed without merging; median time to merge under 24 hours. 141 reviews given, 2.4 comments per review, median review response under 1 hour. Across 9 repos · 3 private, counted, not named.",
     );
   });
 
@@ -145,6 +168,42 @@ describe("the pull requests card", () => {
         undefined,
       ].map(upTo),
     ).toEqual(["< 1 h", "< 24 h", "< 3 d", "< 30 d", "30 d+", "—"]);
+  });
+
+  test("the alt text says a range in words a screen reader reads", () => {
+    expect(
+      [
+        { fromHours: 0, toHours: 1 },
+        { fromHours: 4, toHours: 24 },
+        { fromHours: 24, toHours: 72 },
+        { fromHours: 720, toHours: undefined },
+        undefined,
+      ].map(spokenUpTo),
+    ).toEqual(["under 1 hour", "under 24 hours", "under 3 days", "30 days or more", "none"]);
+  });
+
+  test("wide Signal sets the four figures in a row, a long label breaking onto a second line", async () => {
+    const lines = (await drawnLines((await renderCard(pullRequestsCard(PRS, look("signal", "wide")), FONTS)).svg)).map(
+      (l) => l.text,
+    );
+    expect(lines).toContain("Median time to");
+    expect(lines).toContain("merge");
+    expect(lines).toContain("Reviews given");
+  });
+
+  test("a bar with one outcome is one segment across the whole bar", async () => {
+    for (const [figures, paint] of [
+      [{ ...PRS, closed: 0 }, "accent"],
+      [{ ...PRS, merged: 0 }, "text-muted"],
+    ] as const) {
+      const { svg } = await renderCard(pullRequestsCard(figures, look("signal")), FONTS);
+      const segments = [
+        ...svg.matchAll(/<rect class="fill-(accent|text-muted)" x="([0-9.]+)" width="([0-9.]+)" height="8"/g),
+      ];
+      expect(segments.map((m) => [m[1], m[2], m[3]])).toEqual([
+        [paint, "0", String(CARD.widths.narrow - CARD.padding * 2)],
+      ]);
+    }
   });
 
   test("the fourth figure is the first-review wait where published, else the user's review response", async () => {
@@ -182,9 +241,13 @@ describe("the pull requests card", () => {
     };
     for (const layout of CARD_LAYOUTS) {
       const card = await renderCard(pullRequestsCard(empty, look(layout)), FONTS);
-      expect(card.svg).toContain('<rect class="fill-border-subtle" width=');
+      // An empty bar is an outline, with no segments.
+      expect(card.svg).toMatch(
+        /<rect class="stroke-border-subtle" fill="none" stroke-width="1" x="0.5" y="0.5" width="[0-9.]+" height="7"/,
+      );
+      expect(card.svg).not.toMatch(/<rect class="fill-(accent|text-muted)" x=/);
       expect(card.alt).toContain("0 merged of 0 opened");
-      expect(card.alt).toContain("median time to merge —");
+      expect(card.alt).toContain("median time to merge none");
       expect(card.alt).toContain("Across 1 public repo · private work counted, not named.");
     }
   });

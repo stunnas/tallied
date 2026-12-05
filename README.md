@@ -169,8 +169,9 @@ a tally, each week's active days as strokes with every fifth striking the four b
 Rhythm card (`packages/render-cards/src/cards/rhythm.tsx`) draws commits by hour and by weekday, with the busiest of
 each, and coding sessions with their average length; the Pull requests card
 (`packages/render-cards/src/cards/pull-requests.tsx`) draws PRs merged and closed, the reviews given, and median times.
-PR times are kept only in ranges, so a median shows as its range's upper end ("< 24 h"), and the last wait is the
-first-review wait only where `firstReviewTimes` publishes it, otherwise the user's own review response. Core works out
+PR times are kept only in ranges, so a median shows as its range's upper end ("< 24 h", or "30 d+" for the last range),
+and the fourth figure is the median wait for a first review where `firstReviewTimes` publishes it, otherwise the user's
+own review response. Core works out
 every card's figures (`packages/core/src/cards/`). The Activity and Rhythm cards name the time zone they count in, or
 UTC while `tallied.yml` sets none. A card's look is seven settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each card draws all

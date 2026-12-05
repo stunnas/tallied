@@ -17,7 +17,17 @@
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
-import { header, headerTexts, meta, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
+import {
+  header,
+  headerTexts,
+  META_BREAK,
+  meta,
+  spacer,
+  stack,
+  type TitlePart,
+  WORDMARKS,
+  wordSplits,
+} from "./shared/blocks.tsx";
 import { type ColumnChart, columnChart, columnChartTexts } from "./shared/columns.tsx";
 import {
   besideHero,
@@ -25,7 +35,7 @@ import {
   figureGridTexts,
   INSTRUMENT,
   type LabelledFigure,
-  ledgerFigureRows,
+  ledgerFigures,
   ledgerFigureTexts,
   ledgerHalf,
   ledgerHeading,
@@ -76,12 +86,26 @@ const GAPS = { hour: SPACE[1], weekday: SPACE[3] };
 /** An hour of the day as a clock reads it: "12 am", "9 pm". */
 export const clockHour = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
 
-/** Minutes as hours and minutes, "1h 34m", or minutes alone under an hour. */
+/** Minutes as hours and minutes, "1h 34m", or minutes alone under an hour, as the card writes them. */
 export function duration(minutes: number): string {
   const m = Math.round(minutes);
   if (m < 60) return `${m}m`;
   return m % 60 === 0 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
+
+/** Minutes as the alt text says them, so a screen reader reads words: "1 hour 34 minutes". */
+function spokenDuration(minutes: number): string {
+  const m = Math.round(minutes);
+  const hours = Math.floor(m / 60);
+  const parts = [
+    ...(hours > 0 ? [plural(hours, "hour", "hours")] : []),
+    ...(m % 60 > 0 || hours === 0 ? [plural(m % 60, "minute", "minutes")] : []),
+  ];
+  return parts.join(" ");
+}
+
+/** The gap that ends a session, in whole hours where it is one, else as a duration. */
+const gapText = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} h` : duration(minutes));
 
 function textsOf(figures: RhythmFigures): Texts {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
@@ -104,16 +128,18 @@ function textsOf(figures: RhythmFigures): Texts {
     byHour: {
       label: "BY HOUR",
       values: figures.byHour,
+      highlight: figures.busiestHour,
       ticks: HOUR_TICKS.map((at) => ({ at, text: String(at).padStart(2, "0") })),
       centredTicks: false,
     },
     byWeekday: {
       label: "BY WEEKDAY",
       values: figures.byWeekday,
+      highlight: figures.busiestWeekday,
       ticks: WEEKDAYS.map((name, at) => ({ at, text: name.slice(0, 3).toUpperCase() })),
       centredTicks: true,
     },
-    meta: `In ${figures.timezone ?? "UTC"} · a ${figures.sessionGapMinutes / 60} h gap ends a session`,
+    meta: `In ${figures.timezone ?? "UTC"} · a gap over ${gapText(figures.sessionGapMinutes)} ends a session`,
   };
 }
 
@@ -123,9 +149,10 @@ function description(figures: RhythmFigures): string {
     figures.busiestHour === undefined || figures.busiestWeekday === undefined
       ? "no commits"
       : `busiest hour ${clockHour(figures.busiestHour)}, busiest day ${WEEKDAYS[figures.busiestWeekday]}`;
-  const hours = figures.byHour.map((n, hour) => `${String(hour).padStart(2, "0")}: ${count(n)}`).join(", ");
+  const hours = figures.byHour.map((n, hour) => `${clockHour(hour)} ${count(n)}`).join(", ");
   const days = figures.byWeekday.map((n, i) => `${WEEKDAYS[i]} ${count(n)}`).join(", ");
-  return `Rhythm, past year: ${when}; ${plural(figures.sessions, "session", "sessions")}, ${duration(figures.averageMinutes)} on average. Commits by hour: ${hours}. By weekday: ${days}. Times in ${zone}.`;
+  const gap = spokenDuration(figures.sessionGapMinutes);
+  return `Rhythm, past year: ${when}; ${plural(figures.sessions, "session", "sessions")}, ${spokenDuration(figures.averageMinutes)} on average; a gap over ${gap} ends a session. Commits by hour: ${hours}. By weekday: ${days}. Times in ${zone}.`;
 }
 
 export function rhythmCard(figures: RhythmFigures, look: CardLook): CardSpec {
@@ -140,7 +167,7 @@ export function rhythmCard(figures: RhythmFigures, look: CardLook): CardSpec {
       ...layout.texts(t),
       ...columnChartTexts(t.byHour),
       ...columnChartTexts(t.byWeekday),
-      { style: "caption", text: t.meta },
+      ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
     ],
     layout: (ctx) => layout.draw(ctx, t, look),
   };
@@ -199,7 +226,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
         signalHero(ctx, t.hero, t.heroCaption, w),
         charts(ctx, t, w, look),
         figureGrid(ctx, t.sessions, w, 2),
-        meta(ctx, t.meta, w),
+        meta(ctx, t.meta, w, true, true),
       ],
       SPACE[4],
     );
@@ -207,7 +234,11 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const right = w - SIGNAL_BESIDE_X;
   const beside = stack([charts(ctx, t, right, look), figureGrid(ctx, t.sessions, right, 2)], SPACE[4]);
   return stack(
-    [top, besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside), meta(ctx, t.meta, w)],
+    [
+      top,
+      besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside),
+      meta(ctx, t.meta, w, true, true),
+    ],
     SPACE[4],
   );
 }
@@ -219,7 +250,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.figures, w, INSTRUMENT.columns[look.width].grid),
       charts(ctx, t, w, look),
-      meta(ctx, t.meta, w),
+      meta(ctx, t.meta, w, true, true),
     ],
     INSTRUMENT.gap,
   );
@@ -228,24 +259,19 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
 function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const half = ledgerHalf(w);
-  const split = Math.ceil(t.figures.length / 2);
   const section = (chart: ColumnChart, width: number, gap: number) =>
     stack([ledgerSection(ctx, chart.label, width), columnChart(ctx, { ...chart, label: "" }, width, gap)], 0);
   const body =
     look.width === "wide"
       ? [
-          ledgerSideBySide(
-            ledgerFigureRows(ctx, t.figures.slice(0, split), half),
-            ledgerFigureRows(ctx, t.figures.slice(split), half),
-            w,
-          ),
+          ledgerFigures(ctx, t.figures, w, look.width),
           ledgerSideBySide(section(t.byHour, half, GAPS.hour), section(t.byWeekday, half, GAPS.weekday), w),
         ]
       : [
-          ledgerFigureRows(ctx, t.figures, w),
+          ledgerFigures(ctx, t.figures, w, look.width),
           section(t.byHour, w, GAPS.hour),
           spacer(SPACE[3]),
           section(t.byWeekday, w, GAPS.weekday),
         ];
-  return stack([ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, false)], 0);
+  return stack([ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, false, true)], 0);
 }
