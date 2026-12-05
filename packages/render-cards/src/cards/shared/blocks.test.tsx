@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { LayoutContext } from "../../card/render.tsx";
 import { renderSvg } from "../../jsx/render.ts";
-import { breakInTwo, header, WORDMARKS, wordSplits } from "./blocks.tsx";
+import { breakInTwo, header, meta, metaTexts, WORDMARKS, wordSplits } from "./blocks.tsx";
 
 // Every character 10 px wide: a text fits `maxWidth` whole or is cut to fit, with "…".
 const CTX: LayoutContext = {
@@ -56,5 +56,25 @@ describe("breaking a line in two", () => {
 
   test("lists every piece a break may draw", () => {
     expect(wordSplits("a · b · c", " · ")).toEqual(["a · b · c", "a", "b · c", "a · b", "c"]);
+  });
+});
+
+describe("the meta line", () => {
+  const lines = (text: string, w: number) => texts(renderSvg(meta(CTX, text, w, { ruled: false }).tree));
+
+  test("whole when it fits, else broken at a ' · ' that leaves the first line whole", () => {
+    expect(lines("aa · bb", 200)).toEqual(["aa · bb"]);
+    // 17 characters is 170 px: "aaaa · bbbb" (110) fits in 120, the rest goes on.
+    expect(lines("aaaa · bbbb · cc", 120)).toEqual(["aaaa · bbbb", "cc"]);
+  });
+
+  test("a first piece too long for a line takes one of its own, cut, and the rest follows whole", () => {
+    expect(lines("Only octo/a-very-long-name · In UTC · a gap", 140)).toEqual(["Only octo/a-v…", "In UTC · a gap"]);
+    // A single piece too long for a line is one line, cut.
+    expect(lines("Only octo/a-very-long-name", 140)).toEqual(["Only octo/a-v…"]);
+  });
+
+  test("lists every run of its pieces, each a line it may draw", () => {
+    expect(metaTexts("a · b · c").map((t) => t.text)).toEqual(["a", "a · b", "a · b · c", "b", "b · c", "c"]);
   });
 });

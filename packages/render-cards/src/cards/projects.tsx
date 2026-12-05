@@ -314,7 +314,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
         signalHero(ctx, t.hero, t.heroCaption, w),
         ...states(ctx, t, w),
         figureGrid(ctx, t.figures, w, 2),
-        meta(ctx, t.meta, w, { breaks: true }),
+        meta(ctx, t.meta, w),
       ],
       SPACE[4],
     );
@@ -326,7 +326,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       top,
       besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside),
       topRepos(ctx, t, w),
-      meta(ctx, t.meta, w, { breaks: true }),
+      meta(ctx, t.meta, w),
     ],
     SPACE[4],
   );
@@ -342,7 +342,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       figureGrid(ctx, t.allFigures, w, columns),
       ...states(ctx, t, w),
       ...(look.width === "wide" ? [topRepos(ctx, t, w)] : []),
-      meta(ctx, t.meta, w, { breaks: true }),
+      meta(ctx, t.meta, w),
     ],
     INSTRUMENT.gap,
   );
@@ -359,7 +359,7 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       ...(t.parts.length === 0 ? [] : [spacer(SPACE[4]), ...states(ctx, t, w)]),
       ...repos,
       spacer(SPACE[3]),
-      meta(ctx, t.meta, w, { ruled: false, breaks: true }),
+      meta(ctx, t.meta, w, { ruled: false }),
     ],
     0,
   );

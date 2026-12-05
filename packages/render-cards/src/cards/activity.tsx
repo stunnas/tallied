@@ -179,7 +179,7 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], ActivityLayout>> = {
 function signal(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const top = header(ctx, t.title, w, WORDMARKS.signal);
-  const rest = [tally(ctx, figures, t, w, look), key(ctx, t, w), meta(ctx, t.meta, w, { breaks: true })];
+  const rest = [tally(ctx, figures, t, w, look), key(ctx, t, w), meta(ctx, t.meta, w)];
   if (look.width === "narrow") return stack([top, signalHero(ctx, t.hero, t.heroCaption, w), ...rest], SPACE[4]);
   const middle = besideHero(
     signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO),
@@ -196,7 +196,7 @@ function instrument(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look
       figureGrid(ctx, t.figures, w, INSTRUMENT.columns[look.width].grid),
       tally(ctx, figures, t, w, look),
       key(ctx, t, w),
-      meta(ctx, t.meta, w, { breaks: true }),
+      meta(ctx, t.meta, w),
     ],
     INSTRUMENT.gap,
   );
@@ -213,7 +213,7 @@ function ledger(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: Ca
       spacer(SPACE[3]),
       key(ctx, t, w),
       spacer(SPACE[3]),
-      meta(ctx, t.meta, w, { ruled: false, breaks: true }),
+      meta(ctx, t.meta, w, { ruled: false }),
     ],
     0,
   );

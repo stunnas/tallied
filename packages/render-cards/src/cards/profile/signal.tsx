@@ -43,7 +43,7 @@ function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: Car
   ];
   if (t.languages.length > 0) blocks.push(legend(ctx, t.languages, w, 2, look.mode));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, t.meta, w, { breaks: true }));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, GAP);
 }
 
@@ -61,7 +61,7 @@ function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardL
   const middle = besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), column);
   const blocks = [header(ctx, t.title, w, WORDMARKS.signal), middle];
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, t.meta, w, { breaks: true }));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, GAP);
 }
 

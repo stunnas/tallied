@@ -3,7 +3,8 @@
 // each as its approved design draws it, with the pieces every card shares in shared/ and the trophy row in
 // profile/trophies.tsx. Every layout says the same
 // things: the login, commits, PRs merged and reviews in the past year, the current streak, up to four languages and
-// Other, an optional row of up to three trophies, and a meta line counting repos, private ones never named. So the
+// Other, an optional row of up to three trophies, and a meta line counting repos, private ones never named (or, on a
+// scoped card, naming its group or repo). So the
 // card's <desc> and alt text are the same in every layout.
 //
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose

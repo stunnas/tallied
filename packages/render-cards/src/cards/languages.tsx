@@ -204,13 +204,13 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   if (look.width === "narrow") {
     const blocks = [top, signalHero(ctx, t.hero, t.heroCaption, w), bar(t.rows, w)];
     if (t.rows.length > 0) blocks.push(table(ctx, t.rows, w, look));
-    blocks.push(meta(ctx, t.meta, w, { breaks: true }));
+    blocks.push(meta(ctx, t.meta, w));
     return stack(blocks, SPACE[4]);
   }
   const right = w - SIGNAL_BESIDE_X;
   const column = stack([bar(t.rows, right), ...(t.rows.length > 0 ? [table(ctx, t.rows, right, look)] : [])], SPACE[4]);
   const middle = besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), column);
-  return stack([top, middle, meta(ctx, t.meta, w, { breaks: true })], SPACE[4]);
+  return stack([top, middle, meta(ctx, t.meta, w)], SPACE[4]);
 }
 
 /** The table: a 16 px mark, as drawn; the share's column fits "100%" and the lines' fits "999.9k lines". */
@@ -276,7 +276,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
     bar(t.rows, w),
   ];
   if (t.rows.length > 0) blocks.push(legend(ctx, t.rows, w, columns.legend, look.mode));
-  blocks.push(meta(ctx, t.meta, w, { breaks: true }));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, INSTRUMENT.gap);
 }
 
@@ -299,6 +299,6 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       blocks.push(ledgerSection(ctx, LANGUAGES_SECTION, w), ledgerLanguageRows(ctx, t.rows, ledgerValue, w, look.mode));
     }
   }
-  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false, breaks: true }));
+  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false }));
   return stack(blocks, 0);
 }

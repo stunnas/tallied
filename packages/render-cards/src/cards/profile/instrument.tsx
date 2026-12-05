@@ -30,6 +30,6 @@ export function instrument(ctx: LayoutContext, figures: ProfileFigures, t: Texts
   ];
   if (t.languages.length > 0) blocks.push(legend(ctx, t.languages, w, columns.legend, look.mode));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, t.meta, w, { breaks: true }));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, INSTRUMENT.gap);
 }

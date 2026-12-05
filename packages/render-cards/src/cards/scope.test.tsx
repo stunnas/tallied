@@ -172,7 +172,10 @@ describe.each(cards(LONG))("the %s card for the longest repo name", (name, title
       if (name === "profile")
         expect(texts.some((t) => t.toLowerCase().startsWith("commits in ") && t.endsWith("…"))).toBe(true);
       // However long the scope, the card's own meta words come after it, whole: the scope takes a line of its own.
-      expect(texts.join(" ")).toContain(OWN_META[name] ?? "");
+      const own = OWN_META[name];
+      if (own !== undefined) expect(texts.join(" ")).toContain(own);
+      // The cards with no words of their own after the scope draw it alone.
+      else expect(texts.some((t) => t.startsWith("Only ") && t.endsWith("…"))).toBe(true);
     },
   );
 });

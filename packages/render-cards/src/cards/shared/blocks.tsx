@@ -137,17 +137,17 @@ function metaLines(ctx: LayoutContext, text: string, w: number) {
 }
 
 /**
- * The meta line, in muted captions, under a hairline rule unless `ruled` is false. With `breaks`, a line too long for
- * `w` breaks at a META_BREAK, which is dropped (metaLines; the card's texts must list metaTexts(text)).
+ * The meta line, in muted captions, under a hairline rule unless `ruled` is false. A line too long for `w` breaks at a
+ * META_BREAK, which is dropped (metaLines; the card's texts must list metaTexts(text)).
  */
 export function meta(
   ctx: LayoutContext,
   text: string,
   w: number,
-  { ruled = true, breaks = false }: { readonly ruled?: boolean; readonly breaks?: boolean } = {},
+  { ruled = true }: { readonly ruled?: boolean } = {},
 ): Layout {
   const top = ruled ? CARD.borderWidth + SPACE[3] : 0;
-  const lines = breaks ? metaLines(ctx, text, w) : [ctx.fit("caption", text, w)];
+  const lines = metaLines(ctx, text, w);
   return {
     height: top + lines.length * lineHeight("caption"),
     tree: (
