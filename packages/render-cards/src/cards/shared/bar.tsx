@@ -1,12 +1,15 @@
 /** @jsxImportSource @tallied/render-cards */
-// A segmented bar, as the Languages bar and the Pull requests card's merged-and-closed bar draw it: one segment per
+// A segmented bar, as the Languages bar and the Pull requests, Commit style and Projects cards draw it: one segment per
 // part, each its share of the width (but at least SEGMENT_LEAST, or an outline's outlineLeast, taken from the largest,
 // so a tiny share still shows),
 // filled in its own paint or, where a part asks, outlined in it, a gap between them, and round ends. Filled segments get
 // their round ends from a clip the shape of the whole bar; an outlined one is drawn as its own path, square where it
 // meets a neighbour and round at the bar's end, so its stroke isn't cut. With nothing to show, the bar is an outline in
-// the subtle border color, the only part of a bar drawn in that color, so it can't be taken for a filled bar in a preset
+// the subtle border color, the only part of a bar drawn in that role, so it can't be taken for a filled bar in a preset
 // where a segment's color and the border are close (High contrast). Sizes come from the space scale.
+//
+// barWithLegend() draws the bar with a legend under it, a swatch and a text for each part, as the Pull requests, Commit
+// style and Projects cards show it.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { Layout, LayoutContext } from "../../card/render.tsx";
@@ -145,9 +148,11 @@ export function barLegendTexts(parts: readonly LabelledPart[]) {
 
 /**
  * `parts` as a segmented bar (clipped by `id`) with a legend under it: a swatch for each part, filled or outlined as its
- * segment is, and its text, wrapping when they don't fit. A part with no share still has its entry ("Closed 0").
+ * segment is, and its text, wrapping when they don't fit. A part with no share still has its entry ("Closed 0"); with
+ * no parts at all, the empty bar alone.
  */
 export function barWithLegend(ctx: LayoutContext, parts: readonly LabelledPart[], w: number, id: string): Layout {
+  if (parts.length === 0) return segmentedBar(parts, w, id);
   return stack([segmentedBar(parts, w, id), legend(ctx, parts, w)], SPACE[3]);
 }
 

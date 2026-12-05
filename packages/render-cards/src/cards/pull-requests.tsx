@@ -20,7 +20,7 @@
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
-import { barWithLegend, type LabelledPart } from "./shared/bar.tsx";
+import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
 import {
   header,
   headerTexts,
@@ -76,8 +76,8 @@ interface Texts {
   readonly figures: readonly LabelledFigure[];
   /** Instrument's and Ledger's six. */
   readonly allFigures: readonly LabelledFigure[];
-  /** Each outcome's legend entry, with the outcome it stands for. */
-  readonly legend: readonly { readonly text: string; readonly outcome: (typeof OUTCOMES)[number] }[];
+  /** The bar's parts, merged then closed, each with its legend entry (shared/bar.tsx). */
+  readonly parts: readonly LabelledPart[];
   readonly meta: string;
 }
 
@@ -121,9 +121,9 @@ function textsOf(figures: PullRequestsFigures): Texts {
       { label: "Pull requests opened", value: count(figures.opened) },
       ...figuresOf,
     ],
-    legend: [
-      { text: `Merged ${count(figures.merged)}`, outcome: OUTCOMES[0] },
-      { text: `Closed ${count(figures.closed)}`, outcome: OUTCOMES[1] },
+    parts: [
+      { text: `Merged ${count(figures.merged)}`, share: outcomeShare(figures, figures.merged), ...OUTCOMES.merged },
+      { text: `Closed ${count(figures.closed)}`, share: outcomeShare(figures, figures.closed), ...OUTCOMES.closed },
     ],
     meta: `Across ${reposText(figures.repos)}`,
   };
@@ -144,16 +144,16 @@ export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): 
     description: description(figures),
     texts: [
       ...layout.texts(t),
-      ...t.legend.map(({ text }) => ({ style: "label-mono" as const, text })),
+      ...barLegendTexts(t.parts),
       ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
     ],
-    layout: (ctx) => layout.draw(ctx, figures, t, look),
+    layout: (ctx) => layout.draw(ctx, t, look),
   };
 }
 
 interface PullRequestsLayout {
   texts(t: Texts): CardText[];
-  draw(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout;
+  draw(ctx: LayoutContext, t: Texts, look: CardLook): Layout;
 }
 
 const LAYOUTS: Readonly<Record<CardLook["layout"], PullRequestsLayout>> = {
@@ -179,23 +179,18 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], PullRequestsLayout>> = {
  * Each outcome's paint: merged filled in the accent, closed outlined in the muted text color, so the two differ by shape
  * as well as color, which matters where a preset's accent and muted text are close (High contrast).
  */
-const OUTCOMES = [
-  { paint: "accent", outline: false },
-  { paint: "text-muted", outline: true },
-] as const;
+const OUTCOMES = {
+  merged: { paint: "accent", outline: false },
+  closed: { paint: "text-muted", outline: true },
+} as const;
 
-/** Merged and closed as one bar, each its share, with a legend (shared/bar.tsx); with neither, an empty bar. */
-function outcomes(figures: PullRequestsFigures, t: Texts): readonly LabelledPart[] {
-  const total = figures.merged + figures.closed;
-  const share = (n: number) => (total === 0 ? 0 : n / total);
-  return t.legend.map(({ text, outcome }, i) => ({
-    text,
-    share: share(i === 0 ? figures.merged : figures.closed),
-    ...outcome,
-  }));
-}
+/** An outcome's share of the bar, merged and closed together; 0 with neither, which draws an empty bar. */
+const outcomeShare = (figures: PullRequestsFigures, n: number) =>
+  figures.merged + figures.closed === 0 ? 0 : n / (figures.merged + figures.closed);
 
-function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
+const outcomes = (ctx: LayoutContext, t: Texts, w: number) => barWithLegend(ctx, t.parts, w, "outcome-bar");
+
+function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const top = header(ctx, t.title, w, WORDMARKS.signal);
   if (look.width === "narrow") {
@@ -203,7 +198,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
       [
         top,
         signalHero(ctx, t.hero, t.heroCaption, w),
-        barWithLegend(ctx, outcomes(figures, t), w, "outcome-bar"),
+        outcomes(ctx, t, w),
         figureGrid(ctx, t.figures, w, 2),
         meta(ctx, t.meta, w, { breaks: true }),
       ],
@@ -211,13 +206,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
     );
   }
   const right = w - SIGNAL_BESIDE_X;
-  const beside = stack(
-    [
-      barWithLegend(ctx, outcomes(figures, t), right, "outcome-bar"),
-      figureGrid(ctx, t.figures, right, t.figures.length, 2),
-    ],
-    SPACE[4],
-  );
+  const beside = stack([outcomes(ctx, t, right), figureGrid(ctx, t.figures, right, t.figures.length, 2)], SPACE[4]);
   return stack(
     [
       top,
@@ -228,7 +217,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
   );
 }
 
-function instrument(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
+function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   // Six figures sit three to a row wide, two even rows, where Instrument's four columns would leave two alone.
   const columns = look.width === "wide" ? 3 : INSTRUMENT.columns.narrow.grid;
@@ -236,21 +225,21 @@ function instrument(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, 
     [
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.allFigures, w, columns),
-      barWithLegend(ctx, outcomes(figures, t), w, "outcome-bar"),
+      outcomes(ctx, t, w),
       meta(ctx, t.meta, w, { breaks: true }),
     ],
     INSTRUMENT.gap,
   );
 }
 
-function ledger(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
+function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   return stack(
     [
       ledgerHeading(ctx, t.title, w),
       ledgerFigures(ctx, t.allFigures, w, look.width),
       spacer(SPACE[4]),
-      barWithLegend(ctx, outcomes(figures, t), w, "outcome-bar"),
+      outcomes(ctx, t, w),
       spacer(SPACE[3]),
       meta(ctx, t.meta, w, { ruled: false, breaks: true }),
     ],

@@ -8,9 +8,10 @@
 //   and its legend, and the meta line.
 //
 // Commit sizes and subject lengths are kept only by range (core's commits/commit-style.ts), so the typical size and the
-// median subject length show as the upper end of the range holding the middle commit ("< 50"), or "5,001+" for the last (imports),
-// with no end. The bar names the four most common types, in the preset's chart colors, and folds the rest, and commits
-// with no type, into Other, in the last chart color.
+// median subject length show as the upper end of the range holding the middle commit ("< 50"), or the last range's start
+// with a plus, with no end ("5,001+" for size, the imports; "100+" for a subject). The bar names the four most common types, in the preset's chart colors, and folds the rest, and commits
+// with no type, into Other, in the last chart color; with no commits the bar is empty and has no legend. Merges are
+// skipped throughout (core's cards/commit-style.ts says how).
 //
 // It takes figures, not the data file: what each counts is core's job (core's cards/commit-style.ts, whose
 // CommitStyleFigures this mirrors; the Action's cards test keeps the two in step).
@@ -78,7 +79,7 @@ export interface CommitStyleFigures {
   readonly conventionalShare: number;
   /** The subject-length range, in characters, holding the middle commit; undefined with none. */
   readonly subjectLength: CountRange | undefined;
-  /** Commits under `smallLines` lines changed, out of all; undefined where lines aren't shown or with none. */
+  /** Commits under `smallLines` lines changed, out of those with a size; undefined where lines aren't shown or with none. */
   readonly smallShare: number | undefined;
   readonly smallLines: number;
 }
@@ -95,15 +96,14 @@ interface Texts {
   readonly meta: string;
 }
 
-/** A range as its upper end: "< 50"; "1,000+" for the last, with no end; "—" for none. */
+/** A range as its upper end: "< 50"; "5,001+" for the last, with no end; "—" for none. */
 export function below(range: CountRange | undefined): string {
   if (range === undefined) return "—";
   return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
 }
 
-/** A range as the alt text says it: "under 50", "1,000 or more", "none". */
-function spokenBelow(range: CountRange | undefined): string {
-  if (range === undefined) return "none";
+/** A range as the alt text says it: "under 50", "5,001 or more". */
+function spokenBelow(range: CountRange): string {
   return range.to === undefined ? `${count(range.from)} or more` : `under ${count(range.to + 1)}`;
 }
 
@@ -123,7 +123,7 @@ function textsOf(figures: CommitStyleFigures): Texts {
       share: t.share,
       paint: CHARTS[i] ?? OTHER_PAINT,
     })),
-    ...(figures.other > 0 || figures.types.length === 0
+    ...(figures.other > 0
       ? [{ text: `Other ${percent(figures.other)}`, share: figures.other, paint: OTHER_PAINT }]
       : []),
   ];
@@ -150,13 +150,22 @@ function textsOf(figures: CommitStyleFigures): Texts {
   };
 }
 
-function description(figures: CommitStyleFigures): string {
-  const types =
-    figures.types.length === 0
-      ? "no commit types"
-      : `${figures.types.map((t) => `${typeName(t.type)} ${percent(t.share)}`).join(", ")}, other ${percent(figures.other)}`;
-  const small = figures.smallShare === undefined ? "not shown" : percent(figures.smallShare);
-  return `Commit style, past year: ${plural(figures.commits, "commit", "commits")}, merges skipped; a typical commit changes ${spokenBelow(figures.typicalSize)} lines. Types: ${types}. Conventional messages: ${figures.commits === 0 ? "none" : percent(figures.conventionalShare)}; median subject length ${spokenBelow(figures.subjectLength)} characters; small commits, under ${count(figures.smallLines)} lines: ${small}.`;
+/** Everything the card says, in words: the types as the legend lists them, and what isn't shown said so. */
+function description(figures: CommitStyleFigures, parts: readonly LabelledPart[]): string {
+  if (figures.commits === 0) return "Commit style, past year: no commits in the past year, merges skipped.";
+  const size =
+    figures.typicalSize === undefined
+      ? "commit sizes not shown"
+      : `a typical commit changes ${spokenBelow(figures.typicalSize)} lines`;
+  const subject =
+    figures.subjectLength === undefined
+      ? "no median subject length"
+      : `median subject length ${spokenBelow(figures.subjectLength)} characters`;
+  const small =
+    figures.smallShare === undefined
+      ? "small commits not shown"
+      : `small commits, under ${count(figures.smallLines)} lines: ${percent(figures.smallShare)}`;
+  return `Commit style, past year: ${plural(figures.commits, "commit", "commits")}, merges skipped; ${size}. Types: ${parts.map((p) => p.text).join(", ")}. Conventional messages: ${percent(figures.conventionalShare)}; ${subject}; ${small}.`;
 }
 
 export function commitStyleCard(figures: CommitStyleFigures, look: CardLook): CardSpec {
@@ -166,7 +175,7 @@ export function commitStyleCard(figures: CommitStyleFigures, look: CardLook): Ca
   return {
     look,
     title: "Tallied commit style card",
-    description: description(figures),
+    description: description(figures, t.parts),
     texts: [
       ...layout.texts(t),
       ...barLegendTexts(t.parts),

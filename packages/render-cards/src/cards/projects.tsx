@@ -39,6 +39,7 @@ import {
   figureGridTexts,
   INSTRUMENT,
   type LabelledFigure,
+  LEDGER_ROW,
   ledgerFigures,
   ledgerFigureTexts,
   ledgerHeading,
@@ -53,7 +54,10 @@ import { compact, count, percent, plural, reposText } from "./shared/words.ts";
 export interface ProjectsFigures {
   /** Public and named repos the user was active in over the year. */
   readonly reposActive: number;
-  /** Public and named repos active within the last 180 days, and the rest, quiet. */
+  /**
+   * Every public and named repo, not only those with activity in the year: active within the last 180 days (core's
+   * DORMANT_AFTER_DAYS), and the rest, quiet.
+   */
   readonly active: number;
   readonly quiet: number;
   readonly stars: number;
@@ -80,6 +84,7 @@ interface Texts {
 }
 
 const REPOS = "REPOS";
+/** A repo's stars as the list draws them, "1.2k stars"; the alt text says them in full. */
 const stars = (n: number) => (n === 1 ? "1 star" : `${compact(n)} stars`);
 const releaseCount = (n: number) => (n === 0 ? "No releases" : plural(n, "release", "releases"));
 
@@ -107,8 +112,10 @@ function textsOf(figures: ProjectsFigures): Texts {
       { label: "Test share", value: tests },
     ],
     parts: [
-      { text: `Active ${count(figures.active)}`, share: share(figures.active), paint: "chart-1" },
-      { text: `Quiet ${count(figures.quiet)}`, share: share(figures.quiet), paint: "chart-3" },
+      // As the Pull requests card's merged and closed: active filled in the accent, quiet outlined in the muted text
+      // color, so the two differ by shape as well as color where a preset's colors are close (Matrix, High contrast).
+      { text: `Active ${count(figures.active)}`, share: share(figures.active), paint: "accent" },
+      { text: `Quiet ${count(figures.quiet)}`, share: share(figures.quiet), paint: "text-muted", outline: true },
     ],
     top: figures.top.map((repo) => ({
       name: repo.name,
@@ -123,11 +130,11 @@ function description(figures: ProjectsFigures): string {
   const top =
     figures.top.length === 0
       ? "No public repos to list."
-      : `Top public repos: ${figures.top.map((r) => `${r.name}, ${stars(r.stars)}, ${releaseCount(r.releases).toLowerCase()}`).join("; ")}.`;
+      : `Top public repos: ${figures.top.map((r) => `${r.name}, ${plural(r.stars, "star", "stars")}, ${releaseCount(r.releases).toLowerCase()}`).join("; ")}.`;
   const followers =
     figures.followers === undefined ? "followers not shown" : plural(figures.followers, "follower", "followers");
   const tests = figures.testShare === undefined ? "not shown" : percent(figures.testShare);
-  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity; ${count(figures.active)} active and ${count(figures.quiet)} quiet. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
+  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity. Of ${plural(figures.active + figures.quiet, "public or named repo", "public and named repos")}, ${count(figures.active)} active and ${count(figures.quiet)} quiet, with no activity in 180 days. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
 }
 
 export function projectsCard(figures: ProjectsFigures, look: CardLook): CardSpec {
@@ -190,44 +197,42 @@ const ROW = { padY: SPACE[2], gap: SPACE[6] };
 
 /**
  * The top public repos, one ruled row each: the name, then its stars and its releases in two columns at the right, each
- * as wide as its widest entry. A long name is cut; the figures always show. Nothing when there are none.
+ * as wide as its widest entry. A long name is cut; the figures always show. Nothing when there are none. `row` sets the
+ * padding and band, Ledger's own in that layout so these rows match its figure rows.
  */
-function topRepos(ctx: LayoutContext, t: Texts, w: number): Layout {
+function topRepos(
+  ctx: LayoutContext,
+  t: Texts,
+  w: number,
+  row: { padY: number; band: number } = { padY: ROW.padY, band: lineHeight("body") },
+): Layout {
   if (t.top.length === 0) return { height: 0, tree: null };
-  const fitted = t.top.map((repo) => ({
+  const rows = t.top.map((repo) => ({
+    name: repo.name,
     stars: ctx.fit("label-mono", repo.stars, w),
     releases: ctx.fit("label-mono", repo.releases, w),
   }));
-  const releasesWidth = Math.max(...fitted.map((f) => f.releases.width));
-  const starsWidth = Math.max(...fitted.map((f) => f.stars.width));
+  const releasesWidth = Math.max(...rows.map((r) => r.releases.width));
+  const starsWidth = Math.max(...rows.map((r) => r.stars.width));
   const starsRight = w - releasesWidth - ROW.gap;
   const nameWidth = starsRight - starsWidth - ROW.gap;
-  const rowHeight = ROW.padY * 2 + lineHeight("body") + CARD.borderWidth;
-  const trees = t.top.map((repo, i) => {
-    const f = fitted[i];
-    return (
-      <g transform={`translate(0 ${i * rowHeight})`}>
-        <Line style="body" fitted={ctx.fit("body", repo.name, nameWidth)} y={baseline("body", ROW.padY)} />
-        <Line
-          style="label-mono"
-          fitted={f?.stars ?? ctx.fit("label-mono", repo.stars, w)}
-          x={starsRight}
-          anchor="end"
-          y={baseline("label-mono", ROW.padY + (lineHeight("body") - lineHeight("label-mono")) / 2)}
-          color="text.muted"
-        />
-        <Line
-          style="label-mono"
-          fitted={f?.releases ?? ctx.fit("label-mono", repo.releases, w)}
-          x={w}
-          anchor="end"
-          y={baseline("label-mono", ROW.padY + (lineHeight("body") - lineHeight("label-mono")) / 2)}
-          color="text.muted"
-        />
-        <rect class="fill-border-subtle" y={rowHeight - CARD.borderWidth} width={w} height={CARD.borderWidth} />
-      </g>
-    );
-  });
+  const rowHeight = row.padY * 2 + row.band + CARD.borderWidth;
+  const inBand = (style: "body" | "label-mono") => baseline(style, row.padY + (row.band - lineHeight(style)) / 2);
+  const trees = rows.map((r, i) => (
+    <g transform={`translate(0 ${i * rowHeight})`}>
+      <Line style="body" fitted={ctx.fit("body", r.name, nameWidth)} y={inBand("body")} />
+      <Line
+        style="label-mono"
+        fitted={r.stars}
+        x={starsRight}
+        anchor="end"
+        y={inBand("label-mono")}
+        color="text.muted"
+      />
+      <Line style="label-mono" fitted={r.releases} x={w} anchor="end" y={inBand("label-mono")} color="text.muted" />
+      <rect class="fill-border-subtle" y={rowHeight - CARD.borderWidth} width={w} height={CARD.borderWidth} />
+    </g>
+  ));
   return { height: t.top.length * rowHeight, tree: <>{trees}</> };
 }
 
@@ -277,7 +282,8 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
 
 function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const repos = look.width === "wide" && t.top.length > 0 ? [ledgerSection(ctx, REPOS, w), topRepos(ctx, t, w)] : [];
+  const repos =
+    look.width === "wide" && t.top.length > 0 ? [ledgerSection(ctx, REPOS, w), topRepos(ctx, t, w, LEDGER_ROW)] : [];
   return stack(
     [
       ledgerHeading(ctx, t.title, w),
