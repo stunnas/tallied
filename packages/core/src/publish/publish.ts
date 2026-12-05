@@ -35,7 +35,7 @@ import {
   emptyCommitStyle,
   LINE_FIELDS,
 } from "./collected.ts";
-import { planExposure } from "./exposure.ts";
+import { type Exposure, planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
 import { addCounts } from "./sparse.ts";
 
@@ -46,11 +46,16 @@ const COUNT_FIELDS = ACTIVITY_FIELDS.filter(
   (f): f is Exclude<(typeof ACTIVITY_FIELDS)[number], LineField> => !(LINE_FIELDS as readonly string[]).includes(f),
 );
 
-export function publish(collected: Collected, config: ResolvedConfig): DataFile {
-  const exposure = planExposure(collected, {
+/** Which repos `config` gives their own rows, and their keys: what publish writes, for code that needs the keys too. */
+export function exposureOf(collected: Collected, config: ResolvedConfig): Exposure {
+  return planExposure(collected, {
     anonymousRows: config.private.anonymousRows,
     namedRepos: config.named.repos,
   });
+}
+
+export function publish(collected: Collected, config: ResolvedConfig): DataFile {
+  const exposure = exposureOf(collected, config);
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
   const reposById = new Map(collected.repos.map((r) => [r.id, r]));
   const dayOf = dayFormatter(collected.timezone);
