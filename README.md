@@ -25,28 +25,29 @@ Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/wor
 which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); and, for
 the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
 
-| Command                                                    | What it does                                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off         |
-| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                      |
-| `bun run format`                                           | Fixes formatting and safe lint issues                                         |
-| `bun run typecheck`                                        | Type-checks everything in strict mode                                         |
-| `bun run test`                                             | Runs the tests                                                                |
-| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source            |
-| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                         |
-| `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/` |
-| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                 |
-| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size  |
-| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included           |
-| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with a token that sees no private repo            |
+| Command                                                    | What it does                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off           |
+| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                        |
+| `bun run format`                                           | Fixes formatting and safe lint issues                                           |
+| `bun run typecheck`                                        | Type-checks everything in strict mode                                           |
+| `bun run test`                                             | Runs the tests                                                                  |
+| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source              |
+| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                           |
+| `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/`   |
+| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                   |
+| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size    |
+| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included             |
+| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with an App installation token on public repos only |
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
 or a push. It runs the Action's read path against GitHub's real API for one public account (`stunnas`), with the
-template's `tallied.yml`, and checks the data file with the leak test and its schema. The workflow's own token acts for
-no user, so the reads that ask who the token is are answered for that account: its identity and followers from its
-public profile, and its own repo list as empty. The check reads public data only: before collecting it asks GitHub for
-the token's private repos and stops unless GitHub refuses or lists none, and it fails on any private repo collected. To
+template's `tallied.yml`, and checks the data file with the leak test and its schema. The workflow's own token is an App
+installation token, as a run's is, so the check reads exactly as a run does: the user is that account, looked up by
+login, and the source's owner is the account the installation belongs to. The check reads public data only: before
+collecting it reads the repos the token's installation can read and stops unless GitHub marks every one public, and it
+fails on any private repo collected. To
 prove it really read, the account's commits, PRs and releases in `stunnas/tallied` over 2026-12-01 to 2026-12-03 must
 match fixed figures exactly (`packages/action/src/live-check.ts`). A red run blocks nothing; it means GitHub, or
 Tallied's reading of it, changed.
@@ -88,8 +89,8 @@ an unnamed private repo's never appear, even in a total. The file also says whet
 leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What Tallied never publishes is a name or identifier you
 haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
 choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
-the source token's repo selection keeps it out of the counts; a public repo can't be left out yet, since every token can
-read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
+the run App's repo selection for that owner keeps it out of the counts; a public repo can't be left out yet, since every
+token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
 them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
 
 - Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
