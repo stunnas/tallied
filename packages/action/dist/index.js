@@ -19745,6 +19745,7 @@ function resolveConfig(config) {
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
     firstReviewTimes: config.firstReviewTimes ?? DEFAULTS.firstReviewTimes,
+    splitCard: true,
     countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
     exclude: config.exclude ?? [],
@@ -20959,7 +20960,10 @@ var ApprovedSettings = _Object_({
   namedRepos: _Array_(RepoNodeId, { maxItems: 500 }),
   namedOwners: _Array_(OwnerLogin, { maxItems: 100 }),
   showCount: Boolean2(),
-  firstReviewTimes: Boolean2()
+  firstReviewTimes: Boolean2(),
+  splitCard: Boolean2({
+    description: "Whether the Split card, public against private, is published: true once the Tallied repo's owner has approved its first publish."
+  })
 }, { additionalProperties: false });
 var DataFileSchema = _Object_({
   schemaVersion: SchemaVersion,
@@ -21316,7 +21320,8 @@ function publish(collected, config) {
       namedRepos: [...config.named.repos],
       namedOwners: [...config.named.owners],
       showCount: config.private.showCount,
-      firstReviewTimes: config.firstReviewTimes
+      firstReviewTimes: config.firstReviewTimes,
+      splitCard: config.splitCard
     },
     repos: [...exposure.shown.entries()].map(([id, shown]) => withReach(shown, reposById.get(id), dayOf)),
     days,
@@ -21438,6 +21443,8 @@ function wideningChanges(config, approved) {
   if (config.firstReviewTimes && !ok.firstReviewTimes) {
     changes.push({ kind: "first-review-times", path: "/firstReviewTimes" });
   }
+  if (config.splitCard && !ok.splitCard)
+    changes.push({ kind: "split-card", path: "/cards" });
   return changes;
 }
 function narrowToApproved(config, approved) {
@@ -21460,7 +21467,8 @@ function narrowToApproved(config, approved) {
       }),
       showCount: config.private.showCount && ok.showCount
     },
-    firstReviewTimes: config.firstReviewTimes && ok.firstReviewTimes
+    firstReviewTimes: config.firstReviewTimes && ok.firstReviewTimes,
+    splitCard: config.splitCard && ok.splitCard
   };
 }
 function approvedLookup(approved) {
@@ -21475,7 +21483,8 @@ ${s.secret}`;
     owner: (login) => owners.has(login.toLowerCase()),
     rows: new Map((approved?.anonymousRows ?? []).map((r) => [r.id, r.show])),
     showCount: approved?.showCount === true,
-    firstReviewTimes: approved?.firstReviewTimes === true
+    firstReviewTimes: approved?.firstReviewTimes === true,
+    splitCard: approved?.splitCard === true
   };
 }
 function describeChange(change) {
@@ -21494,6 +21503,8 @@ function describeChange(change) {
       return `${change.path}: the private-repo count turned on`;
     case "first-review-times":
       return `${change.path}: first-review times, a collaborator's timing, turned on`;
+    case "split-card":
+      return `${change.path}: the Split card, your public against your private work, published for the first time`;
   }
 }
 function rank(level) {
@@ -34327,10 +34338,12 @@ async function drawCards(input) {
       spec: (width) => cardSpec(entry.card, input, scope, look(width))
     });
   });
-  planned.push({
-    path: `${CARDS_DIR}/split`,
-    spec: (width) => splitCard(splitFigures(input.dataFile), look(width))
-  });
+  if (config.splitCard) {
+    planned.push({
+      path: `${CARDS_DIR}/split`,
+      spec: (width) => splitCard(splitFigures(input.dataFile), look(width))
+    });
+  }
   const files = [];
   const fonts = new Map;
   const images = [];
