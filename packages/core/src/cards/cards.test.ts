@@ -244,7 +244,12 @@ describe("the Pull requests card's figures", () => {
       day(FIRST, { prsOpened: 4, prsMerged: 3, prsClosed: 1, prMergeHours: { "1": 2, "3": 1 } }),
       day("2026-06-01", { reviews: 4, reviewComments: 6, reviewResponseHours: { "0": 3, "2": 1 } }),
     ];
-    const figures = pullRequestsFigures(file(days, { repos: [{ key: "r1", kind: "public", name: "octo/one" }] }));
+    // A named private repo isn't public, so it isn't in the public count.
+    const repos: DataFile["repos"] = [
+      { key: "r1", kind: "public", name: "octo/one" },
+      { key: "r2", kind: "named", name: "octo/two" },
+    ];
+    const figures = pullRequestsFigures(file(days, { repos }));
     expect([figures.opened, figures.merged, figures.closed]).toEqual([4, 3, 1]);
     expect(figures.mergeTime).toEqual({ fromHours: 1, toHours: 4 });
     expect([figures.reviews, figures.commentsPerReview]).toEqual([4, 1.5]);

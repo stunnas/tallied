@@ -36,3 +36,14 @@ export function withColor<L extends { readonly name: string }>(
   const color = languageColor(language.name);
   return color === undefined ? language : { ...language, color };
 }
+
+/**
+ * The repos a card counts: the public repos the file names, and the private ones by number only when the file publishes
+ * it (private.showCount), never by name.
+ */
+export function cardRepos(file: DataFile): { readonly public: number; readonly private?: number } {
+  return {
+    public: file.repos.filter((repo) => repo.kind === "public").length,
+    ...(file.privateRepos === undefined ? {} : { private: file.privateRepos }),
+  };
+}

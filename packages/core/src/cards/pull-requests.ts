@@ -9,12 +9,12 @@
 // - reviews and commentsPerReview: the user's reviews of others' PRs, and their comments per review (0 with none).
 // - waitTime: the range holding the middle wait, either for someone else's first review of the user's PRs
 //   (`firstReview`), where the file publishes those (tallied.yml's firstReviewTimes), or else for the user's response
-//   to a review request (`response`); undefined with none.
+//   to a review request (`response`); its range undefined with none.
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
 
 import { prFlow, reviewDepth, type TimeBins } from "../metrics/pr-and-review.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { pastYear } from "./year.ts";
+import { cardRepos, pastYear } from "./year.ts";
 
 /** A time range in hours, from `fromHours` up to `toHours`, which is undefined for the last range, with no end. */
 export interface HourRange {
@@ -53,9 +53,6 @@ export function pullRequestsFigures(file: DataFile): PullRequestsFigures {
       flow.firstReviewWait === undefined
         ? { kind: "response", range: medianRange(depth.responseTime) }
         : { kind: "firstReview", range: medianRange(flow.firstReviewWait) },
-    repos: {
-      public: file.repos.filter((repo) => repo.kind === "public").length,
-      ...(file.privateRepos === undefined ? {} : { private: file.privateRepos }),
-    },
+    repos: cardRepos(file),
   };
 }

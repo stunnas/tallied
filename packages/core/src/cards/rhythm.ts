@@ -4,7 +4,7 @@
 // - byHour: commits by hour of day, 24 entries from midnight; byWeekday: by weekday, 7 entries from Monday; both in
 //   the file's time zone. busiestHour and busiestWeekday: each one's largest entry (the earliest on a tie), undefined
 //   with no commits.
-// - sessions: coding sessions, a run of commits with no gap of SESSION_GAP_MINUTES or more; averageMinutes: their
+// - sessions: coding sessions, a run of commits with no gap of more than SESSION_GAP_MINUTES (commits/commit-style.ts); averageMinutes: their
 //   total minutes over their count, 0 with none. sessionGapMinutes: that gap.
 // - timezone: the IANA zone hours count in, or undefined while tallied.yml sets none and they count in UTC.
 
