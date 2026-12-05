@@ -344,6 +344,30 @@
           ],
           "description": "logo to mark each language with its logo where it has one; square for a square in its color. Default logo."
         },
+        "languageLogos": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "respect"
+            },
+            {
+              "type": "string",
+              "const": "recolor"
+            }
+          ],
+          "description": "respect to draw each logo as its owner allows (in its own colors where the owner asks that it not be recolored, or in black or white on a card that takes the preset's colors); recolor to tint every logo in its language's color, against some owners' rules. Default respect."
+        },
+        "languageColorOverrides": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          },
+          "maxProperties": 100,
+          "description": "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick; still fitted to reach 3:1 on the card. Leave a language out for its default color."
+        },
         "trophies": {
           "type": "array",
           "items": {

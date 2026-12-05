@@ -21,17 +21,26 @@ export interface LanguagesFigures {
     readonly share: number;
     readonly lines: number;
     readonly color?: string;
+    /** Set when tallied.yml picked the color (cards.languageColorOverrides). */
+    readonly colorChosen?: true;
   }[];
   readonly count: number;
   readonly lines: number;
 }
 
-export function languagesFigures(file: DataFile, config: Pick<ResolvedConfig, "languages">): LanguagesFigures {
+export function languagesFigures(
+  file: DataFile,
+  config: Pick<ResolvedConfig, "languages"> & {
+    readonly cards?: Pick<ResolvedConfig["cards"], "languageColorOverrides">;
+  },
+): LanguagesFigures {
   const span = pastYear(file);
   const languages = linesAndLanguages(file, cardLanguageSettings(config), span).languages ?? [];
   const all = sumLanguageLines(rowsIn(file, span).map((row) => row.languages));
   return {
-    languages: languages.map(({ name, share, added, removed }) => withColor({ name, share, lines: added + removed })),
+    languages: languages.map(({ name, share, added, removed }) =>
+      withColor({ name, share, lines: added + removed }, config.cards?.languageColorOverrides),
+    ),
     count: all.filter((language) => language.name !== OTHER_LANGUAGE).length,
     lines: all.reduce((sum, language) => sum + language.added + language.removed, 0),
   };

@@ -25,14 +25,23 @@ export interface ProfileFigures {
   readonly reviews: number;
   readonly streak: number;
   /** Each with its share and, where Linguist gives one, its color (languages.ts's languageColor). */
-  readonly languages: readonly { readonly name: string; readonly share: number; readonly color?: string }[];
+  readonly languages: readonly {
+    readonly name: string;
+    readonly share: number;
+    readonly color?: string;
+    /** Set when tallied.yml picked the color (cards.languageColorOverrides). */
+    readonly colorChosen?: true;
+  }[];
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
   readonly repos: { readonly public: number; readonly private?: number };
 }
 
 export function profileFigures(
   file: DataFile,
-  config: Pick<ResolvedConfig, "languages"> & { readonly cards: Pick<ResolvedConfig["cards"], "trophies"> },
+  config: Pick<ResolvedConfig, "languages"> & {
+    readonly cards: Pick<ResolvedConfig["cards"], "trophies"> &
+      Partial<Pick<ResolvedConfig["cards"], "languageColorOverrides">>;
+  },
   login: string,
 ): ProfileFigures {
   // The login is outside text on the card: only a real GitHub login, so nothing else can reach it.
@@ -46,7 +55,9 @@ export function profileFigures(
     prsMerged: counts.prsMerged,
     reviews: counts.reviews,
     streak: streaks(file, { to }).current,
-    languages: (languages ?? []).map(({ name, share }) => withColor({ name, share })),
+    languages: (languages ?? []).map(({ name, share }) =>
+      withColor({ name, share }, config.cards.languageColorOverrides),
+    ),
     trophies: shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name })),
     repos: {
       public: file.repos.filter((repo) => repo.kind === "public").length,
