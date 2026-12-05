@@ -177,17 +177,26 @@ function colorRules(values: Record<ColorRole, string>, mode: Mode): string {
   return `${roles}.fill-mono-logo{fill:${MONO_LOGO[mode]}}`;
 }
 
+/** A color class a card adds beside the roles: `.fill-<name>`, with its value in each mode it's shown in. */
+export interface ExtraColor {
+  readonly name: string;
+  readonly values: Readonly<Partial<Record<Mode, string>>>;
+}
+
+const extraRules = (extras: readonly ExtraColor[], mode: Mode) =>
+  extras.map((e) => `.fill-${e.name}{fill:${e.values[mode] ?? "none"}}`).join("");
+
 /**
- * The color classes for a preset and mode. "auto" writes the light values, then the dark ones under
- * prefers-color-scheme: dark. The card's border (`rect.card-border`, more specific than the color classes, so the
+ * The color classes for a preset and mode, and the card's own `extras` (such as each language's color). "auto" writes
+ * the light values, then the dark ones under prefers-color-scheme: dark. The card's border (`rect.card-border`, more specific than the color classes, so the
  * order of the rules doesn't decide it) takes CARD.border, and CARD.borderContrast under prefers-contrast: more.
  */
-export function themeCss(preset: Preset, mode: CardMode): string {
+export function themeCss(preset: Preset, mode: CardMode, extras: readonly ExtraColor[] = []): string {
   const border = (values: Record<ColorRole, string>) => `rect.card-border{stroke:${values[CARD.border]}}`;
   const contrast = (values: Record<ColorRole, string>) => `rect.card-border{stroke:${values[CARD.borderContrast]}}`;
   if (mode !== "auto") {
     const values = colors(preset, mode);
-    return `${colorRules(values, mode)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
+    return `${colorRules(values, mode)}${extraRules(extras, mode)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
   }
   // A logo that shows only in one scheme (cards/profile.tsx) is drawn twice on auto, each under the scheme it suits.
   const schemes =
@@ -195,7 +204,8 @@ export function themeCss(preset: Preset, mode: CardMode): string {
   const light = colors(preset, "light");
   const dark = colors(preset, "dark");
   return (
-    `${colorRules(light, "light")}${border(light)}@media (prefers-color-scheme: dark){${colorRules(dark, "dark")}${border(dark)}}` +
+    `${colorRules(light, "light")}${extraRules(extras, "light")}${border(light)}` +
+    `@media (prefers-color-scheme: dark){${colorRules(dark, "dark")}${extraRules(extras, "dark")}${border(dark)}}` +
     schemes +
     `@media (prefers-contrast: more){${contrast(light)}}` +
     `@media (prefers-color-scheme: dark) and (prefers-contrast: more){${contrast(dark)}}`

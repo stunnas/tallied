@@ -161,6 +161,47 @@ describe("the languages card", () => {
   });
 });
 
+describe("the languages' colors", () => {
+  const COLORED: LanguagesFigures = {
+    languages: [
+      { name: "TypeScript", share: 0.5, lines: 500, color: "#3178c6" },
+      { name: "Rust", share: 0.3, lines: 300, color: "#dea584" },
+      { name: "Other", share: 0.2, lines: 200 },
+    ],
+    count: 3,
+    lines: 1000,
+  };
+
+  test("by default each language takes its own color, written for both schemes on auto, with no square", async () => {
+    const svg = (await renderCard(languagesCard(COLORED, { ...look("signal"), mode: "auto" }), FONTS)).svg;
+    expect(svg).toMatch(
+      /\.fill-lang-1\{fill:#3178c6\}.*@media \(prefers-color-scheme: dark\)\{[^@]*\.fill-lang-1\{fill:#3178c6\}/,
+    );
+    expect(svg).toContain('<rect class="fill-lang-1" x="0"');
+    expect(svg).toContain('<rect class="fill-chart-5"');
+    expect(svg).not.toMatch(/<rect class="fill-lang-1" x="[0-9.]+" y="[0-9.]+" width="8" height="8"/);
+  });
+
+  test("with the preset's colors, a square in each language's color ends its row, in every layout", async () => {
+    const square = /<rect class="fill-chart-[125]" x="([0-9.]+)" y="[0-9.]+" width="8" height="8"\/>/g;
+    for (const layout of CARD_LAYOUTS) {
+      for (const width of CARD_WIDTHS) {
+        const card = await renderCard(
+          languagesCard(COLORED, { ...look(layout, width), languageColors: "preset" }),
+          FONTS,
+        );
+        expect([layout, width, card.svg.match(square)?.length]).toEqual([layout, width, 3]);
+        expect(card.svg).not.toContain("fill-lang-");
+      }
+    }
+    // In the Signal table and Ledger rows, the square is the last thing in the row, at its right end.
+    const ledger = (await renderCard(languagesCard(COLORED, { ...look("ledger"), languageColors: "preset" }), FONTS))
+      .svg;
+    const xs = [...ledger.matchAll(square)].map((m) => Number(m[1]));
+    for (const x of xs) expect(x + 8).toBe(CARD.widths.narrow - CARD.padding * 2);
+  });
+});
+
 describe("the activity card", () => {
   const render = (figures: ActivityFigures, l: CardLook = look("signal")) =>
     renderCard(activityCard(figures, l), FONTS);

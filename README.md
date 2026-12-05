@@ -170,7 +170,12 @@ works out both cards' figures (`packages/core/src/cards/`). The Activity card na
 UTC while `tallied.yml` sets none. A card's look is three settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each card draws all
 three, the pieces they share in `packages/render-cards/src/cards/shared/`), `preset` (any of the twelve, `signal` by default) and `mode` (`auto`, the
-default, follows the reader's light or dark scheme; `light` or `dark` fixes it). Each layout also has its own corner radius. A run doesn't draw or publish
+default, follows the reader's light or dark scheme; `light` or `dark` fixes it). Each layout also has its own corner radius.
+`cards.languageColors` says where language colors come from: `language`, the default, draws each language in the
+color GitHub gives it (Linguist's, kept with the language list in `packages/core/src/languages/`), fitted to the card
+so its bar segment reaches 3:1 in each mode, and never two a reader could confuse on one card (the second tries its
+logo's colors, then a free chart color; `packages/render-cards/src/cards/shared/language-colors.ts`); `preset` takes the
+preset's chart colors and ends each language's row with a small square in its color. A run doesn't draw or publish
 cards yet, so these settings, like `cards.trophies`, are read and checked but change nothing until it does.
 
 ## The Action
@@ -246,11 +251,11 @@ despite a rule their owner sets that these cards don't meet (a minimum size, per
 it), at the maintainer's choice; `LOGO-CREDITS.txt` names each and its rule. The Emacs Lisp and fish logos are GPL
 artwork: each card that draws one carries its licence, source and the change Tallied made, `LOGO-CREDITS.txt` carries
 the licence texts, and Tallied treats them as separate works carried beside its code, not part of it. Cards tint a logo in its
-language's chart color where the owner allows it, draw it in black or white where only those are allowed, and
-otherwise draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or,
-for one drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
-language's name. A logo in its own colors is drawn only in a mode one of its colors shows in, and where it would read
-as a dot rather than the logo, only in the other mode.
+language's color where the owner allows it, draw it in black or white where only those are allowed, and otherwise
+draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or, for one
+drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
+language's name. A logo in its own colors is drawn in both modes, however faint, since the name beside it says which
+language it is, unless its owner keeps it to light or dark backgrounds.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 Every other language keeps the three-dot mark.

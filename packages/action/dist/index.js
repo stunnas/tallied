@@ -13347,21 +13347,6 @@ function rowsIn(file, scope) {
 function isActive(row) {
   return row.commits + row.prsOpened + row.prsMerged + row.reviews + row.issuesOpened > 0;
 }
-// packages/core/src/languages/language-lines.ts
-function byLinesChanged(a, b) {
-  return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-}
-function sumLanguageLines(lists, nameOf = (name) => name) {
-  const totals = new Map;
-  for (const list of lists) {
-    for (const language of list ?? []) {
-      const name = nameOf(language.name);
-      const total = totals.get(name) ?? { added: 0, removed: 0 };
-      totals.set(name, { added: total.added + language.added, removed: total.removed + language.removed });
-    }
-  }
-  return [...totals.entries()].filter(([, t]) => t.added + t.removed > 0).map(([name, t]) => ({ name, added: t.added, removed: t.removed })).sort(byLinesChanged);
-}
 // packages/core/src/languages/linguist-languages.json
 var linguist_languages_default = {
   source: "https://github.com/github-linguist/linguist/tree/e0c78d62c42abae6122235d8e68a7aa43eef89da/lib/linguist",
@@ -14209,22 +14194,27 @@ var linguist_languages_default = {
   files: {
     "1C Enterprise": {
       type: "programming",
+      color: "#814ccc",
       extensions: [".bsl", ".os"]
     },
     "2-Dimensional Array": {
       type: "data",
+      color: "#38761d",
       extensions: [".2da"]
     },
     "4D": {
       type: "programming",
+      color: "#004289",
       extensions: [".4dm"]
     },
     ABAP: {
       type: "programming",
+      color: "#e8274b",
       extensions: [".abap"]
     },
     "ABAP CDS": {
       type: "programming",
+      color: "#555e25",
       extensions: [".asddls"]
     },
     ABNF: {
@@ -14233,34 +14223,42 @@ var linguist_languages_default = {
     },
     "AGS Script": {
       type: "programming",
+      color: "#b9d9ff",
       extensions: [".asc", ".ash"]
     },
     AIDL: {
       type: "programming",
+      color: "#34eb6b",
       extensions: [".aidl"]
     },
     AL: {
       type: "programming",
+      color: "#3aa2b5",
       extensions: [".al"]
     },
     ALGOL: {
       type: "programming",
+      color: "#d1e0db",
       extensions: [".alg"]
     },
     AMPL: {
       type: "programming",
+      color: "#e6efbb",
       extensions: [".ampl", ".mod"]
     },
     ANTLR: {
       type: "programming",
+      color: "#9dc3ff",
       extensions: [".g4"]
     },
     "API Blueprint": {
       type: "markup",
+      color: "#2acca8",
       extensions: [".apib"]
     },
     APL: {
       type: "programming",
+      color: "#5a8164",
       extensions: [".apl", ".dyalog"]
     },
     ASL: {
@@ -14273,172 +14271,214 @@ var linguist_languages_default = {
     },
     "ASP.NET": {
       type: "programming",
+      color: "#9400ff",
       extensions: [".asax", ".ascx", ".ashx", ".asmx", ".aspx", ".axd"]
     },
     ATS: {
       type: "programming",
+      color: "#1ac620",
       extensions: [".dats", ".hats", ".sats"]
     },
     ActionScript: {
       type: "programming",
+      color: "#882b0f",
       extensions: [".as"]
     },
     Ada: {
       type: "programming",
+      color: "#02f88c",
       extensions: [".adb", ".ada", ".ads"]
     },
     "Adblock Filter List": {
       type: "data",
+      color: "#800000",
       extensions: [".txt"]
     },
     "Adobe Font Metrics": {
       type: "data",
+      color: "#fa0f00",
       extensions: [".afm"]
     },
     Agda: {
       type: "programming",
+      color: "#315665",
       extensions: [".agda"]
     },
     Aiken: {
       type: "programming",
+      color: "#640ff8",
       extensions: [".ak"]
     },
     Aleo: {
       type: "programming",
+      color: "#154bf9",
       extensions: [".aleo"]
     },
     Alloy: {
       type: "programming",
+      color: "#64c800",
       extensions: [".als"]
     },
     "Alpine Abuild": {
       type: "programming",
+      color: "#0d597f",
       filenames: ["APKBUILD"]
     },
     "Altium Designer": {
       type: "data",
+      color: "#a89663",
       extensions: [".OutJob", ".PcbDoc", ".PrjPCB", ".SchDoc"]
     },
     AngelScript: {
       type: "programming",
+      color: "#c7d7dc",
       extensions: [".as", ".angelscript"]
     },
     "Answer Set Programming": {
       type: "programming",
+      color: "#a9cc29",
       extensions: [".lp"]
     },
     "Ant Build System": {
       type: "data",
+      color: "#a9157e",
       filenames: ["ant.xml", "build.xml"]
     },
     Antlers: {
       type: "markup",
+      color: "#ff269e",
       extensions: [".antlers.html", ".antlers.php", ".antlers.xml"]
     },
     ApacheConf: {
       type: "data",
+      color: "#d12127",
       extensions: [".apacheconf", ".vhost"],
       filenames: [".htaccess", "apache2.conf", "httpd.conf"]
     },
     Apex: {
       type: "programming",
+      color: "#1797c0",
       extensions: [".cls", ".apex", ".trigger"]
     },
     "Apollo Guidance Computer": {
       type: "programming",
+      color: "#0b3d91",
       extensions: [".agc"]
     },
     AppleScript: {
       type: "programming",
+      color: "#101f1f",
       extensions: [".applescript", ".scpt"]
     },
     Arc: {
       type: "programming",
+      color: "#aa2afe",
       extensions: [".arc"]
     },
     AsciiDoc: {
       type: "prose",
+      color: "#73a0c5",
       extensions: [".asciidoc", ".adoc", ".asc"]
     },
     AspectJ: {
       type: "programming",
+      color: "#a957b0",
       extensions: [".aj"]
     },
     Assembly: {
       type: "programming",
+      color: "#6e4c13",
       extensions: [".asm", ".a51", ".i", ".inc", ".nas", ".nasm", ".s"]
     },
     Astro: {
       type: "markup",
+      color: "#ff5a03",
       extensions: [".astro"]
     },
     Asymptote: {
       type: "programming",
+      color: "#ff0000",
       extensions: [".asy"]
     },
     Augeas: {
       type: "programming",
+      color: "#9cc134",
       extensions: [".aug"]
     },
     AutoHotkey: {
       type: "programming",
+      color: "#6594b9",
       extensions: [".ahk", ".ah1", ".ah2", ".ahkl"]
     },
     AutoIt: {
       type: "programming",
+      color: "#1c3552",
       extensions: [".au3"]
     },
     "Avro IDL": {
       type: "data",
+      color: "#0040ff",
       extensions: [".avdl"]
     },
     Awk: {
       type: "programming",
+      color: "#c30e9b",
       extensions: [".awk", ".auk", ".gawk", ".mawk", ".nawk"]
     },
     B: {
       type: "programming",
+      color: "#da7666",
       extensions: [".b"]
     },
     "B (Formal Method)": {
       type: "programming",
+      color: "#8aa8c5",
       extensions: [".mch"]
     },
     B4X: {
       type: "programming",
+      color: "#00e4ff",
       extensions: [".bas"]
     },
     BAML: {
       type: "programming",
+      color: "#a855f7",
       extensions: [".baml"]
     },
     BASIC: {
       type: "programming",
+      color: "#ff0000",
       extensions: [".bas"]
     },
     BBCode: {
       type: "markup",
+      color: "#caff42",
       extensions: [".bbcode"]
     },
     BIRD2: {
       type: "data",
+      color: "#b6d7e4",
       filenames: ["bird.conf"]
     },
     BQN: {
       type: "programming",
+      color: "#2b7067",
       extensions: [".bqn"]
     },
     Ballerina: {
       type: "programming",
+      color: "#ff5000",
       extensions: [".bal"]
     },
     Batchfile: {
       type: "programming",
+      color: "#c1f12e",
       extensions: [".bat", ".cmd"],
       filenames: ["gradlew.bat", "mvnw.cmd"]
     },
     Beef: {
       type: "programming",
+      color: "#a52f4e",
       extensions: [".bf"]
     },
     Befunge: {
@@ -14447,10 +14487,12 @@ var linguist_languages_default = {
     },
     Berry: {
       type: "programming",
+      color: "#15a13c",
       extensions: [".be"]
     },
     BibTeX: {
       type: "markup",
+      color: "#778899",
       extensions: [".bib", ".bibtex"]
     },
     "BibTeX Style": {
@@ -14459,86 +14501,107 @@ var linguist_languages_default = {
     },
     Bicep: {
       type: "programming",
+      color: "#519aba",
       extensions: [".bicep", ".bicepparam"]
     },
     Bikeshed: {
       type: "markup",
+      color: "#5562ac",
       extensions: [".bs"]
     },
     Bison: {
       type: "programming",
+      color: "#6a463f",
       extensions: [".bison"]
     },
     BitBake: {
       type: "programming",
+      color: "#00bce4",
       extensions: [".bb", ".bbappend", ".bbclass", ".inc"]
     },
     Blade: {
       type: "markup",
+      color: "#f7523f",
       extensions: [".blade", ".blade.php"]
     },
     BlitzBasic: {
       type: "programming",
+      color: "#00ffae",
       extensions: [".bb", ".decls"]
     },
     BlitzMax: {
       type: "programming",
+      color: "#cd6400",
       extensions: [".bmx"]
     },
     Blueprint: {
       type: "markup",
+      color: "#3584e4",
       extensions: [".blp"]
     },
     Bluespec: {
       type: "programming",
+      color: "#12223c",
       extensions: [".bsv"]
     },
     "Bluespec BH": {
       type: "programming",
+      color: "#12223c",
       extensions: [".bs"]
     },
     Boo: {
       type: "programming",
+      color: "#d4bec1",
       extensions: [".boo"]
     },
     Boogie: {
       type: "programming",
+      color: "#c80fa0",
       extensions: [".bpl"]
     },
     Brainfuck: {
       type: "programming",
+      color: "#2f2530",
       extensions: [".b", ".bf"]
     },
     BrighterScript: {
       type: "programming",
+      color: "#66aabb",
       extensions: [".bs"]
     },
     Brightscript: {
       type: "programming",
+      color: "#662d91",
       extensions: [".brs"]
     },
     Browserslist: {
       type: "data",
+      color: "#ffd539",
       filenames: [".browserslistrc", "browserslist"]
     },
     Bru: {
       type: "markup",
+      color: "#f4aa41",
       extensions: [".bru"]
     },
     BuildStream: {
       type: "data",
+      color: "#006bff",
       extensions: [".bst"]
     },
     C: {
       type: "programming",
+      color: "#555555",
       extensions: [".c", ".cats", ".h", ".h.in", ".idc"]
     },
     "C#": {
       type: "programming",
+      color: "#7355dd",
       extensions: [".cs", ".cake", ".cs.pp", ".csx", ".linq"]
     },
     "C++": {
       type: "programming",
+      color: "#f34b7d",
       extensions: [
         ".cpp",
         ".c++",
@@ -14572,10 +14635,12 @@ var linguist_languages_default = {
     },
     C3: {
       type: "programming",
+      color: "#2563eb",
       extensions: [".c3"]
     },
     "CAP CDS": {
       type: "programming",
+      color: "#0092d1",
       extensions: [".cds"]
     },
     CIL: {
@@ -14584,10 +14649,12 @@ var linguist_languages_default = {
     },
     CLIPS: {
       type: "programming",
+      color: "#00a300",
       extensions: [".clp"]
     },
     CMake: {
       type: "programming",
+      color: "#da3434",
       extensions: [".cmake", ".cmake.in"],
       filenames: ["CMakeLists.txt"]
     },
@@ -14601,68 +14668,84 @@ var linguist_languages_default = {
     },
     COLLADA: {
       type: "data",
+      color: "#f1a42b",
       extensions: [".dae"]
     },
     CQL: {
       type: "programming",
+      color: "#006091",
       extensions: [".cql"]
     },
     CSON: {
       type: "data",
+      color: "#244776",
       extensions: [".cson"]
     },
     CSS: {
       type: "markup",
+      color: "#663399",
       extensions: [".css"]
     },
     CSV: {
       type: "data",
+      color: "#237346",
       extensions: [".csv"]
     },
     CUE: {
       type: "programming",
+      color: "#5886e1",
       extensions: [".cue"]
     },
     CWeb: {
       type: "programming",
+      color: "#00007a",
       extensions: [".w"]
     },
     "Cabal Config": {
       type: "data",
+      color: "#483465",
       extensions: [".cabal"],
       filenames: ["cabal.config", "cabal.project"]
     },
     Caddyfile: {
       type: "data",
+      color: "#22b638",
       extensions: [".caddyfile"],
       filenames: ["Caddyfile"]
     },
     Cadence: {
       type: "programming",
+      color: "#00ef8b",
       extensions: [".cdc"]
     },
     Cairo: {
       type: "programming",
+      color: "#ff4a48",
       extensions: [".cairo"]
     },
     "Cairo Zero": {
       type: "programming",
+      color: "#ff4a48",
       extensions: [".cairo"]
     },
     CameLIGO: {
       type: "programming",
+      color: "#3be133",
       extensions: [".mligo"]
     },
     Cangjie: {
       type: "programming",
+      color: "#00868b",
       extensions: [".cj"]
     },
     "Cap'n Proto": {
       type: "programming",
+      color: "#c42727",
       extensions: [".capnp"]
     },
     Carbon: {
       type: "programming",
+      color: "#222222",
       extensions: [".carbon"]
     },
     CartoCSS: {
@@ -14671,10 +14754,12 @@ var linguist_languages_default = {
     },
     Ceylon: {
       type: "programming",
+      color: "#dfa535",
       extensions: [".ceylon"]
     },
     Chapel: {
       type: "programming",
+      color: "#8dc63f",
       extensions: [".chpl"]
     },
     Charity: {
@@ -14710,51 +14795,63 @@ var linguist_languages_default = {
     },
     ChucK: {
       type: "programming",
+      color: "#3f8000",
       extensions: [".ck"]
     },
     Circom: {
       type: "programming",
+      color: "#707575",
       extensions: [".circom"]
     },
     Cirru: {
       type: "programming",
+      color: "#ccccff",
       extensions: [".cirru"]
     },
     Clarion: {
       type: "programming",
+      color: "#db901e",
       extensions: [".clw"]
     },
     Clarity: {
       type: "programming",
+      color: "#5546ff",
       extensions: [".clar"]
     },
     "Classic ASP": {
       type: "programming",
+      color: "#6a40fd",
       extensions: [".asp"]
     },
     Clean: {
       type: "programming",
+      color: "#3f85af",
       extensions: [".icl", ".dcl"]
     },
     Click: {
       type: "programming",
+      color: "#e4e6f3",
       extensions: [".click"]
     },
     Clojure: {
       type: "programming",
+      color: "#db5855",
       extensions: [".clj", ".bb", ".boot", ".cl2", ".cljc", ".cljs", ".cljs.hl", ".cljscm", ".cljx", ".hic"],
       filenames: ["riemann.config"]
     },
     "Closure Templates": {
       type: "markup",
+      color: "#0d948f",
       extensions: [".soy"]
     },
     "Cloud Firestore Security Rules": {
       type: "data",
+      color: "#ffa000",
       filenames: ["firestore.rules"]
     },
     Clue: {
       type: "programming",
+      color: "#0009b5",
       extensions: [".clue"]
     },
     "CoNLL-U": {
@@ -14763,35 +14860,43 @@ var linguist_languages_default = {
     },
     CodeQL: {
       type: "programming",
+      color: "#140f46",
       extensions: [".ql", ".qll"]
     },
     CoffeeScript: {
       type: "programming",
+      color: "#244776",
       extensions: [".coffee", "._coffee", ".cake", ".cjsx", ".coffee.erb", ".iced"],
       filenames: ["Cakefile"]
     },
     ColdFusion: {
       type: "programming",
+      color: "#ed2cd6",
       extensions: [".cfm", ".cfml"]
     },
     "ColdFusion CFC": {
       type: "programming",
+      color: "#ed2cd6",
       extensions: [".cfc"]
     },
     "Common Lisp": {
       type: "programming",
+      color: "#3fb68b",
       extensions: [".lisp", ".asd", ".cl", ".l", ".lsp", ".ny", ".podsl", ".sexp"]
     },
     "Common Workflow Language": {
       type: "programming",
+      color: "#b5314c",
       extensions: [".cwl"]
     },
     "Component Pascal": {
       type: "programming",
+      color: "#b0ce4e",
       extensions: [".cp", ".cps"]
     },
     Cooklang: {
       type: "markup",
+      color: "#e15a29",
       extensions: [".cook"]
     },
     Cool: {
@@ -14808,22 +14913,27 @@ var linguist_languages_default = {
     },
     Crystal: {
       type: "programming",
+      color: "#000100",
       extensions: [".cr"]
     },
     Csound: {
       type: "programming",
+      color: "#1a1a1a",
       extensions: [".orc", ".udo"]
     },
     "Csound Document": {
       type: "programming",
+      color: "#1a1a1a",
       extensions: [".csd"]
     },
     "Csound Score": {
       type: "programming",
+      color: "#1a1a1a",
       extensions: [".sco"]
     },
     Cuda: {
       type: "programming",
+      color: "#3a4e3a",
       extensions: [".cu", ".cuh"]
     },
     "Cue Sheet": {
@@ -14832,6 +14942,7 @@ var linguist_languages_default = {
     },
     Curry: {
       type: "programming",
+      color: "#531242",
       extensions: [".curry"]
     },
     Cycript: {
@@ -14840,19 +14951,23 @@ var linguist_languages_default = {
     },
     Cylc: {
       type: "data",
+      color: "#00b3fd",
       extensions: [".cylc"],
       filenames: ["suite.rc"]
     },
     Cypher: {
       type: "programming",
+      color: "#34c0eb",
       extensions: [".cyp", ".cypher"]
     },
     Cython: {
       type: "programming",
+      color: "#fedf5b",
       extensions: [".pyx", ".pxd", ".pxi"]
     },
     D: {
       type: "programming",
+      color: "#ba595e",
       extensions: [".d", ".di"]
     },
     "D-ObjDump": {
@@ -14861,6 +14976,7 @@ var linguist_languages_default = {
     },
     D2: {
       type: "markup",
+      color: "#526ee8",
       extensions: [".d2"]
     },
     "DIGITAL Command Language": {
@@ -14869,6 +14985,7 @@ var linguist_languages_default = {
     },
     DM: {
       type: "programming",
+      color: "#447265",
       extensions: [".dm"]
     },
     "DNS Zone": {
@@ -14881,34 +14998,42 @@ var linguist_languages_default = {
     },
     Dafny: {
       type: "programming",
+      color: "#ffec25",
       extensions: [".dfy"]
     },
     "Darcs Patch": {
       type: "data",
+      color: "#8eff23",
       extensions: [".darcspatch", ".dpatch"]
     },
     Dart: {
       type: "programming",
+      color: "#00b4ab",
       extensions: [".dart"]
     },
     Daslang: {
       type: "programming",
+      color: "#d3d3d3",
       extensions: [".das"]
     },
     DataWeave: {
       type: "programming",
+      color: "#003a52",
       extensions: [".dwl"]
     },
     "Debian Package Control File": {
       type: "data",
+      color: "#d70751",
       extensions: [".dsc"]
     },
     DenizenScript: {
       type: "programming",
+      color: "#fbee96",
       extensions: [".dsc"]
     },
     Dhall: {
       type: "programming",
+      color: "#dfafff",
       extensions: [".dhall"]
     },
     Diff: {
@@ -14917,19 +15042,23 @@ var linguist_languages_default = {
     },
     "DirectX 3D File": {
       type: "data",
+      color: "#aace60",
       extensions: [".x"]
     },
     Dockerfile: {
       type: "programming",
+      color: "#384d54",
       extensions: [".dockerfile", ".containerfile"],
       filenames: ["Containerfile", "Dockerfile"]
     },
     Dogescript: {
       type: "programming",
+      color: "#cca760",
       extensions: [".djs"]
     },
     Dotenv: {
       type: "data",
+      color: "#e5d559",
       extensions: [".env"],
       filenames: [
         ".env",
@@ -14950,14 +15079,17 @@ var linguist_languages_default = {
     },
     Dune: {
       type: "programming",
+      color: "#89421e",
       filenames: ["dune-project"]
     },
     Dylan: {
       type: "programming",
+      color: "#6c616e",
       extensions: [".dylan", ".dyl", ".intr", ".lid"]
     },
     E: {
       type: "programming",
+      color: "#ccce35",
       extensions: [".e"]
     },
     "E-mail": {
@@ -14970,18 +15102,22 @@ var linguist_languages_default = {
     },
     ECL: {
       type: "programming",
+      color: "#8a1267",
       extensions: [".ecl", ".eclxml"]
     },
     ECLiPSe: {
       type: "programming",
+      color: "#001d9d",
       extensions: [".ecl"]
     },
     EJS: {
       type: "markup",
+      color: "#a91e50",
       extensions: [".ejs", ".ect", ".ejs.t", ".jst"]
     },
     EQ: {
       type: "programming",
+      color: "#a78649",
       extensions: [".eq"]
     },
     Eagle: {
@@ -14990,30 +15126,37 @@ var linguist_languages_default = {
     },
     Earthly: {
       type: "programming",
+      color: "#2af0ff",
       filenames: ["Earthfile"]
     },
     Easybuild: {
       type: "data",
+      color: "#069406",
       extensions: [".eb"]
     },
     "Ecere Projects": {
       type: "data",
+      color: "#913960",
       extensions: [".epj"]
     },
     Ecmarkup: {
       type: "markup",
+      color: "#eb8131",
       extensions: [".html"]
     },
     Edge: {
       type: "markup",
+      color: "#0dffe0",
       extensions: [".edge"]
     },
     EdgeQL: {
       type: "programming",
+      color: "#31a7ff",
       extensions: [".edgeql", ".esdl"]
     },
     EditorConfig: {
       type: "data",
+      color: "#fff1f2",
       extensions: [".editorconfig"],
       filenames: [".editorconfig"]
     },
@@ -15023,26 +15166,32 @@ var linguist_languages_default = {
     },
     Eiffel: {
       type: "programming",
+      color: "#4d6977",
       extensions: [".e"]
     },
     Elixir: {
       type: "programming",
+      color: "#6e4a7e",
       extensions: [".ex", ".exs"],
       filenames: ["mix.lock"]
     },
     Elm: {
       type: "programming",
+      color: "#60b5cc",
       extensions: [".elm"]
     },
     Elvish: {
       type: "programming",
+      color: "#55bb55",
       extensions: [".elv"]
     },
     "Elvish Transcript": {
-      type: "programming"
+      type: "programming",
+      color: "#55bb55"
     },
     "Emacs Lisp": {
       type: "programming",
+      color: "#c065db",
       extensions: [".el", ".emacs", ".emacs.desktop"],
       filenames: [
         ".abbrev_defs",
@@ -15060,65 +15209,80 @@ var linguist_languages_default = {
     },
     EmberScript: {
       type: "programming",
+      color: "#fff4f3",
       extensions: [".em", ".emberscript"]
     },
     Erlang: {
       type: "programming",
+      color: "#b83998",
       extensions: [".erl", ".app", ".app.src", ".es", ".escript", ".hrl", ".xrl", ".yrl"],
       filenames: ["Emakefile", "rebar.config", "rebar.config.lock", "rebar.lock"]
     },
     Euphoria: {
       type: "programming",
+      color: "#ff790b",
       extensions: [".e", ".ex"]
     },
     "F#": {
       type: "programming",
+      color: "#b845fc",
       extensions: [".fs", ".fsi", ".fsx"]
     },
     "F*": {
       type: "programming",
+      color: "#572e30",
       extensions: [".fst", ".fsti"]
     },
     "FIGlet Font": {
       type: "data",
+      color: "#ffddbb",
       extensions: [".flf"]
     },
     FIRRTL: {
       type: "programming",
+      color: "#2f632f",
       extensions: [".fir"]
     },
     FLUX: {
       type: "programming",
+      color: "#88ccff",
       extensions: [".fx", ".flux"]
     },
     FPP: {
       type: "programming",
+      color: "#d37327",
       extensions: [".fpp", ".fppi"]
     },
     Factor: {
       type: "programming",
+      color: "#636746",
       extensions: [".factor"],
       filenames: [".factor-boot-rc", ".factor-rc"]
     },
     Fancy: {
       type: "programming",
+      color: "#7b9db4",
       extensions: [".fy", ".fancypack"],
       filenames: ["Fakefile"]
     },
     Fantom: {
       type: "programming",
+      color: "#14253c",
       extensions: [".fan"]
     },
     Faust: {
       type: "programming",
+      color: "#c37240",
       extensions: [".dsp"]
     },
     Fennel: {
       type: "programming",
+      color: "#fff3d7",
       extensions: [".fnl"]
     },
     "Filebench WML": {
       type: "programming",
+      color: "#f6b900",
       extensions: [".f"]
     },
     Filterscript: {
@@ -15127,14 +15291,17 @@ var linguist_languages_default = {
     },
     FlatBuffers: {
       type: "data",
+      color: "#ed284a",
       extensions: [".fbs"]
     },
     Flix: {
       type: "programming",
+      color: "#d44a45",
       extensions: [".flix"]
     },
     Fluent: {
       type: "programming",
+      color: "#ffcc33",
       extensions: [".ftl"]
     },
     Formatted: {
@@ -15143,50 +15310,62 @@ var linguist_languages_default = {
     },
     Forth: {
       type: "programming",
+      color: "#341708",
       extensions: [".fth", ".4th", ".f", ".for", ".forth", ".fr", ".frt", ".fs"]
     },
     Fortran: {
       type: "programming",
+      color: "#4d41b1",
       extensions: [".f", ".f77", ".for", ".fpp"]
     },
     "Fortran Free Form": {
       type: "programming",
+      color: "#4d41b1",
       extensions: [".f90", ".f03", ".f08", ".f95"]
     },
     FreeBASIC: {
       type: "programming",
+      color: "#141ac9",
       extensions: [".bi", ".bas"]
     },
     FreeMarker: {
       type: "programming",
+      color: "#0050b2",
       extensions: [".ftl", ".ftlh"]
     },
     Frege: {
       type: "programming",
+      color: "#00cafe",
       extensions: [".fr"]
     },
     Futhark: {
       type: "programming",
+      color: "#5f021f",
       extensions: [".fut"]
     },
     "G-code": {
       type: "programming",
+      color: "#d08cf2",
       extensions: [".g", ".cnc", ".gco", ".gcode"]
     },
     GAML: {
       type: "programming",
+      color: "#ffc766",
       extensions: [".gaml"]
     },
     GAMS: {
       type: "programming",
+      color: "#f49a22",
       extensions: [".gms"]
     },
     GAP: {
       type: "programming",
+      color: "#0000cc",
       extensions: [".g", ".gap", ".gd", ".gi", ".tst"]
     },
     "GCC Machine Description": {
       type: "programming",
+      color: "#ffcfab",
       extensions: [".md"]
     },
     GDB: {
@@ -15195,18 +15374,22 @@ var linguist_languages_default = {
     },
     GDScript: {
       type: "programming",
+      color: "#355570",
       extensions: [".gd"]
     },
     GDShader: {
       type: "programming",
+      color: "#478cbf",
       extensions: [".gdshader", ".gdshaderinc"]
     },
     GEDCOM: {
       type: "data",
+      color: "#003058",
       extensions: [".ged"]
     },
     GLSL: {
       type: "programming",
+      color: "#5686a5",
       extensions: [
         ".glsl",
         ".fp",
@@ -15240,46 +15423,57 @@ var linguist_languages_default = {
     },
     GSC: {
       type: "programming",
+      color: "#ff6800",
       extensions: [".gsc", ".csc", ".gsh"]
     },
     "Game Maker Language": {
       type: "programming",
+      color: "#71b417",
       extensions: [".gml"]
     },
     "Gemfile.lock": {
       type: "data",
+      color: "#701516",
       filenames: ["Gemfile.lock"]
     },
     Gemini: {
       type: "prose",
+      color: "#ff6900",
       extensions: [".gmi"]
     },
     "Genero 4gl": {
       type: "programming",
+      color: "#63408e",
       extensions: [".4gl"]
     },
     "Genero per": {
       type: "markup",
+      color: "#d8df39",
       extensions: [".per"]
     },
     Genie: {
       type: "programming",
+      color: "#fb855d",
       extensions: [".gs"]
     },
     Genshi: {
       type: "programming",
+      color: "#951531",
       extensions: [".kid"]
     },
     "Gentoo Ebuild": {
       type: "programming",
+      color: "#9400ff",
       extensions: [".ebuild"]
     },
     "Gentoo Eclass": {
       type: "programming",
+      color: "#9400ff",
       extensions: [".eclass"]
     },
     "Gerber Image": {
       type: "data",
+      color: "#d20b00",
       extensions: [
         ".gbr",
         ".cmp",
@@ -15305,39 +15499,48 @@ var linguist_languages_default = {
     },
     Gherkin: {
       type: "programming",
+      color: "#5b2063",
       extensions: [".feature", ".story"]
     },
     "Git Attributes": {
       type: "data",
+      color: "#f44d27",
       filenames: [".gitattributes"]
     },
     "Git Commit": {
       type: "data",
+      color: "#f44d27",
       filenames: [".gitmessage", "COMMIT_EDITMSG"]
     },
     "Git Config": {
       type: "data",
+      color: "#f44d27",
       extensions: [".gitconfig"],
       filenames: [".gitconfig", ".gitmodules", ".tgitconfig", "config.worktree"]
     },
     "Git Revision List": {
       type: "data",
+      color: "#f44d27",
       filenames: [".git-blame-ignore-revs"]
     },
     Gleam: {
       type: "programming",
+      color: "#ffaff3",
       extensions: [".gleam"]
     },
     "Glimmer JS": {
       type: "programming",
+      color: "#f5835f",
       extensions: [".gjs"]
     },
     "Glimmer TS": {
       type: "programming",
+      color: "#3178c6",
       extensions: [".gts"]
     },
     Glyph: {
       type: "programming",
+      color: "#c1ac7f",
       extensions: [".glf"]
     },
     "Glyph Bitmap Distribution Format": {
@@ -15346,60 +15549,74 @@ var linguist_languages_default = {
     },
     Gno: {
       type: "programming",
+      color: "#226c57",
       extensions: [".gno"]
     },
     Gnuplot: {
       type: "programming",
+      color: "#f0a9f0",
       extensions: [".gp", ".gnu", ".gnuplot", ".p", ".plot", ".plt"]
     },
     Go: {
       type: "programming",
+      color: "#00add8",
       extensions: [".go"]
     },
     "Go Checksums": {
       type: "data",
+      color: "#00add8",
       filenames: ["go.sum", "go.work.sum"]
     },
     "Go Module": {
       type: "data",
+      color: "#00add8",
       filenames: ["go.mod"]
     },
     "Go Template": {
       type: "markup",
+      color: "#00add8",
       extensions: [".gohtml", ".gotmpl", ".html.tmpl", ".tmpl", ".tpl"],
       filenames: ["_helpers.tpl"]
     },
     "Go Workspace": {
       type: "data",
+      color: "#00add8",
       filenames: ["go.work"]
     },
     "Godot Resource": {
       type: "data",
+      color: "#355570",
       extensions: [".gdnlib", ".gdns", ".tres", ".tscn"],
       filenames: ["project.godot"]
     },
     Golo: {
       type: "programming",
+      color: "#88562a",
       extensions: [".golo"]
     },
     Gosu: {
       type: "programming",
+      color: "#82937f",
       extensions: [".gs", ".gst", ".gsx", ".vark"]
     },
     Grace: {
       type: "programming",
+      color: "#615f8b",
       extensions: [".grace"]
     },
     Gradle: {
       type: "data",
+      color: "#02303a",
       extensions: [".gradle"]
     },
     "Gradle Kotlin DSL": {
       type: "data",
+      color: "#02303a",
       extensions: [".gradle.kts"]
     },
     "Grammatical Framework": {
       type: "programming",
+      color: "#ff0000",
       extensions: [".gf"]
     },
     "Graph Modeling Language": {
@@ -15408,126 +15625,156 @@ var linguist_languages_default = {
     },
     GraphQL: {
       type: "data",
+      color: "#e10098",
       extensions: [".graphql", ".gql", ".graphqls"]
     },
     "Graphviz (DOT)": {
       type: "data",
+      color: "#2596be",
       extensions: [".dot", ".gv"]
     },
     Groovy: {
       type: "programming",
+      color: "#4298b8",
       extensions: [".groovy", ".grt", ".gtpl", ".gvy"],
       filenames: ["Jenkinsfile"]
     },
     "Groovy Server Pages": {
       type: "programming",
+      color: "#4298b8",
       extensions: [".gsp"]
     },
     GtkRC: {
       type: "data",
+      color: "#7fe719",
       extensions: [".gtkrc"],
       filenames: ["gtkrc", "gtkrc-2.0"]
     },
     HAProxy: {
       type: "data",
+      color: "#106da9",
       extensions: [".cfg"],
       filenames: ["haproxy.cfg"]
     },
     HCL: {
       type: "programming",
+      color: "#844fba",
       extensions: [".hcl", ".nomad", ".tf", ".tfvars", ".tofu", ".workflow"]
     },
     HIP: {
       type: "programming",
+      color: "#4f3a4f",
       extensions: [".hip"]
     },
     HLSL: {
       type: "programming",
+      color: "#aace60",
       extensions: [".hlsl", ".cginc", ".fx", ".fxh", ".hlsli"]
     },
     HOCON: {
       type: "data",
+      color: "#9ff8ee",
       extensions: [".hocon"],
       filenames: [".scalafix.conf", ".scalafmt.conf"]
     },
     HTML: {
       type: "markup",
+      color: "#e34c26",
       extensions: [".html", ".hta", ".htm", ".html.hl", ".inc", ".xht", ".xhtml"]
     },
     "HTML+ECR": {
       type: "markup",
+      color: "#2e1052",
       extensions: [".ecr"]
     },
     "HTML+EEX": {
       type: "markup",
+      color: "#6e4a7e",
       extensions: [".html.eex", ".heex", ".leex"]
     },
     "HTML+ERB": {
       type: "markup",
+      color: "#701516",
       extensions: [".erb", ".erb.deface", ".rhtml"]
     },
     "HTML+PHP": {
       type: "markup",
+      color: "#4f5d95",
       extensions: [".phtml"]
     },
     "HTML+Razor": {
       type: "markup",
+      color: "#512be4",
       extensions: [".cshtml", ".razor"]
     },
     HTTP: {
       type: "data",
+      color: "#005c9c",
       extensions: [".http"]
     },
     HXML: {
       type: "data",
+      color: "#f68712",
       extensions: [".hxml"]
     },
     Hack: {
       type: "programming",
+      color: "#878787",
       extensions: [".hack", ".hh", ".hhi", ".php"]
     },
     Haml: {
       type: "markup",
+      color: "#ece2a9",
       extensions: [".haml", ".haml.deface"]
     },
     Handlebars: {
       type: "markup",
+      color: "#f7931e",
       extensions: [".handlebars", ".hbs"]
     },
     Harbour: {
       type: "programming",
+      color: "#0e60e3",
       extensions: [".hb"]
     },
     Hare: {
       type: "programming",
+      color: "#9d7424",
       extensions: [".ha"]
     },
     Haskell: {
       type: "programming",
+      color: "#5e5086",
       extensions: [".hs", ".hs-boot", ".hsc"]
     },
     Haxe: {
       type: "programming",
+      color: "#df7900",
       extensions: [".hx", ".hxsl"]
     },
     HiveQL: {
       type: "programming",
+      color: "#dce200",
       extensions: [".q", ".hql"]
     },
     HolyC: {
       type: "programming",
+      color: "#ffefaf",
       extensions: [".hc"]
     },
     "Hosts File": {
       type: "data",
+      color: "#308888",
       filenames: ["HOSTS", "hosts", "hosts.txt"]
     },
     Hurl: {
       type: "programming",
+      color: "#ff0288",
       extensions: [".hurl"]
     },
     Hy: {
       type: "programming",
+      color: "#7790b2",
       extensions: [".hy"]
     },
     HyPhy: {
@@ -15536,18 +15783,22 @@ var linguist_languages_default = {
     },
     IDL: {
       type: "programming",
+      color: "#a3522f",
       extensions: [".pro", ".dlm"]
     },
     "IGOR Pro": {
       type: "programming",
+      color: "#0000cc",
       extensions: [".ipf"]
     },
     "IL Assembly": {
       type: "programming",
+      color: "#512bd4",
       extensions: [".il"]
     },
     INI: {
       type: "data",
+      color: "#d1dbe0",
       extensions: [
         ".ini",
         ".cfg",
@@ -15586,14 +15837,17 @@ var linguist_languages_default = {
     },
     ISPC: {
       type: "programming",
+      color: "#2d68b1",
       extensions: [".ispc"]
     },
     Idris: {
       type: "programming",
+      color: "#b30000",
       extensions: [".idr", ".lidr"]
     },
     "Ignore List": {
       type: "data",
+      color: "#000000",
       extensions: [".gitignore"],
       filenames: [
         ".agignore",
@@ -15624,14 +15878,17 @@ var linguist_languages_default = {
     },
     "ImHex Pattern Language": {
       type: "programming",
+      color: "#3a6be0",
       extensions: [".hexpat"]
     },
     "ImageJ Macro": {
       type: "programming",
+      color: "#99aaff",
       extensions: [".ijm"]
     },
     Imba: {
       type: "programming",
+      color: "#16cec6",
       extensions: [".imba"]
     },
     "Inform 7": {
@@ -15644,46 +15901,57 @@ var linguist_languages_default = {
     },
     "Inno Setup": {
       type: "programming",
+      color: "#264b99",
       extensions: [".iss", ".isl"]
     },
     Io: {
       type: "programming",
+      color: "#a9188d",
       extensions: [".io"]
     },
     Ioke: {
       type: "programming",
+      color: "#078193",
       extensions: [".ik"]
     },
     Isabelle: {
       type: "programming",
+      color: "#fefe00",
       extensions: [".thy"]
     },
     "Isabelle ROOT": {
       type: "programming",
+      color: "#fefe00",
       filenames: ["ROOT"]
     },
     J: {
       type: "programming",
+      color: "#9eedff",
       extensions: [".ijs"]
     },
     "JAR Manifest": {
       type: "data",
+      color: "#b07219",
       filenames: ["MANIFEST.MF"]
     },
     JASS: {
       type: "programming",
+      color: "#ff0303",
       extensions: [".j"]
     },
     JCL: {
       type: "programming",
+      color: "#d90e09",
       extensions: [".jcl"]
     },
     JFlex: {
       type: "programming",
+      color: "#dbca00",
       extensions: [".flex", ".jflex"]
     },
     JSON: {
       type: "data",
+      color: "#292929",
       extensions: [
         ".json",
         ".4DForm",
@@ -15733,6 +16001,7 @@ var linguist_languages_default = {
     },
     "JSON with Comments": {
       type: "data",
+      color: "#292929",
       extensions: [
         ".jsonc",
         ".code-snippets",
@@ -15774,50 +16043,62 @@ var linguist_languages_default = {
     },
     JSON5: {
       type: "data",
+      color: "#267cb9",
       extensions: [".json5"]
     },
     JSONLD: {
       type: "data",
+      color: "#0c479c",
       extensions: [".jsonld"]
     },
     JSONiq: {
       type: "programming",
+      color: "#40d47e",
       extensions: [".jq"]
     },
     Jac: {
       type: "programming",
+      color: "#fc792d",
       extensions: [".jac"]
     },
     Jai: {
       type: "programming",
+      color: "#ab8b4b",
       extensions: [".jai"]
     },
     Janet: {
       type: "programming",
+      color: "#0886a5",
       extensions: [".janet"]
     },
     Jasmin: {
       type: "programming",
+      color: "#d03600",
       extensions: [".j"]
     },
     Java: {
       type: "programming",
+      color: "#b07219",
       extensions: [".java", ".jav", ".jsh"]
     },
     "Java Properties": {
       type: "data",
+      color: "#2a6277",
       extensions: [".properties"]
     },
     "Java Server Pages": {
       type: "programming",
+      color: "#2a6277",
       extensions: [".jsp", ".tag"]
     },
     "Java Template Engine": {
       type: "programming",
+      color: "#2a6277",
       extensions: [".jte"]
     },
     JavaScript: {
       type: "programming",
+      color: "#f1e05a",
       extensions: [
         ".js",
         "._js",
@@ -15849,94 +16130,116 @@ var linguist_languages_default = {
     },
     "JavaScript+ERB": {
       type: "programming",
+      color: "#f1e05a",
       extensions: [".js.erb"]
     },
     "Jest Snapshot": {
       type: "data",
+      color: "#15c213",
       extensions: [".snap"]
     },
     "JetBrains MPS": {
       type: "programming",
+      color: "#21d789",
       extensions: [".mps", ".mpl", ".msd"]
     },
     Jinja: {
       type: "markup",
+      color: "#a52a22",
       extensions: [".jinja", ".j2", ".jinja2"]
     },
     Jison: {
       type: "programming",
+      color: "#56b3cb",
       extensions: [".jison"]
     },
     "Jison Lex": {
       type: "programming",
+      color: "#56b3cb",
       extensions: [".jisonlex"]
     },
     Jolie: {
       type: "programming",
+      color: "#843179",
       extensions: [".ol", ".iol"]
     },
     Jsonnet: {
       type: "programming",
+      color: "#0064bd",
       extensions: [".jsonnet", ".libsonnet"]
     },
     Julia: {
       type: "programming",
+      color: "#a270ba",
       extensions: [".jl"]
     },
     "Julia REPL": {
-      type: "programming"
+      type: "programming",
+      color: "#a270ba"
     },
     "Jupyter Notebook": {
       type: "markup",
+      color: "#da5b0b",
       extensions: [".ipynb"],
       filenames: ["Notebook"]
     },
     Just: {
       type: "programming",
+      color: "#384d54",
       extensions: [".just"],
       filenames: [".JUSTFILE", ".Justfile", ".justfile", "JUSTFILE", "Justfile", "justfile"]
     },
     KCL: {
       type: "programming",
+      color: "#7ababf",
       extensions: [".k"],
       filenames: ["kcl.mod", "kcl.mod.lock"]
     },
     KDL: {
       type: "data",
+      color: "#ffb3b3",
       extensions: [".kdl"]
     },
     KFramework: {
       type: "programming",
+      color: "#4195c5",
       extensions: [".k"]
     },
     KRL: {
       type: "programming",
+      color: "#28430a",
       extensions: [".krl"]
     },
     "Kaitai Struct": {
       type: "programming",
+      color: "#773b37",
       extensions: [".ksy"]
     },
     KakouneScript: {
       type: "programming",
+      color: "#6f8042",
       extensions: [".kak"],
       filenames: ["kakrc"]
     },
     KerboScript: {
       type: "programming",
+      color: "#41adf0",
       extensions: [".ks"]
     },
     "KiCad Layout": {
       type: "data",
+      color: "#2f4aab",
       extensions: [".kicad_pcb", ".kicad_mod", ".kicad_wks"],
       filenames: ["fp-lib-table"]
     },
     "KiCad Legacy Layout": {
       type: "data",
+      color: "#2f4aab",
       extensions: [".brd"]
     },
     "KiCad Schematic": {
       type: "data",
+      color: "#2f4aab",
       extensions: [".kicad_sch", ".kicad_sym", ".sch"]
     },
     Kickstart: {
@@ -15949,14 +16252,17 @@ var linguist_languages_default = {
     },
     "KoLmafia ASH": {
       type: "programming",
+      color: "#b9d9b9",
       extensions: [".ash"]
     },
     Koka: {
       type: "programming",
+      color: "#215166",
       extensions: [".kk"]
     },
     Kotlin: {
       type: "programming",
+      color: "#a97bff",
       extensions: [".kt", ".ktm", ".kts"]
     },
     Kusto: {
@@ -15965,18 +16271,22 @@ var linguist_languages_default = {
     },
     LFE: {
       type: "programming",
+      color: "#4c3023",
       extensions: [".lfe"]
     },
     LLVM: {
       type: "programming",
+      color: "#185619",
       extensions: [".ll"]
     },
     LOLCODE: {
       type: "programming",
+      color: "#cc9900",
       extensions: [".lol"]
     },
     LSL: {
       type: "programming",
+      color: "#3d9970",
       extensions: [".lsl", ".lslp"]
     },
     "LTspice Symbol": {
@@ -15985,26 +16295,32 @@ var linguist_languages_default = {
     },
     LabVIEW: {
       type: "programming",
+      color: "#fede06",
       extensions: [".lvproj", ".lvclass", ".lvlib"]
     },
     Lambdapi: {
       type: "programming",
+      color: "#8027a3",
       extensions: [".lp"]
     },
     Langium: {
       type: "programming",
+      color: "#2c8c87",
       extensions: [".langium"]
     },
     Lark: {
       type: "data",
+      color: "#2980b9",
       extensions: [".lark"]
     },
     Lasso: {
       type: "programming",
+      color: "#999999",
       extensions: [".lasso", ".las", ".lasso8", ".lasso9"]
     },
     Latte: {
       type: "markup",
+      color: "#f2a542",
       extensions: [".latte"]
     },
     Lean: {
@@ -16017,23 +16333,28 @@ var linguist_languages_default = {
     },
     Leo: {
       type: "programming",
+      color: "#c4ffc2",
       extensions: [".leo"]
     },
     Less: {
       type: "markup",
+      color: "#1d365d",
       extensions: [".less"]
     },
     Lex: {
       type: "programming",
+      color: "#dbca00",
       extensions: [".l", ".lex"],
       filenames: ["Lexer.x", "lexer.x"]
     },
     LigoLANG: {
       type: "programming",
+      color: "#0e74ff",
       extensions: [".ligo"]
     },
     LilyPond: {
       type: "programming",
+      color: "#9ccc7c",
       extensions: [".ly", ".ily"]
     },
     Limbo: {
@@ -16055,35 +16376,43 @@ var linguist_languages_default = {
     },
     Liquid: {
       type: "markup",
+      color: "#67b8de",
       extensions: [".liquid"]
     },
     Liquidsoap: {
       type: "programming",
+      color: "#990066",
       extensions: [".liq"]
     },
     "Literate Agda": {
       type: "programming",
+      color: "#315665",
       extensions: [".lagda"]
     },
     "Literate CoffeeScript": {
       type: "programming",
+      color: "#244776",
       extensions: [".litcoffee", ".coffee.md"]
     },
     "Literate Haskell": {
       type: "programming",
+      color: "#5e5086",
       extensions: [".lhs"]
     },
     "LiveCode Script": {
       type: "programming",
+      color: "#0c5ba5",
       extensions: [".livecodescript"]
     },
     LiveScript: {
       type: "programming",
+      color: "#499886",
       extensions: [".ls", "._ls"],
       filenames: ["Slakefile"]
     },
     Lobster: {
       type: "programming",
+      color: "#f95428",
       extensions: [".lobster"]
     },
     Logos: {
@@ -16092,10 +16421,12 @@ var linguist_languages_default = {
     },
     Logtalk: {
       type: "programming",
+      color: "#295b9a",
       extensions: [".lgt", ".logtalk"]
     },
     LookML: {
       type: "programming",
+      color: "#652b81",
       extensions: [".lkml", ".lookml"]
     },
     LoomScript: {
@@ -16104,11 +16435,13 @@ var linguist_languages_default = {
     },
     Lua: {
       type: "programming",
+      color: "#000080",
       extensions: [".lua", ".fcgi", ".nse", ".p8", ".pd_lua", ".rbxs", ".rockspec", ".wlua"],
       filenames: [".luacheckrc"]
     },
     Luau: {
       type: "programming",
+      color: "#00a2ff",
       extensions: [".luau"]
     },
     M: {
@@ -16117,6 +16450,7 @@ var linguist_languages_default = {
     },
     M3U: {
       type: "data",
+      color: "#179c7d",
       extensions: [".m3u", ".m3u8"]
     },
     M4: {
@@ -16130,30 +16464,37 @@ var linguist_languages_default = {
     },
     MATLAB: {
       type: "programming",
+      color: "#e16737",
       extensions: [".matlab", ".m"]
     },
     MAXScript: {
       type: "programming",
+      color: "#00a6a6",
       extensions: [".ms", ".mcr"]
     },
     MDX: {
       type: "markup",
+      color: "#fcb32c",
       extensions: [".mdx"]
     },
     MLIR: {
       type: "programming",
+      color: "#5ec8db",
       extensions: [".mlir"]
     },
     MQL4: {
       type: "programming",
+      color: "#62a8d6",
       extensions: [".mq4", ".mqh"]
     },
     MQL5: {
       type: "programming",
+      color: "#4a76b8",
       extensions: [".mq5", ".mqh"]
     },
     MTML: {
       type: "markup",
+      color: "#b7e1f4",
       extensions: [".mtml"]
     },
     MUF: {
@@ -16162,10 +16503,12 @@ var linguist_languages_default = {
     },
     Macaulay2: {
       type: "programming",
+      color: "#d8ffff",
       extensions: [".m2"]
     },
     Makefile: {
       type: "programming",
+      color: "#427819",
       extensions: [".mak", ".d", ".make", ".makefile", ".mk", ".mkfile"],
       filenames: [
         "BSDmakefile",
@@ -16186,10 +16529,12 @@ var linguist_languages_default = {
     },
     Mako: {
       type: "programming",
+      color: "#7e858d",
       extensions: [".mako", ".mao"]
     },
     Markdown: {
       type: "prose",
+      color: "#083fa1",
       extensions: [
         ".md",
         ".livemd",
@@ -16207,14 +16552,17 @@ var linguist_languages_default = {
     },
     Marko: {
       type: "markup",
+      color: "#42bff2",
       extensions: [".marko"]
     },
     Mask: {
       type: "markup",
+      color: "#f97732",
       extensions: [".mask"]
     },
     "Mathematical Programming System": {
       type: "programming",
+      color: "#0530ad",
       extensions: [".mps"]
     },
     "Maven POM": {
@@ -16223,26 +16571,32 @@ var linguist_languages_default = {
     },
     Max: {
       type: "programming",
+      color: "#c4a79c",
       extensions: [".maxpat", ".maxhelp", ".maxproj", ".mxt", ".pat"]
     },
     MeTTa: {
       type: "programming",
+      color: "#6a5acd",
       extensions: [".metta"]
     },
     Mercury: {
       type: "programming",
+      color: "#ff2b2b",
       extensions: [".m", ".moo"]
     },
     Mermaid: {
       type: "markup",
+      color: "#ff3670",
       extensions: [".mmd", ".mermaid"]
     },
     Meson: {
       type: "programming",
+      color: "#007800",
       filenames: ["meson.build", "meson_options.txt"]
     },
     Metal: {
       type: "programming",
+      color: "#8f14e9",
       extensions: [".metal"]
     },
     "Microsoft Developer Studio Project": {
@@ -16259,14 +16613,17 @@ var linguist_languages_default = {
     },
     MiniScript: {
       type: "programming",
+      color: "#4b4a56",
       extensions: [".ms"]
     },
     MiniYAML: {
       type: "data",
+      color: "#ff1111",
       extensions: [".yaml", ".yml"]
     },
     MiniZinc: {
       type: "programming",
+      color: "#06a9e6",
       extensions: [".mzn"]
     },
     "MiniZinc Data": {
@@ -16275,22 +16632,27 @@ var linguist_languages_default = {
     },
     Mint: {
       type: "programming",
+      color: "#02b046",
       extensions: [".mint"]
     },
     Mirah: {
       type: "programming",
+      color: "#c7a938",
       extensions: [".druby", ".duby", ".mirah"]
     },
     Modelica: {
       type: "programming",
+      color: "#de1d31",
       extensions: [".mo"]
     },
     "Modula-2": {
       type: "programming",
+      color: "#10253f",
       extensions: [".mod"]
     },
     "Modula-3": {
       type: "programming",
+      color: "#223388",
       extensions: [".i3", ".ig", ".m3", ".mg"]
     },
     "Module Management System": {
@@ -16300,6 +16662,7 @@ var linguist_languages_default = {
     },
     Mojo: {
       type: "programming",
+      color: "#ff4c1f",
       extensions: [".mojo"]
     },
     Monkey: {
@@ -16308,6 +16671,7 @@ var linguist_languages_default = {
     },
     "Monkey C": {
       type: "programming",
+      color: "#8d6747",
       extensions: [".mc"]
     },
     Moocode: {
@@ -16316,22 +16680,27 @@ var linguist_languages_default = {
     },
     MoonBit: {
       type: "programming",
+      color: "#b92381",
       extensions: [".mbt"]
     },
     MoonScript: {
       type: "programming",
+      color: "#ff4585",
       extensions: [".moon"]
     },
     Motoko: {
       type: "programming",
+      color: "#fbb03b",
       extensions: [".mo"]
     },
     "Motorola 68K Assembly": {
       type: "programming",
+      color: "#005daa",
       extensions: [".asm", ".i", ".inc", ".s", ".x68"]
     },
     Move: {
       type: "programming",
+      color: "#4a137a",
       extensions: [".move"]
     },
     Muse: {
@@ -16340,6 +16709,7 @@ var linguist_languages_default = {
     },
     Mustache: {
       type: "markup",
+      color: "#724b3b",
       extensions: [".mustache"]
     },
     Myghty: {
@@ -16352,6 +16722,7 @@ var linguist_languages_default = {
     },
     NCL: {
       type: "programming",
+      color: "#28431f",
       extensions: [".ncl"]
     },
     NEON: {
@@ -16364,10 +16735,12 @@ var linguist_languages_default = {
     },
     NMODL: {
       type: "programming",
+      color: "#00356b",
       extensions: [".mod"]
     },
     "NPM Config": {
       type: "data",
+      color: "#cb3837",
       filenames: [".npmrc"]
     },
     NSIS: {
@@ -16376,52 +16749,64 @@ var linguist_languages_default = {
     },
     NWScript: {
       type: "programming",
+      color: "#111522",
       extensions: [".nss"]
     },
     Nasal: {
       type: "programming",
+      color: "#1d2c4e",
       extensions: [".nas"]
     },
     Nearley: {
       type: "programming",
+      color: "#990000",
       extensions: [".ne", ".nearley"]
     },
     Nemerle: {
       type: "programming",
+      color: "#3d3c6e",
       extensions: [".n"]
     },
     NetLinx: {
       type: "programming",
+      color: "#0aa0ff",
       extensions: [".axs", ".axi"]
     },
     "NetLinx+ERB": {
       type: "programming",
+      color: "#747faa",
       extensions: [".axs.erb", ".axi.erb"]
     },
     NetLogo: {
       type: "programming",
+      color: "#ff6375",
       extensions: [".nlogo"]
     },
     NewLisp: {
       type: "programming",
+      color: "#87aed7",
       extensions: [".nl", ".lisp", ".lsp"]
     },
     Nextflow: {
       type: "programming",
+      color: "#3ac486",
       extensions: [".nf"],
       filenames: ["nextflow.config"]
     },
     Nginx: {
       type: "data",
+      color: "#009639",
       extensions: [".nginx", ".nginxconf", ".vhost"],
       filenames: ["nginx.conf"]
     },
     Nickel: {
       type: "programming",
+      color: "#e0c3fc",
       extensions: [".ncl"]
     },
     Nim: {
       type: "programming",
+      color: "#ffc200",
       extensions: [".nim", ".nim.cfg", ".nimble", ".nimrod", ".nims"],
       filenames: ["nim.cfg"]
     },
@@ -16431,59 +16816,73 @@ var linguist_languages_default = {
     },
     Nit: {
       type: "programming",
+      color: "#009917",
       extensions: [".nit"]
     },
     Nix: {
       type: "programming",
+      color: "#7e7eff",
       extensions: [".nix"]
     },
     Noir: {
       type: "programming",
+      color: "#2f1f49",
       extensions: [".nr"]
     },
     Nu: {
       type: "programming",
+      color: "#c9df40",
       extensions: [".nu"],
       filenames: ["Nukefile"]
     },
     NumPy: {
       type: "programming",
+      color: "#9c8af9",
       extensions: [".numpy", ".numpyw", ".numsc"]
     },
     Nunjucks: {
       type: "markup",
+      color: "#3d8137",
       extensions: [".njk"]
     },
     Nushell: {
       type: "programming",
+      color: "#4e9906",
       extensions: [".nu"]
     },
     "OASv2-json": {
       type: "data",
+      color: "#85ea2d",
       extensions: [".json"]
     },
     "OASv2-yaml": {
       type: "data",
+      color: "#85ea2d",
       extensions: [".yaml", ".yml"]
     },
     "OASv3-json": {
       type: "data",
+      color: "#85ea2d",
       extensions: [".json"]
     },
     "OASv3-yaml": {
       type: "data",
+      color: "#85ea2d",
       extensions: [".yaml", ".yml"]
     },
     OCaml: {
       type: "programming",
+      color: "#ef7a08",
       extensions: [".ml", ".eliom", ".eliomi", ".ml4", ".mli", ".mll", ".mly"]
     },
     "OMNeT++ MSG": {
       type: "programming",
+      color: "#a0e0a0",
       extensions: [".msg"]
     },
     "OMNeT++ NED": {
       type: "programming",
+      color: "#08607c",
       extensions: [".ned"]
     },
     Oberon: {
@@ -16500,26 +16899,32 @@ var linguist_languages_default = {
     },
     ObjectScript: {
       type: "programming",
+      color: "#424893",
       extensions: [".cls"]
     },
     "Objective-C": {
       type: "programming",
+      color: "#438eff",
       extensions: [".m", ".h"]
     },
     "Objective-C++": {
       type: "programming",
+      color: "#6866fb",
       extensions: [".mm"]
     },
     "Objective-J": {
       type: "programming",
+      color: "#ff0c5a",
       extensions: [".j", ".sj"]
     },
     Odin: {
       type: "programming",
+      color: "#60affe",
       extensions: [".odin"]
     },
     Omgrofl: {
       type: "programming",
+      color: "#cabbff",
       extensions: [".omgrofl"]
     },
     Opa: {
@@ -16528,28 +16933,35 @@ var linguist_languages_default = {
     },
     Opal: {
       type: "programming",
+      color: "#f7ede0",
       extensions: [".opal"]
     },
     "Open Policy Agent": {
       type: "programming",
+      color: "#7d9199",
       extensions: [".rego"]
     },
     "OpenAPI Specification v2": {
-      type: "data"
+      type: "data",
+      color: "#85ea2d"
     },
     "OpenAPI Specification v3": {
-      type: "data"
+      type: "data",
+      color: "#85ea2d"
     },
     OpenCL: {
       type: "programming",
+      color: "#ed2e2d",
       extensions: [".cl", ".opencl"]
     },
     "OpenEdge ABL": {
       type: "programming",
+      color: "#5ce600",
       extensions: [".p", ".cls", ".w"]
     },
     OpenQASM: {
       type: "programming",
+      color: "#aa70ff",
       extensions: [".qasm"]
     },
     "OpenRC runscript": {
@@ -16557,6 +16969,7 @@ var linguist_languages_default = {
     },
     OpenSCAD: {
       type: "programming",
+      color: "#e5cd45",
       extensions: [".scad"]
     },
     "OpenStep Property List": {
@@ -16569,18 +16982,22 @@ var linguist_languages_default = {
     },
     "Option List": {
       type: "data",
+      color: "#476732",
       filenames: [".ackrc", ".rspec", ".yardopts", "ackrc", "mocha.opts"]
     },
     Org: {
       type: "prose",
+      color: "#77aa99",
       extensions: [".org"]
     },
     OverPy: {
       type: "programming",
+      color: "#78b355",
       extensions: [".opy"]
     },
     OverpassQL: {
       type: "programming",
+      color: "#cce2aa",
       extensions: [".overpassql"]
     },
     Ox: {
@@ -16589,31 +17006,38 @@ var linguist_languages_default = {
     },
     Oxygene: {
       type: "programming",
+      color: "#cdd0e3",
       extensions: [".oxygene"]
     },
     Oz: {
       type: "programming",
+      color: "#fab738",
       extensions: [".oz"]
     },
     P4: {
       type: "programming",
+      color: "#7055b5",
       extensions: [".p4"]
     },
     PDDL: {
       type: "programming",
+      color: "#0d00ff",
       extensions: [".pddl"]
     },
     "PEG.js": {
       type: "programming",
+      color: "#234d6b",
       extensions: [".pegjs", ".peggy"]
     },
     PHP: {
       type: "programming",
+      color: "#4f5d95",
       extensions: [".php", ".aw", ".ctp", ".fcgi", ".inc", ".php3", ".php4", ".php5", ".phps", ".phpt"],
       filenames: [".php", ".php_cs", ".php_cs.dist", "Phakefile"]
     },
     PLSQL: {
       type: "programming",
+      color: "#dad8d8",
       extensions: [
         ".pls",
         ".bdy",
@@ -16635,26 +17059,32 @@ var linguist_languages_default = {
     },
     PLpgSQL: {
       type: "programming",
+      color: "#336790",
       extensions: [".pgsql", ".sql"]
     },
     "POV-Ray SDL": {
       type: "programming",
+      color: "#6bac65",
       extensions: [".pov", ".inc"]
     },
     Pact: {
       type: "programming",
+      color: "#f7a8b8",
       extensions: [".pact"]
     },
     Pan: {
       type: "programming",
+      color: "#cc0000",
       extensions: [".pan"]
     },
     Papyrus: {
       type: "programming",
+      color: "#6600cc",
       extensions: [".psc"]
     },
     Parrot: {
       type: "programming",
+      color: "#f3ca0a",
       extensions: [".parrot"]
     },
     "Parrot Assembly": {
@@ -16667,18 +17097,22 @@ var linguist_languages_default = {
     },
     Pascal: {
       type: "programming",
+      color: "#e3f171",
       extensions: [".pas", ".dfm", ".dpr", ".inc", ".lpr", ".pascal", ".pp"]
     },
     Pawn: {
       type: "programming",
+      color: "#dbb284",
       extensions: [".pwn", ".inc", ".sma"]
     },
     Pep8: {
       type: "programming",
+      color: "#c76f5b",
       extensions: [".pep"]
     },
     Perl: {
       type: "programming",
+      color: "#0298c3",
       extensions: [".pl", ".al", ".cgi", ".fcgi", ".perl", ".ph", ".plx", ".pm", ".psgi", ".t"],
       filenames: [".latexmkrc", "Makefile.PL", "Rexfile", "ack", "cpanfile", "latexmkrc"]
     },
@@ -16692,26 +17126,32 @@ var linguist_languages_default = {
     },
     PicoLisp: {
       type: "programming",
+      color: "#6067af",
       extensions: [".l"]
     },
     PigLatin: {
       type: "programming",
+      color: "#fcd7de",
       extensions: [".pig"]
     },
     Pike: {
       type: "programming",
+      color: "#005390",
       extensions: [".pike", ".pmod"]
     },
     "Pip Requirements": {
       type: "data",
+      color: "#ffd343",
       filenames: ["dev-requirements.txt", "requirements-dev.txt", "requirements.lock.txt", "requirements.txt"]
     },
     Pkl: {
       type: "programming",
+      color: "#6b9543",
       extensions: [".pkl"]
     },
     PlantUML: {
       type: "data",
+      color: "#fbbd16",
       extensions: [".puml", ".iuml", ".plantuml"]
     },
     Pod: {
@@ -16724,10 +17164,12 @@ var linguist_languages_default = {
     },
     PogoScript: {
       type: "programming",
+      color: "#d80074",
       extensions: [".pogo"]
     },
     Polar: {
       type: "programming",
+      color: "#ae81ff",
       extensions: [".polar"]
     },
     Pony: {
@@ -16736,46 +17178,57 @@ var linguist_languages_default = {
     },
     Portugol: {
       type: "programming",
+      color: "#f8bd00",
       extensions: [".por"]
     },
     PostCSS: {
       type: "markup",
+      color: "#dc3a0c",
       extensions: [".pcss", ".postcss"]
     },
     PostScript: {
       type: "markup",
+      color: "#da291c",
       extensions: [".ps", ".eps", ".epsi", ".pfa"]
     },
     "Power Query": {
       type: "programming",
+      color: "#d38e0d",
       extensions: [".pq"]
     },
     PowerBuilder: {
       type: "programming",
+      color: "#8f0f8d",
       extensions: [".pbt", ".sra", ".sru", ".srw"]
     },
     PowerShell: {
       type: "programming",
+      color: "#012456",
       extensions: [".ps1", ".psd1", ".psm1"]
     },
     Praat: {
       type: "programming",
+      color: "#c8506d",
       extensions: [".praat"]
     },
     Prisma: {
       type: "data",
+      color: "#0c344b",
       extensions: [".prisma"]
     },
     "Pro*C": {
       type: "programming",
+      color: "#bb8368",
       extensions: [".pc"]
     },
     Processing: {
       type: "programming",
+      color: "#0096d8",
       extensions: [".pde"]
     },
     Procfile: {
       type: "programming",
+      color: "#3b2f63",
       filenames: ["Procfile"]
     },
     Proguard: {
@@ -16784,14 +17237,17 @@ var linguist_languages_default = {
     },
     Prolog: {
       type: "programming",
+      color: "#74283c",
       extensions: [".pl", ".plt", ".pro", ".prolog", ".yap"]
     },
     Promela: {
       type: "programming",
+      color: "#de0000",
       extensions: [".pml"]
     },
     "Propeller Spin": {
       type: "programming",
+      color: "#7fa2a7",
       extensions: [".spin"]
     },
     "Protocol Buffer": {
@@ -16808,10 +17264,12 @@ var linguist_languages_default = {
     },
     Pug: {
       type: "markup",
+      color: "#a86454",
       extensions: [".jade", ".pug"]
     },
     Puppet: {
       type: "programming",
+      color: "#302b6d",
       extensions: [".pp"],
       filenames: ["Modulefile"]
     },
@@ -16821,18 +17279,22 @@ var linguist_languages_default = {
     },
     PureBasic: {
       type: "programming",
+      color: "#5a6986",
       extensions: [".pb", ".pbi"]
     },
     PureScript: {
       type: "programming",
+      color: "#1d222d",
       extensions: [".purs"]
     },
     Pyret: {
       type: "programming",
+      color: "#ee1e10",
       extensions: [".arr"]
     },
     Python: {
       type: "programming",
+      color: "#3572a5",
       extensions: [
         ".py",
         ".cgi",
@@ -16855,18 +17317,22 @@ var linguist_languages_default = {
       filenames: [".gclient", "DEPS", "SConscript", "SConstruct", "wscript"]
     },
     "Python console": {
-      type: "programming"
+      type: "programming",
+      color: "#3572a5"
     },
     "Python traceback": {
       type: "data",
+      color: "#3572a5",
       extensions: [".pytb"]
     },
     "Q#": {
       type: "programming",
+      color: "#fed659",
       extensions: [".qs"]
     },
     QML: {
       type: "programming",
+      color: "#44a51c",
       extensions: [".qml", ".qbs"]
     },
     QMake: {
@@ -16875,48 +17341,59 @@ var linguist_languages_default = {
     },
     "Qt Script": {
       type: "programming",
+      color: "#00b841",
       extensions: [".qs"],
       filenames: ["installscript.qs", "toolchain_installscript.qs"]
     },
     Quake: {
       type: "programming",
+      color: "#882233",
       filenames: ["m3makefile", "m3overrides"]
     },
     QuakeC: {
       type: "programming",
+      color: "#975777",
       extensions: [".qc"]
     },
     "Quartus Simulation IP": {
       type: "data",
+      color: "#58c42e",
       extensions: [".sip"]
     },
     QuickBASIC: {
       type: "programming",
+      color: "#008080",
       extensions: [".bas", ".bi"]
     },
     Quint: {
       type: "programming",
+      color: "#9d6ce5",
       extensions: [".qnt"]
     },
     R: {
       type: "programming",
+      color: "#198ce7",
       extensions: [".r", ".rd", ".rhistory", ".rsx"],
       filenames: [".Rapp.history", ".Rhistory", ".Rprofile", "expr-dist"]
     },
     RAML: {
       type: "markup",
+      color: "#77d9fb",
       extensions: [".raml"]
     },
     RAScript: {
       type: "programming",
+      color: "#2c97fa",
       extensions: [".rascript"]
     },
     RBS: {
       type: "data",
+      color: "#701516",
       extensions: [".rbs"]
     },
     RDoc: {
       type: "prose",
+      color: "#701516",
       extensions: [".rdoc"]
     },
     REALbasic: {
@@ -16925,18 +17402,22 @@ var linguist_languages_default = {
     },
     REXX: {
       type: "programming",
+      color: "#d90e09",
       extensions: [".rexx", ".pprx", ".rex"]
     },
     RMarkdown: {
       type: "prose",
+      color: "#198ce7",
       extensions: [".qmd", ".rmd"]
     },
     RON: {
       type: "data",
+      color: "#a62c00",
       extensions: [".ron"]
     },
     "ROS Interface": {
       type: "data",
+      color: "#22314e",
       extensions: [".msg", ".action", ".srv"]
     },
     RPC: {
@@ -16945,6 +17426,7 @@ var linguist_languages_default = {
     },
     RPGLE: {
       type: "programming",
+      color: "#2bde21",
       extensions: [".rpgle", ".sqlrpgle"]
     },
     "RPM Spec": {
@@ -16953,18 +17435,22 @@ var linguist_languages_default = {
     },
     RUNOFF: {
       type: "markup",
+      color: "#665a4e",
       extensions: [".rnh", ".rno"]
     },
     Racket: {
       type: "programming",
+      color: "#3c5caa",
       extensions: [".rkt", ".rktd", ".rktl", ".scrbl"]
     },
     Ragel: {
       type: "programming",
+      color: "#9d5200",
       extensions: [".rl"]
     },
     Raku: {
       type: "programming",
+      color: "#0000fb",
       extensions: [
         ".6pl",
         ".6pm",
@@ -16983,6 +17469,7 @@ var linguist_languages_default = {
     },
     Rascal: {
       type: "programming",
+      color: "#fffaa0",
       extensions: [".rsc"]
     },
     "Raw token data": {
@@ -16991,6 +17478,7 @@ var linguist_languages_default = {
     },
     ReScript: {
       type: "programming",
+      color: "#ed5051",
       extensions: [".res", ".resi"]
     },
     "Readline Config": {
@@ -16999,22 +17487,27 @@ var linguist_languages_default = {
     },
     Reason: {
       type: "programming",
+      color: "#ff5847",
       extensions: [".re", ".rei"]
     },
     ReasonLIGO: {
       type: "programming",
+      color: "#ff5847",
       extensions: [".religo"]
     },
     Rebol: {
       type: "programming",
+      color: "#358a5b",
       extensions: [".reb", ".r", ".r2", ".r3", ".rebol"]
     },
     "Record Jar": {
       type: "data",
+      color: "#0673ba",
       filenames: ["language-subtag-registry.txt"]
     },
     Red: {
       type: "programming",
+      color: "#f50000",
       extensions: [".red", ".reds"]
     },
     Redcode: {
@@ -17027,14 +17520,17 @@ var linguist_languages_default = {
     },
     Redscript: {
       type: "programming",
+      color: "#f44336",
       extensions: [".reds"]
     },
     "Regular Expression": {
       type: "data",
+      color: "#009a00",
       extensions: [".regexp", ".regex"]
     },
     "Ren'Py": {
       type: "programming",
+      color: "#ff7f7f",
       extensions: [".rpy"]
     },
     RenderScript: {
@@ -17043,10 +17539,12 @@ var linguist_languages_default = {
     },
     Rez: {
       type: "programming",
+      color: "#ffdab3",
       extensions: [".r"]
     },
     Rhai: {
       type: "programming",
+      color: "#fba63b",
       extensions: [".rhai"]
     },
     "Rich Text Format": {
@@ -17055,14 +17553,17 @@ var linguist_languages_default = {
     },
     Ring: {
       type: "programming",
+      color: "#2d54cb",
       extensions: [".ring"]
     },
     Riot: {
       type: "markup",
+      color: "#a71e49",
       extensions: [".riot"]
     },
     RobotFramework: {
       type: "programming",
+      color: "#00c0b5",
       extensions: [".robot", ".resource"]
     },
     "Robots Exclusion Rules": {
@@ -17071,14 +17572,17 @@ var linguist_languages_default = {
     },
     Roc: {
       type: "programming",
+      color: "#7c38f5",
       extensions: [".roc"]
     },
     "Rocq Prover": {
       type: "programming",
+      color: "#d0b68c",
       extensions: [".v", ".coq"]
     },
     Roff: {
       type: "markup",
+      color: "#ecdebe",
       extensions: [
         ".roff",
         ".1",
@@ -17113,6 +17617,7 @@ var linguist_languages_default = {
     },
     "Roff Manpage": {
       type: "markup",
+      color: "#ecdebe",
       extensions: [
         ".1",
         ".1in",
@@ -17138,14 +17643,17 @@ var linguist_languages_default = {
     },
     Rouge: {
       type: "programming",
+      color: "#cc0088",
       extensions: [".rg"]
     },
     "RouterOS Script": {
       type: "programming",
+      color: "#de3941",
       extensions: [".rsc"]
     },
     Ruby: {
       type: "programming",
+      color: "#701516",
       extensions: [
         ".rb",
         ".builder",
@@ -17198,14 +17706,17 @@ var linguist_languages_default = {
     },
     Rust: {
       type: "programming",
+      color: "#dea584",
       extensions: [".rs", ".rs.in"]
     },
     SAS: {
       type: "programming",
+      color: "#b34936",
       extensions: [".sas"]
     },
     SCSS: {
       type: "markup",
+      color: "#c6538c",
       extensions: [".scss"]
     },
     "SELinux Policy": {
@@ -17215,6 +17726,7 @@ var linguist_languages_default = {
     },
     SIP: {
       type: "programming",
+      color: "#4e8d83",
       extensions: [".sip"]
     },
     SMT: {
@@ -17223,22 +17735,27 @@ var linguist_languages_default = {
     },
     SPARQL: {
       type: "data",
+      color: "#0c4597",
       extensions: [".sparql", ".rq"]
     },
     SQF: {
       type: "programming",
+      color: "#3f3f3f",
       extensions: [".sqf", ".hqf"]
     },
     SQL: {
       type: "data",
+      color: "#e38c00",
       extensions: [".sql", ".ddl", ".inc", ".mysql", ".prc", ".tab", ".udf", ".viw"]
     },
     SQLPL: {
       type: "programming",
+      color: "#e38c00",
       extensions: [".sql", ".db2"]
     },
     "SRecode Template": {
       type: "markup",
+      color: "#348a34",
       extensions: [".srt"]
     },
     "SSH Config": {
@@ -17251,6 +17768,7 @@ var linguist_languages_default = {
     },
     STL: {
       type: "data",
+      color: "#373b5e",
       extensions: [".stl"]
     },
     STON: {
@@ -17259,6 +17777,7 @@ var linguist_languages_default = {
     },
     SVG: {
       type: "data",
+      color: "#ff9900",
       extensions: [".svg"]
     },
     SWIG: {
@@ -17271,46 +17790,57 @@ var linguist_languages_default = {
     },
     Sail: {
       type: "programming",
+      color: "#259dd5",
       extensions: [".sail"]
     },
     Salt: {
       type: "programming",
+      color: "#57bcad",
       extensions: [".sls"]
     },
     Sass: {
       type: "markup",
+      color: "#a53b70",
       extensions: [".sass"]
     },
     Scala: {
       type: "programming",
+      color: "#c22d40",
       extensions: [".scala", ".kojo", ".sbt", ".sc"]
     },
     Scaml: {
       type: "markup",
+      color: "#bd181a",
       extensions: [".scaml"]
     },
     Scenic: {
       type: "programming",
+      color: "#fdc700",
       extensions: [".scenic"]
     },
     Scheme: {
       type: "programming",
+      color: "#1e4aec",
       extensions: [".scm", ".sch", ".sld", ".sls", ".sps", ".ss"]
     },
     Scilab: {
       type: "programming",
+      color: "#ca0f21",
       extensions: [".sci", ".sce", ".tst"]
     },
     Self: {
       type: "programming",
+      color: "#0579aa",
       extensions: [".self"]
     },
     ShaderLab: {
       type: "programming",
+      color: "#222c37",
       extensions: [".shader"]
     },
     Shell: {
       type: "programming",
+      color: "#89e051",
       extensions: [
         ".sh",
         ".bash",
@@ -17375,6 +17905,7 @@ var linguist_languages_default = {
     },
     "ShellCheck Config": {
       type: "data",
+      color: "#cecfcb",
       filenames: [".shellcheckrc"]
     },
     ShellSession: {
@@ -17383,6 +17914,7 @@ var linguist_languages_default = {
     },
     Shen: {
       type: "programming",
+      color: "#120f14",
       extensions: [".shen"]
     },
     Sieve: {
@@ -17391,34 +17923,42 @@ var linguist_languages_default = {
     },
     "Simple File Verification": {
       type: "data",
+      color: "#c9bfed",
       extensions: [".sfv"]
     },
     Singularity: {
       type: "programming",
+      color: "#64e6ad",
       filenames: ["Singularity"]
     },
     Slang: {
       type: "programming",
+      color: "#1fbec9",
       extensions: [".slang"]
     },
     Slash: {
       type: "programming",
+      color: "#007eff",
       extensions: [".sl"]
     },
     Slice: {
       type: "programming",
+      color: "#003fa2",
       extensions: [".ice"]
     },
     Slim: {
       type: "markup",
+      color: "#2b2b2b",
       extensions: [".slim"]
     },
     Slint: {
       type: "markup",
+      color: "#2379f4",
       extensions: [".slint"]
     },
     SmPL: {
       type: "programming",
+      color: "#c94949",
       extensions: [".cocci"]
     },
     Smali: {
@@ -17427,23 +17967,28 @@ var linguist_languages_default = {
     },
     Smalltalk: {
       type: "programming",
+      color: "#596706",
       extensions: [".st", ".cs"]
     },
     Smarty: {
       type: "programming",
+      color: "#f0c040",
       extensions: [".tpl"]
     },
     Smithy: {
       type: "programming",
+      color: "#c44536",
       extensions: [".smithy"]
     },
     Snakemake: {
       type: "programming",
+      color: "#419179",
       extensions: [".smk", ".snakefile"],
       filenames: ["Snakefile"]
     },
     Solidity: {
       type: "programming",
+      color: "#aa6746",
       extensions: [".sol"]
     },
     Soong: {
@@ -17452,10 +17997,12 @@ var linguist_languages_default = {
     },
     SourcePawn: {
       type: "programming",
+      color: "#f69e1d",
       extensions: [".sp", ".inc"]
     },
     "SpiceDB Schema": {
       type: "data",
+      color: "#a5318a",
       extensions: [".zed"]
     },
     "Spline Font Database": {
@@ -17464,18 +18011,22 @@ var linguist_languages_default = {
     },
     Squirrel: {
       type: "programming",
+      color: "#800000",
       extensions: [".nut"]
     },
     Stan: {
       type: "programming",
+      color: "#b2011d",
       extensions: [".stan"]
     },
     "Standard ML": {
       type: "programming",
+      color: "#dc566d",
       extensions: [".ml", ".fun", ".sig", ".sml"]
     },
     Starlark: {
       type: "programming",
+      color: "#76d275",
       extensions: [".bzl", ".star"],
       filenames: [
         "BUCK",
@@ -17490,74 +18041,92 @@ var linguist_languages_default = {
     },
     Stata: {
       type: "programming",
+      color: "#1a5f91",
       extensions: [".do", ".ado", ".doh", ".ihlp", ".mata", ".matah", ".sthlp"]
     },
     StringTemplate: {
       type: "markup",
+      color: "#3fb34f",
       extensions: [".st"]
     },
     Stylus: {
       type: "markup",
+      color: "#ff6347",
       extensions: [".styl"]
     },
     "SubRip Text": {
       type: "data",
+      color: "#9e0101",
       extensions: [".srt"]
     },
     SugarSS: {
       type: "markup",
+      color: "#2fcc9f",
       extensions: [".sss"]
     },
     SuperCollider: {
       type: "programming",
+      color: "#46390b",
       extensions: [".sc", ".scd"]
     },
     SurrealQL: {
       type: "programming",
+      color: "#ff00a0",
       extensions: [".surql"]
     },
     "Survex data": {
       type: "data",
+      color: "#ffcc99",
       extensions: [".svx"]
     },
     Svelte: {
       type: "markup",
+      color: "#ff3e00",
       extensions: [".svelte"]
     },
     Sway: {
       type: "programming",
+      color: "#00f58c",
       extensions: [".sw"]
     },
     Sweave: {
       type: "prose",
+      color: "#198ce7",
       extensions: [".rnw"]
     },
     Swift: {
       type: "programming",
+      color: "#f05138",
       extensions: [".swift"]
     },
     SystemVerilog: {
       type: "programming",
+      color: "#dae1c2",
       extensions: [".sv", ".svh", ".vh"]
     },
     "TI Program": {
       type: "programming",
+      color: "#a0aa87",
       extensions: [".8xp", ".8xp.txt"]
     },
     "TL-Verilog": {
       type: "programming",
+      color: "#c40023",
       extensions: [".tlv"]
     },
     TLA: {
       type: "programming",
+      color: "#4b0079",
       extensions: [".tla"]
     },
     TMDL: {
       type: "data",
+      color: "#f0c913",
       extensions: [".tmdl"]
     },
     TOML: {
       type: "data",
+      color: "#9c4221",
       extensions: [".toml", ".toml.example"],
       filenames: [
         "Cargo.lock",
@@ -17577,26 +18146,32 @@ var linguist_languages_default = {
     },
     TSQL: {
       type: "programming",
+      color: "#e38c00",
       extensions: [".sql"]
     },
     TSV: {
       type: "data",
+      color: "#237346",
       extensions: [".tsv", ".vcf"]
     },
     TSX: {
       type: "programming",
+      color: "#3178c6",
       extensions: [".tsx"]
     },
     TXL: {
       type: "programming",
+      color: "#0178b8",
       extensions: [".txl"]
     },
     Tact: {
       type: "programming",
+      color: "#48b5ff",
       extensions: [".tact"]
     },
     Talon: {
       type: "programming",
+      color: "#333333",
       extensions: [".talon"]
     },
     Tape: {
@@ -17605,6 +18180,7 @@ var linguist_languages_default = {
     },
     Tcl: {
       type: "programming",
+      color: "#e4cc98",
       extensions: [".tcl", ".adp", ".sdc", ".tcl.in", ".tm", ".xdc"],
       filenames: ["owh", "starfield"]
     },
@@ -17614,6 +18190,7 @@ var linguist_languages_default = {
     },
     TeX: {
       type: "markup",
+      color: "#3d6117",
       extensions: [
         ".tex",
         ".aux",
@@ -17637,14 +18214,17 @@ var linguist_languages_default = {
     },
     Teal: {
       type: "programming",
+      color: "#00b1bc",
       extensions: [".tl"]
     },
     Terra: {
       type: "programming",
+      color: "#00004c",
       extensions: [".t"]
     },
     "Terraform Template": {
       type: "markup",
+      color: "#7b42bb",
       extensions: [".tftpl"]
     },
     Texinfo: {
@@ -17685,38 +18265,47 @@ var linguist_languages_default = {
     },
     TextGrid: {
       type: "data",
+      color: "#c8506d",
       extensions: [".TextGrid"]
     },
     "TextMate Properties": {
       type: "data",
+      color: "#df66e4",
       filenames: [".tm_properties"]
     },
     Textile: {
       type: "prose",
+      color: "#ffe7ac",
       extensions: [".textile"]
     },
     Thrift: {
       type: "programming",
+      color: "#d12127",
       extensions: [".thrift"]
     },
     Toit: {
       type: "programming",
+      color: "#c2c9fb",
       extensions: [".toit"]
     },
     Tolk: {
       type: "programming",
+      color: "#30a1f5",
       extensions: [".tolk"]
     },
     "Tor Config": {
       type: "data",
+      color: "#59316b",
       filenames: ["torrc"]
     },
     "Tree-sitter Query": {
       type: "programming",
+      color: "#8ea64c",
       extensions: [".scm"]
     },
     Turing: {
       type: "programming",
+      color: "#cf142b",
       extensions: [".t", ".tu"]
     },
     Turtle: {
@@ -17725,6 +18314,7 @@ var linguist_languages_default = {
     },
     Twig: {
       type: "markup",
+      color: "#c1d026",
       extensions: [".twig"]
     },
     "Type Language": {
@@ -17733,22 +18323,27 @@ var linguist_languages_default = {
     },
     TypeScript: {
       type: "programming",
+      color: "#3178c6",
       extensions: [".ts", ".cts", ".mts"]
     },
     TypeSpec: {
       type: "programming",
+      color: "#4a3665",
       extensions: [".tsp"]
     },
     Typst: {
       type: "programming",
+      color: "#239dad",
       extensions: [".typ"]
     },
     "Unified Parallel C": {
       type: "programming",
+      color: "#4e3617",
       extensions: [".upc"]
     },
     "Unity3D Asset": {
       type: "data",
+      color: "#222c37",
       extensions: [".anim", ".asset", ".mask", ".mat", ".meta", ".prefab", ".unity"]
     },
     "Unix Assembly": {
@@ -17757,107 +18352,133 @@ var linguist_languages_default = {
     },
     Uno: {
       type: "programming",
+      color: "#9933cc",
       extensions: [".uno"]
     },
     UnrealScript: {
       type: "programming",
+      color: "#a54c4d",
       extensions: [".uc"]
     },
     "Untyped Plutus Core": {
       type: "programming",
+      color: "#36adbd",
       extensions: [".uplc"]
     },
     UrWeb: {
       type: "programming",
+      color: "#ccccee",
       extensions: [".ur", ".urs"]
     },
     V: {
       type: "programming",
+      color: "#4f87c4",
       extensions: [".v"]
     },
     VBA: {
       type: "programming",
+      color: "#867db1",
       extensions: [".bas", ".cls", ".frm", ".vba"]
     },
     VBScript: {
       type: "programming",
+      color: "#15dcdc",
       extensions: [".vbs"]
     },
     VCL: {
       type: "programming",
+      color: "#148aa8",
       extensions: [".vcl"]
     },
     VHDL: {
       type: "programming",
+      color: "#adb2cb",
       extensions: [".vhdl", ".vhd", ".vhf", ".vhi", ".vho", ".vhs", ".vht", ".vhw"]
     },
     Vala: {
       type: "programming",
+      color: "#a56de2",
       extensions: [".vala", ".vapi"]
     },
     "Valve Data Format": {
       type: "data",
+      color: "#f26025",
       extensions: [".vdf", ".vmf"]
     },
     "Velocity Template Language": {
       type: "markup",
+      color: "#507cff",
       extensions: [".vtl"]
     },
     Vento: {
       type: "markup",
+      color: "#ff0080",
       extensions: [".vto"]
     },
     Verilog: {
       type: "programming",
+      color: "#b2b7f8",
       extensions: [".v", ".veo"]
     },
     Verse: {
       type: "programming",
+      color: "#518ef8",
       extensions: [".verse"]
     },
     "Vespa Schema Definition": {
       type: "data",
+      color: "#61d790",
       extensions: [".sd"]
     },
     "Vim Help File": {
       type: "prose",
+      color: "#199f4b",
       extensions: [".txt"]
     },
     "Vim Snippet": {
       type: "markup",
+      color: "#199f4b",
       extensions: [".snip", ".snippet", ".snippets"]
     },
     "Vim script": {
       type: "programming",
+      color: "#199f4b",
       extensions: [".vim", ".vba", ".vimrc", ".vmb"],
       filenames: [".exrc", ".gvimrc", ".nvimrc", ".vimrc", "_vimrc", "gvimrc", "nvimrc", "vimrc"]
     },
     "Visual Basic .NET": {
       type: "programming",
+      color: "#945db7",
       extensions: [".vb", ".vbhtml"]
     },
     "Visual Basic 6.0": {
       type: "programming",
+      color: "#2c6353",
       extensions: [".bas", ".cls", ".ctl", ".Dsr", ".frm"]
     },
     Volt: {
       type: "programming",
+      color: "#1f1f1f",
       extensions: [".volt"]
     },
     Vue: {
       type: "markup",
+      color: "#41b883",
       extensions: [".vue"]
     },
     Vyper: {
       type: "programming",
+      color: "#9f4cf2",
       extensions: [".vy"]
     },
     WDL: {
       type: "programming",
+      color: "#42f1f4",
       extensions: [".wdl"]
     },
     WGSL: {
       type: "programming",
+      color: "#1a5e9a",
       extensions: [".wgsl"]
     },
     "Wavefront Material": {
@@ -17870,14 +18491,17 @@ var linguist_languages_default = {
     },
     "Web Ontology Language": {
       type: "data",
+      color: "#5b70bd",
       extensions: [".owl"]
     },
     WebAssembly: {
       type: "programming",
+      color: "#04133b",
       extensions: [".wast", ".wat"]
     },
     "WebAssembly Interface Type": {
       type: "data",
+      color: "#6250e7",
       extensions: [".wit"]
     },
     WebIDL: {
@@ -17894,10 +18518,12 @@ var linguist_languages_default = {
     },
     Whiley: {
       type: "programming",
+      color: "#d5c397",
       extensions: [".whiley"]
     },
     Wikitext: {
       type: "prose",
+      color: "#fc5757",
       extensions: [".mediawiki", ".wiki", ".wikitext"]
     },
     "Win32 Message File": {
@@ -17906,26 +18532,32 @@ var linguist_languages_default = {
     },
     "Windows Registry Entries": {
       type: "data",
+      color: "#52d5ff",
       extensions: [".reg"]
     },
     "Witcher Script": {
       type: "programming",
+      color: "#ff0000",
       extensions: [".ws"]
     },
     "Wolfram Language": {
       type: "programming",
+      color: "#dd1100",
       extensions: [".mathematica", ".cdf", ".m", ".ma", ".mt", ".nb", ".nbp", ".wl", ".wls", ".wlt"]
     },
     Wollok: {
       type: "programming",
+      color: "#a23738",
       extensions: [".wlk"]
     },
     "World of Warcraft Addon Data": {
       type: "data",
+      color: "#f7e43f",
       extensions: [".toc"]
     },
     Wren: {
       type: "programming",
+      color: "#383838",
       extensions: [".wren"]
     },
     "X BitMap": {
@@ -17942,10 +18574,12 @@ var linguist_languages_default = {
     },
     X10: {
       type: "programming",
+      color: "#4b6bef",
       extensions: [".x10"]
     },
     XC: {
       type: "programming",
+      color: "#99da07",
       extensions: [".xc"]
     },
     XCompose: {
@@ -17954,6 +18588,7 @@ var linguist_languages_default = {
     },
     XML: {
       type: "data",
+      color: "#0060ac",
       extensions: [
         ".xml",
         ".adml",
@@ -18083,6 +18718,7 @@ var linguist_languages_default = {
     },
     "XML Property List": {
       type: "data",
+      color: "#0060ac",
       extensions: [".plist", ".stTheme", ".tmCommand", ".tmLanguage", ".tmPreferences", ".tmSnippet", ".tmTheme"]
     },
     XPages: {
@@ -18095,6 +18731,7 @@ var linguist_languages_default = {
     },
     XQuery: {
       type: "programming",
+      color: "#5232e7",
       extensions: [".xquery", ".xq", ".xql", ".xqm", ".xqy"]
     },
     XS: {
@@ -18103,26 +18740,32 @@ var linguist_languages_default = {
     },
     XSLT: {
       type: "programming",
+      color: "#eb8ceb",
       extensions: [".xslt", ".xsl"]
     },
     Xmake: {
       type: "programming",
+      color: "#22a079",
       filenames: ["xmake.lua"]
     },
     Xojo: {
       type: "programming",
+      color: "#81bd41",
       extensions: [".xojo_code", ".xojo_menu", ".xojo_report", ".xojo_script", ".xojo_toolbar", ".xojo_window"]
     },
     Xonsh: {
       type: "programming",
+      color: "#285eef",
       extensions: [".xsh"]
     },
     Xtend: {
       type: "programming",
+      color: "#24255d",
       extensions: [".xtend"]
     },
     YAML: {
       type: "data",
+      color: "#cb171e",
       extensions: [
         ".yml",
         ".mir",
@@ -18154,26 +18797,32 @@ var linguist_languages_default = {
     },
     YARA: {
       type: "programming",
+      color: "#220000",
       extensions: [".yar", ".yara"]
     },
     YASnippet: {
       type: "markup",
+      color: "#32ab90",
       extensions: [".yasnippet"]
     },
     Yacc: {
       type: "programming",
+      color: "#4b6c4b",
       extensions: [".y", ".yacc", ".yy"]
     },
     Yul: {
       type: "programming",
+      color: "#794932",
       extensions: [".yul"]
     },
     ZAP: {
       type: "programming",
+      color: "#0d665e",
       extensions: [".zap", ".xzap"]
     },
     ZIL: {
       type: "programming",
+      color: "#dc75e5",
       extensions: [".zil", ".mud"]
     },
     Zeek: {
@@ -18182,22 +18831,27 @@ var linguist_languages_default = {
     },
     ZenScript: {
       type: "programming",
+      color: "#00bcd1",
       extensions: [".zs"]
     },
     Zephir: {
       type: "programming",
+      color: "#118f9e",
       extensions: [".zep"]
     },
     Zig: {
       type: "programming",
+      color: "#ec915c",
       extensions: [".zig", ".zig.zon"]
     },
     Zimpl: {
       type: "programming",
+      color: "#d67711",
       extensions: [".zimpl", ".zmpl", ".zpl"]
     },
     Zmodel: {
       type: "data",
+      color: "#ff7100",
       extensions: [".zmodel"]
     },
     "cURL Config": {
@@ -18206,6 +18860,7 @@ var linguist_languages_default = {
     },
     crontab: {
       type: "data",
+      color: "#ead7ac",
       filenames: ["crontab"]
     },
     desktop: {
@@ -18219,6 +18874,7 @@ var linguist_languages_default = {
     },
     eC: {
       type: "programming",
+      color: "#913960",
       extensions: [".ec", ".eh"]
     },
     edn: {
@@ -18227,87 +18883,108 @@ var linguist_languages_default = {
     },
     fish: {
       type: "programming",
+      color: "#4aae47",
       extensions: [".fish"]
     },
     hoon: {
       type: "programming",
+      color: "#00b171",
       extensions: [".hoon"]
     },
     iCalendar: {
       type: "data",
+      color: "#ec564c",
       extensions: [".ics", ".ical"]
     },
     jq: {
       type: "programming",
+      color: "#c7254e",
       extensions: [".jq"]
     },
     kvlang: {
       type: "markup",
+      color: "#1da6e0",
       extensions: [".kv"]
     },
     "mIRC Script": {
       type: "programming",
+      color: "#3d57c3",
       extensions: [".mrc"]
     },
     mcfunction: {
       type: "programming",
+      color: "#e22837",
       extensions: [".mcfunction"]
     },
     mdsvex: {
       type: "markup",
+      color: "#5f9ea0",
       extensions: [".svx"]
     },
     mupad: {
       type: "programming",
+      color: "#244963",
       extensions: [".mu"]
     },
     nanorc: {
       type: "data",
+      color: "#2d004d",
       extensions: [".nanorc"],
       filenames: [".nanorc", "nanorc"]
     },
     nesC: {
       type: "programming",
+      color: "#94b0c7",
       extensions: [".nc"]
     },
     ooc: {
       type: "programming",
+      color: "#b0b77e",
       extensions: [".ooc"]
     },
     "pkg-config": {
       type: "data",
+      color: "#2b5e82",
       extensions: [".pc", ".pc.in"]
     },
     q: {
       type: "programming",
+      color: "#0040cd",
       extensions: [".q"]
     },
     reStructuredText: {
       type: "prose",
+      color: "#141414",
       extensions: [".rst", ".rest", ".rest.txt", ".rst.txt"]
     },
     sed: {
       type: "programming",
+      color: "#64b970",
       extensions: [".sed"]
     },
     templ: {
       type: "markup",
+      color: "#66d0dd",
       extensions: [".templ"]
     },
     ucode: {
       type: "programming",
+      color: "#00b8d4",
       extensions: [".uc"]
     },
     vCard: {
       type: "data",
+      color: "#ee2647",
       extensions: [".vcf"]
     },
     wisp: {
       type: "programming",
+      color: "#7582d1",
       extensions: [".wisp"]
     },
     xBase: {
       type: "programming",
+      color: "#403a40",
       extensions: [".prg", ".ch", ".prw"]
     }
   },
@@ -18547,6 +19224,21 @@ function languageOfPath(path) {
   }
   return OTHER_LANGUAGE;
 }
+// packages/core/src/languages/language-lines.ts
+function byLinesChanged(a, b) {
+  return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+function sumLanguageLines(lists, nameOf = (name) => name) {
+  const totals = new Map;
+  for (const list of lists) {
+    for (const language of list ?? []) {
+      const name = nameOf(language.name);
+      const total = totals.get(name) ?? { added: 0, removed: 0 };
+      totals.set(name, { added: total.added + language.added, removed: total.removed + language.removed });
+    }
+  }
+  return [...totals.entries()].filter(([, t]) => t.added + t.removed > 0).map(([name, t]) => ({ name, added: t.added, removed: t.removed })).sort(byLinesChanged);
+}
 // packages/core/src/schema/config.ts
 var SHOWN_TROPHIES = 3;
 var CARD_LAYOUTS = ["signal", "instrument", "ledger"];
@@ -18565,6 +19257,7 @@ var CARD_PRESETS = [
   "ember"
 ];
 var CARD_MODES = ["auto", "light", "dark"];
+var CARD_LANGUAGE_COLORS = ["language", "preset"];
 var DEFAULTS = {
   countReposYouDontOwn: true,
   timezone: "UTC",
@@ -18577,7 +19270,8 @@ var DEFAULTS = {
   groupLabel: "All",
   cardLayout: "signal",
   cardPreset: "signal",
-  cardMode: "auto"
+  cardMode: "auto",
+  cardLanguageColors: "language"
 };
 var Source = _Object_({
   label: SourceLabel,
@@ -18650,6 +19344,9 @@ var ConfigSchema = _Object_({
     mode: Optional(Union(CARD_MODES.map((name) => Literal(name)), {
       description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`
     })),
+    languageColors: Optional(Union(CARD_LANGUAGE_COLORS.map((name) => Literal(name)), {
+      description: `language to draw each language in its own color (GitHub's), fitted to the card; preset for the preset's chart colors. Default ${DEFAULTS.cardLanguageColors}.`
+    })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
       description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`
@@ -18695,6 +19392,7 @@ function resolveConfig(config) {
       layout: config.cards?.layout ?? DEFAULTS.cardLayout,
       preset: config.cards?.preset ?? DEFAULTS.cardPreset,
       mode: config.cards?.mode ?? DEFAULTS.cardMode,
+      languageColors: config.cards?.languageColors ?? DEFAULTS.cardLanguageColors,
       trophies: config.cards?.trophies ?? []
     }
   };
