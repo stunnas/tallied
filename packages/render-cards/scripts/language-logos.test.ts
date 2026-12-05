@@ -7,6 +7,7 @@ import {
   checkBlob,
   checkEntry,
   checkHexes,
+  checkOneColorListings,
   checkSources,
   creditsText,
   fullColor,
@@ -304,6 +305,42 @@ describe("a full-color logo", () => {
     );
   });
 
+  test("each Simple Icons one-color version is one Simple Icons lists, credited where its licence asks", () => {
+    const full = { ...logo(icon(PATH)), source: "devicon", color: "own" };
+    const shape = (file: string) => ({ source: "simple-icons", file, gitBlob: "a".repeat(40) });
+    const icons = [
+      { title: "Shared", license: { type: "CC-BY-SA-4.0" } },
+      { title: "Free", license: { type: "CC0-1.0" } },
+      { title: "Plain" },
+    ];
+    expect(checkOneColorListings([{ ...full, oneColor: shape("icons/plain.svg") }], icons)).toEqual(
+      new Map([
+        ["icons/shared.svg", "CC-BY-SA-4.0"],
+        ["icons/free.svg", "CC0-1.0"],
+      ]),
+    );
+    expect(() => checkOneColorListings([{ ...full, oneColor: shape("icons/missing.svg") }], icons)).toThrow(
+      "isn't an icon Simple Icons' data lists",
+    );
+    expect(() => checkOneColorListings([{ ...full, oneColor: shape("icons/shared.svg") }], icons)).toThrow(
+      "listed under CC-BY-SA-4.0, so it needs a oneColorCredit",
+    );
+    const credited = { ...full, oneColor: shape("icons/shared.svg"), oneColorCredit: "Shared, recoloured." };
+    expect(() => checkOneColorListings([credited], icons)).not.toThrow();
+    expect(() => checkOneColorListings([{ ...full, oneColor: shape("icons/free.svg") }], icons)).not.toThrow();
+    // A devicon plain file isn't looked up in Simple Icons' data.
+    const plain = { source: "devicon", file: "icons/shared.svg", gitBlob: "a".repeat(40) };
+    expect(() => checkOneColorListings([{ ...full, oneColor: plain }], icons)).not.toThrow();
+  });
+
+  test("a never-recolored logo has no one-color file it would never draw", () => {
+    const full = { ...logo(icon(PATH)), source: "devicon", color: "own" };
+    const oneColor = { source: "simple-icons", file: "icons/example.svg", gitBlob: "a".repeat(40) };
+    expect(() => checkEntry({ ...full, neverRecolor: "its licence", oneColor }, SOURCES)).toThrow(
+      "has a oneColor it would never draw",
+    );
+  });
+
   test("finds a Simple Icons file by its title, as Simple Icons names its files", () => {
     expect(["C++", ".NET", "GNU Emacs", "fish shell", "NixOS", "Pokémon", "Ťřá & Co"].map(simpleIconsSlug)).toEqual([
       "cplusplus",
@@ -493,6 +530,9 @@ describe("the credits", () => {
       if (l.credit !== undefined) expect(written).toContain(l.credit);
       if (l.oneColorCredit !== undefined)
         expect(written).toContain(`  Credit when drawn in one color: ${l.oneColorCredit}`);
+      if (l.neverRecolor !== undefined) {
+        expect(written).toContain(`  Never recolored (the three-dot mark is drawn instead): ${l.neverRecolor}`);
+      }
       if (l.ownerRule !== undefined) expect(written).toContain(`  Drawn despite the owner's rule: ${l.ownerRule}`);
       for (const f of l.licenseFiles ?? []) expect(written).toContain(`${f.repository}/blob/${f.commit}/${f.path}\n\n`);
     }

@@ -149,7 +149,7 @@ export interface ManifestLogo {
   readonly oneColor?: OneColorFile;
   /**
    * The credit a card carries in place of `credit` when it draws the one-color version: what's drawn, from where, and
-   * that Tallied recolored it. Required with a credit on a full-color logo.
+   * that Tallied recolored it. Required with a credit on a full-color logo that may be recolored.
    */
   readonly oneColorCredit?: string;
   /**
@@ -216,8 +216,10 @@ export function checkEntry(logo: ManifestLogo, sources: Readonly<Record<string, 
   for (const file of logo.licenseFiles ?? []) {
     if (!SHA.test(file.gitBlob)) throw new Error(`${logo.brand}'s licence file blob ID isn't a SHA`);
   }
-  if (logo.neverRecolor !== undefined && logo.color !== "own") {
-    throw new Error(`${logo.brand} has neverRecolor but isn't a full-color logo`);
+  if (logo.neverRecolor !== undefined && (logo.color !== "own" || logo.oneColor !== undefined)) {
+    throw new Error(
+      `${logo.brand} has neverRecolor but isn't a full-color logo, or has a oneColor it would never draw`,
+    );
   }
   const recolorable = logo.color === "own" && logo.neverRecolor === undefined;
   if ((recolorable && logo.credit !== undefined) !== (logo.oneColorCredit !== undefined)) {
@@ -490,6 +492,33 @@ export function simpleIconsSlug(title: string): string {
   return replaced.normalize("NFD").replace(/[^a-z0-9]/g, "");
 }
 
+/**
+ * Throws unless each Simple Icons one-color version is an icon Simple Icons' data lists, and each listed under a licence
+ * that asks for credit (any but CC0-1.0) has a oneColorCredit. Returns the listed licences by file, for the credits.
+ */
+export function checkOneColorListings(
+  logos: readonly ManifestLogo[],
+  icons: readonly { readonly title: string; readonly slug?: string; readonly license?: { readonly type?: string } }[],
+): Map<string, string> {
+  const iconFiles = new Map(icons.map((icon) => [`icons/${icon.slug ?? simpleIconsSlug(icon.title)}.svg`, icon]));
+  const listedFiles = new Map(
+    [...iconFiles].flatMap(([file, icon]) =>
+      icon.license?.type === undefined ? [] : [[file, icon.license.type] as const],
+    ),
+  );
+  for (const logo of logos) {
+    if (logo.oneColor?.source !== "simple-icons") continue;
+    if (!iconFiles.has(logo.oneColor.file)) {
+      throw new Error(`${logo.brand}'s oneColor ${logo.oneColor.file} isn't an icon Simple Icons' data lists`);
+    }
+    const license = listedFiles.get(logo.oneColor.file);
+    if (license !== undefined && license !== "CC0-1.0" && logo.oneColorCredit === undefined) {
+      throw new Error(`${logo.brand}'s one-color version is listed under ${license}, so it needs a oneColorCredit`);
+    }
+  }
+  return listedFiles;
+}
+
 /** Throws unless each own-color Simple Icons shape's hex is the one Simple Icons gives it. */
 export function checkHexes(logos: readonly ManifestLogo[], hexes: ReadonlyMap<string, string>): void {
   for (const logo of logos) {
@@ -668,7 +697,8 @@ export function creditsText(
     "after the language's name. A card that takes its preset's colors draws a logo kept in its own colors as a one-color",
     "version in black or white, against some owners' rules; where Tallied's user picks a language's color, or chooses to",
     "recolor every logo, a logo is tinted in its language's color, also against some owners' rules. A card drawing a",
-    "one-color version carries the credit given for it below.",
+    "one-color version carries the credit given for it below. A logo whose licence forbids recoloring it is drawn as the",
+    "three-dot mark instead wherever a card would recolor it.",
     "Most were kept because the owner's published guidelines, where any were found, don't",
     `forbid this use, and any licence found for it allows it, as checked on ${checked}. Some are drawn despite a rule`,
     "their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside",
@@ -716,30 +746,7 @@ if (import.meta.main) {
     hex: string;
     license?: { type?: string };
   }[];
-  // Each Simple Icons one-color version must be an icon Simple Icons lists, so its listed licence is printed.
-  const iconFiles = new Map(icons.map((icon) => [`icons/${icon.slug ?? simpleIconsSlug(icon.title)}.svg`, icon]));
-  for (const logo of logos) {
-    if (logo.oneColor?.source === "simple-icons" && !iconFiles.has(logo.oneColor.file)) {
-      throw new Error(`${logo.brand}'s oneColor ${logo.oneColor.file} isn't an icon Simple Icons' data lists`);
-    }
-  }
-  const listedFiles = new Map(
-    [...iconFiles].flatMap(([file, icon]) =>
-      icon.license?.type === undefined ? [] : [[file, icon.license.type] as const],
-    ),
-  );
-  // A one-color version under a licence that asks for credit is drawn only with a credit for it.
-  for (const logo of logos) {
-    const license = logo.oneColor === undefined ? undefined : listedFiles.get(logo.oneColor.file);
-    if (
-      license !== undefined &&
-      license !== "CC0-1.0" &&
-      logo.oneColorCredit === undefined &&
-      logo.neverRecolor === undefined
-    ) {
-      throw new Error(`${logo.brand}'s one-color version is listed under ${license}, so it needs a oneColorCredit`);
-    }
-  }
+  const listedFiles = checkOneColorListings(logos, icons);
   checkHexes(logos, new Map(icons.map((icon) => [icon.title, `#${icon.hex.toLowerCase()}`])));
   const listed = new Map(
     icons.flatMap((icon) => (icon.license?.type === undefined ? [] : [[icon.title, icon.license.type] as const])),
