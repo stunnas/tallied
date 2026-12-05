@@ -329,7 +329,7 @@
               "const": "preset"
             }
           ],
-          "description": "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset and every other preset language."
+          "description": "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset, and every other preset takes language."
         },
         "languageMarks": {
           "anyOf": [

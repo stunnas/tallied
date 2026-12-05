@@ -236,7 +236,7 @@ export const ConfigSchema = Type.Object(
             Type.Union(
               CARD_LANGUAGE_COLORS.map((name) => Type.Literal(name)),
               {
-                description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset and every other preset language.`,
+                description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset, and every other preset takes language.`,
               },
             ),
           ),
