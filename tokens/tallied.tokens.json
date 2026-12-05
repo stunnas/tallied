@@ -408,7 +408,7 @@
     }
   },
   "card": {
-    "$description": "The card's own component tokens: its two widths (narrow fits a phone, wide fills a README), its padding, which insets the safe area for text, its corner radius and its border. The border takes the color role named in $extensions (tallied.border), and under prefers-contrast: more the one named in tallied.border-contrast, from the card's preset and mode. A language logo whose owner allows it only in black or white is drawn in tallied.mono-logo's color for the mode: exactly black on light, exactly white on dark, whatever the preset.",
+    "$description": "The card's own component tokens: its two widths (narrow fits a phone, wide fills a README), its padding, which insets the safe area for text, its corner radius in each layout (radius for Signal, radius-instrument and radius-ledger for the others), its border, whose width is also the hairline rules', and the heavier rule under the Ledger layout's header. The border takes the color role named in $extensions (tallied.border), and under prefers-contrast: more the one named in tallied.border-contrast, from the card's preset and mode. A language logo whose owner allows it only in black or white is drawn in tallied.mono-logo's color for the mode: exactly black on light, exactly white on dark, whatever the preset.",
     "$extensions": {
       "tallied.border": "border.subtle",
       "tallied.border-contrast": "text.default",
@@ -418,7 +418,10 @@
     "width-wide": { "$type": "dimension", "$value": { "value": 830, "unit": "px" } },
     "padding": { "$type": "dimension", "$value": "{space.6}" },
     "radius": { "$type": "dimension", "$value": "{radius.lg}" },
-    "border-width": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } }
+    "radius-instrument": { "$type": "dimension", "$value": "{radius.md}" },
+    "radius-ledger": { "$type": "dimension", "$value": "{radius.sm}" },
+    "border-width": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } },
+    "rule-heavy-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" } }
   },
   "theme": {
     "signal": {
