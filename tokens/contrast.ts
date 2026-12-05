@@ -7,10 +7,16 @@ function channel(hex: string, offset: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
+/** A #rrggbb color's red, green and blue as linear light, from 0 to 1, before any weighting. */
+export function linearRgb(hex: string): [number, number, number] {
+  if (!HEX.test(hex)) throw new Error(`Expected a #rrggbb color, got ${JSON.stringify(hex)}`);
+  return [channel(hex, 1), channel(hex, 3), channel(hex, 5)];
+}
+
 /** Relative luminance, from 0 (black) to 1 (white). */
 export function luminance(hex: string): number {
-  if (!HEX.test(hex)) throw new Error(`Expected a #rrggbb color, got ${JSON.stringify(hex)}`);
-  return 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+  const [r, g, b] = linearRgb(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /** Contrast ratio from 1 (identical) to 21 (black on white); the order of the two colors doesn't matter. */

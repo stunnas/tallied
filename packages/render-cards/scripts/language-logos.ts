@@ -8,7 +8,7 @@
 // a rule their owner sets, at the maintainer's choice (ownerRule, that rule, printed in the credits),
 // with the Linguist
 // language names each stands for, how it's colored, any trademark symbol its owner requires, any credit, and any licence
-// texts that must travel with it. Every other language, and Other, keeps the three-dot mark.
+// texts that must travel with it. With `logo` marks, every other language, and Other, keeps the three-dot mark.
 //
 // The files are read from a folder laid out as `<source>/<path in that source's repo>` (e.g.
 // `devicon/icons/python/python-original.svg`, `simple-icons/LICENSE.md`), with each other licence text as
@@ -16,8 +16,8 @@
 // before a file is read, every file's git blob ID must match the manifest, and nothing is written until all have passed.
 // A full-color logo keeps only plain shapes and gradients (FULL_COLOR_ELEMENTS and _ATTRIBUTES) with colors as hex, and
 // its ids are prefixed so they can't meet the card's own; anything else stops the script. A full-color logo is drawn
-// in a mode only when one of its colors reaches 3:1 on every preset's card in that mode and its manifest `only` doesn't
-// rule that mode out; otherwise that mode draws the three-dot mark.
+// unchanged in both modes, whatever its contrast, since the language's name beside it says which language it is; a
+// manifest `only` would keep it to one mode, the other drawing the three-dot mark, but no logo sets one now.
 //
 // To update: pick each source's release (or, for dotnet/brand, a commit) at least 14 days old, resolve its tag to a
 // commit, fetch the files at that commit and note their blob IDs from `gh api repos/<repo>/git/trees/<commit>?recursive=1`,
@@ -27,9 +27,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { contrastRatio } from "../../../tokens/contrast.ts";
 import manifest from "../logos/language-logos.json" with { type: "json" };
-import { colors, type Mode, PRESETS } from "../src/card/theme.ts";
 import { parseXml, type XmlElement } from "../src/check/xml.ts";
 import { gitBlobId } from "./font-manifest.ts";
 
@@ -137,8 +135,8 @@ export interface ManifestLogo {
   /** The owner's rule this logo is drawn despite, at the maintainer's choice; listed in the credits. */
   readonly ownerRule?: string;
   /**
-   * A full-color logo drawn in this mode only, though a color passes in the other too: for one whose passing color is
-   * too small a part of it to read there. It can only narrow what the contrast check allows, never widen it.
+   * A full-color logo drawn in this mode only, at the maintainer's choice; the other mode draws the three-dot mark.
+   * None sets it now.
    */
   readonly only?: string;
 }
@@ -208,30 +206,8 @@ export function simpleIconPath(name: string, bytes: Uint8Array): string {
   return path;
 }
 
-/** A #rgb color as #rrggbb, for the token file's contrast check, which reads six digits. */
-const sixDigits = (hex: string) => (hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join("")}` : hex);
-
-/** WCAG's contrast ratio between two colors, as the token tests work it out (tokens/contrast.ts). */
-export const contrast = (a: string, b: string) => contrastRatio(sixDigits(a), sixDigits(b));
-
 /** A color a logo paints with, and how opaque it is once its own and its parents' opacity are applied. */
 export type Paint = readonly [color: string, alpha: number];
-
-/** `color` at `alpha` over `card`, as the reader sees it. */
-function over([color, alpha]: Paint, card: string): string {
-  const [c, k] = [sixDigits(color), sixDigits(card)];
-  const mix = (i: number) =>
-    Math.round(Number.parseInt(c.slice(i, i + 2), 16) * alpha + Number.parseInt(k.slice(i, i + 2), 16) * (1 - alpha))
-      .toString(16)
-      .padStart(2, "0");
-  return `#${mix(1)}${mix(3)}${mix(5)}`;
-}
-
-/** Whether any of the paints, blended over the card at its opacity, reaches 3:1 on every preset's card in the mode. */
-export function showsOn(mode: Mode, used: readonly Paint[]): boolean {
-  const cards = PRESETS.map((preset) => colors(preset, mode)["surface.card"]);
-  return used.some((paint) => cards.every((card) => contrast(over(paint, card), card) >= 3));
-}
 
 /**
  * A full-color logo's elements, keeping only what FULL_COLOR_ELEMENTS and FULL_COLOR_ATTRIBUTES allow, with every id
@@ -347,12 +323,9 @@ export function logoArt(logo: ManifestLogo, bytes: Uint8Array): Art {
   return shown(logo, art.size, art.nodes, art.used);
 }
 
-/** A full-color logo's art, with the modes it shows in; throws when it shows in neither. */
+/** A full-color logo's art, with the modes it's drawn in: both, unless its manifest's `only` keeps it to one. */
 function shown(logo: ManifestLogo, size: number, nodes: readonly LogoNode[], used: readonly Paint[]): Art {
-  const onLight = showsOn("light", used) && logo.only !== "dark";
-  const onDark = showsOn("dark", used) && logo.only !== "light";
-  if (!onLight && !onDark) throw new Error(`${logo.brand} has no color that shows on light or dark cards`);
-  return { kind: "full", size, nodes, onLight, onDark, colors: used };
+  return { kind: "full", size, nodes, onLight: logo.only !== "dark", onDark: logo.only !== "light", colors: used };
 }
 
 /** The prefix a full-color logo's ids take: its file's name, which no two logos share (logosModule refuses it). */
@@ -452,7 +425,7 @@ export function logosModule(
     "  readonly credit?: string;",
     "}",
     "",
-    "/** A one-color shape on a 24 by 24 grid: tinted in the language's chart color, or black or white only. */",
+    "/** A one-color shape on a 24 by 24 grid: tinted in the language's color, or black or white only. */",
     "export interface ShapeLogo extends LogoBase {",
     '  readonly color: "chart" | "mono";',
     "  readonly path: string;",
@@ -467,13 +440,13 @@ export function logosModule(
     "  readonly size: number;",
     "  readonly art: readonly LogoNode[];",
     "  /**",
-    "   * Whether it's drawn on light cards: one of its colors reaches 3:1 on every preset's light card, and the manifest",
-    "   * doesn't keep it to dark; where not, the three-dot mark is drawn.",
+    "   * Whether it's drawn on light cards: always, unless the manifest's `only` keeps it to dark ones; where not,",
+    "   * the three-dot mark is drawn.",
     "   */",
     "  readonly onLight: boolean;",
     "  /** The same on dark cards. */",
     "  readonly onDark: boolean;",
-    "  /** The colors that decide onLight and onDark, each with the opacity it's drawn at. */",
+    "  /** The colors it's drawn in, each with the opacity it's drawn at. */",
     "  readonly colors: readonly (readonly [color: string, alpha: number])[];",
     "  /** The trademark symbol its owner requires, drawn after the language's name. */",
     '  readonly mark?: "™" | "®";',
@@ -528,7 +501,7 @@ export function creditsText(
   );
   return `${[
     "Language logos, from the sources below. Each logo stays its owner's trademark and is used only to name the",
-    "language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's chart color where its owner",
+    "language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's color where its owner",
     "allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors",
     "(the original unchanged in appearance, a one-color logo's shape in that color, or, for one drawn despite its owner's",
     "rule, a one-color version), with any trademark symbol its owner requires",

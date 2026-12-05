@@ -15,7 +15,7 @@
 import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { CARD, SPACE } from "../card/theme.ts";
+import { CARD, type ExtraColor, SPACE } from "../card/theme.ts";
 import { header, headerTexts, lineHeight, meta, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import {
   bar,
@@ -51,8 +51,16 @@ import {
 import { compact, count, plural } from "./shared/words.ts";
 
 export interface LanguagesFigures {
-  /** Up to four languages and Other, largest first and Other last, each with its share from 0 to 1 and lines changed. */
-  readonly languages: readonly { readonly name: string; readonly share: number; readonly lines: number }[];
+  /**
+   * Up to four languages and Other, largest first and Other last, each with its share from 0 to 1, lines changed and,
+   * where it has one, its own color (GitHub's).
+   */
+  readonly languages: readonly {
+    readonly name: string;
+    readonly share: number;
+    readonly lines: number;
+    readonly color?: string;
+  }[];
   /** How many languages had lines changed, Other not counted as one. */
   readonly count: number;
   /** All lines changed in the year. */
@@ -70,13 +78,16 @@ interface Texts {
   readonly hero: string;
   readonly heroCaption: string;
   readonly rows: readonly Row[];
+  /** The color classes the languages' colors need in the card's style. */
+  readonly colors: readonly ExtraColor[];
   /** Instrument's grid; Ledger shows the first two, the totals. */
   readonly figures: readonly LabelledFigure[];
   readonly meta: string;
 }
 
-function textsOf(figures: LanguagesFigures): Texts {
-  const rows = shownLanguages(figures.languages).map((language) => {
+function textsOf(figures: LanguagesFigures, look: CardLook): Texts {
+  const shown = shownLanguages(figures.languages, look);
+  const rows = shown.languages.map((language) => {
     const lines = language.source.lines;
     const short = `${compact(lines)} ${lines === 1 ? "line" : "lines"}`;
     return { ...language, lines: short, linesInFull: plural(lines, "line", "lines") };
@@ -93,6 +104,7 @@ function textsOf(figures: LanguagesFigures): Texts {
           ? "of lines changed were in other languages"
           : `of lines changed were ${top.name}`,
     rows,
+    colors: shown.classes,
     figures: [
       { label: "Lines changed", value: compact(figures.lines) },
       { label: figures.count === 1 ? "Language" : "Languages", value: count(figures.count) },
@@ -118,11 +130,12 @@ function description(figures: LanguagesFigures, t: Texts): string {
 export function languagesCard(figures: LanguagesFigures, look: CardLook): CardSpec {
   if (!Object.hasOwn(LAYOUTS, look.layout)) throw new Error(`"${look.layout}" isn't a card layout`);
   const layout = LAYOUTS[look.layout];
-  const t = textsOf(figures);
+  const t = textsOf(figures, look);
   return {
     look,
     title: "Tallied languages card",
     description: description(figures, t),
+    colors: t.colors,
     credits: logoCredits(t.rows, look.mode),
     texts: [...layout.texts(t, look), { style: "caption", text: t.meta }],
     layout: (ctx) => layout.draw(ctx, t, look),

@@ -15,7 +15,7 @@ import type { RemoteSource } from "../fonts/remote.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { type CardText, prepareFonts } from "./fonts.ts";
-import { CARD, type CardMode, type Preset, slug, type TypeStyle, themeCss } from "./theme.ts";
+import { CARD, type CardMode, type ExtraColor, type Preset, slug, type TypeStyle, themeCss } from "./theme.ts";
 
 /** The card's widths, by name; their px values are the token file's card.width-narrow and card.width-wide. */
 export const CARD_WIDTHS = ["narrow", "wide"] as const;
@@ -32,8 +32,23 @@ export const FRAME_RADIUS: Readonly<Record<CardLayout, number>> = {
   ledger: CARD.radii.ledger,
 };
 
+/** Where a card's language colors come from (core's CARD_LANGUAGE_COLORS; the Action's test keeps the two equal). */
+export const LANGUAGE_COLOR_SOURCES = ["language", "preset"] as const;
+export type LanguageColorSource = (typeof LANGUAGE_COLOR_SOURCES)[number];
+
+/** What marks each language on a card (core's CARD_LANGUAGE_MARKS; the Action's test keeps the two equal). */
+export const LANGUAGE_MARKS = ["logo", "square"] as const;
+export type LanguageMark = (typeof LANGUAGE_MARKS)[number];
+
 export interface CardLook {
   readonly layout: CardLayout;
+  /**
+   * Where language colors come from: each language's own, or the preset's chart colors. Left out, by preset
+   * (cards/shared/language-colors.ts's colorSource).
+   */
+  readonly languageColors?: LanguageColorSource;
+  /** What marks each language: its logo where it has one (the default), or a square in its color. */
+  readonly languageMarks?: LanguageMark;
   readonly preset: Preset;
   readonly mode: CardMode;
   readonly width: CardWidth;
@@ -58,6 +73,8 @@ export interface CardSpec {
   readonly title: string;
   /** Everything the card says, in words, for its <desc> and the README's alt text. Never cut. */
   readonly description: string;
+  /** Color classes the card adds to its style beside the preset's roles, such as each language's color. */
+  readonly colors?: readonly ExtraColor[];
   /** Credits the card's artwork needs, such as a CC BY logo's, kept in its <metadata> and never drawn. */
   readonly credits?: readonly string[];
   /** Every text the layout may fit, each with its style, so the fonts can be prepared before layout. */
@@ -122,7 +139,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteS
       <title id="card-title">{spec.title}</title>
       <desc id="card-desc">{spec.description}</desc>
       {spec.credits !== undefined && spec.credits.length > 0 ? <metadata>{spec.credits.join(" ")}</metadata> : null}
-      <style>{css(embedded.css + themeCss(look.preset, look.mode))}</style>
+      <style>{css(embedded.css + themeCss(look.preset, look.mode, spec.colors))}</style>
       <defs>
         <clipPath id="inside">
           <rect

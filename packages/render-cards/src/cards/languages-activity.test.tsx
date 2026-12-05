@@ -161,6 +161,69 @@ describe("the languages card", () => {
   });
 });
 
+describe("the languages' colors and marks", () => {
+  const COLORED: LanguagesFigures = {
+    languages: [
+      { name: "TypeScript", share: 0.4, lines: 400, color: "#3178c6" },
+      { name: "Python", share: 0.25, lines: 250, color: "#3572a5" },
+      { name: "GraphQL", share: 0.2, lines: 200, color: "#e10098" },
+      { name: "Other", share: 0.15, lines: 150 },
+    ],
+    count: 4,
+    lines: 1000,
+  };
+  const square = /<rect class="fill-[a-z0-9-]+" x="([0-9.]+)" y="[0-9.]+" width="8" height="8"\/>/g;
+  const render = (
+    extra: Partial<CardLook>,
+    layout: CardLook["layout"] = "signal",
+    width: CardLook["width"] = "narrow",
+  ) => renderCard(languagesCard(COLORED, { ...look(layout, width), ...extra }), FONTS);
+
+  test("each language's own color is written for both schemes on auto, and for one on a fixed card", async () => {
+    const auto = (await render({ mode: "auto" })).svg;
+    expect(auto).toMatch(
+      /\.fill-lang-1\{fill:#3178c6\}.*@media \(prefers-color-scheme: dark\)\{[^@]*\.fill-lang-1\{fill:#3178c6\}/,
+    );
+    expect(auto).toContain('<rect class="fill-lang-1" x="0"');
+    const light = (await render({ mode: "light" })).svg;
+    expect(light.match(/\.fill-lang-1\{fill:#[0-9a-f]{6}\}/g)).toHaveLength(1);
+  });
+
+  test("no row ends with a square, whatever the colors: with logos, the logo is the mark", async () => {
+    for (const extra of [{}, { languageColors: "preset" }] as const) {
+      expect((await render(extra)).svg.match(square)).toBeNull();
+    }
+  });
+
+  test("square marks replace every logo, with no square at the row's end and no logo credits", async () => {
+    const card = await render({ languageMarks: "square" });
+    expect(card.svg).not.toContain("<path d=");
+    expect(card.svg).not.toContain("<metadata>");
+    // One square mark per language, two-thirds of the 16 px table mark; none 8 px at a row's end.
+    expect(
+      card.svg.match(/<rect class="fill-[a-z0-9-]+" x="[0-9.]+" y="[0-9.]+" width="11" height="11"\/>/g),
+    ).toHaveLength(4);
+    expect(card.svg.match(square)).toBeNull();
+    expect(card.alt).not.toContain("™");
+  });
+
+  test.each(CARD_LAYOUTS.flatMap((layout) => CARD_WIDTHS.map((width) => [layout, width] as const)))(
+    "%s, %s: with the preset's colors and with square marks, every line still fits",
+    async (layout, width) => {
+      const long = {
+        ...COLORED,
+        languages: COLORED.languages.map((l) => (l.name === "GraphQL" ? { ...l, name: "Jupyter Notebook" } : l)),
+      };
+      for (const extra of [{ languageColors: "preset" }, { languageMarks: "square" }] as const) {
+        const card = await renderCard(languagesCard(long, { ...look(layout, width), ...extra }), FONTS);
+        for (const line of await drawnLines(card.svg)) {
+          expect([line.text, line.width <= CARD.widths[width] - CARD.padding * 2]).toEqual([line.text, true]);
+        }
+      }
+    },
+  );
+});
+
 describe("the activity card", () => {
   const render = (figures: ActivityFigures, l: CardLook = look("signal")) =>
     renderCard(activityCard(figures, l), FONTS);

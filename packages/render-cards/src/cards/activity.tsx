@@ -239,7 +239,7 @@ const GLYPH = {
 /** The strokes' width and the idle dot's radius, in the glyph's box. */
 const STROKE = 2;
 const DOT = 2;
-/** The current week's underline, a layout bar like the language marks' under-bars: space.1 tall, round-ended. */
+/** The current week's underline: a bar space.1 tall, round-ended. */
 const UNDERLINE = SPACE[1];
 const TALLY = { label: SPACE[7], padY: SPACE[1], underGap: SPACE[1] };
 

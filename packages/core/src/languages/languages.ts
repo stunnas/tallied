@@ -21,6 +21,15 @@ export function isKnownLanguage(name: string): boolean {
   return KNOWN.has(name);
 }
 
+/**
+ * The color GitHub draws a language in (Linguist's), as lowercase #rrggbb, or undefined for a language it gives none,
+ * a name not on the list, and Other. Cards take it for the language, fitted to their background, unless the card takes
+ * the preset's colors or the language's logo gives it one.
+ */
+export function languageColor(name: string): string | undefined {
+  return isKnownLanguage(name) ? FILES[name]?.color : undefined;
+}
+
 /** True for a name that may appear in a published language list: one on Linguist's list, or Other. */
 export function isPublishableLanguage(name: string): boolean {
   return name === OTHER_LANGUAGE || isKnownLanguage(name);
@@ -48,7 +57,7 @@ export const EXTENSION_OVERRIDES: Readonly<Record<string, string>> = {
   ".sc": "Scala",
 };
 
-type FileEntry = { type: string; extensions?: readonly string[]; filenames?: readonly string[] };
+type FileEntry = { type: string; color?: string; extensions?: readonly string[]; filenames?: readonly string[] };
 const FILES = linguist.files as Record<string, FileEntry>;
 const TYPE_RANK: Readonly<Record<string, number>> = { programming: 0, markup: 1, data: 2, prose: 3 };
 const ORDER = new Map(linguist.names.map((name, index) => [name, index]));

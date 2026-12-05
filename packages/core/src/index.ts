@@ -27,7 +27,13 @@ export {
 } from "./commits/commit-style.ts";
 export { dayFormatter, hourFormatter } from "./dates/day.ts";
 export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";
-export { isKnownLanguage, languageOfPath, OTHER_LANGUAGE, publishedLanguage } from "./languages/languages.ts";
+export {
+  isKnownLanguage,
+  languageColor,
+  languageOfPath,
+  OTHER_LANGUAGE,
+  publishedLanguage,
+} from "./languages/languages.ts";
 export { MAX_CHECKED_PATH, type SkippedPath, skippedPath } from "./languages/paths.ts";
 export { isTestPath } from "./languages/test-paths.ts";
 export {
@@ -119,8 +125,11 @@ export {
   wideningChanges,
 } from "./publish/widening.ts";
 export {
+  CARD_LANGUAGE_COLORS,
+  CARD_LANGUAGE_MARKS,
   CARD_LAYOUTS,
   CARD_MODES,
+  CARD_PRESET_COLORED,
   CARD_PRESETS,
   type Config,
   type ConfigGroup,

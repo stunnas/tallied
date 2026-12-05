@@ -4,8 +4,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   CARD_LANGUAGES,
+  CARD_LANGUAGE_COLORS as CONFIG_LANGUAGE_COLORS,
+  CARD_LANGUAGE_MARKS as CONFIG_LANGUAGE_MARKS,
   CARD_LAYOUTS as CONFIG_LAYOUTS,
   CARD_MODES as CONFIG_MODES,
+  CARD_PRESET_COLORED as CONFIG_PRESET_COLORED,
   CARD_PRESETS as CONFIG_PRESETS,
   type DataFile,
   isKnownLanguage,
@@ -19,8 +22,11 @@ import {
   CARD_LAYOUTS,
   CARD_MODES,
   type ProfileFigures as DrawnFigures,
+  LANGUAGE_COLOR_SOURCES,
   LANGUAGE_COLORS,
   LANGUAGE_LOGOS,
+  LANGUAGE_MARKS,
+  PRESET_COLORED,
   PRESETS,
   profileCard,
   renderCard,
@@ -37,10 +43,13 @@ void sameFigures;
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
 
 describe("the profile card from a data file", () => {
-  test("tallied.yml offers exactly the layouts, presets and modes render-cards draws", () => {
+  test("tallied.yml offers exactly the layouts, presets, modes, language color sources and language marks render-cards draws", () => {
     expect([...CONFIG_LAYOUTS]).toEqual([...CARD_LAYOUTS]);
     expect([...CONFIG_PRESETS].sort()).toEqual([...PRESETS].sort());
     expect([...CONFIG_MODES]).toEqual([...CARD_MODES]);
+    expect([...CONFIG_LANGUAGE_COLORS]).toEqual([...LANGUAGE_COLOR_SOURCES]);
+    expect([...CONFIG_LANGUAGE_MARKS]).toEqual([...LANGUAGE_MARKS]);
+    expect([...CONFIG_PRESET_COLORED] as string[]).toEqual([...PRESET_COLORED]);
   });
 
   test("render-cards has an icon for every trophy core can earn, and none for another", () => {

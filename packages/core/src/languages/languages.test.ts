@@ -7,6 +7,7 @@ import {
   EXTENSION_OVERRIDES,
   isKnownLanguage,
   isPublishableLanguage,
+  languageColor,
   languageOfPath,
   OTHER_LANGUAGE,
   publishedLanguage,
@@ -122,6 +123,26 @@ describe("languageOfPath", () => {
     const files = linguist.files as Record<string, { extensions?: string[] }>;
     for (const [extension, language] of Object.entries(EXTENSION_OVERRIDES)) {
       expect(files[language]?.extensions?.map((e) => e.toLowerCase())).toContain(extension);
+    }
+  });
+});
+
+describe("languageColor", () => {
+  test("gives GitHub's color for a language that has one, and none for one without, an unknown name, or Other", () => {
+    expect(languageColor("Rust")).toBe("#dea584");
+    expect(languageColor("Go")).toBe("#00add8");
+    const colorless = linguist.names.find(
+      (name) => (linguist.files as Record<string, { color?: string }>)[name]?.color === undefined,
+    );
+    expect(colorless).toBeDefined();
+    expect(languageColor(colorless ?? "")).toBeUndefined();
+    expect(languageColor("rust")).toBeUndefined();
+    expect(languageColor("Other")).toBeUndefined();
+  });
+
+  test("every color on the list is lowercase #rrggbb", () => {
+    for (const entry of Object.values(linguist.files as Record<string, { color?: string }>)) {
+      if (entry.color !== undefined) expect(entry.color).toMatch(/^#[0-9a-f]{6}$/);
     }
   });
 });

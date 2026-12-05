@@ -53,11 +53,12 @@ function description(figures: ProfileFigures, t: Texts): string {
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {
   if (!Object.hasOwn(LAYOUTS, look.layout)) throw new Error(`"${look.layout}" isn't a card layout`);
   const layout = LAYOUTS[look.layout];
-  const t = textsOf(figures);
+  const t = textsOf(figures, look);
   return {
     look,
     title: `Tallied profile card for @${figures.login}`,
     description: description(figures, t),
+    colors: t.colors,
     // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
     credits: logoCredits(t.languages, look.mode),
     texts: [

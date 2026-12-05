@@ -41,7 +41,14 @@ describe("readConfig accepts", () => {
         coAuthoredLines: "none",
         exclude: [],
         languages: { top: 5, minShare: 0.01 },
-        cards: { layout: "signal", preset: "signal", mode: "auto", trophies: [] },
+        cards: {
+          layout: "signal",
+          preset: "signal",
+          mode: "auto",
+          languageColors: undefined,
+          languageMarks: "logo",
+          trophies: [],
+        },
       },
     });
   });
@@ -70,7 +77,7 @@ countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
 languages: { top: 8, minShare: 0.02 }
-cards: { layout: ledger, preset: deep-sea, mode: dark, trophies: [night-owl, full-tally] }
+cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, languageMarks: square, trophies: [night-owl, full-tally] }
 `);
     expect(result).toEqual({
       ok: true,
@@ -101,7 +108,14 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, trophies: [night-owl, ful
         coAuthoredLines: "split",
         exclude: ["docs/**", "*.snap"],
         languages: { top: 8, minShare: 0.02 },
-        cards: { layout: "ledger", preset: "deep-sea", mode: "dark", trophies: ["night-owl", "full-tally"] },
+        cards: {
+          layout: "ledger",
+          preset: "deep-sea",
+          mode: "dark",
+          languageColors: "preset",
+          languageMarks: "square",
+          trophies: ["night-owl", "full-tally"],
+        },
       },
     });
   });
@@ -116,12 +130,16 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, trophies: [night-owl, ful
       layout: "instrument",
       preset: "signal",
       mode: "auto",
+      languageColors: undefined,
+      languageMarks: "logo",
       trophies: [],
     });
     expect(cards("cards: { trophies: [steady] }\n")).toEqual({
       layout: "signal",
       preset: "signal",
       mode: "auto",
+      languageColors: undefined,
+      languageMarks: "logo",
       trophies: ["steady"],
     });
   });
@@ -284,6 +302,12 @@ groups:
     ["a preset that isn't one of the twelve", "cards: { preset: neon }\n", "/cards/preset"],
     ["a mode that isn't auto, light or dark", "cards: { mode: dim }\n", "/cards/mode"],
     ["a layout that isn't a name", "cards: { layout: 1 }\n", "/cards/layout"],
+    [
+      "a language color source that isn't language or preset",
+      "cards: { languageColors: logo }\n",
+      "/cards/languageColors",
+    ],
+    ["a language mark that isn't logo or square", "cards: { languageMarks: dot }\n", "/cards/languageMarks"],
     ["the dropped private-detail setting", "private: { detail: daily }\n", "/private"],
     [
       "the dropped per-group private-detail setting",
