@@ -173,8 +173,24 @@ describe("the languages' colors and marks", () => {
     const own = await draw({});
     expect(own).toContain("RobotFramework®");
     expect(own).toContain(robot.credit);
-    for (const extra of [{ preset: "monochrome" }, { languageLogos: "recolor" }] as const) {
-      const svg = await draw(extra);
+    const picked = (
+      await renderCard(
+        languagesCard(
+          {
+            ...figures,
+            languages: [{ name: "RobotFramework", share: 1, lines: 10, color: "#ff0000", colorChosen: true }],
+          },
+          look("signal"),
+        ),
+        FONTS,
+      )
+    ).svg;
+    for (const svg of [
+      picked,
+      ...(await Promise.all(
+        [{ preset: "monochrome" }, { languageLogos: "recolor" }].map((extra) => draw(extra as Partial<CardLook>)),
+      )),
+    ]) {
       expect(svg).toMatch(/<circle cx="5" cy="12" r="2.5"\/>/);
       expect(svg).not.toContain(robot.credit);
       expect(svg).not.toContain("RobotFramework®");

@@ -4,7 +4,8 @@
 //
 // Each language's mark is what the look's languageMarks names. With "logo" (the default) it's the language's logo where
 // it has one, drawn as logoDrawing says: tinted in the language's color, or in black or white, or in its own colors,
-// unchanged; a language with no logo, and Other, keep the three-dot mark in its color. With "square", every language
+// unchanged; a language with no logo, Other, and one whose logo's licence forbids the recoloring asked (logoDrawing's
+// "none"), keep the three-dot mark in its color. With "square", every language
 // is marked by a square in its color, and no logo is drawn. A logo whose licence asks for credit puts it in the card's
 // <metadata>: its one-color version's credit where that's what's drawn.
 
@@ -42,7 +43,10 @@ export interface ShownLanguage {
   readonly paint: string;
   /** Whether its mark is a square in its color, as the look's languageMarks asks. */
   readonly square: boolean;
-  /** The logo its mark draws; undefined for one with none, Other, and every language when the marks are squares. */
+  /**
+   * The logo its mark draws; undefined for one with none, Other, one whose logo's licence forbids the recoloring asked,
+   * and every language when the marks are squares.
+   */
   readonly logo: LanguageLogo | undefined;
   /** How its logo is drawn (logoDrawing); "tint" for a language with no logo, which draws nothing from it. */
   readonly drawing: LogoDrawing;
@@ -57,15 +61,17 @@ export type LogoDrawing = "own" | "mono" | "tint";
  *   and a logo whose language's color tallied.yml picks (`colorChosen`), so the legend shows the picked color;
  * - otherwise one its owner lets cards tint, tinted; one its owner allows only in black or white, in those;
  * - and one its owner asks not be recolored in its own colors, except on a card that takes the preset's colors
- *   (colorSource), whose palette is its point, where its one-color shape is drawn in black or white.
+ *   (colorSource), whose palette is its point, where its one-color shape is drawn in black or white;
+ * - and "none" where the drawing asked would recolor a logo its licence keeps unaltered (`neverRecolor`): the card
+ *   draws the three-dot mark instead.
  */
 export function logoDrawing(logo: LanguageLogo, look: CardLook, colorChosen = false): LogoDrawing | "none" {
-  const drawing = asked(logo, look, colorChosen);
+  const drawing = askedDrawing(logo, look, colorChosen);
   // A logo a licence forbids recoloring isn't drawn where it would be: the three-dot mark is, instead.
   return logo.color === "own" && logo.neverRecolor === true && drawing !== "own" ? "none" : drawing;
 }
 
-function asked(logo: LanguageLogo, look: CardLook, colorChosen: boolean): LogoDrawing {
+function askedDrawing(logo: LanguageLogo, look: CardLook, colorChosen: boolean): LogoDrawing {
   if (look.languageLogos === "recolor" || colorChosen || logo.color === "chart") return "tint";
   if (logo.color === "mono") return "mono";
   return colorSource(look) === "preset" ? "mono" : "own";

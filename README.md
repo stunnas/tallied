@@ -180,8 +180,9 @@ chart colors; `packages/render-cards/src/cards/shared/language-colors.ts`);
 `preset` takes the preset's chart colors. Left out, Monochrome and High contrast take `preset`, so their palettes stay
 theirs, and every other preset takes `language`. `languageMarks` says what marks each language: `logo`, the default,
 its logo where it has one, or `square`, a square in its color in the logo's place. `languageLogos` says how logos
-whose owners ask that they not be recolored are drawn: `respect`, the default, draws each as its owner allows (below),
-and `recolor` tints every logo in its language's color, against some owners' rules. `languageColorOverrides` picks a
+whose owners ask that they not be recolored are drawn: `respect`, the default, draws each in its own colors, except on
+a card that takes its preset's colors, which draws it in black or white (below), and `recolor` tints every logo in its
+language's color, against some owners' rules (but see below for one a licence keeps unaltered). `languageColorOverrides` picks a
 color (`#rrggbb`) for any language, by its Linguist name or `Other`, used in place of the one the card would pick under
 either source and fitted the same way, with the language's logo tinted in it so the legend shows it; the card's other
 languages, Other included, keep apart from it where a color allows (under `preset`, by passing over chart colors too
@@ -271,7 +272,7 @@ same logo, devicon's one-color "plain" version, or the logo itself where it has 
 `LOGO-CREDITS.txt` with the credit a card carries when it draws it. `languageLogos: recolor`, and a picked color for a
 language, tint the logo's one-color shape instead (above). Drawing these logos in one color goes against some owners'
 rules. Where a logo's licence, not only its owner's guidelines, forbids recoloring it (Robot Framework's), a card that
-would recolor it draws the three-dot mark instead.
+would draw it in one color or tint it draws the three-dot mark instead.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 With `logo` marks, every other language keeps the three-dot mark.
