@@ -1,6 +1,7 @@
 /** @jsxImportSource @tallied/render-cards */
 // A segmented bar, as the Languages bar and the Pull requests card's merged-and-closed bar draw it: one segment per
-// part, each its share of the width (but at least SEGMENT_LEAST, taken from the largest, so a tiny share still shows),
+// part, each its share of the width (but at least SEGMENT_LEAST, or an outline's outlineLeast, taken from the largest,
+// so a tiny share still shows),
 // filled in its own paint or, where a part asks, outlined in it, a gap between them, and round ends. Filled segments get
 // their round ends from a clip the shape of the whole bar; an outlined one is drawn as its own path, square where it
 // meets a neighbour and round at the bar's end, so its stroke isn't cut. With nothing to show, the bar is an outline in
@@ -32,7 +33,7 @@ export function segmentedBar(parts: readonly BarPart[], w: number, id: string): 
   const room = w - BAR.gap * (shown.length - 1);
   const widths = leastWidths(
     shown.map((part) => room * part.share),
-    room,
+    shown.map((part, i) => (part.outline === true ? outlineLeast(i === 0, i === shown.length - 1) : SEGMENT_LEAST)),
   );
   let x = 0;
   const filled: Child[] = [];
@@ -62,18 +63,31 @@ export function segmentedBar(parts: readonly BarPart[], w: number, id: string): 
   };
 }
 
-/** The least a shown segment is drawn: wide enough to see, and for an outline, to stroke both its sides. */
+/** The least a shown filled segment is drawn: wide enough to see. */
 export const SEGMENT_LEAST = SPACE[2];
+/**
+ * The least an outlined segment is drawn: room for each round end it has (at the bar's start or end) and its stroke on
+ * both sides, so its path never folds back on itself and its stroke stays inside it. With both ends round, the bar's
+ * height; with one, half of it and a stroke; with none, two strokes.
+ */
+function outlineLeast(roundStart: boolean, roundEnd: boolean): number {
+  const rounds = Number(roundStart) + Number(roundEnd);
+  return rounds === 2 ? BAR.height : rounds === 1 ? BAR.height / 2 + CARD.borderWidth : CARD.borderWidth * 2;
+}
 
-/** `widths` with any under SEGMENT_LEAST raised to it, the difference taken from the largest. */
-function leastWidths(widths: readonly number[], room: number): number[] {
+/**
+ * `widths` with any under its `least` raised to it, the difference taken from the largest. It assumes the bar has room
+ * for every shown segment's least width, as a card's bar does: the largest never goes under its own least.
+ */
+function leastWidths(widths: readonly number[], least: readonly number[]): number[] {
   const out = [...widths];
-  const short = out.reduce((sum, sw) => sum + Math.max(0, SEGMENT_LEAST - sw), 0);
+  const short = out.reduce((sum, sw, i) => sum + Math.max(0, (least[i] ?? 0) - sw), 0);
   if (short === 0 || out.length < 2) return out;
   const largest = out.indexOf(Math.max(...out));
-  return out.map((sw, i) =>
-    i === largest ? Math.max(SEGMENT_LEAST, sw - short) : Math.min(room, Math.max(SEGMENT_LEAST, sw)),
-  );
+  return out.map((sw, i) => {
+    const min = least[i] ?? 0;
+    return i === largest ? Math.max(min, sw - short) : Math.max(min, sw);
+  });
 }
 
 /**

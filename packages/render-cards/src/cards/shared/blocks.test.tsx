@@ -40,6 +40,15 @@ describe("breaking a line in two", () => {
     ]);
   });
 
+  test("cuts the second line only when it still doesn't fit", () => {
+    // "aaa" fits 50 px whole; "bbbbbbbbbb" (100 px) doesn't, so it's cut.
+    const lines = breakInTwo(CTX, "caption", "aaa bbbbbbbbbb", 50, " ");
+    expect(lines.map((l) => [l.text, l.cut])).toEqual([
+      ["aaa", false],
+      ["bbbb…", true],
+    ]);
+  });
+
   test("with no break that leaves the first part whole, one line, cut", () => {
     const lines = breakInTwo(CTX, "caption", "supercalifragilistic word", 100, " ");
     expect(lines.map((l) => [l.text, l.cut])).toEqual([["supercali…", true]]);

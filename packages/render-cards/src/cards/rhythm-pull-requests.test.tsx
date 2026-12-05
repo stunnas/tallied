@@ -284,14 +284,14 @@ describe("the pull requests card", () => {
     expect(lines.some((l) => l.startsWith("Open"))).toBe(false);
   });
 
-  test("a tiny share still shows: a segment is at least 4 px, taken from the largest", async () => {
+  test("a tiny share still shows: an outlined segment is at least 5 px, its round end's room, taken from the largest", async () => {
     const { svg } = await renderCard(pullRequestsCard({ ...PRS, merged: 2000, closed: 1 }, look("signal")), FONTS);
     const d = [
       ...svg.matchAll(/<path class="stroke-text-muted" fill="none" stroke-width="1" d="M([0-9.]+) 0.5H([0-9.]+)/g),
     ][0];
     const inner = CARD.widths.narrow - CARD.padding * 2;
-    // The outline runs from its start to the bar's end, less the inset and the round end: 4 px wide in all.
-    expect(inner - (Number(d?.[1]) - 0.5)).toBe(4);
+    // The outline runs from its start to the bar's end: 5 px in all, half the bar's height and the stroke.
+    expect(inner - (Number(d?.[1]) - 0.5)).toBeCloseTo(5, 2);
   });
 
   test("a year with no PRs draws an empty bar and dashes for the times, in every layout", async () => {
