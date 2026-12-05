@@ -67,6 +67,7 @@ export {
   subsetFace,
 } from "./fonts/faces.ts";
 export { type FontFace, fontFace } from "./fonts/font-face.ts";
+export { type GitHubSourceOptions, githubSource, type RemoteSource } from "./fonts/remote.ts";
 export { type SubsetOptions, subsetFont } from "./fonts/subset.ts";
 export { type CardNode, type Child, renderSvg } from "./jsx/render.ts";
 export { ELLIPSIS, FALLBACK_EM, type Fitted, fit, graphemes, type Run, runs, width } from "./text/measure.ts";
