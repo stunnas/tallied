@@ -7,8 +7,9 @@ import tokens from "../../../../tokens/tallied.tokens.json";
 
 export type Preset = keyof typeof tokens.theme;
 export type Mode = "light" | "dark";
-/** A card's mode: fixed, or following the reader's color scheme. */
-export type CardMode = Mode | "auto";
+/** A card's modes: fixed light or dark, or following the reader's color scheme. */
+export const CARD_MODES = ["auto", "light", "dark"] as const satisfies readonly (Mode | "auto")[];
+export type CardMode = (typeof CARD_MODES)[number];
 
 export const PRESETS = Object.keys(tokens.theme) as Preset[];
 
@@ -83,17 +84,32 @@ export const SPACE: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, number>> = {
 /** The radius scale, in px. */
 export const RADIUS = { sm: px("radius.sm"), md: px("radius.md"), lg: px("radius.lg"), full: px("radius.full") };
 
-/** The card's component tokens, in px, and the color roles its border takes, normally and under more contrast. */
+/**
+ * The card's component tokens, in px, and the color roles its border takes, normally and under more contrast. `radius`
+ * is the Signal layout's; the other layouts' are `radii`. The border's width is also the hairline rules' inside a card.
+ */
 export const CARD = {
   widths: { narrow: px("card.width-narrow"), wide: px("card.width-wide") },
   padding: px("card.padding"),
   radius: px("card.radius"),
+  radii: { instrument: px("card.radius-instrument"), ledger: px("card.radius-ledger") },
   borderWidth: px("card.border-width"),
+  ruleHeavy: px("card.rule-heavy-width"),
   border: role("tallied.border"),
   borderContrast: role("tallied.border-contrast"),
 };
 
-export const TYPE_STYLES = ["hero-figure", "heading", "title", "body", "label", "caption", "figure"] as const;
+export const TYPE_STYLES = [
+  "hero-figure",
+  "heading",
+  "title",
+  "body",
+  "label",
+  "caption",
+  "figure",
+  "figure-large",
+  "label-mono",
+] as const;
 export type TypeStyle = (typeof TYPE_STYLES)[number];
 /** Which of a preset's faces a type style takes: display, text or mono (the token file's tallied.faceRoles). */
 export type FaceRole = "display" | "text" | "mono";

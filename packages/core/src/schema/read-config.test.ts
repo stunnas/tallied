@@ -41,7 +41,7 @@ describe("readConfig accepts", () => {
         coAuthoredLines: "none",
         exclude: [],
         languages: { top: 5, minShare: 0.01 },
-        cards: { trophies: [] },
+        cards: { layout: "signal", preset: "signal", mode: "auto", trophies: [] },
       },
     });
   });
@@ -70,7 +70,7 @@ countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
 languages: { top: 8, minShare: 0.02 }
-cards: { trophies: [night-owl, full-tally] }
+cards: { layout: ledger, preset: deep-sea, mode: dark, trophies: [night-owl, full-tally] }
 `);
     expect(result).toEqual({
       ok: true,
@@ -101,8 +101,28 @@ cards: { trophies: [night-owl, full-tally] }
         coAuthoredLines: "split",
         exclude: ["docs/**", "*.snap"],
         languages: { top: 8, minShare: 0.02 },
-        cards: { trophies: ["night-owl", "full-tally"] },
+        cards: { layout: "ledger", preset: "deep-sea", mode: "dark", trophies: ["night-owl", "full-tally"] },
       },
+    });
+  });
+
+  test("a cards block that sets some of the look, the rest left at its defaults", () => {
+    const cards = (extra: string) => {
+      const result = readConfig(withSource(extra));
+      if (!result.ok) throw new Error("expected the config to be read");
+      return result.value.cards;
+    };
+    expect(cards("cards: { layout: instrument }\n")).toEqual({
+      layout: "instrument",
+      preset: "signal",
+      mode: "auto",
+      trophies: [],
+    });
+    expect(cards("cards: { trophies: [steady] }\n")).toEqual({
+      layout: "signal",
+      preset: "signal",
+      mode: "auto",
+      trophies: ["steady"],
     });
   });
 
@@ -259,6 +279,11 @@ groups:
     ["languages.minShare above 0.2", "languages: { minShare: 0.5 }\n", "/languages/minShare"],
     ["more than three trophies", "cards: { trophies: [night-owl, steady, shipped, committed] }\n", "/cards/trophies"],
     ["a trophy id that isn't kebab case", "cards: { trophies: [Night Owl] }\n", "/cards/trophies/0"],
+    ["a layout that isn't one of the three", "cards: { layout: grid }\n", "/cards/layout"],
+    ["a layout name in capitals", "cards: { layout: Signal }\n", "/cards/layout"],
+    ["a preset that isn't one of the twelve", "cards: { preset: neon }\n", "/cards/preset"],
+    ["a mode that isn't auto, light or dark", "cards: { mode: dim }\n", "/cards/mode"],
+    ["a layout that isn't a name", "cards: { layout: 1 }\n", "/cards/layout"],
     ["the dropped private-detail setting", "private: { detail: daily }\n", "/private"],
     [
       "the dropped per-group private-detail setting",

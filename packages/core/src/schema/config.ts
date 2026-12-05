@@ -25,6 +25,26 @@ import {
 /** The most trophies a profile card shows, and so the most cards.trophies may name. */
 export const SHOWN_TROPHIES = 3;
 
+/** The layouts render-cards draws (its CARD_LAYOUTS; the Action's profile-card test keeps the two lists equal). */
+export const CARD_LAYOUTS = ["signal", "instrument", "ledger"] as const;
+/** The token file's presets, any with any layout (render-cards' PRESETS; the same test keeps them equal). */
+export const CARD_PRESETS = [
+  "signal",
+  "instrument",
+  "ledger",
+  "monochrome",
+  "high-contrast",
+  "matrix",
+  "synthwave",
+  "sunrise",
+  "deep-sea",
+  "forest",
+  "bubblegum",
+  "ember",
+] as const;
+/** Light, dark, or following the reader's color scheme. */
+export const CARD_MODES = ["auto", "light", "dark"] as const;
+
 export const DEFAULTS = {
   countReposYouDontOwn: true,
   /** The time zone days are counted in until the config sets one. */
@@ -40,6 +60,9 @@ export const DEFAULTS = {
   anonymousShow: "everything",
   /** With no groups listed, one group holds every source. */
   groupLabel: "All",
+  cardLayout: "signal",
+  cardPreset: "signal",
+  cardMode: "auto",
 } as const;
 
 const Source = Type.Object(
@@ -169,6 +192,30 @@ export const ConfigSchema = Type.Object(
     cards: Type.Optional(
       Type.Object(
         {
+          layout: Type.Optional(
+            Type.Union(
+              CARD_LAYOUTS.map((name) => Type.Literal(name)),
+              {
+                description: `How the cards arrange their figures: ${CARD_LAYOUTS.join(", ")}. Default ${DEFAULTS.cardLayout}.`,
+              },
+            ),
+          ),
+          preset: Type.Optional(
+            Type.Union(
+              CARD_PRESETS.map((name) => Type.Literal(name)),
+              {
+                description: `The cards' colors and faces, any of the ${CARD_PRESETS.length} presets. Default ${DEFAULTS.cardPreset}.`,
+              },
+            ),
+          ),
+          mode: Type.Optional(
+            Type.Union(
+              CARD_MODES.map((name) => Type.Literal(name)),
+              {
+                description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`,
+              },
+            ),
+          ),
           trophies: Type.Optional(
             Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
               maxItems: SHOWN_TROPHIES,
@@ -220,7 +267,12 @@ export interface ResolvedConfig {
   readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
   readonly languages: { readonly top: number; readonly minShare: number };
-  readonly cards: { readonly trophies: readonly string[] };
+  readonly cards: {
+    readonly layout: (typeof CARD_LAYOUTS)[number];
+    readonly preset: (typeof CARD_PRESETS)[number];
+    readonly mode: (typeof CARD_MODES)[number];
+    readonly trophies: readonly string[];
+  };
 }
 
 export function resolveConfig(config: Config): ResolvedConfig {
@@ -254,6 +306,11 @@ export function resolveConfig(config: Config): ResolvedConfig {
       top: config.languages?.top ?? DEFAULTS.languagesTop,
       minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare,
     },
-    cards: { trophies: config.cards?.trophies ?? [] },
+    cards: {
+      layout: config.cards?.layout ?? DEFAULTS.cardLayout,
+      preset: config.cards?.preset ?? DEFAULTS.cardPreset,
+      mode: config.cards?.mode ?? DEFAULTS.cardMode,
+      trophies: config.cards?.trophies ?? [],
+    },
   };
 }

@@ -24,7 +24,7 @@ describe("a private name cut to fit a card", () => {
     let visible = "";
     const card = await renderCard(
       {
-        look: { preset: "signal", mode: "auto", width: "narrow" },
+        look: { layout: "signal", preset: "signal", mode: "auto", width: "narrow" },
         title: "Profile card",
         description: `Most active in ${PRIVATE}`,
         texts: [{ style: "heading", text: PRIVATE }],

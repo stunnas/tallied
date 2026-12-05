@@ -1,11 +1,14 @@
 export { baseline, Line, type LinePart } from "./card/components.tsx";
 export type { CardText } from "./card/fonts.ts";
 export {
+  CARD_LAYOUTS,
   CARD_WIDTHS,
+  type CardLayout,
   type CardLook,
   CardRefusedError,
   type CardSpec,
   type CardWidth,
+  FRAME_RADIUS,
   type Layout,
   type LayoutContext,
   type RenderedCard,
@@ -13,6 +16,7 @@ export {
 } from "./card/render.tsx";
 export {
   CARD,
+  CARD_MODES,
   type CardMode,
   COLOR_ROLES,
   type ColorRole,

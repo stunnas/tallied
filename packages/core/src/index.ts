@@ -116,6 +116,9 @@ export {
   wideningChanges,
 } from "./publish/widening.ts";
 export {
+  CARD_LAYOUTS,
+  CARD_MODES,
+  CARD_PRESETS,
   type Config,
   type ConfigGroup,
   ConfigSchema,

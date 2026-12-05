@@ -174,13 +174,16 @@ describe("Signal's shadows", () => {
 });
 
 describe("the card's component tokens", () => {
-  test("widths, padding, radius and border come from the shared scales or are set here", () => {
+  test("widths, padding, radii, border and rules come from the shared scales or are set here", () => {
     const card = group(file, "card");
     expect(group(card, "width-narrow").$value).toEqual({ value: 410, unit: "px" });
     expect(group(card, "width-wide").$value).toEqual({ value: 830, unit: "px" });
     expect(group(card, "padding").$value).toBe("{space.6}");
     expect(group(card, "radius").$value).toBe("{radius.lg}");
+    expect(group(card, "radius-instrument").$value).toBe("{radius.md}");
+    expect(group(card, "radius-ledger").$value).toBe("{radius.sm}");
     expect(group(card, "border-width").$value).toEqual({ value: 1, unit: "px" });
+    expect(group(card, "rule-heavy-width").$value).toEqual({ value: 2, unit: "px" });
   });
 
   test("the border's roles, normal and under more contrast, are color roles every preset sets", () => {

@@ -34,7 +34,7 @@ export interface ProfileFigures {
 
 export function profileFigures(
   file: DataFile,
-  config: Pick<ResolvedConfig, "languages" | "cards">,
+  config: Pick<ResolvedConfig, "languages"> & { readonly cards: Pick<ResolvedConfig["cards"], "trophies"> },
   login: string,
 ): ProfileFigures {
   // The login is outside text on the card: only a real GitHub login, so nothing else can reach it.
