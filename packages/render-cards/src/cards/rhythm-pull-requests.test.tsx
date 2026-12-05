@@ -143,6 +143,25 @@ describe("the rhythm card", () => {
     expect(lines).toContain("no commits in the past year");
   });
 
+  test('a meta line too long for the card breaks after its "·" onto a second line', async () => {
+    const card = await renderCard(rhythmCard(RHYTHM, { ...look("signal"), preset: "matrix" }), FONTS);
+    const lines = (await drawnLines(card.svg)).map((line) => line.text);
+    expect(lines).toContain("In America/New_York");
+    expect(lines).toContain("a gap over 2 h ends a session");
+    expect(lines).not.toContain("In America/New_York · a gap over 2 h ends a session");
+  });
+
+  test("a gap that isn't whole hours, and an average of whole hours, are written and said as such", async () => {
+    const card = await renderCard(
+      rhythmCard({ ...RHYTHM, sessionGapMinutes: 90, averageMinutes: 60 }, look("signal", "wide")),
+      FONTS,
+    );
+    expect((await drawnLines(card.svg)).map((line) => line.text)).toContain(
+      "In America/New_York · a gap over 1 h 30 m ends a session",
+    );
+    expect(card.alt).toContain("312 sessions, 1 hour on average; a gap over 1 hour 30 minutes ends a session.");
+  });
+
   test("writes an hour as a clock does, and a session's length in hours and minutes", () => {
     expect([0, 9, 12, 21].map(clockHour)).toEqual(["12 am", "9 am", "12 pm", "9 pm"]);
     expect([0, 45, 59.6, 60, 100, 120.2].map(duration)).toEqual(["0m", "45m", "1h", "1h", "1h 40m", "2h"]);
@@ -153,7 +172,7 @@ describe("the pull requests card", () => {
   test("says the PRs, the times, the reviews and the repos in its alt text", async () => {
     const { alt } = await renderCard(pullRequestsCard(PRS, look("signal")), FONTS);
     expect(alt).toBe(
-      "Pull requests, past year: 88 merged of 96 opened, 5 closed without merging; median time to merge under 24 hours. 141 reviews given, 2.4 comments per review, median review response under 1 hour. Across 9 repos · 3 private, counted, not named.",
+      "Pull requests, past year: 88 merged of 96 opened, 5 closed without merging; median time to merge under 24 hours. 141 reviews given, 2.4 comments per review, median review response under 1 hour. Across 9 repos, 3 private, counted, not named.",
     );
   });
 
@@ -192,17 +211,19 @@ describe("the pull requests card", () => {
   });
 
   test("a bar with one outcome is one segment across the whole bar", async () => {
-    for (const [figures, paint] of [
-      [{ ...PRS, closed: 0 }, "accent"],
-      [{ ...PRS, merged: 0 }, "text-muted"],
+    const inner = CARD.widths.narrow - CARD.padding * 2;
+    // Merged fills the whole bar; closed alone outlines it, inset by half the stroke.
+    for (const [figures, expected] of [
+      [{ ...PRS, closed: 0 }, ["fill-accent", "0", String(inner)]],
+      [{ ...PRS, merged: 0 }, ["stroke-text-muted", "0.5", String(inner - 1)]],
     ] as const) {
       const { svg } = await renderCard(pullRequestsCard(figures, look("signal")), FONTS);
       const segments = [
-        ...svg.matchAll(/<rect class="fill-(accent|text-muted)" x="([0-9.]+)" width="([0-9.]+)" height="8"/g),
+        ...svg.matchAll(
+          /<rect class="(fill-accent|stroke-text-muted)"(?: fill="none" stroke-width="1")? x="([0-9.]+)"(?: y="0.5")? width="([0-9.]+)"/g,
+        ),
       ];
-      expect(segments.map((m) => [m[1], m[2], m[3]])).toEqual([
-        [paint, "0", String(CARD.widths.narrow - CARD.padding * 2)],
-      ]);
+      expect(segments.map((m) => [m[1], m[2], m[3]])).toEqual([[...expected]]);
     }
   });
 
@@ -218,10 +239,16 @@ describe("the pull requests card", () => {
 
   test("the bar is merged then closed, each its share, with a legend; Open isn't shown", async () => {
     const { svg } = await renderCard(pullRequestsCard(PRS, look("signal")), FONTS);
-    const segments = [...svg.matchAll(/<rect class="fill-(accent|text-muted)" x="([0-9.]+)" width="([0-9.]+)"/g)];
-    expect(segments.map((m) => m[1])).toEqual(["accent", "text-muted"]);
+    // Merged filled, closed outlined, so the two differ by shape as well as color.
+    const segments = [
+      ...svg.matchAll(
+        /<rect class="(fill-accent|stroke-text-muted)"(?: fill="none" stroke-width="1")? x="([0-9.]+)"(?: y="0.5")? width="([0-9.]+)"/g,
+      ),
+    ];
+    expect(segments.map((m) => m[1])).toEqual(["fill-accent", "stroke-text-muted"]);
     const [merged, closed] = segments.map((m) => Number(m[3]));
-    expect((merged ?? 0) / (closed ?? 1)).toBeCloseTo(88 / 5, 1);
+    // The outline is drawn a stroke's width inside its share.
+    expect((merged ?? 0) / ((closed ?? 0) + 1)).toBeCloseTo(88 / 5, 1);
     const lines = (await drawnLines(svg)).map((l) => l.text);
     expect(lines).toContain("Merged 88");
     expect(lines).toContain("Closed 5");
@@ -245,10 +272,13 @@ describe("the pull requests card", () => {
       expect(card.svg).toMatch(
         /<rect class="stroke-border-subtle" fill="none" stroke-width="1" x="0.5" y="0.5" width="[0-9.]+" height="7"/,
       );
-      expect(card.svg).not.toMatch(/<rect class="fill-(accent|text-muted)" x=/);
+      // No bar segment, filled or outlined (a legend swatch sits lower, at y 4).
+      expect(card.svg).not.toMatch(
+        /<rect class="(fill-accent|stroke-text-muted)"[^>]* x="[0-9.]+" (y="0.5" )?width="[0-9.]+" height="(8|7)"/,
+      );
       expect(card.alt).toContain("0 merged of 0 opened");
       expect(card.alt).toContain("median time to merge none");
-      expect(card.alt).toContain("Across 1 public repo · private work counted, not named.");
+      expect(card.alt).toContain("Across 1 public repo, private work counted, not named.");
     }
   });
 

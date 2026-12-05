@@ -20,19 +20,21 @@
 import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { SPACE } from "../card/theme.ts";
+import { CARD, SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
 import { segmentedBar } from "./shared/bar.tsx";
 import {
   header,
   headerTexts,
   lineHeight,
+  META_BREAK,
   meta,
   rows,
   spacer,
   stack,
   type TitlePart,
   WORDMARKS,
+  wordSplits,
 } from "./shared/blocks.tsx";
 import {
   besideHero,
@@ -129,7 +131,7 @@ function textsOf(figures: PullRequestsFigures): Texts {
 
 function description(figures: PullRequestsFigures): string {
   const wait = waitLabel(figures).toLowerCase();
-  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} comments per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. Across ${reposText(figures.repos)}.`;
+  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} comments per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. Across ${reposText(figures.repos, ", ")}.`;
 }
 
 export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): CardSpec {
@@ -143,7 +145,7 @@ export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): 
     texts: [
       ...layout.texts(t),
       ...t.legend.map((text) => ({ style: "label-mono" as const, text })),
-      { style: "caption", text: t.meta },
+      ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look),
   };
@@ -173,8 +175,14 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], PullRequestsLayout>> = {
   },
 };
 
-/** Each outcome's paint: merged in the accent, closed in the muted text color. */
-const OUTCOMES = ["accent", "text-muted"] as const;
+/**
+ * Each outcome's paint: merged filled in the accent, closed outlined in the muted text color, so the two differ by shape
+ * as well as color, which matters where a preset's accent and muted text are close (High contrast).
+ */
+const OUTCOMES = [
+  { paint: "accent", outline: false },
+  { paint: "text-muted", outline: true },
+] as const;
 
 /** Merged and closed as one bar, each segment its share; with neither, an empty bar (shared/bar.tsx). */
 function outcomeBar(figures: PullRequestsFigures, w: number): Layout {
@@ -182,11 +190,28 @@ function outcomeBar(figures: PullRequestsFigures, w: number): Layout {
   const share = (n: number) => (total === 0 ? 0 : n / total);
   return segmentedBar(
     [
-      { share: share(figures.merged), paint: OUTCOMES[0] },
-      { share: share(figures.closed), paint: OUTCOMES[1] },
+      { share: share(figures.merged), ...OUTCOMES[0] },
+      { share: share(figures.closed), ...OUTCOMES[1] },
     ],
     w,
     "outcome-bar",
+  );
+}
+
+/** A legend swatch, filled or outlined as its outcome is in the bar. */
+function swatchOf(outcome: (typeof OUTCOMES)[number], y: number, size: number): Child {
+  if (!outcome.outline) return <rect class={`fill-${outcome.paint}`} y={y} width={size} height={size} />;
+  const inset = CARD.borderWidth / 2;
+  return (
+    <rect
+      class={`stroke-${outcome.paint}`}
+      fill="none"
+      stroke-width={CARD.borderWidth}
+      x={inset}
+      y={y + inset}
+      width={size - CARD.borderWidth}
+      height={size - CARD.borderWidth}
+    />
   );
 }
 
@@ -200,7 +225,7 @@ function legend(ctx: LayoutContext, t: Texts, w: number): Layout {
       width: swatch + SPACE[2] + fitted.width,
       tree: (
         <>
-          <rect class={`fill-${OUTCOMES[i]}`} y={(height - swatch) / 2} width={swatch} height={swatch} />
+          {swatchOf(OUTCOMES[i] ?? OUTCOMES[0], (height - swatch) / 2, swatch)}
           <Line style="label-mono" fitted={fitted} x={swatch + SPACE[2]} y={baseline("label-mono")} />
         </>
       ),
@@ -238,7 +263,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
         signalHero(ctx, t.hero, t.heroCaption, w),
         outcomes(ctx, figures, t, w),
         figureGrid(ctx, t.figures, w, 2),
-        meta(ctx, t.meta, w),
+        meta(ctx, t.meta, w, { breaks: true }),
       ],
       SPACE[4],
     );
@@ -249,7 +274,11 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
     SPACE[4],
   );
   return stack(
-    [top, besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside), meta(ctx, t.meta, w)],
+    [
+      top,
+      besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside),
+      meta(ctx, t.meta, w, { breaks: true }),
+    ],
     SPACE[4],
   );
 }
@@ -263,7 +292,7 @@ function instrument(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, 
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.allFigures, w, columns),
       outcomes(ctx, figures, t, w),
-      meta(ctx, t.meta, w),
+      meta(ctx, t.meta, w, { breaks: true }),
     ],
     INSTRUMENT.gap,
   );
@@ -278,7 +307,7 @@ function ledger(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
       spacer(SPACE[4]),
       outcomes(ctx, figures, t, w),
       spacer(SPACE[3]),
-      meta(ctx, t.meta, w, false),
+      meta(ctx, t.meta, w, { ruled: false, breaks: true }),
     ],
     0,
   );

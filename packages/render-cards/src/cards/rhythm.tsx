@@ -104,8 +104,12 @@ function spokenDuration(minutes: number): string {
   return parts.join(" ");
 }
 
-/** The gap that ends a session, in whole hours where it is one, else as a duration. */
-const gapText = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} h` : duration(minutes));
+/** The gap that ends a session, spaced as the card's other times are: "2 h", "1 h 30 m". */
+const gapText = (minutes: number) => {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  return [...(h > 0 ? [`${h} h`] : []), ...(m > 0 || h === 0 ? [`${m} m`] : [])].join(" ");
+};
 
 function textsOf(figures: RhythmFigures): Texts {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
@@ -226,7 +230,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
         signalHero(ctx, t.hero, t.heroCaption, w),
         charts(ctx, t, w, look),
         figureGrid(ctx, t.sessions, w, 2),
-        meta(ctx, t.meta, w, true, true),
+        meta(ctx, t.meta, w, { breaks: true }),
       ],
       SPACE[4],
     );
@@ -237,7 +241,7 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
     [
       top,
       besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), beside),
-      meta(ctx, t.meta, w, true, true),
+      meta(ctx, t.meta, w, { breaks: true }),
     ],
     SPACE[4],
   );
@@ -250,7 +254,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.figures, w, INSTRUMENT.columns[look.width].grid),
       charts(ctx, t, w, look),
-      meta(ctx, t.meta, w, true, true),
+      meta(ctx, t.meta, w, { breaks: true }),
     ],
     INSTRUMENT.gap,
   );
@@ -273,5 +277,8 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
           spacer(SPACE[3]),
           section(t.byWeekday, w, GAPS.weekday),
         ];
-  return stack([ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, false, true)], 0);
+  return stack(
+    [ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false, breaks: true })],
+    0,
+  );
 }
