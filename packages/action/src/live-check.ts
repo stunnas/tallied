@@ -3,12 +3,9 @@
 // GitHub change; this can. The workflow runs it on a schedule and by hand, never on a PR or a push, with its own token:
 // read-only, and no stored secrets.
 //
-// That token acts for the workflow, not for a user, so the reads that ask who the token is are answered for the
-// checked account instead (asAccount): source-github's Viewer and Followers queries, matched by their exact text and
-// answered from the account's public profile, and the REST list of the token's own repos, answered as empty. Every
-// other read goes to GitHub as the run sends it, so one asking who the token is in another way gets GitHub's own answer
-// for the workflow's token, which is expected to be a refusal (shown by the tests' stand-in, and on GitHub only once the
-// check has run there).
+// That token is an App installation token, as a run's source token is (the GitHub Actions App's, installed on this
+// repo), so the check reads exactly as a run does, with nothing stood in: the user is the checked account, looked up by
+// login, and the source's owner is the account the installation belongs to, which owns this repo.
 //
 // The check reads public data only, and enforces that itself rather than trusting the token: before collecting it asks
 // GitHub for the token's private repos and goes on only when GitHub refuses or lists none, stopping when it lists one
@@ -26,9 +23,7 @@ import {
   type CollectResult,
   collect,
   createClient,
-  FOLLOWERS_QUERY,
   SourceError,
-  VIEWER_QUERY,
 } from "@tallied/source-github";
 import { errorKind } from "./error-kind.ts";
 import { DATA_FILE_PATH } from "./paths.ts";
@@ -65,58 +60,8 @@ const FIGURES = ["commits", "prsOpened", "prsMerged", "releases"] as const;
 /** The read that asks for the token's own private repos; the workflow's token is refused it. */
 const PRIVATE_REPOS_PATH = "/user/repos?visibility=private&per_page=1";
 
-/** The start of source-github's own list of the token's repos (api/source.ts), the one read answered as empty. */
-const OWN_REPOS_PREFIX = "/user/repos?per_page=100&page=";
-
 /** HTTP statuses that mean GitHub refused the token the read, rather than failed to answer. */
 const REFUSED = new Set([401, 403, 404]);
-
-interface PublicAccount {
-  readonly login: string;
-  readonly id: string;
-  readonly databaseId: number;
-  readonly createdAt: string;
-  readonly followers: { readonly totalCount: number };
-}
-
-/**
- * A client that answers the reads asking who the token is for `login`, and sends every other read to `client`. See
- * the header for which reads, and what happens to one it doesn't recognise.
- */
-export function asAccount(client: Client, login: string): Client {
-  let account: Promise<PublicAccount> | undefined;
-  const profile = () => {
-    account ??= client
-      .graphql<{ user: PublicAccount | null }>(
-        "query Account($login: String!) { user(login: $login) { login id databaseId createdAt followers { totalCount } } }",
-        { login },
-      )
-      .then((answer) => {
-        if (answer.errors.length > 0)
-          throw new SourceError("live check: the account's public profile couldn't be read");
-        if (answer.data?.user == null) throw new SourceError("live check: the account has no public profile");
-        return answer.data.user;
-      });
-    return account;
-  };
-  return {
-    async graphql<T>(query: string, variables: Record<string, unknown>) {
-      if (query === VIEWER_QUERY) {
-        const { login: name, id, databaseId, createdAt } = await profile();
-        return { data: { viewer: { login: name, id, databaseId, createdAt } } as T, errors: [] };
-      }
-      if (query === FOLLOWERS_QUERY) {
-        const { followers } = await profile();
-        return { data: { viewer: { followers } } as T, errors: [] };
-      }
-      return client.graphql<T>(query, variables);
-    },
-    async rest<T>(path: string) {
-      if (path.startsWith(OWN_REPOS_PREFIX)) return [] as T;
-      return client.rest<T>(path);
-    },
-  };
-}
 
 /**
  * Whether the token can list a private repo of its own: "none" when GitHub refuses the read or lists none, "some" when
@@ -192,11 +137,11 @@ export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult>
   try {
     result = await (input.collect ?? collect)({
       config,
-      sources: config.sources.map((source) => ({ label: source.label, token: input.token, ownerLogin: LIVE_ACCOUNT })),
+      sources: config.sources.map((source) => ({ label: source.label, token: input.token })),
       emails: [],
       talliedOwner: LIVE_ACCOUNT,
       now: input.now,
-      clientFor: () => asAccount(base, LIVE_ACCOUNT),
+      clientFor: () => base,
     });
   } catch (error) {
     if (error instanceof SourceError) return finish([error.message], undefined);

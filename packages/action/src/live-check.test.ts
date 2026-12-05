@@ -7,13 +7,12 @@ import {
   ClientError,
   type CollectInput,
   type CollectResult,
-  FOLLOWERS_QUERY,
   identifySource,
   SourceError,
-  VIEWER_QUERY,
+  USER_QUERY,
 } from "@tallied/source-github";
 
-import { asAccount, KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck, privateRepoAccess } from "./live-check.ts";
+import { KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck, privateRepoAccess } from "./live-check.ts";
 
 const NOW = new Date("2026-12-07T06:00:00Z");
 const PROFILE = { login: LIVE_ACCOUNT, id: "U_live", databaseId: 4242, createdAt: "2020-01-01T00:00:00Z" };
@@ -28,17 +27,17 @@ const CONFIG = [
 ].join("\n");
 
 /**
- * A stand-in for GitHub as the workflow's token sees it: any read of its own viewer fails, and every REST read is
- * refused with a 403, including the list of its own repos. `privateRepos` makes it a token that can list private repos.
+ * A stand-in for GitHub as the workflow's token sees it: an App installation token, installed on the account's own
+ * repo. GraphQL's viewer is the App's bot, so any read of it fails here; the user and the owner are read by login and
+ * number, the installation lists the one repo, and its own repo list (`/user/repos`) is refused with a 403.
+ * `privateRepos` makes it a token that can list private repos.
  */
 function workflowToken(seen: string[] = [], privateRepos = false): Client {
   return {
     async graphql<T>(query: string) {
       seen.push(query.split(/[ ({]/)[1] ?? query);
       if (query.includes("viewer")) throw new Error("the workflow token has no user");
-      if (query.startsWith("query Account(")) {
-        return { data: { user: { ...PROFILE, followers: { totalCount: 7 } } } as T, errors: [] };
-      }
+      if (query === USER_QUERY) return { data: { user: PROFILE } as T, errors: [] };
       if (query.startsWith("query Owner(")) {
         return { data: { repositoryOwner: { __typename: "User", ...PROFILE } } as T, errors: [] };
       }
@@ -47,6 +46,10 @@ function workflowToken(seen: string[] = [], privateRepos = false): Client {
     async rest<T>(path: string): Promise<T> {
       seen.push(path);
       if (privateRepos && path.startsWith("/user/repos?")) return [{ private: true }] as T;
+      if (path.startsWith("/installation/repositories?")) {
+        return { repositories: [{ owner: { id: PROFILE.databaseId } }] } as T;
+      }
+      if (path === `/user/${PROFILE.databaseId}`) return { login: PROFILE.login } as T;
       throw new ClientError(`a REST read failed: GitHub answered 403 (${path})`, 403);
     },
   };
@@ -112,47 +115,13 @@ const check = (
     ...extra,
   });
 
-describe("asAccount", () => {
-  test("answers source-github's own identity reads from the account's public profile", async () => {
+describe("the workflow's token", () => {
+  test("reads who a source is as a run's App token does, with nothing stood in and no viewer read", async () => {
     const seen: string[] = [];
-    const identity = await identifySource(asAccount(workflowToken(seen), LIVE_ACCOUNT), "s1", LIVE_ACCOUNT);
-    expect(identity.viewer).toEqual(PROFILE);
+    const identity = await identifySource(workflowToken(seen), "s1", LIVE_ACCOUNT);
+    expect(identity.user).toEqual(PROFILE);
     expect(identity.owner.login).toBe(LIVE_ACCOUNT);
     expect(seen).not.toContain("Viewer");
-    expect(seen.some((read) => read.startsWith("/user/repos"))).toBe(false);
-  });
-
-  test("answers source-github's followers read, and reads the profile once", async () => {
-    const seen: string[] = [];
-    const client = asAccount(workflowToken(seen), LIVE_ACCOUNT);
-    await client.graphql(VIEWER_QUERY, {});
-    const answer = await client.graphql<{ viewer: { followers: { totalCount: number } } }>(FOLLOWERS_QUERY, {});
-    expect(answer.data.viewer.followers.totalCount).toBe(7);
-    expect(seen.filter((name) => name === "Account")).toHaveLength(1);
-  });
-
-  test("sends any other read to GitHub, where the workflow's token fails it", async () => {
-    const client = asAccount(workflowToken(), LIVE_ACCOUNT);
-    await expect(client.graphql("query Me { viewer { login } }", {})).rejects.toThrow("no user");
-    await expect(client.graphql(VIEWER_QUERY.replace("createdAt", "createdAt email"), {})).rejects.toThrow("no user");
-    await expect(client.rest("/user/emails")).rejects.toThrow("GitHub answered 403");
-    await expect(client.rest("/user/repos?type=all")).rejects.toThrow("GitHub answered 403");
-  });
-
-  test("stops when the account has no public profile, or its read has errors", async () => {
-    const answering = (answer: { data: unknown; errors: { type: string }[] }): Client => ({
-      graphql: async <T>() => answer as { data: T; errors: { type: string }[] },
-      rest: async <T>() => [] as T,
-    });
-    await expect(
-      asAccount(answering({ data: { user: null }, errors: [] }), LIVE_ACCOUNT).graphql(VIEWER_QUERY, {}),
-    ).rejects.toThrow("live check: the account has no public profile");
-    await expect(
-      asAccount(answering({ data: { user: PROFILE }, errors: [{ type: "FORBIDDEN" }] }), LIVE_ACCOUNT).graphql(
-        VIEWER_QUERY,
-        {},
-      ),
-    ).rejects.toThrow("live check: the account's public profile couldn't be read");
   });
 });
 
@@ -222,7 +191,7 @@ describe("knownProblems", () => {
 });
 
 describe("liveCheck", () => {
-  test("collects as the account through asAccount, and passes on the known input", async () => {
+  test("collects as a run does, with the workflow's token, and passes on the known input", async () => {
     let input: CollectInput | undefined;
     const result = await check(async (given) => {
       input = given;
@@ -232,9 +201,7 @@ describe("liveCheck", () => {
     expect(result.summary).toContain("Passed: the data file passed the schema and leak checks");
     expect(input?.talliedOwner).toBe(LIVE_ACCOUNT);
     expect(input?.emails).toEqual([]);
-    expect(input?.sources).toEqual([{ label: "s1", token: "t", ownerLogin: LIVE_ACCOUNT }]);
-    const viewer = await input?.clientFor?.("t").graphql<{ viewer: { login: string } }>(VIEWER_QUERY, {});
-    expect(viewer?.data.viewer.login).toBe(LIVE_ACCOUNT);
+    expect(input?.sources).toEqual([{ label: "s1", token: "t" }]);
   });
 
   test("runs on the template's own config, which has one source and leaves the time zone unset (UTC)", async () => {

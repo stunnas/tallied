@@ -1,6 +1,6 @@
 // What the `read` job's live log must never show. The log is public, so every secret value and private name the run
 // learns is registered with the runner as a secret, and the runner masks it in every later line: the source tokens,
-// `<secret>_OWNER` logins and TALLIED_EMAILS addresses as soon as they're read, then each private repo's name, owner
+// TALLIED_EMAILS addresses as soon as they're read, then each private repo's name, owner
 // and IDs and each unnamed source owner's login and ID as soon as the sources return (main.ts, collectSources), all
 // before the run logs anything else, a failed check included. Terms under MIN_MASKED_LENGTH characters aren't masked.
 // Sources don't log while collecting; if one ever does, it must register each name as it learns it.
