@@ -3,7 +3,9 @@ import { addDays } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import { activityFigures } from "./activity.ts";
+import { commitStyleFigures } from "./commit-style.ts";
 import { languagesFigures } from "./languages.ts";
+import { projectsFigures } from "./projects.ts";
 import { pullRequestsFigures } from "./pull-requests.ts";
 import { rhythmFigures } from "./rhythm.ts";
 
@@ -271,5 +273,102 @@ describe("the Pull requests card's figures", () => {
 
   test("counts private repos only when the file publishes their number", () => {
     expect(pullRequestsFigures(file([], { privateRepos: 3 })).repos).toEqual({ public: 0, private: 3 });
+  });
+});
+
+describe("the Commit style card's figures", () => {
+  test("the four most common types, the rest and untyped commits as Other, and the middle size and subject length", () => {
+    const days = [
+      // Before the year: not counted.
+      day(addDays(FIRST, -1), { commits: 40, commitTypes: { revert: 40 }, commitSizes: [0, 0, 0, 0, 0, 40] }),
+      day(FIRST, {
+        commits: 10,
+        commitTypes: { feat: 4, fix: 2, docs: 1, test: 1, ci: 1, none: 1 },
+        // 1 to 9 lines: 3, 10 to 49: 3, 50 to 199: 4; the middle (fifth and sixth) commits are in 10 to 49.
+        commitSizes: [3, 3, 4, 0, 0, 0],
+        subjectLengths: [1, 2, 6, 1, 0],
+        linesAdded: 1,
+      }),
+    ];
+    const figures = commitStyleFigures(file(days));
+    expect(figures.commits).toBe(10);
+    // Ties (docs, test and ci at 1) go by name: ci, docs.
+    expect(figures.types.map((t) => [t.type, t.share])).toEqual([
+      ["feat", 0.4],
+      ["fix", 0.2],
+      ["ci", 0.1],
+      ["docs", 0.1],
+    ]);
+    expect(figures.other).toBeCloseTo(0.2);
+    expect(figures.conventionalShare).toBeCloseTo(0.9);
+    expect(figures.typicalSize).toEqual({ from: 10, to: 49 });
+    expect(figures.subjectLength).toEqual({ from: 50, to: 71 });
+    // Under 50 lines: the first two bins, 6 of 10.
+    expect([figures.smallShare, figures.smallLines]).toEqual([0.6, 50]);
+  });
+
+  test("an untyped commit is never a named type, and an empty year has no ranges and no types", () => {
+    const untyped = commitStyleFigures(
+      file([
+        day(FIRST, {
+          commits: 2,
+          commitTypes: { none: 2 },
+          commitSizes: [2, 0, 0, 0, 0, 0],
+          subjectLengths: [2, 0, 0, 0, 0],
+        }),
+      ]),
+    );
+    expect([untyped.types, untyped.other, untyped.conventionalShare]).toEqual([[], 1, 0]);
+    const empty = commitStyleFigures(file([]));
+    expect(empty).toMatchObject({ commits: 0, types: [], other: 0, typicalSize: undefined, subjectLength: undefined });
+    expect(empty.smallShare).toBeUndefined();
+    const fewTypes = commitStyleFigures(file([day(FIRST, { commits: 3, commitTypes: { feat: 1, fix: 1, docs: 1 } })]));
+    expect(fewTypes.other).toBe(0);
+  });
+});
+
+describe("the Projects card's figures", () => {
+  const repos: DataFile["repos"] = [
+    { key: "r1", kind: "public", name: "octo/one", stars: 5, created: "2020-01-01" },
+    { key: "r2", kind: "public", name: "octo/two", stars: 90, created: "2020-01-01" },
+    { key: "r3", kind: "named", name: "octo/secret", stars: 1000, created: "2020-01-01" },
+    { key: "r4", kind: "public", name: "octo/three", stars: 5, created: "2020-01-01" },
+    { key: "r5", kind: "public", name: "octo/four", stars: 1, created: "2020-01-01" },
+  ];
+  type RepoDay = DataFile["repoDays"][number];
+  const repoDay = (date: string, repo: string, extra: Partial<RepoDay> = {}): RepoDay => ({
+    ...day(date),
+    repo,
+    ...extra,
+  });
+
+  test("count repos by activity and state, reach, releases and test share over the year", () => {
+    const days = [
+      day(addDays(FIRST, -1), { commits: 1, releases: 9, linesAdded: 100, testLines: 100 }),
+      day(FIRST, { commits: 1, releases: 2, linesAdded: 80, linesRemoved: 20, testLines: 25 }),
+    ];
+    const repoDays = [
+      // r1 was active early in the year, so it counts as active in the year but is quiet now (over 180 days ago).
+      repoDay(FIRST, "r1", { commits: 1, releases: 2 }),
+      repoDay("2026-12-01", "r2", { commits: 1 }),
+      repoDay("2026-11-01", "r3", { commits: 1 }),
+    ];
+    const figures = projectsFigures(file(days, { repos, repoDays, followers: 7, privateRepos: 2 }));
+    expect([figures.reposActive, figures.active, figures.quiet]).toEqual([3, 2, 3]);
+    expect([figures.stars, figures.followers, figures.releases]).toEqual([1101, 7, 2]);
+    expect(figures.testShare).toBeCloseTo(0.25);
+    // Public repos only, most stars first, ties by name; the named private repo, with the most stars, isn't listed.
+    expect(figures.top).toEqual([
+      { name: "octo/two", stars: 90, releases: 0 },
+      { name: "octo/one", stars: 5, releases: 2 },
+      { name: "octo/three", stars: 5, releases: 0 },
+    ]);
+    expect(figures.repos).toEqual({ public: 4, private: 2 });
+  });
+
+  test("an empty file has nothing to list and no test share", () => {
+    const figures = projectsFigures(file([]));
+    expect(figures).toMatchObject({ reposActive: 0, active: 0, quiet: 0, stars: 0, releases: 0, top: [] });
+    expect([figures.followers, figures.testShare]).toEqual([undefined, undefined]);
   });
 });
