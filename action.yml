@@ -12,7 +12,7 @@ inputs:
       read: read the config and the deployed baseline, hold back changes that would show more until they're approved,
       collect from the sources the approved config lists (each source's token, its <secret>_OWNER and TALLIED_EMAILS
       come from the step's env, not from inputs), publish the data file, draw the cards from it, and check them with
-      the leak test, the card check and the size limit, writing the files to out-dir only if every check passes. write:
+      the leak test, the card check and the data file's size limit, writing the files to out-dir only if every check passes. write:
       commit the files in out-dir to the tallied branch, only when something changed.
     required: true
   out-dir:

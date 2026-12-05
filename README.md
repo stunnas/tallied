@@ -222,13 +222,13 @@ followers, the repo count and the top repos list. Projects for one repo shows th
 or No activity) with its stars, releases and test share; for a group, only releases and test share, since repos aren't
 counted by group. The usual cards stay as they are.
 
-A run doesn't draw or publish cards yet, so the settings under `cards`, `cards.trophies` and `cards.scoped` included,
-are read and checked but change nothing until it does.
+A run draws the cards in the look these settings set ("The Action" → **Cards**).
 
 ## The Action
 
 `action.yml` runs `packages/action/dist/index.js` on the runner's own Node 24: one JavaScript file, with no container,
-no browser and nothing installed at run time. A user's workflow (`template/.github/workflows/tallied.yml`, which sets
+no browser and nothing installed at run time. It reads the fonts it keeps from `packages/render-cards/fonts/` in the
+Action's checkout, and may download fonts for other scripts (see **Cards** below). A user's workflow (`template/.github/workflows/tallied.yml`, which sets
 each job's permissions) calls it pinned to a commit SHA, once per job, so each job holds only what it needs:
 
 - `read` holds the source tokens and can only read. `command: read` reads the config and the deployed baseline,
@@ -263,8 +263,8 @@ the Split card from the data file it just made, at both widths, in the look `tal
 beside `tallied.json`: `cards/<card>.svg` (830 px) and `cards/<card>-narrow.svg` (410 px), `cards/split.svg`, and
 `cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path.
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
-card, loaded from the Pages site, with its alt text. Every card goes through the leak test and the card check like the
-data file. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs): their
+card, loaded from the Pages site, with its alt text. Every card goes through the leak test, as the data file does, and the
+card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs): their
 base64 holds many short "words" by chance, any of which could match a short private name and stop every run. The card
 check reads the card as published, and refuses a font from anywhere else. Fonts for other scripts are downloaded only
 when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
@@ -273,7 +273,9 @@ run's own in the runner's temp folder, each checked against its size and SHA-256
 The bundle is committed, with the license notices of the third-party code inside it
 (`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
 `dist/`; CI rebuilds both files and fails on any byte difference, then runs the bundle under Node. Dependabot can't
-rebuild, so its PRs for `typebox` or `yaml` fail CI until someone runs `bun run build` on the branch and commits. It
+rebuild, so its PRs for any package the bundle holds (`typebox`, `yaml`, and `harfbuzzjs`, whose wasm the bundle
+inlines, and whose pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts` must be updated too) fail CI until
+someone runs `bun run build` on the branch and commits. It
 uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
 rather than bundling the Actions toolkit and its HTTP client.
 
