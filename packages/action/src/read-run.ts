@@ -9,6 +9,9 @@
 //
 // What the sources collected comes in as `activity`, with the leak terms and problems the collect step found; main.ts
 // collects with publishingConfig's config, so a source that isn't approved yet is never read.
+//
+// Given `cards`, the run also draws every card from the data file (draw-cards.ts), and they go through the same checks;
+// the job summary then ends with the README snippet.
 
 import {
   type ApprovedSettings,
@@ -22,13 +25,15 @@ import {
   MAX_DATA_FILE_BYTES,
   narrowToApproved,
   type OutputFile,
+  planExposure,
   publish,
   type ResolvedConfig,
   readConfig,
   type WideningChange,
   wideningChanges,
 } from "@tallied/core";
-import { checkCard } from "@tallied/render-cards";
+import { checkCard, type RemoteSource } from "@tallied/render-cards";
+import { drawCards } from "./draw-cards.ts";
 
 import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
 
@@ -60,6 +65,17 @@ export interface ReadRunInput {
   readonly sourceProblems?: readonly string[];
   /** The largest data file allowed, in bytes. Tests lower it. */
   readonly maxDataFileBytes?: number;
+  /** Where the cards' fonts come from and where they'll be served; without it, the run draws no cards. */
+  readonly cards?: CardsInput;
+}
+
+export interface CardsInput {
+  /** The folder of the fonts render-cards keeps. */
+  readonly fontsDir: URL;
+  /** Where fonts for other scripts come from. */
+  readonly remote?: RemoteSource | undefined;
+  /** The Pages site's address, ending in "/", for the README snippet. */
+  readonly site: string;
 }
 
 /** What the run produced. The caller has already masked everything private the sources returned (main.ts). */
@@ -99,7 +115,7 @@ export function publishingConfig(
   return approveWidening ? config : narrowToApproved(config, approved);
 }
 
-export function readRun(input: ReadRunInput): ReadRunResult {
+export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
   const parsed = readConfig(input.configText);
   if (!parsed.ok) return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
   const changes = wideningChanges(parsed.value, input.approved);
@@ -115,10 +131,26 @@ export function readRun(input: ReadRunInput): ReadRunResult {
   // Compact: the file is for programs, and indentation makes a large account's file about two-thirds larger.
   const text = `${JSON.stringify(dataFile)}\n`;
   const files: OutputFile[] = [{ path: DATA_FILE_PATH, text }];
+  const drawn =
+    input.cards === undefined
+      ? undefined
+      : await drawCards({
+          dataFile,
+          config,
+          configName: input.configName,
+          login: input.talliedOwner,
+          keyOfId: keyOfId(collected, config),
+          site: input.cards.site,
+          fontsDir: input.cards.fontsDir,
+          remote: input.cards.remote,
+        });
+  files.push(...(drawn?.files ?? []));
   const baseline: BaselineState =
     input.baseline ??
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
-  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal);
+  const summary =
+    runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) +
+    (drawn === undefined ? "" : cardsSummary(drawn.snippet));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -126,6 +158,7 @@ export function readRun(input: ReadRunInput): ReadRunResult {
     ...(input.sourceProblems ?? []).map((problem) =>
       /^(groups|private|named)\b/.test(problem) ? `${input.configName} ${problem}` : problem,
     ),
+    ...(drawn?.problems ?? []),
     ...(bytes > maxBytes
       ? [`${DATA_FILE_PATH} is ${bytes} bytes, over the ${maxBytes}-byte limit its readers accept`]
       : []),
@@ -133,12 +166,15 @@ export function readRun(input: ReadRunInput): ReadRunResult {
       collected,
       config,
       dataFile,
-      files: [...files, { path: SUMMARY_PATH, text: summary }],
+      files: [
+        ...files.map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
+        { path: SUMMARY_PATH, text: summary },
+      ],
       dataFilePath: DATA_FILE_PATH,
       terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner,
     }).map(leakProblem),
-    ...files.flatMap(cardProblems),
+    ...files.flatMap((file) => cardProblems(file, drawn?.fonts.get(file.path))),
   ];
   return problems.length === 0
     ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary }
@@ -184,6 +220,35 @@ export function runSummary(
   return `${lines.join("\n")}\n`;
 }
 
+/** The cards part of the job summary: the README snippet, folded so the summary stays short. */
+export function cardsSummary(snippet: string): string {
+  return [
+    "",
+    "### Cards",
+    "",
+    "The cards are in `cards/` on the Pages site. To show them in a README, paste the snippet below (also in",
+    "`cards/README.md` there).",
+    "",
+    "<details><summary>README snippet</summary>",
+    "",
+    "```html",
+    snippet.trimEnd(),
+    "```",
+    "",
+    "</details>",
+    "",
+  ].join("\n");
+}
+
+/** The data file's key for a collected repo, by node ID, as publish gave it; undefined for a repo with no entry. */
+function keyOfId(collected: Collected, config: ResolvedConfig): (id: string) => string | undefined {
+  const { shown } = planExposure(collected, {
+    anonymousRows: config.private.anonymousRows,
+    namedRepos: config.named.repos,
+  });
+  return (id) => shown.get(id)?.key;
+}
+
 /** The timestamp the data file takes: UTC to the second, as `2026-12-02T06:00:00Z`. */
 export function toSeconds(date: Date): string {
   return `${date.toISOString().slice(0, 19)}Z`;
@@ -199,8 +264,22 @@ export function leakProblem(violation: LeakViolation): string {
   return `Leak test: ${violation.rule} in ${where}`;
 }
 
-export function cardProblems(file: OutputFile): string[] {
+/**
+ * `file` for the leak test, each font its renderer embedded replaced by a placeholder. A font's base64 is bytes, not
+ * text, but read as text it holds thousands of short "words" by chance, any of which could match a short private name
+ * and stop runs for no reason, day after day. Only the exact URLs the renderer made are replaced, so any other text,
+ * one written to look like a font included, is still scanned; the card check, which reads the file as published, refuses
+ * a font from anywhere else.
+ */
+export function withoutFontData(file: OutputFile, embeddedFonts: readonly string[] = []): OutputFile {
+  let text = file.text;
+  for (const url of embeddedFonts) text = text.replaceAll(url, "data:font/embedded");
+  return text === file.text ? file : { path: file.path, text };
+}
+
+/** The card check on an SVG the run would publish, with the fonts its renderer embedded; none for another file. */
+export function cardProblems(file: OutputFile, embeddedFonts: readonly string[] = []): string[] {
   if (!file.path.endsWith(".svg")) return [];
-  const check = checkCard(file.text);
+  const check = checkCard(file.text, { embeddedFonts });
   return check.ok ? [] : check.violations.map((v) => `Card check: ${v.rule} in ${file.path}:${v.line}`);
 }

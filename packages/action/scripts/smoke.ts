@@ -1,6 +1,7 @@
 // Runs the committed bundle the way GitHub runs it: under Node, with inputs as INPUT_* variables and a local server
 // standing in for the Pages API. It checks `read` on
-// a broken config, without a token, then on the template's config as a scheduled run (the source waits for approval),
+// a broken config, without a token, then on the template's config as a scheduled run (the source waits for approval,
+// and the cards are drawn),
 // as a scheduled run with the box ticked and as a re-run with it ticked (still nothing approved), and as a new run the owner approved by hand on the default branch, which must then
 // read the source and so stops on its unset token (the smoke test never calls GitHub). Then it runs `write` against a bare repo in a
 // temporary folder, and checks that a missing GITHUB_REPOSITORY and an unknown command fail the step. Node 24 runs
@@ -98,6 +99,10 @@ try {
   check(JSON.stringify(settingsIn(out).sources) === "[]", "a scheduled run published a source nobody approved");
   check(readFileSync(summary, "utf8").includes("/sources/0: a new source"), "the summary doesn't list the source");
   check(waiting.output.includes("waiting for approval"), "the log doesn't point to the waiting change");
+  // The bundle finds the fonts render-cards keeps from dist/, and draws every card with them.
+  const profile = join(out, "cards", "profile.svg");
+  check(existsSync(profile) && readFileSync(profile, "utf8").includes("data:font/"), "the profile card wasn't drawn");
+  check(readFileSync(summary, "utf8").includes("<img src="), "the summary doesn't end with the README snippet");
 
   // The box ticked on a scheduled run or a re-run does nothing; ticked by the owner on a new run by hand, it approves
   // the source, so the run reads it and stops on its unset token.
@@ -132,7 +137,7 @@ try {
   const again = await step({ command: "write", "out-dir": out }, repo);
   check(again.ok && again.output.includes("Nothing changed"), `a repeat write committed: ${again.output}`);
   const tree = execFileSync("git", ["-C", remote, "ls-tree", "--name-only", "tallied"], { encoding: "utf8" });
-  check(tree.trim() === "tallied.json", `the tallied branch holds ${JSON.stringify(tree)}`);
+  check(tree.trim() === "cards\ntallied.json", `the tallied branch holds ${JSON.stringify(tree)}`);
 
   const noRepo = await step({ command: "write", "out-dir": out });
   check(!noRepo.ok && noRepo.output.includes("GITHUB_REPOSITORY isn't set"), "write ran without GITHUB_REPOSITORY");

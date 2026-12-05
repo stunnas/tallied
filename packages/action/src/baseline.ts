@@ -2,7 +2,8 @@
 // ones. It's found through the Pages API (the job's token has `pages: read`), then fetched from the site, never from the
 // tallied branch.
 //
-// Three outcomes. Found: the settings are the approved ones. Absent: there's no Pages site or no tallied.json yet, a
+// Three outcomes, each with the site's address when the Pages API gave one, for the cards' README snippet. Found:
+// the settings are the approved ones. Absent: there's no Pages site or no tallied.json yet, a
 // first setup, so nothing counts as approved. Failed: anything else (an error status, a network error or timeout, a
 // site that isn't HTTPS or a redirect off its host, a file over the size limit or one the data-file reader refuses).
 // A failed baseline stops a run without approval, so a passing failure can't reset what was approved; the caller
@@ -26,8 +27,8 @@ export interface BaselineInput {
 }
 
 export type Baseline =
-  | { readonly outcome: "found"; readonly file: DataFile }
-  | { readonly outcome: "absent"; readonly reason: string }
+  | { readonly outcome: "found"; readonly file: DataFile; readonly site: string }
+  | { readonly outcome: "absent"; readonly reason: string; readonly site?: string }
   | { readonly outcome: "failed"; readonly reason: string };
 
 export async function fetchBaseline(input: BaselineInput): Promise<Baseline> {
@@ -69,13 +70,14 @@ export async function fetchBaseline(input: BaselineInput): Promise<Baseline> {
       await response.body?.cancel();
       return failed(`the site redirected ${DATA_FILE_PATH} off its HTTPS host`);
     }
-    if (response.status === 404) return absent(`the site has no ${DATA_FILE_PATH} yet`);
+    if (response.status === 404)
+      return { outcome: "absent", reason: `the site has no ${DATA_FILE_PATH} yet`, site: site.href };
     if (!response.ok) return failed(`the site answered ${response.status} for ${DATA_FILE_PATH}`);
     const text = await readCapped(response, maxBytes);
     if (text === undefined) return failed(`the deployed ${DATA_FILE_PATH} is over ${maxBytes} bytes`);
     const read = readDataFile(text);
     if (!read.ok) return failed(`the deployed ${DATA_FILE_PATH} doesn't pass the data-file reader`);
-    return { outcome: "found", file: read.value };
+    return { outcome: "found", file: read.value, site: site.href };
   } catch (error) {
     return failed(`the site's ${DATA_FILE_PATH} ${requestError(error)}`);
   }

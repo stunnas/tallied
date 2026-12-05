@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readDataFile, SCHEMA_VERSION } from "@tallied/core";
 import { DATA_FILE_PATH } from "./paths.ts";
-import { cardProblems, leakProblem, readRun, runSummary, toSeconds } from "./read-run.ts";
+import { cardProblems, leakProblem, readRun, runSummary, toSeconds, withoutFontData } from "./read-run.ts";
 
 const NOW = new Date("2026-12-02T06:00:00.123Z");
 
@@ -19,7 +19,7 @@ function config(extra = ""): string {
 type Extra = Partial<
   Pick<
     Parameters<typeof readRun>[0],
-    "maxDataFileBytes" | "approved" | "approveWidening" | "activity" | "baseline" | "terms" | "sourceProblems"
+    "maxDataFileBytes" | "approved" | "approveWidening" | "activity" | "baseline" | "terms" | "sourceProblems" | "cards"
   >
 >;
 const run = (configText: string, extra: Extra = {}) =>
@@ -34,15 +34,15 @@ const run = (configText: string, extra: Extra = {}) =>
   });
 
 /** The settings a run publishes when everything in config() is approved. */
-function approvedSettings() {
-  const result = run(config(), { approveWidening: true });
+async function approvedSettings() {
+  const result = await run(config(), { approveWidening: true });
   if (!result.ok) throw new Error(result.problems.join("\n"));
   return JSON.parse(result.files[0]?.text ?? "{}").settings;
 }
 
 describe("readRun", () => {
-  test("a valid config gives one compact data file that the data-file reader accepts", () => {
-    const result = run(config());
+  test("a valid config gives one compact data file that the data-file reader accepts", async () => {
+    const result = await run(config());
     if (!result.ok) throw new Error(result.problems.join("\n"));
     expect(result.files.map((f) => f.path)).toEqual([DATA_FILE_PATH]);
     const text = result.files[0]?.text ?? "";
@@ -52,25 +52,25 @@ describe("readRun", () => {
     expect(text.endsWith("}\n")).toBe(true);
   });
 
-  test("the configured time zone is the data file's", () => {
-    const result = run(config("timezone: Europe/Berlin"));
+  test("the configured time zone is the data file's", async () => {
+    const result = await run(config("timezone: Europe/Berlin"));
     expect(result.ok && JSON.parse(result.files[0]?.text ?? "{}").timezone).toBe("Europe/Berlin");
   });
 
-  test("an invalid config stops the run and names the file and place, not the value", () => {
-    const result = run(config().replace("label: s1", "label: acme-client"));
+  test("an invalid config stops the run and names the file and place, not the value", async () => {
+    const result = await run(config().replace("label: s1", "label: acme-client"));
     expect(result).toEqual({ ok: false, problems: [expect.stringContaining("stats/tallied.yml /sources/0/label")] });
     expect(result.ok || result.problems.join("\n")).not.toContain("acme-client");
   });
 
-  test("a config that isn't YAML stops the run without echoing the text", () => {
-    const result = run("sources: [acme-client");
+  test("a config that isn't YAML stops the run without echoing the text", async () => {
+    const result = await run("sources: [acme-client");
     expect(result.ok).toBe(false);
     expect(result.ok || result.problems.join("\n")).not.toContain("acme-client");
   });
 
-  test("a data file over the size limit stops the run", () => {
-    const result = run(config(), { maxDataFileBytes: 10 });
+  test("a data file over the size limit stops the run", async () => {
+    const result = await run(config(), { maxDataFileBytes: 10 });
     expect(result.ok).toBe(false);
     expect(result.ok || result.problems).toEqual([
       expect.stringMatching(/^tallied\.json is \d+ bytes, over the 10-byte/),
@@ -79,8 +79,8 @@ describe("readRun", () => {
 });
 
 describe("readRun and the widening gate", () => {
-  test("no baseline and no approval: the source waits, nothing is collected, and the summary says so", () => {
-    const result = run(config());
+  test("no baseline and no approval: the source waits, nothing is collected, and the summary says so", async () => {
+    const result = await run(config());
     if (!result.ok) throw new Error(result.problems.join("\n"));
     expect(result.wideningApproved).toBe(false);
     expect(result.changes).toEqual([{ kind: "source", path: "/sources/0" }]);
@@ -90,8 +90,8 @@ describe("readRun and the widening gate", () => {
     expect(result.summary).toContain("waiting for your approval");
   });
 
-  test("approved by hand: the config is published as written, and the summary lists what was approved", () => {
-    const result = run(config(), { approveWidening: true });
+  test("approved by hand: the config is published as written, and the summary lists what was approved", async () => {
+    const result = await run(config(), { approveWidening: true });
     if (!result.ok) throw new Error(result.problems.join("\n"));
     expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources.map((s: { label: string }) => s.label)).toEqual([
       "s1",
@@ -99,8 +99,8 @@ describe("readRun and the widening gate", () => {
     expect(result.summary).toContain("Published 1 change(s) you approved");
   });
 
-  test("with the approved settings as baseline, nothing waits on a scheduled run", () => {
-    const result = run(config(), { approved: approvedSettings() });
+  test("with the approved settings as baseline, nothing waits on a scheduled run", async () => {
+    const result = await run(config(), { approved: await approvedSettings() });
     if (!result.ok) throw new Error(result.problems.join("\n"));
     expect(result.changes).toEqual([]);
     expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources.map((s: { label: string }) => s.label)).toEqual([
@@ -109,25 +109,25 @@ describe("readRun and the widening gate", () => {
     expect(result.summary).toContain("nothing is waiting");
   });
 
-  test("a change made since the baseline is held back until approved", () => {
+  test("a change made since the baseline is held back until approved", async () => {
     const withCount = config("private:\n  showCount: true");
-    const held = run(withCount, { approved: approvedSettings() });
+    const held = await run(withCount, { approved: await approvedSettings() });
     if (!held.ok) throw new Error(held.problems.join("\n"));
     expect(JSON.parse(held.files[0]?.text ?? "{}").settings.showCount).toBe(false);
     expect(held.summary).toContain("/private/showCount: the private-repo count turned on");
-    const approved = run(withCount, { approved: approvedSettings(), approveWidening: true });
+    const approved = await run(withCount, { approved: await approvedSettings(), approveWidening: true });
     expect(approved.ok && JSON.parse(approved.files[0]?.text ?? "{}").settings.showCount).toBe(true);
   });
 });
 
 describe("runSummary", () => {
-  test("says why there's no baseline", () => {
+  test("says why there's no baseline", async () => {
     expect(runSummary([], false, { outcome: "absent", reason: "this repo has no Pages site yet" })).toContain(
       "No approved settings yet (this repo has no Pages site yet)",
     );
   });
 
-  test("on the first approved run, doesn't call the approved changes unapproved", () => {
+  test("on the first approved run, doesn't call the approved changes unapproved", async () => {
     const summary = runSummary([{ kind: "source", path: "/sources/0" }], true, {
       outcome: "absent",
       reason: "no deployed tallied.json",
@@ -137,13 +137,13 @@ describe("runSummary", () => {
     expect(summary).toContain("Published 1 change(s) you approved");
   });
 
-  test("on an approved run past a baseline that couldn't be read, says so", () => {
+  test("on an approved run past a baseline that couldn't be read, says so", async () => {
     expect(runSummary([], true, { outcome: "failed", reason: "the Pages API answered 500" })).toContain(
       "couldn't be read (the Pages API answered 500); this run approved the config as written",
     );
   });
 
-  test("names changes only by their place in the config, and says how to approve them", () => {
+  test("names changes only by their place in the config, and says how to approve them", async () => {
     const summary = runSummary([{ kind: "named-repo", path: "/named/repos/2" }], false, { outcome: "found" });
     expect(summary).toContain("- /named/repos/2: a new named repo");
     expect(summary).toContain('on the default branch with "Approve waiting changes" ticked');
@@ -151,8 +151,8 @@ describe("runSummary", () => {
 });
 
 describe("the run summary goes through the leak test", () => {
-  test("a private name in the summary stops the run, and the problem doesn't repeat it", () => {
-    const result = run(config(), {
+  test("a private name in the summary stops the run, and the problem doesn't repeat it", async () => {
+    const result = await run(config(), {
       activity: { repos: [{ id: "R_kgDOsecret", name: "acme/secret-app", private: true, groups: [] }], days: [] },
       baseline: { outcome: "absent", reason: "acme/secret-app" },
     });
@@ -169,8 +169,8 @@ describe("the sources' leak terms reach the leak test", () => {
     days: [],
   };
 
-  test("an unnamed source owner's login in a published name stops the run, but only with the terms", () => {
-    const withTerms = run(config(), {
+  test("an unnamed source owner's login in a published name stops the run, but only with the terms", async () => {
+    const withTerms = await run(config(), {
       approveWidening: true,
       activity,
       terms: { unnamedOwners: [{ login: "acme-labs" }], emails: [] },
@@ -178,11 +178,11 @@ describe("the sources' leak terms reach the leak test", () => {
     expect(withTerms.ok).toBe(false);
     const problems = withTerms.ok ? [] : withTerms.problems;
     expect(problems.some((p) => p.startsWith("Leak test: unnamed-owner in tallied.json"))).toBe(true);
-    expect(run(config(), { approveWidening: true, activity }).ok).toBe(true);
+    expect((await run(config(), { approveWidening: true, activity })).ok).toBe(true);
   });
 
-  test("a source's own failure stands as it is; a place in the config names the file", () => {
-    const result = run(config(), {
+  test("a source's own failure stands as it is; a place in the config names the file", async () => {
+    const result = await run(config(), {
       sourceProblems: [
         "source s1: a GraphQL query failed: GitHub answered 401",
         "named.repos[0]: a fork",
@@ -198,14 +198,14 @@ describe("the sources' leak terms reach the leak test", () => {
 });
 
 describe("problem messages name the rule and place, never the matched text", () => {
-  test("a text violation gives its line; a shape violation gives its path", () => {
+  test("a text violation gives its line; a shape violation gives its path", async () => {
     expect(leakProblem({ rule: "private-repo-name", path: "cards/a.svg", line: 12 })).toBe(
       "Leak test: private-repo-name in cards/a.svg:12",
     );
     expect(leakProblem({ rule: "row-not-opted-in", path: "/repos/2" })).toBe("Leak test: row-not-opted-in in /repos/2");
   });
 
-  test("a card that breaks the allow-list gives the rule and line, and other files aren't card-checked", () => {
+  test("a card that breaks the allow-list gives the rule and line, and other files aren't card-checked", async () => {
     const card = '<svg xmlns="http://www.w3.org/2000/svg">\n<script>acme-client</script>\n</svg>';
     const problems = cardProblems({ path: "cards/a.svg", text: card });
     expect(problems.length).toBeGreaterThan(0);
@@ -216,15 +216,15 @@ describe("problem messages name the rule and place, never the matched text", () 
 });
 
 describe("toSeconds", () => {
-  test("drops milliseconds and keeps UTC", () => {
+  test("drops milliseconds and keeps UTC", async () => {
     expect(toSeconds(NOW)).toBe("2026-12-02T06:00:00Z");
   });
 });
 
 describe("the followers collect returns", () => {
-  test("go into the data file when given, and are left out when not", () => {
-    const withFollowers = run(config(), { activity: { repos: [], days: [], followers: 9 } });
-    const without = run(config(), { activity: { repos: [], days: [] } });
+  test("go into the data file when given, and are left out when not", async () => {
+    const withFollowers = await run(config(), { activity: { repos: [], days: [], followers: 9 } });
+    const without = await run(config(), { activity: { repos: [], days: [] } });
     expect(
       withFollowers.ok &&
         JSON.parse(withFollowers.files.find((f) => f.path === "tallied.json")?.text ?? "{}").followers,
@@ -232,5 +232,104 @@ describe("the followers collect returns", () => {
     expect(
       without.ok && "followers" in JSON.parse(without.files.find((f) => f.path === "tallied.json")?.text ?? "{}"),
     ).toBe(false);
+  });
+});
+
+describe("a run that draws cards", () => {
+  const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
+  const cards = { fontsDir: FONTS, site: "https://octo-cat.github.io/stats/" };
+
+  test("publishes the cards beside the data file, checks them, and ends the summary with the snippet", async () => {
+    const result = await run(config(), { approveWidening: true, cards });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    const paths = result.files.map((f) => f.path);
+    expect(paths[0]).toBe(DATA_FILE_PATH);
+    expect(paths).toContain("cards/profile.svg");
+    expect(paths).toContain("cards/split-narrow.svg");
+    expect(paths.at(-1)).toBe("cards/README.md");
+    expect(result.summary).toContain("### Cards");
+    expect(result.summary).toContain('<img src="https://octo-cat.github.io/stats/cards/profile.svg"');
+  });
+
+  test("a scoped public repo whose owner also owns a counted private repo: the owner is already named by the repo", async () => {
+    // acme isn't in named.owners and owns a counted private repo, so the leak test treats acme as unnamed, except
+    // that acme/site is shown, so its owner is too ("shown anyway"). The scoped card adds no name tallied.json
+    // doesn't already publish, and the private repo's name stays out of every file.
+    const activity = {
+      repos: [
+        { id: "R_kgDOacmesite", name: "acme/site", private: false, groups: ["All"] },
+        { id: "R_kgDOacmesec1", name: "acme/secret-app", private: true, groups: ["All"] },
+      ],
+      days: [],
+    };
+    const result = await run(config("cards:\n  scoped:\n    - { card: projects, repo: acme/site }"), {
+      approveWidening: true,
+      activity,
+      cards,
+    });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    const text = (path: string) => result.files.find((f) => f.path === path)?.text ?? "";
+    expect(text(DATA_FILE_PATH)).toContain('"acme/site"');
+    expect(text("cards/projects-1.svg")).toContain("acme/site");
+    for (const file of result.files) expect([file.path, file.text.includes("secret-app")]).toEqual([file.path, false]);
+  });
+
+  test("a card holding an unnamed private repo's name stops the run, by the leak test", async () => {
+    // A group label is the user's own text; one that is a private repo's name puts it on the scoped card's title.
+    const activity = {
+      repos: [{ id: "R_kgDOsecret", name: "octo-cat/secret-app", private: true, groups: ["All"] }],
+      days: [],
+    };
+    const result = await run(config("cards:\n  scoped:\n    - { card: rhythm, group: All }"), {
+      approveWidening: true,
+      activity,
+      cards,
+    });
+    expect(result.ok).toBe(true);
+    const leaking = await run(
+      config(
+        "groups:\n  - label: octo-cat/secret-app\n    sources: [s1]\ncards:\n  scoped:\n    - { card: rhythm, group: octo-cat/secret-app }",
+      ),
+      { approveWidening: true, activity, cards },
+    );
+    const problems = leaking.ok ? [] : leaking.problems;
+    expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in cards/rhythm-1.svg"))).toBe(true);
+  });
+});
+
+describe("font data in the leak test", () => {
+  const FONT = "data:font/ttf;base64,AAEAAA+acme/BBB";
+  const card = { path: "cards/a.svg", text: `<style>@font-face{src:url(${FONT})}</style><text>hi</text>` };
+
+  test("only the fonts the renderer embedded are left out, so a chance match in their bytes can't stop a run", () => {
+    expect(withoutFontData(card, [FONT]).text).toBe(
+      "<style>@font-face{src:url(data:font/embedded)}</style><text>hi</text>",
+    );
+    expect(withoutFontData(card, [])).toBe(card);
+  });
+
+  test("a private owner whose login happens to appear in a card's font bytes doesn't stop the run", async () => {
+    const cards = {
+      fontsDir: new URL("../../render-cards/fonts/", import.meta.url),
+      site: "https://octo-cat.github.io/s/",
+    };
+    const first = await run(config(), { approveWidening: true, cards });
+    if (!first.ok) throw new Error(first.problems.join("\n"));
+    const font =
+      first.files.find((f) => f.path === "cards/profile.svg")?.text.match(/base64,([A-Za-z0-9+/=]+)/)?.[1] ?? "";
+    // A word in the font's base64 standing alone between + or / signs, as a login would be matched.
+    const word = font.match(/(?<=[+/])[A-Za-z]{4,}(?=[+/])/)?.[0]?.toLowerCase() ?? "";
+    expect(word).not.toBe("");
+    const again = await run(config(), {
+      approveWidening: true,
+      cards,
+      terms: { unnamedOwners: [{ login: word }], emails: [] },
+    });
+    expect(again.ok ? [] : again.problems).toEqual([]);
+  });
+
+  test("text made to look like a font is still scanned", () => {
+    const lookalike = { path: "cards/a.svg", text: "<text>data:font/ttf;base64,acme/secret-app</text>" };
+    expect(withoutFontData(lookalike, [FONT]).text).toContain("secret-app");
   });
 });

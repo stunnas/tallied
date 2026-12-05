@@ -9,8 +9,8 @@ const SITE = "https://octo-cat.github.io/stats/";
 const FILE = `${SITE}tallied.json`;
 
 /** A valid deployed data file, as an approved run publishes it. */
-function deployedText(): string {
-  const result = readRun({
+async function deployedText(): Promise<string> {
+  const result = await readRun({
     configText: `schemaVersion: ${SCHEMA_VERSION}\nsources:\n  - label: s1\n    kind: github\n    secret: TALLIED_SOURCE_1\n`,
     configName: "tallied.yml",
     now: new Date("2026-12-01T06:00:00Z"),
@@ -21,6 +21,8 @@ function deployedText(): string {
   if (!result.ok) throw new Error(result.problems.join("\n"));
   return result.files[0]?.text ?? "";
 }
+
+const DEPLOYED = await deployedText();
 
 /** A response as fetch gives it after redirects: `url` is where it landed. */
 function landedAt(url: string, response: Response): Response {
@@ -47,7 +49,7 @@ function fakeFetch(answers: Record<string, () => Response | Promise<Response>>) 
 }
 
 const pagesOk = () => Response.json({ html_url: SITE });
-const fileOk = () => new Response(deployedText());
+const fileOk = () => new Response(DEPLOYED);
 
 async function run(answers: Record<string, () => Response | Promise<Response>>, extra: { maxBytes?: number } = {}) {
   const fake = fakeFetch(answers);
@@ -84,12 +86,14 @@ describe("fetchBaseline finds", () => {
     });
     expect(baseline.outcome).toBe("found");
     expect(calls[1]?.url).toStartWith("https://stats.example.com/tally/tallied.json?");
+    // The site's address, ending in "/", for the cards' README snippet.
+    expect(baseline.outcome === "found" && baseline.site).toBe("https://stats.example.com/tally/");
   });
 
   test("through a redirect that stays on the site's HTTPS host", async () => {
     const { baseline } = await run({
       [PAGES]: pagesOk,
-      [FILE]: () => landedAt("https://octo-cat.github.io/stats/v2/tallied.json", new Response(deployedText())),
+      [FILE]: () => landedAt("https://octo-cat.github.io/stats/v2/tallied.json", new Response(DEPLOYED)),
     });
     expect(baseline.outcome).toBe("found");
   });
@@ -107,6 +111,13 @@ describe("fetchBaseline is absent, a first setup, when", () => {
     const { baseline } = await run(answers);
     expect(baseline.outcome).toBe("absent");
     expect(reasonOf(baseline)).toContain(reason);
+  });
+
+  test("and the site's address is kept when the site exists, and left out when it doesn't", async () => {
+    const empty = await run({ [PAGES]: pagesOk, [FILE]: () => new Response("", { status: 404 }) });
+    expect(empty.baseline.outcome === "absent" && empty.baseline.site).toBe(SITE);
+    const none = await run({ [PAGES]: () => new Response("", { status: 404 }) });
+    expect(none.baseline.outcome === "absent" && none.baseline.site).toBeUndefined();
   });
 });
 
@@ -134,13 +145,13 @@ describe("fetchBaseline fails, keeping what was approved, when", () => {
       "the site redirects to another host",
       {
         [PAGES]: pagesOk,
-        [FILE]: () => landedAt("https://elsewhere.example/tallied.json", new Response(deployedText())),
+        [FILE]: () => landedAt("https://elsewhere.example/tallied.json", new Response(DEPLOYED)),
       },
       "off its HTTPS host",
     ],
     [
       "the file is from an older data-file version",
-      { [PAGES]: pagesOk, [FILE]: () => new Response(deployedText().replace(`"${SCHEMA_VERSION}"`, '"0.0.1"')) },
+      { [PAGES]: pagesOk, [FILE]: () => new Response(DEPLOYED.replace(`"${SCHEMA_VERSION}"`, '"0.0.1"')) },
       "doesn't pass the data-file reader",
     ],
     [
