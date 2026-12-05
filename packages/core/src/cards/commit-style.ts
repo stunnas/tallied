@@ -1,7 +1,6 @@
 // What the Commit style card shows, worked out from the data file over the past year (the 365 days ending on the day
-// the file was made, as every card counts it): how commits are written, merges skipped. The data file counts merges as
-// commits, each with no type, but sizes and subject lengths only non-merge commits; every non-merge commit has a subject
-// length, so their count is the subject-length bins added up, and the merges are the rest, taken out of the untyped.
+// the file was made, as every card counts it): how commits are written, merges skipped, as core's commit-style metric
+// skips them (metrics/time-and-style.ts).
 //
 // - commits: non-merge commits in the year.
 // - typicalSize: the size range holding the middle commit, in lines changed (commits/commit-style.ts's
@@ -52,23 +51,19 @@ const sum = (counts: readonly { readonly count: number }[]) => counts.reduce((to
 
 export function commitStyleFigures(file: DataFile): CommitStyleFigures {
   const style = commitStyle(file, pastYear(file));
-  const commits = sum(style.subjectLengths);
-  const merges = Math.max(0, style.commits - commits);
   // style.types is largest first, ties by name, with none last; named types keep that order.
   const named = style.types.filter((t): t is typeof t & { type: Exclude<CommitType, "none"> } => t.type !== "none");
-  const share = (n: number) => (commits === 0 ? 0 : n / commits);
   const kept = named.slice(0, CARD_TYPES);
-  const conventional = named.reduce((total, t) => total + t.commits, 0);
-  const untyped = Math.max(0, (style.types.find((t) => t.type === "none")?.commits ?? 0) - merges);
-  const rest = conventional - kept.reduce((total, t) => total + t.commits, 0) + untyped;
+  // Other from counts, not 1 minus the shares, so it's exactly 0 when every commit has a shown type.
+  const rest = style.commits - kept.reduce((total, t) => total + t.commits, 0);
   const small = style.sizes?.filter((bin) => bin.to !== undefined && bin.to < SMALL_LINES);
   const sized = style.sizes === undefined ? 0 : sum(style.sizes);
   return {
-    commits,
+    commits: style.commits,
     typicalSize: style.sizes === undefined ? undefined : middle(style.sizes),
-    types: kept.map((t) => ({ type: t.type, share: share(t.commits) })),
-    other: share(rest),
-    conventionalShare: share(conventional),
+    types: kept.map((t) => ({ type: t.type, share: t.share })),
+    other: style.commits === 0 ? 0 : rest / style.commits,
+    conventionalShare: style.conventionalShare,
     subjectLength: middle(style.subjectLengths),
     smallShare: small === undefined || sized === 0 ? undefined : sum(small) / sized,
     smallLines: SMALL_LINES,

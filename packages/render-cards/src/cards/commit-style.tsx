@@ -11,7 +11,7 @@
 // median subject length show as the upper end of the range holding the middle commit ("< 50"), or the last range's start
 // with a plus, with no end ("5,001+" for size, the imports; "100+" for a subject). The bar names the four most common types, in the preset's chart colors, and folds the rest, and commits
 // with no type, into Other, in the last chart color; with no commits the bar is empty and has no legend. Merges are
-// skipped throughout (core's cards/commit-style.ts says how).
+// skipped throughout (core's metrics/time-and-style.ts says how).
 //
 // It takes figures, not the data file: what each counts is core's job (core's cards/commit-style.ts, whose
 // CommitStyleFigures this mirrors; the Action's cards test keeps the two in step).

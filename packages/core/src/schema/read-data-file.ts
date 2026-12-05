@@ -135,7 +135,8 @@ function minutesFitLengths(minutes: number, lengths: readonly number[]): boolean
 
 /**
  * A row's commit style must agree with its commits: every commit has one hour and one type, at most one size and at
- * most one subject length; every session has one length.
+ * most one subject length, and those with no subject length (merges) are no more than the commits typed none; every
+ * session has one length.
  */
 function commitIssues(
   row: {
@@ -163,6 +164,13 @@ function commitIssues(
   }
   if (sum(row.subjectLengths) > row.commits) {
     issues.push({ path: pointer(table, index, "subjectLengths"), message: "adds up to more than the row's commits" });
+  } else if (row.commits - sum(row.subjectLengths) > (row.commitTypes.none ?? 0)) {
+    // A commit with no subject length is a merge, and every merge is typed none: the commit-style metric reads the
+    // merges this way (metrics/time-and-style.ts).
+    issues.push({
+      path: pointer(table, index, "subjectLengths"),
+      message: "leaves more commits without a subject length than commits typed none",
+    });
   }
   if (sum(row.sessionLengths) !== row.sessions) {
     issues.push({ path: pointer(table, index, "sessionLengths"), message: "doesn't add up to the row's sessions" });

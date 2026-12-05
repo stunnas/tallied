@@ -11,9 +11,11 @@
 // - time patterns: commits by hour of the day, by weekday (Monday first) and by both, in the file's time zone.
 // - sessions: how many, their minutes, the average session's length, and how many fall in each length bin
 //   (commits/commit-style.ts defines a session).
-// - commit style: commits by Conventional Commit type, largest first and none last, the share that follow the
-//   convention (merges never do: commits/commit-style.ts), commits by size bin and by subject-length bin; a repo whose
-//   show level has no lines has no sizes, which is undefined rather than zero.
+// - commit style, merges skipped: non-merge commits by Conventional Commit type, largest first and none last, the share
+//   that follow the convention, commits by size bin and by subject-length bin, and how many merges were skipped. The
+//   data file counts a merge as a commit typed none with no subject length or size (commits/commit-style.ts), so the
+//   subject-length bins give the non-merge count and the merges come out of none; a repo whose show level has no lines
+//   has no sizes, which is undefined rather than zero.
 
 import {
   COMMIT_TYPE_KEYS,
@@ -68,11 +70,13 @@ export interface Sessions {
 }
 
 export interface CommitStyleSummary {
+  /** Non-merge commits. */
   readonly commits: number;
-  /** Each type with commits, largest first (ties by name) and none last, with its share of the typed commits (all of them in a file the reader accepts). */
+  /** Merges, skipped by every other figure here. */
+  readonly merges: number;
+  /** Each type with non-merge commits, largest first (ties by name) and none last, with its share of them. */
   readonly types: readonly { readonly type: CommitType; readonly commits: number; readonly share: number }[];
-  /** The share of the typed commits (all of them in a file the reader accepts) with a Conventional Commit type, from 0
-   * to 1; 0 with none. */
+  /** The share of non-merge commits with a Conventional Commit type, from 0 to 1; 0 with none. */
   readonly conventionalShare: number;
   /** One entry per size bin; `to` is undefined for the last. Undefined for a repo whose show level has no lines. */
   readonly sizes: readonly SizeBin[] | undefined;
@@ -170,30 +174,37 @@ export function sessions(file: DataFile, scope: MetricScope = {}): Sessions {
 export function commitStyle(file: DataFile, scope: MetricScope = {}): CommitStyleSummary {
   const rows = rowsIn(file, scope);
   const byType = new Map<CommitType, number>();
-  let commits = 0;
+  let all = 0;
   for (const row of rows) {
-    commits += row.commits;
+    all += row.commits;
     for (const type of COMMIT_TYPE_KEYS) {
       const n = row.commitTypes[type] ?? 0;
       if (n > 0) byType.set(type, (byType.get(type) ?? 0) + n);
     }
   }
-  // Shares are of the typed commits, which add up to the row's commits in any file the reader accepts.
-  const typed = [...byType.values()].reduce((sum, n) => sum + n, 0);
+  const subjectLengths = binCounts(rows, SUBJECT_LENGTH_RANGES, (row) => row.subjectLengths);
+  // Every non-merge commit has a subject length and no merge has one, so the bins add up to the non-merge commits; the
+  // merges are the rest, every one typed none, and are taken out of none.
+  const commits = subjectLengths.reduce((sum, bin) => sum + bin.count, 0);
+  const merges = Math.max(0, all - commits);
+  const none = Math.max(0, (byType.get("none") ?? 0) - merges);
+  if (none > 0) byType.set("none", none);
+  else byType.delete("none");
   const types = [...byType.entries()]
-    .map(([type, n]) => ({ type, commits: n, share: n / typed }))
+    .map(([type, n]) => ({ type, commits: n, share: commits === 0 ? 0 : n / commits }))
     .sort(
       (a, b) =>
         Number(a.type === "none") - Number(b.type === "none") ||
         b.commits - a.commits ||
         (a.type < b.type ? -1 : a.type > b.type ? 1 : 0),
     );
-  const conventional = typed - (byType.get("none") ?? 0);
+  const conventional = types.reduce((sum, t) => sum + (t.type === "none" ? 0 : t.commits), 0);
   return {
     commits,
+    merges,
     types,
-    conventionalShare: typed === 0 ? 0 : conventional / typed,
+    conventionalShare: commits === 0 ? 0 : conventional / commits,
     sizes: sizeBins(file, scope, (row) => row.commitSizes),
-    subjectLengths: binCounts(rows, SUBJECT_LENGTH_RANGES, (row) => row.subjectLengths),
+    subjectLengths,
   };
 }
