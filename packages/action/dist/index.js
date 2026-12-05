@@ -21018,6 +21018,11 @@ function commitIssues(row, table, index) {
   }
   if (sum2(row.subjectLengths) > row.commits) {
     issues.push({ path: pointer3(table, index, "subjectLengths"), message: "adds up to more than the row's commits" });
+  } else if (row.commits - sum2(row.subjectLengths) > (row.commitTypes.none ?? 0)) {
+    issues.push({
+      path: pointer3(table, index, "subjectLengths"),
+      message: "leaves more commits without a subject length than commits typed none"
+    });
   }
   if (sum2(row.sessionLengths) !== row.sessions) {
     issues.push({ path: pointer3(table, index, "sessionLengths"), message: "doesn't add up to the row's sessions" });
