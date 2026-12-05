@@ -20,6 +20,7 @@ import { githubSource, type RemoteSource } from "@tallied/render-cards";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { fetchBaseline } from "./baseline.ts";
+import { errorKind } from "./error-kind.ts";
 import { maskAll, privateTerms } from "./mask.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 import { type Workflow, workflow } from "./workflow.ts";
@@ -209,14 +210,15 @@ async function collectSources(
   } catch (error) {
     if (error instanceof SourceError) return { sourceProblems: [error.message] };
     // The error's class is set by code, never by outside data, so it can be named; its message can't.
-    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    const kind = errorKind(error);
     throw new Error(`Collecting from the sources failed unexpectedly${kind}; nothing was written.`);
   }
 }
 
 /**
  * Fonts for other scripts, downloaded from google/fonts at the pinned commit into a folder of this run's own inside the
- * runner's temp folder, and checked against their pins (render-cards' remote.ts).
+ * runner's temp folder, and checked against their pins (render-cards' remote.ts). The folder is made on every read and
+ * never removed: the runner clears its temp folder after each job.
  */
 async function remoteFonts(env: NodeJS.ProcessEnv): Promise<RemoteSource> {
   const dir = await mkdtemp(join(env.RUNNER_TEMP || tmpdir(), "tallied-fonts-"));
@@ -225,7 +227,8 @@ async function remoteFonts(env: NodeJS.ProcessEnv): Promise<RemoteSource> {
 
 /**
  * The address GitHub gives a Pages site by default, for when the Pages API gave none (a first run, before Pages is
- * on): https://<owner>.github.io/<repo>/, or the root for a repo named <owner>.github.io.
+ * on) or the baseline failed: https://<owner>.github.io/<repo>/, or the root for a repo named <owner>.github.io. It assumes github.com: on
+ * GitHub Enterprise Server the snippet's address is right only once the Pages API gives one.
  */
 export function pagesAddress(repository: string): string {
   const [owner = "", name = ""] = repository.toLowerCase().split("/");

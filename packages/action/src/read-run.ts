@@ -1,4 +1,5 @@
-// The `read` command's work, with no file or network access: config text in, the files to publish out. It reads the
+// The `read` command's work: config text in, the files to publish out, with no file or network access of its own except
+// the cards' fonts, read from the folder and the remote source `cards` gives. It reads the
 // config, publishes the data file from what was collected, and checks everything before anything leaves the job: the
 // leak test on every file and on the run summary, the card check on every card, and the data file against the size
 // its readers accept. Any problem stops the run.
@@ -18,6 +19,7 @@ import {
   type Collected,
   DEFAULTS,
   describeChange,
+  exposureOf,
   type Issue,
   type LeakTerms,
   type LeakViolation,
@@ -25,7 +27,6 @@ import {
   MAX_DATA_FILE_BYTES,
   narrowToApproved,
   type OutputFile,
-  planExposure,
   publish,
   type ResolvedConfig,
   readConfig,
@@ -33,7 +34,7 @@ import {
   wideningChanges,
 } from "@tallied/core";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
-import { drawCards } from "./draw-cards.ts";
+import { cardViolationProblem, drawCards } from "./draw-cards.ts";
 
 import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
 
@@ -242,10 +243,7 @@ export function cardsSummary(snippet: string): string {
 
 /** The data file's key for a collected repo, by node ID, as publish gave it; undefined for a repo with no entry. */
 function keyOfId(collected: Collected, config: ResolvedConfig): (id: string) => string | undefined {
-  const { shown } = planExposure(collected, {
-    anonymousRows: config.private.anonymousRows,
-    namedRepos: config.named.repos,
-  });
+  const { shown } = exposureOf(collected, config);
   return (id) => shown.get(id)?.key;
 }
 
@@ -267,13 +265,13 @@ export function leakProblem(violation: LeakViolation): string {
 /**
  * `file` for the leak test, each font its renderer embedded replaced by a placeholder. A font's base64 is bytes, not
  * text, but read as text it holds thousands of short "words" by chance, any of which could match a short private name
- * and stop runs for no reason, day after day. Only the exact URLs the renderer made are replaced, so any other text,
+ * and stop runs for no reason, day after day. Only the exact URLs the renderer made, inside `url("…")`, are replaced, so any other text,
  * one written to look like a font included, is still scanned; the card check, which reads the file as published, refuses
  * a font from anywhere else.
  */
 export function withoutFontData(file: OutputFile, embeddedFonts: readonly string[] = []): OutputFile {
   let text = file.text;
-  for (const url of embeddedFonts) text = text.replaceAll(url, "data:font/embedded");
+  for (const url of embeddedFonts) text = text.replaceAll(`url("${url}")`, 'url("data:font/embedded")');
   return text === file.text ? file : { path: file.path, text };
 }
 
@@ -281,5 +279,5 @@ export function withoutFontData(file: OutputFile, embeddedFonts: readonly string
 export function cardProblems(file: OutputFile, embeddedFonts: readonly string[] = []): string[] {
   if (!file.path.endsWith(".svg")) return [];
   const check = checkCard(file.text, { embeddedFonts });
-  return check.ok ? [] : check.violations.map((v) => `Card check: ${v.rule} in ${file.path}:${v.line}`);
+  return check.ok ? [] : check.violations.map((v) => cardViolationProblem(file.path, v));
 }

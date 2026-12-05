@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
-import { readDataFile, SCHEMA_VERSION } from "@tallied/core";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { readDataFile, SCHEMA_VERSION, scanText } from "@tallied/core";
 import { DATA_FILE_PATH } from "./paths.ts";
 import { cardProblems, leakProblem, readRun, runSummary, toSeconds, withoutFontData } from "./read-run.ts";
 
+// The card tests draw every card, at both widths, some of them twice.
+setDefaultTimeout(30_000);
 const NOW = new Date("2026-12-02T06:00:00.123Z");
 
 function config(extra = ""): string {
@@ -274,6 +276,16 @@ describe("a run that draws cards", () => {
     for (const file of result.files) expect([file.path, file.text.includes("secret-app")]).toEqual([file.path, false]);
   });
 
+  test("a card the run can't draw stops it, naming the card or its place in the config", async () => {
+    const result = await run(config("cards:\n  scoped:\n    - { card: profile, repo: R_kgDOunknown }"), {
+      approveWidening: true,
+      cards,
+    });
+    expect(result.ok ? [] : result.problems).toEqual([
+      "stats/tallied.yml /cards/scoped/0: names no public or named repo in the data file",
+    ]);
+  });
+
   test("a card holding an unnamed private repo's name stops the run, by the leak test", async () => {
     // A group label is the user's own text; one that is a private repo's name puts it on the scoped card's title.
     const activity = {
@@ -299,13 +311,18 @@ describe("a run that draws cards", () => {
 
 describe("font data in the leak test", () => {
   const FONT = "data:font/ttf;base64,AAEAAA+acme/BBB";
-  const card = { path: "cards/a.svg", text: `<style>@font-face{src:url(${FONT})}</style><text>hi</text>` };
+  const card = { path: "cards/a.svg", text: `<style>@font-face{src:url("${FONT}")}</style><text>hi</text>` };
 
   test("only the fonts the renderer embedded are left out, so a chance match in their bytes can't stop a run", () => {
     expect(withoutFontData(card, [FONT]).text).toBe(
-      "<style>@font-face{src:url(data:font/embedded)}</style><text>hi</text>",
+      '<style>@font-face{src:url("data:font/embedded")}</style><text>hi</text>',
     );
     expect(withoutFontData(card, [])).toBe(card);
+  });
+
+  test("a font's URL anywhere but inside its url() is still scanned", () => {
+    const shown = { path: "cards/a.svg", text: `<text>${FONT}</text>` };
+    expect(withoutFontData(shown, [FONT])).toBe(shown);
   });
 
   test("a private owner whose login happens to appear in a card's font bytes doesn't stop the run", async () => {
@@ -320,6 +337,17 @@ describe("font data in the leak test", () => {
     // A word in the font's base64 standing alone between + or / signs, as a login would be matched.
     const word = font.match(/(?<=[+/])[A-Za-z]{4,}(?=[+/])/)?.[0]?.toLowerCase() ?? "";
     expect(word).not.toBe("");
+    // Without leaving the fonts out, the leak scan would stop the run on that word.
+    const profile = first.files.find((f) => f.path === "cards/profile.svg") ?? { path: "", text: "" };
+    const unstripped = scanText([profile], {
+      privateRepoNames: [],
+      privateRepoNodeIds: [],
+      privateRepoDatabaseIds: [],
+      unnamedOwners: [{ login: word }],
+      emails: [],
+      publishedWords: [],
+    });
+    expect(unstripped.map((v) => v.rule)).toContain("unnamed-owner");
     const again = await run(config(), {
       approveWidening: true,
       cards,

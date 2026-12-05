@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type DataFile, type ResolvedConfig, readConfig, readDataFile, SCHEMA_VERSION } from "@tallied/core";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
 import { CARDS_DIR, drawCards, SNIPPET_PATH } from "./draw-cards.ts";
 import { readRun } from "./read-run.ts";
 
+// Most tests draw every card, at both widths.
+setDefaultTimeout(30_000);
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
 const SITE = "https://octo-cat.github.io/stats/";
 const NOW = new Date("2026-12-02T06:00:00Z");
@@ -73,11 +75,27 @@ describe("the cards a run draws", () => {
   });
 
   test("the look is tallied.yml's: layout, preset and mode", async () => {
+    const profileOf = (d: Awaited<ReturnType<typeof draw>>) =>
+      d.files.find((f) => f.path === "cards/profile.svg")?.text ?? "";
+    const plain = profileOf(await draw());
     const drawn = await draw("cards:\n  layout: ledger\n  preset: matrix\n  mode: dark");
-    const profile = drawn.files.find((f) => f.path === "cards/profile.svg")?.text ?? "";
+    const profile = profileOf(drawn);
     expect(drawn.problems).toEqual([]);
     expect(profile).toContain('width="830"');
+    // Dark only: the default (auto) follows the reader's scheme, this doesn't.
+    expect(plain).toContain("prefers-color-scheme");
     expect(profile).not.toContain("prefers-color-scheme");
+    // Ledger draws the card's frame square, where Signal rounds it.
+    const radius = (svg: string) => svg.match(/<rect[^>]*\brx="([\d.]+)"/)?.[1];
+    expect(radius(profile)).not.toBe(radius(plain));
+    // Matrix's colors, not Signal's: the same card in Signal's preset and dark mode has other color values.
+    const colors = (svg: string) =>
+      [...svg.matchAll(/#[0-9a-f]{6}\b/gi)]
+        .map((m) => m[0].toLowerCase())
+        .sort()
+        .join();
+    const signalDark = profileOf(await draw("cards:\n  layout: ledger\n  mode: dark"));
+    expect(colors(profile)).not.toBe(colors(signalDark));
   });
 
   test("the snippet shows every wide card from the site, with its alt text escaped for HTML", async () => {
@@ -87,6 +105,17 @@ describe("the cards a run draws", () => {
     expect(images[0]).toStartWith(`<img src="${SITE}cards/profile.svg" alt="@octo-cat, past year: 0 commits`);
     expect(drawn.snippet).not.toContain('-narrow.svg"');
     expect(drawn.files.at(-1)).toEqual({ path: SNIPPET_PATH, text: drawn.snippet });
+  });
+
+  test("the alt text of a card naming outside text is escaped in the snippet, and each image reads its direction", async () => {
+    const drawn = await draw(
+      'groups:\n  - label: R&D "core" <team>\n    sources: [s1]\ncards:\n  scoped:\n    - { card: rhythm, group: R&D "core" <team> }',
+    );
+    expect(drawn.problems).toEqual([]);
+    const line = drawn.snippet.split("\n").find((l) => l.includes("cards/rhythm-1.svg")) ?? "";
+    expect(line).toContain("R&amp;D &quot;core&quot; &lt;team&gt;");
+    expect(line).not.toContain('"core"');
+    expect(line).toEndWith(' dir="auto">');
   });
 
   test("each cards.scoped entry is drawn under its place in the list, never its group or repo's name", async () => {
@@ -107,6 +136,22 @@ describe("the cards a run draws", () => {
       "cards/activity-3-narrow.svg",
     ]);
     expect(drawn.files.find((f) => f.path === "cards/activity-3.svg")?.text).toContain(NAMED.name);
+  });
+
+  test("the same repo given once by name and once by node ID is drawn once, under its first place", async () => {
+    const keys = await published();
+    const open = keys.dataFile.repos.find((r) => r.name === PUBLIC.name);
+    const drawn = await draw(
+      `cards:\n  scoped:\n    - { card: rhythm, repo: ${PUBLIC.name} }\n    - { card: rhythm, repo: ${PUBLIC.id} }\n    - { card: activity, repo: ${PUBLIC.id} }`,
+      { keyOfId: (id) => (id === PUBLIC.id ? open?.key : undefined) },
+    );
+    expect(drawn.problems).toEqual([]);
+    expect(drawn.files.map((f) => f.path).filter((p) => /-\d/.test(p))).toEqual([
+      "cards/rhythm-1.svg",
+      "cards/rhythm-1-narrow.svg",
+      "cards/activity-3.svg",
+      "cards/activity-3-narrow.svg",
+    ]);
   });
 
   test("a scoped entry that names nothing in the data file stops the run, by its place in the config", async () => {

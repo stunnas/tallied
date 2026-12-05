@@ -5,9 +5,10 @@
 // - cards/<card>.svg (wide, 830 px) and cards/<card>-narrow.svg (410 px), <card> as cards.scoped names it, and
 //   cards/split.svg and cards/split-narrow.svg;
 // - cards/<card>-<n>.svg and cards/<card>-<n>-narrow.svg for the nth entry in cards.scoped, counted from 1, so no
-//   group label or repo name goes into a path;
+//   group label or repo name goes into a path; a repeat of an earlier entry, the same repo given another way, isn't
+//   drawn again;
 // - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
-//   summary shows too.
+//   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script.
 //
 // Nothing here checks what it draws: read-run.ts runs the leak test and the card check on every file, as on the data
 // file. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
@@ -34,6 +35,7 @@ import {
   type CardLook,
   CardRefusedError,
   type CardSpec,
+  type CardViolation,
   type CardWidth,
   commitStyleCard,
   escapeAttribute,
@@ -46,6 +48,7 @@ import {
   rhythmCard,
   splitCard,
 } from "@tallied/render-cards";
+import { errorKind } from "./error-kind.ts";
 
 /** Where cards go, in out-dir and on the Pages site. */
 export const CARDS_DIR = "cards";
@@ -104,12 +107,18 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
     path: `${CARDS_DIR}/${card}`,
     spec: (width) => cardSpec(card, input, undefined, look(width)),
   }));
+  // The same card for the same group or repo is drawn once, under its first place in the list: a repo given once as
+  // owner/name and once by node ID resolves to the same key, which the config's own check can't see.
+  const seen = new Set<string>();
   config.cards.scoped.forEach((entry, i) => {
     const resolved = resolveCardScope(input.dataFile, entry, input.keyOfId);
     if (!resolved.ok) {
       problems.push(`${input.configName} /cards/scoped/${i}: ${resolved.message}`);
       return;
     }
+    const key = JSON.stringify([entry.card, resolved.scope]);
+    if (seen.has(key)) return;
+    seen.add(key);
     planned.push({
       path: `${CARDS_DIR}/${entry.card}-${i + 1}`,
       spec: (width) => cardSpec(entry.card, input, resolved.scope, look(width)),
@@ -131,7 +140,9 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
         files.push({ path, text: drawn.svg });
         fonts.set(path, drawn.embeddedFonts);
         if (width === "wide") {
-          images.push(`<img src="${escapeAttribute(input.site + path)}" alt="${escapeAttribute(drawn.alt)}">`);
+          images.push(
+            `<img src="${escapeAttribute(input.site + path)}" alt="${escapeAttribute(drawn.alt)}" dir="auto">`,
+          );
         }
       } catch (error) {
         problems.push(...drawProblems(path, error));
@@ -166,11 +177,16 @@ function cardSpec(card: CardName, input: DrawInput, scope: CardScope | undefined
 /** The README snippet: one <img> per wide card, each with its alt text, already escaped for HTML. */
 function snippetOf(images: readonly string[]): string {
   return [
-    "<!-- Tallied's cards: paste the ones you want into your README. Each is drawn daily; the narrow version of",
+    "<!-- Tallied's cards: paste the ones you want into your README. Each is drawn on every run; the narrow version of",
     "     each is beside it, with -narrow before .svg. -->",
     ...images,
     "",
   ].join("\n");
+}
+
+/** How a run reports a card-check violation: the rule and where, never the text. */
+export function cardViolationProblem(path: string, violation: CardViolation): string {
+  return `Card check: ${violation.rule} in ${path}:${violation.line}`;
 }
 
 /**
@@ -179,8 +195,8 @@ function snippetOf(images: readonly string[]): string {
  */
 function drawProblems(path: string, error: unknown): string[] {
   if (error instanceof CardRefusedError) {
-    return error.check.violations.map((v) => `Card check: ${v.rule} in ${path}:${v.line}`);
+    return error.check.violations.map((v) => cardViolationProblem(path, v));
   }
-  const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+  const kind = errorKind(error);
   return [`Drawing ${path} failed${kind}`];
 }

@@ -30,7 +30,7 @@ import {
   SourceError,
   VIEWER_QUERY,
 } from "@tallied/source-github";
-
+import { errorKind } from "./error-kind.ts";
 import { DATA_FILE_PATH } from "./paths.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 
@@ -201,7 +201,7 @@ export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult>
   } catch (error) {
     if (error instanceof SourceError) return finish([error.message], undefined);
     // The error's class is set by code, never by outside data, so it can be named; its message can't.
-    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    const kind = errorKind(error);
     return finish([`live check: collecting failed unexpectedly${kind}`], undefined);
   }
   if (result.repos.some((repo) => repo.private)) {

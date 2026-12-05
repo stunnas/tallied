@@ -2,8 +2,8 @@
 // ones. It's found through the Pages API (the job's token has `pages: read`), then fetched from the site, never from the
 // tallied branch.
 //
-// Three outcomes, each with the site's address when the Pages API gave one, for the cards' README snippet. Found:
-// the settings are the approved ones. Absent: there's no Pages site or no tallied.json yet, a
+// Three outcomes; Found and Absent carry the site's address when the Pages API gave one, for the cards' README snippet,
+// and Failed doesn't. Found: the settings are the approved ones. Absent: there's no Pages site or no tallied.json yet, a
 // first setup, so nothing counts as approved. Failed: anything else (an error status, a network error or timeout, a
 // site that isn't HTTPS or a redirect off its host, a file over the size limit or one the data-file reader refuses).
 // A failed baseline stops a run without approval, so a passing failure can't reset what was approved; the caller

@@ -10,9 +10,8 @@ import { join } from "node:path";
 const DIST = "packages/action/dist";
 
 /**
- * Third-party files kept in this repo rather than installed, each with the license file that covers it. One marked
- * `whenBundled` goes into the notices only while the bundle holds it (the language logos, until the Action draws cards);
- * any other must be in the bundle.
+ * Third-party files kept in this repo rather than installed, each with the license file that covers it. Each must be in
+ * the bundle, so its notice is never left out.
  */
 const VENDORED = [
   {
@@ -29,7 +28,6 @@ const VENDORED = [
     file: "packages/render-cards/src/cards/language-logos.ts",
     name: "Language logos from Simple Icons, devicon and dotnet/brand, each its owner's trademark",
     license: "packages/render-cards/logos/LOGO-CREDITS.txt",
-    whenBundled: true,
   },
 ];
 
@@ -89,17 +87,7 @@ const notices = folders.map((folder) => {
 });
 
 // A vendored file shows up in the bundle as its own `// <path>` module comment.
-// The logos' data has a name of its own, so a bundle that holds it without its module comment fails here rather than
-// leaving its notice out. Matched as a whole word, since other names (core's CARD_LANGUAGE_LOGOS) contain it, with any
-// number Bun adds to a name it renames.
-if (
-  /\bLANGUAGE_LOGOS\d*\b/.test(bundle) &&
-  !bundle.includes("\n// packages/render-cards/src/cards/language-logos.ts\n")
-) {
-  console.error("The bundle holds the language logos without their module comment: check Bun's module comments.");
-  process.exit(1);
-}
-const vendored = VENDORED.filter((v) => !("whenBundled" in v) || bundle.includes(`\n// ${v.file}\n`)).map((v) => {
+const vendored = VENDORED.map((v) => {
   if (!bundle.includes(`\n// ${v.file}\n`)) {
     console.error(`${v.file} isn't in the bundle: remove it from VENDORED, or check Bun's module comments.`);
     process.exit(1);
