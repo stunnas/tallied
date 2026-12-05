@@ -104,7 +104,7 @@ describe("the cards from a data file", () => {
       commitStyleCard(commitStyleFigures(FILE), { layout: "ledger", preset: "signal", mode: "auto", width: "narrow" }),
       FONTS,
     );
-    expect(style.alt).toContain("Commit style, past year: 0 commits");
+    expect(style.alt).toContain("Commit style, past year: no commits in the past year");
     const projects = await renderCard(
       projectsCard(projectsFigures(FILE), { layout: "instrument", preset: "signal", mode: "auto", width: "wide" }),
       FONTS,

@@ -19224,6 +19224,8 @@ function languageOfPath(path) {
   }
   return OTHER_LANGUAGE;
 }
+// packages/core/src/cards/commit-style.ts
+var SMALL_LINES = COMMIT_SIZE_BINS[2];
 // packages/core/src/languages/language-lines.ts
 function byLinesChanged(a, b) {
   return b.added + b.removed - (a.added + a.removed) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
