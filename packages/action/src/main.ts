@@ -1,12 +1,13 @@
 // The Action's work, started by entry.ts. It reads the step's inputs and runs one command:
 //
 // - `read`: reads the config and the deployed baseline, applies the widening gate, collects from the sources the
-//   published config lists (each source's token, the run App's installation token for that owner, from the env
-//   var its config entry names, and TALLIED_EMAILS), publishes, draws the cards (fonts for other scripts downloaded into a folder of the run's own),
-//   runs the leak test, the card check and the data file's size limit, and writes the files to `out-dir` only when
-//   every check passes. The workflow then uploads that folder. The job summary lists what
-//   was approved or is waiting. Every token, email, owner and private name the run learns is masked in the log before
-//   anything about the run is logged, except terms too short to mask (mask.ts).
+//   published config lists (each source's token from the env var its config entry names: the run App's installation
+//   token for that owner, or an org's fine-grained token; `<secret>_OWNER` when set; and TALLIED_EMAILS), publishes,
+//   draws the cards (fonts for other scripts downloaded into a folder of the run's own), runs the leak test, the card
+//   check and the data file's size limit, and writes the files to `out-dir` only when every check passes. The workflow
+//   then uploads that folder. The job summary lists what was approved or is waiting. Every token, email, owner and
+//   private name the run learns is masked in the log before anything about the run is logged, except terms too short
+//   to mask (mask.ts).
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
@@ -179,8 +180,9 @@ async function collectSources(
     label: source.label,
     secret: source.secret,
     token: env[source.secret] ?? "",
+    ownerLogin: env[`${source.secret}_OWNER`]?.trim() || undefined,
   }));
-  maskAll([...sources.map((s) => s.token), ...emails], wf.setSecret);
+  maskAll([...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails], wf.setSecret);
   const missing = sources.filter((source) => source.token === "");
   if (missing.length > 0) {
     return {
@@ -192,7 +194,7 @@ async function collectSources(
   try {
     const result = await (outside.collect ?? collect)({
       config,
-      sources: sources.map(({ label, token }) => ({ label, token })),
+      sources: sources.map(({ label, token, ownerLogin }) => ({ label, token, ownerLogin })),
       emails,
       talliedOwner: input.talliedOwner,
       now,

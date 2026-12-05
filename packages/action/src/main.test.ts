@@ -229,7 +229,7 @@ describe("main read", () => {
     const { error, written } = await read("deployed", {}, "", fakeCollect(calls));
     expect(error).toBeUndefined();
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1" }]);
+    expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: undefined }]);
     expect(calls[0]?.emails).toEqual(["octo@example.com", "other@example.com"]);
     expect(calls[0]?.talliedOwner).toBe("octo-cat");
     const total = written.days.find((day: { group: string | null }) => day.group === null);
@@ -285,6 +285,15 @@ describe("main read", () => {
       expect(error?.message).toBe("Collecting from the sources failed unexpectedly; nothing was written.");
       expect(log).not.toContain("client-app");
     }
+  });
+
+  test("passes a fine-grained source's <secret>_OWNER, trimmed, and ignores one that's only spaces", async () => {
+    const calls: CollectInput[] = [];
+    await read("deployed", { TALLIED_SOURCE_1_OWNER: " acme-labs " }, "", fakeCollect(calls));
+    expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: "acme-labs" }]);
+    const blank: CollectInput[] = [];
+    await read("deployed", { TALLIED_SOURCE_1_OWNER: "   " }, "", fakeCollect(blank));
+    expect(blank[0]?.sources[0]?.ownerLogin).toBeUndefined();
   });
 
   test("splits TALLIED_EMAILS on commas and new lines", async () => {
