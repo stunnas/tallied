@@ -38,12 +38,10 @@ import {
   figureGridTexts,
   INSTRUMENT,
   type LabelledFigure,
-  ledgerFigureRows,
+  ledgerFigures,
   ledgerFigureTexts,
-  ledgerHalf,
   ledgerHeading,
   ledgerSection,
-  ledgerSideBySide,
   SIGNAL_BESIDE_X,
   SIGNAL_WIDE_HERO,
   signalHero,
@@ -199,20 +197,10 @@ function instrument(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look
 
 function ledger(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const half = ledgerHalf(w);
-  const split = Math.ceil(t.figures.length / 2);
-  const rowsOfFigures =
-    look.width === "wide"
-      ? ledgerSideBySide(
-          ledgerFigureRows(ctx, t.figures.slice(0, split), half),
-          ledgerFigureRows(ctx, t.figures.slice(split), half),
-          w,
-        )
-      : ledgerFigureRows(ctx, t.figures, w);
   return stack(
     [
       ledgerHeading(ctx, t.title, w),
-      rowsOfFigures,
+      ledgerFigures(ctx, t.figures, w, look.width),
       ledgerSection(ctx, WEEKS, w),
       tally(ctx, figures, t, w, look),
       spacer(SPACE[3]),

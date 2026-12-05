@@ -99,16 +99,51 @@ export function headerTexts(title: readonly TitlePart[], wordmark: Wordmark) {
   ];
 }
 
-/** The meta line, in muted captions, under a hairline rule when `ruled`. */
-export function meta(ctx: LayoutContext, text: string, w: number, ruled = true): Layout {
+/** `text` whole, and each run of its words before and after every `separator`: the pieces breaking it may draw. */
+export function wordSplits(text: string, separator = " "): string[] {
+  const words = text.split(separator);
+  return [
+    text,
+    ...words.flatMap((_, n) => (n === 0 ? [] : [words.slice(0, n).join(separator), words.slice(n).join(separator)])),
+  ];
+}
+
+/** The separator a meta line's parts are joined with, and where a long one may break. */
+export const META_BREAK = " · ";
+
+/**
+ * The meta line, in muted captions, under a hairline rule when `ruled`. With `breaks`, a line too long for `w` breaks
+ * after a META_BREAK onto a second line, at the last one that leaves the first line whole (its pieces are
+ * wordSplits(text, META_BREAK), which the card's texts must list).
+ */
+export function meta(ctx: LayoutContext, text: string, w: number, ruled = true, breaks = false): Layout {
   const top = ruled ? CARD.borderWidth + SPACE[3] : 0;
+  const lines = metaLines(ctx, text, w, breaks);
   return {
-    height: top + lineHeight("caption"),
+    height: top + lines.length * lineHeight("caption"),
     tree: (
       <>
         {ruled ? <rect class="fill-border-subtle" width={w} height={CARD.borderWidth} /> : null}
-        <Line style="caption" fitted={ctx.fit("caption", text, w)} y={baseline("caption", top)} color="text.muted" />
+        {lines.map((line, n) => (
+          <Line
+            style="caption"
+            fitted={line}
+            y={baseline("caption", top + n * lineHeight("caption"))}
+            color="text.muted"
+          />
+        ))}
       </>
     ),
   };
+}
+
+function metaLines(ctx: LayoutContext, text: string, w: number, breaks: boolean) {
+  const whole = ctx.fit("caption", text, w);
+  if (!breaks || !whole.cut) return [whole];
+  const parts = text.split(META_BREAK);
+  for (let n = parts.length - 1; n > 0; n--) {
+    const first = ctx.fit("caption", parts.slice(0, n).join(META_BREAK), w);
+    if (!first.cut) return [first, ctx.fit("caption", parts.slice(n).join(META_BREAK), w)];
+  }
+  return [whole];
 }

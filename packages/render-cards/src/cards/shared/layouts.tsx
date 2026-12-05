@@ -8,10 +8,10 @@
 // Gaps come from the space scale; rule widths from the card's tokens.
 
 import { baseline, Line } from "../../card/components.tsx";
-import type { Layout, LayoutContext } from "../../card/render.tsx";
+import type { CardWidth, Layout, LayoutContext } from "../../card/render.tsx";
 import { CARD, type CardMode, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
-import { header, lineHeight, stack, type TitlePart, WORDMARKS } from "./blocks.tsx";
+import { header, lineHeight, stack, type TitlePart, WORDMARKS, wordSplits } from "./blocks.tsx";
 import { LEGEND, mark, type ShownLanguage } from "./languages.tsx";
 
 /** A figure as Instrument's grid and Ledger's rows show it: its label and its value. */
@@ -22,22 +22,29 @@ export interface LabelledFigure {
 
 const GRID_GAP = SPACE[4];
 
-/** Instrument's figures, each a muted label over its value in large mono, in `columns` columns. */
-export function figureGrid(ctx: LayoutContext, figures: readonly LabelledFigure[], w: number, columns: number): Layout {
+/**
+ * Instrument's figures, each a muted label over its value in large mono, in `columns` columns. With `labelLines` 2, a
+ * label too long for its cell breaks at a space onto a second line (cut there only if it still doesn't fit), and every
+ * cell keeps room for two.
+ */
+export function figureGrid(
+  ctx: LayoutContext,
+  figures: readonly LabelledFigure[],
+  w: number,
+  columns: number,
+  labelLines: 1 | 2 = 1,
+): Layout {
   const cell = (w - GRID_GAP * (columns - 1)) / columns;
-  const valueTop = lineHeight("caption");
+  const valueTop = lineHeight("caption") * labelLines;
   const cellHeight = valueTop + lineHeight("figure-large");
   const rowCount = Math.ceil(figures.length / columns);
   const trees = figures.map((figure, i) => (
     <g
       transform={`translate(${(i % columns) * (cell + GRID_GAP)} ${Math.floor(i / columns) * (cellHeight + GRID_GAP)})`}
     >
-      <Line
-        style="caption"
-        fitted={ctx.fit("caption", figure.label, cell)}
-        y={baseline("caption")}
-        color="text.muted"
-      />
+      {labelOf(ctx, figure.label, cell, labelLines).map((line, n) => (
+        <Line style="caption" fitted={line} y={baseline("caption", n * lineHeight("caption"))} color="text.muted" />
+      ))}
       <Line
         style="figure-large"
         fitted={ctx.fit("figure-large", figure.value, cell)}
@@ -48,10 +55,23 @@ export function figureGrid(ctx: LayoutContext, figures: readonly LabelledFigure[
   return { height: rowCount * cellHeight + (rowCount - 1) * GRID_GAP, tree: <>{trees}</> };
 }
 
+/** A label's lines in `w`: one, or with `lines` 2 and a label too long for one, broken at the last space that fits. */
+function labelOf(ctx: LayoutContext, label: string, w: number, lines: 1 | 2) {
+  const whole = ctx.fit("caption", label, w);
+  if (lines === 1 || !whole.cut) return [whole];
+  const words = label.split(" ");
+  for (let n = words.length - 1; n > 0; n--) {
+    const first = ctx.fit("caption", words.slice(0, n).join(" "), w);
+    if (!first.cut) return [first, ctx.fit("caption", words.slice(n).join(" "), w)];
+  }
+  return [whole];
+}
+
 /** The texts figureGrid() fits. */
 export function figureGridTexts(figures: readonly LabelledFigure[]) {
   return figures.flatMap((f) => [
-    { style: "caption" as const, text: f.label },
+    // Each way a label can break onto two lines, so any of them can be fitted.
+    ...wordSplits(f.label).map((text) => ({ style: "caption" as const, text })),
     { style: "figure-large" as const, text: f.value },
   ]);
 }
@@ -132,6 +152,23 @@ export function ledgerFigureTexts(figures: readonly LabelledFigure[]) {
 }
 
 /** Instrument's gap between blocks, and its grid's and legend's columns by width. */
+/** Ledger's figure rows: one column narrow; wide, two side by side, the first half of the figures on the left. */
+export function ledgerFigures(
+  ctx: LayoutContext,
+  figures: readonly LabelledFigure[],
+  w: number,
+  width: CardWidth,
+): Layout {
+  if (width === "narrow") return ledgerFigureRows(ctx, figures, w);
+  const half = ledgerHalf(w);
+  const split = Math.ceil(figures.length / 2);
+  return ledgerSideBySide(
+    ledgerFigureRows(ctx, figures.slice(0, split), half),
+    ledgerFigureRows(ctx, figures.slice(split), half),
+    w,
+  );
+}
+
 export const INSTRUMENT = {
   gap: SPACE[5],
   columns: { narrow: { grid: 2, legend: 2 }, wide: { grid: 4, legend: 5 } },

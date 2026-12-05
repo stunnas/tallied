@@ -1,8 +1,9 @@
 /** @jsxImportSource @tallied/render-cards */
 // A column chart, as the Rhythm card draws commits by hour and by weekday: a small capital mono label, columns in the
-// accent color scaled to the largest, and mono labels under chosen columns. A column with nothing is a short stub in the
-// subtle border color, so the axis stays visible; one with something is at least the stub's height. Gaps and heights
-// come from the space scale.
+// accent color scaled to the largest, the one it highlights (the busiest) in `play`, and mono labels under chosen
+// columns. A column with nothing is a short, faint stub in the subtle border color; one with something is at least
+// twice the stub's height, so the two differ by shape as well as color, which matters where a preset's border and
+// accent are close (High contrast). Gaps and heights come from the space scale.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { Layout, LayoutContext } from "../../card/render.tsx";
@@ -12,8 +13,10 @@ import { lineHeight } from "./blocks.tsx";
 export const COLUMNS = {
   /** The tallest column. */
   height: SPACE[7],
-  /** A column with nothing, and the least a column with something is drawn at. */
+  /** A column with nothing. */
   stub: SPACE[1],
+  /** The least a column with something is drawn at. */
+  least: SPACE[2],
   /** Between the label and the columns, and between the columns and their labels. */
   gap: SPACE[2],
 } as const;
@@ -22,6 +25,8 @@ export interface ColumnChart {
   /** The chart's label, above it; empty for none, where a section name above says what it is. */
   readonly label: string;
   readonly values: readonly number[];
+  /** The column drawn in `play`, to match what the card leads with; undefined for none. */
+  readonly highlight?: number | undefined;
   /** Labels under columns, by the column's index; each starts at its column's left edge, or is centred on it. */
   readonly ticks: readonly { readonly at: number; readonly text: string }[];
   readonly centredTicks: boolean;
@@ -42,15 +47,16 @@ export function columnChart(ctx: LayoutContext, chart: ColumnChart, w: number, g
   const top = chart.label === "" ? 0 : lineHeight("label-mono") + COLUMNS.gap;
   const most = Math.max(0, ...chart.values);
   const columns = chart.values.map((value, i) => {
-    const h = value <= 0 || most === 0 ? COLUMNS.stub : Math.max(COLUMNS.stub, (value / most) * COLUMNS.height);
+    const h = value <= 0 || most === 0 ? COLUMNS.stub : Math.max(COLUMNS.least, (value / most) * COLUMNS.height);
+    const paint = value <= 0 ? "border-subtle" : i === chart.highlight ? "play" : "accent";
     return (
       <rect
-        class={value > 0 ? "fill-accent" : "fill-border-subtle"}
+        class={`fill-${paint}`}
         x={i * (column + gapBetween)}
         y={top + COLUMNS.height - h}
         width={column}
         height={h}
-        rx={Math.min(RADIUS.sm / 2, column / 2)}
+        rx={Math.min(RADIUS.sm, column / 2)}
       />
     );
   });
