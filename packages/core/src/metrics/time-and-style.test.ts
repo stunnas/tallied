@@ -284,6 +284,7 @@ describe("commitStyle", () => {
   test("gives types largest first and none last, the conventional share, and sizes by bin", () => {
     expect(commitStyle(file())).toMatchObject({
       commits: 6,
+      merges: 0,
       types: [
         { type: "feat", commits: 2, share: 2 / 6 },
         { type: "docs", commits: 1, share: 1 / 6 },

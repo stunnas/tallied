@@ -291,8 +291,7 @@ describe("rhythm", () => {
 
   test("Deep Work counts sessions over two hours and Quick Fix those under 30 minutes, with or without a time zone", () => {
     // The two sessions of 30 to 59 minutes are neither.
-    const sessions = day("2026-06-01", {
-      commits: 11,
+    const sessions = commits("2026-06-01", 11, 10, {
       sessions: 11,
       sessionMinutes: 700,
       sessionLengths: [5, 2, 1, 3],
@@ -398,6 +397,12 @@ describe("commit style", () => {
     });
     expect(pick(of(file([merged]), "tidy-history"))).toEqual({ level: 3, value: 70, next: 80 });
     expect(of(file([merged]), "committed").value).toBe(10);
+    // At a level's edge: 52 commits, 4 of them merges, are 48 non-merge commits, under Committed's first level of 50.
+    const edge = commits("2026-06-01", 52, 10, {
+      commitTypes: { feat: 48, none: 4 },
+      subjectLengths: [0, 48, 0, 0, 0],
+    });
+    expect(pick(of(file([edge]), "committed"))).toEqual({ level: 0, value: 48, next: 50 });
     expect(of(file([commits("2026-06-01", 9)]), "tidy-history").value).toBeUndefined();
   });
 

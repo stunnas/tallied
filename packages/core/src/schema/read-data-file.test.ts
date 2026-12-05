@@ -279,6 +279,13 @@ describe("readDataFile accepts what the publisher writes", () => {
       "adds up to more than the row's commits",
     ],
     [
+      // 3 commits, 1 typed none, so at most 1 merge: at least 2 must have a subject length.
+      "more commits without a subject length than untyped commits",
+      (row) => ({ ...row, subjectLengths: [1, 0, 0, 0, 0] }),
+      "/days/0/subjectLengths",
+      "leaves more commits without a subject length than commits typed none",
+    ],
+    [
       "session lengths that add up to more than the sessions",
       (row) => ({ ...row, sessionLengths: [1, 1, 0, 0] }),
       "/days/0/sessionLengths",
