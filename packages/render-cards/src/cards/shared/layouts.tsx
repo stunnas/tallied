@@ -71,6 +71,8 @@ const HEADER = { gap: SPACE[4], rule: CARD.ruleHeavy };
 const ROW = { padY: SPACE[3], gap: SPACE[4], rule: CARD.borderWidth };
 /** The band a row's text sits in: the taller of its label's and its figure's lines. */
 const LEDGER_BAND = Math.max(lineHeight("body"), lineHeight("figure"));
+/** A Ledger row's padding above and below its band, for a card's own ruled rows to match the figure rows. */
+export const LEDGER_ROW = { padY: ROW.padY, band: LEDGER_BAND };
 const SECTION = { above: SPACE[5] };
 
 /** Ledger's header over its heavy rule. */

@@ -1,16 +1,21 @@
 /** @jsxImportSource @tallied/render-cards */
-// A segmented bar, as the Languages bar and the Pull requests card's merged-and-closed bar draw it: one segment per
+// A segmented bar, as the Languages bar and the Pull requests, Commit style and Projects cards draw it: one segment per
 // part, each its share of the width (but at least SEGMENT_LEAST, or an outline's outlineLeast, taken from the largest,
 // so a tiny share still shows),
 // filled in its own paint or, where a part asks, outlined in it, a gap between them, and round ends. Filled segments get
 // their round ends from a clip the shape of the whole bar; an outlined one is drawn as its own path, square where it
 // meets a neighbour and round at the bar's end, so its stroke isn't cut. With nothing to show, the bar is an outline in
-// the subtle border color, the only part of a bar drawn in that color, so it can't be taken for a filled bar in a preset
+// the subtle border color, the only part of a bar drawn in that role, so it can't be taken for a filled bar in a preset
 // where a segment's color and the border are close (High contrast). Sizes come from the space scale.
+//
+// barWithLegend() draws the bar with a legend under it, a swatch and a text for each part, as the Pull requests, Commit
+// style and Projects cards show it.
 
-import type { Layout } from "../../card/render.tsx";
+import { baseline, Line } from "../../card/components.tsx";
+import type { Layout, LayoutContext } from "../../card/render.tsx";
 import { CARD, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
+import { lineHeight, rows, stack } from "./blocks.tsx";
 
 export const BAR = { height: SPACE[3], gap: SPACE[1] };
 
@@ -129,4 +134,63 @@ export function outlineRect(paint: string, x: number, y: number, w: number, h: n
       {...(rx > 0 ? { rx: Math.max(0, rx - inset) } : {})}
     />
   );
+}
+
+/** A part of the bar with the text its legend entry says: "Merged 88", "Feat 34%". */
+export interface LabelledPart extends BarPart {
+  readonly text: string;
+}
+
+/** The texts barWithLegend() fits. */
+export function barLegendTexts(parts: readonly LabelledPart[]) {
+  return parts.map(({ text }) => ({ style: "label-mono" as const, text }));
+}
+
+/**
+ * `parts` as a segmented bar (clipped by `id`) with a legend under it: a swatch for each part, filled or outlined as its
+ * segment is, and its text, wrapping when they don't fit. A part with no share still has its entry ("Closed 0"); with
+ * no parts at all, the empty bar alone.
+ */
+export function barWithLegend(ctx: LayoutContext, parts: readonly LabelledPart[], w: number, id: string): Layout {
+  if (parts.length === 0) return segmentedBar(parts, w, id);
+  return stack([segmentedBar(parts, w, id), legend(ctx, parts, w)], SPACE[3]);
+}
+
+const SWATCH = SPACE[3];
+
+function legend(ctx: LayoutContext, parts: readonly LabelledPart[], w: number): Layout {
+  const height = lineHeight("label-mono");
+  const y = (height - SWATCH) / 2;
+  const items = parts.map((part) => {
+    const fitted = ctx.fit("label-mono", part.text, w - SWATCH - SPACE[2]);
+    return {
+      width: SWATCH + SPACE[2] + fitted.width,
+      tree: (
+        <>
+          {part.outline === true ? (
+            outlineRect(part.paint, 0, y, SWATCH, SWATCH)
+          ) : (
+            <rect class={`fill-${part.paint}`} y={y} width={SWATCH} height={SWATCH} />
+          )}
+          <Line style="label-mono" fitted={fitted} x={SWATCH + SPACE[2]} y={baseline("label-mono")} />
+        </>
+      ),
+    };
+  });
+  const laid = rows(
+    items.map((item) => item.width),
+    w,
+    height,
+    SPACE[4],
+  );
+  return {
+    height: laid.height,
+    tree: (
+      <>
+        {items.map((item, i) => (
+          <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>{item.tree}</g>
+        ))}
+      </>
+    ),
+  };
 }

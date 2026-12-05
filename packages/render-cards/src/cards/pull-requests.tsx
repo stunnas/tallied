@@ -17,19 +17,15 @@
 // It takes figures, not the data file: what each counts is core's job (core's cards/pull-requests.ts, whose
 // PullRequestsFigures this mirrors; the Action's cards test keeps the two in step).
 
-import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
-import type { Child } from "../jsx/render.ts";
-import { outlineRect, segmentedBar } from "./shared/bar.tsx";
+import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
 import {
   header,
   headerTexts,
-  lineHeight,
   META_BREAK,
   meta,
-  rows,
   spacer,
   stack,
   type TitlePart,
@@ -80,8 +76,8 @@ interface Texts {
   readonly figures: readonly LabelledFigure[];
   /** Instrument's and Ledger's six. */
   readonly allFigures: readonly LabelledFigure[];
-  /** Each outcome's legend entry, with the outcome it stands for. */
-  readonly legend: readonly { readonly text: string; readonly outcome: (typeof OUTCOMES)[number] }[];
+  /** The bar's parts, merged then closed, each with its legend entry (shared/bar.tsx). */
+  readonly parts: readonly LabelledPart[];
   readonly meta: string;
 }
 
@@ -125,9 +121,9 @@ function textsOf(figures: PullRequestsFigures): Texts {
       { label: "Pull requests opened", value: count(figures.opened) },
       ...figuresOf,
     ],
-    legend: [
-      { text: `Merged ${count(figures.merged)}`, outcome: OUTCOMES[0] },
-      { text: `Closed ${count(figures.closed)}`, outcome: OUTCOMES[1] },
+    parts: [
+      { text: `Merged ${count(figures.merged)}`, share: outcomeShare(figures, figures.merged), ...OUTCOMES.merged },
+      { text: `Closed ${count(figures.closed)}`, share: outcomeShare(figures, figures.closed), ...OUTCOMES.closed },
     ],
     meta: `Across ${reposText(figures.repos)}`,
   };
@@ -148,16 +144,16 @@ export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): 
     description: description(figures),
     texts: [
       ...layout.texts(t),
-      ...t.legend.map(({ text }) => ({ style: "label-mono" as const, text })),
+      ...barLegendTexts(t.parts),
       ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
     ],
-    layout: (ctx) => layout.draw(ctx, figures, t, look),
+    layout: (ctx) => layout.draw(ctx, t, look),
   };
 }
 
 interface PullRequestsLayout {
   texts(t: Texts): CardText[];
-  draw(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout;
+  draw(ctx: LayoutContext, t: Texts, look: CardLook): Layout;
 }
 
 const LAYOUTS: Readonly<Record<CardLook["layout"], PullRequestsLayout>> = {
@@ -183,70 +179,18 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], PullRequestsLayout>> = {
  * Each outcome's paint: merged filled in the accent, closed outlined in the muted text color, so the two differ by shape
  * as well as color, which matters where a preset's accent and muted text are close (High contrast).
  */
-const OUTCOMES = [
-  { paint: "accent", outline: false },
-  { paint: "text-muted", outline: true },
-] as const;
+const OUTCOMES = {
+  merged: { paint: "accent", outline: false },
+  closed: { paint: "text-muted", outline: true },
+} as const;
 
-/** Merged and closed as one bar, each segment its share; with neither, an empty bar (shared/bar.tsx). */
-function outcomeBar(figures: PullRequestsFigures, w: number): Layout {
-  const total = figures.merged + figures.closed;
-  const share = (n: number) => (total === 0 ? 0 : n / total);
-  return segmentedBar(
-    [
-      { share: share(figures.merged), ...OUTCOMES[0] },
-      { share: share(figures.closed), ...OUTCOMES[1] },
-    ],
-    w,
-    "outcome-bar",
-  );
-}
+/** An outcome's share of the bar, merged and closed together; 0 with neither, which draws an empty bar. */
+const outcomeShare = (figures: PullRequestsFigures, n: number) =>
+  figures.merged + figures.closed === 0 ? 0 : n / (figures.merged + figures.closed);
 
-/** A legend swatch, filled or outlined as its outcome is in the bar. */
-function swatchOf(outcome: (typeof OUTCOMES)[number], y: number, size: number): Child {
-  if (!outcome.outline) return <rect class={`fill-${outcome.paint}`} y={y} width={size} height={size} />;
-  return outlineRect(outcome.paint, 0, y, size, size);
-}
+const outcomes = (ctx: LayoutContext, t: Texts, w: number) => barWithLegend(ctx, t.parts, w, "outcome-bar");
 
-/** The bar's legend: a swatch in each outcome's paint and its count, wrapping when it doesn't fit. */
-function legend(ctx: LayoutContext, t: Texts, w: number): Layout {
-  const swatch = SPACE[3];
-  const height = lineHeight("label-mono");
-  const items: { width: number; tree: Child }[] = t.legend.map(({ text, outcome }) => {
-    const fitted = ctx.fit("label-mono", text, w - swatch - SPACE[2]);
-    return {
-      width: swatch + SPACE[2] + fitted.width,
-      tree: (
-        <>
-          {swatchOf(outcome, (height - swatch) / 2, swatch)}
-          <Line style="label-mono" fitted={fitted} x={swatch + SPACE[2]} y={baseline("label-mono")} />
-        </>
-      ),
-    };
-  });
-  const laid = rows(
-    items.map((item) => item.width),
-    w,
-    height,
-    SPACE[4],
-  );
-  return {
-    height: laid.height,
-    tree: (
-      <>
-        {items.map((item, i) => (
-          <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>{item.tree}</g>
-        ))}
-      </>
-    ),
-  };
-}
-
-function outcomes(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, w: number): Layout {
-  return stack([outcomeBar(figures, w), legend(ctx, t, w)], SPACE[3]);
-}
-
-function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
+function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const top = header(ctx, t.title, w, WORDMARKS.signal);
   if (look.width === "narrow") {
@@ -254,7 +198,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
       [
         top,
         signalHero(ctx, t.hero, t.heroCaption, w),
-        outcomes(ctx, figures, t, w),
+        outcomes(ctx, t, w),
         figureGrid(ctx, t.figures, w, 2),
         meta(ctx, t.meta, w, { breaks: true }),
       ],
@@ -262,10 +206,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
     );
   }
   const right = w - SIGNAL_BESIDE_X;
-  const beside = stack(
-    [outcomes(ctx, figures, t, right), figureGrid(ctx, t.figures, right, t.figures.length, 2)],
-    SPACE[4],
-  );
+  const beside = stack([outcomes(ctx, t, right), figureGrid(ctx, t.figures, right, t.figures.length, 2)], SPACE[4]);
   return stack(
     [
       top,
@@ -276,7 +217,7 @@ function signal(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look
   );
 }
 
-function instrument(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
+function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   // Six figures sit three to a row wide, two even rows, where Instrument's four columns would leave two alone.
   const columns = look.width === "wide" ? 3 : INSTRUMENT.columns.narrow.grid;
@@ -284,21 +225,21 @@ function instrument(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, 
     [
       header(ctx, t.title, w, WORDMARKS.instrument),
       figureGrid(ctx, t.allFigures, w, columns),
-      outcomes(ctx, figures, t, w),
+      outcomes(ctx, t, w),
       meta(ctx, t.meta, w, { breaks: true }),
     ],
     INSTRUMENT.gap,
   );
 }
 
-function ledger(ctx: LayoutContext, figures: PullRequestsFigures, t: Texts, look: CardLook): Layout {
+function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   return stack(
     [
       ledgerHeading(ctx, t.title, w),
       ledgerFigures(ctx, t.allFigures, w, look.width),
       spacer(SPACE[4]),
-      outcomes(ctx, figures, t, w),
+      outcomes(ctx, t, w),
       spacer(SPACE[3]),
       meta(ctx, t.meta, w, { ruled: false, breaks: true }),
     ],

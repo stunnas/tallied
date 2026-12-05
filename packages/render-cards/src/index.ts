@@ -38,9 +38,11 @@ export {
   themeCss,
 } from "./card/theme.ts";
 export { type ActivityFigures, activityCard } from "./cards/activity.tsx";
+export { type CommitStyleFigures, type CountRange, commitStyleCard } from "./cards/commit-style.tsx";
 export { LANGUAGE_LOGOS, type LanguageLogo } from "./cards/language-logos.ts";
 export { type LanguagesFigures, languagesCard } from "./cards/languages.tsx";
 export { LANGUAGE_COLORS, type ProfileFigures, type ProfileLook, profileCard } from "./cards/profile.tsx";
+export { type ProjectsFigures, projectsCard } from "./cards/projects.tsx";
 export { type HourRange, type PullRequestsFigures, pullRequestsCard } from "./cards/pull-requests.tsx";
 export { type RhythmFigures, rhythmCard } from "./cards/rhythm.tsx";
 export { PRESET_COLORED } from "./cards/shared/language-colors.ts";
