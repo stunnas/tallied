@@ -476,7 +476,10 @@ describe("the profile card's layouts", () => {
     ] as const) {
       const instrument = await renderCard(profileCard(empty, look("instrument", width)), FONTS);
       expect(instrument.alt).toContain("Languages: no languages yet.");
-      expect(instrument.svg).toContain(`<rect class="fill-border-subtle" width="${inner}" height="8"`);
+      // An empty bar is an outline, so it can't be taken for a full one.
+      expect(instrument.svg).toContain(
+        `<rect class="stroke-border-subtle" fill="none" stroke-width="1" x="0.5" y="0.5" width="${inner - 1}" height="7"`,
+      );
       expect(instrument.svg).not.toContain('class="t-figure ');
       const ledger = await renderCard(profileCard(empty, look("ledger", width)), FONTS);
       expect(ledger.alt).toContain("Languages: no languages yet.");

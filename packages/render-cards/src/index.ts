@@ -41,6 +41,8 @@ export { type ActivityFigures, activityCard } from "./cards/activity.tsx";
 export { LANGUAGE_LOGOS, type LanguageLogo } from "./cards/language-logos.ts";
 export { type LanguagesFigures, languagesCard } from "./cards/languages.tsx";
 export { LANGUAGE_COLORS, type ProfileFigures, type ProfileLook, profileCard } from "./cards/profile.tsx";
+export { type HourRange, type PullRequestsFigures, pullRequestsCard } from "./cards/pull-requests.tsx";
+export { type RhythmFigures, rhythmCard } from "./cards/rhythm.tsx";
 export { PRESET_COLORED } from "./cards/shared/language-colors.ts";
 export { type IconShape, TROPHY_ICONS } from "./cards/trophy-icons.ts";
 export {
