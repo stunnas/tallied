@@ -16,22 +16,11 @@
 // It takes figures, not the data file: what each counts is core's job (core's cards/projects.ts, whose ProjectsFigures
 // this mirrors; the Action's cards test keeps the two in step).
 
-import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { CARD, SPACE } from "../card/theme.ts";
+import { SPACE } from "../card/theme.ts";
 import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
-import {
-  header,
-  headerTexts,
-  lineHeight,
-  meta,
-  metaTexts,
-  spacer,
-  stack,
-  type TitlePart,
-  WORDMARKS,
-} from "./shared/blocks.tsx";
+import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import {
   besideHero,
   figureGrid,
@@ -49,6 +38,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { acrossOrScope, onlyText, type ScopeLabel, scopedTitle, spokenLead, svgTitle } from "./shared/scope.ts";
+import { type TableLook, type TableRow, table, tableTexts } from "./shared/table.tsx";
 import { compact, count, percent, plural } from "./shared/words.ts";
 
 interface Shared {
@@ -253,56 +243,23 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], ProjectsLayout>> = {
 const states = (ctx: LayoutContext, t: Texts, w: number): Layout[] =>
   t.parts.length === 0 ? [] : [barWithLegend(ctx, t.parts, w, "state-bar")];
 
-function topTexts(t: Texts): CardText[] {
-  return t.top.flatMap((repo) => [
-    { style: "body" as const, text: repo.name },
-    { style: "label-mono" as const, text: repo.stars },
-    { style: "label-mono" as const, text: repo.releases },
-  ]);
-}
+/** The top public repos as a ruled table (shared/table.tsx): the name, then its stars and its releases. */
+const TOP_LOOK: TableLook = {
+  labelStyle: "body",
+  labelColor: "text.default",
+  valueStyle: "label-mono",
+  valueColor: "text.muted",
+  gap: SPACE[6],
+};
 
-const ROW = { padY: SPACE[2], gap: SPACE[6] };
+const topRows = (t: Texts): TableRow[] =>
+  t.top.map((repo) => ({ label: repo.name, values: [repo.stars, repo.releases] as const }));
 
-/**
- * The top public repos, one ruled row each: the name, then its stars and its releases in two columns at the right, each
- * as wide as its widest entry. A long name is cut; the figures always show. Nothing when there are none. `row` sets the
- * padding and band, Ledger's own in that layout so these rows match its figure rows.
- */
-function topRepos(
-  ctx: LayoutContext,
-  t: Texts,
-  w: number,
-  row: { padY: number; band: number } = { padY: ROW.padY, band: lineHeight("body") },
-): Layout {
-  if (t.top.length === 0) return { height: 0, tree: null };
-  const rows = t.top.map((repo) => ({
-    name: repo.name,
-    stars: ctx.fit("label-mono", repo.stars, w),
-    releases: ctx.fit("label-mono", repo.releases, w),
-  }));
-  const releasesWidth = Math.max(...rows.map((r) => r.releases.width));
-  const starsWidth = Math.max(...rows.map((r) => r.stars.width));
-  const starsRight = w - releasesWidth - ROW.gap;
-  const nameWidth = starsRight - starsWidth - ROW.gap;
-  const rowHeight = row.padY * 2 + row.band + CARD.borderWidth;
-  const inBand = (style: "body" | "label-mono") => baseline(style, row.padY + (row.band - lineHeight(style)) / 2);
-  const trees = rows.map((r, i) => (
-    <g transform={`translate(0 ${i * rowHeight})`}>
-      <Line style="body" fitted={ctx.fit("body", r.name, nameWidth)} y={inBand("body")} />
-      <Line
-        style="label-mono"
-        fitted={r.stars}
-        x={starsRight}
-        anchor="end"
-        y={inBand("label-mono")}
-        color="text.muted"
-      />
-      <Line style="label-mono" fitted={r.releases} x={w} anchor="end" y={inBand("label-mono")} color="text.muted" />
-      <rect class="fill-border-subtle" y={rowHeight - CARD.borderWidth} width={w} height={CARD.borderWidth} />
-    </g>
-  ));
-  return { height: t.top.length * rowHeight, tree: <>{trees}</> };
-}
+const topTexts = (t: Texts): CardText[] => tableTexts(topRows(t), TOP_LOOK);
+
+/** The top repos, a long name cut and the figures whole; in Ledger, with its row padding and band. */
+const topRepos = (ctx: LayoutContext, t: Texts, w: number, row?: TableLook["row"]): Layout =>
+  table(ctx, topRows(t), w, row === undefined ? TOP_LOOK : { ...TOP_LOOK, row });
 
 function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;

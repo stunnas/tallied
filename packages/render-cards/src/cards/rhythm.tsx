@@ -18,18 +18,18 @@ import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
-import { type ColumnChart, columnChart, columnChartTexts } from "./shared/columns.tsx";
+import { type ColumnChart, columnChart, columnChartTexts, HOUR_TICKS } from "./shared/columns.tsx";
 import {
   besideHero,
   figureGrid,
   figureGridTexts,
   INSTRUMENT,
   type LabelledFigure,
+  ledgerChart,
   ledgerFigures,
   ledgerFigureTexts,
   ledgerHalf,
   ledgerHeading,
-  ledgerSection,
   ledgerSideBySide,
   SIGNAL_BESIDE_X,
   SIGNAL_WIDE_HERO,
@@ -37,7 +37,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
-import { count, plural } from "./shared/words.ts";
+import { clockHour, count, plural } from "./shared/words.ts";
 
 export interface RhythmFigures {
   /** Commits by hour of day, 24 entries from midnight. */
@@ -72,12 +72,8 @@ interface Texts {
 }
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const HOUR_TICKS = [0, 6, 12, 18];
 /** Between the hour chart's columns and the weekday chart's, from the space scale. */
 const GAPS = { hour: SPACE[1], weekday: SPACE[3] };
-
-/** An hour of the day as a clock reads it: "12 am", "9 pm". */
-export const clockHour = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
 
 /** Minutes as hours and minutes, rounded first: "1h 34m", or minutes alone under an hour; `spaced`, "1 h 34 m". */
 export function duration(minutes: number, spaced = false): string {
@@ -126,7 +122,7 @@ function textsOf(figures: RhythmFigures): Texts {
       label: "BY HOUR",
       values: figures.byHour,
       highlight: figures.busiestHour,
-      ticks: HOUR_TICKS.map((at) => ({ at, text: String(at).padStart(2, "0") })),
+      ticks: HOUR_TICKS,
       centredTicks: false,
     },
     byWeekday: {
@@ -250,19 +246,21 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
 function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const half = ledgerHalf(w);
-  const section = (chart: ColumnChart, width: number, gap: number) =>
-    stack([ledgerSection(ctx, chart.label, width), columnChart(ctx, { ...chart, label: "" }, width, gap)], 0);
   const body =
     look.width === "wide"
       ? [
           ledgerFigures(ctx, t.figures, w, look.width),
-          ledgerSideBySide(section(t.byHour, half, GAPS.hour), section(t.byWeekday, half, GAPS.weekday), w),
+          ledgerSideBySide(
+            ledgerChart(ctx, t.byHour, half, GAPS.hour),
+            ledgerChart(ctx, t.byWeekday, half, GAPS.weekday),
+            w,
+          ),
         ]
       : [
           ledgerFigures(ctx, t.figures, w, look.width),
-          section(t.byHour, w, GAPS.hour),
+          ledgerChart(ctx, t.byHour, w, GAPS.hour),
           spacer(SPACE[3]),
-          section(t.byWeekday, w, GAPS.weekday),
+          ledgerChart(ctx, t.byWeekday, w, GAPS.weekday),
         ];
   return stack([ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false })], 0);
 }

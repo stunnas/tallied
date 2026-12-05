@@ -1,5 +1,6 @@
 // What every card counts over: the past year, the 365 days ending on the day the data file was made (the same year the
-// trophies read, trophies/year.ts), how many languages a card can show, and the color each language takes.
+// trophies read, trophies/year.ts), how many languages a card can show, the color each language takes, and the busiest
+// entries of a count (busiestOf), every one of a tie, as the Rhythm and Split cards name their busiest hours.
 
 import { addDays, generatedDay } from "../dates/day.ts";
 import { languageColor } from "../languages/languages.ts";
@@ -9,6 +10,12 @@ import type { DataFile } from "../schema/data-file.ts";
 
 /** The most languages a card shows before Other: it has five chart colors, four for languages and one for Other. */
 export const CARD_LANGUAGES = 4;
+
+/** Every index holding the largest entry, in order; empty when every entry is 0. A tie gives each of them. */
+export function busiestOf(counts: readonly number[]): number[] {
+  const most = Math.max(0, ...counts);
+  return most === 0 ? [] : counts.flatMap((n, i) => (n === most ? [i] : []));
+}
 
 /** The past year's first and last days. */
 export function pastYear(file: DataFile): { readonly from: string; readonly to: string } {

@@ -17,6 +17,8 @@ import {
   type RhythmFigures,
   rhythmFigures,
   SCHEMA_VERSION,
+  type SplitFigures,
+  splitFigures,
 } from "@tallied/core";
 import {
   activityCard,
@@ -27,11 +29,13 @@ import {
   type ProjectsFigures as DrawnProjects,
   type PullRequestsFigures as DrawnPullRequests,
   type RhythmFigures as DrawnRhythm,
+  type SplitFigures as DrawnSplit,
   languagesCard,
   projectsCard,
   pullRequestsCard,
   renderCard,
   rhythmCard,
+  splitCard,
 } from "@tallied/render-cards";
 
 // core and render-cards each declare the figures; each must be the other.
@@ -48,7 +52,9 @@ const sameFigures: [
   DrawnCommitStyle extends CommitStyleFigures ? true : false,
   ProjectsFigures extends DrawnProjects ? true : false,
   DrawnProjects extends ProjectsFigures ? true : false,
-] = [true, true, true, true, true, true, true, true, true, true, true, true];
+  SplitFigures extends DrawnSplit ? true : false,
+  DrawnSplit extends SplitFigures ? true : false,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true];
 void sameFigures;
 
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
@@ -110,5 +116,10 @@ describe("the cards from a data file", () => {
       FONTS,
     );
     expect(projects.alt).toContain("No public repos to list.");
+    const split = await renderCard(
+      splitCard(splitFigures(FILE), { layout: "ledger", preset: "signal", mode: "auto", width: "wide" }),
+      FONTS,
+    );
+    expect(split.alt).toContain("Public and private, past year: no commits in the past year.");
   });
 });
