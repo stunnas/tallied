@@ -45,6 +45,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
+import { type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
 import { count, percent, plural } from "./shared/words.ts";
 
 /** A range of whole numbers, both ends counted; `to` is undefined for the last range, with no end. */
@@ -82,6 +83,8 @@ export interface CommitStyleFigures {
   /** Commits under `smallLines` lines changed, out of those with a size; undefined where lines aren't shown or with none. */
   readonly smallShare: number | undefined;
   readonly smallLines: number;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 interface Texts {
@@ -129,7 +132,7 @@ function textsOf(figures: CommitStyleFigures): Texts {
   ];
   const sizeWord = figures.typicalSize === undefined ? "lines not shown" : "lines in a typical commit (median)";
   return {
-    title: [{ text: "Commit style · past year" }],
+    title: scopedTitle("Commit style", figures.scope),
     hero: below(figures.typicalSize),
     heroCaption: figures.commits === 0 ? "no commits in the past year" : sizeWord,
     figures: [
@@ -152,7 +155,8 @@ function textsOf(figures: CommitStyleFigures): Texts {
 
 /** Everything the card says, in words: the types as the legend lists them, and what isn't shown said so. */
 function description(figures: CommitStyleFigures, parts: readonly LabelledPart[]): string {
-  if (figures.commits === 0) return "Commit style, past year: no commits in the past year, merges skipped.";
+  const lead = spokenLead("Commit style", figures.scope);
+  if (figures.commits === 0) return `${lead}: no commits in the past year, merges skipped.`;
   const size =
     figures.typicalSize === undefined
       ? "commit sizes not shown"
@@ -165,7 +169,7 @@ function description(figures: CommitStyleFigures, parts: readonly LabelledPart[]
     figures.smallShare === undefined
       ? "small commits not shown"
       : `small commits, under ${count(figures.smallLines)} lines: ${percent(figures.smallShare)}`;
-  return `Commit style, past year: ${plural(figures.commits, "commit", "commits")}, merges skipped; ${size}. Types: ${parts.map((p) => p.text).join(", ")}. Conventional messages: ${percent(figures.conventionalShare)}; ${subject}; ${small}.`;
+  return `${lead}: ${plural(figures.commits, "commit", "commits")}, merges skipped; ${size}. Types: ${parts.map((p) => p.text).join(", ")}. Conventional messages: ${percent(figures.conventionalShare)}; ${subject}; ${small}.`;
 }
 
 export function commitStyleCard(figures: CommitStyleFigures, look: CardLook): CardSpec {

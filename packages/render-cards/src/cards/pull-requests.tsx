@@ -46,7 +46,8 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { count, plural, reposText } from "./shared/words.ts";
+import { onlyText, reposOrScope, type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
+import { count, plural } from "./shared/words.ts";
 
 /** A time range in hours, from `fromHours` up to `toHours`, undefined for the last range, with no end. */
 export interface HourRange {
@@ -65,7 +66,10 @@ export interface PullRequestsFigures {
   readonly commentsPerReview: number;
   /** The median wait: for someone else's first review where published, else the user's response to a review request. */
   readonly waitTime: { readonly kind: "firstReview" | "response"; readonly range: HourRange | undefined };
-  readonly repos: { readonly public: number; readonly private?: number };
+  /** Undefined on a scoped card, which names its scope. */
+  readonly repos: { readonly public: number; readonly private?: number } | undefined;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 interface Texts {
@@ -112,7 +116,7 @@ function textsOf(figures: PullRequestsFigures): Texts {
     { label: wait, value: upTo(figures.waitTime.range) },
   ];
   return {
-    title: [{ text: "Pull requests · past year" }],
+    title: scopedTitle("Pull requests", figures.scope),
     hero: count(figures.merged),
     heroCaption: `${figures.merged === 1 ? "pull request" : "pull requests"} merged · of ${count(figures.opened)} opened`,
     figures: figuresOf,
@@ -125,13 +129,13 @@ function textsOf(figures: PullRequestsFigures): Texts {
       { text: `Merged ${count(figures.merged)}`, share: outcomeShare(figures, figures.merged), ...OUTCOMES.merged },
       { text: `Closed ${count(figures.closed)}`, share: outcomeShare(figures, figures.closed), ...OUTCOMES.closed },
     ],
-    meta: `Across ${reposText(figures.repos)}`,
+    meta: figures.scope === undefined ? `Across ${reposOrScope(figures.repos, undefined)}` : onlyText(figures.scope),
   };
 }
 
 function description(figures: PullRequestsFigures): string {
   const wait = waitLabel(figures).toLowerCase();
-  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} ${figures.commentsPerReview === 1 ? "comment" : "comments"} per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. Across ${reposText(figures.repos, ", ")}.`;
+  return `${spokenLead("Pull requests", figures.scope)}: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} ${figures.commentsPerReview === 1 ? "comment" : "comments"} per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. ${figures.scope === undefined ? `Across ${reposOrScope(figures.repos, undefined, ", ")}` : onlyText(figures.scope)}.`;
 }
 
 export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): CardSpec {

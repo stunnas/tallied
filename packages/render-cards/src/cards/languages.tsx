@@ -48,6 +48,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
+import { type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
 import { compact, count, plural } from "./shared/words.ts";
 
 export interface LanguagesFigures {
@@ -67,6 +68,8 @@ export interface LanguagesFigures {
   readonly count: number;
   /** All lines changed in the year. */
   readonly lines: number;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 /** A shown language with its lines changed, short ("84.2k lines") and in full for the alt text. */
@@ -97,7 +100,7 @@ function textsOf(figures: LanguagesFigures, look: CardLook): Texts {
   const top = rows[0];
   const topIsOther = top?.source.name === OTHER;
   return {
-    title: [{ text: "Languages · past year" }],
+    title: scopedTitle("Languages", figures.scope),
     hero: top === undefined ? "0%" : top.percent,
     heroCaption:
       top === undefined
@@ -126,7 +129,7 @@ function description(figures: LanguagesFigures, t: Texts): string {
     t.rows.length === 0
       ? "none yet"
       : t.rows.map((r) => `${r.name} ${spoken(r.percent)} (${r.linesInFull})`).join(", ");
-  return `Languages, past year, by lines changed: ${languages}. ${plural(figures.count, "language", "languages")}, ${plural(figures.lines, "line", "lines")} changed in all; generated, vendored and lock files skipped.`;
+  return `${spokenLead("Languages", figures.scope)}, by lines changed: ${languages}. ${plural(figures.count, "language", "languages")}, ${plural(figures.lines, "line", "lines")} changed in all; generated, vendored and lock files skipped.`;
 }
 
 export function languagesCard(figures: LanguagesFigures, look: CardLook): CardSpec {

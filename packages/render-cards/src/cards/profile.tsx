@@ -18,6 +18,7 @@ import { signal, signalTexts } from "./profile/signal.tsx";
 import type { ProfileFigures, Texts } from "./profile/texts.ts";
 import { textsOf } from "./profile/texts.ts";
 import { logoCredits } from "./shared/languages.tsx";
+import { onlyText } from "./shared/scope.ts";
 import { count, plural } from "./shared/words.ts";
 
 export type { ProfileFigures } from "./profile/texts.ts";
@@ -47,10 +48,20 @@ function description(figures: ProfileFigures, t: Texts): string {
   const commits = plural(figures.commits, "commit", "commits");
   const pills = t.pills.map((p) => p.text).join(", ");
   const meta =
-    figures.repos.private === undefined
-      ? `${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named)`
-      : `${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named)`;
-  return `@${figures.login}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
+    figures.scope !== undefined
+      ? onlyText(figures.scope)
+      : figures.repos === undefined
+        ? ""
+        : figures.repos.private === undefined
+          ? `${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named)`
+          : `${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named)`;
+  const scope =
+    figures.scope === undefined
+      ? ""
+      : figures.scope.kind === "group"
+        ? ` for the ${figures.scope.label} group`
+        : ` for ${figures.scope.name}`;
+  return `@${figures.login}${scope}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {

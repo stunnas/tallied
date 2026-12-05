@@ -5,7 +5,8 @@ import type { CardLook } from "../../card/render.tsx";
 import type { ExtraColor } from "../../card/theme.ts";
 import type { TitlePart } from "../shared/blocks.tsx";
 import { type ShownLanguage, shownLanguages } from "../shared/languages.tsx";
-import { count, plural, reposText } from "../shared/words.ts";
+import { reposOrScope, type ScopeLabel } from "../shared/scope.ts";
+import { count, plural } from "../shared/words.ts";
 
 export interface ProfileFigures {
   /** The GitHub login the card is for, without "@". */
@@ -29,8 +30,13 @@ export interface ProfileFigures {
   }[];
   /** The trophies to show, up to three, in order. */
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
-  /** Public repos counted, and private ones only when the user publishes how many (private.showCount). */
-  readonly repos: { readonly public: number; readonly private?: number };
+  /**
+   * Public repos counted, and private ones only when the user publishes how many (private.showCount); undefined on a
+   * scoped card, whose meta line names its scope instead.
+   */
+  readonly repos: { readonly public: number; readonly private?: number } | undefined;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 /** Everything the card writes, worked out once. */
@@ -70,6 +76,6 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
     languages: shown.languages,
     colors: shown.classes,
     trophies: figures.trophies.map((t) => t.name),
-    meta: reposText(figures.repos),
+    meta: reposOrScope(figures.repos, figures.scope),
   };
 }

@@ -46,6 +46,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
+import { type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
 import { count, plural } from "./shared/words.ts";
 
 export interface RhythmFigures {
@@ -63,6 +64,8 @@ export interface RhythmFigures {
   readonly sessionGapMinutes: number;
   /** The IANA zone hours count in, or undefined while tallied.yml sets none (UTC). */
   readonly timezone: string | undefined;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 interface Texts {
@@ -116,7 +119,7 @@ function textsOf(figures: RhythmFigures): Texts {
   const hour = figures.busiestHour === undefined ? undefined : clockHour(figures.busiestHour);
   const average = duration(figures.averageMinutes);
   return {
-    title: [{ text: "Rhythm · past year" }],
+    title: scopedTitle("Rhythm", figures.scope),
     hero: hour ?? "—",
     heroCaption: hour === undefined ? "no commits in the past year" : `busiest hour · ${day}s busiest day`,
     sessions: [
@@ -156,7 +159,7 @@ function description(figures: RhythmFigures): string {
   const hours = figures.byHour.map((n, hour) => `${clockHour(hour)} ${count(n)}`).join(", ");
   const days = figures.byWeekday.map((n, i) => `${WEEKDAYS[i]} ${count(n)}`).join(", ");
   const gap = spokenDuration(figures.sessionGapMinutes);
-  return `Rhythm, past year: ${when}; ${plural(figures.sessions, "session", "sessions")}, ${spokenDuration(figures.averageMinutes)} on average; a gap over ${gap} ends a session. Commits by hour: ${hours}. By weekday: ${days}. Times in ${zone}.`;
+  return `${spokenLead("Rhythm", figures.scope)}: ${when}; ${plural(figures.sessions, "session", "sessions")}, ${spokenDuration(figures.averageMinutes)} on average; a gap over ${gap} ends a session. Commits by hour: ${hours}. By weekday: ${days}. Times in ${zone}.`;
 }
 
 export function rhythmCard(figures: RhythmFigures, look: CardLook): CardSpec {

@@ -49,23 +49,27 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { compact, count, percent, plural, reposText } from "./shared/words.ts";
+import { onlyText, reposOrScope, type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
+import { compact, count, percent, plural } from "./shared/words.ts";
 
 export interface ProjectsFigures {
-  /** Public and named repos the user was active in over the year. */
-  readonly reposActive: number;
+  /** Public and named repos the user was active in over the year; undefined on a group card, as are active, quiet and stars. */
+  readonly reposActive: number | undefined;
   /** Of those, active within the last `quietAfterDays` days, and quiet before that; the two add up to reposActive. */
-  readonly active: number;
-  readonly quiet: number;
+  readonly active: number | undefined;
+  readonly quiet: number | undefined;
   readonly quietAfterDays: number;
-  readonly stars: number;
+  readonly stars: number | undefined;
   readonly followers: number | undefined;
   readonly releases: number;
   /** Lines in test files out of all lines changed, 0 to 1; undefined with none shown. */
   readonly testShare: number | undefined;
   /** Up to three public repos, most stars first, each with its stars and its releases in the year. */
   readonly top: readonly { readonly name: string; readonly stars: number; readonly releases: number }[];
-  readonly repos: { readonly public: number; readonly private?: number };
+  /** Undefined on a scoped card, which names its scope. */
+  readonly repos: { readonly public: number; readonly private?: number } | undefined;
+  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
+  readonly scope?: ScopeLabel | undefined;
 }
 
 interface Texts {
@@ -86,53 +90,76 @@ const REPOS = "REPOS";
 const stars = (n: number) => (n === 1 ? "1 star" : `${compact(n)} stars`);
 const releaseCount = (n: number) => (n === 0 ? "No releases" : plural(n, "release", "releases"));
 
+/** A count, or a dash where the card can't give one (a group card's repo figures). */
+const countOr = (n: number | undefined) => (n === undefined ? "—" : count(n));
+
 function textsOf(figures: ProjectsFigures): Texts {
   const followers = figures.followers === undefined ? "—" : compact(figures.followers);
   const tests = figures.testShare === undefined ? "—" : percent(figures.testShare);
-  const total = figures.active + figures.quiet;
+  const starsText = figures.stars === undefined ? "—" : compact(figures.stars);
+  const { active, quiet } = figures;
+  const total = (active ?? 0) + (quiet ?? 0);
   const share = (n: number) => (total === 0 ? 0 : n / total);
+  const repoWord = figures.reposActive === 1 ? "repo" : "repos";
   return {
-    title: [{ text: "Projects · past year" }],
-    hero: count(figures.reposActive),
-    heroCaption: `public and named ${figures.reposActive === 1 ? "repo" : "repos"} with activity`,
+    title: scopedTitle("Projects", figures.scope),
+    hero: countOr(figures.reposActive),
+    heroCaption:
+      figures.reposActive === undefined
+        ? "repos aren't counted by group"
+        : `${figures.scope === undefined ? "public and named " : ""}${repoWord} with activity`,
     figures: [
-      { label: "Stars", value: compact(figures.stars) },
+      { label: "Stars", value: starsText },
       { label: "Followers", value: followers },
       { label: "Releases", value: count(figures.releases) },
       { label: "Test share", value: tests },
     ],
     allFigures: [
-      { label: "Repos with activity", value: count(figures.reposActive) },
-      { label: "Quiet repos", value: count(figures.quiet) },
-      { label: "Stars", value: compact(figures.stars) },
+      { label: "Repos with activity", value: countOr(figures.reposActive) },
+      { label: "Quiet repos", value: countOr(quiet) },
+      { label: "Stars", value: starsText },
       { label: "Followers", value: followers },
       { label: "Releases", value: count(figures.releases) },
       { label: "Test share", value: tests },
     ],
-    parts: [
-      // As the Pull requests card's merged and closed: active filled in the accent, quiet outlined in the muted text
-      // color, so the two differ by shape as well as color where a preset's colors are close (Matrix, High contrast).
-      { text: `Active ${count(figures.active)}`, share: share(figures.active), paint: "accent" },
-      { text: `Quiet ${count(figures.quiet)}`, share: share(figures.quiet), paint: "text-muted", outline: true },
-    ],
+    parts:
+      active === undefined || quiet === undefined
+        ? []
+        : [
+            // As the Pull requests card's merged and closed: active filled in the accent, quiet outlined in the muted
+            // text color, so the two differ by shape as well as color where a preset's colors are close (Matrix, High
+            // contrast).
+            { text: `Active ${count(active)}`, share: share(active), paint: "accent" },
+            { text: `Quiet ${count(quiet)}`, share: share(quiet), paint: "text-muted", outline: true },
+          ],
     top: figures.top.map((repo) => ({
       name: repo.name,
       stars: stars(repo.stars),
       releases: releaseCount(repo.releases),
     })),
-    meta: `Across ${reposText(figures.repos)} · test share by lines changed`,
+    meta: `${figures.scope === undefined ? `Across ${reposOrScope(figures.repos, undefined)}` : onlyText(figures.scope)} · test share by lines changed`,
   };
 }
 
 function description(figures: ProjectsFigures): string {
   const top =
     figures.top.length === 0
-      ? "No public repos to list."
-      : `Top public repos: ${figures.top.map((r) => `${r.name}, ${plural(r.stars, "star", "stars")}, ${releaseCount(r.releases).toLowerCase()}`).join("; ")}.`;
+      ? figures.scope === undefined
+        ? " No public repos to list."
+        : ""
+      : ` Top public repos: ${figures.top.map((r) => `${r.name}, ${plural(r.stars, "star", "stars")}, ${releaseCount(r.releases).toLowerCase()}`).join("; ")}.`;
   const followers =
     figures.followers === undefined ? "followers not shown" : plural(figures.followers, "follower", "followers");
   const tests = figures.testShare === undefined ? "not shown" : percent(figures.testShare);
-  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity: ${count(figures.active)} active and ${count(figures.quiet)} quiet, with no activity in the last ${plural(figures.quietAfterDays, "day", "days")}. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share, by lines changed, ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
+  const { reposActive, active, quiet } = figures;
+  const repos =
+    reposActive === undefined || active === undefined || quiet === undefined
+      ? "repos aren't counted by group"
+      : `${plural(reposActive, figures.scope === undefined ? "public or named repo" : "repo", figures.scope === undefined ? "public and named repos" : "repos")} with activity: ${count(active)} active and ${count(quiet)} quiet, with no activity in the last ${plural(figures.quietAfterDays, "day", "days")}`;
+  const starsText = figures.stars === undefined ? "stars not counted by group" : plural(figures.stars, "star", "stars");
+  const across =
+    figures.scope === undefined ? `Across ${reposOrScope(figures.repos, undefined, ", ")}` : onlyText(figures.scope);
+  return `${spokenLead("Projects", figures.scope)}: ${repos}. ${starsText}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share, by lines changed, ${tests}.${top} ${across}.`;
 }
 
 export function projectsCard(figures: ProjectsFigures, look: CardLook): CardSpec {

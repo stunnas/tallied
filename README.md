@@ -200,8 +200,17 @@ language's color, against some owners' rules (but see below for one a licence ke
 color (`#rrggbb`) for any language, by its Linguist name or `Other`, used in place of the one the card would pick under
 either source and fitted the same way, with the language's logo tinted in it so the legend shows it; the card's other
 languages, Other included, keep apart from it where a color allows (under `preset`, by passing over chart colors too
-close to it), and leaving a language out restores its default color. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
-read and checked but change nothing until it does.
+close to it), and leaving a language out restores its default color.
+
+`cards.scoped` lists extra cards, up to 20, each any of the seven (`profile`, `languages`, `activity`, `rhythm`,
+`pull-requests`, `commit-style`, `projects`) counting one group, by the label `groups` gives it, or one repo: a public repo
+as `owner/name`, or a private repo in `named.repos` by its node ID, as `tallied.yml` names private repos everywhere. A
+private repo with no name, or with an anonymous row, never gets a card, and a public repo collected as private can't
+either (`packages/core/src/cards/scope.ts`). A scoped card names its group or repo in its title (the profile card, whose
+title has the login, in its meta line) and in its alt text, and leaves out what only the whole account has: trophies,
+followers, the repo count and the top repos list; on a group card, Projects' repo figures and stars too, since repos
+aren't counted by group. The usual cards stay as they are. A run doesn't draw or publish cards yet, so these settings,
+like `cards.trophies`, are read and checked but change nothing until it does.
 
 ## The Action
 
