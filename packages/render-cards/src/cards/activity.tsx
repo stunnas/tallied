@@ -80,7 +80,8 @@ interface Texts {
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const WEEKS = "WEEKS";
 /** Rows of the tally, by width. */
-const TALLY_ROWS = { narrow: 4, wide: 2 } as const;
+/** Rows of the tally, by width: enough that each week's column is at least a glyph wide, so glyphs draw full size. */
+const TALLY_ROWS = { narrow: 5, wide: 2 } as const;
 
 const days = (n: number) => plural(n, "day", "days");
 const activeWeeks = (figures: ActivityFigures) => figures.weeks.filter((week) => week.activeDays > 0).length;
@@ -236,23 +237,24 @@ const GLYPH = {
   uprights: [3, 7, 11, 15, 20, 24],
   gate: { x1: 1, y1: 22, x2: 17, y2: 8 },
 };
-/** Strokes and the idle dot keep these sizes however far a glyph is scaled down. */
+/** The strokes' width and the idle dot's radius, in the glyph's box. */
 const STROKE = 2;
 const DOT = 2;
 /** The current week's underline, a layout bar like the language marks' under-bars: space.1 tall, round-ended. */
 const UNDERLINE = SPACE[1];
-const TALLY = { label: SPACE[7], padY: SPACE[1], between: SPACE[2], underGap: SPACE[1] };
+const TALLY = { label: SPACE[7], padY: SPACE[1], underGap: SPACE[1] };
 
 /**
  * The year's weeks in rows, oldest first, each row labelled with the month its first week starts in and ruled under.
- * A week's glyph scales down when its column, less a small gap, is narrower than the glyph, never up. The current
- * week is underlined, in the space under the glyphs.
+ * Each glyph is placed on a whole pixel and drawn full size, so its 2 px strokes stay crisp; it would scale down
+ * only if a column were narrower than a glyph, which TALLY_ROWS avoids for a year's 53 weeks. The current week is
+ * underlined, in the space under the glyphs.
  */
 function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number, look: CardLook): Layout {
   const labels = t.labels[look.width];
   const perRow = weeksPerRow(figures, TALLY_ROWS[look.width]);
   const column = (w - TALLY.label) / perRow;
-  const scale = Math.min(1, (column - TALLY.between) / GLYPH.width);
+  const scale = Math.min(1, column / GLYPH.width);
   const band = GLYPH.height * scale;
   const underline = TALLY.underGap + UNDERLINE;
   const rowHeight = TALLY.padY * 2 + band + underline + CARD.borderWidth;
@@ -267,11 +269,11 @@ function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number
         color="text.muted"
       />
       {figures.weeks.slice(r * perRow, (r + 1) * perRow).map((week, c) => {
-        const x = TALLY.label + c * column + (column - glyphWidth) / 2;
+        const x = Math.round(TALLY.label + c * column + (column - glyphWidth) / 2);
         const now = r * perRow + c === last;
         return (
           <>
-            <g transform={`translate(${x} ${TALLY.padY}) scale(${scale})`}>{glyph(week.activeDays, now, scale)}</g>
+            <g transform={`translate(${x} ${TALLY.padY}) scale(${scale})`}>{glyph(week.activeDays, now)}</g>
             {now ? (
               <rect
                 class="fill-play"
@@ -292,18 +294,17 @@ function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number
 }
 
 /**
- * A week with `activeDays` (0 to 7) as tally strokes, the fifth the gate across the first four; none is a dot. Drawn
- * inside a box scaled by `scale`, so stroke and dot sizes are divided by it to stay the same on the card.
+ * A week with `activeDays` (0 to 7) as tally strokes, the fifth the gate across the first four; none is a dot.
  */
-function glyph(activeDays: number, now: boolean, scale: number): Child {
+function glyph(activeDays: number, now: boolean): Child {
   if (activeDays <= 0) {
-    return <circle class="fill-text-muted" cx={GLYPH.width / 2} cy={GLYPH.height / 2} r={DOT / scale} />;
+    return <circle class="fill-text-muted" cx={GLYPH.width / 2} cy={GLYPH.height / 2} r={DOT} />;
   }
   const n = Math.min(activeDays, 7);
   // Four uprights, then the gate across them as the fifth, then uprights again past it.
   const uprights = GLYPH.uprights.slice(0, n > 4 ? n - 1 : n);
   return (
-    <g class={now ? "stroke-play" : "stroke-accent"} stroke-width={STROKE / scale} stroke-linecap="round">
+    <g class={now ? "stroke-play" : "stroke-accent"} stroke-width={STROKE} stroke-linecap="round">
       {uprights.map((x) => (
         <line x1={x} y1={GLYPH.top} x2={x} y2={GLYPH.bottom} />
       ))}

@@ -211,7 +211,7 @@ describe("the activity card", () => {
     expect(quietNow.svg).not.toContain('class="stroke-play"');
   });
 
-  test("more than seven days still draws a full week, and keeps strokes 2 px however small the glyph", async () => {
+  test("more than seven days still draws a full week, in 2 px strokes", async () => {
     const svg = (await render({ ...ACTIVITY, weeks: weeks(() => 9) })).svg;
     const groups = [
       ...svg.matchAll(/scale\(([0-9.]+)\)"><g class="stroke-accent" stroke-width="([0-9.]+)"[^>]*>(.*?)<\/g>/g),
@@ -228,26 +228,25 @@ describe("the activity card", () => {
       (await drawnLines((await render(ACTIVITY, look("instrument", width))).svg))
         .filter((l) => l.style === "label-mono" && l.text !== "tallied")
         .map((l) => l.text);
-    // Fourteen weeks to a row narrow, from 1 December 2025; 27 wide.
-    expect(await labels("narrow")).toEqual(["DEC", "MAR", "JUN", "SEP"]);
+    // Eleven weeks to a row narrow, from 1 December 2025; 27 wide.
+    expect(await labels("narrow")).toEqual(["DEC", "FEB", "MAY", "JUL", "OCT"]);
     expect(await labels("wide")).toEqual(["DEC", "JUN"]);
   });
 
-  test("each glyph fits its column with a gap, never wider than drawn, and the row fits the card", async () => {
+  test("each glyph is drawn full size on a whole pixel, clear of the next, and the row fits the card", async () => {
     for (const width of CARD_WIDTHS) {
       const svg = (await render(ACTIVITY, look("signal", width))).svg;
       const placed = [...svg.matchAll(/<g transform="translate\(([0-9.]+) [0-9.]+\) scale\(([0-9.]+)\)">/g)].map(
         (m) => ({ x: Number(m[1]), scale: Number(m[2]) }),
       );
       expect(placed).toHaveLength(53);
-      const scale = placed[0]?.scale ?? 0;
-      expect(scale).toBeLessThanOrEqual(1);
-      const perRow = width === "narrow" ? 14 : 27;
+      for (const { x, scale } of placed) expect([x, scale]).toEqual([Math.round(x), 1]);
+      const perRow = width === "narrow" ? 11 : 27;
       for (let i = 1; i < perRow; i++) {
-        expect((placed[i]?.x ?? 0) - (placed[i - 1]?.x ?? 0)).toBeGreaterThanOrEqual(26 * scale + 4 - 0.001);
+        expect((placed[i]?.x ?? 0) - (placed[i - 1]?.x ?? 0)).toBeGreaterThanOrEqual(26);
       }
       const inner = CARD.widths[width] - CARD.padding * 2;
-      expect((placed[perRow - 1]?.x ?? 0) + 26 * scale).toBeLessThanOrEqual(inner);
+      expect((placed[perRow - 1]?.x ?? 0) + 26).toBeLessThanOrEqual(inner);
     }
   });
 
