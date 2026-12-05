@@ -180,7 +180,8 @@ in ranges too, so they show as "< 50". The Projects card (`packages/render-cards
 many public and named repos had activity in the year, how many of those are active or quiet (no activity of the user's
 in the last 180 days), stars, followers, releases and test share, and, wide, the top three public repos by stars; a private
 repo is never listed by name. The Split card (`packages/render-cards/src/cards/split.tsx`) draws where the work went,
-public against private, for every user with no setting: the public share of commits; lines changed, PRs merged, reviews
+public against private, for every user with no setting, from the first run its owner approves (the widening gate
+below; until then it isn't drawn, and the job summary lists it as waiting): the public share of commits; lines changed, PRs merged, reviews
 given and the top language on each side; and commits by hour on each side, each chart naming its busiest hours. Its
 commits skip merges and its commits by hour include them, as on the Commit style and Rhythm cards. The data file keeps
 no split of its own: every repo it lists as public has rows of its own, so the public side adds those up and the
@@ -253,13 +254,14 @@ on the default branch with the workflow's "Approve waiting changes" box ticked (
 approved settings are the `settings` of the `tallied.json` deployed to Pages, which the `read` job finds through the
 Pages API (`baseline.ts`, with `pages: read`) and reads as untrusted input: it can only narrow the config, never add to
 it. Until a change is approved, each run publishes with the config narrowed to the approved settings and lists what's
-waiting in its job summary, by its place in `tallied.yml`, never by an ID or login. A first setup, with no Pages site or
+waiting in its job summary, by its place in `tallied.yml` (the Split card, which has no setting, by `/cards`), never
+by an ID or login. A first setup, with no Pages site or
 no `tallied.json` yet, has nothing approved, so it collects nothing until its owner approves the sources. A baseline
 that exists but can't be read stops any run without approval, so a passing failure never resets what was approved.
 Approval is only as safe as the default branch and the Pages site; `template/README.md` says how to protect both.
 
-**Cards** (`packages/action/src/draw-cards.ts`). Each run draws the seven cards, each extra card in `cards.scoped` and
-the Split card from the data file it just made, at both widths, in the look `tallied.yml` sets, and publishes them
+**Cards** (`packages/action/src/draw-cards.ts`). Each run draws the seven cards, each extra card in `cards.scoped` and,
+once its first publish is approved (the widening gate above), the Split card from the data file it just made, at both widths, in the look `tallied.yml` sets, and publishes them
 beside `tallied.json`: `cards/<card>.svg` (830 px) and `cards/<card>-narrow.svg` (410 px), `cards/split.svg`, and
 `cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path. An entry
 that repeats an earlier one (the same repo given once as owner/name and once by node ID) isn't drawn again, and the job

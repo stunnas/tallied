@@ -26,6 +26,7 @@ function dataFile(extra: Partial<DataFile> = {}): DataFile {
       namedOwners: [],
       showCount: false,
       firstReviewTimes: false,
+      splitCard: false,
     },
     repos: [],
     days: [],

@@ -43,6 +43,7 @@ function sample(): DataFile {
       namedOwners: ["octo-cat"],
       showCount: false,
       firstReviewTimes: false,
+      splitCard: false,
     },
     repos: [
       { key: "r1", kind: "public", name: "octo-cat/hello.world" },
@@ -92,6 +93,11 @@ describe("readDataFile accepts", () => {
 });
 
 describe("readDataFile refuses a damaged or tampered file", () => {
+  test("settings without the Split card's approval, as a file from before it was recorded", () => {
+    const { splitCard: _, ...settings } = sample().settings;
+    expect(read({ ...sample(), settings }).ok).toBe(false);
+  });
+
   test.each([
     ["text that isn't JSON", "{ not json"],
     ["an empty file", ""],

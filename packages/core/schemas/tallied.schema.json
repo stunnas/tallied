@@ -40,7 +40,8 @@
         "namedRepos",
         "namedOwners",
         "showCount",
-        "firstReviewTimes"
+        "firstReviewTimes",
+        "splitCard"
       ],
       "properties": {
         "sources": {
@@ -147,6 +148,10 @@
         },
         "firstReviewTimes": {
           "type": "boolean"
+        },
+        "splitCard": {
+          "type": "boolean",
+          "description": "Whether the Split card, public against private, is published: true once the Tallied repo's owner has approved its first publish."
         }
       },
       "additionalProperties": false

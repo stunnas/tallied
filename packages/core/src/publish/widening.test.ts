@@ -85,6 +85,24 @@ describe("wideningChanges: each change that shows more", () => {
   });
 });
 
+describe("the Split card's first publish", () => {
+  test("waits until a baseline records it, then never waits again", () => {
+    const before = { ...approved, splitCard: false };
+    expect(wideningChanges(config(BASE), before)).toEqual([{ kind: "split-card", path: "/cards" }]);
+    expect(narrowToApproved(config(BASE), before).splitCard).toBe(false);
+    expect(wideningChanges(config(BASE), approved)).toEqual([]);
+    expect(narrowToApproved(config(BASE), approved).splitCard).toBe(true);
+  });
+
+  test("an approved run records it in the settings it publishes, and the summary names it by the cards section", () => {
+    expect(approved.splitCard).toBe(true);
+    expect(publish(collected([], []), narrowToApproved(config(BASE), undefined)).settings.splitCard).toBe(false);
+    expect(describeChange({ kind: "split-card", path: "/cards" })).toBe(
+      "/cards: the Split card, your public against your private work, published for the first time",
+    );
+  });
+});
+
 describe("a source is approved by its label, kind and secret together", () => {
   test("an approved label pointed at another secret is a new source, and is held back", () => {
     const cfg = config({ ...BASE, sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_2" }] });
@@ -127,6 +145,7 @@ describe("with no baseline, nothing counts as approved", () => {
       "named-owner",
       "anonymous-row",
       "show-count",
+      "split-card",
     ]);
   });
 

@@ -74,6 +74,22 @@ describe("the cards a run draws", () => {
     expect(drawn.files.find((f) => f.path === "cards/profile-narrow.svg")?.text).toContain('width="410"');
   });
 
+  test("without the Split card's approval, it isn't drawn or in the snippet", async () => {
+    const { dataFile, config } = await published();
+    const drawn = await drawCards({
+      dataFile,
+      config: { ...config, splitCard: false },
+      configName: "tallied.yml",
+      login: "octo-cat",
+      keyOfId: () => undefined,
+      site: SITE,
+      fontsDir: FONTS,
+    });
+    expect(drawn.problems).toEqual([]);
+    expect(drawn.files.some((f) => f.path.startsWith("cards/split"))).toBe(false);
+    expect(drawn.snippet.split("\n").filter((l) => l.startsWith("<img"))).toHaveLength(7);
+  });
+
   test("the look is tallied.yml's: layout, preset and mode", async () => {
     const profileOf = (d: Awaited<ReturnType<typeof draw>>) =>
       d.files.find((f) => f.path === "cards/profile.svg")?.text ?? "";

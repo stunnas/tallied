@@ -65,6 +65,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
       namedOwners: [],
       showCount: false,
       firstReviewTimes: false,
+      splitCard: false,
     },
     repos: [
       { key: "r1", kind: "public", name: "octo/open" },

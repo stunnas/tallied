@@ -59,6 +59,7 @@ function file(extra: Partial<DataFile> = {}, settings: Partial<DataFile["setting
       namedOwners: [],
       showCount: false,
       firstReviewTimes: true,
+      splitCard: false,
       ...settings,
     },
     repos: [

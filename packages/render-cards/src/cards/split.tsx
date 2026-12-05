@@ -1,6 +1,5 @@
 /** @jsxImportSource @tallied/render-cards */
-// The Split card: where the user's work in the past year went, public against private, always on, in the layout its
-// look names.
+// The Split card: where the user's work in the past year went, public against private, in the layout its look names.
 // - Signal: the public share of commits as the hero number, the private share in its caption, a bar of public and
 //   private commits with its legend, a table of lines changed, PRs merged, reviews given and the top language on each
 //   side, commits by hour on each side as column charts, and a meta line under a rule. Wide, the hero sits left of the
