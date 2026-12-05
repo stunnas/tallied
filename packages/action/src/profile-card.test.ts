@@ -1,9 +1,11 @@
 // The profile card end to end: core works out its figures from a data file and render-cards draws them, so the two
-// must agree on the figures' shape and on the trophies.
+// must agree on the figures' shape, the trophies and the language names logos are kept for.
 
 import { describe, expect, test } from "bun:test";
 import {
   type DataFile,
+  isKnownLanguage,
+  OTHER_LANGUAGE,
   PROFILE_LANGUAGES,
   type ProfileFigures,
   profileFigures,
@@ -13,6 +15,7 @@ import {
 import {
   type ProfileFigures as DrawnFigures,
   LANGUAGE_COLORS,
+  LANGUAGE_LOGOS,
   profileCard,
   renderCard,
   TROPHY_ICONS,
@@ -30,6 +33,11 @@ const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
 describe("the profile card from a data file", () => {
   test("render-cards has an icon for every trophy core can earn, and none for another", () => {
     expect(Object.keys(TROPHY_ICONS).sort()).toEqual([...TROPHY_IDS].sort());
+  });
+
+  test("every language logo is for a language name core publishes, and never Other", () => {
+    for (const name of Object.keys(LANGUAGE_LOGOS)) expect([name, isKnownLanguage(name)]).toEqual([name, true]);
+    expect(Object.hasOwn(LANGUAGE_LOGOS, OTHER_LANGUAGE)).toBe(false);
   });
 
   test("core shows no more languages than render-cards has colors for, beside Other's", () => {

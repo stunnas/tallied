@@ -18,6 +18,7 @@ export const ELEMENT_NAMES = [
   "defs",
   "title",
   "desc",
+  "metadata",
   "style",
   "symbol",
   "use",
@@ -53,15 +54,16 @@ export const ELEMENT_NAMES = [
 export const ELEMENTS: ReadonlySet<string> = new Set(ELEMENT_NAMES);
 
 /** Elements that may hold text other than whitespace. */
-export const TEXT_ELEMENTS = set("text", "tspan", "title", "desc", "style");
+export const TEXT_ELEMENTS = set("text", "tspan", "title", "desc", "metadata", "style");
 
 /**
- * Elements whose children are limited: `<title>`, `<desc>` and `<style>` hold text only (an HTML page that inlines
- * a card reads elements inside `<title>` and `<desc>` as HTML), and text holds only text, `<tspan>` and animations.
+ * Elements whose children are limited: `<title>`, `<desc>`, `<metadata>` and `<style>` hold text only (an HTML page
+ * that inlines a card reads elements inside `<title>` and `<desc>` as HTML), and text holds only text, `<tspan>` and animations.
  */
 export const ALLOWED_CHILDREN: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["title", set()],
   ["desc", set()],
+  ["metadata", set()],
   ["style", set()],
   ["text", set("tspan", "animate", "animateTransform", "set")],
   ["tspan", set("tspan", "animate", "animateTransform", "set")],

@@ -228,3 +228,20 @@ equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL 
 with its `OFL.txt` (see that folder's README), and so are the Noto subsets the tests use in
 `packages/render-cards/src/fonts/fixtures/`, each with its family's `OFL.txt` beside it; HarfBuzz's subsetter and shaper, which `packages/render-cards/src/fonts/subset.ts`
 and `src/text/shape.ts` inline, are under the licenses in `packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt`.
+The language logos in `packages/render-cards/src/cards/language-logos.ts` come from
+[Simple Icons](https://github.com/simple-icons/simple-icons) (CC0 1.0), [devicon](https://github.com/devicons/devicon)
+(MIT) and [dotnet/brand](https://github.com/dotnet/brand) (CC0 1.0), and each stays its owner's trademark, used only to
+name the language. Most logos are kept because their owner's published guidelines, where any were found, don't
+forbid a card drawing them that way, and any licence found allows that; for many no licence was found. Some are drawn
+despite a rule their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside
+it), at the maintainer's choice; `LOGO-CREDITS.txt` names each and its rule. The Emacs Lisp and fish logos are GPL
+artwork: each card that draws one carries its licence, source and the change Tallied made, `LOGO-CREDITS.txt` carries
+the licence texts, and Tallied treats them as separate works carried beside its code, not part of it. Cards tint a logo in its
+language's chart color where the owner allows it, draw it in black or white where only those are allowed, and
+otherwise draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or,
+for one drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
+language's name. A logo in its own colors is drawn only in a mode one of its colors shows in, and where it would read
+as a dot rather than the logo, only in the other mode.
+`packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
+it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
+Every other language keeps the three-dot mark.

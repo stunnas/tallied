@@ -46,6 +46,8 @@ export interface CardSpec {
   readonly title: string;
   /** Everything the card says, in words, for its <desc> and the README's alt text. Never cut. */
   readonly description: string;
+  /** Credits the card's artwork needs, such as a CC BY logo's, kept in its <metadata> and never drawn. */
+  readonly credits?: readonly string[];
   /** Every text the layout may fit, each with its style, so the fonts can be prepared before layout. */
   readonly texts: readonly CardText[];
   layout(context: LayoutContext): Layout;
@@ -105,6 +107,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteS
     >
       <title id="card-title">{spec.title}</title>
       <desc id="card-desc">{spec.description}</desc>
+      {spec.credits !== undefined && spec.credits.length > 0 ? <metadata>{spec.credits.join(" ")}</metadata> : null}
       <style>{css(embedded.css + themeCss(look.preset, look.mode))}</style>
       <defs>
         <clipPath id="inside">

@@ -9,14 +9,21 @@
 //
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
 // ProfileFigures this mirrors; the Action's profile-card test keeps the two in step).
-// Until language logos are added, every language's legend mark is the three-dot mark, which the design gives a
-// language with no logo and Other.
+// Each language's legend mark is its logo where it has one (language-logos.ts says how each may be drawn): tinted in
+// its chart color, or in black or white, or in its own colors (the original unchanged in appearance, a one-color logo's
+// shape in its color, or a one-color version), with any trademark symbol its owner requires after the name; the last
+// two carry the chart color as a bar under the logo. A language with no logo, and Other, keep the three-dot mark, as
+// does a full-color logo in a mode it isn't drawn in (none of its colors shows there, or the manifest keeps it out). A logo whose licence asks for credit puts it
+// in the card's <metadata>.
 
 import { baseline, Line, type LinePart } from "../card/components.tsx";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
+import type { CardMode } from "../card/theme.ts";
 import { type ColorRole, RADIUS, SPACE, STYLES, slug, type TypeStyle } from "../card/theme.ts";
+import { jsx } from "../jsx/jsx-runtime.ts";
 import type { Child } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
+import { LANGUAGE_LOGOS, type LanguageLogo, type LogoNode, type OwnColorLogo } from "./language-logos.ts";
 import { type IconShape, TROPHY_ICONS } from "./trophy-icons.ts";
 
 export interface ProfileFigures {
@@ -52,7 +59,14 @@ const BADGE = {
   gap: SPACE[3],
   between: SPACE[3],
 };
-const LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
+const LEGEND = {
+  mark: SPACE[4],
+  markGap: SPACE[3],
+  colGap: SPACE[4],
+  rowGap: SPACE[2],
+  under: SPACE[1],
+  underGap: SPACE[1],
+};
 /** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
 
@@ -79,6 +93,7 @@ interface Texts {
     readonly text: string;
     readonly share: number;
     readonly color: ColorRole;
+    readonly logo: LanguageLogo | undefined;
   }[];
   readonly trophies: readonly string[];
   readonly meta: string;
@@ -99,11 +114,12 @@ function textsOf(figures: ProfileFigures): Texts {
       { text: plural(figures.reviews, "review", "reviews"), outlined: false },
       { text: `${count(figures.streak)}-day streak`, outlined },
     ],
-    languages: shown.map((l, i) => ({
-      text: `${l.name} ${percent(l.share)}`,
-      share: l.share,
-      color: chartColor(l.name, i),
-    })),
+    languages: shown.map((l, i) => {
+      const logo = Object.hasOwn(LANGUAGE_LOGOS, l.name) ? LANGUAGE_LOGOS[l.name] : undefined;
+      // A trademark symbol the logo's owner requires follows the name, in the legend and the alt text alike.
+      const mark = logo?.color === "own" ? (logo.mark ?? "") : "";
+      return { text: `${l.name}${mark} ${percent(l.share)}`, share: l.share, color: chartColor(l.name, i), logo };
+    }),
     trophies: figures.trophies.map((t) => t.name),
     meta: metaText(figures.repos),
   };
@@ -134,6 +150,14 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
     look,
     title: `Tallied profile card for @${figures.login}`,
     description: description(figures, t),
+    // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
+    credits: [
+      ...new Set(
+        t.languages.flatMap((l) =>
+          l.logo?.credit === undefined || !drawnIn(l.logo, look.mode) ? [] : [l.logo.credit],
+        ),
+      ),
+    ],
     texts: [
       { style: "label", text: t.loginBefore },
       { style: "label", text: figures.login },
@@ -146,7 +170,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
       { style: "caption", text: t.meta },
     ],
-    layout: (ctx) => (look.width === "wide" ? wide(ctx, figures, t) : narrow(ctx, figures, t)),
+    layout: (ctx) => (look.width === "wide" ? wide(ctx, figures, t, look.mode) : narrow(ctx, figures, t, look.mode)),
   };
 }
 
@@ -161,21 +185,21 @@ function stack(blocks: readonly Layout[], gap = GAP): Layout {
   return { height: y, tree: <>{trees}</> };
 }
 
-function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts): Layout {
+function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts, mode: CardMode): Layout {
   const w = ctx.width;
   const blocks = [header(ctx, figures, t, w), hero(ctx, t, w), pills(ctx, t, w), bar(t, w)];
-  if (t.languages.length > 0) blocks.push(legend(ctx, t, w, 2));
+  if (t.languages.length > 0) blocks.push(legend(ctx, t, w, 2, mode));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
   blocks.push(meta(ctx, t, w));
   return stack(blocks);
 }
 
-function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts): Layout {
+function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts, mode: CardMode): Layout {
   const w = ctx.width;
   const columnX = WIDE_HERO + SPACE[6];
   const right = w - columnX;
   const column = stack(
-    [pills(ctx, t, right), bar(t, right), ...(t.languages.length > 0 ? [legend(ctx, t, right, 3)] : [])],
+    [pills(ctx, t, right), bar(t, right), ...(t.languages.length > 0 ? [legend(ctx, t, right, 3, mode)] : [])],
     SPACE[4],
   );
   const left = hero(ctx, t, WIDE_HERO);
@@ -303,7 +327,7 @@ function bar(t: Texts, w: number): Layout {
   };
 }
 
-function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layout {
+function legend(ctx: LayoutContext, t: Texts, w: number, columns: number, mode: CardMode): Layout {
   const cell = (w - LEGEND.colGap * (columns - 1)) / columns;
   const row = lineHeight("figure");
   const rowCount = Math.ceil(t.languages.length / columns);
@@ -312,14 +336,7 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layou
     const y = Math.floor(i / columns) * (row + LEGEND.rowGap);
     return (
       <g transform={`translate(${x} ${y})`}>
-        <g
-          class={`fill-${slug(language.color)}`}
-          transform={`translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`}
-        >
-          <circle cx={5} cy={12} r={2.5} />
-          <circle cx={12} cy={12} r={2.5} />
-          <circle cx={19} cy={12} r={2.5} />
-        </g>
+        {mark(language.logo, language.color, row, mode)}
         <Line
           style="figure"
           fitted={ctx.fit("figure", language.text, cell - LEGEND.mark - LEGEND.markGap)}
@@ -330,6 +347,84 @@ function legend(ctx: LayoutContext, t: Texts, w: number, columns: number): Layou
     );
   });
   return { height: rowCount * row + (rowCount - 1) * LEGEND.rowGap, tree: <>{trees}</> };
+}
+
+/** A language's legend mark: its logo, or the three-dot mark for a language with none and Other. */
+function mark(logo: LanguageLogo | undefined, color: ColorRole, row: number, mode: CardMode): Child {
+  const box = `translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`;
+  const dots = (
+    <g class={`fill-${slug(color)}`} transform={box}>
+      <circle cx={5} cy={12} r={2.5} />
+      <circle cx={12} cy={12} r={2.5} />
+      <circle cx={19} cy={12} r={2.5} />
+    </g>
+  );
+  if (logo === undefined) return dots;
+  if (logo.color === "own") {
+    // A mode the logo doesn't show in draws the three-dot mark; on auto, whichever the reader's scheme shows.
+    const drawn = ownColor(logo, color, row);
+    if (mode !== "auto") return drawnIn(logo, mode) ? drawn : dots;
+    if (logo.onLight && logo.onDark) return drawn;
+    const shows = logo.onLight ? "light" : "dark";
+    return (
+      <>
+        <g class={`only-${shows}`}>{drawn}</g>
+        <g class={`only-${shows === "light" ? "dark" : "light"}`}>{dots}</g>
+      </>
+    );
+  }
+  if (logo.color === "chart") {
+    return (
+      <g class={`fill-${slug(color)}`} transform={box}>
+        <path d={logo.path} />
+      </g>
+    );
+  }
+  // Black or white only: the logo in those, and its chart color as a short bar under it, in the row's spare height.
+  return (
+    <>
+      <g class="fill-mono-logo" transform={box}>
+        <path d={logo.path} />
+      </g>
+      {underBar(color, row)}
+    </>
+  );
+}
+
+/** Whether a card in `mode` draws the logo: always, except a full-color one in a mode its onLight or onDark rules out. */
+function drawnIn(logo: LanguageLogo, mode: CardMode): boolean {
+  if (logo.color !== "own" || mode === "auto") return true;
+  return mode === "light" ? logo.onLight : logo.onDark;
+}
+
+/** A logo drawn in its own colors, with its chart color as a short bar under it. */
+function ownColor(logo: OwnColorLogo, color: ColorRole, row: number): Child {
+  const top = (row - LEGEND.mark) / 2;
+  return (
+    <>
+      <g transform={`translate(0 ${top}) scale(${LEGEND.mark / logo.size})`}>{logo.art.map(logoNode)}</g>
+      {underBar(color, row)}
+    </>
+  );
+}
+
+/** One element of a full-color logo, as the generator checked it. */
+function logoNode(node: LogoNode): Child {
+  const [name, attributes, children] = node;
+  return jsx(name, { ...attributes, children: children.map(logoNode) });
+}
+
+/** A language's chart color as a short bar under its mark, in the row's spare height. */
+function underBar(color: ColorRole, row: number): Child {
+  return (
+    <rect
+      class={`fill-${slug(color)}`}
+      y={(row + LEGEND.mark) / 2 + LEGEND.underGap}
+      width={LEGEND.mark}
+      height={LEGEND.under}
+      rx={RADIUS.full}
+    />
+  );
 }
 
 function icon(id: string): Child {
