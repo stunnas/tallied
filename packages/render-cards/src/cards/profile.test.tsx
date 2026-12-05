@@ -227,7 +227,7 @@ describe("the language marks", () => {
       )
     ).svg;
 
-  test("a logo its owner lets cards tint is drawn in the language's chart color", async () => {
+  test("a logo its owner lets cards tint is drawn in the language's color", async () => {
     const svg = await legendOf(["TypeScript", "JavaScript"]);
     expect(svg).toMatch(
       new RegExp(`<g class="fill-chart-1" transform="[^"]+"><path d="${exactly(logo("TypeScript"))}"/>`),
@@ -325,7 +325,7 @@ describe("the language marks", () => {
     expect((await renderCard(profileCard({ ...FIGURES }, NARROW), FONTS)).alt).not.toContain("CC BY");
   });
 
-  test("every logo passes the card check, at both widths, on auto cards, which draw each in every mode it shows in", async () => {
+  test("every logo passes the card check, at both widths, on auto cards, which draw each in every mode it's drawn in", async () => {
     const names = Object.keys(LANGUAGE_LOGOS);
     for (let i = 0; i < names.length; i += 4) {
       for (const width of ["narrow", "wide"] as const) {

@@ -8,7 +8,7 @@
 // a rule their owner sets, at the maintainer's choice (ownerRule, that rule, printed in the credits),
 // with the Linguist
 // language names each stands for, how it's colored, any trademark symbol its owner requires, any credit, and any licence
-// texts that must travel with it. Every other language, and Other, keeps the three-dot mark.
+// texts that must travel with it. With `logo` marks, every other language, and Other, keeps the three-dot mark.
 //
 // The files are read from a folder laid out as `<source>/<path in that source's repo>` (e.g.
 // `devicon/icons/python/python-original.svg`, `simple-icons/LICENSE.md`), with each other licence text as

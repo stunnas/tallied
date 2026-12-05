@@ -105,7 +105,8 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
 
 /**
  * A language's colors to try, in order: for a logo drawn in its own colors, the logo's opaque, colorful colors (in the
- * order its file first paints them, as the generator lists them), then GitHub's; for any other, GitHub's alone.
+ * order the generator lists them: fills in file order, the svg's own fill last), then GitHub's; for any other, GitHub's
+ * alone.
  */
 function candidates(language: ColorCandidate): string[] {
   const own =

@@ -127,19 +127,38 @@ describe("picking each language's color", () => {
     expect(names([lang("TypeScript", "#3178c6"), lang("Imaginary", "#3278c5")])).toEqual(["lang-1", "chart-1"]);
   });
 
+  test("a logo color too close to one already taken gives way to the logo's next color", () => {
+    const logo = ownLogo([
+      ["#3178c6", 1],
+      ["#dea584", 1],
+    ]);
+    const { classes } = languagePaints([lang("TypeScript", "#3178c6"), lang("Imaginary", "#3178c6", logo)], look());
+    expect(classes[1]?.values.light).toBe(fitted("#dea584", colors("signal", "light")["surface.card"], "light"));
+  });
+
   test("a language with no color of its own takes a chart color no one else on the card uses", () => {
     expect(names([lang("Imaginary"), lang("Unnamed"), lang("Other")])).toEqual(["chart-1", "chart-2", "chart-5"]);
   });
 
   test("on a crowded card, takes the free chart color farthest from the rest, and the last one when none is free", () => {
-    // Four languages whose own colors are the preset's first four chart colors take them all as classes...
-    const theme = colors("signal", "light");
-    const crowd = (["chart.1", "chart.2", "chart.3", "chart.4"] as const).map((r, i) => lang(`L${i}`, theme[r]));
-    const crowded = names([...crowd, lang("Imaginary"), lang("Other")]);
-    // ...so the colorless one takes a chart color, the farthest from them all, as no free one is far enough.
-    expect(crowded.slice(0, 4)).toEqual(["lang-1", "lang-2", "lang-3", "lang-4"]);
-    expect(crowded[4]).toMatch(/^chart-[1-4]$/);
-    expect(crowded[5]).toBe("chart-5");
+    // Four languages take Signal's first two chart colors and colors a little off its third and fourth, as classes...
+    const theme = { light: colors("signal", "light"), dark: colors("signal", "dark") };
+    const roles = ["chart.1", "chart.2", "chart.3", "chart.4"] as const;
+    const own = [theme.light["chart.1"], theme.light["chart.2"], mixed(theme.light["chart.3"], 255, 0.1)];
+    const crowd = [...own, mixed(theme.light["chart.4"], 255, 0.2)].map((c, i) => lang(`L${i}`, c));
+    const { paints, classes } = languagePaints([...crowd, lang("Imaginary"), lang("Other")], look());
+    expect(paints.slice(0, 4)).toEqual(["lang-1", "lang-2", "lang-3", "lang-4"]);
+    // ...so no free chart color is far enough from them and Other's, and each is a different distance away...
+    const taken = [...classes.map((c) => c.values), { light: theme.light["chart.5"], dark: theme.dark["chart.5"] }];
+    const gaps = roles.map((r) =>
+      Math.min(...taken.flatMap((v) => (["light", "dark"] as const).map((m) => distance(v[m], theme[m][r])))),
+    );
+    expect(Math.max(...gaps)).toBeLessThan(MIN_DISTANCE);
+    expect(new Set(gaps.map((g) => g.toFixed(3))).size).toBeGreaterThan(2);
+    // ...and the colorless one takes the farthest of them: chart.4.
+    expect(gaps.indexOf(Math.max(...gaps))).toBe(3);
+    expect(paints[4]).toBe("chart-4");
+    expect(paints[5]).toBe("chart-5");
     // With every chart color but Other's taken, a fifth colorless language takes the last of them.
     const five = names(["A", "B", "C", "D", "E"].map((n) => lang(n)));
     expect(five).toEqual(["chart-1", "chart-2", "chart-3", "chart-4", "chart-4"]);

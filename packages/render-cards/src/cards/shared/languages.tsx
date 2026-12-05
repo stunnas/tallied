@@ -165,7 +165,7 @@ export function legend(
 export function mark(language: ShownLanguage, row: number, mode: CardMode, size: number = LEGEND.mark): Child {
   const { logo, paint } = language;
   if (language.square) {
-    // A square two-thirds the mark's size, centred where the logo would be, on whole pixels so its edges stay crisp.
+    // A square two-thirds the mark's size, centred where the logo would be; its side and inset are whole pixels.
     const side = Math.round((size * 2) / 3);
     const inset = Math.floor((size - side) / 2);
     return <rect class={`fill-${paint}`} x={inset} y={(row - size) / 2 + inset} width={side} height={side} />;

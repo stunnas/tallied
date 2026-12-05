@@ -1,5 +1,6 @@
 /** @jsxImportSource @tallied/render-cards */
 import { describe, expect, test } from "bun:test";
+import { themeCss } from "../../card/theme.ts";
 import { renderSvg } from "../../jsx/render.ts";
 import type { LanguageLogo } from "../language-logos.ts";
 import { logoCredits, mark, type ShownLanguage } from "./languages.tsx";
@@ -25,7 +26,8 @@ const language: ShownLanguage = {
   square: false,
   logo: LIGHT_ONLY,
 };
-const drawn = (mode: "light" | "dark" | "auto") => renderSvg(<g>{mark(language, 20, mode)}</g>);
+const drawn = (mode: "light" | "dark" | "auto", shown: ShownLanguage = language) =>
+  renderSvg(<g>{mark(shown, 20, mode)}</g>);
 const dots = /<circle cx="5" cy="12" r="2.5"\/>/;
 
 describe("a logo kept to one mode", () => {
@@ -43,5 +45,22 @@ describe("a logo kept to one mode", () => {
     expect(logoCredits([language], "light")).toEqual(["Test logo, credited."]);
     expect(logoCredits([language], "auto")).toEqual(["Test logo, credited."]);
     expect(logoCredits([language], "dark")).toEqual([]);
+  });
+
+  test("kept to dark instead, it's the other way round", () => {
+    const dark = { ...language, logo: { ...LIGHT_ONLY, onLight: false, onDark: true } };
+    expect(drawn("dark", dark)).toContain('fill="#123456"');
+    expect(drawn("light", dark)).toMatch(dots);
+    expect(drawn("light", dark)).not.toContain('fill="#123456"');
+    const auto = drawn("auto", dark);
+    expect(auto).toMatch(/<g class="only-dark"><g transform="[^"]+"><path [^>]*fill="#123456"/);
+    expect(auto).toMatch(/<g class="only-light"><g class="fill-lang-1"[^>]*><circle cx="5"/);
+  });
+
+  test("an auto card's style shows each twin only under its scheme", () => {
+    expect(themeCss("signal", "auto")).toContain(
+      ".only-dark{display:none}@media (prefers-color-scheme: dark){.only-light{display:none}.only-dark{display:inline}}",
+    );
+    expect(themeCss("signal", "light")).not.toContain("only-");
   });
 });
