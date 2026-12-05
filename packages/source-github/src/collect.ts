@@ -4,8 +4,9 @@
 // publishes them only for public and named repos), and the result the user's followers. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
-//   missing, repeated or unknown token stops the collect. Each token is the run App's installation token for one owner
-//   (api/source.ts); the user is the account that owns the Tallied repo, and no two sources may read the same owner.
+//   missing, repeated or unknown token stops the collect. Each token is the run App's installation token for one owner, or a
+//   fine-grained token for one owner that acts for the user (api/source.ts); the user is the account that owns the
+//   Tallied repo, and no two sources may read the same owner.
 // - Repos: every repo a source's owner owns counts in the groups that list that source, forks left out (as on
 //   GitHub's contribution graph). A group that counts repos you don't own (countReposYouDontOwn, and at least one
 //   source) also gets the repos, outside every source owner, where the user opened a PR, reviewed or opened an issue,
@@ -62,6 +63,8 @@ import { ReadRepoError, type ReadRepoInput, readRepo } from "./git/read-repo.ts"
 export interface SourceToken {
   readonly label: string;
   readonly token: string;
+  /** The `<secret>_OWNER` value, when set; read only for a fine-grained token (api/source.ts). */
+  readonly ownerLogin?: string | undefined;
 }
 
 export interface CollectInput {
@@ -114,6 +117,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       client: source.client,
       label: source.token.label,
       userLogin: input.talliedOwner,
+      ownerLogin: source.token.ownerLogin,
       now: input.now,
     });
     reads.push({ source, read });

@@ -28,6 +28,8 @@ export interface ReadSourceInput {
   readonly label: string;
   /** The user's login: the account that owns the Tallied repo. */
   readonly userLogin: string;
+  /** The `<secret>_OWNER` value, when set; read only for a fine-grained token. */
+  readonly ownerLogin?: string | undefined;
   /** The end of the span read; the start is the user's account creation. */
   readonly now: Date;
 }
@@ -37,7 +39,7 @@ const FOLLOWERS_QUERY = "query Followers($login: String!) { user(login: $login) 
 
 export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
   const { client, label } = input;
-  const identity = await identifySource(client, label, input.userLogin);
+  const identity = await identifySource(client, label, input.userLogin, input.ownerLogin);
   const repos = await ownedRepos(client, label, identity.owner.login);
   const scope: Scope = { owner: { login: identity.owner.login, kind: identity.owner.kind } };
   const options = readOptions(identity, scope, input.now);

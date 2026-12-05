@@ -2,6 +2,7 @@
 // publishes from it.
 import { describe, expect, test } from "bun:test";
 import { type Collected, leakTest, publish, resolveConfig, SCHEMA_VERSION } from "@tallied/core";
+import { ClientError } from "./api/client.ts";
 import { fakeClient, fakeGithub, ME, ORG, repoNode, repoRef, searchPage } from "./api/fake-github.ts";
 import { type CollectInput, collect, type SourceToken } from "./collect.ts";
 import type { LogCommit } from "./git/log.ts";
@@ -465,6 +466,36 @@ describe("collect", () => {
   test("accepts the Tallied repo's owner in any letter case", async () => {
     const { input } = setup({ talliedOwner: ME.login.toUpperCase() });
     expect((await collect(input)).problems).toEqual([]);
+  });
+
+  test("reads an App source and an org's fine-grained token source side by side", async () => {
+    const { input } = setup();
+    // s2 is a fine-grained token for the org: refused the installation's repo list, it acts for the user and sees the
+    // org's private repos.
+    const asToken = (client: ReturnType<typeof fakeClient>): ReturnType<typeof fakeClient> => ({
+      graphql: (query, variables) =>
+        query.startsWith("query Viewer")
+          ? Promise.resolve({ data: { viewer: ME } as never, errors: [] })
+          : client.graphql(query, variables),
+      rest: (path) => {
+        if (path.startsWith("/installation/repositories")) return Promise.reject(new ClientError("refused", 403));
+        if (path.startsWith("/user/repos?"))
+          return Promise.resolve([{ private: true, owner: { id: ORG.databaseId } }] as never);
+        return client.rest(path);
+      },
+    });
+    const result = await collect({
+      ...input,
+      clientFor: (token) =>
+        token === "token-one"
+          ? fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan]))
+          : asToken(fakeClient(github(ORG, "Organization", [REPOS.client]))),
+    });
+    expect(result.problems).toEqual([]);
+    // Both sources' own repos are collected (the rest are repos the user worked in elsewhere).
+    expect(result.repos.map((repo) => repo.name)).toEqual(
+      expect.arrayContaining(["acme-labs/client-app", "octo-cat/secret-plan", "octo-cat/tool"]),
+    );
   });
 
   test("reads the user as the Tallied repo's owner, by login, with every source's token", async () => {
