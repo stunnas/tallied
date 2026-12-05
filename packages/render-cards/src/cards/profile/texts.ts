@@ -10,6 +10,7 @@ import { count, plural, reposText } from "../shared/words.ts";
 export interface ProfileFigures {
   /** The GitHub login the card is for, without "@". */
   readonly login: string;
+  /** Non-merge commits in the past year: core skips merges, as the alt text says. */
   readonly commits: number;
   readonly prsMerged: number;
   readonly reviews: number;

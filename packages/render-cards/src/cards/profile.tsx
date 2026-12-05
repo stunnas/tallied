@@ -37,7 +37,10 @@ const LAYOUTS: Readonly<Record<CardLayout, ProfileLayout>> = {
   ledger: { texts: ledgerTexts, draw: ledger },
 };
 
-/** Everything the card says, in words, for its <desc> and alt text, read as sentences rather than as the card's "·" lists. */
+/**
+ * Everything the card says, in words, for its <desc> and alt text, read as sentences rather than as the card's "·" lists,
+ * plus that its commit total skips merge commits, which the drawn card doesn't say.
+ */
 function description(figures: ProfileFigures, t: Texts): string {
   const languages = t.languages.length === 0 ? "no languages yet" : t.languages.map((l) => l.text).join(", ");
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
@@ -47,7 +50,7 @@ function description(figures: ProfileFigures, t: Texts): string {
     figures.repos.private === undefined
       ? `${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named)`
       : `${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named)`;
-  return `@${figures.login}, past year: ${commits} (merges skipped), ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
+  return `@${figures.login}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {

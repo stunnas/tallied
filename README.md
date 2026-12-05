@@ -168,8 +168,8 @@ its commit total skips merges, as the Commit style card and the Committed trophy
 The Languages card (`packages/render-cards/src/cards/languages.tsx`) draws each language's share of lines changed
 and how many lines that is, and the Activity card (`packages/render-cards/src/cards/activity.tsx`) draws the year as
 a tally, each week's active days as strokes with every fifth striking the four before it, with the streaks. The
-Rhythm card (`packages/render-cards/src/cards/rhythm.tsx`) draws commits by hour and by weekday, with the busiest of
-each, and coding sessions with their average length; the Pull requests card
+Rhythm card (`packages/render-cards/src/cards/rhythm.tsx`) draws commits by hour and by weekday, merges included, with
+the busiest of each, and coding sessions with their average length; the Pull requests card
 (`packages/render-cards/src/cards/pull-requests.tsx`) draws PRs merged and closed, the reviews given, and median times.
 PR times are kept only in ranges, so a median shows as its range's upper end ("< 24 h", or "30 d+" for the last range),
 and the wait figure is the median wait for a first review where `firstReviewTimes` publishes it, otherwise the user's
