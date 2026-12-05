@@ -19298,7 +19298,11 @@ var Source = _Object_({
 var RepoRef = Union([RepoNodeId, PublicRepoName], {
   description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
 });
-var CardName = Union(CARD_NAMES.map((name) => Literal(name)), { description: `A card: ${CARD_NAMES.join(", ")}.` });
+var CardName = Enum(CARD_NAMES, { description: `A card: ${CARD_NAMES.join(", ")}.` });
+var ScopedCardSchema = Union([
+  _Object_({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
+  _Object_({ card: CardName, repo: RepoRef }, { additionalProperties: false })
+]);
 var Group = _Object_({
   label: GroupLabel,
   sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
@@ -19375,10 +19379,7 @@ var ConfigSchema = _Object_({
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
       description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
-    scoped: Optional(_Array_(Union([
-      _Object_({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
-      _Object_({ card: CardName, repo: RepoRef }, { additionalProperties: false })
-    ]), {
+    scoped: Optional(_Array_(ScopedCardSchema, {
       maxItems: MAX_SCOPED_CARDS,
       description: "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are."
     })),
@@ -19392,6 +19393,9 @@ var ConfigSchema = _Object_({
   title: "Tallied config",
   description: "tallied.yml: what Tallied collects, and which repos and owners it shows by name."
 });
+function groupLabels(config) {
+  return config.groups === undefined ? [DEFAULTS.groupLabel] : config.groups.map((group) => group.label);
+}
 function resolveConfig(config) {
   const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
   const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
@@ -20924,10 +20928,10 @@ function meaningIssues(config) {
       issues.push({ path: pointer3("groups", g), message: "has no sources and no repos" });
     }
   });
-  const groupLabels = new Set(groups.length === 0 ? [DEFAULTS.groupLabel] : groups.map((g) => g.label));
+  const groupNames = new Set(groupLabels(config));
   const scoped = config.cards?.scoped ?? [];
   scoped.forEach((entry, i) => {
-    if ("group" in entry && !groupLabels.has(entry.group)) {
+    if ("group" in entry && !groupNames.has(entry.group)) {
       issues.push({ path: pointer3("cards", "scoped", i, "group"), message: "names no group in groups" });
     }
   });
@@ -22178,6 +22182,7 @@ async function collect(input) {
     }
   }
   const problems = await addGroupRepos(input, sources, entries, owners);
+  problems.push(...await scopedNameProblems(input, sources, owners));
   const unnamedOwnerIds = new Set(owners.filter((owner) => !shownOwners.has(owner.login.toLowerCase())).map((owner) => owner.databaseId));
   problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
   if (problems.length > 0) {
@@ -22350,6 +22355,18 @@ async function addGroupRepos(input, sources, entries, owners) {
   }
   return problems;
 }
+async function scopedNameProblems(input, sources, owners) {
+  const named = input.config.cards.scoped.flatMap((entry, i) => ("repo" in entry) && entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, name: entry.repo }] : []);
+  if (named.length === 0)
+    return [];
+  const first = sources[0];
+  const checked = await checkNamedRepos(first.client, first.token.label, named, {
+    sourceOwners: owners.map((owner) => owner.databaseId),
+    namedOwners: input.config.named.owners,
+    talliedOwner: input.talliedOwner
+  });
+  return [...checked.problems];
+}
 function listedPublicIdProblems(config, entries, unnamedOwnerIds) {
   const hiddenPublic = (id) => {
     const repo = entries.get(id)?.repo;
@@ -22358,7 +22375,8 @@ function listedPublicIdProblems(config, entries, unnamedOwnerIds) {
   const listed = [
     ...config.groups.flatMap((group, g) => group.repos.map((id, r) => ({ place: `groups[${g}].repos[${r}]`, id }))),
     ...config.private.anonymousRows.map((row, i) => ({ place: `private.anonymousRows[${i}]`, id: row.id })),
-    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id }))
+    ...config.named.repos.map((id, i) => ({ place: `named.repos[${i}]`, id })),
+    ...config.cards.scoped.flatMap((entry, i) => ("repo" in entry) && !entry.repo.includes("/") ? [{ place: `cards.scoped[${i}].repo`, id: entry.repo }] : [])
   ];
   return listed.filter(({ id }) => hiddenPublic(id)).map(({ place }) => `${place}: a public repo of an owner not in named.owners; its node ID would show its name`);
 }
