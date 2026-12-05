@@ -89,7 +89,7 @@ an unnamed private repo's never appear, even in a total. The file also says whet
 leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What Tallied never publishes is a name or identifier you
 haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
 choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
-the run App's repo selection for that owner keeps it out of the counts; a public repo can't be left out yet, since every
+the repo selection of that owner's App install or fine-grained token keeps it out of the counts; a public repo can't be left out yet, since every
 token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
 them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
 
@@ -243,7 +243,8 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
 Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
 with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`
 says which, and why very short ones aren't). On a public repo, anyone can read the log. Each source's token (the run App's
-installation token for that source's owner, `packages/source-github/src/api/source.ts`) and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above). The rules
+installation token for that source's owner, or an org's fine-grained token: `packages/source-github/src/api/source.ts`),
+`<secret>_OWNER` when set, and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above). The rules
 for which commits and lines will count are in the header of `packages/source-github/src/git/count.ts`, and how a
 source's owner, repos, releases, followers, PRs, reviews and issues are read from GitHub's API is in the headers under
 `packages/source-github/src/api/`; which repos count in which group, and which are cloned, is in the header of
