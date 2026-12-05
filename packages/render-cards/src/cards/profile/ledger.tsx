@@ -65,6 +65,6 @@ export function ledger(ctx: LayoutContext, figures: ProfileFigures, t: Texts, lo
   if (figures.trophies.length > 0) {
     blocks.push(ledgerSection(ctx, TROPHIES, w), spacer(SPACE[3]), trophyRow(ctx, figures, w));
   }
-  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, false));
+  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false }));
   return stack(blocks, 0);
 }

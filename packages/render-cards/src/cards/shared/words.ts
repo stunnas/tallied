@@ -21,10 +21,11 @@ export function compact(n: number): string {
 
 /**
  * The repos a card counts, as its meta line says them: the public ones by number, and the private ones by number only
- * when private.showCount publishes it, never by name.
+ * when private.showCount publishes it, never by name. The alt text passes a comma as `separator`, since a screen reader
+ * may read "·" aloud.
  */
-export function reposText(repos: { readonly public: number; readonly private?: number }): string {
+export function reposText(repos: { readonly public: number; readonly private?: number }, separator = " · "): string {
   return repos.private === undefined
-    ? `${plural(repos.public, "public repo", "public repos")} · private work counted, not named`
-    : `${plural(repos.public + repos.private, "repo", "repos")} · ${count(repos.private)} private, counted, not named`;
+    ? `${plural(repos.public, "public repo", "public repos")}${separator}private work counted, not named`
+    : `${plural(repos.public + repos.private, "repo", "repos")}${separator}${count(repos.private)} private, counted, not named`;
 }

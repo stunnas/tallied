@@ -206,7 +206,7 @@ function ledger(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: Ca
       spacer(SPACE[3]),
       key(ctx, t, w),
       spacer(SPACE[3]),
-      meta(ctx, t.meta, w, false),
+      meta(ctx, t.meta, w, { ruled: false }),
     ],
     0,
   );

@@ -56,7 +56,7 @@ export function columnChart(ctx: LayoutContext, chart: ColumnChart, w: number, g
         y={top + COLUMNS.height - h}
         width={column}
         height={h}
-        rx={Math.min(RADIUS.sm, column / 2)}
+        rx={Math.min(RADIUS.sm, column / 2, h / 2)}
       />
     );
   });

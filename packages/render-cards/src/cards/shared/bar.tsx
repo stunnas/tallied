@@ -9,10 +9,14 @@ import { CARD, SPACE } from "../../card/theme.ts";
 
 export const BAR = { height: SPACE[3], gap: SPACE[1] };
 
-/** A part of the bar: its share of the whole, from 0 to 1, and the class suffix it's painted with (`accent`). */
+/**
+ * A part of the bar: its share of the whole, from 0 to 1, the class suffix it's painted with (`accent`), and whether it's
+ * drawn as an outline in that paint rather than filled with it, so it differs from its neighbours by shape too.
+ */
 export interface BarPart {
   readonly share: number;
   readonly paint: string;
+  readonly outline?: boolean;
 }
 
 /** `parts` across `w`, clipped by a clip path named `id`, which must be unique in the card. */
@@ -40,7 +44,21 @@ export function segmentedBar(parts: readonly BarPart[], w: number, id: string): 
   let x = 0;
   const segments = shown.map((part) => {
     const sw = room * part.share;
-    const segment = <rect class={`fill-${part.paint}`} x={x} width={sw} height={BAR.height} />;
+    const inset = CARD.borderWidth / 2;
+    const segment =
+      part.outline === true ? (
+        <rect
+          class={`stroke-${part.paint}`}
+          fill="none"
+          stroke-width={CARD.borderWidth}
+          x={x + inset}
+          y={inset}
+          width={Math.max(0, sw - CARD.borderWidth)}
+          height={BAR.height - CARD.borderWidth}
+        />
+      ) : (
+        <rect class={`fill-${part.paint}`} x={x} width={sw} height={BAR.height} />
+      );
     x += sw + BAR.gap;
     return segment;
   });

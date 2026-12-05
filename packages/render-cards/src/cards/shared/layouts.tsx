@@ -11,7 +11,7 @@ import { baseline, Line } from "../../card/components.tsx";
 import type { CardWidth, Layout, LayoutContext } from "../../card/render.tsx";
 import { CARD, type CardMode, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
-import { header, lineHeight, stack, type TitlePart, WORDMARKS, wordSplits } from "./blocks.tsx";
+import { breakInTwo, header, lineHeight, stack, type TitlePart, WORDMARKS, wordSplits } from "./blocks.tsx";
 import { LEGEND, mark, type ShownLanguage } from "./languages.tsx";
 
 /** A figure as Instrument's grid and Ledger's rows show it: its label and its value. */
@@ -42,7 +42,10 @@ export function figureGrid(
     <g
       transform={`translate(${(i % columns) * (cell + GRID_GAP)} ${Math.floor(i / columns) * (cellHeight + GRID_GAP)})`}
     >
-      {labelOf(ctx, figure.label, cell, labelLines).map((line, n) => (
+      {(labelLines === 2
+        ? breakInTwo(ctx, "caption", figure.label, cell, " ")
+        : [ctx.fit("caption", figure.label, cell)]
+      ).map((line, n) => (
         <Line style="caption" fitted={line} y={baseline("caption", n * lineHeight("caption"))} color="text.muted" />
       ))}
       <Line
@@ -53,18 +56,6 @@ export function figureGrid(
     </g>
   ));
   return { height: rowCount * cellHeight + (rowCount - 1) * GRID_GAP, tree: <>{trees}</> };
-}
-
-/** A label's lines in `w`: one, or with `lines` 2 and a label too long for one, broken at the last space that fits. */
-function labelOf(ctx: LayoutContext, label: string, w: number, lines: 1 | 2) {
-  const whole = ctx.fit("caption", label, w);
-  if (lines === 1 || !whole.cut) return [whole];
-  const words = label.split(" ");
-  for (let n = words.length - 1; n > 0; n--) {
-    const first = ctx.fit("caption", words.slice(0, n).join(" "), w);
-    if (!first.cut) return [first, ctx.fit("caption", words.slice(n).join(" "), w)];
-  }
-  return [whole];
 }
 
 /** The texts figureGrid() fits. */
@@ -151,7 +142,6 @@ export function ledgerFigureTexts(figures: readonly LabelledFigure[]) {
   ]);
 }
 
-/** Instrument's gap between blocks, and its grid's and legend's columns by width. */
 /** Ledger's figure rows: one column narrow; wide, two side by side, the first half of the figures on the left. */
 export function ledgerFigures(
   ctx: LayoutContext,
@@ -169,6 +159,7 @@ export function ledgerFigures(
   );
 }
 
+/** Instrument's gap between blocks, and its grid's and legend's columns by width. */
 export const INSTRUMENT = {
   gap: SPACE[5],
   columns: { narrow: { grid: 2, legend: 2 }, wide: { grid: 4, legend: 5 } },
