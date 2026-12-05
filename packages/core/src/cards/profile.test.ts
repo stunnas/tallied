@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { addDays } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
+import { trophies } from "../trophies/trophies.ts";
 import { profileFigures } from "./profile.ts";
 import { CARD_LANGUAGES } from "./year.ts";
 
@@ -80,6 +81,11 @@ describe("the profile card's figures", () => {
       subjectLengths: [0, 4, 0, 0, 0],
     });
     expect(profileFigures(file([merged]), CONFIG, "example").commits).toBe(4);
+    // The same count as the Committed trophy, read from the same file.
+    expect(trophies(file([merged])).find((t) => t.id === "committed")?.value).toBe(4);
+    // A year of merges only has no commits to count.
+    const onlyMerges = day(FIRST, { commits: 2, commitHours: { "10": 2 }, commitTypes: { none: 2 } });
+    expect(profileFigures(file([onlyMerges]), CONFIG, "example").commits).toBe(0);
   });
 
   test("the streak is the current one, up to the file's day, not the year's longest", () => {

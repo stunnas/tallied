@@ -2,8 +2,9 @@
 // file was made, the same year the trophies read (trophies/year.ts). render-cards draws these figures; it never reads
 // the data file itself.
 //
-// - commits, merges skipped, as the Commit style card and the Committed trophy count them (metrics/time-and-style.ts);
-//   PRs merged and reviews: added up over the year, from the all-groups rows.
+// - commits: non-merge commits in the year, as the Commit style card and the Committed trophy count them
+//   (metrics/time-and-style.ts's commitStyle).
+// - PRs merged and reviews: added up over the year, from the all-groups rows.
 // - streak: the current streak, active days in a row up to the file's day.
 // - languages: up to four by lines changed and Other, from languages.top (at most four, which the card's colors
 //   allow; year.ts's CARD_LANGUAGES) and languages.minShare.
@@ -21,6 +22,7 @@ import { cardLanguageSettings, cardRepos, pastYear, withColor } from "./year.ts"
 
 export interface ProfileFigures {
   readonly login: string;
+  /** Non-merge commits in the past year. */
   readonly commits: number;
   readonly prsMerged: number;
   readonly reviews: number;
