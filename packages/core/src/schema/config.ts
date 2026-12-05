@@ -25,9 +25,9 @@ import {
 /** The most trophies a profile card shows, and so the most cards.trophies may name. */
 export const SHOWN_TROPHIES = 3;
 
-/** How a card arranges its figures: Signal's hero and pills, Instrument's figure grid, or Ledger's ruled rows. */
+/** The layouts render-cards draws (its CARD_LAYOUTS; the Action's profile-card test keeps the two lists equal). */
 export const CARD_LAYOUTS = ["signal", "instrument", "ledger"] as const;
-/** The color and type presets, as the token file names them; any works with any layout. */
+/** The token file's presets, any with any layout (render-cards' PRESETS; the same test keeps them equal). */
 export const CARD_PRESETS = [
   "signal",
   "instrument",

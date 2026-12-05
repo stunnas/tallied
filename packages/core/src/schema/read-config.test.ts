@@ -106,6 +106,26 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, trophies: [night-owl, ful
     });
   });
 
+  test("a cards block that sets some of the look, the rest left at its defaults", () => {
+    const cards = (extra: string) => {
+      const result = readConfig(withSource(extra));
+      if (!result.ok) throw new Error("expected the config to be read");
+      return result.value.cards;
+    };
+    expect(cards("cards: { layout: instrument }\n")).toEqual({
+      layout: "instrument",
+      preset: "signal",
+      mode: "auto",
+      trophies: [],
+    });
+    expect(cards("cards: { trophies: [steady] }\n")).toEqual({
+      layout: "signal",
+      preset: "signal",
+      mode: "auto",
+      trophies: ["steady"],
+    });
+  });
+
   test("a config exactly at the size limit", () => {
     const padding = MAX_CONFIG_BYTES - new TextEncoder().encode(`${MINIMAL}#\n`).length;
     expect(readConfig(`${MINIMAL}#${"x".repeat(padding)}\n`).ok).toBe(true);
@@ -263,6 +283,7 @@ groups:
     ["a layout name in capitals", "cards: { layout: Signal }\n", "/cards/layout"],
     ["a preset that isn't one of the twelve", "cards: { preset: neon }\n", "/cards/preset"],
     ["a mode that isn't auto, light or dark", "cards: { mode: dim }\n", "/cards/mode"],
+    ["a layout that isn't a name", "cards: { layout: 1 }\n", "/cards/layout"],
     ["the dropped private-detail setting", "private: { detail: daily }\n", "/private"],
     [
       "the dropped per-group private-detail setting",
