@@ -231,6 +231,93 @@
     "cards": {
       "type": "object",
       "properties": {
+        "layout": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signal"
+            },
+            {
+              "type": "string",
+              "const": "instrument"
+            },
+            {
+              "type": "string",
+              "const": "ledger"
+            }
+          ],
+          "description": "How the cards arrange their figures: signal, instrument, ledger. Default signal."
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signal"
+            },
+            {
+              "type": "string",
+              "const": "instrument"
+            },
+            {
+              "type": "string",
+              "const": "ledger"
+            },
+            {
+              "type": "string",
+              "const": "monochrome"
+            },
+            {
+              "type": "string",
+              "const": "high-contrast"
+            },
+            {
+              "type": "string",
+              "const": "matrix"
+            },
+            {
+              "type": "string",
+              "const": "synthwave"
+            },
+            {
+              "type": "string",
+              "const": "sunrise"
+            },
+            {
+              "type": "string",
+              "const": "deep-sea"
+            },
+            {
+              "type": "string",
+              "const": "forest"
+            },
+            {
+              "type": "string",
+              "const": "bubblegum"
+            },
+            {
+              "type": "string",
+              "const": "ember"
+            }
+          ],
+          "description": "The cards' colors and faces, any of the 12 presets. Default signal."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "string",
+              "const": "light"
+            },
+            {
+              "type": "string",
+              "const": "dark"
+            }
+          ],
+          "description": "light, dark, or auto to follow the reader's color scheme. Default auto."
+        },
         "trophies": {
           "type": "array",
           "items": {
