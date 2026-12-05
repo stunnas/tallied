@@ -60,8 +60,9 @@ export const CARD_PRESET_COLORED = ["monochrome", "high-contrast"] as const;
  */
 export const CARD_LANGUAGE_MARKS = ["logo", "square"] as const;
 /**
- * How a card draws the logos whose owners ask that they not be recolored: as their owners ask, or recolored like every
- * other logo (render-cards' LANGUAGE_LOGO_RULES; the Action's profile-card test keeps the two lists equal).
+ * How a card draws the logos whose owners ask that they not be recolored: in their own colors (black or white on a
+ * card that takes its preset's colors), or recolored like every other logo (render-cards' LANGUAGE_LOGO_RULES; the
+ * Action's profile-card test keeps the two lists equal).
  */
 export const CARD_LANGUAGE_LOGOS = ["respect", "recolor"] as const;
 /** The most languages cards.languageColorOverrides may name. */
@@ -260,7 +261,7 @@ export const ConfigSchema = Type.Object(
             Type.Union(
               CARD_LANGUAGE_LOGOS.map((name) => Type.Literal(name)),
               {
-                description: `respect to draw each logo as its owner allows (in its own colors where the owner asks that it not be recolored, or in black or white on a card that takes the preset's colors); recolor to tint every logo in its language's color, against some owners' rules. Default ${DEFAULTS.cardLanguageLogos}.`,
+                description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`,
               },
             ),
           ),
@@ -269,7 +270,7 @@ export const ConfigSchema = Type.Object(
             Type.Record(Type.String(), Type.String({ pattern: "^#[0-9a-fA-F]{6}$" }), {
               maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
               description:
-                "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules); still fitted to reach 3:1 on the card. Leave a language out for its default color.",
+                "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color.",
             }),
           ),
           trophies: Type.Optional(

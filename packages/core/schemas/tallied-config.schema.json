@@ -355,7 +355,7 @@
               "const": "recolor"
             }
           ],
-          "description": "respect to draw each logo as its owner allows (in its own colors where the owner asks that it not be recolored, or in black or white on a card that takes the preset's colors); recolor to tint every logo in its language's color, against some owners' rules. Default respect."
+          "description": "respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default respect."
         },
         "languageColorOverrides": {
           "type": "object",
@@ -366,7 +366,7 @@
             }
           },
           "maxProperties": 100,
-          "description": "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules); still fitted to reach 3:1 on the card. Leave a language out for its default color."
+          "description": "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
         },
         "trophies": {
           "type": "array",
