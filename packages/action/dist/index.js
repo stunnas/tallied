@@ -21237,11 +21237,14 @@ function groupBy(items, key) {
 
 // packages/core/src/publish/publish.ts
 var COUNT_FIELDS2 = ACTIVITY_FIELDS.filter((f) => !LINE_FIELDS.includes(f));
-function publish(collected, config) {
-  const exposure = planExposure(collected, {
+function exposureOf(collected, config) {
+  return planExposure(collected, {
     anonymousRows: config.private.anonymousRows,
     namedRepos: config.named.repos
   });
+}
+function publish(collected, config) {
+  const exposure = exposureOf(collected, config);
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
   const reposById = new Map(collected.repos.map((r) => [r.id, r]));
   const dayOf = dayFormatter(collected.timezone);
@@ -34261,6 +34264,11 @@ function requestError(error) {
   return `request failed (${name || "unknown error"})`;
 }
 
+// packages/action/src/error-kind.ts
+function errorKind(error) {
+  return error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+}
+
 // packages/action/src/mask.ts
 var MIN_MASKED_LENGTH = 3;
 function privateTerms(collected) {
@@ -34301,12 +34309,17 @@ async function drawCards(input) {
     path: `${CARDS_DIR}/${card}`,
     spec: (width) => cardSpec(card, input, undefined, look(width))
   }));
+  const seen = new Set;
   config.cards.scoped.forEach((entry, i) => {
     const resolved = resolveCardScope(input.dataFile, entry, input.keyOfId);
     if (!resolved.ok) {
       problems.push(`${input.configName} /cards/scoped/${i}: ${resolved.message}`);
       return;
     }
+    const key = JSON.stringify([entry.card, resolved.scope]);
+    if (seen.has(key))
+      return;
+    seen.add(key);
     planned.push({
       path: `${CARDS_DIR}/${entry.card}-${i + 1}`,
       spec: (width) => cardSpec(entry.card, input, resolved.scope, look(width))
@@ -34327,7 +34340,7 @@ async function drawCards(input) {
         files.push({ path, text: drawn.svg });
         fonts.set(path, drawn.embeddedFonts);
         if (width === "wide") {
-          images.push(`<img src="${escapeAttribute(input.site + path)}" alt="${escapeAttribute(drawn.alt)}">`);
+          images.push(`<img src="${escapeAttribute(input.site + path)}" alt="${escapeAttribute(drawn.alt)}" dir="auto">`);
         }
       } catch (error) {
         problems.push(...drawProblems(path, error));
@@ -34359,18 +34372,21 @@ function cardSpec(card, input, scope, look) {
 }
 function snippetOf(images) {
   return [
-    "<!-- Tallied's cards: paste the ones you want into your README. Each is drawn daily; the narrow version of",
+    "<!-- Tallied's cards: paste the ones you want into your README. Each is drawn on every run; the narrow version of",
     "     each is beside it, with -narrow before .svg. -->",
     ...images,
     ""
   ].join(`
 `);
 }
+function cardViolationProblem(path, violation) {
+  return `Card check: ${violation.rule} in ${path}:${violation.line}`;
+}
 function drawProblems(path, error) {
   if (error instanceof CardRefusedError) {
-    return error.check.violations.map((v) => `Card check: ${v.rule} in ${path}:${v.line}`);
+    return error.check.violations.map((v) => cardViolationProblem(path, v));
   }
-  const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+  const kind = errorKind(error);
   return [`Drawing ${path} failed${kind}`];
 }
 
@@ -34486,10 +34502,7 @@ function cardsSummary(snippet) {
 `);
 }
 function keyOfId(collected, config) {
-  const { shown } = planExposure(collected, {
-    anonymousRows: config.private.anonymousRows,
-    namedRepos: config.named.repos
-  });
+  const { shown } = exposureOf(collected, config);
   return (id) => shown.get(id)?.key;
 }
 function toSeconds(date) {
@@ -34505,14 +34518,14 @@ function leakProblem(violation) {
 function withoutFontData(file, embeddedFonts = []) {
   let text = file.text;
   for (const url of embeddedFonts)
-    text = text.replaceAll(url, "data:font/embedded");
+    text = text.replaceAll(`url("${url}")`, 'url("data:font/embedded")');
   return text === file.text ? file : { path: file.path, text };
 }
 function cardProblems(file, embeddedFonts = []) {
   if (!file.path.endsWith(".svg"))
     return [];
   const check = checkCard(file.text, { embeddedFonts });
-  return check.ok ? [] : check.violations.map((v) => `Card check: ${v.rule} in ${file.path}:${v.line}`);
+  return check.ok ? [] : check.violations.map((v) => cardViolationProblem(file.path, v));
 }
 
 // packages/action/src/workflow.ts
@@ -34748,7 +34761,7 @@ async function collectSources(wf, env, outside, now, input) {
   } catch (error) {
     if (error instanceof SourceError)
       return { sourceProblems: [error.message] };
-    const kind = error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+    const kind = errorKind(error);
     throw new Error(`Collecting from the sources failed unexpectedly${kind}; nothing was written.`);
   }
 }
