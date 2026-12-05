@@ -19360,7 +19360,7 @@ var ConfigSchema = _Object_({
     })),
     languageColorOverrides: Optional(Record(String2(), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
-      description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick; still fitted to reach 3:1 on the card. Leave a language out for its default color."
+      description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
