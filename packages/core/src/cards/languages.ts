@@ -12,11 +12,17 @@ import { linesAndLanguages } from "../metrics/core-metrics.ts";
 import { rowsIn } from "../metrics/scope.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { cardLanguageSettings, pastYear } from "./year.ts";
+import { cardLanguageSettings, pastYear, withColor } from "./year.ts";
 
 export interface LanguagesFigures {
   /** Up to four languages and Other, largest first and Other last. */
-  readonly languages: readonly { readonly name: string; readonly share: number; readonly lines: number }[];
+  /** Each with its color where Linguist gives one (year.ts's withColor). */
+  readonly languages: readonly {
+    readonly name: string;
+    readonly share: number;
+    readonly lines: number;
+    readonly color?: string;
+  }[];
   readonly count: number;
   readonly lines: number;
 }
@@ -26,7 +32,7 @@ export function languagesFigures(file: DataFile, config: Pick<ResolvedConfig, "l
   const languages = linesAndLanguages(file, cardLanguageSettings(config), span).languages ?? [];
   const all = sumLanguageLines(rowsIn(file, span).map((row) => row.languages));
   return {
-    languages: languages.map(({ name, share, added, removed }) => ({ name, share, lines: added + removed })),
+    languages: languages.map(({ name, share, added, removed }) => withColor({ name, share, lines: added + removed })),
     count: all.filter((language) => language.name !== OTHER_LANGUAGE).length,
     lines: all.reduce((sum, language) => sum + language.added + language.removed, 0),
   };

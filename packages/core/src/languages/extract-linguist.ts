@@ -15,8 +15,9 @@
 //    rewrite in VENDOR_REWRITES, with samples in paths.test.ts; that test only times them all on paths crafted for the
 //    known slow shapes. Send it all in one PR, reviewed as third-party code.
 //
-// From languages.yml it keeps each language's name (the top-level keys, in file order), its type, and the extensions
-// and file names that identify its files; aliases and the rest are left out. Every name must be a valid published
+// From languages.yml it keeps each language's name (the top-level keys, in file order), its type, the extensions
+// and file names that identify its files, and its color, where it has one (the color GitHub draws the language in,
+// which cards take for it); aliases and the rest are left out. Every name must be a valid published
 // language name. From vendor.yml it keeps the list of path patterns, each checked to compile as a JavaScript regular
 // expression (without the u flag, as Ruby's syntax allows `\-`).
 
@@ -33,6 +34,8 @@ export type LanguageType = (typeof LANGUAGE_TYPES)[number];
 
 export interface LanguageFiles {
   readonly type: LanguageType;
+  /** Linguist's color for the language, as lowercase #rrggbb, where it gives one. */
+  readonly color?: string;
   readonly extensions: readonly string[];
   readonly filenames: readonly string[];
 }
@@ -64,8 +67,13 @@ export function extractLanguages(yamlText: string): Record<string, LanguageFiles
     if (typeof type !== "string" || !(LANGUAGE_TYPES as readonly string[]).includes(type)) {
       throw new Error(`languages.yml gives ${name} no known type`);
     }
+    const color = entry.color;
+    if (color !== undefined && (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color))) {
+      throw new Error(`languages.yml gives ${name} a color that isn't #rrggbb`);
+    }
     languages[name] = {
       type: type as LanguageType,
+      ...(color === undefined ? {} : { color: color.toLowerCase() }),
       extensions: strings(entry.extensions, name, "extensions", (e) => /^\.[^/\s]+$/.test(e)),
       filenames: strings(entry.filenames, name, "filenames", (f) => /^[^/\s]+$/.test(f)),
     };
@@ -120,11 +128,14 @@ export function linguistFile(
   vendored: readonly string[],
   source: LinguistSource,
 ) {
-  const files: Record<string, { type: LanguageType; extensions?: readonly string[]; filenames?: readonly string[] }> =
-    {};
+  const files: Record<
+    string,
+    { type: LanguageType; color?: string; extensions?: readonly string[]; filenames?: readonly string[] }
+  > = {};
   for (const [name, entry] of Object.entries(languages)) {
     files[name] = {
       type: entry.type,
+      ...(entry.color === undefined ? {} : { color: entry.color }),
       ...(entry.extensions.length > 0 ? { extensions: entry.extensions } : {}),
       ...(entry.filenames.length > 0 ? { filenames: entry.filenames } : {}),
     };

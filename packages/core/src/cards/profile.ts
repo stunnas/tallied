@@ -16,7 +16,7 @@ import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { GITHUB_LOGIN } from "../schema/fields.ts";
 import { shownTrophies, trophies } from "../trophies/trophies.ts";
-import { cardLanguageSettings, pastYear } from "./year.ts";
+import { cardLanguageSettings, pastYear, withColor } from "./year.ts";
 
 export interface ProfileFigures {
   readonly login: string;
@@ -24,7 +24,8 @@ export interface ProfileFigures {
   readonly prsMerged: number;
   readonly reviews: number;
   readonly streak: number;
-  readonly languages: readonly { readonly name: string; readonly share: number }[];
+  /** Each with its share and, where Linguist gives one, its color (languages.ts's languageColor). */
+  readonly languages: readonly { readonly name: string; readonly share: number; readonly color?: string }[];
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
   readonly repos: { readonly public: number; readonly private?: number };
 }
@@ -45,7 +46,7 @@ export function profileFigures(
     prsMerged: counts.prsMerged,
     reviews: counts.reviews,
     streak: streaks(file, { to }).current,
-    languages: (languages ?? []).map(({ name, share }) => ({ name, share })),
+    languages: (languages ?? []).map(({ name, share }) => withColor({ name, share })),
     trophies: shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name })),
     repos: {
       public: file.repos.filter((repo) => repo.kind === "public").length,

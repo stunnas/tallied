@@ -13,6 +13,7 @@ const SAMPLE = `# Comment at the top
 ---
 1C Enterprise:
   type: programming
+  color: "#814CCC"
   extensions:
   - ".bsl"
 Cap'n Proto:
@@ -57,9 +58,9 @@ describe("extractLanguageNames", () => {
 });
 
 describe("extractLanguages", () => {
-  test("keeps each language's type, extensions and file names, and no other field", () => {
+  test("keeps each language's type, color (lowercased, where it has one), extensions and file names, and no other field", () => {
     expect(extractLanguages(SAMPLE)).toEqual({
-      "1C Enterprise": { type: "programming", extensions: [".bsl"], filenames: [] },
+      "1C Enterprise": { type: "programming", color: "#814ccc", extensions: [".bsl"], filenames: [] },
       "Cap'n Proto": { type: "programming", extensions: [], filenames: [] },
       "Quoted: Name": { type: "data", extensions: [], filenames: ["Quotedfile"] },
     });
@@ -72,6 +73,8 @@ describe("extractLanguages", () => {
     ["an extension with a slash", "Go:\n  type: programming\n  extensions:\n  - .a/b\n", /plain file names/],
     ["a file name with a slash", "Go:\n  type: programming\n  filenames:\n  - a/b\n", /plain file names/],
     ["extensions that aren't a list", "Go:\n  type: programming\n  extensions: .go\n", /plain file names/],
+    ["a color that isn't #rrggbb", 'Go:\n  type: programming\n  color: "#0ad"\n', /isn't #rrggbb/],
+    ["a color that's a CSS name", "Go:\n  type: programming\n  color: blue\n", /isn't #rrggbb/],
   ])("refuses a language with %s", (_, yaml, error) => {
     expect(() => extractLanguages(yaml)).toThrow(error);
   });
@@ -101,7 +104,7 @@ describe("linguistFile", () => {
     expect(
       linguistFile(
         {
-          Go: { type: "programming", extensions: [".go"], filenames: ["go.work"] },
+          Go: { type: "programming", color: "#00add8", extensions: [".go"], filenames: ["go.work"] },
           Text: { type: "prose", extensions: [], filenames: [] },
         },
         ["(^|/)vendor/"],
@@ -122,7 +125,10 @@ describe("linguistFile", () => {
       licenseBlob: "c".repeat(40),
       license: "MIT, see LINGUIST-LICENSE",
       names: ["Go", "Text"],
-      files: { Go: { type: "programming", extensions: [".go"], filenames: ["go.work"] }, Text: { type: "prose" } },
+      files: {
+        Go: { type: "programming", color: "#00add8", extensions: [".go"], filenames: ["go.work"] },
+        Text: { type: "prose" },
+      },
       vendored: ["(^|/)vendor/"],
     });
   });

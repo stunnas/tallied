@@ -79,12 +79,13 @@ describe("the Languages card's figures", () => {
       ]),
     ];
     const figures = languagesFigures(file(days), CONFIG);
-    // Four languages before Other, whatever languages.top asks for: the card has five colors.
+    // Four languages before Other, whatever languages.top asks for: the card has five colors. Each carries GitHub's
+    // color for it; Other has none.
     expect(figures.languages).toEqual([
-      { name: "TypeScript", share: 0.5, lines: 400 },
-      { name: "Rust", share: 0.25, lines: 200 },
-      { name: "Go", share: 0.125, lines: 100 },
-      { name: "Python", share: 0.0625, lines: 50 },
+      { name: "TypeScript", share: 0.5, lines: 400, color: "#3178c6" },
+      { name: "Rust", share: 0.25, lines: 200, color: "#dea584" },
+      { name: "Go", share: 0.125, lines: 100, color: "#00add8" },
+      { name: "Python", share: 0.0625, lines: 50, color: "#3572a5" },
       { name: "Other", share: 0.0625, lines: 50 },
     ]);
     // COBOL is before the year; Shell and Lua count as languages although they're folded into Other.
@@ -111,7 +112,7 @@ describe("the Languages card's figures", () => {
     ];
     const figures = languagesFigures(file(days), { languages: { top: 5, minShare: 0.1 } });
     expect(figures.languages).toEqual([
-      { name: "TypeScript", share: 0.95, lines: 95 },
+      { name: "TypeScript", share: 0.95, lines: 95, color: "#3178c6" },
       { name: "Other", share: 0.05, lines: 5 },
     ]);
     expect(figures.count).toBe(2);
