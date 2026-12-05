@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { addDays } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
-import { PROFILE_LANGUAGES, profileFigures } from "./profile.ts";
+import { profileFigures } from "./profile.ts";
+import { CARD_LANGUAGES } from "./year.ts";
 
 // The year ends on 4 December 2026, the day the file was made.
 const TODAY = "2026-12-04";
@@ -92,7 +93,7 @@ describe("the profile card's figures", () => {
     const names = ["TypeScript", "Rust", "Go", "Python", "Ruby", "Java"];
     const languages = names.map((name, i) => ({ name, added: 600 - i * 100, removed: 0 }));
     const figures = profileFigures(file([day("2026-06-01", { languages })]), CONFIG, "example");
-    expect(figures.languages.map((l) => l.name)).toEqual([...names.slice(0, PROFILE_LANGUAGES), "Other"]);
+    expect(figures.languages.map((l) => l.name)).toEqual([...names.slice(0, CARD_LANGUAGES), "Other"]);
     const three = profileFigures(
       file([day("2026-06-01", { languages })]),
       { ...CONFIG, languages: { top: 3, minShare: 0 } },

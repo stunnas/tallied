@@ -1,6 +1,7 @@
 export { type ActivityFigures, activityFigures } from "./cards/activity.ts";
 export { type LanguagesFigures, languagesFigures } from "./cards/languages.ts";
-export { PROFILE_LANGUAGES, type ProfileFigures, profileFigures } from "./cards/profile.ts";
+export { type ProfileFigures, profileFigures } from "./cards/profile.ts";
+export { CARD_LANGUAGES, pastYear } from "./cards/year.ts";
 export {
   COMMIT_SIZE_BIN_TEXT,
   COMMIT_SIZE_BINS,

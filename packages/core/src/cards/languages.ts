@@ -6,15 +6,13 @@
 // - count: how many languages had lines changed, Other not counted as one, before any were folded into Other.
 // - lines: all lines changed in the year, across every language.
 
-import { addDays, generatedDay } from "../dates/day.ts";
 import { sumLanguageLines } from "../languages/language-lines.ts";
 import { OTHER_LANGUAGE } from "../languages/languages.ts";
 import { linesAndLanguages } from "../metrics/core-metrics.ts";
 import { rowsIn } from "../metrics/scope.ts";
-import { CALENDAR_DAYS } from "../metrics/time-and-style.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { PROFILE_LANGUAGES } from "./profile.ts";
+import { cardLanguageSettings, pastYear } from "./year.ts";
 
 export interface LanguagesFigures {
   /** Up to four languages and Other, largest first and Other last. */
@@ -24,10 +22,8 @@ export interface LanguagesFigures {
 }
 
 export function languagesFigures(file: DataFile, config: Pick<ResolvedConfig, "languages">): LanguagesFigures {
-  const to = generatedDay(file);
-  const span = { from: addDays(to, -(CALENDAR_DAYS - 1)), to };
-  const settings = { top: Math.min(config.languages.top, PROFILE_LANGUAGES), minShare: config.languages.minShare };
-  const languages = linesAndLanguages(file, settings, span).languages ?? [];
+  const span = pastYear(file);
+  const languages = linesAndLanguages(file, cardLanguageSettings(config), span).languages ?? [];
   const all = sumLanguageLines(rowsIn(file, span).map((row) => row.languages));
   return {
     languages: languages.map(({ name, share, added, removed }) => ({ name, share, lines: added + removed })),

@@ -102,6 +102,21 @@ describe("the Languages card's figures", () => {
     expect(languagesFigures(file(days), CONFIG).count).toBe(1);
   });
 
+  test("a language under languages.minShare is folded into Other, but still counted", () => {
+    const days = [
+      lines(FIRST, [
+        { name: "TypeScript", added: 95, removed: 0 },
+        { name: "Lua", added: 5, removed: 0 },
+      ]),
+    ];
+    const figures = languagesFigures(file(days), { languages: { top: 5, minShare: 0.1 } });
+    expect(figures.languages).toEqual([
+      { name: "TypeScript", share: 0.95, lines: 95 },
+      { name: "Other", share: 0.05, lines: 5 },
+    ]);
+    expect(figures.count).toBe(2);
+  });
+
   test("a year with no lines changed has no languages", () => {
     expect(languagesFigures(file([commit(FIRST)]), CONFIG)).toEqual({ languages: [], count: 0, lines: 0 });
   });
@@ -132,6 +147,24 @@ describe("the Activity card's figures", () => {
   test("name the time zone only when tallied.yml sets one", () => {
     expect(activityFigures(file([])).timezone).toBe("Europe/Berlin");
     expect(activityFigures(file([], { timezone: "UTC", timezoneSet: false })).timezone).toBeUndefined();
+  });
+
+  test("a year touches 53 weeks whatever weekday it starts on, since it ends on that weekday too", () => {
+    // 365 days to Sunday 3 January 2027 start on Sunday 4 January 2026; to Monday 4 January 2027, on Monday 5 January.
+    const sunday = activityFigures(file([commit("2026-01-04")], { generatedAt: "2027-01-03T12:00:00Z" }));
+    expect(sunday.weeks).toHaveLength(53);
+    expect(sunday.weeks[0]).toEqual({ monday: "2025-12-29", activeDays: 1 });
+    expect(sunday.weeks.at(-1)?.monday).toBe("2026-12-28");
+    const monday = activityFigures(file([commit("2026-01-05")], { generatedAt: "2027-01-04T12:00:00Z" }));
+    expect(monday.weeks).toHaveLength(53);
+    expect(monday.weeks[0]).toEqual({ monday: "2026-01-05", activeDays: 1 });
+    expect(monday.weeks.at(-1)?.monday).toBe("2027-01-04");
+  });
+
+  test("a single active day is a one-day streak in one week", () => {
+    const figures = activityFigures(file([commit(TODAY)]));
+    expect([figures.activeDays, figures.streak, figures.longest]).toEqual([1, 1, 1]);
+    expect(figures.weeks.filter((week) => week.activeDays > 0)).toEqual([{ monday: "2026-11-30", activeDays: 1 }]);
   });
 
   test("an empty year has every week, none active, and no streaks", () => {

@@ -8,10 +8,11 @@
 // - activeDays: days in the year with activity.
 // - timezone: the IANA zone days count in, or undefined while tallied.yml sets none and days count in UTC.
 
-import { addDays, generatedDay, weekdayOf } from "../dates/day.ts";
+import { addDays, weekdayOf } from "../dates/day.ts";
 import { isActive, rowsIn } from "../metrics/scope.ts";
-import { CALENDAR_DAYS, streaks } from "../metrics/time-and-style.ts";
+import { streaks } from "../metrics/time-and-style.ts";
 import type { DataFile } from "../schema/data-file.ts";
+import { pastYear } from "./year.ts";
 
 export interface ActivityFigures {
   readonly streak: number;
@@ -22,8 +23,7 @@ export interface ActivityFigures {
 }
 
 export function activityFigures(file: DataFile): ActivityFigures {
-  const to = generatedDay(file);
-  const from = addDays(to, -(CALENDAR_DAYS - 1));
+  const { from, to } = pastYear(file);
   const active = new Set(
     rowsIn(file, { from, to })
       .filter(isActive)

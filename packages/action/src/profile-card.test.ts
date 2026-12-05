@@ -3,13 +3,13 @@
 
 import { describe, expect, test } from "bun:test";
 import {
+  CARD_LANGUAGES,
   CARD_LAYOUTS as CONFIG_LAYOUTS,
   CARD_MODES as CONFIG_MODES,
   CARD_PRESETS as CONFIG_PRESETS,
   type DataFile,
   isKnownLanguage,
   OTHER_LANGUAGE,
-  PROFILE_LANGUAGES,
   type ProfileFigures,
   profileFigures,
   SCHEMA_VERSION,
@@ -53,7 +53,7 @@ describe("the profile card from a data file", () => {
   });
 
   test("core shows no more languages than render-cards has colors for, beside Other's", () => {
-    expect(PROFILE_LANGUAGES + 1).toBe(LANGUAGE_COLORS.length);
+    expect(CARD_LANGUAGES + 1).toBe(LANGUAGE_COLORS.length);
   });
 
   test("core's figures draw as a card that passes the card check", async () => {
