@@ -396,31 +396,6 @@
       }
     },
     {
-      "brand": "fish shell",
-      "source": "devicon",
-      "file": "icons/fish/fish-original.svg",
-      "gitBlob": "36616d6bda63eedfc63722c024e504f23a489703",
-      "languages": ["fish"],
-      "color": "own",
-      "guidelines": "https://github.com/fish-shell/fish-site/blob/master/TRADEMARKS.md",
-      "license": "GPL-2.0-only, as Simple Icons records for the fish logo; the drawing is devicon's, whose source isn't recorded",
-      "licenseFiles": [
-        {
-          "repository": "https://github.com/spdx/license-list-data",
-          "commit": "31ba1a50e5397e00a304dbadc76531740e89ee48",
-          "path": "text/GPL-2.0-only.txt",
-          "gitBlob": "17cb286430a4d8094e473d06bd7f50f40438ddba"
-        }
-      ],
-      "credit": "fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).",
-      "oneColorCredit": "fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.",
-      "oneColor": {
-        "source": "simple-icons",
-        "file": "icons/fishshell.svg",
-        "gitBlob": "5caef13721cfa810bbaceb801e97447a025dcea0"
-      }
-    },
-    {
       "brand": "Fortran",
       "source": "simple-icons",
       "file": "icons/fortran.svg",
@@ -467,31 +442,6 @@
           "gitBlob": "ff3966dd5214190efa0fdfebdb66521e4513f1cb"
         }
       ]
-    },
-    {
-      "brand": "GNU Emacs",
-      "source": "devicon",
-      "file": "icons/emacs/emacs-original.svg",
-      "gitBlob": "d4b25e889280f2a2f32e9241e6485c21955d2e30",
-      "languages": ["Emacs Lisp"],
-      "color": "own",
-      "guidelines": "https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons/README",
-      "license": "GPL-3.0-or-later",
-      "licenseFiles": [
-        {
-          "repository": "https://github.com/emacs-mirror/emacs",
-          "commit": "8cdd8b920a80e4c61270b0a90f51fb4c8db85c6e",
-          "path": "COPYING",
-          "gitBlob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
-        }
-      ],
-      "credit": "GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html), from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons (the licence text is copied from GitHub's emacs-mirror), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).",
-      "oneColorCredit": "GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons, in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons), which lists it under the GNU GPL version 2 or later; used here under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html); recoloured by Tallied on 2026-12-05.",
-      "oneColor": {
-        "source": "simple-icons",
-        "file": "icons/gnuemacs.svg",
-        "gitBlob": "fa9ccf149ae4655cca0db6cba332ce5bd5c4cc27"
-      }
     },
     {
       "brand": "Go",
