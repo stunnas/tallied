@@ -24,7 +24,7 @@ import { shownTrophies, trophies } from "../trophies/trophies.ts";
 import { type CardScope, type ScopeLabel, scopeLabel, scopeTarget } from "./scope.ts";
 import { cardLanguageSettings, cardRepos, pastYear, withColor } from "./year.ts";
 
-export interface ProfileFigures {
+interface ProfileCounts {
   readonly login: string;
   /** Non-merge commits in the past year. */
   readonly commits: number;
@@ -40,11 +40,14 @@ export interface ProfileFigures {
     readonly colorChosen?: true;
   }[];
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
-  /** Undefined on a scoped card, which names its scope. */
-  readonly repos: { readonly public: number; readonly private?: number } | undefined;
-  /** The group or repo the card counts, or undefined for all groups together. */
-  readonly scope?: ScopeLabel | undefined;
 }
+
+/** The repos counted on a card over all groups; a scoped card names its group or repo instead. */
+export type ProfileFigures = ProfileCounts &
+  (
+    | { readonly scope?: undefined; readonly repos: { readonly public: number; readonly private?: number } }
+    | { readonly scope: ScopeLabel; readonly repos?: undefined }
+  );
 
 export function profileFigures(
   file: DataFile,
@@ -61,7 +64,7 @@ export function profileFigures(
   const target = scopeTarget(scope);
   const counts = activityCounts(file, { from, to, ...target });
   const languages = linesAndLanguages(file, cardLanguageSettings(config), { from, to, ...target }).languages;
-  return {
+  const figures = {
     login,
     commits: commitStyle(file, { from, to, ...target }).commits,
     prsMerged: counts.prsMerged,
@@ -74,7 +77,6 @@ export function profileFigures(
       scope === undefined
         ? shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name }))
         : [],
-    repos: scope === undefined ? cardRepos(file) : undefined,
-    scope: scopeLabel(file, scope),
   };
+  return scope === undefined ? { ...figures, repos: cardRepos(file) } : { ...figures, scope: scopeLabel(file, scope) };
 }

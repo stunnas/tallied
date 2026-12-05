@@ -242,6 +242,11 @@ describe("readConfig refuses a config whose parts don't fit together", () => {
     ]);
   });
 
+  test("up to 20 scoped cards", () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => `    - { card: rhythm, repo: octo/r${i} }\n`).join("");
+    expect(readConfig(withSource(`cards:\n  scoped:\n${twenty}`)).ok).toBe(true);
+  });
+
   test("a scoped card for a group tallied.yml doesn't list, and the same scoped card twice", () => {
     const text = withSource(
       "cards:\n  scoped:\n    - { card: rhythm, group: Work }\n    - { card: rhythm, repo: Octo-Cat/Hello }\n    - { card: rhythm, repo: octo-cat/hello }\n",
@@ -250,6 +255,19 @@ describe("readConfig refuses a config whose parts don't fit together", () => {
       { path: "/cards/scoped/0/group", message: "names no group in groups" },
       { path: "/cards/scoped/2", message: "repeats another scoped card" },
     ]);
+    // The same group on two cards is two cards; the same card for the same group twice is a repeat.
+    expect(
+      issuesOf(
+        readConfig(
+          withSource(
+            "cards:\n  scoped:\n    - { card: rhythm, group: All }\n    - { card: activity, group: All }\n    - { card: rhythm, group: All }\n",
+          ),
+        ),
+      ),
+    ).toEqual([{ path: "/cards/scoped/2", message: "repeats another scoped card" }]);
+    // A node ID is read without knowing whether the repo is public or named: the run's resolution refuses one that
+    // isn't (cards/scope.ts), and the collector reports a hidden public repo's (source-github's collect.ts).
+    expect(readConfig(withSource(`cards:\n  scoped:\n    - { card: rhythm, repo: ${REPO_ID} }\n`)).ok).toBe(true);
     // With no groups listed, the one group there is takes the default label.
     expect(readConfig(withSource("cards:\n  scoped:\n    - { card: activity, group: All }\n")).ok).toBe(true);
   });
@@ -329,6 +347,11 @@ groups:
     ["a layout name in capitals", "cards: { layout: Signal }\n", "/cards/layout"],
     ["a preset that isn't one of the twelve", "cards: { preset: neon }\n", "/cards/preset"],
     ["a mode that isn't auto, light or dark", "cards: { mode: dim }\n", "/cards/mode"],
+    [
+      "more scoped cards than the limit",
+      `cards:\n  scoped:\n${Array.from({ length: 21 }, (_, i) => `    - { card: rhythm, repo: octo/r${i} }\n`).join("")}`,
+      "/cards/scoped",
+    ],
     ["a scoped card that isn't a card", "cards: { scoped: [{ card: split, group: All }] }\n", "/cards/scoped/0/card"],
     [
       "a scoped card with both a group and a repo",

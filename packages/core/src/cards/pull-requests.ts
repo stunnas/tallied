@@ -26,7 +26,7 @@ export interface HourRange {
   readonly toHours: number | undefined;
 }
 
-export interface PullRequestsFigures {
+interface PullRequestsCounts {
   readonly opened: number;
   readonly merged: number;
   readonly closed: number;
@@ -34,11 +34,14 @@ export interface PullRequestsFigures {
   readonly reviews: number;
   readonly commentsPerReview: number;
   readonly waitTime: { readonly kind: "firstReview" | "response"; readonly range: HourRange | undefined };
-  /** The repos counted, as year.ts's cardRepos gives them; undefined for a scoped card, which names its scope. */
-  readonly repos: { readonly public: number; readonly private?: number } | undefined;
-  /** The group or repo the card counts, or undefined for all groups together. */
-  readonly scope?: ScopeLabel | undefined;
 }
+
+/** The repos counted, as year.ts's cardRepos gives them, on a card over all groups; a scoped card names its scope. */
+export type PullRequestsFigures = PullRequestsCounts &
+  (
+    | { readonly scope?: undefined; readonly repos: { readonly public: number; readonly private?: number } }
+    | { readonly scope: ScopeLabel; readonly repos?: undefined }
+  );
 
 const medianRange = ({ bins, medianBin }: TimeBins): HourRange | undefined => {
   const bin = medianBin === undefined ? undefined : bins[medianBin];
@@ -49,7 +52,7 @@ export function pullRequestsFigures(file: DataFile, scope?: CardScope): PullRequ
   const year = scopedYear(file, scope);
   const flow = prFlow(file, year);
   const depth = reviewDepth(file, year);
-  return {
+  const figures = {
     opened: flow.opened,
     merged: flow.merged,
     closed: flow.closed,
@@ -58,9 +61,8 @@ export function pullRequestsFigures(file: DataFile, scope?: CardScope): PullRequ
     commentsPerReview: depth.commentsPerReview,
     waitTime:
       flow.firstReviewWait === undefined
-        ? { kind: "response", range: medianRange(depth.responseTime) }
-        : { kind: "firstReview", range: medianRange(flow.firstReviewWait) },
-    repos: scope === undefined ? cardRepos(file) : undefined,
-    scope: scopeLabel(file, scope),
+        ? { kind: "response" as const, range: medianRange(depth.responseTime) }
+        : { kind: "firstReview" as const, range: medianRange(flow.firstReviewWait) },
   };
+  return scope === undefined ? { ...figures, repos: cardRepos(file) } : { ...figures, scope: scopeLabel(file, scope) };
 }

@@ -3,7 +3,7 @@
 // source labels are neutral (s1, s2), secrets are given by name and never by value, private.anonymousRows and
 // named.repos take repo node IDs only, each anonymous row stores its own number, and owner IDs are refused wherever a
 // repo is expected. What it can't check offline: a group's
-// repos may be given as owner/name, which is meant for public repos only; confirming a repo is public needs the
+// repos and a scoped card's repo may be given as owner/name, which is meant for public repos only; confirming a repo is public needs the
 // sources' live data, so that check belongs to the run. Free-text fields such as group labels could still hold a
 // name or an email, which no check can rule out, so they are left to the user.
 import Type from "typebox";
@@ -117,10 +117,12 @@ const RepoRef = Type.Union([RepoNodeId, PublicRepoName], {
   description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name.",
 });
 
-const CardName = Type.Union(
-  CARD_NAMES.map((name) => Type.Literal(name)),
-  { description: `A card: ${CARD_NAMES.join(", ")}.` },
-);
+const CardName = Type.Enum(CARD_NAMES, { description: `A card: ${CARD_NAMES.join(", ")}.` });
+
+const ScopedCardSchema = Type.Union([
+  Type.Object({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
+  Type.Object({ card: CardName, repo: RepoRef }, { additionalProperties: false }),
+]);
 
 const Group = Type.Object(
   {
@@ -293,17 +295,11 @@ export const ConfigSchema = Type.Object(
             }),
           ),
           scoped: Type.Optional(
-            Type.Array(
-              Type.Union([
-                Type.Object({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
-                Type.Object({ card: CardName, repo: RepoRef }, { additionalProperties: false }),
-              ]),
-              {
-                maxItems: MAX_SCOPED_CARDS,
-                description:
-                  "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are.",
-              },
-            ),
+            Type.Array(ScopedCardSchema, {
+              maxItems: MAX_SCOPED_CARDS,
+              description:
+                "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are.",
+            }),
           ),
           trophies: Type.Optional(
             Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
@@ -373,9 +369,12 @@ export interface ResolvedConfig {
 }
 
 /** An extra card for one group, by its label, or one repo, as tallied.yml names it (owner/name or a node ID). */
-export type ScopedCard =
-  | { readonly card: (typeof CARD_NAMES)[number]; readonly group: string }
-  | { readonly card: (typeof CARD_NAMES)[number]; readonly repo: string };
+export type ScopedCard = Type.Static<typeof ScopedCardSchema>;
+
+/** The groups' labels: those tallied.yml lists, or the one default group's when it lists none. */
+export function groupLabels(config: Pick<Config, "groups">): string[] {
+  return config.groups === undefined ? [DEFAULTS.groupLabel] : config.groups.map((group) => group.label);
+}
 
 export function resolveConfig(config: Config): ResolvedConfig {
   const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;

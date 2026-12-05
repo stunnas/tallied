@@ -380,35 +380,14 @@
                 ],
                 "properties": {
                   "card": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "profile"
-                      },
-                      {
-                        "type": "string",
-                        "const": "languages"
-                      },
-                      {
-                        "type": "string",
-                        "const": "activity"
-                      },
-                      {
-                        "type": "string",
-                        "const": "rhythm"
-                      },
-                      {
-                        "type": "string",
-                        "const": "pull-requests"
-                      },
-                      {
-                        "type": "string",
-                        "const": "commit-style"
-                      },
-                      {
-                        "type": "string",
-                        "const": "projects"
-                      }
+                    "enum": [
+                      "profile",
+                      "languages",
+                      "activity",
+                      "rhythm",
+                      "pull-requests",
+                      "commit-style",
+                      "projects"
                     ],
                     "description": "A card: profile, languages, activity, rhythm, pull-requests, commit-style, projects."
                   },
@@ -428,35 +407,14 @@
                 ],
                 "properties": {
                   "card": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "profile"
-                      },
-                      {
-                        "type": "string",
-                        "const": "languages"
-                      },
-                      {
-                        "type": "string",
-                        "const": "activity"
-                      },
-                      {
-                        "type": "string",
-                        "const": "rhythm"
-                      },
-                      {
-                        "type": "string",
-                        "const": "pull-requests"
-                      },
-                      {
-                        "type": "string",
-                        "const": "commit-style"
-                      },
-                      {
-                        "type": "string",
-                        "const": "projects"
-                      }
+                    "enum": [
+                      "profile",
+                      "languages",
+                      "activity",
+                      "rhythm",
+                      "pull-requests",
+                      "commit-style",
+                      "projects"
                     ],
                     "description": "A card: profile, languages, activity, rhythm, pull-requests, commit-style, projects."
                   },

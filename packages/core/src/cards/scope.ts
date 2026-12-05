@@ -1,9 +1,10 @@
 // What a scoped card counts: one group, by its label, or one repo, by its data-file key, instead of all groups
 // together; and how a card says which. A scoped card is listed under cards.scoped in tallied.yml (schema/config.ts),
-// which names a group by its label and a repo as owner/name (public repos) or by node ID (private repos in
-// named.repos). resolveCardScope turns that into a scope the data file can answer, refusing anything that would name a
-// private repo the data file doesn't already name: a repo is a card's subject only when it has an entry of its own as
-// public or named, so a private repo with an anonymous row, or none, never gets a card.
+// which names a group by its label and a repo as owner/name (public repos only) or by node ID (any public repo, and
+// required for a private one, which must be in named.repos). resolveCardScope turns that into a scope the data file
+// can answer, refusing anything that would name a private repo the data file doesn't already name: a repo is a card's
+// subject only when it has an entry of its own as public or named, so a private repo with an anonymous row, or none,
+// never gets a card.
 
 import type { MetricScope } from "../metrics/scope.ts";
 import type { ScopedCard } from "../schema/config.ts";
@@ -33,6 +34,8 @@ export function scopedYear(
 }
 
 /** The label a card gives its scope, or undefined for a card over all groups. */
+export function scopeLabel(file: DataFile, scope: CardScope): ScopeLabel;
+export function scopeLabel(file: DataFile, scope?: CardScope): ScopeLabel | undefined;
 export function scopeLabel(file: DataFile, scope?: CardScope): ScopeLabel | undefined {
   if (scope === undefined) return undefined;
   if ("group" in scope) return { kind: "group", label: scope.group };
