@@ -9,7 +9,6 @@
 //   with the safe area's top-left corner at 0,0.
 // - What's returned is the card check's output, never the markup as built: a card the check refuses throws.
 
-import type { LanguageColorSource } from "../cards/shared/language-colors.ts";
 import { type CardCheck, checkCard } from "../check/check-card.ts";
 import { bidiSafe } from "../escape.ts";
 import type { RemoteSource } from "../fonts/remote.ts";
@@ -33,10 +32,23 @@ export const FRAME_RADIUS: Readonly<Record<CardLayout, number>> = {
   ledger: CARD.radii.ledger,
 };
 
+/** Where a card's language colors come from (core's CARD_LANGUAGE_COLORS; the Action's test keeps the two equal). */
+export const LANGUAGE_COLOR_SOURCES = ["language", "preset"] as const;
+export type LanguageColorSource = (typeof LANGUAGE_COLOR_SOURCES)[number];
+
+/** What marks each language on a card (core's CARD_LANGUAGE_MARKS; the Action's test keeps the two equal). */
+export const LANGUAGE_MARKS = ["logo", "square"] as const;
+export type LanguageMark = (typeof LANGUAGE_MARKS)[number];
+
 export interface CardLook {
   readonly layout: CardLayout;
-  /** Where language colors come from: each language's own (the default), or the preset's chart colors. */
+  /**
+   * Where language colors come from: each language's own, or the preset's chart colors. Left out, by preset
+   * (cards/shared/language-colors.ts's colorSource).
+   */
   readonly languageColors?: LanguageColorSource;
+  /** What marks each language: its logo where it has one (the default), or a square in its color. */
+  readonly languageMarks?: LanguageMark;
   readonly preset: Preset;
   readonly mode: CardMode;
   readonly width: CardWidth;

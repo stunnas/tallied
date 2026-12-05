@@ -1,9 +1,9 @@
 // What the profile card says, in every layout, worked out once from its figures: the words and numbers each layout
-// draws, the chart color each language takes, and the logo its legend mark uses.
+// draws, the color each language takes (shared/language-colors.ts), and the logo its legend mark uses.
 
 import type { CardLook } from "../../card/render.tsx";
+import type { ExtraColor } from "../../card/theme.ts";
 import type { TitlePart } from "../shared/blocks.tsx";
-import type { ColorClass } from "../shared/language-colors.ts";
 import { type ShownLanguage, shownLanguages } from "../shared/languages.tsx";
 import { count, plural } from "../shared/words.ts";
 
@@ -37,7 +37,7 @@ export interface Texts {
   readonly figures: readonly { readonly label: string; readonly value: string }[];
   readonly languages: readonly ShownLanguage[];
   /** The color classes the languages' colors need in the card's style. */
-  readonly colors: readonly ColorClass[];
+  readonly colors: readonly ExtraColor[];
   readonly trophies: readonly string[];
   readonly meta: string;
 }

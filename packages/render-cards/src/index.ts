@@ -9,6 +9,8 @@ export {
   type CardSpec,
   type CardWidth,
   FRAME_RADIUS,
+  LANGUAGE_MARKS,
+  type LanguageMark,
   type Layout,
   type LayoutContext,
   type RenderedCard,

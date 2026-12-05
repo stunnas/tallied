@@ -4,7 +4,8 @@
 //   a block beside it.
 // - Instrument: a grid of labelled figures, each a muted caption over its value in large mono.
 // - Ledger: the header over a heavy rule in the text color, section names in small capital mono, and ruled rows, each
-//   a muted label (after its mark, when it has one) and its figure at the right end.
+//   a muted label (after its mark, when it has one) and its figure at the right end (left of a language's square,
+//   where its row has one).
 // Gaps come from the space scale; rule widths from the card's tokens.
 
 import { baseline, Line } from "../../card/components.tsx";
@@ -93,7 +94,8 @@ export function ledgerSection(ctx: LayoutContext, name: string, w: number): Layo
 }
 
 /**
- * One ruled Ledger row: a muted label (after its mark, when it has one) and its figure at the right end, each centred
+ * One ruled Ledger row: a muted label (after its mark, when it has one) and its figure at the right end (left of a
+ * language's square, where it has one), each centred
  * in the row's band. The figure is fitted first, to half the row, and the label takes what's left.
  */
 function ledgerRow(

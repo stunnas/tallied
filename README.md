@@ -167,16 +167,21 @@ The Languages card (`packages/render-cards/src/cards/languages.tsx`) draws each 
 and how many lines that is, and the Activity card (`packages/render-cards/src/cards/activity.tsx`) draws the year as
 a tally, each week's active days as strokes with every fifth striking the four before it, with the streaks; core
 works out both cards' figures (`packages/core/src/cards/`). The Activity card names the time zone days count in, or
-UTC while `tallied.yml` sets none. A card's look is three settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
+UTC while `tallied.yml` sets none. A card's look is five settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each card draws all
 three, the pieces they share in `packages/render-cards/src/cards/shared/`), `preset` (any of the twelve, `signal` by default) and `mode` (`auto`, the
 default, follows the reader's light or dark scheme; `light` or `dark` fixes it). Each layout also has its own corner radius.
-`cards.languageColors` says where language colors come from: `language`, the default, draws each language in the
-color GitHub gives it (Linguist's, kept with the language list in `packages/core/src/languages/`), fitted to the card
-so its bar segment reaches 3:1 in each mode, and never two a reader could confuse on one card (the second tries its
-logo's colors, then a free chart color; `packages/render-cards/src/cards/shared/language-colors.ts`); `preset` takes the
-preset's chart colors and ends each language's row with a small square in its color. A run doesn't draw or publish
-cards yet, so these settings, like `cards.trophies`, are read and checked but change nothing until it does.
+`languageColors` says where language colors come from: `language` draws each language in its own color, its logo's
+main color where the logo is drawn in its own colors and otherwise the color GitHub gives it (Linguist's, kept with
+the language list in `packages/core/src/languages/`), fitted to the card so its bar segment reaches 3:1 in each mode
+and kept apart from the card's other languages where a color allows (a language too close to one already taken tries
+its logo's other colors, then a free chart color; `packages/render-cards/src/cards/shared/language-colors.ts`);
+`preset` takes the preset's chart colors. Left out, Monochrome and High contrast take `preset`, so their palettes stay
+theirs, and every other preset takes `language`. `languageMarks` says what marks each language: `logo`, the default,
+its logo where it has one, or `square`, a square in its color. A logo that doesn't show its language's color (one in
+black or white, or in its own colors beside a color that isn't one of them) has a small square in the language's
+color at the end of its row. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
+read and checked but change nothing until it does.
 
 ## The Action
 
@@ -236,7 +241,7 @@ the comments in `template/.github/workflows/tallied.yml` say which release the t
 
 [Apache-2.0](LICENSE). From [GitHub Linguist](https://github.com/github-linguist/linguist), under the MIT license in
 `packages/core/src/languages/LINGUIST-LICENSE`: `packages/core/src/languages/linguist-languages.json` holds
-Linguist's language names, types, extensions and file names, and its vendored-path patterns; `paths.ts` beside it
+Linguist's language names, types, colors, extensions and file names, and its vendored-path patterns; `paths.ts` beside it
 copies the path rules of its `generated.rb` and rewrites vendored patterns that backtrack badly (`VENDOR_REWRITES`) to
 equivalent forms. The fonts in `packages/render-cards/fonts/` are under the SIL Open Font License 1.1, each family
 with its `OFL.txt` (see that folder's README), and so are the Noto subsets the tests use in
@@ -255,7 +260,7 @@ language's color where the owner allows it, draw it in black or white where only
 draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or, for one
 drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
 language's name. A logo in its own colors is drawn in both modes, however faint, since the name beside it says which
-language it is, unless its owner keeps it to light or dark backgrounds.
+language it is.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 Every other language keeps the three-dot mark.

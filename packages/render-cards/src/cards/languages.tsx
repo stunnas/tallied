@@ -15,9 +15,8 @@
 import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { CARD, SPACE } from "../card/theme.ts";
+import { CARD, type ExtraColor, SPACE } from "../card/theme.ts";
 import { header, headerTexts, lineHeight, meta, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
-import type { ColorClass } from "./shared/language-colors.ts";
 import {
   bar,
   LEGEND,
@@ -54,8 +53,10 @@ import {
 import { compact, count, plural } from "./shared/words.ts";
 
 export interface LanguagesFigures {
-  /** Up to four languages and Other, largest first and Other last, each with its share from 0 to 1 and lines changed. */
-  /** Each with, where it has one, its own color (GitHub's). */
+  /**
+   * Up to four languages and Other, largest first and Other last, each with its share from 0 to 1, lines changed and,
+   * where it has one, its own color (GitHub's).
+   */
   readonly languages: readonly {
     readonly name: string;
     readonly share: number;
@@ -80,7 +81,7 @@ interface Texts {
   readonly heroCaption: string;
   readonly rows: readonly Row[];
   /** The color classes the languages' colors need in the card's style. */
-  readonly colors: readonly ColorClass[];
+  readonly colors: readonly ExtraColor[];
   /** Instrument's grid; Ledger shows the first two, the totals. */
   readonly figures: readonly LabelledFigure[];
   readonly meta: string;

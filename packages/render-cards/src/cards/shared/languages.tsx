@@ -2,23 +2,24 @@
 // The languages as every card draws them: each with its color (language-colors.ts picks it, from the language itself or
 // the preset), its share, and its mark, as one bar of shares and as a legend. Other always takes the last chart color.
 //
-// Each language's mark is its logo where it has one (language-logos.ts says how each may be drawn): tinted in the
-// language's color, or in black or white, or in its own colors, unchanged. A language with no logo, and Other, keep the
-// three-dot mark, in its color, as does a full-color logo in a mode its owner keeps it out of. With the preset's colors,
-// a logo can't show which segment of the bar is its language's, so a small square in the language's color follows its
-// share; with each language's own color, the logo, its row and its segment already match, so there's no square. A logo
-// whose licence asks for credit puts it in the card's <metadata>.
+// Each language's mark is what the look's languageMarks names. With "logo" (the default) it's the language's logo where
+// it has one (language-logos.ts says how each may be drawn): tinted in the language's color, or in black or white, or in
+// its own colors, unchanged; a language with no logo, and Other, keep the three-dot mark in its color. With "square",
+// every language is marked by a square in its color, and no logo is drawn. A mark that doesn't show the language's
+// color (a black-or-white logo, or one in its own colors when the language's color isn't one of them, as with the
+// preset's colors) leaves nothing to tie the row to its bar segment, so a small square in the language's color ends the
+// row. A logo whose licence asks for credit puts it in the card's <metadata>.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
-import type { CardMode } from "../../card/theme.ts";
+import type { CardMode, ExtraColor } from "../../card/theme.ts";
 import { SPACE } from "../../card/theme.ts";
 import { jsx } from "../../jsx/jsx-runtime.ts";
 import type { Child } from "../../jsx/render.ts";
 import { LANGUAGE_LOGOS, type LanguageLogo, type LogoNode, type OwnColorLogo } from "../language-logos.ts";
 import { lineHeight } from "./blocks.tsx";
-import { CHART_ROLES, type ColorClass, languagePaints } from "./language-colors.ts";
+import { CHART_ROLES, languagePaints } from "./language-colors.ts";
 import { percent } from "./words.ts";
 
 /** The chart colors: one per language in order, and the last always Other's, when a card takes the preset's colors. */
@@ -41,8 +42,11 @@ export interface ShownLanguage {
   readonly share: number;
   /** The class suffix its marks and bar segment are painted with: `chart-2`, or `lang-1` for its own color. */
   readonly paint: string;
-  /** Whether a square in its color follows its share: with the preset's colors only. */
+  /** Whether its mark is a square in its color, as the look's languageMarks asks. */
+  readonly square: boolean;
+  /** Whether a small square in its color ends its row, because its mark doesn't show that color. */
   readonly swatch: boolean;
+  /** The logo its mark draws; undefined for one with none, Other, and every language when the marks are squares. */
   readonly logo: LanguageLogo | undefined;
 }
 
@@ -54,14 +58,14 @@ export interface ShownLanguage {
 export function shownLanguages<T extends { readonly name: string; readonly share: number; readonly color?: string }>(
   languages: readonly T[],
   look: CardLook,
-): { readonly languages: (ShownLanguage & { readonly source: T })[]; readonly classes: readonly ColorClass[] } {
+): { readonly languages: (ShownLanguage & { readonly source: T })[]; readonly classes: readonly ExtraColor[] } {
   const visible = languages.filter((l) => l.share > 0);
-  const logoOf = (name: string) => (Object.hasOwn(LANGUAGE_LOGOS, name) ? LANGUAGE_LOGOS[name] : undefined);
+  const square = look.languageMarks === "square";
+  const logoOf = (name: string) => (square || !Object.hasOwn(LANGUAGE_LOGOS, name) ? undefined : LANGUAGE_LOGOS[name]);
   const { paints, classes } = languagePaints(
     visible.map((l) => ({ name: l.name, ...(l.color === undefined ? {} : { color: l.color }), logo: logoOf(l.name) })),
     look,
   );
-  const swatch = (look.languageColors ?? "language") === "preset";
   return {
     classes,
     languages: visible.map((l, i) => {
@@ -69,8 +73,19 @@ export function shownLanguages<T extends { readonly name: string; readonly share
       // A trademark symbol the logo's owner requires follows the name, in the legend and the alt text alike.
       const name = `${l.name}${logo?.color === "own" ? (logo.mark ?? "") : ""}`;
       const share = percent(l.share);
-      const paint = paints[i] ?? "chart-5";
-      return { name, percent: share, text: `${name} ${share}`, share: l.share, paint, swatch, logo, source: l };
+      const paint = paints[i] ?? { name: "chart-5", fromLogo: false };
+      const swatch = logo !== undefined && (logo.color === "mono" || (logo.color === "own" && !paint.fromLogo));
+      return {
+        name,
+        percent: share,
+        text: `${name} ${share}`,
+        share: l.share,
+        paint: paint.name,
+        square,
+        swatch,
+        logo,
+        source: l,
+      };
     }),
   };
 }
@@ -176,6 +191,12 @@ export function legend(
  */
 export function mark(language: ShownLanguage, row: number, mode: CardMode, size: number = LEGEND.mark): Child {
   const { logo, paint } = language;
+  if (language.square) {
+    // A square two-thirds the mark's size, centred where the logo would be.
+    const side = Math.round((size * 2) / 3);
+    const inset = (size - side) / 2;
+    return <rect class={`fill-${paint}`} x={inset} y={(row - size) / 2 + inset} width={side} height={side} />;
+  }
   const box = `translate(0 ${(row - size) / 2}) scale(${size / 24})`;
   const dots = (
     <g class={`fill-${paint}`} transform={box}>

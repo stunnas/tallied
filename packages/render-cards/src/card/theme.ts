@@ -183,8 +183,17 @@ export interface ExtraColor {
   readonly values: Readonly<Partial<Record<Mode, string>>>;
 }
 
-const extraRules = (extras: readonly ExtraColor[], mode: Mode) =>
-  extras.map((e) => `.fill-${e.name}{fill:${e.values[mode] ?? "none"}}`).join("");
+/** The extra classes' rules for a mode; refuses a name or value that isn't plain, whatever made them. */
+function extraRules(extras: readonly ExtraColor[], mode: Mode): string {
+  return extras
+    .map((e) => {
+      const value = e.values[mode];
+      if (!/^[a-z0-9-]+$/.test(e.name)) throw new Error(`"${e.name}" isn't a plain class name`);
+      if (value === undefined || !/^#[0-9a-f]{6}$/.test(value)) throw new Error(`${e.name} has no #rrggbb for ${mode}`);
+      return `.fill-${e.name}{fill:${value}}`;
+    })
+    .join("");
+}
 
 /**
  * The color classes for a preset and mode, and the card's own `extras` (such as each language's color). "auto" writes
@@ -198,7 +207,7 @@ export function themeCss(preset: Preset, mode: CardMode, extras: readonly ExtraC
     const values = colors(preset, mode);
     return `${colorRules(values, mode)}${extraRules(extras, mode)}${border(values)}@media (prefers-contrast: more){${contrast(values)}}`;
   }
-  // A logo that shows only in one scheme (cards/profile.tsx) is drawn twice on auto, each under the scheme it suits.
+  // A logo kept to one scheme (cards/shared/languages.tsx's mark) is drawn twice on auto, each under the scheme it suits.
   const schemes =
     ".only-dark{display:none}@media (prefers-color-scheme: dark){.only-light{display:none}.only-dark{display:inline}}";
   const light = colors(preset, "light");

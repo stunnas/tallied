@@ -19258,6 +19258,7 @@ var CARD_PRESETS = [
 ];
 var CARD_MODES = ["auto", "light", "dark"];
 var CARD_LANGUAGE_COLORS = ["language", "preset"];
+var CARD_LANGUAGE_MARKS = ["logo", "square"];
 var DEFAULTS = {
   countReposYouDontOwn: true,
   timezone: "UTC",
@@ -19271,7 +19272,7 @@ var DEFAULTS = {
   cardLayout: "signal",
   cardPreset: "signal",
   cardMode: "auto",
-  cardLanguageColors: "language"
+  cardLanguageMarks: "logo"
 };
 var Source = _Object_({
   label: SourceLabel,
@@ -19345,7 +19346,10 @@ var ConfigSchema = _Object_({
       description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`
     })),
     languageColors: Optional(Union(CARD_LANGUAGE_COLORS.map((name) => Literal(name)), {
-      description: `language to draw each language in its own color (GitHub's), fitted to the card; preset for the preset's chart colors. Default ${DEFAULTS.cardLanguageColors}.`
+      description: "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset and every other preset language."
+    })),
+    languageMarks: Optional(Union(CARD_LANGUAGE_MARKS.map((name) => Literal(name)), {
+      description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`
     })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
@@ -19392,7 +19396,8 @@ function resolveConfig(config) {
       layout: config.cards?.layout ?? DEFAULTS.cardLayout,
       preset: config.cards?.preset ?? DEFAULTS.cardPreset,
       mode: config.cards?.mode ?? DEFAULTS.cardMode,
-      languageColors: config.cards?.languageColors ?? DEFAULTS.cardLanguageColors,
+      languageColors: config.cards?.languageColors,
+      languageMarks: config.cards?.languageMarks ?? DEFAULTS.cardLanguageMarks,
       trophies: config.cards?.trophies ?? []
     }
   };

@@ -201,6 +201,19 @@ describe("the profile card", () => {
   });
 });
 
+describe("the profile card's language colors", () => {
+  test("carries each language's own color into the card's style, and paints its bar segment with it", async () => {
+    const languages = [
+      { name: "TypeScript", share: 0.6, color: "#3178c6" },
+      { name: "Rust", share: 0.4, color: "#dea584" },
+    ];
+    const svg = (await renderCard(profileCard({ ...FIGURES, languages }, NARROW), FONTS)).svg;
+    expect(svg).toContain(".fill-lang-1{fill:#3178c6}");
+    expect(svg).toMatch(/\.fill-lang-2\{fill:#[0-9a-f]{6}\}/);
+    expect(svg).toContain('<rect class="fill-lang-1" x="0"');
+  });
+});
+
 describe("the language marks", () => {
   const logo = (name: string) => {
     const found = LANGUAGE_LOGOS[name];
@@ -230,7 +243,8 @@ describe("the language marks", () => {
       new RegExp(`<g class="fill-mono-logo" transform="[^"]+"><path d="${exactly(logo("GraphQL"))}"/></g>`),
     );
     expect(svg).not.toMatch(/<g class="fill-chart-2" transform="[^"]+"><path/);
-    expect(svg).not.toContain('height="2"/>');
+    // No bar of its color under it, as cards once drew: the old bar was the mark's width, 2 px tall.
+    expect(svg).not.toMatch(/<rect class="fill-[a-z0-9-]+" y="[0-9.]+" width="12" height="2"/);
   });
 
   test("black-or-white means exactly black on light and white on dark, following the reader's scheme on auto", async () => {
@@ -275,22 +289,14 @@ describe("the language marks", () => {
     expect(card.alt).toContain("Languages: Python™ 50%, Jupyter Notebook® 30%, Ruby 20%.");
   });
 
-  test("a logo in its own colors is drawn in both modes, however faint, unless its owner keeps it to one", async () => {
+  test("a logo in its own colors is drawn in both modes, however faint", async () => {
     const dots = /<circle cx="5" cy="12" r="2.5"\/>/g;
-    // Erlang's logo is dark red and black, Go's light blue: both drawn on light and dark cards alike.
-    for (const name of ["Erlang", "Go"]) {
-      for (const mode of ["light", "dark"] as const)
-        expect((await legendOf([name], { ...NARROW, mode })).match(dots)).toBeNull();
+    // Erlang's logo is dark red and black, Go's light blue, Astro's mostly dark: each drawn on light and dark alike.
+    for (const name of ["Erlang", "Go", "Astro"]) {
+      for (const mode of ["light", "dark", "auto"] as const) {
+        expect([name, mode, (await legendOf([name], { ...NARROW, mode })).match(dots)]).toEqual([name, mode, null]);
+      }
     }
-    // Astro's owner keeps its logo to light backgrounds: three dots on dark, and both on auto, each in its scheme.
-    expect((await legendOf(["Astro"], { ...NARROW, mode: "light" })).match(dots)).toBeNull();
-    expect((await legendOf(["Astro"], { ...NARROW, mode: "dark" })).match(dots)).toHaveLength(1);
-    const auto = await legendOf(["Astro"], { ...NARROW, mode: "auto" });
-    expect(auto).toMatch(/<g class="only-light"><g transform="[^"]+">/);
-    expect(auto).toMatch(/<g class="only-dark"><g class="fill-[a-z0-9-]+"[^>]*><circle cx="5"/);
-    expect(auto).toContain(
-      ".only-dark{display:none}@media (prefers-color-scheme: dark){.only-light{display:none}.only-dark{display:inline}}",
-    );
   });
 
   test("a language with no logo, and Other, keep the three-dot mark, whatever the name", async () => {

@@ -58,8 +58,8 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
     look,
     title: `Tallied profile card for @${figures.login}`,
     description: description(figures, t),
-    // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
     colors: t.colors,
+    // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
     credits: logoCredits(t.languages, look.mode),
     texts: [
       ...layout.texts(t, figures, look),
