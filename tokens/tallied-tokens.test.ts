@@ -280,6 +280,16 @@ describe("preset themes", () => {
           }
         }
       });
+
+      test(`${id} ${mode}: a black-or-white logo is at least 3:1 on the card and the page`, () => {
+        const extensions = group(file, "card").$extensions;
+        if (!isGroup(extensions)) throw new Error("card has no $extensions");
+        const logo = (extensions["tallied.mono-logo"] as Record<string, string>)[mode] ?? "";
+        for (const ground of MARK_GROUNDS) {
+          const pair = `mono-logo on ${ground}`;
+          expect({ pair, passes: contrastRatio(logo, hexAt(colors(), ground)) >= 3 }).toEqual({ pair, passes: true });
+        }
+      });
     }
   }
 });
