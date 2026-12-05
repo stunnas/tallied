@@ -7,9 +7,10 @@
 // repo), so the check reads exactly as a run does, with nothing stood in: the user is the checked account, looked up by
 // login, and the source's owner is the account the installation belongs to, which owns this repo.
 //
-// The check reads public data only, and enforces that itself rather than trusting the token: before collecting it asks
-// GitHub for the token's private repos and goes on only when GitHub refuses or lists none, stopping when it lists one
-// or doesn't answer; and it fails on any private repo collected.
+// The check reads public data only, and enforces that itself rather than trusting the token: before collecting it reads
+// the repos the token's installation can read and goes on only when GitHub marks every one public, stopping on any
+// other, on a refusal (a token that isn't an installation's) and on no answer; and it fails on any private repo
+// collected.
 //
 // A check that silently read nothing would pass, so it also proves it read: the account's activity in one repo over a
 // fixed, past span must match KNOWN exactly. Those days can't change, so a mismatch means GitHub, or Tallied's reading
@@ -18,7 +19,6 @@
 import { readConfig, readDataFile } from "@tallied/core";
 import {
   type Client,
-  ClientError,
   type CollectInput,
   type CollectResult,
   collect,
@@ -57,25 +57,24 @@ export const KNOWN = {
 
 const FIGURES = ["commits", "prsOpened", "prsMerged", "releases"] as const;
 
-/** The read that asks for the token's own private repos; the workflow's token is refused it. */
-const PRIVATE_REPOS_PATH = "/user/repos?visibility=private&per_page=1";
-
-/** HTTP statuses that mean GitHub refused the token the read, rather than failed to answer. */
-const REFUSED = new Set([401, 403, 404]);
+/** The installation's own repos, the ones an App installation token can read beyond public data. */
+const INSTALLATION_REPOS_PATH = "/installation/repositories?per_page=100";
 
 /**
- * Whether the token can list a private repo of its own: "none" when GitHub refuses the read or lists none, "some" when
- * it lists one, and "unknown" when it doesn't answer or answers something else, which the check treats as a stop.
+ * Whether the token can read a private repo: "none" when its installation lists only repos GitHub marks public, "some"
+ * when it lists any other, and "unknown" when GitHub refuses the read (the token isn't an installation's), doesn't
+ * answer, answers something else, or lists more repos than one page, all of which the check treats as a stop.
  */
 export async function privateRepoAccess(client: Client): Promise<"none" | "some" | "unknown"> {
-  let repos: unknown;
+  let answer: { total_count?: unknown; repositories?: unknown };
   try {
-    repos = await client.rest<unknown>(PRIVATE_REPOS_PATH);
-  } catch (error) {
-    return error instanceof ClientError && error.status !== undefined && REFUSED.has(error.status) ? "none" : "unknown";
+    answer = await client.rest<{ total_count?: unknown; repositories?: unknown }>(INSTALLATION_REPOS_PATH);
+  } catch {
+    return "unknown";
   }
-  if (!Array.isArray(repos)) return "unknown";
-  return repos.length === 0 ? "none" : "some";
+  const repos = answer?.repositories;
+  if (!Array.isArray(repos) || answer.total_count !== repos.length) return "unknown";
+  return repos.every((repo) => (repo as { private?: unknown })?.private === false) ? "none" : "some";
 }
 
 /** Where the collected activity differs from KNOWN, one line per figure, or nothing when it matches. */

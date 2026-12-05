@@ -29,8 +29,7 @@ const CONFIG = [
 /**
  * A stand-in for GitHub as the workflow's token sees it: an App installation token, installed on the account's own
  * repo. GraphQL's viewer is the App's bot, so any read of it fails here; the user and the owner are read by login and
- * number, the installation lists the one repo, and its own repo list (`/user/repos`) is refused with a 403.
- * `privateRepos` makes it a token that can list private repos.
+ * number, and the installation lists the one public repo. `privateRepos` adds a private repo to the installation.
  */
 function workflowToken(seen: string[] = [], privateRepos = false): Client {
   return {
@@ -45,9 +44,10 @@ function workflowToken(seen: string[] = [], privateRepos = false): Client {
     },
     async rest<T>(path: string): Promise<T> {
       seen.push(path);
-      if (privateRepos && path.startsWith("/user/repos?")) return [{ private: true }] as T;
       if (path.startsWith("/installation/repositories?")) {
-        return { repositories: [{ owner: { id: PROFILE.databaseId } }] } as T;
+        const repos = [{ private: false, owner: { id: PROFILE.databaseId } }];
+        if (privateRepos) repos.push({ private: true, owner: { id: PROFILE.databaseId } });
+        return { total_count: repos.length, repositories: repos } as T;
       }
       if (path === `/user/${PROFILE.databaseId}`) return { login: PROFILE.login } as T;
       throw new ClientError(`a REST read failed: GitHub answered 403 (${path})`, 403);
@@ -135,19 +135,22 @@ const restAnswering = (answer: unknown): Client => ({
 });
 
 describe("privateRepoAccess", () => {
-  test("is none when GitHub refuses the token its repo list, or lists none", async () => {
+  test("is none when the installation lists only repos GitHub marks public, or none", async () => {
     expect(await privateRepoAccess(workflowToken())).toBe("none");
-    for (const status of [401, 404]) {
-      expect(await privateRepoAccess(restAnswering(new ClientError("refused", status)))).toBe("none");
-    }
-    expect(await privateRepoAccess(restAnswering([]))).toBe("none");
+    expect(await privateRepoAccess(restAnswering({ total_count: 0, repositories: [] }))).toBe("none");
   });
 
-  test("is some when the token lists a private repo", async () => {
+  test("is some when the installation lists a repo GitHub doesn't plainly mark public", async () => {
     expect(await privateRepoAccess(workflowToken([], true))).toBe("some");
+    expect(await privateRepoAccess(restAnswering({ total_count: 1, repositories: [{}] }))).toBe("some");
   });
 
-  test("is unknown when GitHub doesn't answer, fails, or answers something else", async () => {
+  test("is unknown when GitHub refuses (no installation token), doesn't answer, fails, or answers something else", async () => {
+    for (const status of [401, 403, 404]) {
+      expect(await privateRepoAccess(restAnswering(new ClientError("refused", status)))).toBe("unknown");
+    }
+    const page = Array.from({ length: 100 }, () => ({ private: false }));
+    expect(await privateRepoAccess(restAnswering({ total_count: 101, repositories: page }))).toBe("unknown");
     expect(await privateRepoAccess(restAnswering(new ClientError("GitHub answered 502", 502)))).toBe("unknown");
     expect(await privateRepoAccess(restAnswering(new ClientError("no answer from GitHub")))).toBe("unknown");
     expect(await privateRepoAccess(restAnswering(new TypeError("fetch failed")))).toBe("unknown");
