@@ -37,7 +37,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
-import { count, plural } from "./shared/words.ts";
+import { clockHour, count, plural } from "./shared/words.ts";
 
 export interface RhythmFigures {
   /** Commits by hour of day, 24 entries from midnight. */
@@ -76,8 +76,8 @@ const HOUR_TICKS = [0, 6, 12, 18];
 /** Between the hour chart's columns and the weekday chart's, from the space scale. */
 const GAPS = { hour: SPACE[1], weekday: SPACE[3] };
 
-/** An hour of the day as a clock reads it: "12 am", "9 pm". */
-export const clockHour = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
+/** An hour of the day as a clock reads it (shared/words.ts), re-exported for the cards that name hours. */
+export { clockHour };
 
 /** Minutes as hours and minutes, rounded first: "1h 34m", or minutes alone under an hour; `spaced`, "1 h 34 m". */
 export function duration(minutes: number, spaced = false): string {

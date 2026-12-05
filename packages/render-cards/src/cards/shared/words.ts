@@ -29,3 +29,6 @@ export function reposText(repos: { readonly public: number; readonly private?: n
     ? `${plural(repos.public, "public repo", "public repos")}${separator}private work counted, not named`
     : `${plural(repos.public + repos.private, "repo", "repos")}${separator}${count(repos.private)} private, counted, not named`;
 }
+
+/** An hour of the day as a clock reads it: "12 am", "9 pm". */
+export const clockHour = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;

@@ -180,13 +180,16 @@ in ranges too, so they show as "< 50". The Projects card (`packages/render-cards
 many public and named repos had activity in the year, how many of those are active or quiet (no activity of the user's
 in the last 180 days), stars, followers, releases and test share, and, wide, the top three public repos by stars; a private
 repo is never listed by name. The Split card (`packages/render-cards/src/cards/split.tsx`) draws where the work went,
-public against private, for every user with no setting: the public share of commits, lines changed, PRs merged, reviews
-given and the top language on each side, and commits by hour on each side. The data file keeps no split of its own:
-every public repo has rows of its own, so the public side adds those up and the private side is the totals less them
-(`packages/core/src/cards/split.ts`). That's exact for everything a row adds up but not for sessions, which run across
-repos, so the card leaves them out. Named private repos count as private, and the private side never names a repo; with
-one private repo, its activity is drawn as "private". Core works out
-every card's figures (`packages/core/src/cards/`). The Activity and Rhythm cards name the time zone they count in, or
+public against private, for every user with no setting: the public share of commits; lines changed, PRs merged, reviews
+given and the top language on each side; and commits by hour on each side, each chart naming its busiest hours. Its
+commits skip merges and its commits by hour include them, as on the Commit style and Rhythm cards. The data file keeps
+no split of its own: every repo it lists as public has rows of its own, so the public side adds those up and the
+private side is the totals less them (`packages/core/src/cards/split.ts`). Private repos count as private, named or
+not; so does a public repo of a source owner that isn't in `named.owners`, which is collected as private so its name
+never shows, so its work is drawn as private until that owner is named. That's exact for everything a row adds up but
+not for sessions, which run across repos, so the card leaves them out. The private side never names a repo; with one
+private repo, its activity is drawn as "private". Core works out
+every card's figures (`packages/core/src/cards/`). The Activity, Rhythm and Split cards name the time zone they count in, or
 UTC while `tallied.yml` sets none. A card's look is seven settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each card draws all
 three, the pieces they share in `packages/render-cards/src/cards/shared/`), `preset` (any of the twelve, `signal` by default) and `mode` (`auto`, the
@@ -208,7 +211,7 @@ either source and fitted the same way, with the language's logo tinted in it so 
 languages, Other included, keep apart from it where a color allows (under `preset`, by passing over chart colors too
 close to it), and leaving a language out restores its default color.
 
-`cards.scoped` lists extra cards, up to 20, each any of the seven (`profile`, `languages`, `activity`, `rhythm`,
+`cards.scoped` lists extra cards, up to 20, each any of these seven (the Split card isn't one) (`profile`, `languages`, `activity`, `rhythm`,
 `pull-requests`, `commit-style`, `projects`) counting one group, by the label `groups` gives it (or `All` when `groups`
 lists none), or one repo: a public repo as `owner/name`, or a private repo in `named.repos` by its node ID, as
 `tallied.yml` names private repos everywhere. A private repo with no name, or with an anonymous row, never gets a card,
