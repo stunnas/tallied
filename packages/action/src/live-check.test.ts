@@ -280,7 +280,7 @@ describe("liveCheck", () => {
       { client: restAnswering(new ClientError("GitHub answered 503", 503)) },
     );
     expect(result.problems).toEqual([
-      "live check: GitHub didn't say whether the token sees private repos, so nothing was read",
+      "live check: GitHub didn't show that the token reads public repos only (it must be an App installation token whose installation lists at most 100 repos), so nothing was read",
     ]);
     expect(called).toBe(false);
   });

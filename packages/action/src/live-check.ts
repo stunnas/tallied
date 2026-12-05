@@ -99,7 +99,7 @@ export interface LiveCheckInput {
   readonly configText: string;
   /** The config's path, for problem messages. */
   readonly configName: string;
-  /** The workflow's own token, or any token that sees no private repo. */
+  /** The workflow's own token, or an App installation token whose installation can read only public repos. */
   readonly token: string;
   readonly now: Date;
   /** Tests stand in for GitHub and for collect. */
@@ -127,7 +127,9 @@ export async function liveCheck(input: LiveCheckInput): Promise<LiveCheckResult>
   }
   if (access === "unknown") {
     return finish(
-      ["live check: GitHub didn't say whether the token sees private repos, so nothing was read"],
+      [
+        "live check: GitHub didn't show that the token reads public repos only (it must be an App installation token whose installation lists at most 100 repos), so nothing was read",
+      ],
       undefined,
     );
   }
