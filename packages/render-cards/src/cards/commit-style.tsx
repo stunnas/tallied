@@ -72,7 +72,7 @@ export interface CommitStyleFigures {
   readonly commits: number;
   /** The size range, in lines changed, holding the middle commit; undefined with none or where lines aren't shown. */
   readonly typicalSize: CountRange | undefined;
-  /** The most common types, largest first, each with its share of the typed commits. */
+  /** The most common types, largest first, each with its share of the non-merge commits. */
   readonly types: readonly { readonly type: CommitTypeName; readonly share: number }[];
   /** The share of every other type, and of commits with none. */
   readonly other: number;
@@ -159,7 +159,7 @@ function description(figures: CommitStyleFigures, parts: readonly LabelledPart[]
       : `a typical commit changes ${spokenBelow(figures.typicalSize)} lines`;
   const subject =
     figures.subjectLength === undefined
-      ? "no median subject length"
+      ? "no median subject length" // Only with no commits, which returns above; kept for the type.
       : `median subject length ${spokenBelow(figures.subjectLength)} characters`;
   const small =
     figures.smallShare === undefined

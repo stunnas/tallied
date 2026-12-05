@@ -173,11 +173,11 @@ PR times are kept only in ranges, so a median shows as its range's upper end ("<
 and the wait figure is the median wait for a first review where `firstReviewTimes` publishes it, otherwise the user's
 own review response. The Commit style card (`packages/render-cards/src/cards/commit-style.tsx`) draws the typical
 commit's size, the four most common Conventional Commit types with the rest as Other, how many messages follow
-Conventional Commits, the median subject length and the share of small commits; sizes and subject lengths are kept only
+Conventional Commits, the median subject length and the share of small commits, merges skipped; sizes and subject lengths are kept only
 in ranges too, so they show as "< 50". The Projects card (`packages/render-cards/src/cards/projects.tsx`) draws how
-many public and named repos had activity in the year, how many of all of them are active or quiet (no activity of the
-user's in 180 days), stars, followers, releases and test share, and, wide, the top three public repos by stars; a private
-repo is never listed by name. The Commit style card skips merges throughout. Core works out
+many public and named repos had activity in the year, how many of those are active or quiet (no activity of the user's
+in the last 180 days), stars, followers, releases and test share, and, wide, the top three public repos by stars; a private
+repo is never listed by name. Core works out
 every card's figures (`packages/core/src/cards/`). The Activity and Rhythm cards name the time zone they count in, or
 UTC while `tallied.yml` sets none. A card's look is seven settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
 with a hero number; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each card draws all

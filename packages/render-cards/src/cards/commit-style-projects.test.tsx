@@ -26,7 +26,8 @@ const STYLE: CommitStyleFigures = {
 const PROJECTS: ProjectsFigures = {
   reposActive: 12,
   active: 9,
-  quiet: 4,
+  quiet: 3,
+  quietAfterDays: 180,
   stars: 1210,
   followers: 214,
   releases: 14,
@@ -161,7 +162,7 @@ describe("the projects card", () => {
   test("says the repos, their state, the reach and the top repos in its alt text", async () => {
     const { alt } = await renderCard(projectsCard(PROJECTS, look("signal")), FONTS);
     expect(alt).toBe(
-      "Projects, past year: 12 public and named repos with activity. Of 13 public and named repos, 9 active and 4 quiet, with no activity in 180 days. 1,210 stars, 214 followers, 14 releases; test share 31%. Top public repos: example/tallied, 1,234 stars, 6 releases; example/ferrule, 264 stars, 1 release; example/dotfiles, 1 star, no releases. Across 12 repos, 3 private, counted, not named.",
+      "Projects, past year: 12 public and named repos with activity: 9 active and 3 quiet, with none in the last 180 days. 1,210 stars, 214 followers, 14 releases; test share, by lines changed, 31%. Top public repos: example/tallied, 1,234 stars, 6 releases; example/ferrule, 264 stars, 1 release; example/dotfiles, 1 star, no releases. Across 12 repos, 3 private, counted, not named.",
     );
   });
 
@@ -199,7 +200,7 @@ describe("the projects card", () => {
     const room = CARD.widths.narrow - CARD.padding * 2 - 2;
     const active = [...svg.matchAll(/<rect class="fill-accent" x="0" width="([0-9.]+)" height="8"/g)];
     expect(active).toHaveLength(1);
-    expect(Number(active[0]?.[1])).toBeCloseTo((room * 9) / 13, 1);
+    expect(Number(active[0]?.[1])).toBeCloseTo((room * 9) / 12, 1);
     // Quiet is outlined, square where it meets Active and round at the bar's end; its swatch is outlined too.
     expect(svg).toContain('<path class="stroke-text-muted" fill="none" stroke-width="1" d="M');
     expect(svg).toMatch(
@@ -207,7 +208,7 @@ describe("the projects card", () => {
     );
     const lines = await textsOf(svg);
     expect(lines).toContain("Active 9");
-    expect(lines).toContain("Quiet 4");
+    expect(lines).toContain("Quiet 3");
   });
 
   test("an empty year draws an empty bar, no repo list, and dashes for what isn't there", async () => {
@@ -215,6 +216,7 @@ describe("the projects card", () => {
       reposActive: 0,
       active: 0,
       quiet: 0,
+      quietAfterDays: 180,
       stars: 0,
       followers: undefined,
       releases: 0,
@@ -228,7 +230,7 @@ describe("the projects card", () => {
       const lines = await textsOf(card.svg);
       expect(lines).not.toContain("REPOS");
       expect(card.alt).toContain("followers not shown");
-      expect(card.alt).toContain("test share not shown. No public repos to list.");
+      expect(card.alt).toContain("test share, by lines changed, not shown. No public repos to list.");
     }
   });
 });

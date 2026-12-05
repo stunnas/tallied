@@ -54,12 +54,10 @@ import { compact, count, percent, plural, reposText } from "./shared/words.ts";
 export interface ProjectsFigures {
   /** Public and named repos the user was active in over the year. */
   readonly reposActive: number;
-  /**
-   * Every public and named repo, not only those with activity in the year: active within the last 180 days (core's
-   * DORMANT_AFTER_DAYS), and the rest, quiet.
-   */
+  /** Of those, active within the last `quietAfterDays` days, and quiet before that; the two add up to reposActive. */
   readonly active: number;
   readonly quiet: number;
+  readonly quietAfterDays: number;
   readonly stars: number;
   readonly followers: number | undefined;
   readonly releases: number;
@@ -122,7 +120,7 @@ function textsOf(figures: ProjectsFigures): Texts {
       stars: stars(repo.stars),
       releases: releaseCount(repo.releases),
     })),
-    meta: `Across ${reposText(figures.repos)}`,
+    meta: `Across ${reposText(figures.repos)} · test share by lines changed`,
   };
 }
 
@@ -134,7 +132,7 @@ function description(figures: ProjectsFigures): string {
   const followers =
     figures.followers === undefined ? "followers not shown" : plural(figures.followers, "follower", "followers");
   const tests = figures.testShare === undefined ? "not shown" : percent(figures.testShare);
-  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity. Of ${plural(figures.active + figures.quiet, "public or named repo", "public and named repos")}, ${count(figures.active)} active and ${count(figures.quiet)} quiet, with no activity in 180 days. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
+  return `Projects, past year: ${plural(figures.reposActive, "public or named repo", "public and named repos")} with activity: ${count(figures.active)} active and ${count(figures.quiet)} quiet, with none in the last ${plural(figures.quietAfterDays, "day", "days")}. ${plural(figures.stars, "star", "stars")}, ${followers}, ${plural(figures.releases, "release", "releases")}; test share, by lines changed, ${tests}. ${top} Across ${reposText(figures.repos, ", ")}.`;
 }
 
 export function projectsCard(figures: ProjectsFigures, look: CardLook): CardSpec {
