@@ -366,7 +366,7 @@
             }
           },
           "maxProperties": 100,
-          "description": "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick; still fitted to reach 3:1 on the card. Leave a language out for its default color."
+          "description": "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules); still fitted to reach 3:1 on the card. Leave a language out for its default color."
         },
         "trophies": {
           "type": "array",

@@ -324,8 +324,13 @@ groups:
       "/cards/languageColorOverrides/Go",
     ],
     [
-      "a picked color for an object's own key, not a language",
-      'cards: { languageColorOverrides: { __proto__: "#000000", constructor: "#000000" } }\n',
+      "a picked color for __proto__, not a language",
+      'cards: { languageColorOverrides: { __proto__: "#000000" } }\n',
+      "/cards/languageColorOverrides/__proto__",
+    ],
+    [
+      "a picked color for constructor, not a language",
+      'cards: { languageColorOverrides: { constructor: "#000000" } }\n',
       "/cards/languageColorOverrides/constructor",
     ],
     [
