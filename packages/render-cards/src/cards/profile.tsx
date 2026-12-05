@@ -47,7 +47,7 @@ function description(figures: ProfileFigures, t: Texts): string {
     figures.repos.private === undefined
       ? `${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named)`
       : `${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named)`;
-  return `@${figures.login}, past year: ${commits}, ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
+  return `@${figures.login}, past year: ${commits} (merges skipped), ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {
