@@ -250,7 +250,7 @@ const bar = (ctx: LayoutContext, t: Texts, w: number) => barWithLegend(ctx, t.pa
 const stackedCharts = (ctx: LayoutContext, t: Texts, w: number) =>
   stack([columnChart(ctx, t.publicHours, w, SPACE[1]), columnChart(ctx, t.privateHours, w, SPACE[1])], SPACE[4]);
 
-/** The two hour charts side by side, as Rhythm sets its two charts when wide. */
+/** The two hour charts side by side, each half the width. */
 const sideBySideCharts = (ctx: LayoutContext, t: Texts, w: number): Layout =>
   sideBySide(
     columnChart(ctx, t.publicHours, halfOf(w, SPACE[6]), SPACE[1]),
@@ -291,19 +291,20 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
 function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   // Wide, the bar and table sit beside the charts, each half the width, so the table's values sit near its labels.
-  const half = ledgerHalf(w);
+  const half = halfOf(w, SPACE[6]);
   const body =
     look.width === "wide"
       ? [
-          ledgerSideBySide(
+          sideBySide(
             stack([bar(ctx, t, half), sideTable(ctx, t, half)], SPACE[4]),
             stackedCharts(ctx, t, half),
             w,
+            SPACE[6],
           ),
         ]
       : [bar(ctx, t, w), sideTable(ctx, t, w), stackedCharts(ctx, t, w)];
   return stack(
-    [header(ctx, t.title, w, WORDMARKS.instrument), figureGrid(ctx, t.figures, w, 3, 2), ...body, meta(ctx, t.meta, w)],
+    [header(ctx, t.title, w, WORDMARKS.instrument), figureGrid(ctx, t.figures, w, 3), ...body, meta(ctx, t.meta, w)],
     INSTRUMENT.gap,
   );
 }
