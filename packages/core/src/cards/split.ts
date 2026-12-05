@@ -3,8 +3,8 @@
 //
 // The data file keeps no split of its own: every repo it lists as public has rows of its own, so the public side adds
 // those up, and the private side is the all-groups totals less the public side. Private repos count as private, named
-// or not, with an anonymous row or none; so does a public repo of a source owner that isn't in named.owners, which is
-// collected as private so its name, which shows the owner, is never published. That is exact for everything a row adds
+// or not, with an anonymous row or none, and so do the public repos collected as private, whose names would show
+// their owner (source-github's collect.ts header has the rule). That is exact for everything a row adds
 // up, but not for sessions, which run across repos, so the card leaves sessions out. The private side never names a
 // repo: only its totals, its hours and its top language are shown.
 //

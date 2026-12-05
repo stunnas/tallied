@@ -1,5 +1,6 @@
 // What every card counts over: the past year, the 365 days ending on the day the data file was made (the same year the
-// trophies read, trophies/year.ts), how many languages a card can show, and the color each language takes.
+// trophies read, trophies/year.ts), how many languages a card can show, the color each language takes, and the busiest
+// entries of a count (busiestOf), every one of a tie, as the Rhythm and Split cards name their busiest hours.
 
 import { addDays, generatedDay } from "../dates/day.ts";
 import { languageColor } from "../languages/languages.ts";
