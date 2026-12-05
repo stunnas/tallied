@@ -1,11 +1,15 @@
 /** @jsxImportSource @tallied/render-cards */
 // A segmented bar, as the Languages bar and the Pull requests card's merged-and-closed bar draw it: one segment per
-// part, each its share of the width and its own paint, a gap between them, and round ends from a clip the shape of the
-// whole bar. With nothing to show it's an outline in the subtle border color, so an empty bar can't be taken for a
-// full one in a preset where the border and a segment's color are close (High contrast). Sizes come from the space scale.
+// part, each its share of the width (but at least SEGMENT_LEAST, taken from the largest, so a tiny share still shows),
+// filled in its own paint or, where a part asks, outlined in it, a gap between them, and round ends. Filled segments get
+// their round ends from a clip the shape of the whole bar; an outlined one is drawn as its own path, square where it
+// meets a neighbour and round at the bar's end, so its stroke isn't cut. With nothing to show, the bar is an outline in
+// the subtle border color, the only part of a bar drawn in that color, so it can't be taken for a filled bar in a preset
+// where a segment's color and the border are close (High contrast). Sizes come from the space scale.
 
 import type { Layout } from "../../card/render.tsx";
 import { CARD, SPACE } from "../../card/theme.ts";
+import type { Child } from "../../jsx/render.ts";
 
 export const BAR = { height: SPACE[3], gap: SPACE[1] };
 
@@ -23,54 +27,92 @@ export interface BarPart {
 export function segmentedBar(parts: readonly BarPart[], w: number, id: string): Layout {
   const shown = parts.filter((part) => part.share > 0);
   if (shown.length === 0) {
-    const inset = CARD.borderWidth / 2;
-    return {
-      height: BAR.height,
-      tree: (
-        <rect
-          class="stroke-border-subtle"
-          fill="none"
-          stroke-width={CARD.borderWidth}
-          x={inset}
-          y={inset}
-          width={w - CARD.borderWidth}
-          height={BAR.height - CARD.borderWidth}
-          rx={(BAR.height - CARD.borderWidth) / 2}
-        />
-      ),
-    };
+    return { height: BAR.height, tree: outlineRect("border-subtle", 0, 0, w, BAR.height, BAR.height / 2) };
   }
   const room = w - BAR.gap * (shown.length - 1);
+  const widths = leastWidths(
+    shown.map((part) => room * part.share),
+    room,
+  );
   let x = 0;
-  const segments = shown.map((part) => {
-    const sw = room * part.share;
-    const inset = CARD.borderWidth / 2;
-    const segment =
-      part.outline === true ? (
-        <rect
-          class={`stroke-${part.paint}`}
-          fill="none"
-          stroke-width={CARD.borderWidth}
-          x={x + inset}
-          y={inset}
-          width={Math.max(0, sw - CARD.borderWidth)}
-          height={BAR.height - CARD.borderWidth}
-        />
-      ) : (
-        <rect class={`fill-${part.paint}`} x={x} width={sw} height={BAR.height} />
-      );
+  const filled: Child[] = [];
+  const outlined: Child[] = [];
+  shown.forEach((part, i) => {
+    const sw = widths[i] ?? 0;
+    if (part.outline === true) {
+      outlined.push(outlinePath(part.paint, x, sw, i === 0, i === shown.length - 1));
+    } else {
+      filled.push(<rect class={`fill-${part.paint}`} x={x} width={sw} height={BAR.height} />);
+    }
     x += sw + BAR.gap;
-    return segment;
   });
   return {
     height: BAR.height,
     tree: (
-      <g clip-path={`url(#${id})`}>
-        <clipPath id={id}>
-          <rect width={w} height={BAR.height} rx={BAR.height / 2} />
-        </clipPath>
-        {segments}
-      </g>
+      <>
+        <g clip-path={`url(#${id})`}>
+          <clipPath id={id}>
+            <rect width={w} height={BAR.height} rx={BAR.height / 2} />
+          </clipPath>
+          {filled}
+        </g>
+        {outlined}
+      </>
     ),
   };
+}
+
+/** The least a shown segment is drawn: wide enough to see, and for an outline, to stroke both its sides. */
+export const SEGMENT_LEAST = SPACE[2];
+
+/** `widths` with any under SEGMENT_LEAST raised to it, the difference taken from the largest. */
+function leastWidths(widths: readonly number[], room: number): number[] {
+  const out = [...widths];
+  const short = out.reduce((sum, sw) => sum + Math.max(0, SEGMENT_LEAST - sw), 0);
+  if (short === 0 || out.length < 2) return out;
+  const largest = out.indexOf(Math.max(...out));
+  return out.map((sw, i) =>
+    i === largest ? Math.max(SEGMENT_LEAST, sw - short) : Math.min(room, Math.max(SEGMENT_LEAST, sw)),
+  );
+}
+
+/**
+ * An outlined segment from `x`, `sw` wide: a path whose stroke sits inside the segment, with a round end where it's the
+ * bar's first or last segment (`roundStart`, `roundEnd`) and a square one where it meets a neighbour.
+ */
+function outlinePath(paint: string, x: number, sw: number, roundStart: boolean, roundEnd: boolean): Child {
+  const inset = CARD.borderWidth / 2;
+  const [x0, x1, y0, y1] = [x + inset, x + sw - inset, inset, BAR.height - inset];
+  const r = (y1 - y0) / 2;
+  const start = roundStart ? r : 0;
+  const end = roundEnd ? r : 0;
+  const d = [
+    `M${x0 + start} ${y0}`,
+    `H${x1 - end}`,
+    roundEnd ? `A${r} ${r} 0 0 1 ${x1 - end} ${y1}` : `V${y1}`,
+    `H${x0 + start}`,
+    roundStart ? `A${r} ${r} 0 0 1 ${x0 + start} ${y0}` : `V${y0}`,
+    "Z",
+  ].join("");
+  return <path class={`stroke-${paint}`} fill="none" stroke-width={CARD.borderWidth} d={d} />;
+}
+
+/**
+ * A `w` by `h` rectangle at (`x`, `y`) outlined in `paint`, its stroke drawn inside it, so an outline and a fill of the
+ * same size line up; `rx` rounds its corners (from the rectangle's edge, the stroke's corners follow).
+ */
+export function outlineRect(paint: string, x: number, y: number, w: number, h: number, rx = 0): Child {
+  const inset = CARD.borderWidth / 2;
+  return (
+    <rect
+      class={`stroke-${paint}`}
+      fill="none"
+      stroke-width={CARD.borderWidth}
+      x={x + inset}
+      y={y + inset}
+      width={Math.max(0, w - CARD.borderWidth)}
+      height={Math.max(0, h - CARD.borderWidth)}
+      {...(rx > 0 ? { rx: Math.max(0, rx - inset) } : {})}
+    />
+  );
 }

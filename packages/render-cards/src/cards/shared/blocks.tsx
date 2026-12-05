@@ -113,7 +113,7 @@ export const META_BREAK = " · ";
 
 /**
  * The meta line, in muted captions, under a hairline rule unless `ruled` is false. With `breaks`, a line too long for
- * `w` breaks after a META_BREAK onto a second line (breakInTwo; its pieces are wordSplits(text, META_BREAK), which the
+ * `w` breaks at a META_BREAK, which is dropped, onto a second line (breakInTwo; its pieces are wordSplits(text, META_BREAK), which the
  * card's texts must list).
  */
 export function meta(
