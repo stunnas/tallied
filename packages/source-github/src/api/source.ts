@@ -8,16 +8,15 @@
 //   repo that call lists has that owner. The read stops when the installation lists no repo (the App was given none)
 //   or repos of more than one owner (a malformed answer).
 // - A fine-grained token for one owner, refused that call (401 or 403): the user's own, or an org's, which is the org's
-//   way to let a member's tool read its repos under its token policy. Any other token GitHub refuses that call takes
-//   this path too, held to the same rules. It acts for the user, so the account it acts for (the viewer) must be the Tallied repo's
-//   owner. It covers exactly one owner, so the owners of the private repos `GET /user/repos` lists are that owner; when
+//   way to let a member's tool read its repos under its token policy. It acts for the user, so the account it acts
+//   for (the viewer) must be the Tallied repo's owner. It covers exactly one owner, so the owners of the private repos `GET /user/repos` lists are that owner; when
 //   it sees no private repo, `<secret>_OWNER` names the owner by login, trusted as given: a wrong one makes the source
 //   read another account's public repos, never anything private, as long as `GET /user/repos` lists every private repo
 //   the token sees (as a test with one token showed on 2026-11-27; a live test with a real fine-grained token is to
 //   check it again). For a fine-grained token its one owner backs this; a broader token GitHub also refuses the
 //   installation read (a classic token, say) takes this path too, and then it rests on that list alone. The read stops
-//   when the token sees private repos of more than one owner, sees none and no owner is given, or is given an owner
-//   that isn't the one detected.
+//   when the token sees private repos of more than one owner, sees none and no owner is given, is given an owner that
+//   isn't the one detected, or acts for an App's bot (an App token GitHub refused the installation read).
 //
 // A repo GitHub doesn't plainly mark public counts as private, and a repo listed without its owner's account number
 // stops the read, so a malformed answer can't hide a second owner. Every stop names only the source's label. Owners are
@@ -128,9 +127,10 @@ async function tokenIdentity(
   ownerLogin: string | undefined,
 ): Promise<SourceIdentity> {
   const user = await readViewer(client, label);
-  // An App's token refused the installation read (expired, revoked or rate-limited) acts for the App's bot.
+  // An App's token still valid but refused the installation read (a rate limit, say) acts for the App's bot; an
+  // expired or revoked one fails the viewer read itself.
   if (user.login.endsWith("[bot]")) {
-    throw new SourceError(`source ${label}: GitHub refused the App's token the installation read; mint it again`);
+    throw new SourceError(`source ${label}: GitHub refused the App's token the installation read; try the run again`);
   }
   if (user.login.toLowerCase() !== userLogin.toLowerCase()) {
     throw new SourceError(`source ${label}: its token acts for another account than the Tallied repo's owner`);

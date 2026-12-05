@@ -172,7 +172,7 @@ describe("identifySource, with a fine-grained token (refused the installation's 
     const bot = { ...ME, login: "tallied-run[bot]" };
     const github = fakeGithub({ queue: [REFUSED], graphql: { Viewer: () => ({ data: { viewer: bot } }) } });
     await expect(identifySource(fakeClient(github), "s7", ME.login)).rejects.toThrow(
-      "source s7: GitHub refused the App's token the installation read; mint it again",
+      "source s7: GitHub refused the App's token the installation read; try the run again",
     );
   });
 
