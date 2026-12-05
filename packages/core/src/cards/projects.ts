@@ -4,8 +4,8 @@
 //
 // - reposActive: public and named repos the user was active in over the year.
 // - active, quiet: those repos with activity, split by when the user was last active in one: active within the last
-//   DORMANT_AFTER_DAYS days (core's active, all of which had activity in the year), quiet before that; the two add up
-//   to reposActive. quietAfterDays: DORMANT_AFTER_DAYS.
+//   DORMANT_AFTER_DAYS days (core's active, counted only among them), quiet before that; the two add up to
+//   reposActive. quietAfterDays: DORMANT_AFTER_DAYS.
 // - stars: across public and named repos, as the file was made; followers: undefined when the file has none.
 // - releases: the user's releases in the year, in every repo a source owns.
 // - testShare: lines in test files out of all lines changed in the year, from 0 to 1; undefined with none shown.
@@ -46,10 +46,14 @@ export function projectsFigures(file: DataFile): ProjectsFigures {
     .slice(0, TOP_REPOS)
     .map(({ key, name, stars }) => ({ name, stars, releases: releases(file, { ...year, repo: key }).releases }));
   const { stars, followers, reposContributedTo } = reach(file, year);
+  // Active repos that had activity in the year, so the split adds up to reposContributedTo whatever DORMANT_AFTER_DAYS is.
+  const active = life.repos.filter(
+    (repo) => repo.state === "active" && repo.lastActive !== undefined && repo.lastActive >= year.from,
+  ).length;
   return {
     reposActive: reposContributedTo,
-    active: life.active,
-    quiet: Math.max(0, reposContributedTo - life.active),
+    active,
+    quiet: Math.max(0, reposContributedTo - active),
     quietAfterDays: DORMANT_AFTER_DAYS,
     stars,
     followers,

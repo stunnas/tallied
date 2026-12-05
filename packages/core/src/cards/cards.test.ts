@@ -375,6 +375,8 @@ describe("the Projects card's figures", () => {
       repoDay(FIRST, "r1", { commits: 1, releases: 2 }),
       // Releases before the year aren't counted, for the repo or in all.
       repoDay(addDays(FIRST, -1), "r1", { releases: 5 }),
+      // r4 was last active before the year: quiet to core, but in neither count here.
+      repoDay(addDays(FIRST, -10), "r4", { commits: 1 }),
       repoDay("2026-12-01", "r2", { commits: 1 }),
       repoDay("2026-11-01", "r3", { commits: 1 }),
     ];
