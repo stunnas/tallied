@@ -1,7 +1,7 @@
 // What the Languages card shows, worked out from the data file over the past year (the 365 days ending on the day the
 // file was made, as every card counts it): the share of lines changed in each language and how many lines that is.
 //
-// - languages: up to four by lines changed and Other, from languages.top (at most four, which the card's colors allow)
+// - languages: up to four by lines changed and Other, from languages.top (at most four, which the card's colors allow; year.ts's CARD_LANGUAGES)
 //   and languages.minShare, each with its share from 0 to 1 and its lines changed (added plus removed).
 // - count: how many languages had lines changed, Other not counted as one, before any were folded into Other.
 // - lines: all lines changed in the year, across every language.
