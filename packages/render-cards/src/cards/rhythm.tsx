@@ -246,18 +246,21 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
 function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const half = ledgerHalf(w);
-  const section = (chart: ColumnChart, width: number, gap: number) => ledgerChart(ctx, chart, width, gap);
   const body =
     look.width === "wide"
       ? [
           ledgerFigures(ctx, t.figures, w, look.width),
-          ledgerSideBySide(section(t.byHour, half, GAPS.hour), section(t.byWeekday, half, GAPS.weekday), w),
+          ledgerSideBySide(
+            ledgerChart(ctx, t.byHour, half, GAPS.hour),
+            ledgerChart(ctx, t.byWeekday, half, GAPS.weekday),
+            w,
+          ),
         ]
       : [
           ledgerFigures(ctx, t.figures, w, look.width),
-          section(t.byHour, w, GAPS.hour),
+          ledgerChart(ctx, t.byHour, w, GAPS.hour),
           spacer(SPACE[3]),
-          section(t.byWeekday, w, GAPS.weekday),
+          ledgerChart(ctx, t.byWeekday, w, GAPS.weekday),
         ];
   return stack([ledgerHeading(ctx, t.title, w), ...body, spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false })], 0);
 }

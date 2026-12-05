@@ -60,9 +60,9 @@ export function columnChart(ctx: LayoutContext, chart: ColumnChart, w: number, g
     const y = top + COLUMNS.height - h;
     const rx = Math.min(RADIUS.sm, column / 2, h / 2);
     if (value > 0 && chart.outline === true) {
-      // A highlighted outline is twice as thick, so it stands out by shape too where `play` is close to the rest.
+      // A highlighted outline takes the heavy rule's width, so it stands out by shape too where `play` is close to the rest.
       return highlighted.has(i)
-        ? outlineRect("play", x, y, column, h, rx, CARD.borderWidth * 2)
+        ? outlineRect("play", x, y, column, h, rx, CARD.ruleHeavy)
         : outlineRect("text-muted", x, y, column, h, rx);
     }
     const paint = value <= 0 ? "border-subtle" : highlighted.has(i) ? "play" : "accent";
