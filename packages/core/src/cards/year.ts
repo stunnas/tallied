@@ -21,16 +21,13 @@ export function cardLanguageSettings(config: Pick<ResolvedConfig, "languages">) 
   return { top: Math.min(config.languages.top, CARD_LANGUAGES), minShare: config.languages.minShare };
 }
 
-/** The colors tallied.yml picks for languages, by name (cards.languageColorOverrides). */
-export type ColorOverrides = Readonly<Record<string, string>>;
-
 /**
  * A card's language with its color added: the one tallied.yml picks for it, marked `colorChosen`, or else Linguist's
  * where it gives one. Other and colorless languages get none unless tallied.yml picks one.
  */
 export function withColor<L extends { readonly name: string }>(
   language: L,
-  overrides: ColorOverrides = {},
+  overrides: ResolvedConfig["cards"]["languageColorOverrides"] = {},
 ): L & { readonly color?: string; readonly colorChosen?: true } {
   if (Object.hasOwn(overrides, language.name)) {
     const chosen = overrides[language.name];

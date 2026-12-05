@@ -24,7 +24,7 @@ export interface ProfileFigures {
   readonly prsMerged: number;
   readonly reviews: number;
   readonly streak: number;
-  /** Each with its share and, where Linguist gives one, its color (languages.ts's languageColor). */
+  /** Each with its share and its color as year.ts's withColor gives it. */
   readonly languages: readonly {
     readonly name: string;
     readonly share: number;

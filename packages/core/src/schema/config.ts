@@ -265,7 +265,8 @@ export const ConfigSchema = Type.Object(
             ),
           ),
           languageColorOverrides: Type.Optional(
-            Type.Record(Type.String({ minLength: 1, maxLength: 100 }), Type.String({ pattern: "^#[0-9a-fA-F]{6}$" }), {
+            // Each name is checked against Linguist's names, and Other, by read-config's rules.
+            Type.Record(Type.String(), Type.String({ pattern: "^#[0-9a-fA-F]{6}$" }), {
               maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
               description:
                 "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick; still fitted to reach 3:1 on the card. Leave a language out for its default color.",
@@ -330,7 +331,7 @@ export interface ResolvedConfig {
     readonly languageColors: (typeof CARD_LANGUAGE_COLORS)[number] | undefined;
     readonly languageMarks: (typeof CARD_LANGUAGE_MARKS)[number];
     readonly languageLogos: (typeof CARD_LANGUAGE_LOGOS)[number];
-    /** The colors tallied.yml picks for languages, by name, lowercase; empty when it picks none. */
+    /** The colors tallied.yml picks, by language name, each color in lowercase hex; empty when it picks none. */
     readonly languageColorOverrides: Readonly<Record<string, string>>;
     readonly trophies: readonly string[];
   };

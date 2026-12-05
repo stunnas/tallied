@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import linguist from "../languages/linguist-languages.json" with { type: "json" };
 import type { Issue, Parsed } from "./issues.ts";
 import { MAX_CONFIG_BYTES, readConfig } from "./read-config.ts";
 
@@ -321,6 +322,24 @@ groups:
       "a picked language color that isn't #rrggbb",
       'cards: { languageColorOverrides: { Go: "#fff" } }\n',
       "/cards/languageColorOverrides/Go",
+    ],
+    [
+      "a picked color for an object's own key, not a language",
+      'cards: { languageColorOverrides: { __proto__: "#000000", constructor: "#000000" } }\n',
+      "/cards/languageColorOverrides/constructor",
+    ],
+    [
+      "a picked color for a name longer than any language",
+      `cards: { languageColorOverrides: { ${"a".repeat(101)}: "#000000" } }\n`,
+      `/cards/languageColorOverrides/${"a".repeat(101)}`,
+    ],
+    [
+      "more picked colors than the limit",
+      `cards: { languageColorOverrides: { ${linguist.names
+        .slice(0, 101)
+        .map((n) => `${JSON.stringify(n)}: "#000000"`)
+        .join(", ")} } }\n`,
+      "/cards/languageColorOverrides",
     ],
     [
       "a picked color for a name that isn't a language",
