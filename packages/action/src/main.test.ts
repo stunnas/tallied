@@ -224,17 +224,12 @@ describe("main read", () => {
     expect(summary).toContain("can't approve this run: the run's event payload doesn't name the default branch");
   });
 
-  test("collects with each approved source's token, its _OWNER and the emails, and publishes the activity", async () => {
+  test("collects with each approved source's token and the emails, and publishes the activity", async () => {
     const calls: CollectInput[] = [];
-    const { error, written } = await read(
-      "deployed",
-      { TALLIED_SOURCE_1_OWNER: " acme-labs " },
-      "",
-      fakeCollect(calls),
-    );
+    const { error, written } = await read("deployed", {}, "", fakeCollect(calls));
     expect(error).toBeUndefined();
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: "acme-labs" }]);
+    expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: undefined }]);
     expect(calls[0]?.emails).toEqual(["octo@example.com", "other@example.com"]);
     expect(calls[0]?.talliedOwner).toBe("octo-cat");
     const total = written.days.find((day: { group: string | null }) => day.group === null);
@@ -292,16 +287,19 @@ describe("main read", () => {
     }
   });
 
-  test("splits TALLIED_EMAILS on commas and new lines, and ignores an _OWNER that's only spaces", async () => {
+  test("passes a fine-grained source's <secret>_OWNER, trimmed, and ignores one that's only spaces", async () => {
     const calls: CollectInput[] = [];
-    await read(
-      "deployed",
-      { TALLIED_EMAILS: "a@example.com\nb@example.com,\n", TALLIED_SOURCE_1_OWNER: "   " },
-      "",
-      fakeCollect(calls),
-    );
+    await read("deployed", { TALLIED_SOURCE_1_OWNER: " acme-labs " }, "", fakeCollect(calls));
+    expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: "acme-labs" }]);
+    const blank: CollectInput[] = [];
+    await read("deployed", { TALLIED_SOURCE_1_OWNER: "   " }, "", fakeCollect(blank));
+    expect(blank[0]?.sources[0]?.ownerLogin).toBeUndefined();
+  });
+
+  test("splits TALLIED_EMAILS on commas and new lines", async () => {
+    const calls: CollectInput[] = [];
+    await read("deployed", { TALLIED_EMAILS: "a@example.com\nb@example.com,\n" }, "", fakeCollect(calls));
     expect(calls[0]?.emails).toEqual(["a@example.com", "b@example.com"]);
-    expect(calls[0]?.sources[0]?.ownerLogin).toBeUndefined();
   });
 
   test("stops on a source's failure, naming only its label", async () => {
@@ -313,12 +311,13 @@ describe("main read", () => {
   });
 
   test("masks the tokens, emails, owner and private names before anything about the run is logged", async () => {
-    const { log } = await read("deployed", { TALLIED_SOURCE_1_OWNER: "acme-labs" });
+    const { log } = await read("deployed", { TALLIED_SOURCE_1_OWNER: "owner-only-login" });
     const lines = log.split("\n");
     const firstOther = lines.findIndex((line) => line !== "" && !line.startsWith("::add-mask::"));
     expect(firstOther).toBeGreaterThan(0);
     for (const term of [
       "github_pat_test1",
+      "owner-only-login",
       "octo@example.com",
       "other@example.com",
       "acme-labs",

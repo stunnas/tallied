@@ -4,8 +4,9 @@
 // publishes them only for public and named repos), and the result the user's followers. The rules:
 //
 // - Sources: each token is read on its own (api/read-source.ts), one per source in the config, matched by label; a
-//   missing, repeated or unknown token stops the collect. Every token must act for the user, the account that owns the
-//   Tallied repo, and no two may read the same owner.
+//   missing, repeated or unknown token stops the collect. Each token is the run App's installation token for one owner, or a
+//   fine-grained token for one owner that acts for the user (api/source.ts); the user is the account that owns the
+//   Tallied repo, and no two sources may read the same owner.
 // - Repos: every repo a source's owner owns counts in the groups that list that source, forks left out (as on
 //   GitHub's contribution graph). A group that counts repos you don't own (countReposYouDontOwn, and at least one
 //   source) also gets the repos, outside every source owner, where the user opened a PR, reviewed or opened an issue,
@@ -62,7 +63,7 @@ import { ReadRepoError, type ReadRepoInput, readRepo } from "./git/read-repo.ts"
 export interface SourceToken {
   readonly label: string;
   readonly token: string;
-  /** The `<secret>_OWNER` value, when set. */
+  /** The `<secret>_OWNER` value, when set; read only for a fine-grained token (api/source.ts). */
   readonly ownerLogin?: string | undefined;
 }
 
@@ -115,19 +116,15 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     const read = await readSource({
       client: source.client,
       label: source.token.label,
+      userLogin: input.talliedOwner,
       ownerLogin: source.token.ownerLogin,
       now: input.now,
     });
     reads.push({ source, read });
   }
   const firstRead = checkIdentities(reads.map(({ read }) => read));
-  if (firstRead.identity.viewer.login.toLowerCase() !== input.talliedOwner.toLowerCase()) {
-    throw new SourceError(
-      `source ${firstRead.label}: its token acts for another account than the Tallied repo's owner`,
-    );
-  }
   const owners = reads.map(({ read }) => read.identity.owner);
-  const identity: Identity = { emails: input.emails, login: firstRead.identity.viewer.login };
+  const identity: Identity = { emails: input.emails, login: firstRead.identity.user.login };
   const shownOwners = shownOwnerLogins(config.named.owners, input.talliedOwner);
 
   const entries = new Map<string, Entry>();
@@ -167,7 +164,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
   problems.push(...listedPublicIdProblems(config, entries, unnamedOwnerIds));
   // A config that can't be used stops the run anyway, so no history is read for it.
   if (problems.length > 0) {
-    return { repos: [], days: [], terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer), problems };
+    return { repos: [], days: [], terms: leakTerms(input, owners, shownOwners, firstRead.identity.user), problems };
   }
 
   const counted = [...entries.values()].filter((entry) => entry.groups.size > 0);
@@ -243,7 +240,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     })),
     followers: firstRead.followers,
     days: [...days.values()].sort((a, b) => compareText(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
-    terms: leakTerms(input, owners, shownOwners, firstRead.identity.viewer),
+    terms: leakTerms(input, owners, shownOwners, firstRead.identity.user),
     problems,
   };
 }
@@ -272,15 +269,10 @@ function matchSources(input: CollectInput): Source[] {
   });
 }
 
-/** The first source's read. Sources acting for different accounts, or reading the same owner, stop the read. */
+/** The first source's read. Two sources reading the same owner stop the read. */
 function checkIdentities(reads: readonly SourceRead[]): SourceRead {
-  const [first, ...rest] = reads;
+  const [first] = reads;
   if (first === undefined) throw new SourceError("no source to read");
-  for (const read of rest) {
-    if (read.identity.viewer.databaseId !== first.identity.viewer.databaseId) {
-      throw new SourceError(`source ${read.label}: its token acts for another account than source ${first.label}'s`);
-    }
-  }
   const seen = new Map<number, string>();
   for (const read of reads) {
     const other = seen.get(read.identity.owner.databaseId);
@@ -380,7 +372,7 @@ function leakTerms(
   input: CollectInput,
   owners: readonly SourceIdentity["owner"][],
   shownOwners: ReadonlySet<string>,
-  viewer: SourceIdentity["viewer"],
+  user: SourceIdentity["user"],
 ): CollectTerms {
   return {
     unnamedOwners: owners
@@ -388,6 +380,6 @@ function leakTerms(
       .map((owner) => ({ login: owner.login, nodeId: owner.id })),
     emails: input.emails
       .map((email) => email.trim())
-      .filter((email) => email !== "" && !isOwnNoreply(email, viewer.login)),
+      .filter((email) => email !== "" && !isOwnNoreply(email, user.login)),
   };
 }

@@ -8,15 +8,15 @@ import { ownedRepos, releasesBy, repoByName, reposById } from "./repos.ts";
 
 const NOW = new Date("2026-12-03T12:00:00Z");
 
-function source() {
+function source(followers: unknown = { data: { user: { followers: { totalCount: 14 } } } }) {
   const searches: string[] = [];
   const github = fakeGithub({
     rest: {
-      "/user/repos?per_page=100&page=1": [{ private: true, owner: { id: ME.databaseId } }],
+      "/installation/repositories?per_page=100&page=1": { repositories: [{ owner: { id: ME.databaseId } }] },
       [`/user/${ME.databaseId}`]: { login: ME.login },
     },
     graphql: {
-      Viewer: () => ({ data: { viewer: ME } }),
+      User: () => ({ data: { user: ME } }),
       Owner: () => ({ data: { repositoryOwner: { __typename: "User", ...ME } } }),
       OwnedRepos: (variables) =>
         variables.after === null
@@ -68,7 +68,7 @@ function source() {
           ],
         },
       }),
-      Followers: () => ({ data: { viewer: { followers: { totalCount: 14 } } } }),
+      Followers: () => followers,
       Search: (variables) => {
         const query = String(variables.query);
         searches.push(query);
@@ -102,9 +102,39 @@ function source() {
 }
 
 describe("readSource", () => {
+  test("reads the user's followers by the user's login, not the source owner's", async () => {
+    // The App is installed on an org, so the source's owner and the user differ.
+    const org = fakeGithub({
+      rest: {
+        "/installation/repositories?per_page=100&page=1": { repositories: [{ owner: { id: ORG.databaseId } }] },
+        [`/user/${ORG.databaseId}`]: { login: ORG.login },
+      },
+      graphql: {
+        User: () => ({ data: { user: ME } }),
+        Owner: () => ({ data: { repositoryOwner: { __typename: "Organization", ...ORG } } }),
+        OwnedRepos: () => ({
+          data: { repositoryOwner: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } },
+        }),
+        Releases: () => ({ data: { nodes: [] } }),
+        Followers: () => ({ data: { user: { followers: { totalCount: 14 } } } }),
+        Search: () => searchPage([]),
+      },
+    });
+    const read = await readSource({ client: fakeClient(org), label: "s1", userLogin: ME.login, now: NOW });
+    expect(read.identity.owner.login).toBe(ORG.login);
+    expect(org.requests.find((request) => request.operation === "Followers")?.variables).toEqual({ login: ME.login });
+  });
+
+  test("stops, naming the source, when GitHub no longer finds the user for the follower count", async () => {
+    const { github } = source({ data: { user: null } });
+    await expect(
+      readSource({ client: fakeClient(github), label: "s1", userLogin: ME.login, now: NOW }),
+    ).rejects.toThrow("source s1: the Tallied repo's owner wasn't found");
+  });
+
   test("reads who the source is, the owner's repos with the user's releases, and the user's activity there", async () => {
     const { github, searches } = source();
-    const read = await readSource({ client: fakeClient(github), label: "s1", now: NOW });
+    const read = await readSource({ client: fakeClient(github), label: "s1", userLogin: ME.login, now: NOW });
     expect(read.identity.owner).toEqual({ login: ME.login, id: ME.id, databaseId: ME.databaseId, kind: "User" });
     expect(read.repos.map((repo) => [repo.name, repo.private, repo.stars, repo.pushedAt])).toEqual([
       ["octo-cat/public-thing", false, 5, "2026-11-01T00:00:00Z"],
@@ -112,6 +142,9 @@ describe("readSource", () => {
     ]);
     expect(read.releases).toEqual([{ repo: "R_1", publishedAt: "2026-05-01T00:00:00Z", prerelease: false }]);
     expect(read.followers).toBe(14);
+    expect(github.requests.find((request) => request.operation === "Followers")?.variables).toEqual({
+      login: ME.login,
+    });
     expect(read.pullRequests.map((item) => item.id)).toEqual(["PR_1"]);
     expect(read.issues.map((item) => item.id)).toEqual(["I_1"]);
     expect(
@@ -122,7 +155,7 @@ describe("readSource", () => {
 
   test("counts each PR, merge, review and issue on its own day in the time zone", async () => {
     const { github } = source();
-    const read = await readSource({ client: fakeClient(github), label: "s1", now: NOW });
+    const read = await readSource({ client: fakeClient(github), label: "s1", userLogin: ME.login, now: NOW });
     expect(apiDays(read, "Asia/Tokyo").map(countsOf)).toEqual([
       { date: "2026-03-03", repo: "R_1", prsOpened: 1, prsMerged: 1, reviews: 0, issuesOpened: 0 },
       { date: "2026-04-01", repo: "R_2", prsOpened: 0, prsMerged: 0, reviews: 0, issuesOpened: 1 },
@@ -178,7 +211,7 @@ describe("readElsewhere", () => {
       },
     });
     const identity = {
-      viewer: ME,
+      user: ME,
       owner: { login: ME.login, id: ME.id, databaseId: ME.databaseId, kind: "User" as const },
     };
     const owners = [

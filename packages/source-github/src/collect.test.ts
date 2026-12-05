@@ -2,6 +2,7 @@
 // publishes from it.
 import { describe, expect, test } from "bun:test";
 import { type Collected, leakTest, publish, resolveConfig, SCHEMA_VERSION } from "@tallied/core";
+import { ClientError } from "./api/client.ts";
 import { fakeClient, fakeGithub, ME, ORG, repoNode, repoRef, searchPage } from "./api/fake-github.ts";
 import { type CollectInput, collect, type SourceToken } from "./collect.ts";
 import type { LogCommit } from "./git/log.ts";
@@ -59,18 +60,16 @@ function github(
   owner: { login: string; id: string; databaseId: number },
   kind: "User" | "Organization",
   repos: object[],
-  viewer = ME,
+  user = ME,
   unseen: readonly string[] = [],
 ) {
-  const privateRepo = repos.find((repo) => (repo as { isPrivate: boolean }).isPrivate);
   return fakeGithub({
     rest: {
-      "/user/repos?per_page=100&page=1":
-        privateRepo === undefined ? [] : [{ private: true, owner: { id: owner.databaseId } }],
+      "/installation/repositories?per_page=100&page=1": { repositories: [{ owner: { id: owner.databaseId } }] },
       [`/user/${owner.databaseId}`]: { login: owner.login },
     },
     graphql: {
-      Viewer: () => ({ data: { viewer } }),
+      User: () => ({ data: { user } }),
       Owner: () => ({ data: { repositoryOwner: { __typename: kind, ...owner } } }),
       OwnedRepos: () => ({
         data: {
@@ -87,7 +86,7 @@ function github(
           })),
         },
       }),
-      Followers: () => ({ data: { viewer: { followers: { totalCount: owner === ME ? 3 : 8 } } } }),
+      Followers: () => ({ data: { user: { followers: { totalCount: owner === ME ? 3 : 8 } } } }),
       ReposById: (variables) => ({
         data: {
           nodes: (variables.ids as string[]).map((id) =>
@@ -469,23 +468,90 @@ describe("collect", () => {
     expect((await collect(input)).problems).toEqual([]);
   });
 
-  test("stops when the tokens act for another account than the Tallied repo's owner", async () => {
-    const { input } = setup({ talliedOwner: "someone-else" });
-    await expect(collect(input)).rejects.toThrow(
-      "source s1: its token acts for another account than the Tallied repo's owner",
+  test("reads an App source and an org's fine-grained token source side by side", async () => {
+    const { input } = setup();
+    // s2 is a fine-grained token for the org: refused the installation's repo list, it acts for the user and sees the
+    // org's private repos.
+    const asToken = (client: ReturnType<typeof fakeClient>): ReturnType<typeof fakeClient> => ({
+      graphql: (query, variables) =>
+        query.startsWith("query Viewer")
+          ? Promise.resolve({ data: { viewer: ME } as never, errors: [] })
+          : client.graphql(query, variables),
+      rest: (path) => {
+        if (path.startsWith("/installation/repositories")) return Promise.reject(new ClientError("refused", 403));
+        if (path.startsWith("/user/repos?"))
+          return Promise.resolve([{ private: true, owner: { id: ORG.databaseId } }] as never);
+        return client.rest(path);
+      },
+    });
+    const result = await collect({
+      ...input,
+      clientFor: (token) =>
+        token === "token-one"
+          ? fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan]))
+          : asToken(fakeClient(github(ORG, "Organization", [REPOS.client]))),
+    });
+    expect(result.problems).toEqual([]);
+    // Both sources' own repos are collected (the rest are repos the user worked in elsewhere).
+    expect(result.repos.map((repo) => repo.name)).toEqual(
+      expect.arrayContaining(["acme-labs/client-app", "octo-cat/secret-plan", "octo-cat/tool"]),
     );
   });
 
-  test("stops when two tokens act for different accounts, or read the same owner", async () => {
-    const other = { ...ME, login: "someone-else", databaseId: 9 };
-    const s2 = github(ORG, "Organization", [REPOS.client], other);
+  test("hands a fine-grained source's <secret>_OWNER to the read, for a token that sees no private repo", async () => {
     const { input } = setup();
-    await expect(
-      collect({
-        ...input,
-        clientFor: (token) => fakeClient(token === "token-one" ? github(ME, "User", [REPOS.tool, REPOS.plan]) : s2),
-      }),
-    ).rejects.toThrow("source s2: its token acts for another account than source s1's");
+    const asToken = (client: ReturnType<typeof fakeClient>): ReturnType<typeof fakeClient> => ({
+      graphql: (query, variables) =>
+        query.startsWith("query Viewer")
+          ? Promise.resolve({ data: { viewer: ME } as never, errors: [] })
+          : client.graphql(query, variables),
+      rest: (path) => {
+        if (path.startsWith("/installation/repositories")) return Promise.reject(new ClientError("refused", 403));
+        if (path.startsWith("/user/repos?")) return Promise.resolve([] as never);
+        return client.rest(path);
+      },
+    });
+    const result = await collect({
+      ...input,
+      sources: [
+        { label: "s1", token: "token-one" },
+        { label: "s2", token: "token-two", ownerLogin: ORG.login },
+      ],
+      clientFor: (token) =>
+        token === "token-one"
+          ? fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan]))
+          : asToken(fakeClient(github(ORG, "Organization", [REPOS.client]))),
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.repos.map((repo) => repo.name)).toContain("acme-labs/client-app");
+  });
+
+  test("reads the user as the Tallied repo's owner, by login, with every source's token", async () => {
+    const asked: unknown[] = [];
+    const { input } = setup();
+    await collect({
+      ...input,
+      talliedOwner: "Octo-Cat",
+      clientFor: (token) => {
+        const fake =
+          token === "token-one"
+            ? github(ME, "User", [REPOS.tool, REPOS.plan])
+            : github(ORG, "Organization", [REPOS.client]);
+        const client = fakeClient(fake);
+        return {
+          graphql: (query, variables) => {
+            if (query.includes("user(login: $login) { login id")) asked.push(variables.login);
+            return client.graphql(query, variables);
+          },
+          rest: client.rest,
+        };
+      },
+    });
+    expect(asked).toEqual(["Octo-Cat", "Octo-Cat"]);
+  });
+
+  test("stops when two sources read the same owner", async () => {
+    const { input } = setup();
     await expect(
       collect({ ...input, clientFor: () => fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan])) }),
     ).rejects.toThrow("sources s1 and s2 read the same owner");
