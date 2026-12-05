@@ -20,7 +20,7 @@ export {
   type SourceRead,
 } from "./api/read-source.ts";
 export { type GithubRelease, type GithubRepo, repoByName, reposById } from "./api/repos.ts";
-export { type Account, identifySource, type SourceIdentity, VIEWER_QUERY } from "./api/source.ts";
+export { type Account, identifySource, type SourceIdentity, USER_QUERY } from "./api/source.ts";
 export { type CollectInput, type CollectResult, type CollectTerms, collect, type SourceToken } from "./collect.ts";
 export {
   type CoAuthoredLines,

@@ -26,18 +26,18 @@ export interface ElsewhereRead extends ActivityLists {
 export interface ReadSourceInput {
   readonly client: Client;
   readonly label: string;
-  /** The `<secret>_OWNER` value, when set. */
-  readonly ownerLogin?: string | undefined;
+  /** The user's login: the account that owns the Tallied repo. */
+  readonly userLogin: string;
   /** The end of the span read; the start is the user's account creation. */
   readonly now: Date;
 }
 
 /** The read of the user's follower count. Exported so a stand-in for it can match it exactly (the Action's live check). */
-export const FOLLOWERS_QUERY = "query Followers { viewer { followers { totalCount } } }";
+export const FOLLOWERS_QUERY = "query Followers($login: String!) { user(login: $login) { followers { totalCount } } }";
 
 export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
   const { client, label } = input;
-  const identity = await identifySource(client, label, input.ownerLogin);
+  const identity = await identifySource(client, label, input.userLogin);
   const repos = await ownedRepos(client, label, identity.owner.login);
   const scope: Scope = { owner: { login: identity.owner.login, kind: identity.owner.kind } };
   const options = readOptions(identity, scope, input.now);
@@ -45,17 +45,17 @@ export async function readSource(input: ReadSourceInput): Promise<SourceRead> {
     client,
     label,
     repos.map((repo) => repo.id),
-    identity.viewer.login,
+    identity.user.login,
   );
   const data = await query(label, () =>
-    client.graphql<{ viewer: { followers: { totalCount: number } } }>(FOLLOWERS_QUERY, {}),
+    client.graphql<{ user: { followers: { totalCount: number } } }>(FOLLOWERS_QUERY, { login: identity.user.login }),
   );
   return {
     label,
     identity,
     repos,
     releases,
-    followers: data.viewer.followers.totalCount,
+    followers: data.user.followers.totalCount,
     ...(await activityIn(client, label, options)),
   };
 }
@@ -78,7 +78,7 @@ export async function readElsewhere(
 }
 
 function readOptions(identity: SourceIdentity, scope: Scope, now: Date): ReadOptions {
-  return { login: identity.viewer.login, scope, from: new Date(identity.viewer.createdAt), to: now };
+  return { login: identity.user.login, scope, from: new Date(identity.user.createdAt), to: now };
 }
 
 async function activityIn(client: Client, label: string, options: ReadOptions): Promise<ActivityLists> {

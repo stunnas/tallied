@@ -1,20 +1,18 @@
-// Who a source is: the account its token acts for (the viewer, whose PRs, reviews and issues count) and the one owner
-// whose repos it reads. The config never names the owner, so it's learned from the token, as the config's design
-// requires: a fine-grained token covers exactly one owner, so the owners of the private repos `GET /user/repos` lists
-// are that owner. When the token sees no private repo, the optional `<secret>_OWNER` secret names the owner by login.
-// A read stops, naming only the source's label, when the token sees private repos of more than one owner, when it sees
-// none and no owner is given, or when the given owner isn't the one detected. When the token sees no private repo,
-// the given owner can't be checked against anything, so it's trusted as given: a wrong one makes this source read
-// another account's public repos, never anything private, as long as `GET /user/repos` lists every private repo the
-// token sees (as a test with one token showed on 2026-11-27; a live test with a real fine-grained token is to check it again).
+// Who a source is: the user, whose PRs, reviews and issues count, and the one owner whose repos the source reads. A
+// source's token is the run App's installation token for that owner, minted for each run by the workflow. It acts for no
+// user (GraphQL's viewer is the App's bot), so the user is the account that owns the Tallied repo, looked up by login.
+// The owner is the account the App's installation belongs to: an installation belongs to exactly one account, so every
+// repo `GET /installation/repositories` lists has that owner. Only a run App's token can make that call, so a token of
+// any other kind (a personal access token, say) stops the read. A read also stops, naming only the source's label,
+// when the installation lists no repo (the App was given none) or repos of more than one owner (a malformed answer).
 //
-// A repo GitHub doesn't plainly mark public counts as private, and a private repo listed without its owner's account
-// number stops the read, so a malformed answer can't hide a second owner.
+// A repo listed without its owner's account number stops the read, so a malformed answer can't hide a second owner.
 // Owners are compared by their numeric account ID: REST and GraphQL can give the same account different node IDs
 // (GitHub is moving accounts to a new ID format), but the number is stable.
 
 import { GITHUB_LOGIN } from "@tallied/core";
 import type { Client } from "./client.ts";
+import { ClientError } from "./client.ts";
 import { guarded, query, SourceError } from "./errors.ts";
 
 export interface Account {
@@ -25,67 +23,72 @@ export interface Account {
 }
 
 export interface SourceIdentity {
-  /** The account the token acts for: the user, also for an org-owned token. */
-  readonly viewer: Account & { readonly createdAt: string };
-  /** The one owner whose repos this source reads. */
+  /** The user: the account that owns the Tallied repo, whose work counts. */
+  readonly user: Account & { readonly createdAt: string };
+  /** The one owner whose repos this source reads: the account the run App's installation belongs to. */
   readonly owner: Account & { readonly kind: "User" | "Organization" };
 }
 
-/** Most repos read from `GET /user/repos`: 100 pages of 100. */
+/** Most repos read from `GET /installation/repositories`: 100 pages of 100. */
 const MAX_REPO_PAGES = 100;
 
-interface RestRepo {
-  readonly private?: unknown;
-  readonly owner?: { readonly id?: unknown };
+interface InstallationRepos {
+  readonly repositories?: readonly { readonly owner?: { readonly id?: unknown } }[];
 }
 
-export async function identifySource(
-  client: Client,
-  label: string,
-  ownerLogin: string | undefined,
-): Promise<SourceIdentity> {
-  const viewer = await readViewer(client, label);
-  const privateOwners = new Set<number>();
+export async function identifySource(client: Client, label: string, userLogin: string): Promise<SourceIdentity> {
+  const user = await readUser(client, label, userLogin);
+  const owners = new Set<number>();
   for (let page = 1; page <= MAX_REPO_PAGES; page++) {
-    const repos = await guarded(label, () => client.rest<RestRepo[]>(`/user/repos?per_page=100&page=${page}`));
+    const answer = await installationRepos(client, label, page);
+    const repos = answer.repositories;
     if (!Array.isArray(repos)) throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
     for (const repo of repos) {
-      if (repo.private === false) continue;
       const ownerId = repo.owner?.id;
       if (typeof ownerId !== "number") throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
-      privateOwners.add(ownerId);
+      owners.add(ownerId);
     }
     if (repos.length < 100) break;
-    if (page === MAX_REPO_PAGES) throw new SourceError(`source ${label}: the token sees more repos than a read lists`);
+    if (page === MAX_REPO_PAGES) throw new SourceError(`source ${label}: the App sees more repos than a read lists`);
   }
-  if (privateOwners.size > 1) {
-    throw new SourceError(
-      `source ${label}: the token sees private repos of more than one owner; use one token per owner`,
-    );
+  if (owners.size > 1)
+    throw new SourceError(`source ${label}: the App's installation listed repos of more than one owner`);
+  const [owner] = [...owners];
+  if (owner === undefined) {
+    throw new SourceError(`source ${label}: the run App is installed here with no repos; give it the repos to count`);
   }
-  const given = ownerLogin?.trim();
-  const givenOwner = given === undefined || given === "" ? undefined : await readOwner(client, label, given);
-  const [detected] = [...privateOwners];
-  if (detected === undefined) {
-    if (givenOwner === undefined) {
-      throw new SourceError(`source ${label}: the token sees no private repo, so its owner must be given in _OWNER`);
-    }
-    return { viewer, owner: givenOwner };
-  }
-  if (givenOwner !== undefined && givenOwner.databaseId !== detected) {
-    throw new SourceError(`source ${label}: the owner given in _OWNER isn't the owner the token reads`);
-  }
-  return { viewer, owner: givenOwner ?? (await readOwnerById(client, label, detected)) };
+  return { user, owner: await readOwnerById(client, label, owner) };
 }
 
-/** The read of who a token acts for. Exported so a stand-in for it can match it exactly (the Action's live check). */
-export const VIEWER_QUERY = "query Viewer { viewer { login id databaseId createdAt } }";
+/** One page of the installation's repos; a token that isn't an App installation's is refused here. */
+async function installationRepos(client: Client, label: string, page: number): Promise<InstallationRepos> {
+  try {
+    return await client.rest<InstallationRepos>(`/installation/repositories?per_page=100&page=${page}`);
+  } catch (error) {
+    if (error instanceof ClientError && (error.status === 401 || error.status === 403)) {
+      throw new SourceError(`source ${label}: its token isn't the run App's (GitHub answered ${error.status})`);
+    }
+    return guarded(label, () => Promise.reject(error));
+  }
+}
 
-async function readViewer(client: Client, label: string): Promise<SourceIdentity["viewer"]> {
-  const data = await query(label, () =>
-    client.graphql<{ viewer: { login: string; id: string; databaseId: number; createdAt: string } }>(VIEWER_QUERY, {}),
+/** The read of the user, by login. Exported so a stand-in for it can match it exactly (the Action's live check). */
+export const USER_QUERY = "query User($login: String!) { user(login: $login) { login id databaseId createdAt } }";
+
+async function readUser(client: Client, label: string, login: string): Promise<SourceIdentity["user"]> {
+  if (!GITHUB_LOGIN.test(login))
+    throw new SourceError(`source ${label}: the Tallied repo's owner isn't a GitHub login`);
+  const data = await query(
+    label,
+    () =>
+      client.graphql<{ user: { login: string; id: string; databaseId: number; createdAt: string } | null }>(
+        USER_QUERY,
+        { login },
+      ),
+    ["NOT_FOUND"],
   );
-  return data.viewer;
+  if (data.user === null) throw new SourceError(`source ${label}: the Tallied repo's owner isn't a GitHub user`);
+  return data.user;
 }
 
 const OWNER_FIELDS = "__typename login id ... on User { databaseId } ... on Organization { databaseId }";
@@ -94,7 +97,7 @@ type OwnerNode = { __typename: string; login: string; id: string; databaseId: nu
 
 async function readOwner(client: Client, label: string, login: string): Promise<SourceIdentity["owner"]> {
   if (!GITHUB_LOGIN.test(login)) {
-    throw new SourceError(`source ${label}: the owner given in _OWNER isn't a GitHub login`);
+    throw new SourceError(`source ${label}: GitHub named an owner that isn't a GitHub login`);
   }
   const data = await query(
     label,
