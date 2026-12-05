@@ -1,8 +1,9 @@
 // What the profile card says, in every layout, worked out once from its figures: the words and numbers each layout
 // draws, the chart color each language takes, and the logo its legend mark uses.
 
-import type { ColorRole } from "../../card/theme.ts";
-import { LANGUAGE_LOGOS, type LanguageLogo } from "../language-logos.ts";
+import type { TitlePart } from "../shared/blocks.tsx";
+import { type ShownLanguage, shownLanguages } from "../shared/languages.tsx";
+import { count, plural } from "../shared/words.ts";
 
 export interface ProfileFigures {
   /** The GitHub login the card is for, without "@". */
@@ -20,35 +21,10 @@ export interface ProfileFigures {
   readonly repos: { readonly public: number; readonly private?: number };
 }
 
-/** The chart colors: one per language in order, and the last always Other's. */
-export const LANGUAGE_COLORS: readonly ColorRole[] = ["chart.1", "chart.2", "chart.3", "chart.4", "chart.5"];
-
-export const count = (n: number) => n.toLocaleString("en-US");
-export const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
-const percent = (share: number) => (share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`);
-
-/** A language's chart color: Other (core's OTHER_LANGUAGE, by name) always takes the last; the rest theirs in order. */
-function chartColor(name: string, index: number): ColorRole {
-  const last = LANGUAGE_COLORS.length - 1;
-  return LANGUAGE_COLORS[name === "Other" ? last : Math.min(index, last - 1)] ?? "chart.5";
-}
-
-export interface ShownLanguage {
-  /** The name, with any trademark symbol its logo's owner requires. */
-  readonly name: string;
-  readonly percent: string;
-  /** Name and share together, as a legend writes them. */
-  readonly text: string;
-  readonly share: number;
-  readonly color: ColorRole;
-  readonly logo: LanguageLogo | undefined;
-}
-
 /** Everything the card writes, worked out once. */
 export interface Texts {
-  readonly loginBefore: string;
-  readonly loginAfter: string;
-  readonly wordmark: string;
+  /** The header's title: the login, isolated as outside text, between "@" and " · past year". */
+  readonly title: readonly TitlePart[];
   readonly hero: string;
   readonly heroCaption: string;
   readonly pills: readonly { readonly text: string; readonly outlined: boolean }[];
@@ -61,12 +37,8 @@ export interface Texts {
 
 export function textsOf(figures: ProfileFigures): Texts {
   const outlined = figures.trophies.length === 0;
-  // A language with no share draws nothing in the bar, so it's left out of the legend too, and colors stay in step.
-  const shown = figures.languages.filter((l) => l.share > 0);
   return {
-    loginBefore: "@",
-    loginAfter: " · past year",
-    wordmark: "tallied",
+    title: [{ text: "@" }, { text: figures.login, isolate: true }, { text: " · past year" }],
     hero: count(figures.commits),
     heroCaption: `${figures.commits === 1 ? "commit" : "commits"} in the past year`,
     pills: [
@@ -80,13 +52,7 @@ export function textsOf(figures: ProfileFigures): Texts {
       { label: figures.reviews === 1 ? "Review" : "Reviews", value: count(figures.reviews) },
       { label: "Current streak", value: plural(figures.streak, "day", "days") },
     ],
-    languages: shown.map((l, i) => {
-      const logo = Object.hasOwn(LANGUAGE_LOGOS, l.name) ? LANGUAGE_LOGOS[l.name] : undefined;
-      // A trademark symbol the logo's owner requires follows the name, in the legend and the alt text alike.
-      const name = `${l.name}${logo?.color === "own" ? (logo.mark ?? "") : ""}`;
-      const share = percent(l.share);
-      return { name, percent: share, text: `${name} ${share}`, share: l.share, color: chartColor(l.name, i), logo };
-    }),
+    languages: shownLanguages(figures.languages),
     trophies: figures.trophies.map((t) => t.name),
     meta: metaText(figures.repos),
   };

@@ -11,22 +11,23 @@ import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
 import { SPACE } from "../../card/theme.ts";
 import type { Fitted } from "../../text/measure.ts";
-import { bar, header, legend, legendTexts, lineHeight, meta, rows, stack, trophyRow, type Wordmark } from "./parts.tsx";
+import { header, headerTexts, lineHeight, meta, rows, stack, WORDMARKS } from "../shared/blocks.tsx";
+import { bar, legend, legendTexts } from "../shared/languages.tsx";
 import type { ProfileFigures, Texts } from "./texts.ts";
+import { trophyRow } from "./trophies.tsx";
 
 const GAP = SPACE[4];
 const PILL = { padX: SPACE[3], padY: SPACE[2], gap: SPACE[3] };
-const WORDMARK: Wordmark = { style: "label", color: "accent" };
 /** The wide card's hero column, wide enough for a six-digit count at the hero size. */
 const WIDE_HERO = 260;
 
 export function signalTexts(t: Texts): CardText[] {
   return [
-    { style: WORDMARK.style, text: t.wordmark },
+    ...headerTexts(t.title, WORDMARKS.signal),
     { style: "hero-figure", text: t.hero },
     { style: "caption", text: t.heroCaption },
     ...t.pills.map((p) => ({ style: "caption" as const, text: p.text })),
-    ...legendTexts(t),
+    ...legendTexts(t.languages),
   ];
 }
 
@@ -36,10 +37,10 @@ export function signal(ctx: LayoutContext, figures: ProfileFigures, t: Texts, lo
 
 function narrow(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const blocks = [header(ctx, figures, t, w, WORDMARK), hero(ctx, t, w), pills(ctx, t, w), bar(t, w)];
-  if (t.languages.length > 0) blocks.push(legend(ctx, t, w, 2, look.mode));
+  const blocks = [header(ctx, t.title, w, WORDMARKS.signal), hero(ctx, t, w), pills(ctx, t, w), bar(t.languages, w)];
+  if (t.languages.length > 0) blocks.push(legend(ctx, t.languages, w, 2, look.mode));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, t, w));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, GAP);
 }
 
@@ -48,7 +49,11 @@ function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardL
   const columnX = WIDE_HERO + SPACE[6];
   const right = w - columnX;
   const column = stack(
-    [pills(ctx, t, right), bar(t, right), ...(t.languages.length > 0 ? [legend(ctx, t, right, 3, look.mode)] : [])],
+    [
+      pills(ctx, t, right),
+      bar(t.languages, right),
+      ...(t.languages.length > 0 ? [legend(ctx, t.languages, right, 3, look.mode)] : []),
+    ],
     SPACE[4],
   );
   const left = hero(ctx, t, WIDE_HERO);
@@ -62,9 +67,9 @@ function wide(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardL
       </>
     ),
   };
-  const blocks = [header(ctx, figures, t, w, WORDMARK), middle];
+  const blocks = [header(ctx, t.title, w, WORDMARKS.signal), middle];
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
-  blocks.push(meta(ctx, t, w));
+  blocks.push(meta(ctx, t.meta, w));
   return stack(blocks, GAP);
 }
 

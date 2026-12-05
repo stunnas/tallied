@@ -1,0 +1,114 @@
+/** @jsxImportSource @tallied/render-cards */
+// Pieces every card's layouts are built from: blocks stacked one under another, boxes wrapped into rows, the header
+// (the card's title and the wordmark) and the meta line. Every gap comes from the space scale (theme.ts's SPACE).
+
+import { baseline, Line, type LinePart } from "../../card/components.tsx";
+import type { CardLayout, Layout, LayoutContext } from "../../card/render.tsx";
+import { CARD, type ColorRole, SPACE, STYLES, type TypeStyle } from "../../card/theme.ts";
+import type { Child } from "../../jsx/render.ts";
+
+export const lineHeight = (style: TypeStyle) => STYLES[style].lineHeight;
+
+/** Blocks one under another, `gap` apart. */
+export function stack(blocks: readonly Layout[], gap: number): Layout {
+  let y = 0;
+  const trees: Child[] = [];
+  for (const [i, block] of blocks.entries()) {
+    if (i > 0) y += gap;
+    trees.push(<g transform={`translate(0 ${y})`}>{block.tree}</g>);
+    y += block.height;
+  }
+  return { height: y, tree: <>{trees}</> };
+}
+
+/** Empty space, `height` px tall, for a stack with no gap of its own. */
+export const spacer = (height: number): Layout => ({ height, tree: null });
+
+/** Places boxes of the given widths left to right, wrapping to a new row when one doesn't fit. */
+export function rows(widths: readonly number[], w: number, height: number, gap: number) {
+  let x = 0;
+  let y = 0;
+  const at = widths.map((bw) => {
+    if (x > 0 && x + bw > w) {
+      x = 0;
+      y += height + gap;
+    }
+    const place = { x, y };
+    x += bw + gap;
+    return place;
+  });
+  return { at, height: widths.length === 0 ? 0 : y + height };
+}
+
+export const WORDMARK_TEXT = "tallied";
+
+/** How a layout draws the wordmark at the header's end: Signal's in the accent, the others' in small muted mono. */
+export interface Wordmark {
+  readonly style: TypeStyle;
+  readonly color: ColorRole;
+}
+
+export const WORDMARKS: Readonly<Record<CardLayout, Wordmark>> = {
+  signal: { style: "label", color: "accent" },
+  instrument: { style: "label-mono", color: "text.muted" },
+  ledger: { style: "label-mono", color: "text.muted" },
+};
+
+/** A piece of the header's title: its text, and whether it's outside text (a name) to isolate. */
+export interface TitlePart {
+  readonly text: string;
+  readonly isolate?: boolean;
+}
+
+/**
+ * The title, in the label style, and the wordmark at the end of the line. Every piece is fitted whole but the isolated
+ * one, which is cut to the width the others and the wordmark leave; a title with no isolated piece is cut at its end.
+ */
+export function header(ctx: LayoutContext, title: readonly TitlePart[], w: number, wordmark: Wordmark): Layout {
+  const mark = ctx.fit(wordmark.style, WORDMARK_TEXT);
+  const room = w - mark.width - SPACE[4];
+  const isolated = title.findIndex((part) => part.isolate === true);
+  const fixed = title.map((part, i) => (i === isolated ? undefined : ctx.fit("label", part.text)));
+  const taken = fixed.reduce((sum, fitted) => sum + (fitted?.width ?? 0), 0);
+  const parts: LinePart[] =
+    isolated === -1
+      ? [{ fitted: ctx.fit("label", title.map((part) => part.text).join(""), room) }]
+      : title.map((part, i) => ({
+          fitted: fixed[i] ?? ctx.fit("label", part.text, room - taken),
+          ...(i === isolated ? { isolate: true } : {}),
+        }));
+  const y = baseline("label");
+  return {
+    height: lineHeight("label"),
+    tree: (
+      <>
+        <Line style="label" fitted={parts} y={y} />
+        <Line style={wordmark.style} fitted={mark} x={w} y={y} anchor="end" color={wordmark.color} />
+      </>
+    ),
+  };
+}
+
+/** The texts header() may fit for `title` with `wordmark`. */
+export function headerTexts(title: readonly TitlePart[], wordmark: Wordmark) {
+  // The title comes first: faces are named in the card in the order their texts are listed.
+  return [
+    ...title.map((part) => ({ style: "label" as const, text: part.text })),
+    { style: "label" as const, text: title.map((part) => part.text).join("") },
+    { style: wordmark.style, text: WORDMARK_TEXT },
+  ];
+}
+
+/** The meta line, in muted captions, under a hairline rule when `ruled`. */
+export function meta(ctx: LayoutContext, text: string, w: number, ruled = true): Layout {
+  const top = ruled ? CARD.borderWidth + SPACE[3] : 0;
+  return {
+    height: top + lineHeight("caption"),
+    tree: (
+      <>
+        {ruled ? <rect class="fill-border-subtle" width={w} height={CARD.borderWidth} /> : null}
+        <Line style="caption" fitted={ctx.fit("caption", text, w)} y={baseline("caption", top)} color="text.muted" />
+      </>
+    ),
+  };
+}
