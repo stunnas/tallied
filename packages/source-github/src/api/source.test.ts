@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ClientError } from "./client.ts";
 import { SourceError } from "./errors.ts";
 import { fakeClient, fakeGithub, ME, ORG } from "./fake-github.ts";
 import { identifySource } from "./source.ts";
@@ -112,6 +113,20 @@ describe("identifySource", () => {
     await expect(identifySource(fakeClient(github), "s4", login)).rejects.toThrow(message);
   });
 
+  test("stops when GitHub refuses a later page of the installation's repos", async () => {
+    const full = { repositories: Array.from({ length: 100 }, () => repo(ME.databaseId)) };
+    const github = fakeGithub({ graphql: { User: user }, rest: { [PAGE_1]: full }, queue: [] });
+    const client = fakeClient(github);
+    const refusing = {
+      graphql: client.graphql,
+      rest: <T>(path: string) =>
+        path.includes("page=2") ? Promise.reject(new ClientError("refused", 403)) : client.rest<T>(path),
+    };
+    await expect(identifySource(refusing, "s1", ME.login)).rejects.toThrow(
+      "source s1: GitHub refused a later page of the repo list",
+    );
+  });
+
   test("stops when the installation lists more repos than a read lists", async () => {
     const page = { repositories: Array.from({ length: 100 }, () => repo(ME.databaseId)) };
     const rest = Object.fromEntries(
@@ -140,6 +155,27 @@ describe("identifySource", () => {
 });
 
 describe("identifySource, with a fine-grained token (refused the installation's repo list)", () => {
+  test("takes a 401 on the installation read, as well as a 403, as a fine-grained token", async () => {
+    const github = fakeGithub({
+      queue: [{ status: 401, body: {} }],
+      graphql: { Viewer: viewer, Owner: owner(ME, "User") },
+      rest: {
+        "/user/repos?per_page=100&page=1": [restRepo(ME.databaseId, true)],
+        [`/user/${ME.databaseId}`]: { login: ME.login },
+      },
+    });
+    expect((await identifySource(fakeClient(github), "s1", ME.login)).owner.login).toBe(ME.login);
+    expect(github.requests.some((r) => r.operation === "Viewer")).toBe(true);
+  });
+
+  test("stops, naming no account, when an App's refused token acts for its bot", async () => {
+    const bot = { ...ME, login: "tallied-run[bot]" };
+    const github = fakeGithub({ queue: [REFUSED], graphql: { Viewer: () => ({ data: { viewer: bot } }) } });
+    await expect(identifySource(fakeClient(github), "s7", ME.login)).rejects.toThrow(
+      "source s7: GitHub refused the App's token the installation read; mint it again",
+    );
+  });
+
   test("stops when the token acts for another account than the Tallied repo's owner", async () => {
     const github = fakeGithub({ queue: [REFUSED], graphql: { Viewer: viewer } });
     await expect(identifySource(fakeClient(github), "s6", "someone-else")).rejects.toThrow(

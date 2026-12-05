@@ -498,6 +498,34 @@ describe("collect", () => {
     );
   });
 
+  test("hands a fine-grained source's <secret>_OWNER to the read, for a token that sees no private repo", async () => {
+    const { input } = setup();
+    const asToken = (client: ReturnType<typeof fakeClient>): ReturnType<typeof fakeClient> => ({
+      graphql: (query, variables) =>
+        query.startsWith("query Viewer")
+          ? Promise.resolve({ data: { viewer: ME } as never, errors: [] })
+          : client.graphql(query, variables),
+      rest: (path) => {
+        if (path.startsWith("/installation/repositories")) return Promise.reject(new ClientError("refused", 403));
+        if (path.startsWith("/user/repos?")) return Promise.resolve([] as never);
+        return client.rest(path);
+      },
+    });
+    const result = await collect({
+      ...input,
+      sources: [
+        { label: "s1", token: "token-one" },
+        { label: "s2", token: "token-two", ownerLogin: ORG.login },
+      ],
+      clientFor: (token) =>
+        token === "token-one"
+          ? fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan]))
+          : asToken(fakeClient(github(ORG, "Organization", [REPOS.client]))),
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.repos.map((repo) => repo.name)).toContain("acme-labs/client-app");
+  });
+
   test("reads the user as the Tallied repo's owner, by login, with every source's token", async () => {
     const asked: unknown[] = [];
     const { input } = setup();

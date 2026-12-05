@@ -7,12 +7,17 @@
 //   and the owner is the account the installation belongs to: an installation belongs to exactly one account, so every
 //   repo that call lists has that owner. The read stops when the installation lists no repo (the App was given none)
 //   or repos of more than one owner (a malformed answer).
-// - A fine-grained token, refused that call (401 or 403): an org's own way to let a member's tool read its repos under
-//   the org's token policy. It acts for the user, so the account it acts for (the viewer) must be the Tallied repo's
+// - A fine-grained token for one owner, refused that call (401 or 403): the user's own, or an org's, which is the org's
+//   way to let a member's tool read its repos under its token policy. Any other token GitHub refuses that call takes
+//   this path too, held to the same rules. It acts for the user, so the account it acts for (the viewer) must be the Tallied repo's
 //   owner. It covers exactly one owner, so the owners of the private repos `GET /user/repos` lists are that owner; when
-//   it sees no private repo, `<secret>_OWNER` names the owner by login, trusted as given, since a wrong one makes the
-//   source read another account's public repos, never anything private. The read stops when the token sees private
-//   repos of more than one owner, sees none and no owner is given, or is given an owner that isn't the one detected.
+//   it sees no private repo, `<secret>_OWNER` names the owner by login, trusted as given: a wrong one makes the source
+//   read another account's public repos, never anything private, as long as `GET /user/repos` lists every private repo
+//   the token sees (as a test with one token showed on 2026-11-27; a live test with a real fine-grained token is to
+//   check it again). For a fine-grained token its one owner backs this; a broader token GitHub also refuses the
+//   installation read (a classic token, say) takes this path too, and then it rests on that list alone. The read stops
+//   when the token sees private repos of more than one owner, sees none and no owner is given, or is given an owner
+//   that isn't the one detected.
 //
 // A repo GitHub doesn't plainly mark public counts as private, and a repo listed without its owner's account number
 // stops the read, so a malformed answer can't hide a second owner. Every stop names only the source's label. Owners are
@@ -63,20 +68,11 @@ export async function identifySource(
   const first = await installationRepos(client, label, 1);
   if (first === "refused") return tokenIdentity(client, label, userLogin, ownerLogin);
   const user = await readUser(client, label, userLogin);
-  const owners = new Set<number>();
-  for (let page = 1; page <= MAX_REPO_PAGES; page++) {
+  const owners = await ownerIds(label, false, "the App", async (page) => {
     const answer = page === 1 ? first : await installationRepos(client, label, page);
     if (answer === "refused") throw new SourceError(`source ${label}: GitHub refused a later page of the repo list`);
-    const repos = answer.repositories;
-    if (!Array.isArray(repos)) throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
-    for (const repo of repos) {
-      const ownerId = repo.owner?.id;
-      if (typeof ownerId !== "number") throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
-      owners.add(ownerId);
-    }
-    if (repos.length < 100) break;
-    if (page === MAX_REPO_PAGES) throw new SourceError(`source ${label}: the App sees more repos than a read lists`);
-  }
+    return answer.repositories;
+  });
   if (owners.size > 1)
     throw new SourceError(`source ${label}: the App's installation listed repos of more than one owner`);
   const [owner] = [...owners];
@@ -84,6 +80,34 @@ export async function identifySource(
     throw new SourceError(`source ${label}: the run App is installed here with no repos; give it the repos to count`);
   }
   return { user, owner: await readOwnerById(client, label, owner) };
+}
+
+/**
+ * The owners' account numbers of the repos a list gives, page by page (100 to a page, at most MAX_REPO_PAGES):
+ * `privateOnly` skips the repos GitHub plainly marks public. A page that isn't a list, or a repo without its owner's
+ * account number, stops the read, so a malformed answer can't hide a second owner. `who` names the reader in the stop
+ * for too many repos.
+ */
+async function ownerIds(
+  label: string,
+  privateOnly: boolean,
+  who: string,
+  pageOf: (page: number) => Promise<unknown>,
+): Promise<Set<number>> {
+  const owners = new Set<number>();
+  for (let page = 1; page <= MAX_REPO_PAGES; page++) {
+    const repos = await pageOf(page);
+    if (!Array.isArray(repos)) throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
+    for (const repo of repos as RestRepo[]) {
+      if (privateOnly && repo.private === false) continue;
+      const ownerId = repo.owner?.id;
+      if (typeof ownerId !== "number") throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
+      owners.add(ownerId);
+    }
+    if (repos.length < 100) break;
+    if (page === MAX_REPO_PAGES) throw new SourceError(`source ${label}: ${who} sees more repos than a read lists`);
+  }
+  return owners;
 }
 
 /** One page of the installation's repos, or "refused" for a token that isn't an App installation's (401 or 403). */
@@ -104,22 +128,16 @@ async function tokenIdentity(
   ownerLogin: string | undefined,
 ): Promise<SourceIdentity> {
   const user = await readViewer(client, label);
+  // An App's token refused the installation read (expired, revoked or rate-limited) acts for the App's bot.
+  if (user.login.endsWith("[bot]")) {
+    throw new SourceError(`source ${label}: GitHub refused the App's token the installation read; mint it again`);
+  }
   if (user.login.toLowerCase() !== userLogin.toLowerCase()) {
     throw new SourceError(`source ${label}: its token acts for another account than the Tallied repo's owner`);
   }
-  const privateOwners = new Set<number>();
-  for (let page = 1; page <= MAX_REPO_PAGES; page++) {
-    const repos = await guarded(label, () => client.rest<RestRepo[]>(`/user/repos?per_page=100&page=${page}`));
-    if (!Array.isArray(repos)) throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
-    for (const repo of repos) {
-      if (repo.private === false) continue;
-      const ownerId = repo.owner?.id;
-      if (typeof ownerId !== "number") throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
-      privateOwners.add(ownerId);
-    }
-    if (repos.length < 100) break;
-    if (page === MAX_REPO_PAGES) throw new SourceError(`source ${label}: the token sees more repos than a read lists`);
-  }
+  const privateOwners = await ownerIds(label, true, "the token", (page) =>
+    guarded(label, () => client.rest<unknown>(`/user/repos?per_page=100&page=${page}`)),
+  );
   if (privateOwners.size > 1) {
     throw new SourceError(
       `source ${label}: the token sees private repos of more than one owner; use one token per owner`,
