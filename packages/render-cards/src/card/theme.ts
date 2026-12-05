@@ -180,7 +180,7 @@ function colorRules(values: Record<ColorRole, string>, mode: Mode): string {
 /** A color class a card adds beside the roles: `.fill-<name>`, with its value in each mode it's shown in. */
 export interface ExtraColor {
   readonly name: string;
-  readonly values: Readonly<Partial<Record<Mode, string>>>;
+  readonly values: Readonly<Record<Mode, string>>;
 }
 
 /** The extra classes' rules for a mode; refuses a name or value that isn't plain, whatever made them. */

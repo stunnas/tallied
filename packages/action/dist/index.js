@@ -19258,6 +19258,7 @@ var CARD_PRESETS = [
 ];
 var CARD_MODES = ["auto", "light", "dark"];
 var CARD_LANGUAGE_COLORS = ["language", "preset"];
+var CARD_PRESET_COLORED = ["monochrome", "high-contrast"];
 var CARD_LANGUAGE_MARKS = ["logo", "square"];
 var DEFAULTS = {
   countReposYouDontOwn: true,
@@ -19346,7 +19347,7 @@ var ConfigSchema = _Object_({
       description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`
     })),
     languageColors: Optional(Union(CARD_LANGUAGE_COLORS.map((name) => Literal(name)), {
-      description: "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset and every other preset language."
+      description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset and every other preset language.`
     })),
     languageMarks: Optional(Union(CARD_LANGUAGE_MARKS.map((name) => Literal(name)), {
       description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`

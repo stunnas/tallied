@@ -135,8 +135,8 @@ export interface ManifestLogo {
   /** The owner's rule this logo is drawn despite, at the maintainer's choice; listed in the credits. */
   readonly ownerRule?: string;
   /**
-   * A full-color logo drawn in this mode only, though a color passes in the other too: for one whose passing color is
-   * too small a part of it to read there. It can only narrow what the contrast check allows, never widen it.
+   * A full-color logo drawn in this mode only, at the maintainer's choice; the other mode draws the three-dot mark.
+   * None sets it now.
    */
   readonly only?: string;
 }

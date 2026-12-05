@@ -175,7 +175,8 @@ default, follows the reader's light or dark scheme; `light` or `dark` fixes it).
 main color where the logo is drawn in its own colors and otherwise the color GitHub gives it (Linguist's, kept with
 the language list in `packages/core/src/languages/`), fitted to the card so its bar segment reaches 3:1 in each mode
 and kept apart from the card's other languages where a color allows (a language too close to one already taken tries
-its logo's other colors, then a free chart color; `packages/render-cards/src/cards/shared/language-colors.ts`);
+its logo's other colors, then GitHub's, then a free chart color; a language with no color of its own, and Other, take
+chart colors; `packages/render-cards/src/cards/shared/language-colors.ts`);
 `preset` takes the preset's chart colors. Left out, Monochrome and High contrast take `preset`, so their palettes stay
 theirs, and every other preset takes `language`. `languageMarks` says what marks each language: `logo`, the default,
 its logo where it has one, or `square`, a square in its color in the logo's place. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
@@ -261,4 +262,4 @@ language's name. A logo in its own colors is drawn in both modes, however faint,
 language it is.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
-Every other language keeps the three-dot mark.
+With `logo` marks, every other language keeps the three-dot mark.

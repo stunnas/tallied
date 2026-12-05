@@ -258,7 +258,7 @@ describe("the generated module", () => {
     expect(actual).toEqual(expected);
   });
 
-  test("each full-color logo is drawn in both modes, but where its owner keeps it to one", () => {
+  test("each full-color logo is drawn in both modes, unless the manifest's `only` keeps it to one", () => {
     for (const l of Object.values(LANGUAGE_LOGOS)) {
       if (l.color !== "own") continue;
       const only = LOGOS.find((m) => m.brand === l.brand)?.only;

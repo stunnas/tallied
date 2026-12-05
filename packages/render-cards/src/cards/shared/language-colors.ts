@@ -5,19 +5,18 @@
 //   lightened on dark ones only as far as a bar segment needs to reach MIN_CONTRAST against the card, the rule chart
 //   colors meet (the token tests check it on both card and page; marks here are drawn on the card). Languages are kept
 //   at least MIN_DISTANCE apart (OKLab) where a color allows: a language whose candidates are all too close to colors
-//   already taken takes a chart color no one on the card uses, the farthest from the rest when none is far enough.
+//   already taken takes a chart color no one on the card uses, the farthest from the rest when none is far enough
+//   (chart.4 again when none is free, which only more than four languages reach).
 // - "preset": the preset's chart colors, in order.
 // Monochrome and high-contrast take "preset" unless the look says otherwise, so their palettes stay theirs; every other
 // preset takes "language". Other always takes the last chart color, and a language with no color of its own a chart
 // color. A choice is made with both modes in view, so a language keeps one color across light and dark. Picked colors
 // become classes (`fill-lang-1`...), with a value per mode, which the card's style writes beside the preset's roles.
 
-import { contrastRatio } from "../../../../../tokens/contrast.ts";
+import { contrastRatio, linearRgb } from "../../../../../tokens/contrast.ts";
 import type { CardLook, LanguageColorSource } from "../../card/render.tsx";
 import { type ColorRole, colors, type ExtraColor, type Mode, type Preset, slug } from "../../card/theme.ts";
 import type { LanguageLogo } from "../language-logos.ts";
-
-export { LANGUAGE_COLOR_SOURCES, type LanguageColorSource } from "../../card/render.tsx";
 
 /** The chart colors in order; the last is Other's. */
 export const CHART_ROLES: readonly ColorRole[] = ["chart.1", "chart.2", "chart.3", "chart.4", "chart.5"];
@@ -33,11 +32,11 @@ export const MIN_CHROMA = 0.03;
 export const OTHER = "Other";
 
 /** Presets whose own palette is their point, so they take the preset's colors unless the look says otherwise. */
-const PRESET_COLORED: ReadonlySet<Preset> = new Set<Preset>(["monochrome", "high-contrast"]);
+export const PRESET_COLORED: readonly Preset[] = ["monochrome", "high-contrast"];
 
 /** Where this card's language colors come from: the look's choice, or by preset when it makes none. */
 export function colorSource(look: CardLook): LanguageColorSource {
-  return look.languageColors ?? (PRESET_COLORED.has(look.preset) ? "preset" : "language");
+  return look.languageColors ?? (PRESET_COLORED.includes(look.preset) ? "preset" : "language");
 }
 
 /** What a language brings to the choice: its name, GitHub's color for it, and its logo. */
@@ -81,7 +80,8 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
     taken.push(perMode((m) => theme[m][role]));
     return slug(role);
   };
-  // Other's color is the preset's last chart color: reserved first, so no language comes close to it.
+  // Other's color is the preset's last chart color: reserved first, so languages are kept apart from it where a color
+  // allows.
   if (languages.some((l) => l.name === OTHER)) takeRole("chart.5");
   const classes: ExtraColor[] = [];
   const paints = languages.map((language): string => {
@@ -149,10 +149,7 @@ const mix = (hex: string, to: number, t: number) => toHex(channels(hex).map((v) 
 
 /** OKLab (Björn Ottosson's) of an sRGB #rrggbb. */
 function oklab(hex: string): [number, number, number] {
-  const [r, g, b] = channels(hex).map((c) => {
-    const v = c / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
+  const [r, g, b] = linearRgb(hex);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);

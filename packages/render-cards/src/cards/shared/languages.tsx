@@ -25,8 +25,7 @@ export const LANGUAGE_COLORS = CHART_ROLES;
 const BAR = { height: SPACE[3], gap: SPACE[1] };
 export const LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
 
-/** The name core gives the languages folded together (core's OTHER_LANGUAGE). */
-export const OTHER = "Other";
+export { OTHER } from "./language-colors.ts";
 
 export interface ShownLanguage {
   /** The name, with any trademark symbol its logo's owner requires. */
@@ -159,15 +158,16 @@ export function legend(
 }
 
 /**
- * A language's mark, `size` px square, centred in a line `row` px tall: its logo, or the three-dot mark for a language
+ * A language's mark, `size` px square, centred in a line `row` px tall: a square in its color when the look's
+ * languageMarks is `square`; otherwise its logo, or the three-dot mark for a language
  * with none and Other.
  */
 export function mark(language: ShownLanguage, row: number, mode: CardMode, size: number = LEGEND.mark): Child {
   const { logo, paint } = language;
   if (language.square) {
-    // A square two-thirds the mark's size, centred where the logo would be.
+    // A square two-thirds the mark's size, centred where the logo would be, on whole pixels so its edges stay crisp.
     const side = Math.round((size * 2) / 3);
-    const inset = (size - side) / 2;
+    const inset = Math.floor((size - side) / 2);
     return <rect class={`fill-${paint}`} x={inset} y={(row - size) / 2 + inset} width={side} height={side} />;
   }
   const box = `translate(0 ${(row - size) / 2}) scale(${size / 24})`;
@@ -180,7 +180,7 @@ export function mark(language: ShownLanguage, row: number, mode: CardMode, size:
   );
   if (logo === undefined) return dots;
   if (logo.color === "own") {
-    // A mode the logo's owner keeps it out of draws the three-dot mark; on auto, whichever the reader's scheme shows.
+    // A mode the manifest's `only` keeps the logo out of draws the three-dot mark; on auto, whichever the scheme shows.
     const drawn = ownColor(logo, row, size);
     if (mode !== "auto") return drawnIn(logo, mode) ? drawn : dots;
     if (logo.onLight && logo.onDark) return drawn;
@@ -207,7 +207,7 @@ export function mark(language: ShownLanguage, row: number, mode: CardMode, size:
   );
 }
 
-/** Whether a card in `mode` draws the logo: always, except a full-color one in a mode its owner keeps it out of. */
+/** Whether a card in `mode` draws the logo: always, except a full-color one in a mode the manifest's `only` rules out. */
 export function drawnIn(logo: LanguageLogo, mode: CardMode): boolean {
   if (logo.color !== "own" || mode === "auto") return true;
   return mode === "light" ? logo.onLight : logo.onDark;

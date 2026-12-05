@@ -166,10 +166,12 @@ describe("the card's color classes", () => {
     expect(themeCss("signal", "auto", extras)).toMatch(
       /\.fill-lang-1\{fill:#123456\}.*@media \(prefers-color-scheme: dark\)\{[^@]*\.fill-lang-1\{fill:#abcdef\}/,
     );
-    expect(() => themeCss("signal", "light", [{ name: "x}body{", values: { light: "#123456" } }])).toThrow(
-      "isn't a plain class name",
+    expect(() =>
+      themeCss("signal", "light", [{ name: "x}body{", values: { light: "#123456", dark: "#123456" } }]),
+    ).toThrow("isn't a plain class name");
+    expect(() => themeCss("signal", "light", [{ name: "lang-1", values: { light: "red", dark: "#123456" } }])).toThrow(
+      "#rrggbb",
     );
-    expect(() => themeCss("signal", "light", [{ name: "lang-1", values: { light: "red" } }])).toThrow("#rrggbb");
   });
 });
 
