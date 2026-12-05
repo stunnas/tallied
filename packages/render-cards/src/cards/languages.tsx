@@ -16,7 +16,17 @@ import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { CARD, type ExtraColor, SPACE } from "../card/theme.ts";
-import { header, headerTexts, lineHeight, meta, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
+import {
+  header,
+  headerTexts,
+  lineHeight,
+  meta,
+  metaTexts,
+  spacer,
+  stack,
+  type TitlePart,
+  WORDMARKS,
+} from "./shared/blocks.tsx";
 import {
   bar,
   LEGEND,
@@ -145,7 +155,7 @@ export function languagesCard(figures: LanguagesFigures, look: CardLook): CardSp
     description: description(figures, t),
     colors: t.colors,
     credits: logoCredits(t.rows, look.mode),
-    texts: [...layout.texts(t, look), { style: "caption", text: t.meta }],
+    texts: [...layout.texts(t, look), ...metaTexts(t.meta)],
     layout: (ctx) => layout.draw(ctx, t, look),
   };
 }
@@ -194,13 +204,13 @@ function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   if (look.width === "narrow") {
     const blocks = [top, signalHero(ctx, t.hero, t.heroCaption, w), bar(t.rows, w)];
     if (t.rows.length > 0) blocks.push(table(ctx, t.rows, w, look));
-    blocks.push(meta(ctx, t.meta, w));
+    blocks.push(meta(ctx, t.meta, w, { breaks: true }));
     return stack(blocks, SPACE[4]);
   }
   const right = w - SIGNAL_BESIDE_X;
   const column = stack([bar(t.rows, right), ...(t.rows.length > 0 ? [table(ctx, t.rows, right, look)] : [])], SPACE[4]);
   const middle = besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), column);
-  return stack([top, middle, meta(ctx, t.meta, w)], SPACE[4]);
+  return stack([top, middle, meta(ctx, t.meta, w, { breaks: true })], SPACE[4]);
 }
 
 /** The table: a 16 px mark, as drawn; the share's column fits "100%" and the lines' fits "999.9k lines". */
@@ -266,7 +276,7 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
     bar(t.rows, w),
   ];
   if (t.rows.length > 0) blocks.push(legend(ctx, t.rows, w, columns.legend, look.mode));
-  blocks.push(meta(ctx, t.meta, w));
+  blocks.push(meta(ctx, t.meta, w, { breaks: true }));
   return stack(blocks, INSTRUMENT.gap);
 }
 
@@ -289,6 +299,6 @@ function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
       blocks.push(ledgerSection(ctx, LANGUAGES_SECTION, w), ledgerLanguageRows(ctx, t.rows, ledgerValue, w, look.mode));
     }
   }
-  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false }));
+  blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, { ruled: false, breaks: true }));
   return stack(blocks, 0);
 }

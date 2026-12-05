@@ -17,8 +17,9 @@ import { ledger, ledgerTexts } from "./profile/ledger.tsx";
 import { signal, signalTexts } from "./profile/signal.tsx";
 import type { ProfileFigures, Texts } from "./profile/texts.ts";
 import { textsOf } from "./profile/texts.ts";
+import { metaTexts } from "./shared/blocks.tsx";
 import { logoCredits } from "./shared/languages.tsx";
-import { scopePhrase, spokenFor } from "./shared/scope.ts";
+import { spokenFor, svgTitle } from "./shared/scope.ts";
 import { count, plural } from "./shared/words.ts";
 
 export type { ProfileFigures } from "./profile/texts.ts";
@@ -63,7 +64,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
   const t = textsOf(figures, look);
   return {
     look,
-    title: `Tallied profile card for @${figures.login}${figures.scope === undefined ? "" : `, ${scopePhrase(figures.scope)} only`}`,
+    title: svgTitle("profile", figures.scope, `@${figures.login}`),
     description: description(figures, t),
     colors: t.colors,
     // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.
@@ -71,7 +72,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
     texts: [
       ...layout.texts(t, figures, look),
       ...t.trophies.map((text) => ({ style: "caption" as const, text })),
-      { style: "caption", text: t.meta },
+      ...metaTexts(t.meta),
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look),
   };

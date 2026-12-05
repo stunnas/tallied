@@ -111,10 +111,34 @@ export function wordSplits(text: string, separator = " "): string[] {
 /** The separator a meta line's parts are joined with, and where a long one may break. */
 export const META_BREAK = " · ";
 
+/** Every piece of a meta line its breaking may draw, as the card's texts must list them (metaLines). */
+export function metaTexts(text: string) {
+  const parts = text.split(META_BREAK);
+  const runs = new Set<string>();
+  for (let from = 0; from < parts.length; from++) {
+    for (let to = from + 1; to <= parts.length; to++) runs.add(parts.slice(from, to).join(META_BREAK));
+  }
+  return [...runs].map((run) => ({ style: "caption" as const, text: run }));
+}
+
+/**
+ * A meta line as the lines it's drawn on: whole when it fits; else broken at a META_BREAK onto a second line
+ * (breakInTwo); else, when even its first piece won't fit on a line (a scoped card's long repo name), that piece on a
+ * line of its own, cut, and the rest after it, broken the same way, so the card's own words are never pushed off.
+ */
+function metaLines(ctx: LayoutContext, text: string, w: number) {
+  const lines = breakInTwo(ctx, "caption", text, w, META_BREAK);
+  const parts = text.split(META_BREAK);
+  if (lines.length > 1 || !lines[0]?.cut || parts.length < 2) return lines;
+  return [
+    ctx.fit("caption", parts[0] ?? "", w),
+    ...breakInTwo(ctx, "caption", parts.slice(1).join(META_BREAK), w, META_BREAK),
+  ];
+}
+
 /**
  * The meta line, in muted captions, under a hairline rule unless `ruled` is false. With `breaks`, a line too long for
- * `w` breaks at a META_BREAK, which is dropped, onto a second line (breakInTwo; its pieces are wordSplits(text, META_BREAK), which the
- * card's texts must list).
+ * `w` breaks at a META_BREAK, which is dropped (metaLines; the card's texts must list metaTexts(text)).
  */
 export function meta(
   ctx: LayoutContext,
@@ -123,7 +147,7 @@ export function meta(
   { ruled = true, breaks = false }: { readonly ruled?: boolean; readonly breaks?: boolean } = {},
 ): Layout {
   const top = ruled ? CARD.borderWidth + SPACE[3] : 0;
-  const lines = breaks ? breakInTwo(ctx, "caption", text, w, META_BREAK) : [ctx.fit("caption", text, w)];
+  const lines = breaks ? metaLines(ctx, text, w) : [ctx.fit("caption", text, w)];
   return {
     height: top + lines.length * lineHeight("caption"),
     tree: (

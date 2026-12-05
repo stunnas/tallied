@@ -52,5 +52,11 @@ export const spokenFor = (scope: ScopeLabel | undefined) => (scope === undefined
 /** How the alt text opens: "Rhythm, past year", or "Rhythm for the Work group, past year". */
 export const spokenLead = (card: string, scope: ScopeLabel | undefined) => `${card}${spokenFor(scope)}, past year`;
 
-/** The SVG's own title: "Tallied rhythm card", or "Tallied rhythm card for the Work group". */
-export const svgTitle = (card: string, scope: ScopeLabel | undefined) => `Tallied ${card} card${spokenFor(scope)}`;
+/**
+ * The SVG's own title: "Tallied rhythm card", or "Tallied rhythm card for the Work group"; for a card about someone,
+ * "Tallied profile card for @octo-cat", and scoped, "…for @octo-cat, the Work group only".
+ */
+export function svgTitle(card: string, scope: ScopeLabel | undefined, subject?: string): string {
+  if (subject === undefined) return `Tallied ${card} card${spokenFor(scope)}`;
+  return `Tallied ${card} card for ${subject}${scope === undefined ? "" : `, ${scopePhrase(scope)} only`}`;
+}

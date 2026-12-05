@@ -17,17 +17,7 @@
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { SPACE } from "../card/theme.ts";
-import {
-  header,
-  headerTexts,
-  META_BREAK,
-  meta,
-  spacer,
-  stack,
-  type TitlePart,
-  WORDMARKS,
-  wordSplits,
-} from "./shared/blocks.tsx";
+import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import { type ColumnChart, columnChart, columnChartTexts } from "./shared/columns.tsx";
 import {
   besideHero,
@@ -173,12 +163,7 @@ export function rhythmCard(figures: RhythmFigures, look: CardLook): CardSpec {
     look,
     title: svgTitle("rhythm", figures.scope),
     description: description(figures),
-    texts: [
-      ...layout.texts(t),
-      ...columnChartTexts(t.byHour),
-      ...columnChartTexts(t.byWeekday),
-      ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
-    ],
+    texts: [...layout.texts(t), ...columnChartTexts(t.byHour), ...columnChartTexts(t.byWeekday), ...metaTexts(t.meta)],
     layout: (ctx) => layout.draw(ctx, t, look),
   };
 }

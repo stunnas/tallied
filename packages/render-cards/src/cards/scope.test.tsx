@@ -138,6 +138,15 @@ function cardOf(scope: ScopeLabel, name: string): (look: CardLook) => CardSpec {
   return found[2];
 }
 
+/** Words from each card's own meta line, after its scope. */
+const OWN_META: Record<string, string> = {
+  languages: "1 language",
+  activity: "40 active days",
+  rhythm: "In UTC",
+  "commit style": "40 commits",
+  projects: "test share by lines changed",
+};
+
 const cases = CARD_LAYOUTS.flatMap((layout) =>
   PRESETS.flatMap((preset) => CARD_WIDTHS.map((width) => [layout, preset, width] as const)),
 );
@@ -158,6 +167,12 @@ describe.each(cards(LONG))("the %s card for the longest repo name", (name, title
       else expect([first.startsWith(`${title} · `), first.endsWith("… · past year")]).toEqual([true, true]);
       expect(first).not.toContain(LONG.name);
       expect(card.alt).toContain(LONG.name);
+      const texts = lines.map((l) => l.text);
+      // The profile card names its scope beside its hero, cut there too.
+      if (name === "profile")
+        expect(texts.some((t) => t.toLowerCase().startsWith("commits in ") && t.endsWith("…"))).toBe(true);
+      // However long the scope, the card's own meta words come after it, whole: the scope takes a line of its own.
+      expect(texts.join(" ")).toContain(OWN_META[name] ?? "");
     },
   );
 });
@@ -215,8 +230,27 @@ describe("scoped wording", () => {
         false,
       ]);
       expect([layout, texts.some((t) => /Stars|Followers|Repos with activity/.test(t))]).toEqual([layout, false]);
-      // No bar at all, not even an empty one.
-      expect([layout, card.svg.includes('class="stroke-border-subtle" fill="none"')]).toEqual([layout, false]);
+      // No bar at all, not even an empty one, where a card over all groups has one.
+      expect([layout, card.svg.includes("state-bar")]).toEqual([layout, false]);
+      const all = await renderCard(
+        projectsCard(
+          {
+            quietAfterDays: 180,
+            releases: 4,
+            testShare: 0.25,
+            reposActive: 3,
+            active: 2,
+            quiet: 1,
+            stars: 9,
+            followers: 2,
+            top: [],
+            repos: { public: 3 },
+          },
+          { layout, preset: "signal", mode: "dark", width: "wide" },
+        ),
+        FONTS,
+      );
+      expect([layout, all.svg.includes("state-bar")]).toEqual([layout, true]);
       expect(card.alt).toBe(
         "Projects for the Work group, past year: 4 releases; test share, by lines changed, 25%. Repos and stars aren't counted by group.",
       );
@@ -236,7 +270,7 @@ describe("scoped wording", () => {
     expect(active.alt).toBe(
       "Projects for octo-cat/hello, past year: active, with activity of yours in the last 180 days. 1,234 stars, 1 release; test share, by lines changed, not shown.",
     );
-    expect((await repo("quiet")).alt).toContain("past year: quiet, with none of yours in the last 180 days.");
+    expect((await repo("quiet")).alt).toContain("past year: quiet, with no activity of yours in the last 180 days.");
     expect((await repo("none")).alt).toContain("past year: no activity of yours in the past year.");
   });
 
