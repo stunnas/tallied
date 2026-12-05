@@ -125,7 +125,15 @@ describe("the Languages card's figures", () => {
 describe("the Activity card's figures", () => {
   test("tally every week the year touches, Monday first, counting only the year's days", () => {
     // Monday 1 December 2025 starts the first week; Monday 30 November 2026 the last.
-    const days = [commit("2025-12-02"), commit(FIRST), commit("2025-12-06"), commit("2026-11-30"), commit(TODAY)];
+    // 2 December 2025 is before the year and 5 December 2026 after the file's day, so neither counts.
+    const days = [
+      commit("2025-12-02"),
+      commit(FIRST),
+      commit("2025-12-06"),
+      commit("2026-11-30"),
+      commit(TODAY),
+      commit("2026-12-05"),
+    ];
     const figures = activityFigures(file(days));
     expect(figures.weeks).toHaveLength(53);
     expect(figures.weeks[0]).toEqual({ monday: "2025-12-01", activeDays: 2 });
