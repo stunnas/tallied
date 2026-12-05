@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CARD_LANGUAGES,
   CARD_LANGUAGE_COLORS as CONFIG_LANGUAGE_COLORS,
+  CARD_LANGUAGE_LOGOS as CONFIG_LANGUAGE_LOGOS,
   CARD_LANGUAGE_MARKS as CONFIG_LANGUAGE_MARKS,
   CARD_LAYOUTS as CONFIG_LAYOUTS,
   CARD_MODES as CONFIG_MODES,
@@ -24,6 +25,7 @@ import {
   type ProfileFigures as DrawnFigures,
   LANGUAGE_COLOR_SOURCES,
   LANGUAGE_COLORS,
+  LANGUAGE_LOGO_RULES,
   LANGUAGE_LOGOS,
   LANGUAGE_MARKS,
   PRESET_COLORED,
@@ -43,12 +45,13 @@ void sameFigures;
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
 
 describe("the profile card from a data file", () => {
-  test("tallied.yml offers exactly the layouts, presets, modes, language color sources and language marks render-cards draws", () => {
+  test("tallied.yml offers exactly the layouts, presets, modes and language color, mark and logo settings render-cards draws", () => {
     expect([...CONFIG_LAYOUTS]).toEqual([...CARD_LAYOUTS]);
     expect([...CONFIG_PRESETS].sort()).toEqual([...PRESETS].sort());
     expect([...CONFIG_MODES]).toEqual([...CARD_MODES]);
     expect([...CONFIG_LANGUAGE_COLORS]).toEqual([...LANGUAGE_COLOR_SOURCES]);
     expect([...CONFIG_LANGUAGE_MARKS]).toEqual([...LANGUAGE_MARKS]);
+    expect([...CONFIG_LANGUAGE_LOGOS]).toEqual([...LANGUAGE_LOGO_RULES]);
     expect([...CONFIG_PRESET_COLORED] as string[]).toEqual([...PRESET_COLORED]);
   });
 

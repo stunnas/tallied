@@ -53,13 +53,15 @@ import { compact, count, plural } from "./shared/words.ts";
 export interface LanguagesFigures {
   /**
    * Up to four languages and Other, largest first and Other last, each with its share from 0 to 1, lines changed and,
-   * where it has one, its own color (GitHub's).
+   * where it has one, its color: tallied.yml's pick (colorChosen), or else GitHub's.
    */
   readonly languages: readonly {
     readonly name: string;
     readonly share: number;
     readonly lines: number;
     readonly color?: string;
+    /** Set when tallied.yml picked the color, which is then used in place of the one the card would pick. */
+    readonly colorChosen?: true;
   }[];
   /** How many languages had lines changed, Other not counted as one. */
   readonly count: number;

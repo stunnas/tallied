@@ -15,23 +15,32 @@ import type { DataFile } from "../schema/data-file.ts";
 import { cardLanguageSettings, pastYear, withColor } from "./year.ts";
 
 export interface LanguagesFigures {
-  /** Up to four languages and Other, largest first and Other last, each with its color where Linguist gives one (year.ts's withColor). */
+  /** Up to four languages and Other, largest first and Other last, each with its color as year.ts's withColor gives it. */
   readonly languages: readonly {
     readonly name: string;
     readonly share: number;
     readonly lines: number;
     readonly color?: string;
+    /** Set when tallied.yml picked the color (cards.languageColorOverrides). */
+    readonly colorChosen?: true;
   }[];
   readonly count: number;
   readonly lines: number;
 }
 
-export function languagesFigures(file: DataFile, config: Pick<ResolvedConfig, "languages">): LanguagesFigures {
+export function languagesFigures(
+  file: DataFile,
+  config: Pick<ResolvedConfig, "languages"> & {
+    readonly cards?: Pick<ResolvedConfig["cards"], "languageColorOverrides">;
+  },
+): LanguagesFigures {
   const span = pastYear(file);
   const languages = linesAndLanguages(file, cardLanguageSettings(config), span).languages ?? [];
   const all = sumLanguageLines(rowsIn(file, span).map((row) => row.languages));
   return {
-    languages: languages.map(({ name, share, added, removed }) => withColor({ name, share, lines: added + removed })),
+    languages: languages.map(({ name, share, added, removed }) =>
+      withColor({ name, share, lines: added + removed }, config.cards?.languageColorOverrides),
+    ),
     count: all.filter((language) => language.name !== OTHER_LANGUAGE).length,
     lines: all.reduce((sum, language) => sum + language.added + language.removed, 0),
   };

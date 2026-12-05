@@ -19260,6 +19260,8 @@ var CARD_MODES = ["auto", "light", "dark"];
 var CARD_LANGUAGE_COLORS = ["language", "preset"];
 var CARD_PRESET_COLORED = ["monochrome", "high-contrast"];
 var CARD_LANGUAGE_MARKS = ["logo", "square"];
+var CARD_LANGUAGE_LOGOS = ["respect", "recolor"];
+var MAX_LANGUAGE_COLOR_OVERRIDES = 100;
 var DEFAULTS = {
   countReposYouDontOwn: true,
   timezone: "UTC",
@@ -19273,7 +19275,8 @@ var DEFAULTS = {
   cardLayout: "signal",
   cardPreset: "signal",
   cardMode: "auto",
-  cardLanguageMarks: "logo"
+  cardLanguageMarks: "logo",
+  cardLanguageLogos: "respect"
 };
 var Source = _Object_({
   label: SourceLabel,
@@ -19352,6 +19355,13 @@ var ConfigSchema = _Object_({
     languageMarks: Optional(Union(CARD_LANGUAGE_MARKS.map((name) => Literal(name)), {
       description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`
     })),
+    languageLogos: Optional(Union(CARD_LANGUAGE_LOGOS.map((name) => Literal(name)), {
+      description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`
+    })),
+    languageColorOverrides: Optional(Record(String2(), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
+      maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
+      description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
+    })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
       description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`
@@ -19399,6 +19409,8 @@ function resolveConfig(config) {
       mode: config.cards?.mode ?? DEFAULTS.cardMode,
       languageColors: config.cards?.languageColors,
       languageMarks: config.cards?.languageMarks ?? DEFAULTS.cardLanguageMarks,
+      languageLogos: config.cards?.languageLogos ?? DEFAULTS.cardLanguageLogos,
+      languageColorOverrides: Object.fromEntries(Object.entries(config.cards?.languageColorOverrides ?? {}).map(([name, color]) => [name, color.toLowerCase()])),
       trophies: config.cards?.trophies ?? []
     }
   };
@@ -20864,6 +20876,14 @@ function meaningIssues(config) {
     ...repeatIssues(groups, (g) => g.label, (i) => pointer3("groups", i, "label"), "repeats another group's label"),
     ...repeatIssues(config.cards?.trophies ?? [], (id) => id, (i) => pointer3("cards", "trophies", i), "repeats another trophy")
   ];
+  for (const name of Object.keys(config.cards?.languageColorOverrides ?? {})) {
+    if (!isKnownLanguage(name) && name !== OTHER_LANGUAGE) {
+      issues.push({
+        path: pointer3("cards", "languageColorOverrides", name),
+        message: "isn't a language name Linguist gives, or Other"
+      });
+    }
+  }
   (config.cards?.trophies ?? []).forEach((id, i) => {
     if (!TROPHY_IDS.includes(id))
       issues.push({ path: pointer3("cards", "trophies", i), message: "isn't a trophy" });

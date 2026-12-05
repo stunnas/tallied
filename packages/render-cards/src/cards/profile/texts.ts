@@ -17,9 +17,15 @@ export interface ProfileFigures {
   readonly streak: number;
   /**
    * Up to four languages and Other, largest first and Other last, each with its share from 0 to 1 and, where it has
-   * one, its own color (GitHub's).
+   * one, its color: tallied.yml's pick (colorChosen), or else GitHub's.
    */
-  readonly languages: readonly { readonly name: string; readonly share: number; readonly color?: string }[];
+  readonly languages: readonly {
+    readonly name: string;
+    readonly share: number;
+    readonly color?: string;
+    /** Set when tallied.yml picked the color, which is then used in place of the one the card would pick. */
+    readonly colorChosen?: true;
+  }[];
   /** The trophies to show, up to three, in order. */
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
   /** Public repos counted, and private ones only when the user publishes how many (private.showCount). */

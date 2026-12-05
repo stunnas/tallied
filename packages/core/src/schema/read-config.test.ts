@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import linguist from "../languages/linguist-languages.json" with { type: "json" };
 import type { Issue, Parsed } from "./issues.ts";
 import { MAX_CONFIG_BYTES, readConfig } from "./read-config.ts";
 
@@ -47,6 +48,8 @@ describe("readConfig accepts", () => {
           mode: "auto",
           languageColors: undefined,
           languageMarks: "logo",
+          languageLogos: "respect",
+          languageColorOverrides: {},
           trophies: [],
         },
       },
@@ -77,7 +80,7 @@ countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
 languages: { top: 8, minShare: 0.02 }
-cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, languageMarks: square, trophies: [night-owl, full-tally] }
+cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, languageMarks: square, languageLogos: recolor, languageColorOverrides: { TypeScript: "#ABCDEF", Other: "#123456" }, trophies: [night-owl, full-tally] }
 `);
     expect(result).toEqual({
       ok: true,
@@ -114,6 +117,8 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, l
           mode: "dark",
           languageColors: "preset",
           languageMarks: "square",
+          languageLogos: "recolor",
+          languageColorOverrides: { TypeScript: "#abcdef", Other: "#123456" },
           trophies: ["night-owl", "full-tally"],
         },
       },
@@ -132,6 +137,8 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, l
       mode: "auto",
       languageColors: undefined,
       languageMarks: "logo",
+      languageLogos: "respect",
+      languageColorOverrides: {},
       trophies: [],
     });
     expect(cards("cards: { trophies: [steady] }\n")).toEqual({
@@ -140,6 +147,8 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, l
       mode: "auto",
       languageColors: undefined,
       languageMarks: "logo",
+      languageLogos: "respect",
+      languageColorOverrides: {},
       trophies: ["steady"],
     });
   });
@@ -308,6 +317,40 @@ groups:
       "/cards/languageColors",
     ],
     ["a language mark that isn't logo or square", "cards: { languageMarks: dot }\n", "/cards/languageMarks"],
+    ["a logo rule that isn't respect or recolor", "cards: { languageLogos: tint }\n", "/cards/languageLogos"],
+    [
+      "a picked language color that isn't #rrggbb",
+      'cards: { languageColorOverrides: { Go: "#fff" } }\n',
+      "/cards/languageColorOverrides/Go",
+    ],
+    [
+      "a picked color for __proto__, not a language",
+      'cards: { languageColorOverrides: { __proto__: "#000000" } }\n',
+      "/cards/languageColorOverrides/__proto__",
+    ],
+    [
+      "a picked color for constructor, not a language",
+      'cards: { languageColorOverrides: { constructor: "#000000" } }\n',
+      "/cards/languageColorOverrides/constructor",
+    ],
+    [
+      "a picked color for a name longer than any language",
+      `cards: { languageColorOverrides: { ${"a".repeat(101)}: "#000000" } }\n`,
+      `/cards/languageColorOverrides/${"a".repeat(101)}`,
+    ],
+    [
+      "more picked colors than the limit",
+      `cards: { languageColorOverrides: { ${linguist.names
+        .slice(0, 101)
+        .map((n) => `${JSON.stringify(n)}: "#000000"`)
+        .join(", ")} } }\n`,
+      "/cards/languageColorOverrides",
+    ],
+    [
+      "a picked color for a name that isn't a language",
+      'cards: { languageColorOverrides: { typescript: "#3178c6" } }\n',
+      "/cards/languageColorOverrides/typescript",
+    ],
     ["the dropped private-detail setting", "private: { detail: daily }\n", "/private"],
     [
       "the dropped per-group private-detail setting",

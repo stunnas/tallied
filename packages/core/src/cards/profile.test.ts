@@ -96,6 +96,12 @@ describe("the profile card's figures", () => {
       { name: "Rust", color: "#dea584" },
       { name: "Other", color: undefined },
     ]);
+    const picked = profileFigures(
+      file([day("2026-06-01", { languages })]),
+      { ...config, cards: { ...config.cards, languageColorOverrides: { Rust: "#123456" } } },
+      "example",
+    );
+    expect(picked.languages[1]).toEqual({ name: "Rust", share: 0.09, color: "#123456", colorChosen: true });
   });
 
   test("refuses a login that isn't a GitHub login, since it's drawn on the card", () => {

@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand-kept: each language logo Tallied draws, and where it comes from. Most were kept on 2026-12-04 because their owner's published guidelines, where any were found, don't forbid a card drawing them this way, and any licence found allows that; only, where set, keeps a full-color logo to light or dark cards (none sets it now); ownerRule marks one drawn despite a rule its owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside it), at the maintainer's choice, and names it; license records what was found, often none. color: chart = tinted in the language's color (the owner allows recolouring); mono = black or white only, as the owner allows (theme.ts's MONO_LOGO); own = in its own colors because the owner forbids recolouring: the original unchanged in appearance, or, with hex, the Simple Icons shape of a logo that is itself one color, in that color, or, for one with ownerRule, a one-color version. mark: a trademark symbol the owner requires, drawn after the language's name. credit: carried in each card that draws the logo. licenseFiles: licence texts the logo's licence asks to travel with it. scripts/language-logos.ts reads this and the files at each source's commit and writes src/cards/language-logos.ts and LOGO-CREDITS.txt.",
+  "$comment": "Hand-kept: each language logo Tallied draws, and where it comes from. Most were kept on 2026-12-04 because their owner's published guidelines, where any were found, don't forbid a card drawing them this way, and any licence found allows that; only, where set, keeps a full-color logo to light or dark cards (none sets it now); ownerRule marks one drawn despite a rule its owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside it), at the maintainer's choice, and names it; license records what was found, often none. color: chart = tinted in the language's color (the owner allows recolouring); mono = black or white only, as the owner allows (theme.ts's MONO_LOGO); own = in its own colors because the owner forbids recolouring: the original unchanged in appearance, or, with hex, the Simple Icons shape of a logo that is itself one color, in that color, or, for one with ownerRule, a one-color version. oneColor: for an own-color logo in more than one color, the one-color version (a Simple Icons shape of the same brand, or devicon's plain file) the cards draw in black or white or tint where they don't draw it in its own colors. oneColorCredit: the credit a card carries in place of credit when it draws the one-color version (required with credit on an own-color logo that may be recolored). neverRecolor: why an own-color logo may never be drawn recolored, where a licence (not only a trademark guideline) forbids it; a card that would recolor it draws the three-dot mark instead. mark: a trademark symbol the owner requires, drawn after the language's name. credit: carried in each card that draws the logo. licenseFiles: licence texts the logo's licence asks to travel with it. scripts/language-logos.ts reads this and the files at each source's commit and writes src/cards/language-logos.ts and LOGO-CREDITS.txt.",
   "checked": "2026-12-04",
   "sources": {
     "simple-icons": {
@@ -79,7 +79,12 @@
       "languages": ["APL"],
       "color": "own",
       "guidelines": "https://commons.wikimedia.org/wiki/File:APL_(programming_language)_logo.svg",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "oneColor": {
+        "source": "devicon",
+        "file": "icons/apl/apl-plain.svg",
+        "gitBlob": "f8ffc54cfcb834904007968f01684cf5c8505278"
+      }
     },
     {
       "brand": "Astro",
@@ -90,7 +95,12 @@
       "color": "own",
       "guidelines": "https://astro.build/press",
       "license": "none stated for the logo",
-      "ownerRule": "at least 24 px tall; the logomark alone only with written consent."
+      "ownerRule": "at least 24 px tall; the logomark alone only with written consent.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/astro.svg",
+        "gitBlob": "9461e71041f8afede90e5194f4db83bb0f7d7ed2"
+      }
     },
     {
       "brand": "AutoHotkey",
@@ -162,7 +172,12 @@
       "languages": ["C#"],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
-      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
+      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them",
+      "oneColor": {
+        "source": "devicon",
+        "file": "icons/csharp/csharp-plain.svg",
+        "gitBlob": "c639b3ba7ffd1722b6e06e5e42a1e63bc18c1c9b"
+      }
     },
     {
       "brand": "C++",
@@ -172,7 +187,12 @@
       "languages": ["C++"],
       "color": "own",
       "guidelines": "https://isocpp.org/home/terms-of-use",
-      "license": "none (Standard C++ Foundation trademark permission)"
+      "license": "none (Standard C++ Foundation trademark permission)",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/cplusplus.svg",
+        "gitBlob": "fe2f58d6af20b65720939a9c3542f5179e859be9"
+      }
     },
     {
       "brand": "Ceylon",
@@ -183,7 +203,12 @@
       "color": "own",
       "guidelines": "https://www.eclipse.org/legal/logo_guidelines.php",
       "license": "none found (Eclipse Foundation trademark)",
-      "mark": "™"
+      "mark": "™",
+      "oneColor": {
+        "source": "devicon",
+        "file": "icons/ceylon/ceylon-plain.svg",
+        "gitBlob": "95b094d5b69151703da1458f07dfbce4b2c6ca36"
+      }
     },
     {
       "brand": "Clojure",
@@ -194,7 +219,12 @@
       "color": "own",
       "guidelines": "https://groups.google.com/g/clojure/c/mc-JzjXspe0",
       "license": "none found (Rich Hickey's trademark)",
-      "ownerRule": "use needs Rich Hickey's approval."
+      "ownerRule": "use needs Rich Hickey's approval.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/clojure.svg",
+        "gitBlob": "4513b0a5497050302aab2092fc3497c403456112"
+      }
     },
     {
       "brand": "CMake",
@@ -234,6 +264,7 @@
       "guidelines": "https://github.com/common-workflow-language/logo",
       "license": "CC-BY-SA-3.0 (chosen of LGPL-3.0-or-later / CC-BY-SA-3.0)",
       "credit": "Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons.",
+      "oneColorCredit": "Common Workflow Language logo, (C) 2016 Software Freedom Conservancy, Inc; Common Workflow Language project, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), https://www.commonwl.org/; mark extracted from the logo by Simple Icons; recoloured by Tallied on 2026-12-05, and this recoloured version is shared under the same licence, CC BY-SA 3.0.",
       "hex": "#b5314c"
     },
     {
@@ -265,7 +296,12 @@
       "color": "own",
       "guidelines": "https://dart.dev/brand",
       "license": "none found (Google trademark)",
-      "ownerRule": "any logo use the guidelines don't list needs Google's written permission."
+      "ownerRule": "any logo use the guidelines don't list needs Google's written permission.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/dart.svg",
+        "gitBlob": "9f319669136051182c22763c4447d04c21c974bb"
+      }
     },
     {
       "brand": "Docker",
@@ -276,7 +312,12 @@
       "color": "own",
       "guidelines": "https://www.docker.com/company/newsroom/media-resources/",
       "license": "none found (trademark policy only)",
-      "ownerRule": "logos used only after Docker's authorization, the symbol at least 24 px tall, in one of five approved colourways."
+      "ownerRule": "logos used only after Docker's authorization, the symbol at least 24 px tall, in one of five approved colourways.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/docker.svg",
+        "gitBlob": "0021a8a7b34c50389e48d7035b19067f2d909fe3"
+      }
     },
     {
       "brand": "EditorConfig",
@@ -307,7 +348,12 @@
       "languages": ["Elixir"],
       "color": "own",
       "guidelines": "https://elixir-lang.org/trademarks/",
-      "license": "none stated (trademark policy only)"
+      "license": "none stated (trademark policy only)",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/elixir.svg",
+        "gitBlob": "5bd304d933a821dfd9bd8af71add2a5f67a089c2"
+      }
     },
     {
       "brand": "Elm",
@@ -327,7 +373,12 @@
       "languages": ["Erlang"],
       "color": "own",
       "guidelines": "https://erlang.org/pipermail/erlang-questions/2016-March/088594.html",
-      "license": "none (Commons treats logo as below copyright threshold; name is an Ericsson trademark)"
+      "license": "none (Commons treats logo as below copyright threshold; name is an Ericsson trademark)",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/erlang.svg",
+        "gitBlob": "2f00e5f9abd6be981f7bac9cbeca4d8f9664e88e"
+      }
     },
     {
       "brand": "F#",
@@ -337,7 +388,12 @@
       "languages": ["F#"],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
-      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
+      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/fsharp.svg",
+        "gitBlob": "5205b9569cfd912c6c240fe715bedd13caedaff9"
+      }
     },
     {
       "brand": "fish shell",
@@ -356,7 +412,13 @@
           "gitBlob": "17cb286430a4d8094e473d06bd7f50f40438ddba"
         }
       ],
-      "credit": "fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out)."
+      "credit": "fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).",
+      "oneColorCredit": "fish shell logo, by the fish-shell project (https://github.com/fish-shell/fish-site), under the GNU GPL version 2 as Simple Icons records it (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/fishshell.svg",
+        "gitBlob": "5caef13721cfa810bbaceb801e97447a025dcea0"
+      }
     },
     {
       "brand": "Fortran",
@@ -423,7 +485,13 @@
           "gitBlob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
         }
       ],
-      "credit": "GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html), from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons (the licence text is copied from GitHub's emacs-mirror), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out)."
+      "credit": "GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html), from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons (the licence text is copied from GitHub's emacs-mirror), as drawn by devicon (https://github.com/devicons/devicon); modified by Tallied on 2026-12-04 (ids renamed, fill written out).",
+      "oneColorCredit": "GNU Emacs icon, Copyright (C) Free Software Foundation, Inc., from https://git.savannah.gnu.org/cgit/emacs.git/tree/etc/images/icons, in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons), which lists it under the GNU GPL version 2 or later; used here under the GNU GPL version 3 or later (https://www.gnu.org/licenses/gpl-3.0.html); recoloured by Tallied on 2026-12-05.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/gnuemacs.svg",
+        "gitBlob": "fa9ccf149ae4655cca0db6cba332ce5bd5c4cc27"
+      }
     },
     {
       "brand": "Go",
@@ -458,7 +526,12 @@
       "guidelines": "https://develocity.ai/legal/gradle-trademark-usage-guidelines/",
       "license": "none found (trademark policy only)",
       "ownerRule": "any use needs a written agreement, with a trademark notice.",
-      "mark": "™"
+      "mark": "™",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/gradle.svg",
+        "gitBlob": "c7a861463f4195c6290f9ad13257d6a65ea7616b"
+      }
     },
     {
       "brand": "GraphQL",
@@ -497,7 +570,12 @@
       "color": "own",
       "guidelines": "https://www.haproxy.com/legal/haproxy-trademark-policy",
       "license": "none found (trademark policy only)",
-      "ownerRule": "websites need written permission, and a trademark footnote on every page."
+      "ownerRule": "websites need written permission, and a trademark footnote on every page.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/haproxy.svg",
+        "gitBlob": "a0a8917e04bb4c055c6605a026266d2cc7e2c4c6"
+      }
     },
     {
       "brand": "Haskell",
@@ -540,6 +618,7 @@
       "guidelines": "https://github.com/idris-lang/Idris2/tree/main/icons",
       "license": "BSD-3-Clause (Idris2 repo-wide licence; no logo-specific licence stated)",
       "credit": "Idris logo by Heath Johns, from the Idris2 repository (https://github.com/idris-lang/Idris2). Copyright (c) 2020 Edwin Brady, School of Computer Science, University of St Andrews. BSD-3-Clause.",
+      "oneColorCredit": "Idris logo by Heath Johns, from the Idris2 repository (https://github.com/idris-lang/Idris2). Copyright (c) 2020 Edwin Brady, School of Computer Science, University of St Andrews. BSD-3-Clause. Recoloured by Tallied on 2026-12-05.",
       "licenseFiles": [
         {
           "repository": "https://github.com/idris-lang/Idris2",
@@ -558,7 +637,12 @@
       "color": "own",
       "guidelines": "https://www.oracle.com/legal/logos/",
       "license": "none found (Oracle trademark)",
-      "ownerRule": "Oracle logos need a licence, and Java icon use needs prior approval from Oracle's Java brand team."
+      "ownerRule": "Oracle logos need a licence, and Java icon use needs prior approval from Oracle's Java brand team.",
+      "oneColor": {
+        "source": "devicon",
+        "file": "icons/java/java-plain.svg",
+        "gitBlob": "8d3c663a4c1469fcf30e9b41e5cdfae7677aa1e4"
+      }
     },
     {
       "brand": "JavaScript",
@@ -615,7 +699,12 @@
       "color": "own",
       "guidelines": "https://jupyter.org/governance/trademarks/",
       "license": "trademark policy only (design repo BSD-3-Clause)",
-      "mark": "®"
+      "mark": "®",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/jupyter.svg",
+        "gitBlob": "9353854efa271cdcd85641cc830028dc97d5e4b0"
+      }
     },
     {
       "brand": "Just",
@@ -635,7 +724,12 @@
       "languages": ["Kotlin"],
       "color": "own",
       "guidelines": "https://kotlinfoundation.org/guidelines/",
-      "license": "none found (trademark guidelines only)"
+      "license": "none found (trademark guidelines only)",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/kotlin.svg",
+        "gitBlob": "adf2975b96165d512acf6f47bf24ab9887c39908"
+      }
     },
     {
       "brand": "Less",
@@ -664,7 +758,13 @@
       "color": "own",
       "guidelines": "https://www.lua.org/images/",
       "license": "custom permissive notice (Lua.org)",
-      "credit": "Lua logo: Copyright © 1998 Lua.org. Graphic design by Alexandre Nakonechnyj. https://www.lua.org/"
+      "credit": "Lua logo: Copyright © 1998 Lua.org. Graphic design by Alexandre Nakonechnyj. https://www.lua.org/",
+      "oneColorCredit": "Lua logo: Copyright © 1998 Lua.org. Graphic design by Alexandre Nakonechnyj. https://www.lua.org/; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/lua.svg",
+        "gitBlob": "12b769b16ef4f3c92478cd7eed8ce7044f28bb20"
+      }
     },
     {
       "brand": "Luau",
@@ -713,7 +813,12 @@
       "color": "own",
       "guidelines": "https://www.mathworks.com/brand.html",
       "license": "none found (MathWorks trademark)",
-      "ownerRule": "the logo with its wordmark and ®, not in lists, and only with MathWorks' permission."
+      "ownerRule": "the logo with its wordmark and ®, not in lists, and only with MathWorks' permission.",
+      "oneColor": {
+        "source": "devicon",
+        "file": "icons/matlab/matlab-plain.svg",
+        "gitBlob": "d4fa9a6752abb4e643d831baa245d92810e1b86f"
+      }
     },
     {
       "brand": "Max",
@@ -794,7 +899,13 @@
       "guidelines": "https://brand.nixos.org/documents/nixos-branding-guide.pdf",
       "license": "CC-BY-4.0, as Simple Icons records it; the NixOS branding guide states no licence",
       "ownerRule": "the logomark at least 24 px tall on screen, and in its gradients rather than flat colors.",
-      "credit": "NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), as drawn by devicon (https://github.com/devicons/devicon) in flat colors, a change from the guide's gradients."
+      "credit": "NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), as drawn by devicon (https://github.com/devicons/devicon) in flat colors, a change from the guide's gradients.",
+      "oneColorCredit": "NixOS logo, by the NixOS contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons) from the NixOS flat logomark; recoloured by Tallied on 2026-12-05.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/nixos.svg",
+        "gitBlob": "40e5de84a2d1f5db0da4076d30c82ba0e5714d7e"
+      }
     },
     {
       "brand": "NumPy",
@@ -805,7 +916,12 @@
       "color": "own",
       "guidelines": "https://github.com/numpy/numpy/blob/main/branding/logo/logoguidelines.md",
       "license": "not stated",
-      "ownerRule": "the logomark at least 20 px wide."
+      "ownerRule": "the logomark at least 20 px wide.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/numpy.svg",
+        "gitBlob": "5c8e8635652ab82e52904046ca4afa110d60b72f"
+      }
     },
     {
       "brand": "Nunjucks",
@@ -862,7 +978,13 @@
       "color": "own",
       "guidelines": "https://github.com/odin-lang/artwork",
       "license": "CC-BY-SA-4.0",
-      "credit": "\"Odin emblem\" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)"
+      "credit": "\"Odin emblem\" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+      "oneColorCredit": "\"Odin emblem\" by Ginger Bill / odin-lang, https://github.com/odin-lang/artwork, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recoloured version is shared under the same licence, CC BY-SA 4.0.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/odin.svg",
+        "gitBlob": "6d8b31c1f88c46ea0e74f96b0e5934e36b814329"
+      }
     },
     {
       "brand": "Perl",
@@ -884,7 +1006,13 @@
       "color": "own",
       "guidelines": "https://www.php.net/download-logos.php",
       "license": "CC-BY-SA-4.0",
-      "credit": "PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)"
+      "credit": "PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+      "oneColorCredit": "PHP logo by Colin Viebrock, https://www.php.net/download-logos.php, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recoloured version is shared under the same licence, CC BY-SA 4.0.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/php.svg",
+        "gitBlob": "a08156aff734c9c020e01ccf6bcbd8cfaadeab77"
+      }
     },
     {
       "brand": "PostCSS",
@@ -906,7 +1034,12 @@
       "color": "own",
       "guidelines": "https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks",
       "license": "none found (Microsoft trademark)",
-      "ownerRule": "Microsoft logos and product icons need a licence first."
+      "ownerRule": "Microsoft logos and product icons need a licence first.",
+      "oneColor": {
+        "source": "devicon",
+        "file": "icons/powershell/powershell-plain.svg",
+        "gitBlob": "d270f929a807cae7acbf28485657402d2e72c9b1"
+      }
     },
     {
       "brand": "Prisma",
@@ -917,7 +1050,12 @@
       "color": "own",
       "guidelines": "https://github.com/prisma/presskit",
       "license": "none found",
-      "ownerRule": "the press kit asks anyone using its assets to get in touch first."
+      "ownerRule": "the press kit asks anyone using its assets to get in touch first.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/prisma.svg",
+        "gitBlob": "3d7bdc70ba1eb11814c66c30f840346fe6b392b6"
+      }
     },
     {
       "brand": "Pug",
@@ -969,7 +1107,12 @@
       "color": "own",
       "guidelines": "https://www.python.org/psf/trademarks/",
       "license": "none (trademark policy only)",
-      "mark": "™"
+      "mark": "™",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/python.svg",
+        "gitBlob": "716fb7980d7169f087b1617810e58f2a75896f31"
+      }
     },
     {
       "brand": "R",
@@ -980,7 +1123,13 @@
       "color": "own",
       "guidelines": "https://www.r-project.org/logo/",
       "license": "CC-BY-SA-4.0 or GPL-2.0 (at user's option)",
-      "credit": "R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)"
+      "credit": "R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+      "oneColorCredit": "R logo © 2016 The R Foundation, https://www.r-project.org/logo/, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recoloured version is shared under the same licence, CC BY-SA 4.0.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/r.svg",
+        "gitBlob": "39c03e1b33092a2616fafe86da01e65cb1d64a09"
+      }
     },
     {
       "brand": "Racket",
@@ -1066,7 +1215,8 @@
       "license": "Robot Framework Visual Identity License 2.0, which allows unaltered use to refer to Robot Framework; it's the licence relied on, not the CC BY-NC-SA 4.0 Simple Icons lists",
       "ownerRule": "a 22 px digital minimum is suggested.",
       "mark": "®",
-      "credit": "Robot Framework® and its visual identity are registered trademarks of Robot Framework Foundation, used with permission (https://github.com/robotframework/visual-identity)."
+      "credit": "Robot Framework® and its visual identity are registered trademarks of Robot Framework Foundation, used with permission (https://github.com/robotframework/visual-identity).",
+      "neverRecolor": "its licence, the Robot Framework Visual Identity License 2.0, allows only unaltered use"
     },
     {
       "brand": "Ruby",
@@ -1077,7 +1227,13 @@
       "color": "own",
       "guidelines": "https://www.ruby-lang.org/en/about/logo/",
       "license": "CC-BY-SA-2.5",
-      "credit": "Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/"
+      "credit": "Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/",
+      "oneColorCredit": "Ruby logo, © 2006 Yukihiro Matsumoto, licensed under CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/), from https://www.ruby-lang.org/en/about/logo/; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recoloured version is shared under the same licence, CC BY-SA 2.5.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/ruby.svg",
+        "gitBlob": "8315f8257a6fd2b0a4c1a81121c0643182ea9e68"
+      }
     },
     {
       "brand": "Rust",
@@ -1109,7 +1265,13 @@
       "color": "own",
       "guidelines": "https://docs.soliditylang.org/en/latest/brand-guide.html",
       "license": "CC-BY-4.0",
-      "credit": "Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html"
+      "credit": "Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html",
+      "oneColorCredit": "Solidity logo, by the Solidity team, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://docs.soliditylang.org/en/latest/brand-guide.html; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/solidity.svg",
+        "gitBlob": "582fb9fbe06f0c4edba01dd117dc6138c5e3a813"
+      }
     },
     {
       "brand": "Stylus",
@@ -1140,7 +1302,12 @@
       "color": "own",
       "guidelines": "https://developer.apple.com/swift/resources/",
       "license": "none found (Apple trademark)",
-      "ownerRule": "the bird may not be used alone, at least 30 px on screen, and only in course materials, publications and app promotion."
+      "ownerRule": "the bird may not be used alone, at least 30 px on screen, and only in course materials, publications and app promotion.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/swift.svg",
+        "gitBlob": "ffaf098efc7f81a68c078191d53682df6ca180e9"
+      }
     },
     {
       "brand": "SystemVerilog",
@@ -1151,7 +1318,8 @@
       "color": "own",
       "guidelines": "https://github.com/devicons/devicon/pull/2765",
       "license": "MIT (devicon)",
-      "credit": "devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon"
+      "credit": "devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon",
+      "oneColorCredit": "devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon; recoloured by Tallied on 2026-12-05."
     },
     {
       "brand": "Terraform",
@@ -1162,7 +1330,12 @@
       "color": "own",
       "guidelines": "https://www.hashicorp.com/trademark-policy",
       "license": "none found (logos not licensed to the public)",
-      "ownerRule": "use only on your own site to identify and link to the project; other uses need written approval."
+      "ownerRule": "use only on your own site to identify and link to the project; other uses need written approval.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/terraform.svg",
+        "gitBlob": "7aafae1318a063f94e4b472523f90b660aac3291"
+      }
     },
     {
       "brand": "TOML",
@@ -1247,7 +1420,8 @@
       "color": "own",
       "guidelines": "https://github.com/devicons/devicon/pull/2764",
       "license": "MIT (devicon)",
-      "credit": "devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon"
+      "credit": "devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon",
+      "oneColorCredit": "devicon, Copyright (c) 2015 konpa, MIT License, https://github.com/devicons/devicon; recoloured by Tallied on 2026-12-05."
     },
     {
       "brand": "Visual Basic .NET",
@@ -1257,7 +1431,12 @@
       "languages": ["Visual Basic .NET"],
       "color": "own",
       "guidelines": "https://github.com/dotnet/brand/tree/main/logo/language-icons",
-      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them"
+      "license": "dotnet/brand's repo licence is CC0-1.0; its README calls these icons \"provided for usage to represent the .NET languages\", unaltered, and states no separate copyright for them",
+      "oneColor": {
+        "source": "devicon",
+        "file": "icons/visualbasic/visualbasic-plain.svg",
+        "gitBlob": "333b678a6c88700ca5485ffd55f27fb40295f715"
+      }
     },
     {
       "brand": "Vyper",
@@ -1269,6 +1448,7 @@
       "guidelines": "https://github.com/vyperlang/vyper/tree/master/docs/_static",
       "license": "Apache-2.0 (vyper repo LICENSE, with an added clause excluding machine-learning programs)",
       "credit": "Vyper logo, © Vyper contributors, Apache License 2.0, https://github.com/vyperlang/vyper/blob/master/docs/_static/logo.svg",
+      "oneColorCredit": "Vyper logo, © Vyper contributors, Apache License 2.0, https://github.com/vyperlang/vyper/blob/master/docs/_static/logo.svg; recoloured by Tallied on 2026-12-05.",
       "licenseFiles": [
         {
           "repository": "https://github.com/vyperlang/vyper",
@@ -1297,7 +1477,12 @@
       "color": "own",
       "guidelines": "https://legal.wolfram.com/terms/wolfram-engine/",
       "license": "none found",
-      "ownerRule": "public use only with Wolfram's permission."
+      "ownerRule": "public use only with Wolfram's permission.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/wolframlanguage.svg",
+        "gitBlob": "151ad6c69b22c398b8f14e3993febd668e2e29d7"
+      }
     },
     {
       "brand": "XML",
@@ -1307,7 +1492,12 @@
       "languages": ["XML"],
       "color": "own",
       "guidelines": "https://www.w3.org/policies/logos/",
-      "license": "none stated (W3C logo policy permits use)"
+      "license": "none stated (W3C logo policy permits use)",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/xml.svg",
+        "gitBlob": "98d089f62ddcff7c8f4dc7aa90ebfbe30a0362fe"
+      }
     },
     {
       "brand": "YAML",
@@ -1328,7 +1518,13 @@
       "color": "own",
       "guidelines": "https://github.com/ziglang/logo",
       "license": "CC-BY-SA-4.0",
-      "credit": "Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo"
+      "credit": "Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo",
+      "oneColorCredit": "Zig logomark (zig-mark.svg), Zig project, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), from https://github.com/ziglang/logo; in one color as drawn by Simple Icons (https://github.com/simple-icons/simple-icons); recoloured by Tallied on 2026-12-05, and this recoloured version is shared under the same licence, CC BY-SA 4.0.",
+      "oneColor": {
+        "source": "simple-icons",
+        "file": "icons/zig.svg",
+        "gitBlob": "e55ac8ca5e9b898cbcb60161232fa20c3153fcf8"
+      }
     }
   ]
 }

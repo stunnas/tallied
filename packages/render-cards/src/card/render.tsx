@@ -40,6 +40,13 @@ export type LanguageColorSource = (typeof LANGUAGE_COLOR_SOURCES)[number];
 export const LANGUAGE_MARKS = ["logo", "square"] as const;
 export type LanguageMark = (typeof LANGUAGE_MARKS)[number];
 
+/**
+ * How logos whose owners ask that they not be recolored are drawn, as cards/shared/languages.tsx's logoDrawing says
+ * for each (core's CARD_LANGUAGE_LOGOS; the Action's test keeps the two equal).
+ */
+export const LANGUAGE_LOGO_RULES = ["respect", "recolor"] as const;
+export type LanguageLogoRule = (typeof LANGUAGE_LOGO_RULES)[number];
+
 export interface CardLook {
   readonly layout: CardLayout;
   /**
@@ -49,6 +56,11 @@ export interface CardLook {
   readonly languageColors?: LanguageColorSource;
   /** What marks each language: its logo where it has one (the default), or a square in its color. */
   readonly languageMarks?: LanguageMark;
+  /**
+   * How a logo whose owner asks that it not be recolored is drawn: "respect" (the default) or "recolor", as
+   * cards/shared/languages.tsx's logoDrawing says.
+   */
+  readonly languageLogos?: LanguageLogoRule;
   readonly preset: Preset;
   readonly mode: CardMode;
   readonly width: CardWidth;

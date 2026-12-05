@@ -93,6 +93,23 @@ describe("the Languages card's figures", () => {
     expect(figures.lines).toBe(800);
   });
 
+  test("a color tallied.yml picks takes the place of GitHub's, Other's included, and is marked as picked", () => {
+    const days = [
+      lines(FIRST, [
+        { name: "TypeScript", added: 30, removed: 0 },
+        { name: "Rust", added: 20, removed: 0 },
+        { name: "Shell", added: 10, removed: 0 },
+      ]),
+    ];
+    const overrides = { TypeScript: "#ff0000", Other: "#00ff00", Go: "#0000ff" };
+    const config = { languages: { top: 2, minShare: 0 }, cards: { languageColorOverrides: overrides } };
+    expect(languagesFigures(file(days), config).languages).toEqual([
+      { name: "TypeScript", share: 0.5, lines: 30, color: "#ff0000", colorChosen: true },
+      { name: "Rust", share: 1 / 3, lines: 20, color: "#dea584" },
+      { name: "Other", share: 1 / 6, lines: 10, color: "#00ff00", colorChosen: true },
+    ]);
+  });
+
   test("an Other in the data isn't counted as a language", () => {
     const days = [
       lines(FIRST, [
