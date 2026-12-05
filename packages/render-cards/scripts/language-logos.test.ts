@@ -8,7 +8,6 @@ import {
   checkEntry,
   checkHexes,
   checkSources,
-  contrast,
   creditsText,
   fullColor,
   logoArt,
@@ -17,7 +16,6 @@ import {
   type ManifestLogo,
   prefixOf,
   type Source,
-  showsOn,
   simpleIconPath,
 } from "./language-logos.ts";
 
@@ -114,14 +112,14 @@ describe("reading a file", () => {
     expect(() => simpleIconPath("x", new Uint8Array([0x3c, 0xff]))).toThrow("isn't UTF-8");
   });
 
-  test("draws a one-color Simple Icons shape in its hex, in the modes that hex shows in", () => {
+  test("draws a one-color Simple Icons shape in its hex, in both modes", () => {
     const bytes = icon(PATH);
     expect(logoArt(logo(bytes, { color: "own", hex: "#B5314C" }), bytes)).toEqual({
       kind: "full",
       size: 24,
       nodes: [["path", { d: PATH, fill: "#b5314c" }, []]],
       onLight: true,
-      onDark: false,
+      onDark: true,
       colors: [["#b5314c", 1]],
     });
     expect(logoArt(logo(bytes), bytes)).toEqual({ kind: "path", path: PATH });
@@ -196,26 +194,12 @@ describe("a full-color logo", () => {
     expect(() => fullColor("x", svg("", 'viewBox="0 0 128 128" onload="x"'), "p-")).toThrow("svg has onload");
   });
 
-  test("is drawn in a mode only when one of its colors, at its opacity, reaches 3:1 on every preset's card there", () => {
-    expect(contrast("#000", "#ffffff")).toBeCloseTo(21, 5);
-    expect(showsOn("light", [["#000000", 1]])).toBe(true);
-    expect(showsOn("dark", [["#000000", 1]])).toBe(false);
-    expect(
-      showsOn("dark", [
-        ["#000000", 1],
-        ["#ffffff", 1],
-      ]),
-    ).toBe(true);
-    // Faint enough, black stops showing even on light cards.
-    expect(showsOn("light", [["#000000", 0.2]])).toBe(false);
-    expect(own('<path d="M0 0"/>')).toMatchObject({ onLight: true, onDark: false });
-    expect(own('<path d="M0 0" fill="#ffffff"/>')).toMatchObject({ onLight: false, onDark: true });
-    // `only` narrows a logo to one mode, and can't widen one.
+  test("is drawn in both modes whatever its colors, unless the manifest's `only` keeps it to one", () => {
+    expect(own('<path d="M0 0"/>')).toMatchObject({ onLight: true, onDark: true });
+    expect(own('<path d="M0 0" fill="#ffffff" opacity="0.1"/>')).toMatchObject({ onLight: true, onDark: true });
     const both = '<path d="M0 0" fill="#000000"/><path d="M0 0" fill="#ffffff"/>';
     expect(own(both, { only: "light" })).toMatchObject({ onLight: true, onDark: false });
-    // Narrowed to a mode it doesn't show in, it shows in none, which the script refuses.
-    expect(() => own('<path d="M0 0" fill="#ffffff"/>', { only: "light" })).toThrow("shows on light or dark");
-    expect(() => own('<path d="M0 0" fill="#000000" opacity="0.1"/>')).toThrow("shows on light or dark");
+    expect(own(both, { only: "dark" })).toMatchObject({ onLight: false, onDark: true });
   });
 
   test("refuses a file over the byte budget a 12 px mark needs", () => {
@@ -274,13 +258,11 @@ describe("the generated module", () => {
     expect(actual).toEqual(expected);
   });
 
-  test("each full-color logo's modes still match today's tokens", () => {
+  test("each full-color logo is drawn in both modes, but where its owner keeps it to one", () => {
     for (const l of Object.values(LANGUAGE_LOGOS)) {
       if (l.color !== "own") continue;
       const only = LOGOS.find((m) => m.brand === l.brand)?.only;
-      const light = showsOn("light", l.colors) && only !== "dark";
-      const dark = showsOn("dark", l.colors) && only !== "light";
-      expect([l.brand, light, dark]).toEqual([l.brand, l.onLight, l.onDark]);
+      expect([l.brand, l.onLight, l.onDark]).toEqual([l.brand, only !== "dark", only !== "light"]);
     }
   });
 
