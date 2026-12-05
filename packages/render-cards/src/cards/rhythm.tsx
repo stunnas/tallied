@@ -86,11 +86,12 @@ const GAPS = { hour: SPACE[1], weekday: SPACE[3] };
 /** An hour of the day as a clock reads it: "12 am", "9 pm". */
 export const clockHour = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
 
-/** Minutes as hours and minutes, "1h 34m", or minutes alone under an hour, as the card writes them. */
-export function duration(minutes: number): string {
+/** Minutes as hours and minutes, rounded first: "1h 34m", or minutes alone under an hour; `spaced`, "1 h 34 m". */
+export function duration(minutes: number, spaced = false): string {
   const m = Math.round(minutes);
-  if (m < 60) return `${m}m`;
-  return m % 60 === 0 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  const unit = (n: number, u: string) => (spaced ? `${n} ${u}` : `${n}${u}`);
+  if (m < 60) return unit(m, "m");
+  return m % 60 === 0 ? unit(Math.floor(m / 60), "h") : `${unit(Math.floor(m / 60), "h")} ${unit(m % 60, "m")}`;
 }
 
 /** Minutes as the alt text says them, so a screen reader reads words: "1 hour 34 minutes". */
@@ -104,12 +105,11 @@ function spokenDuration(minutes: number): string {
   return parts.join(" ");
 }
 
-/** The gap that ends a session, spaced as the card's other times are: "2 h", "1 h 30 m". */
-const gapText = (minutes: number) => {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return [...(h > 0 ? [`${h} h`] : []), ...(m > 0 || h === 0 ? [`${m} m`] : [])].join(" ");
-};
+/**
+ * The gap that ends a session, as the meta line writes it: spaced, "2 h", "1 h 30 m", the wording chosen for that line.
+ * The average session keeps the drawing's unspaced "1h 40m".
+ */
+const gapText = (minutes: number) => duration(minutes, true);
 
 function textsOf(figures: RhythmFigures): Texts {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];

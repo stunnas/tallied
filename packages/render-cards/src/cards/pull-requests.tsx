@@ -20,9 +20,9 @@
 import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { CARD, SPACE } from "../card/theme.ts";
+import { SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
-import { segmentedBar } from "./shared/bar.tsx";
+import { outlineRect, segmentedBar } from "./shared/bar.tsx";
 import {
   header,
   headerTexts,
@@ -80,7 +80,8 @@ interface Texts {
   readonly figures: readonly LabelledFigure[];
   /** Instrument's and Ledger's six. */
   readonly allFigures: readonly LabelledFigure[];
-  readonly legend: readonly string[];
+  /** Each outcome's legend entry, with the outcome it stands for. */
+  readonly legend: readonly { readonly text: string; readonly outcome: (typeof OUTCOMES)[number] }[];
   readonly meta: string;
 }
 
@@ -124,14 +125,17 @@ function textsOf(figures: PullRequestsFigures): Texts {
       { label: "Pull requests opened", value: count(figures.opened) },
       ...figuresOf,
     ],
-    legend: [`Merged ${count(figures.merged)}`, `Closed ${count(figures.closed)}`],
+    legend: [
+      { text: `Merged ${count(figures.merged)}`, outcome: OUTCOMES[0] },
+      { text: `Closed ${count(figures.closed)}`, outcome: OUTCOMES[1] },
+    ],
     meta: `Across ${reposText(figures.repos)}`,
   };
 }
 
 function description(figures: PullRequestsFigures): string {
   const wait = waitLabel(figures).toLowerCase();
-  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} comments per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. Across ${reposText(figures.repos, ", ")}.`;
+  return `Pull requests, past year: ${count(figures.merged)} merged of ${count(figures.opened)} opened, ${count(figures.closed)} closed without merging; median time to merge ${spokenUpTo(figures.mergeTime)}. ${plural(figures.reviews, "review", "reviews")} given, ${perReview(figures.commentsPerReview)} ${figures.commentsPerReview === 1 ? "comment" : "comments"} per review, ${wait} ${spokenUpTo(figures.waitTime.range)}. Across ${reposText(figures.repos, ", ")}.`;
 }
 
 export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): CardSpec {
@@ -144,7 +148,7 @@ export function pullRequestsCard(figures: PullRequestsFigures, look: CardLook): 
     description: description(figures),
     texts: [
       ...layout.texts(t),
-      ...t.legend.map((text) => ({ style: "label-mono" as const, text })),
+      ...t.legend.map(({ text }) => ({ style: "label-mono" as const, text })),
       ...wordSplits(t.meta, META_BREAK).map((text) => ({ style: "caption" as const, text })),
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look),
@@ -201,31 +205,20 @@ function outcomeBar(figures: PullRequestsFigures, w: number): Layout {
 /** A legend swatch, filled or outlined as its outcome is in the bar. */
 function swatchOf(outcome: (typeof OUTCOMES)[number], y: number, size: number): Child {
   if (!outcome.outline) return <rect class={`fill-${outcome.paint}`} y={y} width={size} height={size} />;
-  const inset = CARD.borderWidth / 2;
-  return (
-    <rect
-      class={`stroke-${outcome.paint}`}
-      fill="none"
-      stroke-width={CARD.borderWidth}
-      x={inset}
-      y={y + inset}
-      width={size - CARD.borderWidth}
-      height={size - CARD.borderWidth}
-    />
-  );
+  return outlineRect(outcome.paint, 0, y, size, size);
 }
 
 /** The bar's legend: a swatch in each outcome's paint and its count, wrapping when it doesn't fit. */
 function legend(ctx: LayoutContext, t: Texts, w: number): Layout {
   const swatch = SPACE[3];
   const height = lineHeight("label-mono");
-  const items: { width: number; tree: Child }[] = t.legend.map((text, i) => {
+  const items: { width: number; tree: Child }[] = t.legend.map(({ text, outcome }) => {
     const fitted = ctx.fit("label-mono", text, w - swatch - SPACE[2]);
     return {
       width: swatch + SPACE[2] + fitted.width,
       tree: (
         <>
-          {swatchOf(OUTCOMES[i] ?? OUTCOMES[0], (height - swatch) / 2, swatch)}
+          {swatchOf(outcome, (height - swatch) / 2, swatch)}
           <Line style="label-mono" fitted={fitted} x={swatch + SPACE[2]} y={baseline("label-mono")} />
         </>
       ),

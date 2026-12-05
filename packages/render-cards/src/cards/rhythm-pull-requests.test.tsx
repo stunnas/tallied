@@ -115,6 +115,16 @@ describe("the rhythm card", () => {
       const stub = heights.filter((m) => m[1] === "border-subtle").map((m) => Number(m[2]));
       const least = Math.min(...heights.filter((m) => m[1] === "accent").map((m) => Number(m[2])));
       expect([new Set(stub).size, stub[0], least]).toEqual([1, 2, 4]);
+      // Corners never more than half a column's height, so a stub stays a flat bar; a tall one takes RADIUS.sm.
+      const corners = [
+        ...svg.matchAll(
+          /<rect class="fill-(accent|play|border-subtle)" x="[0-9.]+" y="[0-9.]+" width="[0-9.]+" height="([0-9.]+)" rx="([0-9.]+)"/g,
+        ),
+      ];
+      expect(corners.length).toBe(31);
+      // (The SVG writes numbers to three decimals, so allow for its rounding.)
+      for (const [, , h, rx] of corners) expect(Number(rx)).toBeLessThanOrEqual(Number(h) / 2 + 0.001);
+      expect(corners.some(([, , h, rx]) => h === "32" && rx === "4")).toBe(true);
     }
   });
 
@@ -164,7 +174,17 @@ describe("the rhythm card", () => {
 
   test("writes an hour as a clock does, and a session's length in hours and minutes", () => {
     expect([0, 9, 12, 21].map(clockHour)).toEqual(["12 am", "9 am", "12 pm", "9 pm"]);
-    expect([0, 45, 59.6, 60, 100, 120.2].map(duration)).toEqual(["0m", "45m", "1h", "1h", "1h 40m", "2h"]);
+    expect([0, 45, 59.6, 60, 100, 119.6, 120.2].map((m) => duration(m))).toEqual([
+      "0m",
+      "45m",
+      "1h",
+      "1h",
+      "1h 40m",
+      "2h",
+      "2h",
+    ]);
+    // Spaced, as the meta line writes the gap, rounded first so 119.6 minutes is 2 h, never "1 h 60 m".
+    expect([90, 119.6, 120].map((m) => duration(m, true))).toEqual(["1 h 30 m", "2 h", "2 h"]);
   });
 });
 
@@ -210,21 +230,23 @@ describe("the pull requests card", () => {
     expect(lines).toContain("Reviews given");
   });
 
-  test("a bar with one outcome is one segment across the whole bar", async () => {
+  test("a bar with one outcome is one segment across the whole bar, an outline round at both ends", async () => {
     const inner = CARD.widths.narrow - CARD.padding * 2;
-    // Merged fills the whole bar; closed alone outlines it, inset by half the stroke.
-    for (const [figures, expected] of [
-      [{ ...PRS, closed: 0 }, ["fill-accent", "0", String(inner)]],
-      [{ ...PRS, merged: 0 }, ["stroke-text-muted", "0.5", String(inner - 1)]],
-    ] as const) {
-      const { svg } = await renderCard(pullRequestsCard(figures, look("signal")), FONTS);
-      const segments = [
-        ...svg.matchAll(
-          /<rect class="(fill-accent|stroke-text-muted)"(?: fill="none" stroke-width="1")? x="([0-9.]+)"(?: y="0.5")? width="([0-9.]+)"/g,
-        ),
-      ];
-      expect(segments.map((m) => [m[1], m[2], m[3]])).toEqual([[...expected]]);
-    }
+    const merged = await renderCard(pullRequestsCard({ ...PRS, closed: 0 }, look("signal")), FONTS);
+    expect(
+      [...merged.svg.matchAll(/<rect class="fill-accent" x="([0-9.]+)" width="([0-9.]+)" height="8"/g)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    ).toEqual([["0", String(inner)]]);
+    const closed = await renderCard(pullRequestsCard({ ...PRS, merged: 0 }, look("signal")), FONTS);
+    // Inset by half the stroke, round at both ends: two arcs of half the inner height.
+    const paths = [...closed.svg.matchAll(/<path class="stroke-text-muted" fill="none" stroke-width="1" d="([^"]+)"/g)];
+    expect(paths).toHaveLength(1);
+    const d = paths[0]?.[1] ?? "";
+    expect(d.startsWith("M4 0.5")).toBe(true);
+    expect(d.match(/A3.5 3.5/g)).toHaveLength(2);
+    expect(d).toContain(`H${inner - 0.5 - 3.5}`);
   });
 
   test("the fourth figure is the first-review wait where published, else the user's review response", async () => {
@@ -237,22 +259,39 @@ describe("the pull requests card", () => {
     expect(first).not.toContain("Median review response");
   });
 
-  test("the bar is merged then closed, each its share, with a legend; Open isn't shown", async () => {
+  test("the bar is merged filled then closed outlined, each its share, with a legend to match; Open isn't shown", async () => {
     const { svg } = await renderCard(pullRequestsCard(PRS, look("signal")), FONTS);
-    // Merged filled, closed outlined, so the two differ by shape as well as color.
-    const segments = [
-      ...svg.matchAll(
-        /<rect class="(fill-accent|stroke-text-muted)"(?: fill="none" stroke-width="1")? x="([0-9.]+)"(?: y="0.5")? width="([0-9.]+)"/g,
-      ),
-    ];
-    expect(segments.map((m) => m[1])).toEqual(["fill-accent", "stroke-text-muted"]);
-    const [merged, closed] = segments.map((m) => Number(m[3]));
-    // The outline is drawn a stroke's width inside its share.
-    expect((merged ?? 0) / ((closed ?? 0) + 1)).toBeCloseTo(88 / 5, 1);
+    const room = CARD.widths.narrow - CARD.padding * 2 - 2;
+    const merged = [...svg.matchAll(/<rect class="fill-accent" x="0" width="([0-9.]+)" height="8"/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toBeCloseTo((room * 88) / 93, 1);
+    // Closed outlined after the gap: square where it meets merged, round at the bar's end, so one arc.
+    const d =
+      [...svg.matchAll(/<path class="stroke-text-muted" fill="none" stroke-width="1" d="([^"]+)"/g)][0]?.[1] ?? "";
+    const start = Number(/^M([0-9.]+) 0.5/.exec(d)?.[1]);
+    expect(start).toBeCloseTo((merged[0] ?? 0) + 2 + 0.5, 2);
+    expect(d.match(/A3.5 3.5/g)).toHaveLength(1);
+    // The legend's swatches match: merged filled, closed outlined, 8 px each.
+    expect(svg).toMatch(/<rect class="fill-accent" y="[0-9.]+" width="8" height="8"\/>/);
+    expect(svg).toMatch(
+      /<rect class="stroke-text-muted" fill="none" stroke-width="1" x="0.5" y="[0-9.]+" width="7" height="7"\/>/,
+    );
     const lines = (await drawnLines(svg)).map((l) => l.text);
     expect(lines).toContain("Merged 88");
     expect(lines).toContain("Closed 5");
     expect(lines.some((l) => l.startsWith("Open"))).toBe(false);
+  });
+
+  test("a tiny share still shows: a segment is at least 4 px, taken from the largest", async () => {
+    const { svg } = await renderCard(pullRequestsCard({ ...PRS, merged: 2000, closed: 1 }, look("signal")), FONTS);
+    const d = [
+      ...svg.matchAll(/<path class="stroke-text-muted" fill="none" stroke-width="1" d="M([0-9.]+) 0.5H([0-9.]+)/g),
+    ][0];
+    const inner = CARD.widths.narrow - CARD.padding * 2;
+    // The outline runs from its start to the bar's end, less the inset and the round end: 4 px wide in all.
+    expect(inner - (Number(d?.[1]) - 0.5)).toBe(4);
   });
 
   test("a year with no PRs draws an empty bar and dashes for the times, in every layout", async () => {
@@ -272,10 +311,9 @@ describe("the pull requests card", () => {
       expect(card.svg).toMatch(
         /<rect class="stroke-border-subtle" fill="none" stroke-width="1" x="0.5" y="0.5" width="[0-9.]+" height="7"/,
       );
-      // No bar segment, filled or outlined (a legend swatch sits lower, at y 4).
-      expect(card.svg).not.toMatch(
-        /<rect class="(fill-accent|stroke-text-muted)"[^>]* x="[0-9.]+" (y="0.5" )?width="[0-9.]+" height="(8|7)"/,
-      );
+      // No bar segment, filled or outlined (a legend swatch has no x of its own, or sits lower).
+      expect(card.svg).not.toMatch(/<rect class="fill-accent" x=/);
+      expect(card.svg).not.toContain('<path class="stroke-text-muted"');
       expect(card.alt).toContain("0 merged of 0 opened");
       expect(card.alt).toContain("median time to merge none");
       expect(card.alt).toContain("Across 1 public repo, private work counted, not named.");
@@ -286,6 +324,8 @@ describe("the pull requests card", () => {
     const one = { ...PRS, merged: 1, opened: 1, closed: 0, reviews: 1, commentsPerReview: 3 };
     const card = await renderCard(pullRequestsCard(one, look("signal")), FONTS);
     expect(card.alt).toContain("1 review given, 3 comments per review");
+    const once = await renderCard(pullRequestsCard({ ...one, commentsPerReview: 1 }, look("signal")), FONTS);
+    expect(once.alt).toContain("1 review given, 1 comment per review");
     expect((await drawnLines(card.svg)).map((l) => l.text)).toContain("pull request merged · of 1 opened");
   });
 });
