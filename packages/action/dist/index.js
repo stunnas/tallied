@@ -33417,11 +33417,16 @@ async function search(client, label, kind, who, options, fields) {
 
 // packages/source-github/src/api/source.ts
 var MAX_REPO_PAGES2 = 100;
-async function identifySource(client, label, userLogin) {
+async function identifySource(client, label, userLogin, ownerLogin) {
+  const first = await installationRepos(client, label, 1);
+  if (first === "refused")
+    return tokenIdentity(client, label, userLogin, ownerLogin);
   const user = await readUser(client, label, userLogin);
   const owners = new Set;
   for (let page = 1;page <= MAX_REPO_PAGES2; page++) {
-    const answer = await installationRepos(client, label, page);
+    const answer = page === 1 ? first : await installationRepos(client, label, page);
+    if (answer === "refused")
+      throw new SourceError(`source ${label}: GitHub refused a later page of the repo list`);
     const repos = answer.repositories;
     if (!Array.isArray(repos))
       throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
@@ -33448,11 +33453,55 @@ async function installationRepos(client, label, page) {
   try {
     return await client.rest(`/installation/repositories?per_page=100&page=${page}`);
   } catch (error) {
-    if (error instanceof ClientError && (error.status === 401 || error.status === 403)) {
-      throw new SourceError(`source ${label}: its token isn't an App installation token (GitHub answered ${error.status})`);
-    }
+    if (error instanceof ClientError && (error.status === 401 || error.status === 403))
+      return "refused";
     return guarded(label, () => Promise.reject(error));
   }
+}
+async function tokenIdentity(client, label, userLogin, ownerLogin) {
+  const user = await readViewer(client, label);
+  if (user.login.toLowerCase() !== userLogin.toLowerCase()) {
+    throw new SourceError(`source ${label}: its token acts for another account than the Tallied repo's owner`);
+  }
+  const privateOwners = new Set;
+  for (let page = 1;page <= MAX_REPO_PAGES2; page++) {
+    const repos = await guarded(label, () => client.rest(`/user/repos?per_page=100&page=${page}`));
+    if (!Array.isArray(repos))
+      throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
+    for (const repo of repos) {
+      if (repo.private === false)
+        continue;
+      const ownerId = repo.owner?.id;
+      if (typeof ownerId !== "number")
+        throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
+      privateOwners.add(ownerId);
+    }
+    if (repos.length < 100)
+      break;
+    if (page === MAX_REPO_PAGES2)
+      throw new SourceError(`source ${label}: the token sees more repos than a read lists`);
+  }
+  if (privateOwners.size > 1) {
+    throw new SourceError(`source ${label}: the token sees private repos of more than one owner; use one token per owner`);
+  }
+  const given = ownerLogin?.trim();
+  const givenOwner = given === undefined || given === "" ? undefined : await readOwner(client, label, given, true);
+  const [detected] = [...privateOwners];
+  if (detected === undefined) {
+    if (givenOwner === undefined) {
+      throw new SourceError(`source ${label}: the token sees no private repo, so its owner must be given in _OWNER`);
+    }
+    return { user, owner: givenOwner };
+  }
+  if (givenOwner !== undefined && givenOwner.databaseId !== detected) {
+    throw new SourceError(`source ${label}: the owner given in _OWNER isn't the owner the token reads`);
+  }
+  return { user, owner: givenOwner ?? await readOwnerById(client, label, detected) };
+}
+var VIEWER_QUERY = "query Viewer { viewer { login id databaseId createdAt } }";
+async function readViewer(client, label) {
+  const data = await query(label, () => client.graphql(VIEWER_QUERY, {}));
+  return data.viewer;
 }
 var USER_QUERY = "query User($login: String!) { user(login: $login) { login id databaseId createdAt } }";
 async function readUser(client, label, login) {
@@ -33464,9 +33513,9 @@ async function readUser(client, label, login) {
   return data.user;
 }
 var OWNER_FIELDS = "__typename login id ... on User { databaseId } ... on Organization { databaseId }";
-async function readOwner(client, label, login) {
+async function readOwner(client, label, login, given) {
   if (!GITHUB_LOGIN.test(login)) {
-    throw new SourceError(`source ${label}: GitHub named an owner that isn't a GitHub login`);
+    throw new SourceError(given ? `source ${label}: the owner given in _OWNER isn't a GitHub login` : `source ${label}: GitHub named an owner that isn't a GitHub login`);
   }
   const data = await query(label, () => client.graphql(`query Owner($login: String!) { repositoryOwner(login: $login) { ${OWNER_FIELDS} } }`, { login }), ["NOT_FOUND"]);
   return ownerFrom(data.repositoryOwner, label);
@@ -33475,7 +33524,7 @@ async function readOwnerById(client, label, databaseId) {
   const account = await guarded(label, () => client.rest(`/user/${databaseId}`));
   if (typeof account.login !== "string")
     throw new SourceError(`source ${label}: GitHub didn't name the token's owner`);
-  const owner = await readOwner(client, label, account.login);
+  const owner = await readOwner(client, label, account.login, false);
   if (owner.databaseId !== databaseId)
     throw new SourceError(`source ${label}: GitHub named a different owner`);
   return owner;
@@ -33491,7 +33540,7 @@ function ownerFrom(node, label) {
 var FOLLOWERS_QUERY = "query Followers($login: String!) { user(login: $login) { followers { totalCount } } }";
 async function readSource(input) {
   const { client, label } = input;
-  const identity = await identifySource(client, label, input.userLogin);
+  const identity = await identifySource(client, label, input.userLogin, input.ownerLogin);
   const repos = await ownedRepos(client, label, identity.owner.login);
   const scope = { owner: { login: identity.owner.login, kind: identity.owner.kind } };
   const options = readOptions(identity, scope, input.now);
@@ -33944,6 +33993,7 @@ async function collect(input) {
       client: source.client,
       label: source.token.label,
       userLogin: input.talliedOwner,
+      ownerLogin: source.token.ownerLogin,
       now: input.now
     });
     reads.push({ source, read });
@@ -34753,9 +34803,10 @@ async function collectSources(wf, env, outside, now, input) {
   const sources = config.sources.map((source) => ({
     label: source.label,
     secret: source.secret,
-    token: env[source.secret] ?? ""
+    token: env[source.secret] ?? "",
+    ownerLogin: env[`${source.secret}_OWNER`]?.trim() || undefined
   }));
-  maskAll([...sources.map((s) => s.token), ...emails], wf.setSecret);
+  maskAll([...sources.flatMap((s) => [s.token, s.ownerLogin ?? ""]), ...emails], wf.setSecret);
   const missing = sources.filter((source) => source.token === "");
   if (missing.length > 0) {
     return {
@@ -34765,7 +34816,7 @@ async function collectSources(wf, env, outside, now, input) {
   try {
     const result = await (outside.collect ?? collect)({
       config,
-      sources: sources.map(({ label, token }) => ({ label, token })),
+      sources: sources.map(({ label, token, ownerLogin }) => ({ label, token, ownerLogin })),
       emails,
       talliedOwner: input.talliedOwner,
       now
