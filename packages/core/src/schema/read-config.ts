@@ -116,7 +116,8 @@ function meaningIssues(config: Config): Issue[] {
   });
   // A group card names a group tallied.yml lists (or the one group there is when it lists none); a card for the same
   // group or repo twice would be drawn twice. The same repo given once as owner/name and once by node ID can't be seen
-  // here, only once the run resolves both (cards/scope.ts).
+  // here, and nothing catches it yet: the run that draws scoped cards (not built) must drop the repeat once it has
+  // resolved both (cards/scope.ts).
   const groupNames = new Set(groupLabels(config));
   const scoped = config.cards?.scoped ?? [];
   scoped.forEach((entry, i) => {

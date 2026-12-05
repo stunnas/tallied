@@ -39,9 +39,14 @@ export function scopeLabel(file: DataFile, scope?: CardScope): ScopeLabel | unde
 export function scopeLabel(file: DataFile, scope?: CardScope): ScopeLabel | undefined {
   if (scope === undefined) return undefined;
   if ("group" in scope) return { kind: "group", label: scope.group };
-  const repo = file.repos.find((r) => r.key === scope.repo);
+  return { kind: "repo", name: shownRepo(file, scope.repo).name };
+}
+
+/** A shown repo's entry by its key: public or named, the only kinds a card may be for; anything else throws. */
+export function shownRepo(file: DataFile, key: string): Extract<DataFile["repos"][number], { stars?: number }> {
+  const repo = file.repos.find((r) => r.key === key);
   if (repo === undefined || repo.kind === "anonymous") throw new Error("a scoped card's repo isn't public or named");
-  return { kind: "repo", name: repo.name };
+  return repo;
 }
 
 export type ResolvedScope =

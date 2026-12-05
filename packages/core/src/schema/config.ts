@@ -371,14 +371,19 @@ export interface ResolvedConfig {
 /** An extra card for one group, by its label, or one repo, as tallied.yml names it (owner/name or a node ID). */
 export type ScopedCard = Type.Static<typeof ScopedCardSchema>;
 
-/** The groups' labels: those tallied.yml lists, or the one default group's when it lists none. */
-export function groupLabels(config: Pick<Config, "groups">): string[] {
-  return config.groups === undefined ? [DEFAULTS.groupLabel] : config.groups.map((group) => group.label);
+/** The groups tallied.yml lists, or, when it lists none, one group holding every source. */
+function groupsOf(config: Pick<Config, "groups" | "sources">): NonNullable<Config["groups"]> {
+  return config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+}
+
+/** The groups' labels, as groupsOf gives the groups. */
+export function groupLabels(config: Pick<Config, "groups" | "sources">): string[] {
+  return groupsOf(config).map((group) => group.label);
 }
 
 export function resolveConfig(config: Config): ResolvedConfig {
   const countReposYouDontOwn = config.countReposYouDontOwn ?? DEFAULTS.countReposYouDontOwn;
-  const groups = config.groups ?? [{ label: DEFAULTS.groupLabel, sources: config.sources.map((s) => s.label) }];
+  const groups = groupsOf(config);
   return {
     schemaVersion: config.schemaVersion,
     timezone: config.timezone,

@@ -15,14 +15,14 @@
 //
 // A scoped card (cards/scope.ts) shows only what counts for its group or repo, so it takes another shape. For one repo:
 // its state, active (activity in the year, the last within DORMANT_AFTER_DAYS days), quiet (activity in the year,
-// none since) or none (no activity in the year), its stars, and its releases and test share. For a group: releases and
+// none in the last DORMANT_AFTER_DAYS days) or none (no activity in the year), its stars, and its releases and test share. For a group: releases and
 // test share only, since repo entries say nothing of groups. Followers, which only the account has, the top list and
 // the repo count are left out of both.
 
 import { DORMANT_AFTER_DAYS, projectLife, reach, releases, testShare } from "../metrics/reach-and-life.ts";
 import { isActive, rowsIn } from "../metrics/scope.ts";
 import type { DataFile } from "../schema/data-file.ts";
-import { type CardScope, type ScopeLabel, scopedYear, scopeLabel } from "./scope.ts";
+import { type CardScope, type ScopeLabel, scopedYear, shownRepo } from "./scope.ts";
 import { cardRepos, pastYear } from "./year.ts";
 
 /** How many repos the wide card lists. */
@@ -96,13 +96,9 @@ function scopedProjects(file: DataFile, scope: CardScope): ProjectsFigures {
     releases: releases(file, year).releases,
     testShare: testShare(file, year)?.share,
   };
-  const label = scopeLabel(file, scope);
-  if (label?.kind === "group") return { ...shared, scope: label };
-  if (label === undefined || !("repo" in scope)) throw new Error("a scoped Projects card needs a group or a repo");
-  const repo = file.repos.find((r) => r.key === scope.repo);
-  const life = projectLife(file, pastYear(file)).repos.find((r) => r.key === scope.repo);
+  if ("group" in scope) return { ...shared, scope: { kind: "group", label: scope.group } };
+  const repo = shownRepo(file, scope.repo);
+  const life = projectLife(file, pastYear(file)).repos.find((r) => r.key === repo.key);
   const state: RepoState = !rowsIn(file, year).some(isActive) ? "none" : life?.state === "active" ? "active" : "quiet";
-  // scopeLabel has refused an anonymous or unknown repo, so this one is public or named.
-  const stars = repo !== undefined && repo.kind !== "anonymous" ? (repo.stars ?? 0) : 0;
-  return { ...shared, scope: label, state, stars };
+  return { ...shared, scope: { kind: "repo", name: repo.name }, state, stars: repo.stars ?? 0 };
 }
