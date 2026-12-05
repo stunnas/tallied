@@ -23,9 +23,9 @@ describe("the header", () => {
   });
 
   test("a title with a name in it cuts only the name, isolated, and keeps the rest whole", () => {
-    const title = [{ text: "@" }, { text: "a-very-long-login-name", isolate: true }, { text: " · past year" }];
+    const title = [{ text: "@" }, { text: "a-very-long-login-name", isolate: true }, { text: " · now" }];
     const svg = renderSvg(header(CTX, title, 200, WORDMARKS.signal).tree);
-    // "@" and " · past year" take 130 px; the name gets what's left of 118, which is nothing but "…".
-    expect(texts(svg)[0]).toBe('@<tspan unicode-bidi="plaintext">…</tspan> · past year');
+    // "@" and " · now" take 70 px of the 118: the name gets 48, three characters and "…".
+    expect(texts(svg)).toEqual(['@<tspan unicode-bidi="plaintext">a-v…</tspan> · now', "tallied"]);
   });
 });

@@ -9,8 +9,8 @@
 //   tally under a "WEEKS" label, the key and the meta line.
 //
 // Each row of the tally is labelled with the month its first week starts in, since the past year rarely starts in
-// January. The current week is underlined in `play` as well as drawn in it, so it stands out by shape where a preset's
-// `play` and `accent` match; a week with no activity is a small dot. The meta line names the time zone days count in,
+// January. The current week is underlined in `play`, and its strokes are drawn in it, so it stands out by shape where
+// a preset's `play` and `accent` match; a week with no activity, this one included, is a small dot. The meta line names the time zone days count in,
 // or UTC while tallied.yml sets none.
 //
 // It takes figures, not the data file: what each counts is core's job (core's cards/activity.ts, whose ActivityFigures
@@ -19,7 +19,7 @@
 import { baseline, Line } from "../card/components.tsx";
 import type { CardText } from "../card/fonts.ts";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { CARD, SPACE } from "../card/theme.ts";
+import { CARD, RADIUS, SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
 import {
   header,
@@ -85,9 +85,12 @@ const TALLY_ROWS = { narrow: 4, wide: 2 } as const;
 const days = (n: number) => plural(n, "day", "days");
 const activeWeeks = (figures: ActivityFigures) => figures.weeks.filter((week) => week.activeDays > 0).length;
 
+/** How many weeks each of the tally's `rowCount` rows holds. */
+const weeksPerRow = (figures: ActivityFigures, rowCount: number) => Math.ceil(figures.weeks.length / rowCount);
+
 /** The row labels: the month each row's first week starts in. */
 function rowLabels(figures: ActivityFigures, rowCount: number): string[] {
-  const perRow = Math.ceil(figures.weeks.length / rowCount);
+  const perRow = weeksPerRow(figures, rowCount);
   return Array.from({ length: rowCount }, (_, i) => figures.weeks[i * perRow]?.monday)
     .filter((monday): monday is string => monday !== undefined)
     .map((monday) => MONTHS[Number(monday.slice(5, 7)) - 1] ?? "");
@@ -236,6 +239,8 @@ const GLYPH = {
 /** Strokes and the idle dot keep these sizes however far a glyph is scaled down. */
 const STROKE = 2;
 const DOT = 2;
+/** The current week's underline, a layout bar like the language marks' under-bars: space.1 tall, round-ended. */
+const UNDERLINE = SPACE[1];
 const TALLY = { label: SPACE[7], padY: SPACE[1], between: SPACE[2], underGap: SPACE[1] };
 
 /**
@@ -245,11 +250,11 @@ const TALLY = { label: SPACE[7], padY: SPACE[1], between: SPACE[2], underGap: SP
  */
 function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number, look: CardLook): Layout {
   const labels = t.labels[look.width];
-  const perRow = Math.ceil(figures.weeks.length / TALLY_ROWS[look.width]);
+  const perRow = weeksPerRow(figures, TALLY_ROWS[look.width]);
   const column = (w - TALLY.label) / perRow;
   const scale = Math.min(1, (column - TALLY.between) / GLYPH.width);
   const band = GLYPH.height * scale;
-  const underline = TALLY.underGap + STROKE;
+  const underline = TALLY.underGap + UNDERLINE;
   const rowHeight = TALLY.padY * 2 + band + underline + CARD.borderWidth;
   const last = figures.weeks.length - 1;
   const glyphWidth = GLYPH.width * scale;
@@ -273,8 +278,8 @@ function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number
                 x={x}
                 y={TALLY.padY + band + TALLY.underGap}
                 width={glyphWidth}
-                height={STROKE}
-                rx={STROKE / 2}
+                height={UNDERLINE}
+                rx={RADIUS.full}
               />
             ) : null}
           </>
@@ -330,7 +335,7 @@ function key(ctx: LayoutContext, t: Texts, w: number): Layout {
       width: swatch + SPACE[2] + now.width,
       tree: (
         <>
-          <rect class="fill-play" y={height - STROKE * 2} width={swatch} height={STROKE} rx={STROKE / 2} />
+          <rect class="fill-play" y={height - UNDERLINE * 2} width={swatch} height={UNDERLINE} rx={RADIUS.full} />
           <Line style="caption" fitted={now} x={swatch + SPACE[2]} y={y} color="text.muted" />
         </>
       ),

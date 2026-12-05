@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CARD_LAYOUTS, CARD_WIDTHS, type CardLook, renderCard } from "../card/render.tsx";
-import { CARD, PRESETS } from "../card/theme.ts";
+import { CARD, PRESETS, SPACE } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
 import { type ActivityFigures, activityCard } from "./activity.tsx";
 import { LANGUAGE_LOGOS } from "./language-logos.ts";
@@ -253,7 +253,9 @@ describe("the activity card", () => {
 
   test("wide Ledger sets its four figures in two columns of two", async () => {
     const svg = (await render(ACTIVITY, look("ledger", "wide"))).svg;
-    expect(svg.match(/width="375" height="1"\/>/g)).toHaveLength(4);
+    // Each column is half the safe area, less the gap between the two (space.7).
+    const half = (CARD.widths.wide - CARD.padding * 2 - SPACE[7]) / 2;
+    expect(svg.match(new RegExp(`width="${half}" height="1"/>`, "g"))).toHaveLength(4);
   });
 
   test("a year with no activity draws every week as a dot and no strokes", async () => {

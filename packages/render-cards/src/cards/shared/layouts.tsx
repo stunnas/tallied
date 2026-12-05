@@ -1,5 +1,7 @@
 /** @jsxImportSource @tallied/render-cards */
 // The pieces that make a card look like its layout, beyond the header and meta line every layout draws:
+// - Signal: the hero figure with its muted caption, and wide, the hero in a fixed-width column (SIGNAL_WIDE_HERO) with
+//   a block beside it.
 // - Instrument: a grid of labelled figures, each a muted caption over its value in large mono.
 // - Ledger: the header over a heavy rule in the text color, section names in small capital mono, and ruled rows, each
 //   a muted label (after its mark, when it has one) and its figure at the right end.
@@ -57,7 +59,7 @@ export function figureGridTexts(figures: readonly LabelledFigure[]) {
 const HEADER = { gap: SPACE[4], rule: CARD.ruleHeavy };
 const ROW = { padY: SPACE[3], gap: SPACE[4], rule: CARD.borderWidth };
 /** The band a row's text sits in: the taller of its label's and its figure's lines. */
-export const LEDGER_BAND = Math.max(lineHeight("body"), lineHeight("figure"));
+const LEDGER_BAND = Math.max(lineHeight("body"), lineHeight("figure"));
 const SECTION = { above: SPACE[5] };
 
 /** Ledger's header over its heavy rule. */
@@ -94,7 +96,7 @@ export function ledgerSection(ctx: LayoutContext, name: string, w: number): Layo
  * One ruled Ledger row: a muted label (after its mark, when it has one) and its figure at the right end, each centred
  * in the row's band. The figure is fitted first, to half the row, and the label takes what's left.
  */
-export function ledgerRow(ctx: LayoutContext, w: number, label: string, value: string, before?: Child): Layout {
+function ledgerRow(ctx: LayoutContext, w: number, label: string, value: string, before?: Child): Layout {
   const figure = ctx.fit("figure", value, w / 2);
   const indent = before === undefined ? 0 : LEGEND.mark + LEGEND.markGap;
   const text = ctx.fit("body", label, w - figure.width - ROW.gap - indent);

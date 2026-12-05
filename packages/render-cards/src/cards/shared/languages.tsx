@@ -32,10 +32,13 @@ export const LEGEND = {
   underGap: SPACE[1],
 };
 
+/** The name core gives the languages folded together (core's OTHER_LANGUAGE). */
+export const OTHER = "Other";
+
 /** A language's chart color: Other (core's OTHER_LANGUAGE, by name) always takes the last; the rest theirs in order. */
 function chartColor(name: string, index: number): ColorRole {
   const last = LANGUAGE_COLORS.length - 1;
-  return LANGUAGE_COLORS[name === "Other" ? last : Math.min(index, last - 1)] ?? "chart.5";
+  return LANGUAGE_COLORS[name === OTHER ? last : Math.min(index, last - 1)] ?? "chart.5";
 }
 
 export interface ShownLanguage {

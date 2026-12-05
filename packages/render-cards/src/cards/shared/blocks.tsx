@@ -40,7 +40,7 @@ export function rows(widths: readonly number[], w: number, height: number, gap: 
   return { at, height: widths.length === 0 ? 0 : y + height };
 }
 
-export const WORDMARK_TEXT = "tallied";
+const WORDMARK_TEXT = "tallied";
 
 /** How a layout draws the wordmark at the header's end: Signal's in the accent, the others' in small muted mono. */
 export interface Wordmark {

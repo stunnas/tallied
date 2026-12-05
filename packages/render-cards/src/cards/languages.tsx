@@ -24,6 +24,7 @@ import {
   legendTexts,
   logoCredits,
   mark,
+  OTHER,
   type ShownLanguage,
   shownLanguages,
 } from "./shared/languages.tsx";
@@ -73,8 +74,6 @@ interface Texts {
   readonly figures: readonly LabelledFigure[];
   readonly meta: string;
 }
-
-const OTHER = "Other";
 
 function textsOf(figures: LanguagesFigures): Texts {
   const rows = shownLanguages(figures.languages).map((language) => {
