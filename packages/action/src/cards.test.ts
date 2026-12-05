@@ -1,14 +1,18 @@
-// The Languages, Activity, Rhythm and Pull requests cards end to end: core works out their figures from a data file and render-cards draws
+// The Languages, Activity, Rhythm, Pull requests, Commit style and Projects cards end to end: core works out their figures from a data file and render-cards draws
 // them, so the two must agree on the figures' shape.
 
 import { describe, expect, test } from "bun:test";
 import {
   type ActivityFigures,
   activityFigures,
+  type CommitStyleFigures,
+  commitStyleFigures,
   type DataFile,
   type LanguagesFigures,
   languagesFigures,
+  type ProjectsFigures,
   type PullRequestsFigures,
+  projectsFigures,
   pullRequestsFigures,
   type RhythmFigures,
   rhythmFigures,
@@ -16,11 +20,15 @@ import {
 } from "@tallied/core";
 import {
   activityCard,
+  commitStyleCard,
   type ActivityFigures as DrawnActivity,
+  type CommitStyleFigures as DrawnCommitStyle,
   type LanguagesFigures as DrawnLanguages,
+  type ProjectsFigures as DrawnProjects,
   type PullRequestsFigures as DrawnPullRequests,
   type RhythmFigures as DrawnRhythm,
   languagesCard,
+  projectsCard,
   pullRequestsCard,
   renderCard,
   rhythmCard,
@@ -36,7 +44,11 @@ const sameFigures: [
   DrawnRhythm extends RhythmFigures ? true : false,
   PullRequestsFigures extends DrawnPullRequests ? true : false,
   DrawnPullRequests extends PullRequestsFigures ? true : false,
-] = [true, true, true, true, true, true, true, true];
+  CommitStyleFigures extends DrawnCommitStyle ? true : false,
+  DrawnCommitStyle extends CommitStyleFigures ? true : false,
+  ProjectsFigures extends DrawnProjects ? true : false,
+  DrawnProjects extends ProjectsFigures ? true : false,
+] = [true, true, true, true, true, true, true, true, true, true, true, true];
 void sameFigures;
 
 const FONTS = new URL("../../render-cards/fonts/", import.meta.url);
@@ -60,7 +72,7 @@ const FILE: DataFile = {
   repoDays: [],
 };
 
-describe("the Languages, Activity, Rhythm and Pull requests cards from a data file", () => {
+describe("the cards from a data file", () => {
   test("core's figures for an empty year draw as cards that pass the card check", async () => {
     const languages = await renderCard(
       languagesCard(languagesFigures(FILE, { languages: { top: 5, minShare: 0.01 } }), {
@@ -88,5 +100,15 @@ describe("the Languages, Activity, Rhythm and Pull requests cards from a data fi
       FONTS,
     );
     expect(prs.alt).toContain("0 merged of 0 opened");
+    const style = await renderCard(
+      commitStyleCard(commitStyleFigures(FILE), { layout: "ledger", preset: "signal", mode: "auto", width: "narrow" }),
+      FONTS,
+    );
+    expect(style.alt).toContain("Commit style, past year: 0 commits");
+    const projects = await renderCard(
+      projectsCard(projectsFigures(FILE), { layout: "instrument", preset: "signal", mode: "auto", width: "wide" }),
+      FONTS,
+    );
+    expect(projects.alt).toContain("No public repos to list.");
   });
 });
