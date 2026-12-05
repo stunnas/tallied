@@ -67,7 +67,7 @@ export function ledger(ctx: LayoutContext, figures: ProfileFigures, t: Texts, lo
     }
   }
   if (figures.trophies.length > 0) {
-    blocks.push(section(ctx, TROPHIES, w), spacer(SPACE[3]), trophyRow(ctx, figures, w), spacer(SPACE[3]));
+    blocks.push(section(ctx, TROPHIES, w), spacer(SPACE[3]), trophyRow(ctx, figures, w));
   }
   blocks.push(spacer(SPACE[3]), meta(ctx, t, w, false));
   return stack(blocks, 0);

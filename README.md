@@ -164,7 +164,7 @@ attribute value as it builds them. Every card goes through the card check before
 draws figures that core works out from the data file over the past year (`packages/core/src/cards/profile.ts`), with up
 to three trophies (`packages/core/src/trophies/`, picked in `tallied.yml` under `cards.trophies`, or the highest levels).
 A card's look is three settings under `cards` in `tallied.yml`, in any combination: `layout` (`signal`, the default,
-with a hero number and pills; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures, in
+with a hero number and pills; `instrument`, a grid of figures; `ledger`, ruled rows of labels and figures; each in
 `packages/render-cards/src/cards/profile/`), `preset` (any of the twelve, `signal` by default) and `mode` (`auto`, the
 default, follows the reader's light or dark scheme; `light` or `dark` fixes it). Each layout also has its own corner radius. A run doesn't draw or publish
 cards yet, so these settings, like `cards.trophies`, are read and checked but change nothing until it does.

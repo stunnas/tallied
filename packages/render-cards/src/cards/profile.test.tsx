@@ -464,8 +464,28 @@ describe("the profile card's layouts", () => {
         const legend = (await drawnLines(card.svg)).filter((l) => l.style === "figure").map((l) => l.text);
         expect(legend).toHaveLength(3);
         for (const [i, share] of ["40%", "35%", "25%"].entries()) expect(legend[i]).toEndWith(` ${share}`);
+        if (width === "narrow") expect(legend[0]).toMatch(/^Jupyter [^ ]*… 40%$/);
       }
     }
+  });
+
+  test("a Ledger row cut to fit keeps its figure and shortens its label", async () => {
+    const languages = [
+      { name: "x".repeat(80), share: 0.6 },
+      { name: "TypeScript", share: 0.4 },
+    ];
+    const card = await renderCard(profileCard({ ...FIGURES, languages }, look("ledger")), FONTS);
+    const lines = await drawnLines(card.svg);
+    const labels = lines.filter((l) => l.style === "body").map((l) => l.text);
+    expect(labels[4]).toEndWith("…");
+    expect(labels[5]).toBe("TypeScript");
+    expect(lines.filter((l) => l.style === "figure").map((l) => l.text)).toContain("60%");
+  });
+
+  test("wide Instrument fits each sample language's name and share whole", async () => {
+    const card = await renderCard(profileCard(FIGURES, look("instrument", "wide")), FONTS);
+    const legend = (await drawnLines(card.svg)).filter((l) => l.style === "figure").map((l) => l.text);
+    expect(legend).toEqual(["TypeScript 46%", "Rust 21%", "Go 12%", "Python™ 9%", "Other 12%"]);
   });
 
   test("one of each reads in the singular in the figures' labels", async () => {
