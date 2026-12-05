@@ -19263,6 +19263,16 @@ var CARD_LANGUAGE_COLORS = ["language", "preset"];
 var CARD_PRESET_COLORED = ["monochrome", "high-contrast"];
 var CARD_LANGUAGE_MARKS = ["logo", "square"];
 var CARD_LANGUAGE_LOGOS = ["respect", "recolor"];
+var CARD_NAMES = [
+  "profile",
+  "languages",
+  "activity",
+  "rhythm",
+  "pull-requests",
+  "commit-style",
+  "projects"
+];
+var MAX_SCOPED_CARDS = 20;
 var MAX_LANGUAGE_COLOR_OVERRIDES = 100;
 var DEFAULTS = {
   countReposYouDontOwn: true,
@@ -19288,6 +19298,7 @@ var Source = _Object_({
 var RepoRef = Union([RepoNodeId, PublicRepoName], {
   description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
 });
+var CardName = Union(CARD_NAMES.map((name) => Literal(name)), { description: `A card: ${CARD_NAMES.join(", ")}.` });
 var Group = _Object_({
   label: GroupLabel,
   sources: Optional(_Array_(SourceLabel, { maxItems: 99, description: "Sources whose repos, except forks, count here." })),
@@ -19364,6 +19375,13 @@ var ConfigSchema = _Object_({
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
       description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
+    scoped: Optional(_Array_(Union([
+      _Object_({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
+      _Object_({ card: CardName, repo: RepoRef }, { additionalProperties: false })
+    ]), {
+      maxItems: MAX_SCOPED_CARDS,
+      description: "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are."
+    })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
       description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`
@@ -19413,7 +19431,8 @@ function resolveConfig(config) {
       languageMarks: config.cards?.languageMarks ?? DEFAULTS.cardLanguageMarks,
       languageLogos: config.cards?.languageLogos ?? DEFAULTS.cardLanguageLogos,
       languageColorOverrides: Object.fromEntries(Object.entries(config.cards?.languageColorOverrides ?? {}).map(([name, color]) => [name, color.toLowerCase()])),
-      trophies: config.cards?.trophies ?? []
+      trophies: config.cards?.trophies ?? [],
+      scoped: config.cards?.scoped ?? []
     }
   };
 }
@@ -20905,6 +20924,14 @@ function meaningIssues(config) {
       issues.push({ path: pointer3("groups", g), message: "has no sources and no repos" });
     }
   });
+  const groupLabels = new Set(groups.length === 0 ? [DEFAULTS.groupLabel] : groups.map((g) => g.label));
+  const scoped = config.cards?.scoped ?? [];
+  scoped.forEach((entry, i) => {
+    if ("group" in entry && !groupLabels.has(entry.group)) {
+      issues.push({ path: pointer3("cards", "scoped", i, "group"), message: "names no group in groups" });
+    }
+  });
+  issues.push(...repeatIssues(scoped, (entry) => `${entry.card} ${"group" in entry ? `group ${entry.group}` : `repo ${repoKey(entry.repo)}`}`, (i) => pointer3("cards", "scoped", i), "repeats another scoped card"));
   if (config.timezone !== undefined && !isTimeZone(config.timezone)) {
     issues.push({ path: "/timezone", message: "is not a time zone this runtime knows" });
   }
