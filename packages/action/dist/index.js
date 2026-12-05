@@ -33422,15 +33422,29 @@ async function identifySource(client, label, userLogin, ownerLogin) {
   if (first === "refused")
     return tokenIdentity(client, label, userLogin, ownerLogin);
   const user = await readUser(client, label, userLogin);
-  const owners = new Set;
-  for (let page = 1;page <= MAX_REPO_PAGES2; page++) {
+  const owners = await ownerIds(label, false, "the App", async (page) => {
     const answer = page === 1 ? first : await installationRepos(client, label, page);
     if (answer === "refused")
       throw new SourceError(`source ${label}: GitHub refused a later page of the repo list`);
-    const repos = answer.repositories;
+    return answer.repositories;
+  });
+  if (owners.size > 1)
+    throw new SourceError(`source ${label}: the App's installation listed repos of more than one owner`);
+  const [owner] = [...owners];
+  if (owner === undefined) {
+    throw new SourceError(`source ${label}: the run App is installed here with no repos; give it the repos to count`);
+  }
+  return { user, owner: await readOwnerById(client, label, owner) };
+}
+async function ownerIds(label, privateOnly, who, pageOf) {
+  const owners = new Set;
+  for (let page = 1;page <= MAX_REPO_PAGES2; page++) {
+    const repos = await pageOf(page);
     if (!Array.isArray(repos))
       throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
     for (const repo of repos) {
+      if (privateOnly && repo.private === false)
+        continue;
       const ownerId = repo.owner?.id;
       if (typeof ownerId !== "number")
         throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
@@ -33439,15 +33453,9 @@ async function identifySource(client, label, userLogin, ownerLogin) {
     if (repos.length < 100)
       break;
     if (page === MAX_REPO_PAGES2)
-      throw new SourceError(`source ${label}: the App sees more repos than a read lists`);
+      throw new SourceError(`source ${label}: ${who} sees more repos than a read lists`);
   }
-  if (owners.size > 1)
-    throw new SourceError(`source ${label}: the App's installation listed repos of more than one owner`);
-  const [owner] = [...owners];
-  if (owner === undefined) {
-    throw new SourceError(`source ${label}: the run App is installed here with no repos; give it the repos to count`);
-  }
-  return { user, owner: await readOwnerById(client, label, owner) };
+  return owners;
 }
 async function installationRepos(client, label, page) {
   try {
@@ -33460,27 +33468,13 @@ async function installationRepos(client, label, page) {
 }
 async function tokenIdentity(client, label, userLogin, ownerLogin) {
   const user = await readViewer(client, label);
+  if (user.login.endsWith("[bot]")) {
+    throw new SourceError(`source ${label}: GitHub refused the App's token the installation read; mint it again`);
+  }
   if (user.login.toLowerCase() !== userLogin.toLowerCase()) {
     throw new SourceError(`source ${label}: its token acts for another account than the Tallied repo's owner`);
   }
-  const privateOwners = new Set;
-  for (let page = 1;page <= MAX_REPO_PAGES2; page++) {
-    const repos = await guarded(label, () => client.rest(`/user/repos?per_page=100&page=${page}`));
-    if (!Array.isArray(repos))
-      throw new SourceError(`source ${label}: GitHub's repo list wasn't a list`);
-    for (const repo of repos) {
-      if (repo.private === false)
-        continue;
-      const ownerId = repo.owner?.id;
-      if (typeof ownerId !== "number")
-        throw new SourceError(`source ${label}: GitHub's repo list was malformed`);
-      privateOwners.add(ownerId);
-    }
-    if (repos.length < 100)
-      break;
-    if (page === MAX_REPO_PAGES2)
-      throw new SourceError(`source ${label}: the token sees more repos than a read lists`);
-  }
+  const privateOwners = await ownerIds(label, true, "the token", (page) => guarded(label, () => client.rest(`/user/repos?per_page=100&page=${page}`)));
   if (privateOwners.size > 1) {
     throw new SourceError(`source ${label}: the token sees private repos of more than one owner; use one token per owner`);
   }
