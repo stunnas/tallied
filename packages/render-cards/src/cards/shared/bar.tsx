@@ -8,9 +8,11 @@
 // the subtle border color, the only part of a bar drawn in that color, so it can't be taken for a filled bar in a preset
 // where a segment's color and the border are close (High contrast). Sizes come from the space scale.
 
-import type { Layout } from "../../card/render.tsx";
+import { baseline, Line } from "../../card/components.tsx";
+import type { Layout, LayoutContext } from "../../card/render.tsx";
 import { CARD, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
+import { lineHeight, rows, stack } from "./blocks.tsx";
 
 export const BAR = { height: SPACE[3], gap: SPACE[1] };
 
@@ -129,4 +131,61 @@ export function outlineRect(paint: string, x: number, y: number, w: number, h: n
       {...(rx > 0 ? { rx: Math.max(0, rx - inset) } : {})}
     />
   );
+}
+
+/** A part of the bar with the text its legend entry says: "Merged 88", "Feat 34%". */
+export interface LabelledPart extends BarPart {
+  readonly text: string;
+}
+
+/** The texts barWithLegend() fits. */
+export function barLegendTexts(parts: readonly LabelledPart[]) {
+  return parts.map(({ text }) => ({ style: "label-mono" as const, text }));
+}
+
+/**
+ * `parts` as a segmented bar (clipped by `id`) with a legend under it: a swatch for each part, filled or outlined as its
+ * segment is, and its text, wrapping when they don't fit. A part with no share still has its entry ("Closed 0").
+ */
+export function barWithLegend(ctx: LayoutContext, parts: readonly LabelledPart[], w: number, id: string): Layout {
+  return stack([segmentedBar(parts, w, id), legend(ctx, parts, w)], SPACE[3]);
+}
+
+const SWATCH = SPACE[3];
+
+function legend(ctx: LayoutContext, parts: readonly LabelledPart[], w: number): Layout {
+  const height = lineHeight("label-mono");
+  const y = (height - SWATCH) / 2;
+  const items = parts.map((part) => {
+    const fitted = ctx.fit("label-mono", part.text, w - SWATCH - SPACE[2]);
+    return {
+      width: SWATCH + SPACE[2] + fitted.width,
+      tree: (
+        <>
+          {part.outline === true ? (
+            outlineRect(part.paint, 0, y, SWATCH, SWATCH)
+          ) : (
+            <rect class={`fill-${part.paint}`} y={y} width={SWATCH} height={SWATCH} />
+          )}
+          <Line style="label-mono" fitted={fitted} x={SWATCH + SPACE[2]} y={baseline("label-mono")} />
+        </>
+      ),
+    };
+  });
+  const laid = rows(
+    items.map((item) => item.width),
+    w,
+    height,
+    SPACE[4],
+  );
+  return {
+    height: laid.height,
+    tree: (
+      <>
+        {items.map((item, i) => (
+          <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>{item.tree}</g>
+        ))}
+      </>
+    ),
+  };
 }
