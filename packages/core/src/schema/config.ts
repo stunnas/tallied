@@ -45,10 +45,15 @@ export const CARD_PRESETS = [
 /** Light, dark, or following the reader's color scheme. */
 export const CARD_MODES = ["auto", "light", "dark"] as const;
 /**
- * Where a card's language colors come from: each language's own (GitHub's color for it), or the preset's chart colors
- * (render-cards' LANGUAGE_COLOR_SOURCES; the Action's profile-card test keeps the two lists equal).
+ * Where a card's language colors come from: each language's own (GitHub's, or its logo's), or the preset's chart
+ * colors (render-cards' LANGUAGE_COLOR_SOURCES; the Action's profile-card test keeps the two lists equal).
  */
 export const CARD_LANGUAGE_COLORS = ["language", "preset"] as const;
+/**
+ * What marks each language on a card: its logo, or a square in its color (render-cards' LANGUAGE_MARKS; the Action's
+ * profile-card test keeps the two lists equal).
+ */
+export const CARD_LANGUAGE_MARKS = ["logo", "square"] as const;
 
 export const DEFAULTS = {
   countReposYouDontOwn: true,
@@ -68,7 +73,7 @@ export const DEFAULTS = {
   cardLayout: "signal",
   cardPreset: "signal",
   cardMode: "auto",
-  cardLanguageColors: "language",
+  cardLanguageMarks: "logo",
 } as const;
 
 const Source = Type.Object(
@@ -226,7 +231,16 @@ export const ConfigSchema = Type.Object(
             Type.Union(
               CARD_LANGUAGE_COLORS.map((name) => Type.Literal(name)),
               {
-                description: `language to draw each language in its own color (GitHub's), fitted to the card; preset for the preset's chart colors. Default ${DEFAULTS.cardLanguageColors}.`,
+                description:
+                  "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset and every other preset language.",
+              },
+            ),
+          ),
+          languageMarks: Type.Optional(
+            Type.Union(
+              CARD_LANGUAGE_MARKS.map((name) => Type.Literal(name)),
+              {
+                description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`,
               },
             ),
           ),
@@ -285,7 +299,9 @@ export interface ResolvedConfig {
     readonly layout: (typeof CARD_LAYOUTS)[number];
     readonly preset: (typeof CARD_PRESETS)[number];
     readonly mode: (typeof CARD_MODES)[number];
-    readonly languageColors: (typeof CARD_LANGUAGE_COLORS)[number];
+    /** Undefined when tallied.yml leaves it out: render-cards then picks by preset. */
+    readonly languageColors: (typeof CARD_LANGUAGE_COLORS)[number] | undefined;
+    readonly languageMarks: (typeof CARD_LANGUAGE_MARKS)[number];
     readonly trophies: readonly string[];
   };
 }
@@ -325,7 +341,8 @@ export function resolveConfig(config: Config): ResolvedConfig {
       layout: config.cards?.layout ?? DEFAULTS.cardLayout,
       preset: config.cards?.preset ?? DEFAULTS.cardPreset,
       mode: config.cards?.mode ?? DEFAULTS.cardMode,
-      languageColors: config.cards?.languageColors ?? DEFAULTS.cardLanguageColors,
+      languageColors: config.cards?.languageColors,
+      languageMarks: config.cards?.languageMarks ?? DEFAULTS.cardLanguageMarks,
       trophies: config.cards?.trophies ?? [],
     },
   };

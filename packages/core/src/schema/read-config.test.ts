@@ -41,7 +41,14 @@ describe("readConfig accepts", () => {
         coAuthoredLines: "none",
         exclude: [],
         languages: { top: 5, minShare: 0.01 },
-        cards: { layout: "signal", preset: "signal", mode: "auto", languageColors: "language", trophies: [] },
+        cards: {
+          layout: "signal",
+          preset: "signal",
+          mode: "auto",
+          languageColors: undefined,
+          languageMarks: "logo",
+          trophies: [],
+        },
       },
     });
   });
@@ -70,7 +77,7 @@ countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
 languages: { top: 8, minShare: 0.02 }
-cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, trophies: [night-owl, full-tally] }
+cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, languageMarks: square, trophies: [night-owl, full-tally] }
 `);
     expect(result).toEqual({
       ok: true,
@@ -106,6 +113,7 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, t
           preset: "deep-sea",
           mode: "dark",
           languageColors: "preset",
+          languageMarks: "square",
           trophies: ["night-owl", "full-tally"],
         },
       },
@@ -122,14 +130,16 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, t
       layout: "instrument",
       preset: "signal",
       mode: "auto",
-      languageColors: "language",
+      languageColors: undefined,
+      languageMarks: "logo",
       trophies: [],
     });
     expect(cards("cards: { trophies: [steady] }\n")).toEqual({
       layout: "signal",
       preset: "signal",
       mode: "auto",
-      languageColors: "language",
+      languageColors: undefined,
+      languageMarks: "logo",
       trophies: ["steady"],
     });
   });
@@ -297,6 +307,7 @@ groups:
       "cards: { languageColors: logo }\n",
       "/cards/languageColors",
     ],
+    ["a language mark that isn't logo or square", "cards: { languageMarks: dot }\n", "/cards/languageMarks"],
     ["the dropped private-detail setting", "private: { detail: daily }\n", "/private"],
     [
       "the dropped per-group private-detail setting",
