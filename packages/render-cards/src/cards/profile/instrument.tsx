@@ -10,16 +10,11 @@
 
 import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
-import { SPACE } from "../../card/theme.ts";
 import { header, headerTexts, meta, stack, WORDMARKS } from "../shared/blocks.tsx";
 import { bar, legend, legendTexts } from "../shared/languages.tsx";
-import { figureGrid, figureGridTexts } from "../shared/layouts.tsx";
+import { figureGrid, figureGridTexts, INSTRUMENT } from "../shared/layouts.tsx";
 import type { ProfileFigures, Texts } from "./texts.ts";
 import { trophyRow } from "./trophies.tsx";
-
-const GAP = SPACE[5];
-/** Columns of the figure grid and of the legend, by width: wide fits all four figures and five languages on one row. */
-const COLUMNS = { narrow: { grid: 2, legend: 2 }, wide: { grid: 4, legend: 5 } } as const;
 
 export function instrumentTexts(t: Texts): CardText[] {
   return [...headerTexts(t.title, WORDMARKS.instrument), ...figureGridTexts(t.figures), ...legendTexts(t.languages)];
@@ -27,7 +22,7 @@ export function instrumentTexts(t: Texts): CardText[] {
 
 export function instrument(ctx: LayoutContext, figures: ProfileFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
-  const columns = COLUMNS[look.width];
+  const columns = INSTRUMENT.columns[look.width];
   const blocks = [
     header(ctx, t.title, w, WORDMARKS.instrument),
     figureGrid(ctx, t.figures, w, columns.grid),
@@ -36,5 +31,5 @@ export function instrument(ctx: LayoutContext, figures: ProfileFigures, t: Texts
   if (t.languages.length > 0) blocks.push(legend(ctx, t.languages, w, columns.legend, look.mode));
   if (figures.trophies.length > 0) blocks.push(trophyRow(ctx, figures, w));
   blocks.push(meta(ctx, t.meta, w));
-  return stack(blocks, GAP);
+  return stack(blocks, INSTRUMENT.gap);
 }

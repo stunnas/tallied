@@ -5,9 +5,9 @@
 //   a ruled table of each language's mark, name, share and lines changed, and a meta line under a rule. Wide, the hero
 //   sits left of the bar and table.
 // - Instrument, derived from the profile card's: a grid of figures (lines changed, how many languages, the top
-//   language's share), the bar and the legend.
+//   language's share), the bar, the legend and the meta line.
 // - Ledger, derived from the profile card's: ruled rows for lines changed and how many languages, then one per
-//   language under a "LANGUAGES" label, each with its share and lines; wide, the two side by side.
+//   language under a "LANGUAGES" label, each with its lines and share, and the meta line; wide, the two side by side.
 //
 // It takes figures, not the data file: what each counts is core's job (core's cards/languages.ts, whose
 // LanguagesFigures this mirrors; the Action's cards test keeps the two in step).
@@ -28,15 +28,24 @@ import {
   shownLanguages,
 } from "./shared/languages.tsx";
 import {
+  besideHero,
   figureGrid,
   figureGridTexts,
+  INSTRUMENT,
+  LANGUAGES_SECTION,
   type LabelledFigure,
-  LEDGER_BAND,
   ledgerFigureRows,
   ledgerFigureTexts,
+  ledgerHalf,
   ledgerHeading,
-  ledgerRow,
+  ledgerLanguageRows,
+  ledgerLanguageTexts,
   ledgerSection,
+  ledgerSideBySide,
+  SIGNAL_BESIDE_X,
+  SIGNAL_WIDE_HERO,
+  signalHero,
+  signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { compact, count, plural } from "./shared/words.ts";
 
@@ -60,45 +69,51 @@ interface Texts {
   readonly hero: string;
   readonly heroCaption: string;
   readonly rows: readonly Row[];
+  /** Instrument's grid; Ledger shows the first two, the totals. */
   readonly figures: readonly LabelledFigure[];
   readonly meta: string;
 }
 
-const LANGUAGES = "LANGUAGES";
+const OTHER = "Other";
 
 function textsOf(figures: LanguagesFigures): Texts {
-  // shownLanguages keeps these in order, so each row's lines are its language's.
-  const visible = figures.languages.filter((l) => l.share > 0);
-  const rows = shownLanguages(visible).map((language, i) => {
-    const lines = visible[i]?.lines ?? 0;
+  const rows = shownLanguages(figures.languages).map((language) => {
+    const lines = language.source.lines;
     const short = `${compact(lines)} ${lines === 1 ? "line" : "lines"}`;
     return { ...language, lines: short, linesInFull: plural(lines, "line", "lines") };
   });
   const top = rows[0];
-  const topName = visible[0]?.name;
+  const topIsOther = top?.source.name === OTHER;
   return {
     title: [{ text: "Languages · past year" }],
     hero: top === undefined ? "0%" : top.percent,
     heroCaption:
       top === undefined
         ? "no lines changed in the past year"
-        : topName === "Other"
+        : topIsOther
           ? "of lines changed were in other languages"
           : `of lines changed were ${top.name}`,
     rows,
     figures: [
       { label: "Lines changed", value: compact(figures.lines) },
       { label: figures.count === 1 ? "Language" : "Languages", value: count(figures.count) },
-      ...(top === undefined ? [] : [{ label: `${top.name} share`, value: top.percent }]),
+      ...(top === undefined
+        ? []
+        : [{ label: topIsOther ? "Other languages" : `${top.name} share`, value: top.percent }]),
     ],
-    meta: `${plural(figures.count, "language", "languages")} · generated and vendored files skipped`,
+    meta: `${plural(figures.count, "language", "languages")} · generated, vendored and lock files skipped`,
   };
 }
 
+/** A share as a sentence says it: "<1%" reads aloud badly, so "under 1%". */
+const spoken = (percent: string) => (percent === "<1%" ? "under 1%" : percent);
+
 function description(figures: LanguagesFigures, t: Texts): string {
   const languages =
-    t.rows.length === 0 ? "none yet" : t.rows.map((r) => `${r.name} ${r.percent} (${r.linesInFull})`).join(", ");
-  return `Languages, past year, by lines changed: ${languages}. ${plural(figures.count, "language", "languages")}, ${plural(figures.lines, "line", "lines")} changed in all; generated and vendored files skipped.`;
+    t.rows.length === 0
+      ? "none yet"
+      : t.rows.map((r) => `${r.name} ${spoken(r.percent)} (${r.linesInFull})`).join(", ");
+  return `Languages, past year, by lines changed: ${languages}. ${plural(figures.count, "language", "languages")}, ${plural(figures.lines, "line", "lines")} changed in all; generated, vendored and lock files skipped.`;
 }
 
 export function languagesCard(figures: LanguagesFigures, look: CardLook): CardSpec {
@@ -120,12 +135,14 @@ interface LanguagesLayout {
   draw(ctx: LayoutContext, t: Texts, look: CardLook): Layout;
 }
 
+/** A language's figure in Ledger: its lines changed and its share. */
+const ledgerValue = (row: Row) => `${row.lines} · ${row.percent}`;
+
 const LAYOUTS: Readonly<Record<CardLook["layout"], LanguagesLayout>> = {
   signal: {
     texts: (t) => [
       ...headerTexts(t.title, WORDMARKS.signal),
-      { style: "hero-figure", text: t.hero },
-      { style: "caption", text: t.heroCaption },
+      ...signalHeroTexts(t.hero, t.heroCaption),
       ...tableTexts(t.rows),
     ],
     draw: signal,
@@ -142,65 +159,32 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], LanguagesLayout>> = {
     texts: (t, look) => [
       ...headerTexts(t.title, WORDMARKS.ledger),
       ...ledgerFigureTexts(t.figures.slice(0, 2)),
-      ...(t.rows.length > 0 && look.width === "narrow" ? [{ style: "label-mono" as const, text: LANGUAGES }] : []),
-      ...t.rows.flatMap((r) => [
-        { style: "body" as const, text: r.name },
-        { style: "figure" as const, text: ledgerValue(r) },
-      ]),
+      ...(t.rows.length > 0 && look.width === "narrow"
+        ? [{ style: "label-mono" as const, text: LANGUAGES_SECTION }]
+        : []),
+      ...ledgerLanguageTexts(t.rows, ledgerValue),
     ],
     draw: ledger,
   },
 };
 
-/** The wide Signal card's hero column, as the profile card's. */
-const WIDE_HERO = 260;
-
 function signal(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const top = header(ctx, t.title, w, WORDMARKS.signal);
   if (look.width === "narrow") {
-    const blocks = [top, hero(ctx, t, w), bar(t.rows, w)];
+    const blocks = [top, signalHero(ctx, t.hero, t.heroCaption, w), bar(t.rows, w)];
     if (t.rows.length > 0) blocks.push(table(ctx, t.rows, w, look));
     blocks.push(meta(ctx, t.meta, w));
     return stack(blocks, SPACE[4]);
   }
-  const columnX = WIDE_HERO + SPACE[6];
-  const right = w - columnX;
+  const right = w - SIGNAL_BESIDE_X;
   const column = stack([bar(t.rows, right), ...(t.rows.length > 0 ? [table(ctx, t.rows, right, look)] : [])], SPACE[4]);
-  const left = hero(ctx, t, WIDE_HERO);
-  const height = Math.max(left.height, column.height);
-  const middle: Layout = {
-    height,
-    tree: (
-      <>
-        {left.tree}
-        <g transform={`translate(${columnX} 0)`}>{column.tree}</g>
-      </>
-    ),
-  };
+  const middle = besideHero(signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO), column);
   return stack([top, middle, meta(ctx, t.meta, w)], SPACE[4]);
 }
 
-function hero(ctx: LayoutContext, t: Texts, w: number): Layout {
-  const captionTop = lineHeight("hero-figure") + SPACE[2];
-  return {
-    height: captionTop + lineHeight("caption"),
-    tree: (
-      <>
-        <Line style="hero-figure" fitted={ctx.fit("hero-figure", t.hero, w)} y={baseline("hero-figure")} />
-        <Line
-          style="caption"
-          fitted={ctx.fit("caption", t.heroCaption, w)}
-          y={baseline("caption", captionTop)}
-          color="text.muted"
-        />
-      </>
-    ),
-  };
-}
-
-/** The table's share and lines columns: wide enough for "100%" and "999.9k lines". */
-const TABLE = { padY: SPACE[2], share: SPACE[8], lines: SPACE[8] * 2, gap: SPACE[3] };
+/** The table: a 16 px mark, as drawn; the share's column fits "100%" and the lines' fits "999.9k lines". */
+const TABLE = { padY: SPACE[2], mark: SPACE[5], share: SPACE[8], lines: SPACE[10], gap: SPACE[3] };
 const TABLE_BAND = Math.max(lineHeight("body"), lineHeight("figure"));
 
 function tableTexts(rows: readonly Row[]): CardText[] {
@@ -219,7 +203,7 @@ function table(ctx: LayoutContext, rows: readonly Row[], w: number, look: CardLo
   const height = TABLE.padY * 2 + TABLE_BAND + CARD.borderWidth;
   const inBand = (style: "body" | "figure" | "caption") =>
     baseline(style, TABLE.padY + (TABLE_BAND - lineHeight(style)) / 2);
-  const indent = LEGEND.mark + LEGEND.markGap;
+  const indent = TABLE.mark + LEGEND.markGap;
   const shareX = w - TABLE.lines - TABLE.gap;
   const nameRoom = shareX - TABLE.share - TABLE.gap - indent;
   return stack(
@@ -227,7 +211,7 @@ function table(ctx: LayoutContext, rows: readonly Row[], w: number, look: CardLo
       height,
       tree: (
         <>
-          <g transform={`translate(0 ${TABLE.padY})`}>{mark(row, TABLE_BAND, look.mode)}</g>
+          <g transform={`translate(0 ${TABLE.padY})`}>{mark(row, TABLE_BAND, look.mode, TABLE.mark)}</g>
           <Line style="body" fitted={ctx.fit("body", row.name, nameRoom)} x={indent} y={inBand("body")} />
           <Line
             style="figure"
@@ -252,14 +236,13 @@ function table(ctx: LayoutContext, rows: readonly Row[], w: number, look: CardLo
   );
 }
 
-const INSTRUMENT = { gap: SPACE[5], columns: { narrow: { grid: 2, legend: 2 }, wide: { grid: 4, legend: 5 } } };
-
 function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const columns = INSTRUMENT.columns[look.width];
   const blocks = [
     header(ctx, t.title, w, WORDMARKS.instrument),
-    figureGrid(ctx, t.figures, w, columns.grid),
+    // No empty cells: wide, as many columns as figures.
+    figureGrid(ctx, t.figures, w, Math.min(columns.grid, t.figures.length)),
     bar(t.rows, w),
   ];
   if (t.rows.length > 0) blocks.push(legend(ctx, t.rows, w, columns.legend, look.mode));
@@ -267,34 +250,24 @@ function instrument(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   return stack(blocks, INSTRUMENT.gap);
 }
 
-/** A language's figure in Ledger: its lines changed and its share. */
-const ledgerValue = (row: Row) => `${row.lines} · ${row.percent}`;
-
 function ledger(ctx: LayoutContext, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const totals = t.figures.slice(0, 2);
-  const rowsOf = (width: number) =>
-    stack(
-      t.rows.map((r) => ledgerRow(ctx, width, r.name, ledgerValue(r), mark(r, LEDGER_BAND, look.mode))),
-      0,
-    );
   const blocks = [ledgerHeading(ctx, t.title, w)];
   if (look.width === "wide" && t.rows.length > 0) {
-    const half = (w - SPACE[7]) / 2;
-    const left = ledgerFigureRows(ctx, totals, half);
-    const right = rowsOf(half);
-    blocks.push({
-      height: Math.max(left.height, right.height),
-      tree: (
-        <>
-          {left.tree}
-          <g transform={`translate(${half + SPACE[7]} 0)`}>{right.tree}</g>
-        </>
+    const half = ledgerHalf(w);
+    blocks.push(
+      ledgerSideBySide(
+        ledgerFigureRows(ctx, totals, half),
+        ledgerLanguageRows(ctx, t.rows, ledgerValue, half, look.mode),
+        w,
       ),
-    });
+    );
   } else {
     blocks.push(ledgerFigureRows(ctx, totals, w));
-    if (t.rows.length > 0) blocks.push(ledgerSection(ctx, LANGUAGES, w), rowsOf(w));
+    if (t.rows.length > 0) {
+      blocks.push(ledgerSection(ctx, LANGUAGES_SECTION, w), ledgerLanguageRows(ctx, t.rows, ledgerValue, w, look.mode));
+    }
   }
   blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, false));
   return stack(blocks, 0);

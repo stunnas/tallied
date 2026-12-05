@@ -4,12 +4,14 @@
 // - Signal, as its approved design draws it: the current streak as the hero number and the longest under it, the
 //   tally in rows of weeks, a key, and a meta line under a rule. Wide, the hero sits left of three figures (active
 //   days, weeks active, longest streak), and the tally takes two rows.
-// - Instrument, derived from the profile card's: a grid of four figures, then the tally and the key.
-// - Ledger, derived from the profile card's: ruled rows for the four figures, then the tally under a "WEEKS" label.
+// - Instrument, derived from the profile card's: a grid of four figures, then the tally, the key and the meta line.
+// - Ledger, derived from the profile card's: ruled rows for the four figures (wide, in two columns of two), then the
+//   tally under a "WEEKS" label, the key and the meta line.
 //
 // Each row of the tally is labelled with the month its first week starts in, since the past year rarely starts in
-// January. The current week is drawn in `play`; a week with no activity is a small dot. The meta line names the time
-// zone days count in, or UTC while tallied.yml sets none.
+// January. The current week is underlined in `play` as well as drawn in it, so it stands out by shape where a preset's
+// `play` and `accent` match; a week with no activity is a small dot. The meta line names the time zone days count in,
+// or UTC while tallied.yml sets none.
 //
 // It takes figures, not the data file: what each counts is core's job (core's cards/activity.ts, whose ActivityFigures
 // this mirrors; the Action's cards test keeps the two in step).
@@ -24,20 +26,28 @@ import {
   headerTexts,
   lineHeight,
   meta,
+  rows,
   spacer,
   stack,
   type TitlePart,
   WORDMARKS,
-  rows as wrap,
 } from "./shared/blocks.tsx";
 import {
+  besideHero,
   figureGrid,
   figureGridTexts,
+  INSTRUMENT,
   type LabelledFigure,
   ledgerFigureRows,
   ledgerFigureTexts,
+  ledgerHalf,
   ledgerHeading,
   ledgerSection,
+  ledgerSideBySide,
+  SIGNAL_BESIDE_X,
+  SIGNAL_WIDE_HERO,
+  signalHero,
+  signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { plural } from "./shared/words.ts";
 
@@ -61,8 +71,9 @@ interface Texts {
   readonly wideFigures: readonly LabelledFigure[];
   /** Instrument's and Ledger's four figures. */
   readonly figures: readonly LabelledFigure[];
-  readonly key: string;
-  readonly keyNow: string;
+  /** Each row's label, by width. */
+  readonly labels: Readonly<Record<CardLook["width"], readonly string[]>>;
+  readonly key: { readonly marks: string; readonly none: string; readonly now: string };
   readonly meta: string;
 }
 
@@ -72,10 +83,18 @@ const WEEKS = "WEEKS";
 const TALLY_ROWS = { narrow: 4, wide: 2 } as const;
 
 const days = (n: number) => plural(n, "day", "days");
+const activeWeeks = (figures: ActivityFigures) => figures.weeks.filter((week) => week.activeDays > 0).length;
+
+/** The row labels: the month each row's first week starts in. */
+function rowLabels(figures: ActivityFigures, rowCount: number): string[] {
+  const perRow = Math.ceil(figures.weeks.length / rowCount);
+  return Array.from({ length: rowCount }, (_, i) => figures.weeks[i * perRow]?.monday)
+    .filter((monday): monday is string => monday !== undefined)
+    .map((monday) => MONTHS[Number(monday.slice(5, 7)) - 1] ?? "");
+}
 
 function textsOf(figures: ActivityFigures): Texts {
-  const active = figures.weeks.filter((week) => week.activeDays > 0).length;
-  const weeks = `${active} of ${figures.weeks.length}`;
+  const weeks = `${activeWeeks(figures)} of ${figures.weeks.length}`;
   return {
     title: [{ text: "Activity · past year" }],
     hero: days(figures.streak),
@@ -91,40 +110,30 @@ function textsOf(figures: ActivityFigures): Texts {
       { label: "Active days", value: String(figures.activeDays) },
       { label: "Weeks active", value: weeks },
     ],
-    key: "Each mark is a day with activity; five make a gate",
-    keyNow: "This week",
+    labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
+    key: { marks: "Each mark is a day with activity; five make a gate", none: "No activity", now: "This week" },
     meta: `${plural(figures.activeDays, "active day", "active days")} · days in ${figures.timezone ?? "UTC"}`,
   };
 }
 
 function description(figures: ActivityFigures): string {
-  const active = figures.weeks.filter((week) => week.activeDays > 0).length;
   const zone = figures.timezone === undefined ? "UTC (no time zone set)" : figures.timezone;
-  return `Activity, past year: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural(figures.activeDays, "active day", "active days")}, in ${active} of ${figures.weeks.length} weeks. Each week is drawn as a tally of its active days. Days count in ${zone}.`;
-}
-
-/** The row labels: the month each row's first week starts in. */
-function rowLabels(figures: ActivityFigures, rowCount: number): string[] {
-  const perRow = Math.ceil(figures.weeks.length / rowCount);
-  return Array.from({ length: rowCount }, (_, i) => figures.weeks[i * perRow]?.monday)
-    .filter((monday): monday is string => monday !== undefined)
-    .map((monday) => MONTHS[Number(monday.slice(5, 7)) - 1] ?? "");
+  const now = figures.weeks.at(-1)?.activeDays ?? 0;
+  return `Activity, past year: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks. This week so far: ${plural(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 
 export function activityCard(figures: ActivityFigures, look: CardLook): CardSpec {
   if (!Object.hasOwn(LAYOUTS, look.layout)) throw new Error(`"${look.layout}" isn't a card layout`);
   const layout = LAYOUTS[look.layout];
   const t = textsOf(figures);
-  const labels = rowLabels(figures, TALLY_ROWS[look.width]);
   return {
     look,
     title: "Tallied activity card",
     description: description(figures),
     texts: [
-      ...layout.texts(t, look),
-      ...labels.map((text) => ({ style: "label-mono" as const, text })),
-      { style: "caption", text: t.key },
-      { style: "caption", text: t.keyNow },
+      ...layout.texts(t),
+      ...t.labels[look.width].map((text) => ({ style: "label-mono" as const, text })),
+      ...Object.values(t.key).map((text) => ({ style: "caption" as const, text })),
       { style: "caption", text: t.meta },
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look),
@@ -132,7 +141,7 @@ export function activityCard(figures: ActivityFigures, look: CardLook): CardSpec
 }
 
 interface ActivityLayout {
-  texts(t: Texts, look: CardLook): CardText[];
+  texts(t: Texts): CardText[];
   draw(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: CardLook): Layout;
 }
 
@@ -140,8 +149,7 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], ActivityLayout>> = {
   signal: {
     texts: (t) => [
       ...headerTexts(t.title, WORDMARKS.signal),
-      { style: "hero-figure", text: t.hero },
-      { style: "caption", text: t.heroCaption },
+      ...signalHeroTexts(t.hero, t.heroCaption),
       ...figureGridTexts(t.wideFigures),
     ],
     draw: signal,
@@ -160,46 +168,16 @@ const LAYOUTS: Readonly<Record<CardLook["layout"], ActivityLayout>> = {
   },
 };
 
-/** The wide Signal card's hero column, as the profile card's. */
-const WIDE_HERO = 260;
-
 function signal(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
   const top = header(ctx, t.title, w, WORDMARKS.signal);
-  const rest = [tally(ctx, figures, w, look), key(ctx, t, w), meta(ctx, t.meta, w)];
-  if (look.width === "narrow") return stack([top, hero(ctx, t, w), ...rest], SPACE[4]);
-  const columnX = WIDE_HERO + SPACE[6];
-  const left = hero(ctx, t, WIDE_HERO);
-  const right = figureGrid(ctx, t.wideFigures, w - columnX, 3);
-  const height = Math.max(left.height, right.height);
-  const middle: Layout = {
-    height,
-    tree: (
-      <>
-        <g transform={`translate(0 ${(height - left.height) / 2})`}>{left.tree}</g>
-        <g transform={`translate(${columnX} ${(height - right.height) / 2})`}>{right.tree}</g>
-      </>
-    ),
-  };
+  const rest = [tally(ctx, figures, t, w, look), key(ctx, t, w), meta(ctx, t.meta, w)];
+  if (look.width === "narrow") return stack([top, signalHero(ctx, t.hero, t.heroCaption, w), ...rest], SPACE[4]);
+  const middle = besideHero(
+    signalHero(ctx, t.hero, t.heroCaption, SIGNAL_WIDE_HERO),
+    figureGrid(ctx, t.wideFigures, w - SIGNAL_BESIDE_X, t.wideFigures.length),
+  );
   return stack([top, middle, ...rest], SPACE[4]);
-}
-
-function hero(ctx: LayoutContext, t: Texts, w: number): Layout {
-  const captionTop = lineHeight("hero-figure") + SPACE[2];
-  return {
-    height: captionTop + lineHeight("caption"),
-    tree: (
-      <>
-        <Line style="hero-figure" fitted={ctx.fit("hero-figure", t.hero, w)} y={baseline("hero-figure")} />
-        <Line
-          style="caption"
-          fitted={ctx.fit("caption", t.heroCaption, w)}
-          y={baseline("caption", captionTop)}
-          color="text.muted"
-        />
-      </>
-    ),
-  };
 }
 
 function instrument(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: CardLook): Layout {
@@ -207,23 +185,33 @@ function instrument(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look
   return stack(
     [
       header(ctx, t.title, w, WORDMARKS.instrument),
-      figureGrid(ctx, t.figures, w, look.width === "wide" ? 4 : 2),
-      tally(ctx, figures, w, look),
+      figureGrid(ctx, t.figures, w, INSTRUMENT.columns[look.width].grid),
+      tally(ctx, figures, t, w, look),
       key(ctx, t, w),
       meta(ctx, t.meta, w),
     ],
-    SPACE[5],
+    INSTRUMENT.gap,
   );
 }
 
 function ledger(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: CardLook): Layout {
   const w = ctx.width;
+  const half = ledgerHalf(w);
+  const split = Math.ceil(t.figures.length / 2);
+  const rowsOfFigures =
+    look.width === "wide"
+      ? ledgerSideBySide(
+          ledgerFigureRows(ctx, t.figures.slice(0, split), half),
+          ledgerFigureRows(ctx, t.figures.slice(split), half),
+          w,
+        )
+      : ledgerFigureRows(ctx, t.figures, w);
   return stack(
     [
       ledgerHeading(ctx, t.title, w),
-      ledgerFigureRows(ctx, t.figures, w),
+      rowsOfFigures,
       ledgerSection(ctx, WEEKS, w),
-      tally(ctx, figures, w, look),
+      tally(ctx, figures, t, w, look),
       spacer(SPACE[3]),
       key(ctx, t, w),
       spacer(SPACE[3]),
@@ -233,23 +221,38 @@ function ledger(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: Ca
   );
 }
 
-/** A week's glyph, as drawn: 26 by 30, strokes 4 px apart, the gate from (1, 22) to (17, 8). */
-const GLYPH = { width: 26, height: 30, top: 4, bottom: 26, strokes: [3, 7, 11, 15, 20, 24], stroke: 2 };
-const TALLY = { label: SPACE[7], padY: SPACE[1], between: SPACE[2] };
+/**
+ * A week's glyph, as drawn, in its own 26 by 30 box: uprights 4 px apart, a wider gap after the fourth for the gate,
+ * which runs from (1, 22) to (17, 8). These are icon coordinates, not layout spacing.
+ */
+const GLYPH = {
+  width: 26,
+  height: 30,
+  top: 4,
+  bottom: 26,
+  uprights: [3, 7, 11, 15, 20, 24],
+  gate: { x1: 1, y1: 22, x2: 17, y2: 8 },
+};
+/** Strokes and the idle dot keep these sizes however far a glyph is scaled down. */
+const STROKE = 2;
+const DOT = 2;
+const TALLY = { label: SPACE[7], padY: SPACE[1], between: SPACE[2], underGap: SPACE[1] };
 
 /**
  * The year's weeks in rows, oldest first, each row labelled with the month its first week starts in and ruled under.
- * A week's glyph scales down when its column, less a small gap, is narrower than the glyph, never up.
+ * A week's glyph scales down when its column, less a small gap, is narrower than the glyph, never up. The current
+ * week is underlined, in the space under the glyphs.
  */
-function tally(ctx: LayoutContext, figures: ActivityFigures, w: number, look: CardLook): Layout {
-  const rowCount = TALLY_ROWS[look.width];
-  const perRow = Math.ceil(figures.weeks.length / rowCount);
+function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number, look: CardLook): Layout {
+  const labels = t.labels[look.width];
+  const perRow = Math.ceil(figures.weeks.length / TALLY_ROWS[look.width]);
   const column = (w - TALLY.label) / perRow;
   const scale = Math.min(1, (column - TALLY.between) / GLYPH.width);
   const band = GLYPH.height * scale;
-  const rowHeight = TALLY.padY * 2 + band + CARD.borderWidth;
-  const labels = rowLabels(figures, rowCount);
+  const underline = TALLY.underGap + STROKE;
+  const rowHeight = TALLY.padY * 2 + band + underline + CARD.borderWidth;
   const last = figures.weeks.length - 1;
+  const glyphWidth = GLYPH.width * scale;
   const trees = labels.map((label, r) => (
     <g transform={`translate(0 ${r * rowHeight})`}>
       <Line
@@ -258,62 +261,94 @@ function tally(ctx: LayoutContext, figures: ActivityFigures, w: number, look: Ca
         y={baseline("label-mono", TALLY.padY + (band - lineHeight("label-mono")) / 2)}
         color="text.muted"
       />
-      {figures.weeks.slice(r * perRow, (r + 1) * perRow).map((week, c) => (
-        <g
-          transform={`translate(${TALLY.label + c * column + (column - GLYPH.width * scale) / 2} ${TALLY.padY}) scale(${scale})`}
-        >
-          {glyph(week.activeDays, r * perRow + c === last)}
-        </g>
-      ))}
+      {figures.weeks.slice(r * perRow, (r + 1) * perRow).map((week, c) => {
+        const x = TALLY.label + c * column + (column - glyphWidth) / 2;
+        const now = r * perRow + c === last;
+        return (
+          <>
+            <g transform={`translate(${x} ${TALLY.padY}) scale(${scale})`}>{glyph(week.activeDays, now, scale)}</g>
+            {now ? (
+              <rect
+                class="fill-play"
+                x={x}
+                y={TALLY.padY + band + TALLY.underGap}
+                width={glyphWidth}
+                height={STROKE}
+                rx={STROKE / 2}
+              />
+            ) : null}
+          </>
+        );
+      })}
       <rect class="fill-border-subtle" y={rowHeight - CARD.borderWidth} width={w} height={CARD.borderWidth} />
     </g>
   ));
   return { height: labels.length * rowHeight, tree: <>{trees}</> };
 }
 
-/** A week with `days` active days (0 to 7) as tally strokes, the fifth striking the first four; none is a dot. */
-function glyph(days: number, now: boolean): Child {
-  if (days <= 0) return <circle class="fill-border-subtle" cx={GLYPH.width / 2} cy={GLYPH.height / 2} r={1.5} />;
-  const n = Math.min(days, 7);
+/**
+ * A week with `activeDays` (0 to 7) as tally strokes, the fifth the gate across the first four; none is a dot. Drawn
+ * inside a box scaled by `scale`, so stroke and dot sizes are divided by it to stay the same on the card.
+ */
+function glyph(activeDays: number, now: boolean, scale: number): Child {
+  if (activeDays <= 0) {
+    return <circle class="fill-text-muted" cx={GLYPH.width / 2} cy={GLYPH.height / 2} r={DOT / scale} />;
+  }
+  const n = Math.min(activeDays, 7);
   // Four uprights, then the gate across them as the fifth, then uprights again past it.
-  const strokes = GLYPH.strokes.slice(0, n > 4 ? n - 1 : n);
+  const uprights = GLYPH.uprights.slice(0, n > 4 ? n - 1 : n);
   return (
-    <g class={now ? "stroke-play" : "stroke-accent"} stroke-width={GLYPH.stroke} stroke-linecap="round">
-      {strokes.map((x) => (
+    <g class={now ? "stroke-play" : "stroke-accent"} stroke-width={STROKE / scale} stroke-linecap="round">
+      {uprights.map((x) => (
         <line x1={x} y1={GLYPH.top} x2={x} y2={GLYPH.bottom} />
       ))}
-      {n >= 5 ? <line x1={1} y1={22} x2={17} y2={8} /> : null}
+      {n >= 5 ? <line {...GLYPH.gate} /> : null}
     </g>
   );
 }
 
-/** The key: what a mark means, and a short `play` stroke beside "This week", wrapping when both don't fit. */
+/** The key: what a mark means, the idle dot, and the current week's underline, each wrapping when it doesn't fit. */
 function key(ctx: LayoutContext, t: Texts, w: number): Layout {
   const swatch = SPACE[3];
-  const what = ctx.fit("caption", t.key, w);
-  const now = ctx.fit("caption", t.keyNow, w - swatch - SPACE[2]);
-  const nowWidth = swatch + SPACE[2] + now.width;
   const height = lineHeight("caption");
-  const laid = wrap([what.width, nowWidth], w, height, SPACE[4]);
   const y = baseline("caption");
-  const at = laid.at[1] ?? { x: 0, y: 0 };
+  const marks = ctx.fit("caption", t.key.marks, w);
+  const none = ctx.fit("caption", t.key.none, w - swatch - SPACE[2]);
+  const now = ctx.fit("caption", t.key.now, w - swatch - SPACE[2]);
+  const items: { width: number; tree: Child }[] = [
+    { width: marks.width, tree: <Line style="caption" fitted={marks} y={y} color="text.muted" /> },
+    {
+      width: swatch + SPACE[2] + none.width,
+      tree: (
+        <>
+          <circle class="fill-text-muted" cx={swatch / 2} cy={height / 2} r={DOT} />
+          <Line style="caption" fitted={none} x={swatch + SPACE[2]} y={y} color="text.muted" />
+        </>
+      ),
+    },
+    {
+      width: swatch + SPACE[2] + now.width,
+      tree: (
+        <>
+          <rect class="fill-play" y={height - STROKE * 2} width={swatch} height={STROKE} rx={STROKE / 2} />
+          <Line style="caption" fitted={now} x={swatch + SPACE[2]} y={y} color="text.muted" />
+        </>
+      ),
+    },
+  ];
+  const laid = rows(
+    items.map((item) => item.width),
+    w,
+    height,
+    SPACE[3],
+  );
   return {
     height: laid.height,
     tree: (
       <>
-        <Line style="caption" fitted={what} y={y} color="text.muted" />
-        <g transform={`translate(${at.x} ${at.y})`}>
-          <line
-            class="stroke-play"
-            x1={swatch / 2}
-            y1={height / 2 - swatch / 2}
-            x2={swatch / 2}
-            y2={height / 2 + swatch / 2}
-            stroke-width={GLYPH.stroke}
-            stroke-linecap="round"
-          />
-          <Line style="caption" fitted={now} x={swatch + SPACE[2]} y={y} color="text.muted" />
-        </g>
+        {items.map((item, i) => (
+          <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>{item.tree}</g>
+        ))}
       </>
     ),
   };

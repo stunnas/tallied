@@ -12,33 +12,34 @@
 
 import type { CardText } from "../../card/fonts.ts";
 import type { CardLook, Layout, LayoutContext } from "../../card/render.tsx";
-import { type CardMode, SPACE } from "../../card/theme.ts";
+import { SPACE } from "../../card/theme.ts";
 import { headerTexts, meta, spacer, stack, WORDMARKS } from "../shared/blocks.tsx";
-import { mark, type ShownLanguage } from "../shared/languages.tsx";
+import type { ShownLanguage } from "../shared/languages.tsx";
 import {
-  LEDGER_BAND,
+  LANGUAGES_SECTION,
   ledgerFigureRows,
   ledgerFigureTexts,
+  ledgerHalf,
   ledgerHeading,
-  ledgerRow,
+  ledgerLanguageRows,
+  ledgerLanguageTexts,
   ledgerSection,
+  ledgerSideBySide,
 } from "../shared/layouts.tsx";
 import type { ProfileFigures, Texts } from "./texts.ts";
 import { trophyRow } from "./trophies.tsx";
 
-const COLUMN_GAP = SPACE[7];
-const LANGUAGES = "LANGUAGES";
 const TROPHIES = "TROPHIES";
+const share = (language: ShownLanguage) => language.percent;
 
 export function ledgerTexts(t: Texts, figures: ProfileFigures, look: CardLook): CardText[] {
   return [
     ...headerTexts(t.title, WORDMARKS.ledger),
     ...ledgerFigureTexts(t.figures),
-    ...(t.languages.length > 0 && look.width === "narrow" ? [{ style: "label-mono" as const, text: LANGUAGES }] : []),
-    ...t.languages.flatMap((l) => [
-      { style: "body" as const, text: l.name },
-      { style: "figure" as const, text: l.percent },
-    ]),
+    ...(t.languages.length > 0 && look.width === "narrow"
+      ? [{ style: "label-mono" as const, text: LANGUAGES_SECTION }]
+      : []),
+    ...ledgerLanguageTexts(t.languages, share),
     ...(figures.trophies.length > 0 ? [{ style: "label-mono" as const, text: TROPHIES }] : []),
   ];
 }
@@ -47,22 +48,18 @@ export function ledger(ctx: LayoutContext, figures: ProfileFigures, t: Texts, lo
   const w = ctx.width;
   const blocks = [ledgerHeading(ctx, t.title, w)];
   if (look.width === "wide" && t.languages.length > 0) {
-    const half = (w - COLUMN_GAP) / 2;
-    const left = ledgerFigureRows(ctx, t.figures, half);
-    const right = languageRows(ctx, t.languages, half, look.mode);
-    blocks.push({
-      height: Math.max(left.height, right.height),
-      tree: (
-        <>
-          {left.tree}
-          <g transform={`translate(${half + COLUMN_GAP} 0)`}>{right.tree}</g>
-        </>
+    const half = ledgerHalf(w);
+    blocks.push(
+      ledgerSideBySide(
+        ledgerFigureRows(ctx, t.figures, half),
+        ledgerLanguageRows(ctx, t.languages, share, half, look.mode),
+        w,
       ),
-    });
+    );
   } else {
     blocks.push(ledgerFigureRows(ctx, t.figures, w));
     if (t.languages.length > 0) {
-      blocks.push(ledgerSection(ctx, LANGUAGES, w), languageRows(ctx, t.languages, w, look.mode));
+      blocks.push(ledgerSection(ctx, LANGUAGES_SECTION, w), ledgerLanguageRows(ctx, t.languages, share, w, look.mode));
     }
   }
   if (figures.trophies.length > 0) {
@@ -70,11 +67,4 @@ export function ledger(ctx: LayoutContext, figures: ProfileFigures, t: Texts, lo
   }
   blocks.push(spacer(SPACE[3]), meta(ctx, t.meta, w, false));
   return stack(blocks, 0);
-}
-
-function languageRows(ctx: LayoutContext, languages: readonly ShownLanguage[], w: number, mode: CardMode): Layout {
-  return stack(
-    languages.map((l) => ledgerRow(ctx, w, l.name, l.percent, mark(l, LEDGER_BAND, mode))),
-    0,
-  );
 }

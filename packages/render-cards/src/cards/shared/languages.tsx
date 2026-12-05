@@ -51,11 +51,11 @@ export interface ShownLanguage {
 
 /**
  * The languages a card shows, in order, each with its color and logo. A language with no share draws nothing in the
- * bar, so it's left out, and colors stay in step.
+ * bar, so it's left out, and colors stay in step. Each keeps the figures it came from as `source`.
  */
-export function shownLanguages(
-  languages: readonly { readonly name: string; readonly share: number }[],
-): ShownLanguage[] {
+export function shownLanguages<T extends { readonly name: string; readonly share: number }>(
+  languages: readonly T[],
+): (ShownLanguage & { readonly source: T })[] {
   return languages
     .filter((l) => l.share > 0)
     .map((l, i) => {
@@ -63,7 +63,8 @@ export function shownLanguages(
       // A trademark symbol the logo's owner requires follows the name, in the legend and the alt text alike.
       const name = `${l.name}${logo?.color === "own" ? (logo.mark ?? "") : ""}`;
       const share = percent(l.share);
-      return { name, percent: share, text: `${name} ${share}`, share: l.share, color: chartColor(l.name, i), logo };
+      const color = chartColor(l.name, i);
+      return { name, percent: share, text: `${name} ${share}`, share: l.share, color, logo, source: l };
     });
 }
 
@@ -148,10 +149,13 @@ export function legend(
   return { height: rowCount * row + (rowCount - 1) * LEGEND.rowGap, tree: <>{trees}</> };
 }
 
-/** A language's mark, centred in a line `row` px tall: its logo, or the three-dot mark for a language with none and Other. */
-export function mark(language: ShownLanguage, row: number, mode: CardMode): Child {
+/**
+ * A language's mark, `size` px square, centred in a line `row` px tall: its logo, or the three-dot mark for a language
+ * with none and Other.
+ */
+export function mark(language: ShownLanguage, row: number, mode: CardMode, size: number = LEGEND.mark): Child {
   const { logo, color } = language;
-  const box = `translate(0 ${(row - LEGEND.mark) / 2}) scale(${LEGEND.mark / 24})`;
+  const box = `translate(0 ${(row - size) / 2}) scale(${size / 24})`;
   const dots = (
     <g class={`fill-${slug(color)}`} transform={box}>
       <circle cx={5} cy={12} r={2.5} />
@@ -162,7 +166,7 @@ export function mark(language: ShownLanguage, row: number, mode: CardMode): Chil
   if (logo === undefined) return dots;
   if (logo.color === "own") {
     // A mode the logo doesn't show in draws the three-dot mark; on auto, whichever the reader's scheme shows.
-    const drawn = ownColor(logo, color, row);
+    const drawn = ownColor(logo, color, row, size);
     if (mode !== "auto") return drawnIn(logo, mode) ? drawn : dots;
     if (logo.onLight && logo.onDark) return drawn;
     const shows = logo.onLight ? "light" : "dark";
@@ -186,7 +190,7 @@ export function mark(language: ShownLanguage, row: number, mode: CardMode): Chil
       <g class="fill-mono-logo" transform={box}>
         <path d={logo.path} />
       </g>
-      {underBar(color, row)}
+      {underBar(color, row, size)}
     </>
   );
 }
@@ -198,12 +202,12 @@ export function drawnIn(logo: LanguageLogo, mode: CardMode): boolean {
 }
 
 /** A logo drawn in its own colors, with its chart color as a short bar under it. */
-function ownColor(logo: OwnColorLogo, color: ColorRole, row: number): Child {
-  const top = (row - LEGEND.mark) / 2;
+function ownColor(logo: OwnColorLogo, color: ColorRole, row: number, size: number): Child {
+  const top = (row - size) / 2;
   return (
     <>
-      <g transform={`translate(0 ${top}) scale(${LEGEND.mark / logo.size})`}>{logo.art.map(logoNode)}</g>
-      {underBar(color, row)}
+      <g transform={`translate(0 ${top}) scale(${size / logo.size})`}>{logo.art.map(logoNode)}</g>
+      {underBar(color, row, size)}
     </>
   );
 }
@@ -215,12 +219,12 @@ function logoNode(node: LogoNode): Child {
 }
 
 /** A language's chart color as a short bar under its mark, in the row's spare height. */
-function underBar(color: ColorRole, row: number): Child {
+function underBar(color: ColorRole, row: number, size: number): Child {
   return (
     <rect
       class={`fill-${slug(color)}`}
-      y={(row + LEGEND.mark) / 2 + LEGEND.underGap}
-      width={LEGEND.mark}
+      y={(row + size) / 2 + LEGEND.underGap}
+      width={size}
       height={LEGEND.under}
       rx={RADIUS.full}
     />

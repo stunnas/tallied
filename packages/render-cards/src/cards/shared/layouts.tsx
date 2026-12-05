@@ -7,10 +7,10 @@
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { Layout, LayoutContext } from "../../card/render.tsx";
-import { CARD, SPACE } from "../../card/theme.ts";
+import { CARD, type CardMode, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
 import { header, lineHeight, stack, type TitlePart, WORDMARKS } from "./blocks.tsx";
-import { LEGEND } from "./languages.tsx";
+import { LEGEND, mark, type ShownLanguage } from "./languages.tsx";
 
 /** A figure as Instrument's grid and Ledger's rows show it: its label and its value. */
 export interface LabelledFigure {
@@ -126,5 +126,101 @@ export function ledgerFigureTexts(figures: readonly LabelledFigure[]) {
   return figures.flatMap((f) => [
     { style: "body" as const, text: f.label },
     { style: "figure" as const, text: f.value },
+  ]);
+}
+
+/** Instrument's gap between blocks, and its grid's and legend's columns by width. */
+export const INSTRUMENT = {
+  gap: SPACE[5],
+  columns: { narrow: { grid: 2, legend: 2 }, wide: { grid: 4, legend: 5 } },
+} as const;
+
+/** Signal's wide cards put the hero in a column this wide, enough for a six-digit count at the hero size. */
+export const SIGNAL_WIDE_HERO = 260;
+
+/** Signal's hero: one figure in the hero style, and a muted caption under it. */
+export function signalHero(ctx: LayoutContext, hero: string, caption: string, w: number): Layout {
+  const captionTop = lineHeight("hero-figure") + SPACE[2];
+  return {
+    height: captionTop + lineHeight("caption"),
+    tree: (
+      <>
+        <Line style="hero-figure" fitted={ctx.fit("hero-figure", hero, w)} y={baseline("hero-figure")} />
+        <Line
+          style="caption"
+          fitted={ctx.fit("caption", caption, w)}
+          y={baseline("caption", captionTop)}
+          color="text.muted"
+        />
+      </>
+    ),
+  };
+}
+
+/** The texts signalHero() fits. */
+export function signalHeroTexts(hero: string, caption: string) {
+  return [
+    { style: "hero-figure" as const, text: hero },
+    { style: "caption" as const, text: caption },
+  ];
+}
+
+/** Where Signal's wide cards start the column beside the hero. */
+export const SIGNAL_BESIDE_X = SIGNAL_WIDE_HERO + SPACE[6];
+
+/** Signal's wide middle: the hero in its column and `beside` right of it, each centred on the taller. */
+export function besideHero(hero: Layout, beside: Layout): Layout {
+  const height = Math.max(hero.height, beside.height);
+  return {
+    height,
+    tree: (
+      <>
+        <g transform={`translate(0 ${(height - hero.height) / 2})`}>{hero.tree}</g>
+        <g transform={`translate(${SIGNAL_BESIDE_X} ${(height - beside.height) / 2})`}>{beside.tree}</g>
+      </>
+    ),
+  };
+}
+
+const LEDGER_COLUMN_GAP = SPACE[7];
+
+/** A wide Ledger card's column width: half the width, less the gap between the two. */
+export const ledgerHalf = (w: number) => (w - LEDGER_COLUMN_GAP) / 2;
+
+/** Two Ledger columns side by side, each ledgerHalf() wide, tops aligned. */
+export function ledgerSideBySide(left: Layout, right: Layout, w: number): Layout {
+  return {
+    height: Math.max(left.height, right.height),
+    tree: (
+      <>
+        {left.tree}
+        <g transform={`translate(${ledgerHalf(w) + LEDGER_COLUMN_GAP} 0)`}>{right.tree}</g>
+      </>
+    ),
+  };
+}
+
+/** The name of Ledger's languages section. */
+export const LANGUAGES_SECTION = "LANGUAGES";
+
+/** Ledger rows for languages, each its mark, name and `value` (its share, or more). */
+export function ledgerLanguageRows<L extends ShownLanguage>(
+  ctx: LayoutContext,
+  languages: readonly L[],
+  value: (language: L) => string,
+  w: number,
+  mode: CardMode,
+): Layout {
+  return stack(
+    languages.map((l) => ledgerRow(ctx, w, l.name, value(l), mark(l, LEDGER_BAND, mode))),
+    0,
+  );
+}
+
+/** The texts ledgerLanguageRows() fits. */
+export function ledgerLanguageTexts<L extends ShownLanguage>(languages: readonly L[], value: (language: L) => string) {
+  return languages.flatMap((l) => [
+    { style: "body" as const, text: l.name },
+    { style: "figure" as const, text: value(l) },
   ]);
 }

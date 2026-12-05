@@ -18547,7 +18547,6 @@ function languageOfPath(path) {
   }
   return OTHER_LANGUAGE;
 }
-
 // packages/core/src/schema/config.ts
 var SHOWN_TROPHIES = 3;
 var CARD_LAYOUTS = ["signal", "instrument", "ledger"];

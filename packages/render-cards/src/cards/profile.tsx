@@ -1,6 +1,7 @@
 /** @jsxImportSource @tallied/render-cards */
 // The profile card, in the layout its look names (profile/signal.tsx, profile/instrument.tsx, profile/ledger.tsx),
-// each as its approved design draws it, with the pieces they share in profile/parts.tsx. Every layout says the same
+// each as its approved design draws it, with the pieces every card shares in shared/ and the trophy row in
+// profile/trophies.tsx. Every layout says the same
 // things: the login, commits, PRs merged and reviews in the past year, the current streak, up to four languages and
 // Other, an optional row of up to three trophies, and a meta line counting repos, private ones never named. So the
 // card's <desc> and alt text are the same in every layout.

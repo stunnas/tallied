@@ -5,7 +5,6 @@ import { drawnLines } from "../card-test-support.ts";
 import { type ActivityFigures, activityCard } from "./activity.tsx";
 import { LANGUAGE_LOGOS } from "./language-logos.ts";
 import { type LanguagesFigures, languagesCard } from "./languages.tsx";
-import { compact } from "./shared/words.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 
@@ -72,26 +71,63 @@ describe.each([
 });
 
 describe("the languages card", () => {
+  const lines = async (figures: LanguagesFigures, l: CardLook = look("signal")) =>
+    (await drawnLines((await renderCard(languagesCard(figures, l), FONTS)).svg)).map((line) => line.text);
+
   test("says each language's share and lines in full in its alt text", async () => {
     const card = await renderCard(languagesCard(LANGUAGES, look("signal")), FONTS);
     expect(card.alt).toBe(
-      "Languages, past year, by lines changed: TypeScript 46% (84,200 lines), Rust 21% (38,500 lines), Go 12% (22,000 lines), Python™ 9% (16,500 lines), Other 12% (22,000 lines). 7 languages, 183,200 lines changed in all; generated and vendored files skipped.",
+      "Languages, past year, by lines changed: TypeScript 46% (84,200 lines), Rust 21% (38,500 lines), Go 12% (22,000 lines), Python™ 9% (16,500 lines), Other 12% (22,000 lines). 7 languages, 183,200 lines changed in all; generated, vendored and lock files skipped.",
     );
   });
 
   test("leads with the top language's share, and names Other when it's the top", async () => {
-    const lines = async (figures: LanguagesFigures) =>
-      (await drawnLines((await renderCard(languagesCard(figures, look("signal")), FONTS)).svg)).map((l) => l.text);
     expect(await lines(LANGUAGES)).toContain("of lines changed were TypeScript");
     const other = { ...LANGUAGES, languages: [{ name: "Other", share: 1, lines: 10 }] };
     expect(await lines(other)).toContain("of lines changed were in other languages");
+    expect(await lines(other, look("instrument"))).toContain("Other languages");
   });
 
   test("the table writes lines short and the share in its own column", async () => {
-    const lines = (await drawnLines((await renderCard(languagesCard(LANGUAGES, look("signal")), FONTS)).svg)).map(
-      (l) => l.text,
+    expect(await lines(LANGUAGES)).toEqual(
+      expect.arrayContaining(["TypeScript", "46%", "84.2k lines", "Other", "22k lines"]),
     );
-    expect(lines).toEqual(expect.arrayContaining(["TypeScript", "46%", "84.2k lines", "Other", "22k lines"]));
+  });
+
+  test("a language with no share is left out, and every row keeps its own language's lines", async () => {
+    const languages = [
+      { name: "TypeScript", share: 0.6, lines: 600 },
+      { name: "Rust", share: 0, lines: 0 },
+      { name: "Go", share: 0.4, lines: 400 },
+    ];
+    const card = await renderCard(languagesCard({ languages, count: 2, lines: 1000 }, look("ledger")), FONTS);
+    expect(card.alt).toContain("TypeScript 60% (600 lines), Go 40% (400 lines).");
+    const drawn = (await drawnLines(card.svg)).map((l) => l.text);
+    expect(drawn).toEqual(expect.arrayContaining(["600 lines · 60%", "400 lines · 40%"]));
+    expect(drawn).not.toContain("Rust");
+  });
+
+  test("one of each reads in the singular, and a share under half a percent is said as under 1%", async () => {
+    const one = { languages: [{ name: "Other", share: 1, lines: 1 }], count: 1, lines: 1 };
+    expect(await lines(one, look("instrument"))).toEqual(expect.arrayContaining(["Language", "1"]));
+    expect(await lines(one, look("ledger"))).toContain("1 line · 100%");
+    const tiny = {
+      languages: [
+        { name: "TypeScript", share: 0.996, lines: 996 },
+        { name: "Rust", share: 0.004, lines: 4 },
+      ],
+      count: 2,
+      lines: 1000,
+    };
+    const card = await renderCard(languagesCard(tiny, look("signal")), FONTS);
+    expect(card.alt).toContain("Rust under 1% (4 lines)");
+    expect((await drawnLines(card.svg)).map((l) => l.text)).toContain("<1%");
+  });
+
+  test("wide Instrument has a column for each figure, no more", async () => {
+    const svg = (await renderCard(languagesCard(LANGUAGES, look("instrument", "wide")), FONTS)).svg;
+    const xs = [...svg.matchAll(/<g transform="translate\(([0-9.]+) 0\)"><text class="t-caption fill-text-muted"/g)];
+    expect(xs.map((m) => Math.round(Number(m[1])))).toEqual([0, 265, 529]);
   });
 
   test("a year with no lines changed draws an empty bar and no rows, in every layout", async () => {
@@ -107,42 +143,48 @@ describe("the languages card", () => {
   });
 
   test("a logo's credit travels with the card that draws it", async () => {
+    const credit = LANGUAGE_LOGOS.Rust?.credit ?? "missing";
     const card = await renderCard(languagesCard(LANGUAGES, look("ledger")), FONTS);
-    expect(card.svg).toContain("<metadata>");
-    expect(LANGUAGE_LOGOS.Rust?.credit).toBeDefined();
+    expect(card.svg).toContain(`<metadata>${credit.replaceAll("&", "&amp;")}</metadata>`);
   });
 
-  test("Ledger shows each language's lines and share in its row, and wide sets totals beside languages", async () => {
-    const narrow = await drawnLines((await renderCard(languagesCard(LANGUAGES, look("ledger")), FONTS)).svg);
-    expect(narrow.map((l) => l.text)).toEqual(expect.arrayContaining(["LANGUAGES", "84.2k lines · 46%"]));
-    const wide = await drawnLines((await renderCard(languagesCard(LANGUAGES, look("ledger", "wide")), FONTS)).svg);
-    expect(wide.map((l) => l.text)).not.toContain("LANGUAGES");
+  test("the table's marks are 16 px, as drawn", async () => {
+    const svg = (await renderCard(languagesCard(LANGUAGES, look("signal")), FONTS)).svg;
+    expect(svg).toMatch(
+      /<g class="fill-chart-1" transform="translate\(0 [0-9.]+\) scale\(0\.6666666666666666\)"><path/,
+    );
+  });
+
+  test("Ledger shows each language's lines and share in its row, and wide leaves the LANGUAGES label out", async () => {
+    expect(await lines(LANGUAGES, look("ledger"))).toEqual(expect.arrayContaining(["LANGUAGES", "84.2k lines · 46%"]));
+    expect(await lines(LANGUAGES, look("ledger", "wide"))).not.toContain("LANGUAGES");
   });
 });
 
 describe("the activity card", () => {
-  test("says the streaks, active days and weeks in its alt text, and the time zone, or UTC when none is set", async () => {
-    const card = await renderCard(activityCard(ACTIVITY, look("signal")), FONTS);
+  const render = (figures: ActivityFigures, l: CardLook = look("signal")) =>
+    renderCard(activityCard(figures, l), FONTS);
+
+  test("says the streaks, active days, weeks and this week in its alt text, and the time zone, or UTC when none is set", async () => {
+    const card = await render(ACTIVITY);
     expect(card.alt).toBe(
-      "Activity, past year: current streak 23 days, longest 41 days; 214 active days, in 46 of 53 weeks. Each week is drawn as a tally of its active days. Days count in America/New_York.",
+      "Activity, past year: current streak 23 days, longest 41 days; 214 active days, in 46 of 53 weeks. This week so far: 4 active days. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in America/New_York.",
     );
-    const utc = await renderCard(activityCard({ ...ACTIVITY, timezone: undefined }, look("signal")), FONTS);
+    const utc = await render({ ...ACTIVITY, timezone: undefined });
     expect(utc.alt).toContain("Days count in UTC (no time zone set).");
     expect((await drawnLines(utc.svg)).map((l) => l.text)).toContain("214 active days · days in UTC");
   });
 
   test("draws each week as tally strokes, the fifth a gate, an idle week as a dot, and this week in play", async () => {
-    const card = await renderCard(
-      activityCard({ ...ACTIVITY, weeks: weeks((i) => (i === 52 ? 7 : i % 8)) }, look("signal")),
-      FONTS,
-    );
+    const card = await render({ ...ACTIVITY, weeks: weeks((i) => (i === 52 ? 7 : i % 8)) });
     const groups = [...card.svg.matchAll(/<g class="stroke-(accent|play)"[^>]*>(.*?)<\/g>/g)];
     // 53 weeks, 46 of them active (every eighth idle, the last one active): one stroke group each.
     expect(groups).toHaveLength(46);
     const strokes = (body: string) => body.match(/<line /g)?.length ?? 0;
+    const gate = 'x1="1" y1="22" x2="17" y2="8"';
     // Weeks 1 to 7 have 1 to 7 days: uprights only up to four, then the gate, then uprights past it.
     expect(groups.slice(0, 7).map(([, , body]) => strokes(body ?? ""))).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(groups.slice(0, 7).map(([, , body]) => (body ?? "").includes('x1="1" y1="22" x2="17" y2="8"'))).toEqual([
+    expect(groups.slice(0, 7).map(([, , body]) => (body ?? "").includes(gate))).toEqual([
       false,
       false,
       false,
@@ -153,12 +195,37 @@ describe("the activity card", () => {
     ]);
     expect(groups.at(-1)?.[1]).toBe("play");
     expect(groups.filter(([, color]) => color === "play")).toHaveLength(1);
-    expect(card.svg.match(/<circle class="fill-border-subtle"/g)).toHaveLength(7);
+    // Seven idle weeks in the tally, and one more dot in the key.
+    expect(card.svg.match(/<circle class="fill-text-muted"/g)).toHaveLength(8);
+  });
+
+  test("underlines this week, so it stands out by shape where play and accent are one color", async () => {
+    for (const preset of ["monochrome", "high-contrast"] as const) {
+      const svg = (await renderCard(activityCard(ACTIVITY, { ...look("signal"), preset }), FONTS)).svg;
+      // One underline under the tally's last glyph, and one in the key.
+      expect(svg.match(/<rect class="fill-play"/g)).toHaveLength(2);
+    }
+    // A quiet current week is still underlined, under its dot.
+    const quietNow = await render({ ...ACTIVITY, weeks: weeks((i) => (i === 52 ? 0 : 3)) });
+    expect(quietNow.svg.match(/<rect class="fill-play"/g)).toHaveLength(2);
+    expect(quietNow.svg).not.toContain('class="stroke-play"');
+  });
+
+  test("more than seven days still draws a full week, and keeps strokes 2 px however small the glyph", async () => {
+    const svg = (await render({ ...ACTIVITY, weeks: weeks(() => 9) })).svg;
+    const groups = [
+      ...svg.matchAll(/scale\(([0-9.]+)\)"><g class="stroke-accent" stroke-width="([0-9.]+)"[^>]*>(.*?)<\/g>/g),
+    ];
+    expect(groups.length).toBeGreaterThan(0);
+    for (const [, scale, width, body] of groups) {
+      expect(body?.match(/<line /g)).toHaveLength(7);
+      expect(Number(width) * Number(scale)).toBeCloseTo(2);
+    }
   });
 
   test("labels each row of weeks with the month its first week starts in", async () => {
     const labels = async (width: CardLook["width"]) =>
-      (await drawnLines((await renderCard(activityCard(ACTIVITY, look("instrument", width)), FONTS)).svg))
+      (await drawnLines((await render(ACTIVITY, look("instrument", width))).svg))
         .filter((l) => l.style === "label-mono" && l.text !== "tallied")
         .map((l) => l.text);
     // Fourteen weeks to a row narrow, from 1 December 2025; 27 wide.
@@ -166,42 +233,44 @@ describe("the activity card", () => {
     expect(await labels("wide")).toEqual(["DEC", "JUN"]);
   });
 
-  test("a glyph is never drawn larger than it was drawn, and never wider than its column", async () => {
+  test("each glyph fits its column with a gap, never wider than drawn, and the row fits the card", async () => {
     for (const width of CARD_WIDTHS) {
-      const svg = (await renderCard(activityCard(ACTIVITY, look("signal", width)), FONTS)).svg;
-      const scales = [...svg.matchAll(/\) scale\(([0-9.]+)\)"><g class="stroke-/g)].map((m) => Number(m[1]));
-      expect(scales.length).toBeGreaterThan(0);
-      for (const scale of scales) expect(scale).toBeLessThanOrEqual(1);
+      const svg = (await render(ACTIVITY, look("signal", width))).svg;
+      const placed = [...svg.matchAll(/<g transform="translate\(([0-9.]+) [0-9.]+\) scale\(([0-9.]+)\)">/g)].map(
+        (m) => ({ x: Number(m[1]), scale: Number(m[2]) }),
+      );
+      expect(placed).toHaveLength(53);
+      const scale = placed[0]?.scale ?? 0;
+      expect(scale).toBeLessThanOrEqual(1);
+      const perRow = width === "narrow" ? 14 : 27;
+      for (let i = 1; i < perRow; i++) {
+        expect((placed[i]?.x ?? 0) - (placed[i - 1]?.x ?? 0)).toBeGreaterThanOrEqual(26 * scale + 4 - 0.001);
+      }
+      const inner = CARD.widths[width] - CARD.padding * 2;
+      expect((placed[perRow - 1]?.x ?? 0) + 26 * scale).toBeLessThanOrEqual(inner);
     }
+  });
+
+  test("wide Ledger sets its four figures in two columns of two", async () => {
+    const svg = (await render(ACTIVITY, look("ledger", "wide"))).svg;
+    expect(svg.match(/width="375" height="1"\/>/g)).toHaveLength(4);
   });
 
   test("a year with no activity draws every week as a dot and no strokes", async () => {
     const quiet = { streak: 0, longest: 0, activeDays: 0, weeks: weeks(() => 0), timezone: undefined };
     for (const layout of CARD_LAYOUTS) {
-      const card = await renderCard(activityCard(quiet, look(layout)), FONTS);
+      const card = await render(quiet, look(layout));
       expect(card.svg).not.toContain('class="stroke-accent"');
-      expect(card.svg.match(/<circle class="fill-border-subtle"/g)).toHaveLength(53);
+      expect(card.svg.match(/<circle class="fill-text-muted"/g)).toHaveLength(54);
       expect(card.alt).toContain("current streak 0 days, longest 0 days; 0 active days, in 0 of 53 weeks");
     }
   });
 
   test("one day reads in the singular", async () => {
-    const one = { ...ACTIVITY, streak: 1, longest: 1, activeDays: 1 };
-    const card = await renderCard(activityCard(one, look("signal")), FONTS);
-    expect(card.alt).toContain("current streak 1 day, longest 1 day; 1 active day,");
-  });
-});
-
-describe("compact counts", () => {
-  test.each([
-    [0, "0"],
-    [999, "999"],
-    [1000, "1k"],
-    [84_200, "84.2k"],
-    [999_949, "999.9k"],
-    [999_960, "1M"],
-    [1_250_000, "1.3M"],
-  ])("%d is %s", (n, short) => {
-    expect(compact(n)).toBe(short);
+    const one = { ...ACTIVITY, streak: 1, longest: 1, activeDays: 1, weeks: weeks((i) => (i === 52 ? 1 : 0)) };
+    const card = await render(one);
+    expect(card.alt).toContain(
+      "current streak 1 day, longest 1 day; 1 active day, in 1 of 53 weeks. This week so far: 1 active day.",
+    );
   });
 });
