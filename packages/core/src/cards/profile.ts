@@ -2,7 +2,9 @@
 // file was made, the same year the trophies read (trophies/year.ts). render-cards draws these figures; it never reads
 // the data file itself.
 //
-// - commits, PRs merged and reviews: added up over the year, from the all-groups rows.
+// - commits: non-merge commits in the year, as the Commit style card and the Committed trophy count them
+//   (metrics/time-and-style.ts's commitStyle).
+// - PRs merged and reviews: added up over the year, from the all-groups rows.
 // - streak: the current streak, active days in a row up to the file's day.
 // - languages: up to four by lines changed and Other, from languages.top (at most four, which the card's colors
 //   allow; year.ts's CARD_LANGUAGES) and languages.minShare.
@@ -11,7 +13,7 @@
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
 
 import { activityCounts, linesAndLanguages } from "../metrics/core-metrics.ts";
-import { streaks } from "../metrics/time-and-style.ts";
+import { commitStyle, streaks } from "../metrics/time-and-style.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { GITHUB_LOGIN } from "../schema/fields.ts";
@@ -20,6 +22,7 @@ import { cardLanguageSettings, cardRepos, pastYear, withColor } from "./year.ts"
 
 export interface ProfileFigures {
   readonly login: string;
+  /** Non-merge commits in the past year. */
   readonly commits: number;
   readonly prsMerged: number;
   readonly reviews: number;
@@ -51,7 +54,7 @@ export function profileFigures(
   const languages = linesAndLanguages(file, cardLanguageSettings(config), { from, to }).languages;
   return {
     login,
-    commits: counts.commits,
+    commits: commitStyle(file, { from, to }).commits,
     prsMerged: counts.prsMerged,
     reviews: counts.reviews,
     streak: streaks(file, { to }).current,

@@ -50,7 +50,7 @@ describe("the profile card", () => {
       FONTS,
     );
     expect(card.alt).toBe(
-      "@example, past year: 1,284 commits, 96 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named).",
+      "@example, past year: 1,284 commits (merge commits skipped), 96 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named).",
     );
     expect(card.svg).toContain(`<desc id="card-desc">${card.alt}</desc>`);
     expect(card.svg).toContain('<title id="card-title">Tallied profile card for @example</title>');
@@ -86,7 +86,7 @@ describe("the profile card", () => {
       profileCard(one, { layout: "signal", preset: "signal", mode: "dark", width: "narrow" }),
       FONTS,
     );
-    expect(card.alt).toContain("past year: 1 commit, 1 PR merged, 1 review, 1-day streak");
+    expect(card.alt).toContain("past year: 1 commit (merge commits skipped), 1 PR merged, 1 review, 1-day streak");
     expect(card.alt).toContain("1 public repo (");
     expect(card.svg).toContain(">commit in the past year</text>");
   });
