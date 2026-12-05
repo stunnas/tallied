@@ -313,9 +313,8 @@ The language logos in `packages/render-cards/src/cards/language-logos.ts` come f
 name the language. Most logos are kept because their owner's published guidelines, where any were found, don't
 forbid a card drawing them that way, and any licence found allows that; for many no licence was found. Some are drawn
 despite a rule their owner sets that these cards don't meet (a minimum size, permission not sought, a wordmark beside
-it), at the maintainer's choice; `LOGO-CREDITS.txt` names each and its rule. The Emacs Lisp and fish logos are GPL
-artwork: each card that draws one carries its licence, source and the change Tallied made, `LOGO-CREDITS.txt` carries
-the licence texts, and Tallied treats them as separate works carried beside its code, not part of it. Cards tint a logo in its
+it), at the maintainer's choice; `LOGO-CREDITS.txt` names each and its rule. Emacs Lisp and fish have no logo, since theirs
+are GPL artwork and the Action's bundle holds every logo: they keep the three-dot mark. Cards tint a logo in its
 language's color where the owner allows it, draw it in black or white where only those are allowed, and otherwise
 draw it in its own colors (the original unchanged in appearance, a one-color logo's shape in that color, or, for one
 drawn despite its owner's rule, a one-color version), with any trademark symbol its owner requires after the
