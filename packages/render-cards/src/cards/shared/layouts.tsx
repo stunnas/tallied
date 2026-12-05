@@ -4,8 +4,7 @@
 //   a block beside it.
 // - Instrument: a grid of labelled figures, each a muted caption over its value in large mono.
 // - Ledger: the header over a heavy rule in the text color, section names in small capital mono, and ruled rows, each
-//   a muted label (after its mark, when it has one) and its figure at the right end (left of a language's square,
-//   where its row has one).
+//   a muted label (after its mark, when it has one) and its figure at the right end.
 // Gaps come from the space scale; rule widths from the card's tokens.
 
 import { baseline, Line } from "../../card/components.tsx";
@@ -13,7 +12,7 @@ import type { Layout, LayoutContext } from "../../card/render.tsx";
 import { CARD, type CardMode, SPACE } from "../../card/theme.ts";
 import type { Child } from "../../jsx/render.ts";
 import { header, lineHeight, stack, type TitlePart, WORDMARKS } from "./blocks.tsx";
-import { LEGEND, mark, type ShownLanguage, swatch, swatchRoom } from "./languages.tsx";
+import { LEGEND, mark, type ShownLanguage } from "./languages.tsx";
 
 /** A figure as Instrument's grid and Ledger's rows show it: its label and its value. */
 export interface LabelledFigure {
@@ -94,23 +93,13 @@ export function ledgerSection(ctx: LayoutContext, name: string, w: number): Layo
 }
 
 /**
- * One ruled Ledger row: a muted label (after its mark, when it has one) and its figure at the right end (left of a
- * language's square, where it has one), each centred
+ * One ruled Ledger row: a muted label (after its mark, when it has one) and its figure at the right end, each centred
  * in the row's band. The figure is fitted first, to half the row, and the label takes what's left.
  */
-function ledgerRow(
-  ctx: LayoutContext,
-  w: number,
-  label: string,
-  value: string,
-  before?: Child,
-  language?: ShownLanguage,
-): Layout {
-  // A language's square, with the preset's colors, takes the row's far end, and the figure moves left of it.
-  const end = w - (language === undefined ? 0 : swatchRoom(language));
+function ledgerRow(ctx: LayoutContext, w: number, label: string, value: string, before?: Child): Layout {
   const figure = ctx.fit("figure", value, w / 2);
   const indent = before === undefined ? 0 : LEGEND.mark + LEGEND.markGap;
-  const text = ctx.fit("body", label, end - figure.width - ROW.gap - indent);
+  const text = ctx.fit("body", label, w - figure.width - ROW.gap - indent);
   const height = ROW.padY * 2 + LEDGER_BAND + ROW.rule;
   const inBand = (style: "body" | "figure") => baseline(style, ROW.padY + (LEDGER_BAND - lineHeight(style)) / 2);
   return {
@@ -119,10 +108,7 @@ function ledgerRow(
       <>
         {before === undefined ? null : <g transform={`translate(0 ${ROW.padY})`}>{before}</g>}
         <Line style="body" fitted={text} x={indent} y={inBand("body")} color="text.muted" />
-        <Line style="figure" fitted={figure} x={end} y={inBand("figure")} anchor="end" />
-        {language === undefined ? null : (
-          <g transform={`translate(0 ${ROW.padY})`}>{swatch(language, end, LEDGER_BAND)}</g>
-        )}
+        <Line style="figure" fitted={figure} x={w} y={inBand("figure")} anchor="end" />
         <rect class="fill-border-subtle" y={height - ROW.rule} width={w} height={ROW.rule} />
       </>
     ),
@@ -228,7 +214,7 @@ export function ledgerLanguageRows<L extends ShownLanguage>(
   mode: CardMode,
 ): Layout {
   return stack(
-    languages.map((l) => ledgerRow(ctx, w, l.name, value(l), mark(l, LEDGER_BAND, mode), l)),
+    languages.map((l) => ledgerRow(ctx, w, l.name, value(l), mark(l, LEDGER_BAND, mode))),
     0,
   );
 }

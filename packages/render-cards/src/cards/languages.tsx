@@ -27,8 +27,6 @@ import {
   OTHER,
   type ShownLanguage,
   shownLanguages,
-  swatch,
-  swatchRoom,
 } from "./shared/languages.tsx";
 import {
   besideHero,
@@ -226,28 +224,22 @@ function table(ctx: LayoutContext, rows: readonly Row[], w: number, look: CardLo
       tree: (
         <>
           <g transform={`translate(0 ${TABLE.padY})`}>{mark(row, TABLE_BAND, look.mode, TABLE.mark)}</g>
-          <Line
-            style="body"
-            fitted={ctx.fit("body", row.name, nameRoom - swatchRoom(row))}
-            x={indent}
-            y={inBand("body")}
-          />
+          <Line style="body" fitted={ctx.fit("body", row.name, nameRoom)} x={indent} y={inBand("body")} />
           <Line
             style="figure"
             fitted={ctx.fit("figure", row.percent, TABLE.share)}
-            x={shareX - swatchRoom(row)}
+            x={shareX}
             y={inBand("figure")}
             anchor="end"
           />
           <Line
             style="caption"
             fitted={ctx.fit("caption", row.lines, TABLE.lines)}
-            x={w - swatchRoom(row)}
+            x={w}
             y={inBand("caption")}
             anchor="end"
             color="text.muted"
           />
-          <g transform={`translate(0 ${TABLE.padY})`}>{swatch(row, w - swatchRoom(row), TABLE_BAND)}</g>
           <rect class="fill-border-subtle" y={height - CARD.borderWidth} width={w} height={CARD.borderWidth} />
         </>
       ),

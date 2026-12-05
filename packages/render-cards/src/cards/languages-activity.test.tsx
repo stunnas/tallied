@@ -189,12 +189,10 @@ describe("the languages' colors and marks", () => {
     expect(light.match(/\.fill-lang-1\{fill:#[0-9a-f]{6}\}/g)).toHaveLength(1);
   });
 
-  test("a row ends with a square only where its logo doesn't show its color", async () => {
-    // Own colors: TypeScript's tinted logo and Python's own-colored one (Python takes its logo's color) show theirs;
-    // GraphQL's black-or-white logo can't, so its row alone ends with a square.
-    expect((await render({})).svg.match(square)).toHaveLength(1);
-    // The preset's colors: Python's own-colored logo no longer matches, so it and GraphQL end with squares.
-    expect((await render({ languageColors: "preset" })).svg.match(square)).toHaveLength(2);
+  test("no row ends with a square, whatever the colors: with logos, the logo is the mark", async () => {
+    for (const extra of [{}, { languageColors: "preset" }] as const) {
+      expect((await render(extra)).svg.match(square)).toBeNull();
+    }
   });
 
   test("square marks replace every logo, with no square at the row's end and no logo credits", async () => {
@@ -207,17 +205,6 @@ describe("the languages' colors and marks", () => {
     ).toHaveLength(4);
     expect(card.svg.match(square)).toBeNull();
     expect(card.alt).not.toContain("™");
-  });
-
-  test("a row's end square sits at the right end of the Signal table and of Ledger rows", async () => {
-    const inner = CARD.widths.narrow - CARD.padding * 2;
-    for (const layout of ["signal", "ledger"] as const) {
-      const xs = [...(await render({ languageColors: "preset" }, layout)).svg.matchAll(square)].map((m) =>
-        Number(m[1]),
-      );
-      expect(xs.length).toBeGreaterThan(0);
-      for (const x of xs) expect([layout, x + 8]).toEqual([layout, inner]);
-    }
   });
 
   test.each(CARD_LAYOUTS.flatMap((layout) => CARD_WIDTHS.map((width) => [layout, width] as const)))(

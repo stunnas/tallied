@@ -49,15 +49,9 @@ export interface ColorCandidate {
 
 /** Each language's color as its marks and bar segment paint it, and the classes the card must add. */
 export interface LanguagePaints {
-  readonly paints: readonly Paint[];
+  /** Each language's class suffix, as its marks and bar segment use it: `chart-2`, or `lang-1` for its own color. */
+  readonly paints: readonly string[];
   readonly classes: readonly ExtraColor[];
-}
-
-export interface Paint {
-  /** The class suffix its marks and bar segment use: `chart-2`, or `lang-1` for its own color. */
-  readonly name: string;
-  /** Whether the color is one its logo is drawn in, so the logo already shows which bar segment is its language's. */
-  readonly fromLogo: boolean;
 }
 
 type PerMode = Record<Mode, string>;
@@ -72,10 +66,9 @@ const perMode = (value: (mode: Mode) => string): PerMode => ({ light: value("lig
 export function languagePaints(languages: readonly ColorCandidate[], look: CardLook): LanguagePaints {
   if (colorSource(look) === "preset") {
     const last = CHART_ROLES.length - 1;
-    const paints = languages.map((l, i) => ({
-      name: slug(CHART_ROLES[l.name === OTHER ? last : Math.min(i, last - 1)] ?? "chart.5"),
-      fromLogo: false,
-    }));
+    const paints = languages.map((l, i) =>
+      slug(CHART_ROLES[l.name === OTHER ? last : Math.min(i, last - 1)] ?? "chart.5"),
+    );
     return { paints, classes: [] };
   }
   const theme = perModeTheme(look.preset);
@@ -86,23 +79,23 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
   const takeRole = (role: ColorRole) => {
     usedRoles.add(role);
     taken.push(perMode((m) => theme[m][role]));
-    return { name: slug(role), fromLogo: false };
+    return slug(role);
   };
   // Other's color is the preset's last chart color: reserved first, so no language comes close to it.
   if (languages.some((l) => l.name === OTHER)) takeRole("chart.5");
   const classes: ExtraColor[] = [];
-  const paints = languages.map((language): Paint => {
-    if (language.name === OTHER) return { name: slug("chart.5"), fromLogo: false };
-    for (const { color, fromLogo } of candidates(language)) {
+  const paints = languages.map((language): string => {
+    if (language.name === OTHER) return slug("chart.5");
+    for (const color of candidates(language)) {
       const values = perMode((m) => fitted(color, theme[m]["surface.card"], m));
       if (nearest(values) < MIN_DISTANCE) continue;
       taken.push(values);
       const name = `lang-${classes.length + 1}`;
       classes.push({ name, values });
-      return { name, fromLogo };
+      return name;
     }
     const free = CHART_ROLES.slice(0, -1).filter((r) => !usedRoles.has(r));
-    if (free.length === 0) return { name: slug("chart.4"), fromLogo: false };
+    if (free.length === 0) return slug("chart.4");
     const spread = free.map((role) => ({ role, gap: nearest(perMode((m) => theme[m][role])) }));
     const pick = spread.find((s) => s.gap >= MIN_DISTANCE) ?? spread.reduce((a, b) => (b.gap > a.gap ? b : a));
     return takeRole(pick.role);
@@ -114,15 +107,15 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
  * A language's colors to try, in order: for a logo drawn in its own colors, the logo's opaque, colorful colors (in the
  * order its file first paints them, as the generator lists them), then GitHub's; for any other, GitHub's alone.
  */
-function candidates(language: ColorCandidate): { color: string; fromLogo: boolean }[] {
+function candidates(language: ColorCandidate): string[] {
   const own =
     language.logo?.color === "own"
       ? language.logo.colors.flatMap(([c, alpha]) => {
           const hex = sixDigits(c);
-          return alpha === 1 && hex !== undefined && chroma(hex) >= MIN_CHROMA ? [{ color: hex, fromLogo: true }] : [];
+          return alpha === 1 && hex !== undefined && chroma(hex) >= MIN_CHROMA ? [hex] : [];
         })
       : [];
-  const github = language.color === undefined ? [] : [{ color: language.color.toLowerCase(), fromLogo: false }];
+  const github = language.color === undefined ? [] : [language.color.toLowerCase()];
   return [...own, ...github];
 }
 

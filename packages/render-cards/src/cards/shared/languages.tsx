@@ -5,10 +5,7 @@
 // Each language's mark is what the look's languageMarks names. With "logo" (the default) it's the language's logo where
 // it has one (language-logos.ts says how each may be drawn): tinted in the language's color, or in black or white, or in
 // its own colors, unchanged; a language with no logo, and Other, keep the three-dot mark in its color. With "square",
-// every language is marked by a square in its color, and no logo is drawn. A mark that doesn't show the language's
-// color (a black-or-white logo, or one in its own colors when the language's color isn't one of them, as with the
-// preset's colors) leaves nothing to tie the row to its bar segment, so a small square in the language's color ends the
-// row. A logo whose licence asks for credit puts it in the card's <metadata>.
+// every language is marked by a square in its color, and no logo is drawn. A logo whose licence asks for credit puts it in the card's <metadata>.
 
 import { baseline, Line } from "../../card/components.tsx";
 import type { CardText } from "../../card/fonts.ts";
@@ -27,8 +24,6 @@ export const LANGUAGE_COLORS = CHART_ROLES;
 
 const BAR = { height: SPACE[3], gap: SPACE[1] };
 export const LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
-/** The square that shows a language's color with the preset's colors. */
-export const SWATCH = { size: SPACE[3], gap: SPACE[2] };
 
 /** The name core gives the languages folded together (core's OTHER_LANGUAGE). */
 export const OTHER = "Other";
@@ -44,8 +39,6 @@ export interface ShownLanguage {
   readonly paint: string;
   /** Whether its mark is a square in its color, as the look's languageMarks asks. */
   readonly square: boolean;
-  /** Whether a small square in its color ends its row, because its mark doesn't show that color. */
-  readonly swatch: boolean;
   /** The logo its mark draws; undefined for one with none, Other, and every language when the marks are squares. */
   readonly logo: LanguageLogo | undefined;
 }
@@ -73,16 +66,14 @@ export function shownLanguages<T extends { readonly name: string; readonly share
       // A trademark symbol the logo's owner requires follows the name, in the legend and the alt text alike.
       const name = `${l.name}${logo?.color === "own" ? (logo.mark ?? "") : ""}`;
       const share = percent(l.share);
-      const paint = paints[i] ?? { name: "chart-5", fromLogo: false };
-      const swatch = logo !== undefined && (logo.color === "mono" || (logo.color === "own" && !paint.fromLogo));
+      const paint = paints[i] ?? "chart-5";
       return {
         name,
         percent: share,
         text: `${name} ${share}`,
         share: l.share,
-        paint: paint.name,
+        paint,
         square,
-        swatch,
         logo,
         source: l,
       };
@@ -137,26 +128,9 @@ export function legendTexts(languages: readonly ShownLanguage[]): CardText[] {
   ]);
 }
 
-/** The room a language's square takes after the text before it, or none without one. */
-export const swatchRoom = (language: ShownLanguage) => (language.swatch ? SWATCH.gap + SWATCH.size : 0);
-
-/** A language's square at `x`, centred in a line `row` px tall, or nothing when it has none. */
-export function swatch(language: ShownLanguage, x: number, row: number): Child {
-  if (!language.swatch) return null;
-  return (
-    <rect
-      class={`fill-${language.paint}`}
-      x={x + SWATCH.gap}
-      y={(row - SWATCH.size) / 2}
-      width={SWATCH.size}
-      height={SWATCH.size}
-    />
-  );
-}
-
 /**
- * Each language's mark, its name and share, and its square where it has one, in `columns` columns. The share is
- * fitted first and the name takes the width left, so a cut shortens the name and never hides the share.
+ * Each language's mark and its name and share, in `columns` columns. The share is fitted first and the name takes the
+ * width left, so a cut shortens the name and never hides the share.
  */
 export function legend(
   ctx: LayoutContext,
@@ -173,12 +147,11 @@ export function legend(
     const x = (i % columns) * (cell + LEGEND.colGap);
     const y = Math.floor(i / columns) * (row + LEGEND.rowGap);
     const share = ctx.fit("figure", ` ${language.percent}`);
-    const name = ctx.fit("figure", language.name, cell - start - share.width - swatchRoom(language));
+    const name = ctx.fit("figure", language.name, cell - start - share.width);
     return (
       <g transform={`translate(${x} ${y})`}>
         {mark(language, row, mode)}
         <Line style="figure" fitted={[{ fitted: name }, { fitted: share }]} x={start} y={baseline("figure")} />
-        {swatch(language, start + name.width + share.width, row)}
       </g>
     );
   });

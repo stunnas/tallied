@@ -178,9 +178,7 @@ and kept apart from the card's other languages where a color allows (a language 
 its logo's other colors, then a free chart color; `packages/render-cards/src/cards/shared/language-colors.ts`);
 `preset` takes the preset's chart colors. Left out, Monochrome and High contrast take `preset`, so their palettes stay
 theirs, and every other preset takes `language`. `languageMarks` says what marks each language: `logo`, the default,
-its logo where it has one, or `square`, a square in its color. A logo that doesn't show its language's color (one in
-black or white, or in its own colors beside a color that isn't one of them) has a small square in the language's
-color at the end of its row. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
+its logo where it has one, or `square`, a square in its color in the logo's place. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
 read and checked but change nothing until it does.
 
 ## The Action

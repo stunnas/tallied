@@ -37,8 +37,7 @@ const ownLogo = (paints: readonly (readonly [string, number])[]): LanguageLogo =
   colors: paints,
   art: [],
 });
-const names = (l: readonly ColorCandidate[], extra: Partial<CardLook> = {}) =>
-  languagePaints(l, look(extra)).paints.map((p) => p.name);
+const names = (l: readonly ColorCandidate[], extra: Partial<CardLook> = {}) => languagePaints(l, look(extra)).paints;
 
 describe("where a card's language colors come from", () => {
   test("each language's own, except in Monochrome and High contrast, whose palettes are their point; a set source wins", () => {
@@ -56,14 +55,7 @@ describe("where a card's language colors come from", () => {
         [lang("TypeScript", "#3178c6"), lang("Rust", "#dea584"), lang("Other")],
         look({ languageColors: "preset" }),
       ),
-    ).toEqual({
-      paints: [
-        { name: "chart-1", fromLogo: false },
-        { name: "chart-2", fromLogo: false },
-        { name: "chart-5", fromLogo: false },
-      ],
-      classes: [],
-    });
+    ).toEqual({ paints: ["chart-1", "chart-2", "chart-5"], classes: [] });
   });
 });
 
@@ -100,18 +92,13 @@ describe("picking each language's color", () => {
       [lang("TypeScript", "#3178c6"), lang("Rust", "#dea584"), lang("Other")],
       look(),
     );
-    expect(paints).toEqual([
-      { name: "lang-1", fromLogo: false },
-      { name: "lang-2", fromLogo: false },
-      { name: "chart-5", fromLogo: false },
-    ]);
+    expect(paints).toEqual(["lang-1", "lang-2", "chart-5"]);
     expect(classes[0]).toEqual({ name: "lang-1", values: { light: "#3178c6", dark: "#3178c6" } });
   });
 
   test("takes a logo's own color for a language whose logo is drawn in its own colors, so the two match", () => {
     // Java's logo is blue and red; GitHub's Java is brown.
-    const { paints, classes } = languagePaints([lang("Java", "#b07219")], look());
-    expect(paints[0]?.fromLogo).toBe(true);
+    const { classes } = languagePaints([lang("Java", "#b07219")], look());
     const java = LANGUAGE_LOGOS.Java;
     const logoColors = java?.color === "own" ? java.colors.map(([c]) => c) : [];
     expect(logoColors).toContain(classes[0]?.values.dark ?? "missing");
