@@ -108,6 +108,7 @@ describe("the Split card's figures", () => {
       reviews: 1,
       topLanguage: "TypeScript",
       byHour: Array.from({ length: 24 }, (_, h) => (h === 9 ? 7 : 0)),
+      busiestHours: [9],
     });
     expect(figures.private).toEqual({
       commits: 4,
@@ -116,6 +117,7 @@ describe("the Split card's figures", () => {
       reviews: 3,
       topLanguage: "Go",
       byHour: Array.from({ length: 24 }, (_, h) => (h === 9 ? 5 : 0)),
+      busiestHours: [9],
     });
     expect(figures.timezone).toBe("Europe/Berlin");
     // Only public repos are counted by number while private.showCount is off.
@@ -138,6 +140,7 @@ describe("the Split card's figures", () => {
       reviews: 0,
       topLanguage: undefined,
       byHour: Array(24).fill(0),
+      busiestHours: [],
     });
     expect(figures.timezone).toBeUndefined();
   });
@@ -157,6 +160,72 @@ describe("the Split card's figures", () => {
     expect([figures.private.commits, figures.private.lines]).toEqual([3, 30]);
     expect(figures.repos).toEqual({ public: 1, private: 1 });
     expect(JSON.stringify(figures)).not.toContain("Private project");
+  });
+
+  test("lines are added plus removed, imported lines left out, on both sides and in the languages", () => {
+    const lines = { linesAdded: 100, linesRemoved: 40, importedAdded: 9000, importedRemoved: 9000 };
+    const figures = splitFigures(
+      file({
+        days: [
+          day(DAY, {
+            ...work(4, 10, 0, "Go"),
+            ...lines,
+            languages: [
+              { name: "Go", added: 60, removed: 30 },
+              { name: "Rust", added: 40, removed: 10 },
+            ],
+          }),
+        ],
+        repoDays: [
+          repoDay(DAY, "r1", {
+            ...work(1, 10, 0, "Go"),
+            linesAdded: 60,
+            linesRemoved: 30,
+            importedAdded: 9000,
+            languages: [{ name: "Go", added: 60, removed: 30 }],
+          }),
+        ],
+      }),
+    );
+    expect([figures.public.lines, figures.private.lines]).toEqual([90, 50]);
+    // Go is all public, so the private side's top language is Rust, never Go at zero lines.
+    expect([figures.public.topLanguage, figures.private.topLanguage]).toEqual(["Go", "Rust"]);
+  });
+
+  test("counts the all-groups rows once, however many groups also have rows", () => {
+    const groups = { ...file().settings, groups: [{ label: "Work" }] };
+    const figures = splitFigures(
+      file({
+        settings: groups,
+        days: [day(DAY, work(5, 10, 50, "Go")), { ...day(DAY, work(5, 10, 50, "Go")), group: "Work" }],
+        repoDays: [repoDay(DAY, "r1", work(2, 10, 20, "Go"))],
+      }),
+    );
+    expect([figures.public.commits, figures.private.commits]).toEqual([2, 3]);
+  });
+
+  test("a tie of languages goes by name; every tied busiest hour is named; no side goes below zero", () => {
+    const tie = splitFigures(
+      file({
+        days: [
+          day(DAY, {
+            ...work(4, 10, 0, "Go"),
+            commitHours: { "8": 2, "15": 2 },
+            linesAdded: 20,
+            languages: [
+              { name: "Rust", added: 10, removed: 0 },
+              { name: "Go", added: 10, removed: 0 },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect([tie.private.topLanguage, tie.private.busiestHours]).toEqual(["Go", [8, 15]]);
+    // Public rows that add up to more than the totals (a file the reader would let through) leave the private side at 0.
+    const over = splitFigures(
+      file({ days: [day(DAY, work(1, 10, 10, "Go"))], repoDays: [repoDay(DAY, "r1", work(3, 10, 30, "Go"))] }),
+    );
+    expect([over.private.commits, over.private.lines, Math.min(...over.private.byHour)]).toEqual([0, 0, 0]);
   });
 
   test("a file with nothing in the year splits nothing", () => {

@@ -14,6 +14,7 @@ import { SESSION_GAP_MINUTES } from "../commits/commit-style.ts";
 import { sessions, timePatterns } from "../metrics/time-and-style.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { type CardScope, type ScopeLabel, scopedYear, scopeLabel } from "./scope.ts";
+import { busiestOf } from "./year.ts";
 
 export interface RhythmFigures {
   readonly byHour: readonly number[];
@@ -29,13 +30,7 @@ export interface RhythmFigures {
 }
 
 /** The index of the largest entry, the earliest on a tie; undefined when every entry is 0. */
-function busiest(counts: readonly number[]): number | undefined {
-  let best: number | undefined;
-  counts.forEach((n, i) => {
-    if (n > 0 && (best === undefined || n > (counts[best] ?? 0))) best = i;
-  });
-  return best;
-}
+const busiest = (counts: readonly number[]): number | undefined => busiestOf(counts)[0];
 
 export function rhythmFigures(file: DataFile, scope?: CardScope): RhythmFigures {
   const year = scopedYear(file, scope);

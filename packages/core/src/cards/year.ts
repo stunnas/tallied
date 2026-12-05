@@ -10,6 +10,12 @@ import type { DataFile } from "../schema/data-file.ts";
 /** The most languages a card shows before Other: it has five chart colors, four for languages and one for Other. */
 export const CARD_LANGUAGES = 4;
 
+/** Every index holding the largest entry, in order; empty when every entry is 0. A tie gives each of them. */
+export function busiestOf(counts: readonly number[]): number[] {
+  const most = Math.max(0, ...counts);
+  return most === 0 ? [] : counts.flatMap((n, i) => (n === most ? [i] : []));
+}
+
 /** The past year's first and last days. */
 export function pastYear(file: DataFile): { readonly from: string; readonly to: string } {
   const to = generatedDay(file);
