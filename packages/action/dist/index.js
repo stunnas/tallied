@@ -33469,7 +33469,7 @@ async function installationRepos(client, label, page) {
 async function tokenIdentity(client, label, userLogin, ownerLogin) {
   const user = await readViewer(client, label);
   if (user.login.endsWith("[bot]")) {
-    throw new SourceError(`source ${label}: GitHub refused the App's token the installation read; mint it again`);
+    throw new SourceError(`source ${label}: GitHub refused the App's token the installation read; try the run again`);
   }
   if (user.login.toLowerCase() !== userLogin.toLowerCase()) {
     throw new SourceError(`source ${label}: its token acts for another account than the Tallied repo's owner`);
