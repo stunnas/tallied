@@ -18,7 +18,7 @@ import { signal, signalTexts } from "./profile/signal.tsx";
 import type { ProfileFigures, Texts } from "./profile/texts.ts";
 import { textsOf } from "./profile/texts.ts";
 import { logoCredits } from "./shared/languages.tsx";
-import { onlyText } from "./shared/scope.ts";
+import { scopePhrase, spokenFor } from "./shared/scope.ts";
 import { count, plural } from "./shared/words.ts";
 
 export type { ProfileFigures } from "./profile/texts.ts";
@@ -47,21 +47,14 @@ function description(figures: ProfileFigures, t: Texts): string {
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
   const commits = plural(figures.commits, "commit", "commits");
   const pills = t.pills.map((p) => p.text).join(", ");
-  const meta =
+  // A scoped card's alt text names its scope at the start, so it doesn't repeat it at the end as the meta line does.
+  const repos =
     figures.scope !== undefined
-      ? onlyText(figures.scope)
-      : figures.repos === undefined
-        ? ""
-        : figures.repos.private === undefined
-          ? `${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named)`
-          : `${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named)`;
-  const scope =
-    figures.scope === undefined
       ? ""
-      : figures.scope.kind === "group"
-        ? ` for the ${figures.scope.label} group`
-        : ` for ${figures.scope.name}`;
-  return `@${figures.login}${scope}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies} ${meta}.`;
+      : figures.repos.private === undefined
+        ? ` ${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named).`
+        : ` ${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named).`;
+  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {
@@ -70,7 +63,7 @@ export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpe
   const t = textsOf(figures, look);
   return {
     look,
-    title: `Tallied profile card for @${figures.login}`,
+    title: `Tallied profile card for @${figures.login}${figures.scope === undefined ? "" : `, ${scopePhrase(figures.scope)} only`}`,
     description: description(figures, t),
     colors: t.colors,
     // A credit travels only with a logo the card draws: not with one shown as three dots in this card's mode.

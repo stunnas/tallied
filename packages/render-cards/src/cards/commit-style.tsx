@@ -45,7 +45,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
+import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { count, percent, plural } from "./shared/words.ts";
 
 /** A range of whole numbers, both ends counted; `to` is undefined for the last range, with no end. */
@@ -149,7 +149,10 @@ function textsOf(figures: CommitStyleFigures): Texts {
       { label: "Top type", value: figures.types[0] === undefined ? "—" : typeName(figures.types[0].type) },
     ],
     parts,
-    meta: `${plural(figures.commits, "commit", "commits")} · merges skipped · small means under ${count(figures.smallLines)} lines`,
+    meta: withScope(
+      `${plural(figures.commits, "commit", "commits")} · merges skipped · small means under ${count(figures.smallLines)} lines`,
+      figures.scope,
+    ),
   };
 }
 
@@ -178,7 +181,7 @@ export function commitStyleCard(figures: CommitStyleFigures, look: CardLook): Ca
   const t = textsOf(figures);
   return {
     look,
-    title: "Tallied commit style card",
+    title: svgTitle("commit style", figures.scope),
     description: description(figures, t.parts),
     texts: [
       ...layout.texts(t),

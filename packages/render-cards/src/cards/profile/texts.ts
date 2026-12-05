@@ -5,10 +5,10 @@ import type { CardLook } from "../../card/render.tsx";
 import type { ExtraColor } from "../../card/theme.ts";
 import type { TitlePart } from "../shared/blocks.tsx";
 import { type ShownLanguage, shownLanguages } from "../shared/languages.tsx";
-import { reposOrScope, type ScopeLabel } from "../shared/scope.ts";
-import { count, plural } from "../shared/words.ts";
+import { onlyText, type ReposOrScope, scopePhrase } from "../shared/scope.ts";
+import { count, plural, reposText } from "../shared/words.ts";
 
-export interface ProfileFigures {
+interface ProfileCounts {
   /** The GitHub login the card is for, without "@". */
   readonly login: string;
   /** Non-merge commits in the past year: core skips merges, as the alt text says. */
@@ -30,14 +30,13 @@ export interface ProfileFigures {
   }[];
   /** The trophies to show, up to three, in order. */
   readonly trophies: readonly { readonly id: string; readonly name: string }[];
-  /**
-   * Public repos counted, and private ones only when the user publishes how many (private.showCount); undefined on a
-   * scoped card, whose meta line names its scope instead.
-   */
-  readonly repos: { readonly public: number; readonly private?: number } | undefined;
-  /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
-  readonly scope?: ScopeLabel | undefined;
 }
+
+/**
+ * Public repos counted, and private ones only when the user publishes how many (private.showCount), on a card over all
+ * groups; a scoped card names its group or repo instead (shared/scope.ts).
+ */
+export type ProfileFigures = ProfileCounts & ReposOrScope;
 
 /** Everything the card writes, worked out once. */
 export interface Texts {
@@ -61,14 +60,17 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
   return {
     title: [{ text: "@" }, { text: figures.login, isolate: true }, { text: " · past year" }],
     hero: count(figures.commits),
-    heroCaption: `${figures.commits === 1 ? "commit" : "commits"} in the past year`,
+    heroCaption: `${figures.commits === 1 ? "commit" : "commits"} ${figures.scope === undefined ? "in the past year" : `in ${scopePhrase(figures.scope)}`}`,
     pills: [
       { text: plural(figures.prsMerged, "PR merged", "PRs merged"), outlined: false },
       { text: plural(figures.reviews, "review", "reviews"), outlined: false },
       { text: `${count(figures.streak)}-day streak`, outlined },
     ],
     figures: [
-      { label: figures.commits === 1 ? "Commit" : "Commits", value: count(figures.commits) },
+      {
+        label: `${figures.commits === 1 ? "Commit" : "Commits"}${figures.scope === undefined ? "" : ` in ${scopePhrase(figures.scope)}`}`,
+        value: count(figures.commits),
+      },
       { label: figures.prsMerged === 1 ? "PR merged" : "PRs merged", value: count(figures.prsMerged) },
       { label: figures.reviews === 1 ? "Review" : "Reviews", value: count(figures.reviews) },
       { label: "Current streak", value: plural(figures.streak, "day", "days") },
@@ -76,6 +78,6 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
     languages: shown.languages,
     colors: shown.classes,
     trophies: figures.trophies.map((t) => t.name),
-    meta: reposOrScope(figures.repos, figures.scope),
+    meta: figures.scope === undefined ? reposText(figures.repos) : onlyText(figures.scope),
   };
 }

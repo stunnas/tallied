@@ -46,7 +46,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
+import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { count, plural } from "./shared/words.ts";
 
 export interface RhythmFigures {
@@ -146,7 +146,10 @@ function textsOf(figures: RhythmFigures): Texts {
       ticks: WEEKDAYS.map((name, at) => ({ at, text: name.slice(0, 3).toUpperCase() })),
       centredTicks: true,
     },
-    meta: `In ${figures.timezone ?? "UTC"} · a gap over ${gapText(figures.sessionGapMinutes)} ends a session`,
+    meta: withScope(
+      `In ${figures.timezone ?? "UTC"} · a gap over ${gapText(figures.sessionGapMinutes)} ends a session`,
+      figures.scope,
+    ),
   };
 }
 
@@ -168,7 +171,7 @@ export function rhythmCard(figures: RhythmFigures, look: CardLook): CardSpec {
   const t = textsOf(figures);
   return {
     look,
-    title: "Tallied rhythm card",
+    title: svgTitle("rhythm", figures.scope),
     description: description(figures),
     texts: [
       ...layout.texts(t),

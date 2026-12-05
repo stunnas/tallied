@@ -69,7 +69,7 @@ describe("the profile card", () => {
   });
 
   test("names private repos only by count, and only when the count is published", async () => {
-    const meta = async (repos: ProfileFigures["repos"]) =>
+    const meta = async (repos: { public: number; private?: number }) =>
       (
         await renderCard(
           profileCard({ ...FIGURES, repos }, { layout: "signal", preset: "signal", mode: "dark", width: "wide" }),

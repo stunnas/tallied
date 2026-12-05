@@ -48,7 +48,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
+import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { compact, count, plural } from "./shared/words.ts";
 
 export interface LanguagesFigures {
@@ -117,7 +117,10 @@ function textsOf(figures: LanguagesFigures, look: CardLook): Texts {
         ? []
         : [{ label: topIsOther ? "Other languages" : `${top.name} share`, value: top.percent }]),
     ],
-    meta: `${plural(figures.count, "language", "languages")} · generated, vendored and lock files skipped`,
+    meta: withScope(
+      `${plural(figures.count, "language", "languages")} · generated, vendored and lock files skipped`,
+      figures.scope,
+    ),
   };
 }
 
@@ -138,7 +141,7 @@ export function languagesCard(figures: LanguagesFigures, look: CardLook): CardSp
   const t = textsOf(figures, look);
   return {
     look,
-    title: "Tallied languages card",
+    title: svgTitle("languages", figures.scope),
     description: description(figures, t),
     colors: t.colors,
     credits: logoCredits(t.rows, look.mode),

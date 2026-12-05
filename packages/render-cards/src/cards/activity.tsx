@@ -47,7 +47,7 @@ import {
   signalHero,
   signalHeroTexts,
 } from "./shared/layouts.tsx";
-import { type ScopeLabel, scopedTitle, spokenLead } from "./shared/scope.ts";
+import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { plural } from "./shared/words.ts";
 
 export interface ActivityFigures {
@@ -116,7 +116,10 @@ function textsOf(figures: ActivityFigures): Texts {
     ],
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
     key: { marks: "Each mark is a day with activity; five make a gate", none: "No activity", now: "This week" },
-    meta: `${plural(figures.activeDays, "active day", "active days")} · days in ${figures.timezone ?? "UTC"}`,
+    meta: withScope(
+      `${plural(figures.activeDays, "active day", "active days")} · days in ${figures.timezone ?? "UTC"}`,
+      figures.scope,
+    ),
   };
 }
 
@@ -132,7 +135,7 @@ export function activityCard(figures: ActivityFigures, look: CardLook): CardSpec
   const t = textsOf(figures);
   return {
     look,
-    title: "Tallied activity card",
+    title: svgTitle("activity", figures.scope),
     description: description(figures),
     texts: [
       ...layout.texts(t),
