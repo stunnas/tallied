@@ -180,7 +180,8 @@ in ranges too, so they show as "< 50". The Projects card (`packages/render-cards
 many public and named repos had activity in the year, how many of those are active or quiet (no activity of the user's
 in the last 180 days), stars, followers, releases and test share, and, wide, the top three public repos by stars; a private
 repo is never listed by name. The Split card (`packages/render-cards/src/cards/split.tsx`) draws where the work went,
-public against private, for every user with no setting: the public share of commits; lines changed, PRs merged, reviews
+public against private, for every user with no setting, from the first run its owner approves (the widening gate
+below; until then it isn't drawn, and the job summary lists it as waiting): the public share of commits; lines changed, PRs merged, reviews
 given and the top language on each side; and commits by hour on each side, each chart naming its busiest hours. Its
 commits skip merges and its commits by hour include them, as on the Commit style and Rhythm cards. The data file keeps
 no split of its own: every repo it lists as public has rows of its own, so the public side adds those up and the
