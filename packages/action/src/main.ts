@@ -2,7 +2,7 @@
 //
 // - `read`: reads the config and the deployed baseline, applies the widening gate, collects from the sources the
 //   published config lists (each source's token from the env var its config entry names: the run App's installation
-//   token for that owner, or an org's fine-grained token; `<secret>_OWNER` when set; and TALLIED_EMAILS), publishes,
+//   token for that owner, or a fine-grained token for one owner; `<secret>_OWNER` when set; and TALLIED_EMAILS), publishes,
 //   draws the cards (fonts for other scripts downloaded into a folder of the run's own), runs the leak test, the card
 //   check and the data file's size limit, and writes the files to `out-dir` only when every check passes. The workflow
 //   then uploads that folder. The job summary lists what was approved or is waiting. Every token, email, owner and
