@@ -16,9 +16,8 @@
 // before a file is read, every file's git blob ID must match the manifest, and nothing is written until all have passed.
 // A full-color logo keeps only plain shapes and gradients (FULL_COLOR_ELEMENTS and _ATTRIBUTES) with colors as hex, and
 // its ids are prefixed so they can't meet the card's own; anything else stops the script. A full-color logo is drawn
-// unchanged in both modes, whatever its contrast, since the language's name beside it says which language it is;
-// only its manifest `only`, where an owner keeps a logo to light or dark backgrounds, rules a mode out, and that mode
-// draws the three-dot mark.
+// unchanged in both modes, whatever its contrast, since the language's name beside it says which language it is; a
+// manifest `only` would keep it to one mode, the other drawing the three-dot mark, but no logo sets one now.
 //
 // To update: pick each source's release (or, for dotnet/brand, a commit) at least 14 days old, resolve its tag to a
 // commit, fetch the files at that commit and note their blob IDs from `gh api repos/<repo>/git/trees/<commit>?recursive=1`,
@@ -426,7 +425,7 @@ export function logosModule(
     "  readonly credit?: string;",
     "}",
     "",
-    "/** A one-color shape on a 24 by 24 grid: tinted in the language's chart color, or black or white only. */",
+    "/** A one-color shape on a 24 by 24 grid: tinted in the language's color, or black or white only. */",
     "export interface ShapeLogo extends LogoBase {",
     '  readonly color: "chart" | "mono";',
     "  readonly path: string;",
@@ -441,8 +440,8 @@ export function logosModule(
     "  readonly size: number;",
     "  readonly art: readonly LogoNode[];",
     "  /**",
-    "   * Whether it's drawn on light cards: always, unless its owner keeps it to dark backgrounds (the manifest's",
-    "   * `only`); where not, the three-dot mark is drawn.",
+    "   * Whether it's drawn on light cards: always, unless the manifest's `only` keeps it to dark ones; where not,",
+    "   * the three-dot mark is drawn.",
     "   */",
     "  readonly onLight: boolean;",
     "  /** The same on dark cards. */",
@@ -502,7 +501,7 @@ export function creditsText(
   );
   return `${[
     "Language logos, from the sources below. Each logo stays its owner's trademark and is used only to name the",
-    "language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's chart color where its owner",
+    "language; Tallied isn't endorsed by any of them. Cards tint a logo in its language's color where its owner",
     "allows that, draw it in black or white where its owner allows only those, and otherwise draw it in its own colors",
     "(the original unchanged in appearance, a one-color logo's shape in that color, or, for one drawn despite its owner's",
     "rule, a one-color version), with any trademark symbol its owner requires",
