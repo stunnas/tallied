@@ -19356,11 +19356,11 @@ var ConfigSchema = _Object_({
       description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`
     })),
     languageLogos: Optional(Union(CARD_LANGUAGE_LOGOS.map((name) => Literal(name)), {
-      description: `respect to draw each logo as its owner allows (in its own colors where the owner asks that it not be recolored, or in black or white on a card that takes the preset's colors); recolor to tint every logo in its language's color, against some owners' rules. Default ${DEFAULTS.cardLanguageLogos}.`
+      description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`
     })),
     languageColorOverrides: Optional(Record(String2(), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
-      description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules); still fitted to reach 3:1 on the card. Leave a language out for its default color."
+      description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
     trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
       maxItems: SHOWN_TROPHIES,
