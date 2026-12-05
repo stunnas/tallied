@@ -33449,7 +33449,7 @@ async function installationRepos(client, label, page) {
     return await client.rest(`/installation/repositories?per_page=100&page=${page}`);
   } catch (error) {
     if (error instanceof ClientError && (error.status === 401 || error.status === 403)) {
-      throw new SourceError(`source ${label}: its token isn't the run App's (GitHub answered ${error.status})`);
+      throw new SourceError(`source ${label}: its token isn't an App installation token (GitHub answered ${error.status})`);
     }
     return guarded(label, () => Promise.reject(error));
   }
@@ -33496,13 +33496,15 @@ async function readSource(input) {
   const scope = { owner: { login: identity.owner.login, kind: identity.owner.kind } };
   const options = readOptions(identity, scope, input.now);
   const releases = await releasesBy(client, label, repos.map((repo) => repo.id), identity.user.login);
-  const data = await query(label, () => client.graphql(FOLLOWERS_QUERY, { login: identity.user.login }));
+  const data = await query(label, () => client.graphql(FOLLOWERS_QUERY, {
+    login: identity.user.login
+  }));
   return {
     label,
     identity,
     repos,
     releases,
-    followers: data.user.followers.totalCount,
+    followers: followersOf(data.user, label),
     ...await activityIn(client, label, options)
   };
 }
@@ -33521,6 +33523,11 @@ async function activityIn(client, label, options) {
     reviews: await reviews(client, label, options),
     issues: await issues(client, label, options)
   };
+}
+function followersOf(user, label) {
+  if (user === null)
+    throw new SourceError(`source ${label}: the Tallied repo's owner wasn't found`);
+  return user.followers.totalCount;
 }
 // packages/source-github/src/git/exclude.ts
 function wildcard(pattern, text, isStar, matchOne) {
