@@ -41,8 +41,8 @@ export const LANGUAGE_MARKS = ["logo", "square"] as const;
 export type LanguageMark = (typeof LANGUAGE_MARKS)[number];
 
 /**
- * How logos whose owners ask that they not be recolored are drawn (cards/shared/languages.tsx's logoDrawing says how
- * each is; core's CARD_LANGUAGE_LOGOS; the Action's test keeps the two equal).
+ * How logos whose owners ask that they not be recolored are drawn, as cards/shared/languages.tsx's logoDrawing says
+ * for each (core's CARD_LANGUAGE_LOGOS; the Action's test keeps the two equal).
  */
 export const LANGUAGE_LOGO_RULES = ["respect", "recolor"] as const;
 export type LanguageLogoRule = (typeof LANGUAGE_LOGO_RULES)[number];
