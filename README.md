@@ -241,8 +241,8 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
 
 Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
 with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`
-says which, and why very short ones aren't). On a public repo, anyone can read the log. Each source's token,
-`<secret>_OWNER` when set, and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above). The rules
+says which, and why very short ones aren't). On a public repo, anyone can read the log. Each source's token (the run App's
+installation token for that source's owner, `packages/source-github/src/api/source.ts`) and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above). The rules
 for which commits and lines will count are in the header of `packages/source-github/src/git/count.ts`, and how a
 source's owner, repos, releases, followers, PRs, reviews and issues are read from GitHub's API is in the headers under
 `packages/source-github/src/api/`; which repos count in which group, and which are cloned, is in the header of
