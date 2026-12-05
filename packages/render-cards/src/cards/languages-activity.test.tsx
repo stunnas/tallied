@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { CARD_LAYOUTS, CARD_WIDTHS, type CardLook, renderCard } from "../card/render.tsx";
-import { CARD, PRESETS, SPACE } from "../card/theme.ts";
+import { CARD, colors, PRESETS, SPACE } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
 import { type ActivityFigures, activityCard } from "./activity.tsx";
 import { LANGUAGE_LOGOS } from "./language-logos.ts";
 import { type LanguagesFigures, languagesCard } from "./languages.tsx";
+import { fitted } from "./shared/language-colors.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 
@@ -162,6 +163,24 @@ describe("the languages card", () => {
 });
 
 describe("the languages' colors and marks", () => {
+  test("a logo a licence forbids recoloring is the three-dot mark where a card would recolor it, uncredited", async () => {
+    const robot = LANGUAGE_LOGOS.RobotFramework;
+    if (robot?.color !== "own" || robot.credit === undefined)
+      throw new Error("Robot Framework is a credited own-color logo");
+    const figures: LanguagesFigures = { ...LANGUAGES, languages: [{ name: "RobotFramework", share: 1, lines: 10 }] };
+    const draw = async (extra: Partial<CardLook>) =>
+      (await renderCard(languagesCard(figures, { ...look("signal"), ...extra }), FONTS)).svg;
+    const own = await draw({});
+    expect(own).toContain("RobotFramework®");
+    expect(own).toContain(robot.credit);
+    for (const extra of [{ preset: "monochrome" }, { languageLogos: "recolor" }] as const) {
+      const svg = await draw(extra);
+      expect(svg).toMatch(/<circle cx="5" cy="12" r="2.5"\/>/);
+      expect(svg).not.toContain(robot.credit);
+      expect(svg).not.toContain("RobotFramework®");
+    }
+  });
+
   test("a color tallied.yml picks reaches the card: its bar segment and its logo, tinted, take it", async () => {
     const figures: LanguagesFigures = {
       ...LANGUAGES,
@@ -171,7 +190,9 @@ describe("the languages' colors and marks", () => {
       ],
     };
     const svg = (await renderCard(languagesCard(figures, { ...look("signal"), mode: "light" }), FONTS)).svg;
-    expect(svg).toMatch(/\.fill-lang-1\{fill:#[0-9a-f]{6}\}/);
+    // Java's class is the picked red, fitted; unpicked, it's Java's logo's own blue.
+    const red = fitted("#ff0000", colors("signal", "light")["surface.card"], "light");
+    expect(svg).toContain(`.fill-lang-1{fill:${red}}`);
     expect(svg).toMatch(/<rect class="fill-lang-1" x="0" /);
     expect(svg).toMatch(/<g class="fill-lang-1" transform="translate\(0 [0-9.]+\) scale\([0-9.]+\)">/);
     const java = LANGUAGE_LOGOS.Java;
@@ -179,6 +200,7 @@ describe("the languages' colors and marks", () => {
     // The same figure without colorChosen is Java's own logo, in its own colors.
     const unpicked = { ...figures, languages: figures.languages.map(({ colorChosen: _, ...l }) => l) };
     const own = (await renderCard(languagesCard(unpicked, { ...look("signal"), mode: "light" }), FONTS)).svg;
+    expect(own).not.toContain(`.fill-lang-1{fill:${red}}`);
     expect(own).toContain(`fill="${java?.color === "own" ? java.colors[0]?.[0] : ""}"`);
   });
 

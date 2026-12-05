@@ -59,6 +59,15 @@ describe("how a logo is drawn", () => {
     expect(drawings({ preset: "monochrome", languageLogos: "recolor" })).toEqual(["tint", "tint", "tint"]);
   });
 
+  test("not at all, where a licence forbids the recoloring asked: the three-dot mark is drawn instead", () => {
+    const robot = LANGUAGE_LOGOS.RobotFramework;
+    if (robot === undefined) throw new Error("no Robot Framework logo");
+    expect(logoDrawing(robot, { ...look, preset: "signal" })).toBe("own");
+    expect(logoDrawing(robot, { ...look, preset: "monochrome" })).toBe("none");
+    expect(logoDrawing(robot, { ...look, preset: "signal", languageLogos: "recolor" })).toBe("none");
+    expect(logoDrawing(robot, { ...look, preset: "signal" }, true)).toBe("none");
+  });
+
   test("tinted when tallied.yml picks its language's color, so the legend shows the pick", () => {
     const picked = [own, mono, tinted].map((logo) => logoDrawing(logo, { ...look, preset: "monochrome" }, true));
     expect(picked).toEqual(["tint", "tint", "tint"]);

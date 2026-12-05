@@ -59,7 +59,13 @@ export type LogoDrawing = "own" | "mono" | "tint";
  * - and one its owner asks not be recolored in its own colors, except on a card that takes the preset's colors
  *   (colorSource), whose palette is its point, where its one-color shape is drawn in black or white.
  */
-export function logoDrawing(logo: LanguageLogo, look: CardLook, colorChosen = false): LogoDrawing {
+export function logoDrawing(logo: LanguageLogo, look: CardLook, colorChosen = false): LogoDrawing | "none" {
+  const drawing = asked(logo, look, colorChosen);
+  // A logo a licence forbids recoloring isn't drawn where it would be: the three-dot mark is, instead.
+  return logo.color === "own" && logo.neverRecolor === true && drawing !== "own" ? "none" : drawing;
+}
+
+function asked(logo: LanguageLogo, look: CardLook, colorChosen: boolean): LogoDrawing {
   if (look.languageLogos === "recolor" || colorChosen || logo.color === "chart") return "tint";
   if (logo.color === "mono") return "mono";
   return colorSource(look) === "preset" ? "mono" : "own";
@@ -78,20 +84,25 @@ export function shownLanguages<
 ): { readonly languages: (ShownLanguage & { readonly source: T })[]; readonly classes: readonly ExtraColor[] } {
   const visible = languages.filter((l) => l.share > 0);
   const square = look.languageMarks === "square";
-  const logoOf = (name: string) => (square || !Object.hasOwn(LANGUAGE_LOGOS, name) ? undefined : LANGUAGE_LOGOS[name]);
+  // Each language's logo and how it's drawn: none with square marks, or where a licence forbids the recoloring asked.
+  const drawn = visible.map((l) => {
+    const logo = square || !Object.hasOwn(LANGUAGE_LOGOS, l.name) ? undefined : LANGUAGE_LOGOS[l.name];
+    const drawing = logo === undefined ? "none" : logoDrawing(logo, look, l.colorChosen === true);
+    return drawing === "none" ? { logo: undefined, drawing: "tint" as const } : { logo, drawing };
+  });
   const { paints, classes } = languagePaints(
-    visible.map((l) => ({
+    visible.map((l, i) => ({
       name: l.name,
       ...(l.color === undefined ? {} : { color: l.color }),
       ...(l.colorChosen === true ? { colorChosen: true as const } : {}),
-      logo: logoOf(l.name),
+      logo: drawn[i]?.logo,
     })),
     look,
   );
   return {
     classes,
     languages: visible.map((l, i) => {
-      const logo = logoOf(l.name);
+      const { logo, drawing } = drawn[i] ?? { logo: undefined, drawing: "tint" as const };
       // A trademark symbol the logo's owner requires follows the name, in the legend and the alt text alike.
       const name = `${l.name}${logo?.color === "own" ? (logo.mark ?? "") : ""}`;
       const share = percent(l.share);
@@ -104,7 +115,7 @@ export function shownLanguages<
         paint,
         square,
         logo,
-        drawing: logo === undefined ? "tint" : logoDrawing(logo, look, l.colorChosen === true),
+        drawing,
         source: l,
       };
     }),

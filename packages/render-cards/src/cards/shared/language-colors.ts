@@ -12,8 +12,8 @@
 // and taken first, so the card's other languages keep apart from it: from "language", as above; from "preset", by
 // passing over any chart color within MIN_DISTANCE of a pick. Two picked colors may be as close as they're picked.
 // Monochrome and high-contrast take "preset" unless the look says otherwise, so their palettes stay theirs; every other
-// preset takes "language". Other takes the last chart color unless tallied.yml picks its color (or, from "preset", the
-// last is too close to a pick), and a language with no color of its own a chart color. A choice is made with both modes in view, so a language keeps one color across light and dark. Picked colors
+// preset takes "language". Other takes the last chart color unless tallied.yml picks its color or a pick is too close to
+// the last, and a language with no color of its own a chart color. A choice is made with both modes in view, so a language keeps one color across light and dark. Picked colors
 // become classes (`fill-lang-1`...), with a value per mode, which the card's style writes beside the preset's roles.
 
 import { contrastRatio, linearRgb } from "../../../../../tokens/contrast.ts";
@@ -42,7 +42,7 @@ export function colorSource(look: CardLook): LanguageColorSource {
   return look.languageColors ?? (PRESET_COLORED.includes(look.preset) ? "preset" : "language");
 }
 
-/** What a language brings to the choice: its name, its color (GitHub's, or tallied.yml's when `chosen`), and its logo. */
+/** What a language brings to the choice: its name, its color (GitHub's, or tallied.yml's with `colorChosen`), and its logo. */
 export interface ColorCandidate {
   readonly name: string;
   readonly color?: string;
@@ -81,18 +81,22 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
   );
   // Picked colors are taken first, so the languages left keep apart from them.
   const picks = picked.filter((p) => p !== undefined);
-  const nearPick = (role: ColorRole) =>
-    picks.some((p) => MODES.some((m) => distance(p[m], theme[m][role]) < MIN_DISTANCE));
+  const gapToPicks = (role: ColorRole) =>
+    Math.min(Infinity, ...picks.flatMap((p) => MODES.map((m) => distance(p[m], theme[m][role]))));
+  const nearPick = (role: ColorRole) => gapToPicks(role) < MIN_DISTANCE;
+  // Other keeps the last chart color unless a pick is too close to it.
+  const otherKeepsLast = !nearPick("chart.5");
   if (colorSource(look) === "preset") {
     // The chart colors in order, passing over any too close to a picked one; Other keeps the last unless it's too
-    // close, when it takes the next one left. With none left, the last language's chart color again.
+    // close, when it takes the next one left. With none left, the chart color farthest from the picks.
     const roles = CHART_ROLES.slice(0, -1).filter((r) => !nearPick(r));
+    const farthest = CHART_ROLES.reduce((a, b) => (gapToPicks(b) > gapToPicks(a) ? b : a));
     let next = 0;
     const paints = languages.map((l, i) => {
       const own = picked[i];
       if (own !== undefined) return addClass(own);
-      if (l.name === OTHER && !nearPick("chart.5")) return slug("chart.5");
-      const role = roles[next] ?? (l.name === OTHER ? "chart.5" : "chart.4");
+      if (l.name === OTHER && otherKeepsLast) return slug("chart.5");
+      const role = roles[next] ?? farthest;
       next += 1;
       return slug(role);
     });
@@ -108,12 +112,12 @@ export function languagePaints(languages: readonly ColorCandidate[], look: CardL
     return slug(role);
   };
   // Other's color is the preset's last chart color: reserved first, so languages are kept apart from it where a color
-  // allows.
-  if (languages.some((l, i) => l.name === OTHER && picked[i] === undefined)) takeRole("chart.5");
+  // allows. With a pick too close to it, Other has no color of its own and takes a free chart color like any such.
+  if (otherKeepsLast && languages.some((l, i) => l.name === OTHER && picked[i] === undefined)) takeRole("chart.5");
   const paints = languages.map((language, i): string => {
     const own = picked[i];
     if (own !== undefined) return addClass(own);
-    if (language.name === OTHER) return slug("chart.5");
+    if (language.name === OTHER && otherKeepsLast) return slug("chart.5");
     for (const color of candidates(language)) {
       const values = fittedValues(color);
       if (nearest(values) < MIN_DISTANCE) continue;

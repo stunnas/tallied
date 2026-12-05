@@ -207,6 +207,27 @@ describe("picking each language's color", () => {
     ]);
   });
 
+  test("when picks rule out every chart color left, the one farthest from them", () => {
+    const contrast = colors("high-contrast", "light");
+    const pick = (name: string, color: string): ColorCandidate => ({ ...lang(name, color), colorChosen: true });
+    const roles = ["chart.1", "chart.2", "chart.3", "chart.4"] as const;
+    const { paints } = languagePaints(
+      [...roles.map((r, i) => pick(`L${i}`, contrast[r])), lang("Imaginary"), lang("Other")],
+      look({ preset: "high-contrast", languageColors: "preset" }),
+    );
+    // Chart.5 is the only one the picks leave alone: the language takes it, as Other does.
+    expect(paints).toEqual(["lang-1", "lang-2", "lang-3", "lang-4", "chart-5", "chart-5"]);
+  });
+
+  test("from each language's own colors, Other leaves the last chart color to a pick too close to it", () => {
+    const contrast = colors("high-contrast", "light");
+    const { paints } = languagePaints(
+      [lang("TypeScript", "#3178c6"), { ...lang("Rust", contrast["chart.5"]), colorChosen: true }, lang("Other")],
+      look({ preset: "high-contrast", languageColors: "language" }),
+    );
+    expect(paints).toEqual(["lang-1", "lang-2", "chart-1"]);
+  });
+
   test("a picked color for Other is kept apart from like any other pick", () => {
     // Other's pick is TypeScript's own blue, so TypeScript takes a chart color.
     const { paints } = languagePaints(

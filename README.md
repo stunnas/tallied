@@ -184,8 +184,8 @@ whose owners ask that they not be recolored are drawn: `respect`, the default, d
 and `recolor` tints every logo in its language's color, against some owners' rules. `languageColorOverrides` picks a
 color (`#rrggbb`) for any language, by its Linguist name or `Other`, used in place of the one the card would pick under
 either source and fitted the same way, with the language's logo tinted in it so the legend shows it; the card's other
-languages keep apart from it (under `preset`, by passing over chart colors too close to it), and leaving a language out
-restores its default color. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
+languages, Other included, keep apart from it where a color allows (under `preset`, by passing over chart colors too
+close to it), and leaving a language out restores its default color. A run doesn't draw or publish cards yet, so these settings, like `cards.trophies`, are
 read and checked but change nothing until it does.
 
 ## The Action
@@ -270,7 +270,8 @@ language it is. A card that takes its preset's colors (Monochrome and High contr
 same logo, devicon's one-color "plain" version, or the logo itself where it has one color already, each named in
 `LOGO-CREDITS.txt` with the credit a card carries when it draws it. `languageLogos: recolor`, and a picked color for a
 language, tint the logo's one-color shape instead (above). Drawing these logos in one color goes against some owners'
-rules.
+rules. Where a logo's licence, not only its owner's guidelines, forbids recoloring it (Robot Framework's), a card that
+would recolor it draws the three-dot mark instead.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 With `logo` marks, every other language keeps the three-dot mark.
