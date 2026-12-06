@@ -20395,9 +20395,9 @@ var PROJECT_TROPHIES = [
   {
     id: "starred",
     name: "Starred",
-    about: "Stars on your most-starred repo",
+    about: "Stars on top public or named repo",
     detail: "Stars on your most-starred public or named repo",
-    span: "the stars on your public and named repos as they are when the data file is made",
+    span: "the stars as they are when the data file is made",
     card: "projects",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => Math.max(0, ...year.file.repos.map((repo) => ("stars" in repo) ? repo.stars ?? 0 : 0))
@@ -20462,7 +20462,7 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "thorough",
     name: "Thorough",
-    about: "Two comments per review",
+    about: "2 comments per review",
     from: `${MIN_SAMPLE + 1} reviews or more`,
     card: "pull-requests",
     measure: (year) => year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)
@@ -20471,7 +20471,7 @@ var PULL_REQUEST_TROPHIES = [
     id: "well-reviewed",
     name: "Well Reviewed",
     about: "A median first review under a day",
-    detail: "Others' first review of your pull requests under a day, at the median",
+    detail: "A median wait under a day for others' first review of your pull requests",
     from: `${MIN_SAMPLE} first reviews or more`,
     card: "pull-requests",
     needs: ["firstReviewTimes"],
@@ -20516,7 +20516,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "nine-to-five",
     name: "Nine to Five",
-    about: "80% of commits 9 to 5, weekdays",
+    about: "80%+ of commits 9 to 5, weekdays",
     detail: "80% or more of commits on weekdays, 9 am to 5 pm",
     from: COMMITS_FROM,
     card: "rhythm",
@@ -20532,7 +20532,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "deep-work",
     name: "Deep Work",
-    about: "Coding sessions over two hours",
+    about: "Coding sessions over 2 hours",
     card: "rhythm",
     levels: ladder(3, 5, 10, 25, 50),
     measure: (year) => countIn(year.sessions.lengths, (bin) => bin.from > 120)
