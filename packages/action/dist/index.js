@@ -33731,6 +33731,51 @@ function followersOf(user, label) {
     throw new SourceError(`source ${label}: the Tallied repo's owner wasn't found`);
   return user.followers.totalCount;
 }
+// packages/source-github/src/api/attributed.ts
+var ATTRIBUTED_QUERY = `query Attributed($repo: ID!, $user: ID!, $cursor: String) {
+  node(id: $repo) {
+    ... on Repository {
+      defaultBranchRef {
+        target {
+          ... on Commit {
+            history(first: 100, after: $cursor, author: { id: $user }) {
+              pageInfo { hasNextPage endCursor }
+              nodes { oid author { user { id } } }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+async function attributedCommits(client, label, repoId, userId) {
+  const shas = new Set;
+  let cursor = null;
+  for (;; ) {
+    const variables = { repo: repoId, user: userId, cursor };
+    const data = await query(label, () => client.graphql(ATTRIBUTED_QUERY, variables));
+    if (data.node === null)
+      throw new SourceError(`source ${label}: GitHub didn't return a repo for its commits`);
+    const branch = data.node.defaultBranchRef;
+    if (branch === null)
+      return shas;
+    const history = branch?.target?.history;
+    if (history === undefined || !Array.isArray(history.nodes))
+      throw new SourceError(`source ${label}: GitHub's answer for a repo's commits was malformed`);
+    for (const { oid, author } of history.nodes) {
+      if (typeof oid !== "string" || !/^[0-9a-f]{40}$/.test(oid))
+        throw new SourceError(`source ${label}: GitHub's answer for a repo's commits was malformed`);
+      if (author?.user?.id === userId)
+        shas.add(oid);
+    }
+    if (!history.pageInfo.hasNextPage)
+      return shas;
+    if (history.pageInfo.endCursor === null || history.pageInfo.endCursor === cursor)
+      throw new SourceError(`source ${label}: GitHub's answer for a repo's commits was malformed`);
+    cursor = history.pageInfo.endCursor;
+  }
+}
+
 // packages/source-github/src/git/exclude.ts
 function wildcard(pattern, text, isStar, matchOne) {
   let p = 0;
@@ -33812,12 +33857,20 @@ function peopleOn(commit) {
   }
   return people;
 }
-function usersCommit(identity) {
+function minePeople(identity) {
   const isMine = mineTest(identity);
-  return (commit) => !isBot(commit.authorName, commit.authorEmail) && [...peopleOn(commit)].some(isMine);
+  return (commit, people) => {
+    const author = commit.authorEmail.trim().toLowerCase();
+    const attributed = identity.attributed?.has(commit.sha) === true;
+    return [...people].filter((person) => isMine(person) || attributed && person === author);
+  };
+}
+function usersCommit(identity) {
+  const mineOn = minePeople(identity);
+  return (commit) => !isBot(commit.authorName, commit.authorEmail) && mineOn(commit, peopleOn(commit)).length > 0;
 }
 function countCommits(commits, identity, options) {
-  const isMine = mineTest(identity);
+  const mineOn = minePeople(identity);
   const excluded = compileExclude(options.exclude);
   const dayOf = dayFormatter(options.timezone);
   const hourOf = hourFormatter(options.timezone);
@@ -33826,7 +33879,7 @@ function countCommits(commits, identity, options) {
     if (isBot(commit.authorName, commit.authorEmail))
       continue;
     const people = peopleOn(commit);
-    const mine = [...people].filter(isMine);
+    const mine = mineOn(commit, people);
     if (mine.length === 0)
       continue;
     const date = dayOf(commit.authorDate);
@@ -34224,19 +34277,21 @@ async function collect(input) {
   for (const entry of counted) {
     if (!entry.clone)
       continue;
+    const attributed = await attributedCommits(entry.source.client, entry.source.token.label, entry.repo.id, firstRead.identity.user.id);
+    const repoIdentity = { ...identity, attributed };
     let commits;
     try {
       commits = await readHistory({
         remote: `https://github.com/${entry.repo.name}.git`,
         token: entry.source.token.token,
-        select: usersCommit(identity)
+        select: usersCommit(repoIdentity)
       });
     } catch (error) {
       if (error instanceof ReadRepoError)
         throw new SourceError(`source ${entry.source.token.label}: ${error.message}`);
       throw error;
     }
-    for (const day of countCommits(commits, identity, options)) {
+    for (const day of countCommits(commits, repoIdentity, options)) {
       const target = row(day.date, entry.repo.id);
       target.commits += day.commits;
       target.linesAdded += day.linesAdded;
