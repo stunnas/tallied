@@ -175,7 +175,8 @@ describe("the guide", () => {
     const thresholds = new Map(trophies(file([])).map((t) => [t.id, t.thresholds]));
     expect(TROPHY_GUIDE.map((g) => g.id)).toEqual([...TROPHY_IDS]);
     for (const guide of TROPHY_GUIDE) {
-      expect([guide.id, guide.about.length > 0 && guide.about.length <= 50]).toEqual([guide.id, true]);
+      // Short enough for one line of a trophy tile in the widest face (render-cards' tile test fails on a cut line).
+      expect([guide.id, guide.about.length > 0 && guide.about.length <= 34]).toEqual([guide.id, true]);
       const levels = thresholds.get(guide.id) ?? [];
       if (levels.length === 0) {
         expect([guide.id, guide.levels]).toEqual([guide.id, undefined]);

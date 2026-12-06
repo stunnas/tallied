@@ -2,7 +2,7 @@
 
 <img src="every-month.svg" alt="Every Month trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Activity in each of the last twelve whole months.
+**How it's earned:** Activity in each of 12 months.
 
 It's one of the Activity card's trophies, and reads the twelve whole months before the current one.
 

@@ -2,7 +2,7 @@
 
 <img src="bilingual.svg" alt="Bilingual trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Two languages, each over 30% of lines.
+**How it's earned:** 2 languages, each over 30%.
 
 It's one of the Languages card's trophies, and reads the past year.
 

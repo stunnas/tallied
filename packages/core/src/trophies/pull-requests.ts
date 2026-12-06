@@ -52,7 +52,7 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "well-reviewed",
     name: "Well Reviewed",
-    about: "Others' first review under a day, at the median",
+    about: "A median first review under a day",
     from: `${MIN_SAMPLE} first reviews or more`,
     card: "pull-requests",
     needs: ["firstReviewTimes"],

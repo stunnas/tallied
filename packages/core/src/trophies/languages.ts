@@ -31,7 +31,7 @@ export const LANGUAGE_TROPHIES: readonly Definition[] = [
   {
     id: "well-rounded",
     name: "Well Rounded",
-    about: "Three languages, each over 10% of lines",
+    about: "3 languages, each over 10%",
     from: LINES_FROM,
     card: "languages",
     // Three languages each over 10%.
@@ -40,7 +40,7 @@ export const LANGUAGE_TROPHIES: readonly Definition[] = [
   {
     id: "specialist",
     name: "Specialist",
-    about: "80% or more of lines in one language",
+    about: "80% of lines in one language",
     from: LINES_FROM,
     card: "languages",
     // One language with 80% or more.
@@ -49,7 +49,7 @@ export const LANGUAGE_TROPHIES: readonly Definition[] = [
   {
     id: "bilingual",
     name: "Bilingual",
-    about: "Two languages, each over 30% of lines",
+    about: "2 languages, each over 30%",
     from: LINES_FROM,
     card: "languages",
     // Two languages each over 30%.

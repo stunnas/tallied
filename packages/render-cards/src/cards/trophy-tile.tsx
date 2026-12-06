@@ -1,10 +1,10 @@
 /** @jsxImportSource @tallied/render-cards */
 // One trophy on its own, as the approved trophy set draws each one: its icon in a `play` outline with its level tally
 // under it (one stroke per level, the fifth striking the four before it; earned strokes in `play`, the rest in the
-// subtle border; a trophy not yet earned has its badge in the subtle border too), then its name, how it's earned, the least it reads from when it has one, and its levels. A header
-// names the card it belongs to. It's drawn the same in every layout but for the header's wordmark, and at the narrow
-// width (the gallery's index and each trophy's page show it there). Every tile is the same height, so tiles drawn
-// side by side line up.
+// subtle border; a trophy not yet earned has its badge in the subtle border too), then three lines: its name, how it's
+// earned and its levels ("One level" for a trophy without them). A header names the card it belongs to. It's drawn the
+// same in every layout but for the header's wordmark, and at the narrow width. Every tile draws the same lines at the
+// same height, so tiles side by side line up; a trophy's minimum is in its alt text, not drawn.
 //
 // It takes figures, not the data file: what each trophy is and how it's earned is core's job (core's TROPHY_GUIDE), and
 // the caller writes the levels line.
@@ -13,8 +13,7 @@ import { baseline, Line } from "../card/components.tsx";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
 import { RADIUS, SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
-import type { Fitted } from "../text/measure.ts";
-import { breakInTwo, header, headerTexts, lineHeight, stack, WORDMARKS, wordSplits } from "./shared/blocks.tsx";
+import { header, headerTexts, lineHeight, stack, WORDMARKS } from "./shared/blocks.tsx";
 import { trophyBadge } from "./shared/trophy-badge.tsx";
 import { ICON_GRID } from "./trophy-icons.ts";
 
@@ -25,7 +24,7 @@ export interface TrophyTileFigures {
   readonly card: string;
   /** How it's earned, in a short line. */
   readonly about: string;
-  /** The least it reads from, such as "10 commits or more"; undefined when it reads from any amount. */
+  /** The least it reads from, such as "10 commits or more", said in its alt text; undefined for any amount. */
   readonly from?: string;
   /** Its levels as written, such as "5 · 10 · 25 · 50 · 100"; undefined for a trophy without levels. */
   readonly levels?: string;
@@ -34,8 +33,6 @@ export interface TrophyTileFigures {
   /** 5 for a trophy with levels, 1 for one without (no tally). */
   readonly maxLevel: 1 | 5;
 }
-
-type TextStyle = "title" | "body" | "caption" | "label-mono";
 
 /** The badge is 44 px, as the approved trophy set draws it, its icon at the icons' own grid; the rest is the scale. */
 const TILE = { box: 44, icon: ICON_GRID, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
@@ -53,8 +50,9 @@ function tally(level: number): Child {
   return level >= 5 ? [...uprights, gate] : [gate, ...uprights];
 }
 
-function levelsText(levels: string): string {
-  return `Levels ${levels}`;
+/** The tile's third line: its levels, or "One level" for a trophy without them. */
+function detailText(f: TrophyTileFigures): string {
+  return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
 }
 
 /** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100". */
@@ -92,23 +90,23 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
     texts: [
       ...headerTexts(title(figures), wordmark),
       { style: "title", text: figures.name },
-      // How it's earned breaks onto a second line where it doesn't fit (a mono face's wider letters).
-      ...wordSplits(figures.about).map((text) => ({ style: "body" as const, text })),
-      ...(figures.from === undefined ? [] : [{ style: "caption" as const, text: `From ${figures.from}` }]),
-      ...(figures.levels === undefined ? [] : [{ style: "label-mono" as const, text: levelsText(figures.levels) }]),
+      { style: "body", text: figures.about },
+      { style: "label-mono", text: detailText(figures) },
     ],
     layout: (ctx) => stack([header(ctx, title(figures), ctx.width, wordmark), body(ctx, figures)], SPACE[5]),
   };
 }
 
 /**
- * The body's height on every tile: its name, how it's earned on up to two lines (breakInTwo), its minimum and its
- * levels, or the badge with its tally, whichever is taller.
+ * Every tile draws the same three lines, so every tile is the same height and tiles side by side line up: its name,
+ * how it's earned on one line (the guide keeps each short enough for the widest face; the tile test fails on a cut
+ * line), and its levels, or "One level". Its minimum is in its alt text and on its page, not drawn.
  */
-/** The styles of the most lines a tile draws: its name, how it's earned on two lines, its minimum and its levels. */
-const MOST_LINES = ["title", "body", "body", "caption", "label-mono"] as const;
+const LINES = ["title", "body", "label-mono"] as const;
+
+/** The body's height: the three lines, or the badge with its tally, whichever is taller. */
 const TILE_BODY_HEIGHT = Math.max(
-  MOST_LINES.reduce((h, style) => h + lineHeight(style), 0) + TILE.lines * (MOST_LINES.length - 1),
+  LINES.reduce((h, style) => h + lineHeight(style), 0) + TILE.lines * (LINES.length - 1),
   TILE.box + TILE.tallyGap + TILE.tally.h,
 );
 
@@ -118,24 +116,10 @@ export const TILE_TEXT_X = TILE.box + TILE.gap;
 function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
   const textX = TILE_TEXT_X;
   const w = ctx.width - textX;
-  const fitted = (style: TextStyle, text: string) => ctx.fit(style, text, w);
-  // MOST_LINES lists these lines' styles at their most: keep the two in step.
-  const lines: { style: TextStyle; fitted: Fitted; muted: boolean }[] = [
-    { style: "title", fitted: fitted("title", f.name), muted: false },
-    ...breakInTwo(ctx, "body", f.about, w, " ").map((about) => ({
-      style: "body" as const,
-      fitted: about,
-      muted: true,
-    })),
-    ...(f.from === undefined
-      ? []
-      : [{ style: "caption" as const, fitted: fitted("caption", `From ${f.from}`), muted: true }]),
-    ...(f.levels === undefined
-      ? []
-      : [{ style: "label-mono" as const, fitted: fitted("label-mono", levelsText(f.levels)), muted: true }]),
-  ];
+  const texts: Record<(typeof LINES)[number], string> = { title: f.name, body: f.about, "label-mono": detailText(f) };
+  const lines = LINES.map((style) => ({ style, fitted: ctx.fit(style, texts[style], w), muted: style !== "title" }));
   let y = 0;
-  const texts = lines.map((line) => {
+  const drawn = lines.map((line) => {
     const top = y;
     y += lineHeight(line.style) + TILE.lines;
     return (
@@ -159,8 +143,6 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
       ) : null}
     </>
   );
-  // Every tile is the same height, the most any trophy's lines can take, so tiles side by side line up; the text sits
-  // at the top and any room it doesn't use is left below it. The max only guards a line added here but not to
-  // TILE_BODY_HEIGHT, which the tile test would then catch.
-  return { height: Math.max(textHeight, TILE_BODY_HEIGHT), tree: [badge, ...texts] };
+  // A one-level trophy has no tally, so its badge is shorter than the body: the body keeps every tile's height.
+  return { height: Math.max(textHeight, TILE_BODY_HEIGHT), tree: [badge, ...drawn] };
 }

@@ -27,7 +27,7 @@ export const RHYTHM_TROPHIES: readonly Definition[] = [
   {
     id: "nine-to-five",
     name: "Nine to Five",
-    about: "80% of commits on weekdays, 9 am to 5 pm",
+    about: "80% of commits 9 to 5, weekdays",
     from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
@@ -60,7 +60,7 @@ export const RHYTHM_TROPHIES: readonly Definition[] = [
   {
     id: "every-day-of-the-week",
     name: "Every Day of the Week",
-    about: "Every day of the week over 10% of commits",
+    about: "All 7 days over 10% of commits",
     from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],

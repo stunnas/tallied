@@ -28,7 +28,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "committed",
     name: "Committed",
-    about: "Commits in the year, merges skipped",
+    about: "Commits, merges skipped",
     card: "commit-style",
     levels: ladder(50, 100, 250, 500, 1000),
     measure: (year) => year.style.commits,
@@ -36,7 +36,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "tidy-history",
     name: "Tidy History",
-    about: "Share of commits following Conventional Commits",
+    about: "Share of Conventional Commits",
     from: COMMITS_FROM,
     unit: "%",
     card: "commit-style",
@@ -56,7 +56,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "clear-subjects",
     name: "Clear Subjects",
-    about: "A median subject under 50 characters",
+    about: "A median subject under 50 chars",
     from: COMMITS_FROM,
     card: "commit-style",
     // A median subject under 50 characters.

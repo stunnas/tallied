@@ -2,7 +2,7 @@
 
 <img src="committed.svg" alt="Committed trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Commits in the year, merges skipped.
+**How it's earned:** Commits, merges skipped.
 
 It's one of the Commit style card's trophies, and reads the past year.
 
