@@ -56,7 +56,7 @@ such as `cards:` may appear only once, so put every `cards` setting under one `c
 ```yaml
 cards:
   layout: ledger # signal (the default), instrument or ledger
-  preset: deep-sea # any of the twelve presets below
+  preset: deep-sea # any preset below
   mode: auto # auto follows the reader's light or dark mode; or light, or dark
 ```
 
@@ -80,7 +80,7 @@ languages:
 exclude: ["docs/**", "*.snap"] # paths whose lines don't count
 ```
 
-Cards show your top four languages and fold the rest into Other. Languages count the way GitHub groups them, so TSX
+Cards show up to four of your top languages and fold the rest into Other. Languages count the way GitHub groups them, so TSX
 counts as TypeScript.
 
 ### Trophies
@@ -105,7 +105,7 @@ elsewhere, work GitHub counts that no source reads, always count by UTC day, sin
 
 ### More than one account
 
-Add an organization's repos as a second source, by your App or by a token (the template README shows both). Groups
+Add an organization's repos as a second source, by your App or by a token ([the setup guide](template/README.md#add-an-organization) shows both). Groups
 then let you split your work, such as personal against studio:
 
 ```yaml
@@ -118,7 +118,7 @@ Listing `groups` replaces the default single group, `All`, so list a group for e
 
 ### Cards for one project or group
 
-Add up to 20 extra cards that count only one group or one public repo:
+Add up to 20 extra cards that count only one group or one repo:
 
 ```yaml
 cards:
@@ -159,16 +159,16 @@ The full list of settings, with what each does, is in the schema,
 Tallied and GitHub count different things, so their numbers rarely match. Both are right.
 
 GitHub's profile shows one number, "contributions in the last year", that adds every kind of contribution together:
-commits to a repo's default branch (or `gh-pages`), PRs opened, reviews, issues opened, discussions opened and
-answered, and repos created ([GitHub's rules](https://docs.github.com/en/account-and-profile/how-tos/contribution-settings/troubleshooting-missing-contributions)).
+commits to a repo's default branch (or `gh-pages`), PRs opened, reviews, issues opened and repos created
+([GitHub's rules for which commits count](https://docs.github.com/en/account-and-profile/how-tos/contribution-settings/troubleshooting-missing-contributions)).
 Tallied shows each kind on its own:
 
-|             | GitHub's contribution count                                                            | Tallied                                                                      |
-| ----------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| What counts | Every kind of contribution, added into one number                                      | Commits, PRs merged, reviews and so on, each its own figure                  |
-| Merged PRs  | Counted twice: once as the PR, and again as the commits it lands on the default branch | The commits count as commits and the PR as a PR, in separate figures         |
-| Merges      | A merge commit counts as a commit                                                      | Commit counts leave merge commits out (the Rhythm card's hours include them) |
-| Days        | UTC                                                                                    | Your time zone, once you set one                                             |
+|             | GitHub's contribution count                                                            | Tallied                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What counts | Every kind of contribution, added into one number                                      | Commits, PRs merged, reviews and so on, each its own figure                                                                                        |
+| Merged PRs  | Counted twice: once as the PR, and again as the commits it lands on the default branch | The commits count as commits and the PR as a PR, in separate figures                                                                               |
+| Merges      | A merge commit counts as a commit                                                      | The cards' commit counts leave merge commits out; the Rhythm and Public and private cards' hours, and `tallied.json`'s daily commits, include them |
+| Days        | UTC                                                                                    | Your time zone, once you set one                                                                                                                   |
 
 **Languages.** GitHub's profile has no language figure. GitHub's language bar on a repo, and many stats tools, measure
 the size of every file in your repos, whoever wrote it and whenever. Tallied counts the lines you changed yourself in
@@ -177,12 +177,14 @@ library, are counted apart, so one big paste doesn't swamp your languages.
 
 ## Your privacy
 
-- Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo's
-  `tallied` branch and Pages site. The tokens your App makes last one run; a fine-grained token, if you use one for an
-  organization, lasts until it expires.
+- Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo: its
+  `tallied` branch and Pages site, and, on scheduled runs, re-enabling its own workflow so the daily schedule doesn't
+  pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization, lasts until
+  it expires.
 - The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
   published: before each publish, a leak test checks every file and stops the run if one would. Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
+- On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
 - Private work still counts in full, in every total.
 
 The exact rules are in ["Private work"](#private-work-whats-published-and-the-leak-test) below.
