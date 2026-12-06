@@ -51,9 +51,11 @@ reviews and issues through the source tokens; which repos count is set out in th
    - An organization's repos are a second source, added to `tallied.yml` with `secret: TALLIED_SOURCE_2`, in one of two
      ways:
      - **Your run App:** make the App public (its settings, **Make public**) and have the organization's admin install
-       it. Copy source 1's token step, with `id: source-2`, the organization's login as `owner`, and its name and
-       comment changed to source 2. Its line under the `read` step's `env:` is
-       `TALLIED_SOURCE_2: ${{ steps.source-2.outputs.token }}`.
+       it. The same key then makes tokens for the organization's repos too, so rotate it as above and tell its admin
+       when you do. Add the organization's login as the environment secret `TALLIED_SOURCE_2_OWNER`, which keeps it
+       out of the public workflow file and masked in the log. Copy source 1's token step, with `id: source-2`,
+       `owner: ${{ secrets.TALLIED_SOURCE_2_OWNER }}`, and its name and comment changed to source 2. Its line under
+       the `read` step's `env:` is `TALLIED_SOURCE_2: ${{ steps.source-2.outputs.token }}`.
      - **A fine-grained token** you make from your own account (a run stops if a token acts for anyone else): resource
        owner the organization, an expiry within a year, read-only Contents, Metadata, Pull requests and Issues,
        approved by its admin where its token policy requires that. Store it as the environment secret
@@ -66,9 +68,11 @@ reviews and issues through the source tokens; which repos count is set out in th
      same secret name, isn't a change the run asks you to approve. Add a new source instead (a new label and a new
      secret name in `tallied.yml`), so the first run waits for your approval.
    - Set up before v0.4.0 with a fine-grained `TALLIED_SOURCE_1`? It keeps working. If it reads your own account, you
-     can move it to the run App: add the App's step and its `env:` line as above, then delete the `TALLIED_SOURCE_1`
-     secret and any `TALLIED_SOURCE_1_OWNER`, and revoke the token. If it reads another owner, keep it as it is, or
-     add the App source under a new label.
+     can move it to the run App: add the App's step, change the `TALLIED_SOURCE_1` line under `env:` to
+     `TALLIED_SOURCE_1: ${{ steps.source-1.outputs.token }}` (there can be only one), then delete the
+     `TALLIED_SOURCE_1` secret and any `TALLIED_SOURCE_1_OWNER` line and secret, and revoke the token. If it reads
+     another owner, keep its `env:` line as it is, and add the App source for your own account as a new source, with
+     its own label, secret name and step `id`.
    - A source owner other than you that you don't list in `named.owners` is never named: its public repos count like
      private ones, so don't list one of them by node ID in `tallied.yml` either (its ID would show its name), which a run
      also refuses.
