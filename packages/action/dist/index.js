@@ -20169,7 +20169,7 @@ var ACTIVITY_TROPHIES = [
   {
     id: "every-month",
     name: "Every Month",
-    about: "Activity in each of the last twelve whole months",
+    about: "Activity in each of 12 months",
     span: "the twelve whole months before the current one",
     card: "activity",
     needs: ["timezone"],
@@ -20200,7 +20200,7 @@ var ACTIVITY_TROPHIES = [
   {
     id: "comeback",
     name: "Comeback",
-    about: "Active again after 30 or more days with none",
+    about: "Back after 30 or more quiet days",
     card: "activity",
     needs: ["timezone"],
     measure: (year) => {
@@ -20211,7 +20211,7 @@ var ACTIVITY_TROPHIES = [
   {
     id: "weekends-off",
     name: "Weekends Off",
-    about: "Whole weekends off after a week with activity",
+    about: "Weekends off after an active week",
     card: "activity",
     needs: ["timezone"],
     levels: ladder(5, 10, 20, 30, 40),
@@ -20240,7 +20240,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "committed",
     name: "Committed",
-    about: "Commits in the year, merges skipped",
+    about: "Commits, merges skipped",
     card: "commit-style",
     levels: ladder(50, 100, 250, 500, 1000),
     measure: (year) => year.style.commits
@@ -20248,7 +20248,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "tidy-history",
     name: "Tidy History",
-    about: "Share of commits following Conventional Commits",
+    about: "Share of Conventional Commits",
     from: COMMITS_FROM,
     unit: "%",
     card: "commit-style",
@@ -20266,7 +20266,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "clear-subjects",
     name: "Clear Subjects",
-    about: "A median subject under 50 characters",
+    about: "A median subject under 50 chars",
     from: COMMITS_FROM,
     card: "commit-style",
     measure: (year) => medianUnder(year.style.subjectLengths, 50)
@@ -20329,7 +20329,7 @@ var LANGUAGE_TROPHIES = [
   {
     id: "well-rounded",
     name: "Well Rounded",
-    about: "Three languages, each over 10% of lines",
+    about: "3 languages, each over 10%",
     from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.1).length >= 3)
@@ -20337,7 +20337,7 @@ var LANGUAGE_TROPHIES = [
   {
     id: "specialist",
     name: "Specialist",
-    about: "80% or more of lines in one language",
+    about: "80% of lines in one language",
     from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.some((share) => share >= 0.8))
@@ -20345,7 +20345,7 @@ var LANGUAGE_TROPHIES = [
   {
     id: "bilingual",
     name: "Bilingual",
-    about: "Two languages, each over 30% of lines",
+    about: "2 languages, each over 30%",
     from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.3).length >= 2)
@@ -20372,7 +20372,7 @@ var PROJECT_TROPHIES = [
   {
     id: "test-minded",
     name: "Test Minded",
-    about: "Share of lines changed in test files",
+    about: "Share of lines in test files",
     from: LINES_FROM,
     unit: "%",
     card: "projects",
@@ -20385,8 +20385,8 @@ var PROJECT_TROPHIES = [
   {
     id: "starred",
     name: "Starred",
-    about: "Stars on your most-starred public or named repo",
-    span: "the stars as they are when the data file is made",
+    about: "Stars on your most-starred repo",
+    span: "the stars on your public and named repos as they are when the data file is made",
     card: "projects",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => Math.max(0, ...year.file.repos.map((repo) => ("stars" in repo) ? repo.stars ?? 0 : 0))
@@ -20459,7 +20459,7 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "well-reviewed",
     name: "Well Reviewed",
-    about: "Others' first review under a day, at the median",
+    about: "A median first review under a day",
     from: `${MIN_SAMPLE} first reviews or more`,
     card: "pull-requests",
     needs: ["firstReviewTimes"],
@@ -20504,7 +20504,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "nine-to-five",
     name: "Nine to Five",
-    about: "80% of commits on weekdays, 9 am to 5 pm",
+    about: "80% of commits 9 to 5, weekdays",
     from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
@@ -20535,7 +20535,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "every-day-of-the-week",
     name: "Every Day of the Week",
-    about: "Every day of the week over 10% of commits",
+    about: "All 7 days over 10% of commits",
     from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
