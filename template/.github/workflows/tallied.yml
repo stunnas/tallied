@@ -1,7 +1,7 @@
 # Tallied: counts your activity once a day and publishes your stats to GitHub Pages and the tallied branch.
 # Every action is pinned to a full commit SHA (its tag in the comment), and Dependabot keeps the pins current.
 #
-# Each job gets only what it needs. `read` holds the source tokens and can only read; it checks everything with the
+# Each job gets only what it needs. `read` holds the run App's key and the source tokens and can only read; it checks everything with the
 # leak test before uploading anything. `write` and `pages` publish what `read` checked and see no tokens.
 name: Tallied
 
@@ -26,8 +26,8 @@ jobs:
   read:
     name: Read and check
     runs-on: ubuntu-latest
-    # The source tokens are secrets of this environment. Limit its deployments to the default branch (README step 3)
-    # so a run started from any other branch can't read them.
+    # The run App's key and any source tokens are secrets of this environment. Limit its deployments to the default
+    # branch (README step 3) so a run started from any other branch can't read them.
     environment: tallied-sources
     timeout-minutes: 30
     permissions:
@@ -44,19 +44,33 @@ jobs:
           persist-credentials: false
           sparse-checkout: tallied.yml
           sparse-checkout-cone-mode: false
+      # Source 1 is your own account, read through your run App (README step 3). The token is made for this run only,
+      # read-only, for the one owner named here, and revoked when the job ends (it expires within an hour anyway).
+      # Don't change `owner`: add a new source instead (README step 3).
+      - name: Make source 1's read-only token
+        id: source-1
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TALLIED_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TALLIED_APP_KEY }}
+          # Every repo the installation's selection includes is read on purpose: the selection is how you keep repos out.
+          owner: ${{ github.repository_owner }} # zizmor: ignore[github-app]
+          permission-contents: read
+          permission-issues: read
+          permission-metadata: read
+          permission-pull-requests: read
       - name: Read, publish and run the leak test
-        uses: stunnas/tallied@bba2c4aedaa5f437eb97a1e31687f7d90f53194f # v0.3.0
+        uses: stunnas/tallied@9706916a6305e05cc21feea76c41dd9197fb6ad8 # v0.4.0
         with:
           command: read
           config: tallied.yml
           out-dir: ${{ runner.temp }}/tallied
           token: ${{ github.token }}
           approve: ${{ inputs.approve }}
-        # Each source's token, named in tallied.yml, is listed here, and only here, with the addresses you commit with.
-        # Add `TALLIED_SOURCE_1_OWNER: ${{ secrets.TALLIED_SOURCE_1_OWNER }}` only if that token can see no private repo
-        # (README step 3).
+        # Each source's token, under the variable name tallied.yml's `secret` gives it, is listed here and only here,
+        # with the optional addresses you commit with (README step 3).
         env:
-          TALLIED_SOURCE_1: ${{ secrets.TALLIED_SOURCE_1 }}
+          TALLIED_SOURCE_1: ${{ steps.source-1.outputs.token }}
           TALLIED_EMAILS: ${{ secrets.TALLIED_EMAILS }}
       - name: Upload the checked files for the tallied branch
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -86,7 +100,7 @@ jobs:
           name: tallied-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tallied
       - name: Commit, only if something changed
-        uses: stunnas/tallied@bba2c4aedaa5f437eb97a1e31687f7d90f53194f # v0.3.0
+        uses: stunnas/tallied@9706916a6305e05cc21feea76c41dd9197fb6ad8 # v0.4.0
         with:
           command: write
           out-dir: ${{ runner.temp }}/tallied
