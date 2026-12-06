@@ -263,7 +263,11 @@ with the runner as secrets before anything about the run is logged, so the log m
 says which, and why very short ones aren't). On a public repo, anyone can read the log. Each source's token (the run App's
 installation token for that source's owner, or a fine-grained token for one owner, such as an org's under its token policy:
 `packages/source-github/src/api/source.ts`),
-`<secret>_OWNER` when set, and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above). The rules
+`<secret>_OWNER` when set, and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above).
+`TALLIED_EMAILS` is optional: a commit counts as yours when GitHub attributes it to your account (its author address is
+one you verified on GitHub; `packages/source-github/src/api/attributed.ts`), or when its author or a co-author uses your
+GitHub noreply address or an address in `TALLIED_EMAILS`. List addresses you commit with that aren't verified on your
+account, and any you're credited with as a co-author, since GitHub's attribution covers a commit's author only. The rules
 for which commits and lines will count are in the header of `packages/source-github/src/git/count.ts`, and how a
 source's owner, repos, releases, followers, PRs, reviews and issues are read from GitHub's API is in the headers under
 `packages/source-github/src/api/`; which repos count in which group, and which are cloned, is in the header of
