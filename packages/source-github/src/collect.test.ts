@@ -645,7 +645,7 @@ describe("collect", () => {
       ...input,
       clientFor: (token) => fakeClient(token === "token-one" ? mine : org),
     });
-    // GitHub's count is the same whichever token asks, so it isn't added up across sources.
+    // GitHub's count is read once, with the first source's token, and isn't added up across sources.
     expect(two.elsewhere).toHaveLength(365);
     expect(two.elsewhere?.every((day) => day.contributions === 5)).toBe(true);
     expect(org.requests.some((r) => r.operation === "Elsewhere")).toBe(false);
@@ -684,7 +684,7 @@ describe("collect", () => {
     expect(some.elsewhere?.[0]?.date).toBe(pastYearUtcDays(NOW)[0]);
   });
 
-  test("contributions elsewhere are left out, unread, when any source lists a private repo, since GitHub's count holds its work", async () => {
+  test("contributions elsewhere are left out, unread, when any source lists a private repo, since GitHub's count may hold its work", async () => {
     const { input } = setup();
     for (const [mineRepos, orgRepos] of [
       [[REPOS.tool, REPOS.plan], [REPOS.openTool]],

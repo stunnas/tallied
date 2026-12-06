@@ -35,10 +35,10 @@
 //   then no history is read and no repos or rows come back, since the run stops anyway. A failed read of GitHub or of
 //   a repo's history stops the collect, naming only the source's label.
 //
-// - Contributions elsewhere: when the config publishes them, the user's daily contributions over the past year in
+// - Contributions elsewhere: when the config turns them on, the user's daily contributions over the past year in
 //   private repos, from GitHub's contribution calendar (api/elsewhere.ts), read with the first source's token. GitHub's
-//   count holds every private contribution, including those in repos a source reads, so it's used only when no source
-//   lists a private repo; otherwise it's left out and the result says so.
+//   count may hold private work in repos a source reads (for a token that acts as the user it holds all of it), so it's
+//   used only when no source lists a private repo; otherwise it's left out and the result says so.
 //
 // It also returns the terms the leak test needs beyond what the repos give: the sources' owners that aren't named,
 // and the user's emails other than their own GitHub noreply address.
@@ -101,9 +101,9 @@ export interface CollectResult {
   readonly days: readonly CollectedDay[];
   /** The user's followers now, from the first source's read. */
   readonly followers?: number;
-  /** Contributions elsewhere over the past year, when the config publishes them and no source reads a private repo. */
+  /** Contributions elsewhere over the past year, when the config turns them on and no source reads a private repo. */
   readonly elsewhere?: readonly ElsewhereDay[];
-  /** True when the config publishes contributions elsewhere but a source reads a private repo, so they were left out. */
+  /** True when the config turns contributions elsewhere on but a source reads a private repo, so they were left out. */
   readonly elsewhereLeftOut?: true;
   readonly terms: CollectTerms;
   /** Repos the config names that can't be used, by their place in the config. Any problem should stop the run. */
@@ -277,9 +277,9 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
 }
 
 /**
- * Contributions elsewhere, when the config publishes them (see api/elsewhere.ts). GitHub's count holds all the user's
- * private work, so it's work no source reads only when none of the repos the sources list (`listed`: their own, and
- * any in other owners' repos) is private; otherwise it's left out.
+ * Contributions elsewhere, when the config turns them on (see api/elsewhere.ts). GitHub's count may hold private work
+ * the sources read, so it's work no source reads only when none of the repos the sources list (`listed`: their own,
+ * and any in other owners' repos) is private; otherwise it's left out.
  */
 async function readElsewhereCounts(
   input: CollectInput,
