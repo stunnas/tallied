@@ -1,7 +1,7 @@
 # Tallied: counts your activity once a day and publishes your stats to GitHub Pages and the tallied branch.
 # Every action is pinned to a full commit SHA (its tag in the comment), and Dependabot keeps the pins current.
 #
-# Each job gets only what it needs. `read` holds the source tokens and can only read; it checks everything with the
+# Each job gets only what it needs. `read` holds the run App's key and the source tokens and can only read; it checks everything with the
 # leak test before uploading anything. `write` and `pages` publish what `read` checked and see no tokens.
 name: Tallied
 
@@ -45,8 +45,8 @@ jobs:
           sparse-checkout: tallied.yml
           sparse-checkout-cone-mode: false
       # Source 1 is your own account, read through your run App (README step 3). The token is made for this run only,
-      # read-only, for the one owner named here, and revoked when the job ends. Changing `owner` points the source at
-      # another account's repos without a change to approve: add a new source in tallied.yml instead.
+      # read-only, for the one owner named here, and revoked when the job ends (it expires within an hour anyway).
+      # Don't change `owner`: add a new source instead (README step 3).
       - name: Make source 1's read-only token
         id: source-1
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -67,8 +67,8 @@ jobs:
           out-dir: ${{ runner.temp }}/tallied
           token: ${{ github.token }}
           approve: ${{ inputs.approve }}
-        # Each source's token, under the secret name tallied.yml gives it, is listed here and only here, with the
-        # optional addresses you commit with (README step 3).
+        # Each source's token, under the variable name tallied.yml's `secret` gives it, is listed here and only here,
+        # with the optional addresses you commit with (README step 3).
         env:
           TALLIED_SOURCE_1: ${{ steps.source-1.outputs.token }}
           TALLIED_EMAILS: ${{ secrets.TALLIED_EMAILS }}

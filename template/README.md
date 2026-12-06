@@ -31,37 +31,51 @@ reviews and issues through the source tokens; which repos count is set out in th
    - Make the App: your avatar → Settings → Developer settings → GitHub Apps → **New GitHub App**. Give it any name and
      your repo's URL as the homepage, turn **Webhook** off, and give it only these repository permissions, all
      **Read-only**: Contents, Issues, Metadata and Pull requests. No account permissions, no events, and **Only on this
-     account**. Each run asks for no more than these, and its token lasts one run.
+     account**. Each run asks for no more than these, and its token is revoked when the job ends (it expires within an
+     hour anyway).
    - On the App's page, copy its **Client ID** into the environment as the variable `TALLIED_APP_CLIENT_ID`. Then
      **Generate a private key**, paste the whole downloaded `.pem` file into the environment secret `TALLIED_APP_KEY`,
-     and delete the file.
+     and delete the file. The key doesn't expire, so make a new one at least once a year, and whenever someone else had
+     write access to this repo: put it in `TALLIED_APP_KEY`, then delete the old key on the App's page so it stops
+     working.
    - **Install App** on your account. Its repository selection is what the run reads: **All repositories**, or only some
      to keep private ones out; every token can read all public repos, so a public repo can't be left out yet.
    - The workflow makes source 1's token for your own account (`owner: ${{ github.repository_owner }}`). Each source
      reads one owner, and no two sources may read the same one.
-   - Optional: add `TALLIED_EMAILS` there too, the addresses you commit with that GitHub doesn't link to your account
-     (ones you haven't verified on GitHub), separated by commas or new lines, and the addresses of co-authors' lines you
-     want counted. Commits GitHub attributes to you already count. It's a secret so your addresses stay out of the
-     public config.
-   - An organization's repos are a second source. Either its admin installs your App there (the App must then be
-     public, under its settings' **Make public**), and you copy source 1's token step with `id: source-2` and the
-     organization's login as `owner`; or you use a fine-grained token for it, resource owner the organization, an
-     expiry within a year, read-only Contents, Metadata, Pull requests and Issues, approved by its admin where its token
-     policy requires that, as the environment secret `TALLIED_SOURCE_2`. Either way add the source to `tallied.yml` and
-     its line under the `read` step's `env:`: `TALLIED_SOURCE_2: ${{ steps.source-2.outputs.token }}` or
-     `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`. If a fine-grained token can see no private repo, also add the
-     environment secret `TALLIED_SOURCE_2_OWNER` holding the organization's login, and its line under `env:`; a
-     mistyped login would read the wrong owner's public repos, so check it.
-   - Changing a source's `owner` points it at another account's repos, and the run doesn't see that as a change to
-     approve. Add a new source instead (a new label and a new secret name in `tallied.yml`), so the first run waits for
-     your approval.
+   - Optional: add `TALLIED_EMAILS` there too, your own addresses only, separated by commas or new lines: those you
+     commit with that aren't verified on your GitHub account, and any of yours that appear in others' `Co-authored-by`
+     lines, since GitHub's attribution covers a commit's author only. Never list someone else's address: their commits
+     would count as yours. Commits GitHub attributes to you already count. The leak test also scans for these
+     addresses, so without them it has none of yours to look for (the Tallied README, "The Action"). It's a secret so
+     your addresses stay out of the public config.
+   - An organization's repos are a second source, added to `tallied.yml` with `secret: TALLIED_SOURCE_2`, in one of two
+     ways:
+     - **Your run App:** make the App public (its settings, **Make public**) and have the organization's admin install
+       it. Copy source 1's token step, with `id: source-2`, the organization's login as `owner`, and its name and
+       comment changed to source 2. Its line under the `read` step's `env:` is
+       `TALLIED_SOURCE_2: ${{ steps.source-2.outputs.token }}`.
+     - **A fine-grained token** you make from your own account (a run stops if a token acts for anyone else): resource
+       owner the organization, an expiry within a year, read-only Contents, Metadata, Pull requests and Issues,
+       approved by its admin where its token policy requires that. Store it as the environment secret
+       `TALLIED_SOURCE_2`. Its line under `env:` is `TALLIED_SOURCE_2: ${{ secrets.TALLIED_SOURCE_2 }}`.
+
+     If the fine-grained token can see no private repo, also add the environment secret `TALLIED_SOURCE_2_OWNER`
+     holding the organization's login, and the line `TALLIED_SOURCE_2_OWNER: ${{ secrets.TALLIED_SOURCE_2_OWNER }}`;
+     a mistyped login would read the wrong owner's public repos, so check it.
+   - Pointing a source at another account, by changing its step's `owner` or by storing another owner's token under the
+     same secret name, isn't a change the run asks you to approve. Add a new source instead (a new label and a new
+     secret name in `tallied.yml`), so the first run waits for your approval.
+   - Set up before v0.4.0 with a fine-grained `TALLIED_SOURCE_1`? It keeps working. If it reads your own account, you
+     can move it to the run App: add the App's step and its `env:` line as above, then delete the `TALLIED_SOURCE_1`
+     secret and any `TALLIED_SOURCE_1_OWNER`, and revoke the token. If it reads another owner, keep it as it is, or
+     add the App source under a new label.
    - A source owner other than you that you don't list in `named.owners` is never named: its public repos count like
      private ones, so don't list one of them by node ID in `tallied.yml` either (its ID would show its name), which a run
      also refuses.
-   - A run started from any other branch then stops before `read` starts. This only protects the key and tokens if none
-     is also a repository secret, which a workflow on any branch can read (if you added one before, move it here and
-     delete the repository secret), and if the environment has that branch limit: one GitHub creates for a run has none,
-     so if a run created it first, set the limit before adding the secrets.
+   - With that branch limit, a run started from any other branch stops before `read` starts. This only protects the key
+     and tokens if none is also a repository secret, which a workflow on any branch can read (if you added one before,
+     move it here and delete the repository secret), and if the environment has that branch limit: one GitHub creates
+     for a run has none, so if a run created it first, set the limit before adding the secrets.
    - Anyone who can push or merge to the default branch can still change the workflow to use them, so keep write access
      to yourself.
 4. Recommended: add a ruleset on the default branch that requires a pull request and blocks force pushes and
@@ -79,8 +93,8 @@ reviews and issues through the source tokens; which repos count is set out in th
 
 Any change to `tallied.yml` that would show more (a new source or a source given another secret, a newly named repo or
 owner, a new anonymous row, a row's `show` raised, or `showCount` or `firstReviewTimes` turned on), and two things with
-no setting (the Split card's first publish, and contributions elsewhere turned on; the full list is in
-the header of `packages/core/src/publish/widening.ts` in the Tallied repo) wait the same way: daily runs keep
+no setting (the Split card's first publish, and contributions elsewhere's first approval) wait the same way. The full
+list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo. Meanwhile daily runs keep
 publishing what you approved, and list the change in their summary until you start a new run by hand on the default
 branch with the box ticked. Ticking it approves everything in `tallied.yml` on that branch at that moment, so check the
 file first. Only a new run you start yourself can approve; the box does nothing on a re-run (it keeps the first
