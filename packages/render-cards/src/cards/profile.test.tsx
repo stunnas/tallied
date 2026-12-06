@@ -224,6 +224,10 @@ describe("the profile card's contributions elsewhere", () => {
     );
     const signalText = (await drawnLines(signal.svg)).map((l) => l.text);
     expect(signalText).toContain("475 elsewhere");
+    // Outlined in the muted text color, not the streak's play color.
+    expect(signal.svg).toMatch(
+      /<rect[^>]*class="fill-accent-soft stroke-text-muted"[^>]*>(?:(?!<rect).)*475 elsewhere/s,
+    );
     expect(signal.alt).toContain("475 contributions in private repos no source reads, counted by GitHub.");
     expect(signal.alt).not.toContain("475 elsewhere");
     for (const layout of ["instrument", "ledger"] as const) {

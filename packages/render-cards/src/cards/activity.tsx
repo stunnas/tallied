@@ -232,12 +232,13 @@ function ledger(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: Ca
   );
 }
 
+/** The dash pattern of a day active only elsewhere: short dashes, round-capped, in the glyph's units in the tally and in px in the key's swatch. */
+const DASH = "1 4.5";
+
 /**
  * A week's glyph, as drawn, in its own 26 by 30 box: uprights 4 px apart, a wider gap after the fourth for the gate,
  * which runs from (1, 22) to (17, 8). These are icon coordinates, not layout spacing.
  */
-/** The dash pattern of a day active only elsewhere, in the glyph's units: short dashes, round-capped. */
-const DASH = "1 4.5";
 const GLYPH = {
   width: 26,
   height: 30,
@@ -377,9 +378,9 @@ function key(ctx: LayoutContext, t: Texts, w: number): Layout {
             class="stroke-accent"
             stroke-dasharray={DASH}
             x1={swatch / 2}
-            y1={2}
+            y1={SPACE[1]}
             x2={swatch / 2}
-            y2={height - 2}
+            y2={height - SPACE[1]}
             stroke-width={STROKE}
             stroke-linecap="round"
           />

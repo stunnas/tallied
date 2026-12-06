@@ -73,7 +73,9 @@ function pills(ctx: LayoutContext, t: Texts, w: number): Layout {
   const trees = t.pills.map((pill, i) => (
     <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>
       <rect
-        class={`fill-accent-soft${pill.outlined ? " stroke-play" : ""}`}
+        // The elsewhere pill is outlined in the muted text color, the cards' mark for work not read, so play stays the
+        // streak's highlight.
+        class={`fill-accent-soft${pill.outlined ? (pill.elsewhere === true ? " stroke-text-muted" : " stroke-play") : ""}`}
         width={widths[i]}
         height={height}
         rx={height / 2}

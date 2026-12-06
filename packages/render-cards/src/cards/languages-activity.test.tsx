@@ -337,6 +337,7 @@ describe("the activity card", () => {
     const weeksElsewhere = weeks(() => 5).map((week) => ({ ...week, elsewhereDays: 2 }));
     const card = await render({ ...ACTIVITY, weeks: weeksElsewhere });
     const groups = [...card.svg.matchAll(/<g class="stroke-(accent|play)"[^>]*>(.*?)<\/g>/g)];
+    expect(groups).toHaveLength(53);
     for (const [, , body] of groups) {
       const lines = (body ?? "").match(/<line [^>]*\/>/g) ?? [];
       expect(lines.map((line) => line.includes("stroke-dasharray"))).toEqual([false, false, false, true, true]);
@@ -346,6 +347,24 @@ describe("the activity card", () => {
     const plain = await render(ACTIVITY);
     expect(plain.svg).not.toContain("stroke-dasharray");
     expect(plain.alt).not.toContain("elsewhere");
+    // One such day in the year is said in the singular.
+    const one = await render({
+      ...ACTIVITY,
+      weeks: weeks((i) => (i === 52 ? 2 : 0)).map((w, i) => ({ ...w, elsewhereDays: i === 52 ? 1 : 0 })),
+    });
+    expect(one.alt).toContain("One of them was active only in private repos no source reads");
+    // A full week with 3 elsewhere days: the last three strokes, the 5th (the gate) included, are dashed.
+    const full = await render({ ...ACTIVITY, weeks: weeks(() => 7).map((w) => ({ ...w, elsewhereDays: 3 })) });
+    const body = full.svg.match(/<g class="stroke-accent"[^>]*>(.*?)<\/g>/)?.[1] ?? "";
+    expect((body.match(/<line [^>]*\/>/g) ?? []).map((line) => line.includes("stroke-dasharray"))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+    ]);
     expect((await drawnLines(plain.svg)).map((l) => l.text)).not.toContain("Only in private repos no source reads");
   });
 
