@@ -18,6 +18,9 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "full-tally",
     name: "Full Tally",
+    about: "Weeks with activity",
+    // The top level is every week the year touches, 52 or 53.
+    levelsShown: [10, 20, 30, 40, "all"],
     card: "activity",
     needs: ["timezone"],
     // Weeks (Monday to Sunday) with activity; the top level is every week the year touches.
@@ -31,6 +34,8 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "every-month",
     name: "Every Month",
+    about: "Activity in each of the last twelve whole months",
+    span: "the twelve whole months before the current one",
     card: "activity",
     needs: ["timezone"],
     // Activity in each of the twelve whole calendar months before the current one, so a month only just begun can't
@@ -50,6 +55,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "long-gate",
     name: "Long Gate",
+    about: "Days in a row with activity",
     card: "activity",
     needs: ["timezone"],
     // The longest run of active days in the year.
@@ -59,6 +65,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "steady",
     name: "Steady",
+    about: "Days with activity in the year",
     card: "activity",
     needs: ["timezone"],
     levels: ladder(25, 50, 100, 150, 200),
@@ -67,6 +74,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "comeback",
     name: "Comeback",
+    about: "Active again after 30 or more days with none",
     card: "activity",
     needs: ["timezone"],
     // Active again after 30 or more days with no activity, with activity before them in the year.
@@ -78,6 +86,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "weekends-off",
     name: "Weekends Off",
+    about: "Whole weekends off after a week with activity",
     card: "activity",
     needs: ["timezone"],
     // Whole weekends in the year, Saturday and Sunday, with no activity on either day, after a week with activity

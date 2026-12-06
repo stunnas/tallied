@@ -169,9 +169,11 @@ export {
   SHOWN_TROPHIES,
   shownTrophies,
   TROPHY_CARDS,
+  TROPHY_GUIDE,
   TROPHY_IDS,
   type Trophy,
   type TrophyCard,
+  type TrophyGuide,
   type TrophySetting,
   trophies,
 } from "./trophies/trophies.ts";

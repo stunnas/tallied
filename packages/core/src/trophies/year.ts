@@ -109,6 +109,16 @@ export function yearOf(file: DataFile): Year {
 export interface Definition {
   readonly id: string;
   readonly name: string;
+  /** How it's earned, in a short line, as the examples gallery and the dashboard write it. */
+  readonly about: string;
+  /** The unit of its levels when they're shares: "%". */
+  readonly unit?: "%";
+  /** What it reads when that isn't the card's year, such as "the twelve whole months before the current one". */
+  readonly span?: string;
+  /** The least it reads from, for a trophy that reads nothing from less, such as "10 commits or more". */
+  readonly from?: string;
+  /** Its levels as they're written, for a trophy whose levels depend on the year, such as Full Tally's top. */
+  readonly levelsShown?: readonly (number | "all")[];
   readonly card: TrophyCard;
   readonly needs?: readonly TrophySetting[];
   /** The five levels' thresholds, lowest first; left out for a trophy without levels, earned when `measure` is 1. */

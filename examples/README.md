@@ -16,6 +16,7 @@ fails when they're out of date.
 - [Ledger layout](#ledger-layout)
 - [Presets in light and dark](#presets-in-light-and-dark)
 - [Language colors and marks](#language-colors-and-marks)
+- [Trophies](trophies/README.md): every trophy, how it's earned and its levels, each on its own page
 
 ## Signal layout
 

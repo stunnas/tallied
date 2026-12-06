@@ -88,8 +88,9 @@ TSX counts as TypeScript.
 ### Trophies
 
 The profile card shows up to three trophies you've earned, such as `night-owl`, `early-bird`, `polyglot`,
-`merge-train`, `full-tally`, `shipper` or `test-minded`. By default it picks your highest; to choose which of your
-earned ones show, in order (a picked trophy shows once you've earned it):
+`merge-train`, `full-tally`, `shipper` or `test-minded`. [Every trophy](examples/trophies/README.md), with how it's
+earned and its levels, is in the examples. By default the card picks your highest; to choose which of your earned ones
+show, in order (a picked trophy shows once you've earned it):
 
 ```yaml
 cards:

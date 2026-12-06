@@ -48,6 +48,7 @@ export { type RhythmFigures, rhythmCard } from "./cards/rhythm.tsx";
 export { PRESET_COLORED } from "./cards/shared/language-colors.ts";
 export { type SplitFigures, type SplitSide, splitCard } from "./cards/split.tsx";
 export { type IconShape, TROPHY_ICONS } from "./cards/trophy-icons.ts";
+export { type TrophyTileFigures, trophyTile } from "./cards/trophy-tile.tsx";
 export {
   FONT_DATA_URL,
   MAX_CARD_BYTES,

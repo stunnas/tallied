@@ -8,12 +8,14 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "shipped",
     name: "Shipped",
+    about: "A release published",
     card: "projects",
     measure: (year) => earnedIf(year.releases.releases > 0),
   },
   {
     id: "shipper",
     name: "Shipper",
+    about: "Releases published",
     card: "projects",
     levels: ladder(2, 3, 5, 10, 25),
     measure: (year) => year.releases.releases,
@@ -21,6 +23,9 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "test-minded",
     name: "Test Minded",
+    about: "Lines changed in test files",
+    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    unit: "%",
     card: "projects",
     // The share of lines changed in tests, in percent, from 1,000 lines or more.
     levels: ladder(10, 20, 30, 40, 50),
@@ -32,6 +37,8 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "starred",
     name: "Starred",
+    about: "Stars on your most-starred repo",
+    span: "the stars as they are when the data file is made",
     card: "projects",
     // The most stars on one public or named repo as of the file's day, never saying which.
     levels: ladder(5, 10, 25, 50, 100),
@@ -40,6 +47,8 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "followed",
     name: "Followed",
+    about: "Followers",
+    span: "the followers as they are when the data file is made",
     card: "projects",
     // Followers as of the file's day.
     levels: ladder(5, 10, 25, 50, 100),
@@ -48,6 +57,7 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "many-projects",
     name: "Many Projects",
+    about: "Repos with activity",
     card: "projects",
     // Repos with activity, counted from per-repo rows, so never naming one.
     levels: ladder(2, 3, 5, 7, 10),

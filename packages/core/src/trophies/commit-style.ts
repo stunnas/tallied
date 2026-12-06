@@ -18,6 +18,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "committed",
     name: "Committed",
+    about: "Commits in the year, merges skipped",
     card: "commit-style",
     levels: ladder(50, 100, 250, 500, 1000),
     measure: (year) => year.style.commits,
@@ -25,6 +26,9 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "tidy-history",
     name: "Tidy History",
+    about: "Commits following Conventional Commits",
+    from: `${MIN_SAMPLE} commits or more`,
+    unit: "%",
     card: "commit-style",
     // The share of Conventional Commits, in percent, from 10 commits or more.
     levels: ladder(50, 60, 70, 80, 90),
@@ -33,6 +37,8 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "small-steps",
     name: "Small Steps",
+    about: "A median commit under 50 lines",
+    from: `${MIN_SAMPLE} commits or more`,
     card: "commit-style",
     // A median commit under 50 lines changed.
     measure: (year) => medianUnder(year.style.sizes ?? [], 50),
@@ -40,6 +46,8 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "clear-subjects",
     name: "Clear Subjects",
+    about: "A median subject under 50 characters",
+    from: `${MIN_SAMPLE} commits or more`,
     card: "commit-style",
     // A median subject under 50 characters.
     measure: (year) => medianUnder(year.style.subjectLengths, 50),
@@ -47,6 +55,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "fixer",
     name: "Fixer",
+    about: "Commits typed fix",
     card: "commit-style",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (y) => typeCount(y, "fix"),
@@ -54,6 +63,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "builder",
     name: "Builder",
+    about: "Commits typed feat",
     card: "commit-style",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (y) => typeCount(y, "feat"),
@@ -61,6 +71,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "docs-keeper",
     name: "Docs Keeper",
+    about: "Commits typed docs",
     card: "commit-style",
     levels: ladder(3, 5, 10, 25, 50),
     measure: (y) => typeCount(y, "docs"),
@@ -68,6 +79,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "refactorer",
     name: "Refactorer",
+    about: "Commits typed refactor",
     card: "commit-style",
     levels: ladder(3, 5, 10, 25, 50),
     measure: (y) => typeCount(y, "refactor"),

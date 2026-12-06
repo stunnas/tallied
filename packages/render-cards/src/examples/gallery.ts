@@ -24,6 +24,7 @@ import { PRESET_COLORED } from "../cards/shared/language-colors.ts";
 import { splitCard } from "../cards/split.tsx";
 import { escapeAttribute } from "../escape.ts";
 import { ACTIVITY, COMMIT_STYLE, LANGUAGES, PROFILE, PROJECTS, PULL_REQUESTS, RHYTHM, SPLIT } from "./figures.ts";
+import { TROPHIES_DIR, trophyFiles, trophyPages } from "./trophies.ts";
 
 /** Each card: the file name a run publishes it under, its title, its renderer, and how to draw it in a look. */
 export const GALLERY_CARDS = [
@@ -260,6 +261,7 @@ export function galleryReadme(alts: ReadonlyMap<string, string>): string {
     "fails when they're out of date.",
     "",
     ...gallerySections().map((section) => `- [${section.heading}](#${anchor(section.heading)})`),
+    `- [Trophies](${TROPHIES_DIR}/README.md): every trophy, how it's earned and its levels, each on its own page`,
     "",
   ];
   for (const section of gallerySections()) {
@@ -283,15 +285,17 @@ export function galleryReadme(alts: ReadonlyMap<string, string>): string {
   return lines.join("\n");
 }
 
-/** Draws the whole gallery: every card's SVG by its path under examples/, then the README. */
-export async function renderGallery(fontsDir: URL): Promise<{ files: Map<string, string>; readme: string }> {
+/** Draws the whole gallery: every file by its path under examples/, the cards, the trophies and their pages. */
+export async function renderGallery(fontsDir: URL): Promise<Map<string, string>> {
   const files = new Map<string, string>();
   const alts = new Map<string, string>();
-  for (const file of galleryFiles()) {
+  for (const file of [...galleryFiles(), ...trophyFiles()]) {
     // No remote fonts: the made-up figures need only the fonts the repo keeps.
     const drawn = await renderCard(file.spec, fontsDir);
     files.set(file.path, drawn.svg);
     alts.set(file.path, drawn.alt);
   }
-  return { files, readme: galleryReadme(alts) };
+  files.set("README.md", galleryReadme(alts));
+  for (const [path, text] of trophyPages(alts)) files.set(path, text);
+  return files;
 }
