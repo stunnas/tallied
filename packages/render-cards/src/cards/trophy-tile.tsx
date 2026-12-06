@@ -3,7 +3,8 @@
 // under it (one stroke per level, the fifth striking the four before it; earned strokes in `play`, the rest in the
 // subtle border; a trophy not yet earned has its badge in the subtle border too), then its name, how it's earned, the least it reads from when it has one, and its levels. A header
 // names the card it belongs to. It's drawn the same in every layout but for the header's wordmark, and at the narrow
-// width (the gallery's index and each trophy's page show it there).
+// width (the gallery's index and each trophy's page show it there). Every tile is the same height, so tiles drawn
+// side by side line up.
 //
 // It takes figures, not the data file: what each trophy is and how it's earned is core's job (core's TROPHY_GUIDE), and
 // the caller writes the levels line.
@@ -100,6 +101,16 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
   };
 }
 
+/**
+ * The body's height on every tile: its name, how it's earned on up to two lines (breakInTwo), its minimum and its
+ * levels, or the badge with its tally, whichever is taller.
+ */
+const TILE_BODY_HEIGHT = Math.max(
+  (["title", "body", "body", "caption", "label-mono"] as const).reduce((h, style) => h + lineHeight(style), 0) +
+    TILE.lines * 4,
+  TILE.box + TILE.tallyGap + TILE.tally.h,
+);
+
 /** Where the tile's text column starts, in px from the safe area's left: past the badge and its gap. */
 export const TILE_TEXT_X = TILE.box + TILE.gap;
 
@@ -146,6 +157,7 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
       ) : null}
     </>
   );
-  const badgeHeight = TILE.box + (f.maxLevel === 5 ? TILE.tallyGap + TILE.tally.h : 0);
-  return { height: Math.max(textHeight, badgeHeight), tree: [badge, ...texts] };
+  // Every tile is the same height, the most any trophy's lines can take, so tiles side by side line up; the text sits
+  // at the top and any room it doesn't use is left below it.
+  return { height: Math.max(textHeight, TILE_BODY_HEIGHT), tree: [badge, ...texts] };
 }

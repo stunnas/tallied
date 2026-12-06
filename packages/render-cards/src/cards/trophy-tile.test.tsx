@@ -51,6 +51,21 @@ describe("the trophy tile", () => {
     120_000,
   );
 
+  test.each(PRESETS.flatMap((preset) => CARD_LAYOUTS.map((layout) => [preset, layout] as const)))(
+    "%s preset, %s layout: every trophy's tile is the same height, so tiles side by side line up",
+    async (preset, layout) => {
+      const heights = new Set<number>();
+      for (const figures of ALL)
+        heights.add((await renderCard(trophyTile(figures, look({ preset, layout })), FONTS)).height);
+      const { levels: _, from: __, ...bare } = ALL[0] as TrophyTileFigures;
+      heights.add(
+        (await renderCard(trophyTile({ ...bare, level: 1, maxLevel: 1 }, look({ preset, layout })), FONTS)).height,
+      );
+      expect(heights.size).toBe(1);
+    },
+    120_000,
+  );
+
   test("draws one tally stroke in play per level, the fifth across the four, and none for a one-level trophy", async () => {
     const played = async (figures: TrophyTileFigures) => {
       const svg = (await renderCard(trophyTile(figures, look()), FONTS)).svg;
