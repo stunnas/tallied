@@ -90,7 +90,7 @@ leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone,
 haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
 choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
 the repo selection of that owner's App install or fine-grained token keeps it out of the repos, rows and totals (its
-contributions still count in contributions elsewhere, below, as unnamed daily totals, once those are approved); a public repo can't be left out yet, since every
+contributions count in contributions elsewhere, below, as unnamed daily totals, only while no source reads any private repo); a public repo can't be left out yet, since every
 token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
 them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
 
@@ -123,15 +123,14 @@ finds a problem. The Linguist list is in `packages/core/src/languages/`, and `ex
 
 **Contributions elsewhere.** Work in private repos no source can read (another org's, say) can still count, as a daily
 total with no type, repo or owner: the data file's `elsewhere` holds, for each UTC day of the past year, the user's
-contributions GitHub's contribution calendar counts in private repos no source reads. GitHub gives these only while the
-user's profile shows private contributions (its "Include private contributions on my profile" setting), and counts them
-by whole UTC days, so they don't follow the file's time zone. Each source's token sees its own owner's private repos, so
-with several sources the run adds up their counts and takes away, once for each source beyond the first, the count seen
-by the workflow's own token, which reads no private repo when the Tallied repo is public; the run checks that, and
-with a private Tallied repo several sources' contributions elsewhere aren't read (`packages/source-github/src/api/elsewhere.ts`). Every source's
-owner's private repos that its App install or fine-grained token leaves out count here too, unnamed. The figure is
-GitHub's own and may differ from Tallied's counts. Their first
-publish waits for an approving run, like the Split card's.
+contributions GitHub's contribution calendar counts in private repos. GitHub gives these only while the user's profile
+shows private contributions (its "Include private contributions on my profile" setting), and counts them by whole UTC
+days, so they don't follow the file's time zone. GitHub's count holds every private contribution, whatever the token
+asking can read, so it's work no source reads only when no source reads a private repo: Tallied publishes it only
+then, and otherwise leaves it out and says so in the job summary (`packages/source-github/src/api/elsewhere.ts`). With
+sources that read public repos only, an owner's private repos the App install or fine-grained token leaves out count
+here, unnamed. The figure is GitHub's own and may differ from Tallied's counts. Its first publish waits for an
+approving run, like the Split card's.
 
 ## Cards: escaping and the card check
 

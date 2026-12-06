@@ -67,6 +67,20 @@ function elsewhereAnswer(variables: Record<string, unknown>, count: number) {
   return { data: { user } };
 }
 
+/** A client that answers the Elsewhere query with `answer`, and every other query as `client` does. */
+function answeringElsewhere(
+  client: ReturnType<typeof fakeClient>,
+  answer: (variables: Record<string, unknown>) => unknown,
+) {
+  return {
+    ...client,
+    graphql: (query: string, variables: Record<string, unknown>) =>
+      query.startsWith("query Elsewhere")
+        ? Promise.resolve({ errors: [], ...(answer(variables) as object) } as never)
+        : client.graphql(query, variables),
+  } as ReturnType<typeof fakeClient>;
+}
+
 /** A fake GitHub as one source's token sees it. */
 function github(
   owner: { login: string; id: string; databaseId: number },
@@ -114,7 +128,7 @@ function github(
           },
         },
       }),
-      // Contributions it can't read: 5 a day for the user's own token, 3 for the org's.
+      // GitHub's count of private contributions: 5 a day for the user's own token, 3 for the org's, to tell which asked.
       Elsewhere: (variables) => elsewhereAnswer(variables, owner === ME ? 5 : 3),
       ReposById: (variables) => ({
         data: {
@@ -610,7 +624,7 @@ describe("collect", () => {
     expect(result.repos.map((repo) => repo.name)).toContain("acme-labs/client-app");
   });
 
-  test("contributions elsewhere: one source's own count, several sources' sum less the workflow token's", async () => {
+  test("contributions elsewhere: GitHub's count every day, read once with the first source, when no source lists a private repo", async () => {
     const { input } = setup();
     const one = await collect({
       ...input,
@@ -619,100 +633,77 @@ describe("collect", () => {
         schemaVersion: SCHEMA_VERSION,
         sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
       }),
-      clientFor: () => fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan])),
+      clientFor: () => fakeClient(github(ME, "User", [REPOS.tool])),
     });
     expect(one.elsewhere).toHaveLength(365);
     expect(one.elsewhere?.every((day) => day.contributions === 5)).toBe(true);
-    // Two sources: 5 + 3 less the workflow token's 7 (it reads no private repo) leaves 1 a day that no source reads.
-    const pub = fakeGithub({
-      graphql: { Elsewhere: (variables) => elsewhereAnswer(variables, 7) },
-      rest: { "/installation/repositories?per_page=100": { total_count: 1, repositories: [{ private: false }] } },
-    });
+    expect(one.elsewhereLeftOut).toBeUndefined();
+    const mine = github(ME, "User", [REPOS.tool]);
+    const org = github(ORG, "Organization", [REPOS.openTool]);
     const two = await collect({
       ...input,
-      publicToken: "workflow",
-      clientFor: (token) =>
-        token === "workflow"
-          ? fakeClient(pub)
-          : fakeClient(
-              token === "token-one"
-                ? github(ME, "User", [REPOS.tool, REPOS.plan])
-                : github(ORG, "Organization", [REPOS.client]),
-            ),
+      clientFor: (token) => fakeClient(token === "token-one" ? mine : org),
     });
+    // GitHub's count is the same whichever token asks, so it isn't added up across sources.
     expect(two.elsewhere).toHaveLength(365);
-    expect(two.elsewhere?.every((day) => day.contributions === 1)).toBe(true);
+    expect(two.elsewhere?.every((day) => day.contributions === 5)).toBe(true);
+    expect(org.requests.some((r) => r.operation === "Elsewhere")).toBe(false);
   });
 
-  test("contributions elsewhere stop the read, naming the workflow token, when its read fails", async () => {
+  test("contributions elsewhere leave out days GitHub counts none on", async () => {
     const { input } = setup();
-    const pub = fakeGithub({
-      graphql: { Elsewhere: () => ({ data: null, errors: [{ type: "FORBIDDEN" }] }) },
-      rest: { "/installation/repositories?per_page=100": { total_count: 1, repositories: [{ private: false }] } },
+    const fake = github(ME, "User", [REPOS.tool]);
+    const result = await collect({
+      ...input,
+      sources: [{ label: "s1", token: "token-one" }],
+      config: resolveConfig({
+        schemaVersion: SCHEMA_VERSION,
+        sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
+      }),
+      clientFor: () => answeringElsewhere(fakeClient(fake), (variables) => elsewhereAnswer(variables, 0)),
     });
+    expect(result.elsewhere).toEqual([]);
+  });
+
+  test("contributions elsewhere are left out, unread, when any source lists a private repo, since GitHub's count holds its work", async () => {
+    const { input } = setup();
+    for (const [mineRepos, orgRepos] of [
+      [[REPOS.tool, REPOS.plan], [REPOS.openTool]],
+      [[REPOS.tool], [REPOS.client]],
+    ]) {
+      const mine = github(ME, "User", mineRepos as object[]);
+      const org = github(ORG, "Organization", orgRepos as object[]);
+      const result = await collect({
+        ...input,
+        clientFor: (token) => fakeClient(token === "token-one" ? mine : org),
+      });
+      expect(result.elsewhere).toBeUndefined();
+      expect(result.elsewhereLeftOut).toBe(true);
+      expect([...mine.requests, ...org.requests].some((r) => r.operation === "Elsewhere")).toBe(false);
+    }
+  });
+
+  test("contributions elsewhere aren't read, or noted as left out, once narrowed off", async () => {
+    const { input } = setup();
+    const off = await collect({ ...input, config: { ...input.config, contributionsElsewhere: false } });
+    expect(off.elsewhere).toBeUndefined();
+    expect(off.elsewhereLeftOut).toBeUndefined();
+  });
+
+  test("contributions elsewhere stop the read, naming the first source, when its read fails", async () => {
+    const { input } = setup();
+    const fake = github(ME, "User", [REPOS.tool]);
     await expect(
       collect({
         ...input,
-        publicToken: "workflow",
-        clientFor: (token) =>
-          token === "workflow"
-            ? fakeClient(pub)
-            : fakeClient(
-                token === "token-one"
-                  ? github(ME, "User", [REPOS.tool, REPOS.plan])
-                  : github(ORG, "Organization", [REPOS.client]),
-              ),
+        sources: [{ label: "s1", token: "token-one" }],
+        config: resolveConfig({
+          schemaVersion: SCHEMA_VERSION,
+          sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
+        }),
+        clientFor: () => answeringElsewhere(fakeClient(fake), () => ({ data: null, errors: [{ type: "FORBIDDEN" }] })),
       }),
-    ).rejects.toThrow(/^the workflow token: a GraphQL query failed/);
-  });
-
-  test("contributions elsewhere aren't read for several sources when the workflow token reads a private repo", async () => {
-    const { input } = setup();
-    // A private Tallied repo: the workflow token's count would miss it, so it isn't used.
-    const pub = fakeGithub({
-      graphql: { Elsewhere: (variables) => elsewhereAnswer(variables, 7) },
-      rest: { "/installation/repositories?per_page=100": { total_count: 1, repositories: [{ private: true }] } },
-    });
-    const result = await collect({
-      ...input,
-      publicToken: "workflow",
-      clientFor: (token) =>
-        token === "workflow"
-          ? fakeClient(pub)
-          : fakeClient(
-              token === "token-one"
-                ? github(ME, "User", [REPOS.tool, REPOS.plan])
-                : github(ORG, "Organization", [REPOS.client]),
-            ),
-    });
-    expect(result.elsewhere).toBeUndefined();
-    expect(pub.requests.some((r) => r.operation === "Elsewhere")).toBe(false);
-  });
-
-  test("contributions elsewhere aren't read for several sources without the workflow token, or once narrowed off", async () => {
-    const { input } = setup();
-    const both = await collect({
-      ...input,
-      clientFor: (token) =>
-        fakeClient(
-          token === "token-one"
-            ? github(ME, "User", [REPOS.tool, REPOS.plan])
-            : github(ORG, "Organization", [REPOS.client]),
-        ),
-    });
-    expect(both.elsewhere).toBeUndefined();
-    const off = await collect({
-      ...input,
-      config: { ...input.config, contributionsElsewhere: false },
-      publicToken: "workflow",
-      clientFor: (token) =>
-        fakeClient(
-          token === "token-one"
-            ? github(ME, "User", [REPOS.tool, REPOS.plan])
-            : github(ORG, "Organization", [REPOS.client]),
-        ),
-    });
-    expect(off.elsewhere).toBeUndefined();
+    ).rejects.toThrow(/^source s1: a GraphQL query failed/);
   });
 
   test("reads the user as the Tallied repo's owner, by login, with every source's token", async () => {

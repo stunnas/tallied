@@ -1,17 +1,14 @@
-// Contributions elsewhere: the user's contributions in private repos a token can't read, per UTC day, from GitHub's
-// contribution calendar (`restrictedContributionsCount`). Counts only come back: no type, repo or owner. GitHub counts
-// a window by whole UTC days (checked on 2026-12-05: half a day gave the whole day's count), so each day is asked for on
-// its own, DAYS_PER_QUERY days to a query, each under its own alias. A count is 0 unless the user's profile shows
-// private contributions, GitHub's own setting.
+// Contributions elsewhere: the user's contributions in private repos, per UTC day, from GitHub's contribution calendar
+// (`restrictedContributionsCount`). Counts only come back: no type, repo or owner. GitHub counts a window by whole UTC
+// days (checked on 2026-12-05: half a day gave the whole day's count), so each day is asked for on its own,
+// DAYS_PER_QUERY days to a query, each under its own alias. A count is 0 unless the user's profile shows private
+// contributions, GitHub's own setting.
 //
-// A token's count covers every private repo it can't read, so with several sources each one's count holds the other
-// sources' private work too. Sources never share an owner, so the work no source reads is the sum of the sources'
-// counts less the count of a token that reads no private repo once for each source beyond the first: elsewhereByDay
-// does that sum, never below 0. The workflow's own token reads no private repo when the Tallied repo is public, which
-// privateRepoAccess checks before its count is used; otherwise, with several sources, the counts aren't read.
+// The count holds every private contribution, whatever the token can read: checked on 2026-12-06 with a token that
+// reads all of the user's private repos, whose count still held all their private work and named none of those repos.
+// So it is work no source reads only when no source reads a private repo, and collect publishes it only then.
 //
-// Each source's count also holds the work in its owner's private repos its token leaves out (an App install's or
-// fine-grained token's repo selection), so those count here too, unnamed, with any number of sources.
+// privateRepoAccess, below, is the live check's: it proves its token reads public data only.
 
 import type { Client } from "./client.ts";
 import { query, SourceError } from "./errors.ts";
@@ -23,7 +20,7 @@ const INSTALLATION_REPOS_PATH = "/installation/repositories?per_page=100";
  * Whether the token can read a private repo: "none" when its installation lists only repos GitHub marks public, "some"
  * when it lists any other, and "unknown" when GitHub refuses the read (the token isn't an installation's), doesn't
  * answer, answers something else, or lists more repos than one page: anything but "none" isn't proven public, so the
- * live check stops and collect skips several sources' contributions elsewhere.
+ * live check stops.
  */
 export async function privateRepoAccess(client: Client): Promise<"none" | "some" | "unknown"> {
   let answer: { total_count?: unknown; repositories?: unknown };
@@ -46,7 +43,7 @@ export function pastYearUtcDays(now: Date): string[] {
   return Array.from({ length: 365 }, (_, i) => new Date(today - (364 - i) * 86_400_000).toISOString().slice(0, 10));
 }
 
-/** Each day's count of the user's contributions in private repos the token can't read. */
+/** Each day's count of the user's contributions in private repos, whatever the token can read. */
 export async function restrictedByDay(
   client: Client,
   label: string,
@@ -80,23 +77,4 @@ export async function restrictedByDay(
     });
   }
   return counts;
-}
-
-/**
- * The work no source reads, per day: one source's own count, or, with several, their sum less `publicCounts` (a token
- * that reads no private repo) once for each source beyond the first. Days with none are left out.
- */
-export function elsewhereByDay(
-  sourceCounts: readonly ReadonlyMap<string, number>[],
-  publicCounts: ReadonlyMap<string, number> | undefined,
-): { date: string; contributions: number }[] {
-  const [first, ...rest] = sourceCounts;
-  if (first === undefined) return [];
-  const days: { date: string; contributions: number }[] = [];
-  for (const [date, count] of first) {
-    let total = count;
-    for (const other of rest) total += (other.get(date) ?? 0) - (publicCounts?.get(date) ?? 0);
-    if (total > 0) days.push({ date, contributions: total });
-  }
-  return days;
 }

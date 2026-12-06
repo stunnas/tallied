@@ -64,6 +64,8 @@ export interface ReadRunInput {
   readonly terms?: Pick<LeakTerms, "unnamedOwners" | "emails">;
   /** Problems the sources found, such as a repo the config names that can't be used. Any stops the run. */
   readonly sourceProblems?: readonly string[];
+  /** True when the sources left contributions elsewhere out because one reads a private repo, for the summary. */
+  readonly elsewhereLeftOut?: boolean;
   /** The largest data file allowed, in bytes. Tests lower it. */
   readonly maxDataFileBytes?: number;
   /** Where the cards' fonts come from and where they'll be served; without it, the run draws no cards. */
@@ -156,6 +158,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
   const summary =
     runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) +
+    (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") +
     (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
@@ -186,6 +189,12 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary }
     : { ok: false, problems };
 }
+
+/** The summary's note when contributions elsewhere are on but were left out (source-github's api/elsewhere.ts). */
+export const ELSEWHERE_LEFT_OUT =
+  "\nContributions elsewhere weren't published: a source reads a private repo, and GitHub's count of private " +
+  "contributions would include that repo's work, counting it twice. They're published only when every source reads " +
+  "public repos only.\n";
 
 /** The job summary: what the run published against what was approved. Places in the config only, never values. */
 export function runSummary(

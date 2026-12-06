@@ -5,6 +5,7 @@ import {
   activityOf,
   cardProblems,
   cardsSummary,
+  ELSEWHERE_LEFT_OUT,
   leakProblem,
   readRun,
   runSummary,
@@ -30,7 +31,15 @@ function config(extra = ""): string {
 type Extra = Partial<
   Pick<
     Parameters<typeof readRun>[0],
-    "maxDataFileBytes" | "approved" | "approveWidening" | "activity" | "baseline" | "terms" | "sourceProblems" | "cards"
+    | "maxDataFileBytes"
+    | "approved"
+    | "approveWidening"
+    | "activity"
+    | "baseline"
+    | "terms"
+    | "sourceProblems"
+    | "cards"
+    | "elsewhereLeftOut"
   >
 >;
 const run = (configText: string, extra: Extra = {}) =>
@@ -362,6 +371,20 @@ describe("contributions elsewhere through the run", () => {
     if (!waiting.ok) throw new Error(waiting.problems.join("\n"));
     expect("elsewhere" in JSON.parse(waiting.files[0]?.text ?? "{}")).toBe(false);
     expect(waiting.summary).toContain("/sources: your contributions in private repos no source reads");
+  });
+
+  test("left out because a source reads a private repo, say so in the summary while they're published", async () => {
+    const leftOut = await run(config(), { approveWidening: true, elsewhereLeftOut: true });
+    if (!leftOut.ok) throw new Error(leftOut.problems.join("\n"));
+    expect(leftOut.summary).toContain(ELSEWHERE_LEFT_OUT);
+    expect("elsewhere" in JSON.parse(leftOut.files[0]?.text ?? "{}")).toBe(false);
+    // Not yet approved, they aren't published anyway, so there's nothing to explain.
+    const waiting = await run(config(), { elsewhereLeftOut: true });
+    if (!waiting.ok) throw new Error(waiting.problems.join("\n"));
+    expect(waiting.summary).not.toContain(ELSEWHERE_LEFT_OUT);
+    const read = await run(config(), { approveWidening: true });
+    if (!read.ok) throw new Error(read.problems.join("\n"));
+    expect(read.summary).not.toContain(ELSEWHERE_LEFT_OUT);
   });
 
   test("activityOf carries them from what the sources collected", () => {
