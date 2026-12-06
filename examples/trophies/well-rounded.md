@@ -2,7 +2,7 @@
 
 <img src="well-rounded.svg" alt="Well Rounded trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** 3 languages, each over 10%.
+**How it's earned:** Three languages, each over 10% of lines changed.
 
 It's one of the Languages card's trophies, and reads the past year.
 

@@ -2,7 +2,7 @@
 
 <img src="nine-to-five.svg" alt="Nine to Five trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** 80% of commits 9 to 5, weekdays.
+**How it's earned:** 80% or more of commits on weekdays, 9 am to 5 pm.
 
 It's one of the Rhythm card's trophies, and reads the past year.
 

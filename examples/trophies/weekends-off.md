@@ -2,7 +2,7 @@
 
 <img src="weekends-off.svg" alt="Weekends Off trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Weekends off after an active week.
+**How it's earned:** Whole weekends off after a week with activity.
 
 It's one of the Activity card's trophies, and reads the past year.
 

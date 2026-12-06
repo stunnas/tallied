@@ -71,6 +71,31 @@ describe("the trophy tile", () => {
     120_000,
   );
 
+  test("draws the same three lines on every tile, its levels or One level last, and never its minimum", async () => {
+    const texts = async (figures: TrophyTileFigures) =>
+      (await drawnLines((await renderCard(trophyTile(figures, look()), FONTS)).svg)).map((line) => line.text);
+    const nineToFive = ALL.find((t) => t.id === "nine-to-five");
+    if (nineToFive?.from === undefined) throw new Error("Nine to Five has a minimum in the guide");
+    expect(await texts(nineToFive)).toEqual([
+      "Rhythm trophy",
+      "tallied",
+      "Nine to Five",
+      nineToFive.about,
+      "One level",
+    ]);
+    expect(await texts(NIGHT_OWL)).toEqual([
+      "Rhythm trophy",
+      "tallied",
+      "Night Owl",
+      "Commits from midnight to 5 am",
+      "Levels 5 · 10 · 25 · 50 · 100",
+    ]);
+  });
+
+  test("is 152 px tall: the header, its gap and the three lines, between the card's padding", async () => {
+    expect((await renderCard(trophyTile(NIGHT_OWL, look()), FONTS)).height).toBe(152);
+  });
+
   test("draws one tally stroke in play per level, the fifth across the four, and none for a one-level trophy", async () => {
     const played = async (figures: TrophyTileFigures) => {
       const svg = (await renderCard(trophyTile(figures, look()), FONTS)).svg;
@@ -110,6 +135,8 @@ describe("the trophy tile", () => {
     if (nineToFive === undefined) throw new Error("Nine to Five isn't in the guide");
     const one = await renderCard(trophyTile({ ...nineToFive, level: 0 }, look()), FONTS);
     expect(one.alt).toContain("from 10 commits or more; one level. Not yet earned.");
+    // The alt text says it in full where the tile line is short.
+    expect(one.alt).toContain("80% or more of commits on weekdays, 9 am to 5 pm");
   });
 
   test("refuses a level it can't draw, a trophy with no icon, and a layout that isn't one", () => {

@@ -1,10 +1,9 @@
 /** @jsxImportSource @tallied/render-cards */
-// One trophy on its own, as the approved trophy set draws each one: its icon in a `play` outline with its level tally
-// under it (one stroke per level, the fifth striking the four before it; earned strokes in `play`, the rest in the
-// subtle border; a trophy not yet earned has its badge in the subtle border too), then three lines: its name, how it's
-// earned and its levels ("One level" for a trophy without them). A header names the card it belongs to. It's drawn the
-// same in every layout but for the header's wordmark, and at the narrow width. Every tile draws the same lines at the
-// same height, so tiles side by side line up; a trophy's minimum is in its alt text, not drawn.
+// One trophy on its own, after the approved trophy set: its icon in a `play` outline with its level tally under it (one
+// stroke per level, the fifth striking the four before it; earned strokes in `play`, the rest in the subtle border; a
+// trophy not yet earned has its badge in the subtle border too), then its lines (LINES says which, and why every tile
+// draws the same ones). A header names the card it belongs to. It's drawn the same in every layout but for the
+// header's wordmark, and at the narrow width.
 //
 // It takes figures, not the data file: what each trophy is and how it's earned is core's job (core's TROPHY_GUIDE), and
 // the caller writes the levels line.
@@ -22,8 +21,10 @@ export interface TrophyTileFigures {
   readonly name: string;
   /** The card it belongs to, as its title says it: "Rhythm". */
   readonly card: string;
-  /** How it's earned, in a short line. */
+  /** How it's earned, in a short line: drawn on the tile, so it must fit one line. */
   readonly about: string;
+  /** How it's earned in full, for its alt text, when `about` shortens it; `about` is used without it. */
+  readonly detail?: string;
   /** The least it reads from, such as "10 commits or more", said in its alt text; undefined for any amount. */
   readonly from?: string;
   /** Its levels as written, such as "5 · 10 · 25 · 50 · 100"; undefined for a trophy without levels. */
@@ -63,7 +64,7 @@ function spoken(levels: string): string {
 
 function description(f: TrophyTileFigures): string {
   const parts = [
-    `${f.name}, a trophy on the ${f.card} card: ${f.about}`,
+    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
     ...(f.from === undefined ? [] : [`from ${f.from}`]),
     // Listed with commas, as a screen reader reads "·" as a word or not at all.
     ...(f.levels === undefined ? ["one level"] : [`levels ${spoken(f.levels)}`]),
@@ -99,8 +100,9 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
 
 /**
  * Every tile draws the same three lines, so every tile is the same height and tiles side by side line up: its name,
- * how it's earned on one line (the guide keeps each short enough for the widest face; the tile test fails on a cut
- * line), and its levels, or "One level". Its minimum is in its alt text and on its page, not drawn.
+ * how it's earned on one line (core keeps `about` short enough for the widest face; the tile test fails on a cut line),
+ * and its levels, or "One level". The approved board drew no third line on a one-level trophy; it's added so every
+ * tile matches. Its minimum and the full wording are in its alt text and on its page, not drawn.
  */
 const LINES = ["title", "body", "label-mono"] as const;
 
@@ -132,7 +134,6 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
       />
     );
   });
-  const textHeight = y - TILE.lines;
   const badge = (
     <>
       {trophyBadge({ id: f.id, box: TILE.box, icon: TILE.icon, radius: RADIUS.lg, earned: f.level > 0 })}
@@ -144,5 +145,5 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
     </>
   );
   // A one-level trophy has no tally, so its badge is shorter than the body: the body keeps every tile's height.
-  return { height: Math.max(textHeight, TILE_BODY_HEIGHT), tree: [badge, ...drawn] };
+  return { height: TILE_BODY_HEIGHT, tree: [badge, ...drawn] };
 }

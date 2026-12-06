@@ -2,7 +2,7 @@
 
 <img src="test-minded.svg" alt="Test Minded trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Share of lines in test files.
+**How it's earned:** Share of lines changed in test files.
 
 It's one of the Projects card's trophies, and reads the past year.
 

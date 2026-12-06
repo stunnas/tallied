@@ -2,7 +2,7 @@
 
 <img src="every-day-of-the-week.svg" alt="Every Day of the Week trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** All 7 days over 10% of commits.
+**How it's earned:** Every day of the week over 10% of commits.
 
 It's one of the Rhythm card's trophies, and reads the past year.
 

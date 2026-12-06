@@ -2,7 +2,7 @@
 
 <img src="well-reviewed.svg" alt="Well Reviewed trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** A median first review under a day.
+**How it's earned:** Others' first review of your pull requests under a day, at the median.
 
 It's one of the Pull requests card's trophies, and reads the past year.
 

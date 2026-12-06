@@ -38,6 +38,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
     id: "every-month",
     name: "Every Month",
     about: "Activity in each of 12 months",
+    detail: "Activity in each of the last twelve whole months",
     span: "the twelve whole months before the current one",
     card: "activity",
     needs: ["timezone"],
@@ -78,6 +79,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
     id: "comeback",
     name: "Comeback",
     about: "Back after 30 or more quiet days",
+    detail: "Active again after 30 or more days with none",
     card: "activity",
     needs: ["timezone"],
     // Active again after 30 or more days with no activity, with activity before them in the year.
@@ -90,6 +92,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
     id: "weekends-off",
     name: "Weekends Off",
     about: "Weekends off after an active week",
+    detail: "Whole weekends off after a week with activity",
     card: "activity",
     needs: ["timezone"],
     // Whole weekends in the year, Saturday and Sunday, with no activity on either day, after a week with activity

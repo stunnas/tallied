@@ -2,7 +2,7 @@
 
 <img src="clear-subjects.svg" alt="Clear Subjects trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** A median subject under 50 chars.
+**How it's earned:** A median commit subject under 50 characters.
 
 It's one of the Commit style card's trophies, and reads the past year.
 

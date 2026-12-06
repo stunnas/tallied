@@ -2,7 +2,7 @@
 
 <img src="comeback.svg" alt="Comeback trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Back after 30 or more quiet days.
+**How it's earned:** Active again after 30 or more days with none.
 
 It's one of the Activity card's trophies, and reads the past year.
 

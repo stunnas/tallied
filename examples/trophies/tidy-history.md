@@ -2,7 +2,7 @@
 
 <img src="tidy-history.svg" alt="Tidy History trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Share of Conventional Commits.
+**How it's earned:** Share of commits following Conventional Commits.
 
 It's one of the Commit style card's trophies, and reads the past year.
 

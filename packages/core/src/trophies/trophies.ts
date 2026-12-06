@@ -62,6 +62,8 @@ export interface TrophyGuide {
   readonly name: string;
   readonly card: TrophyCard;
   readonly about: string;
+  /** How it's earned in full, for a trophy's page and alt text: `about` where that says it all. */
+  readonly detail: string;
   /** Its five levels' thresholds, lowest first ("all": every week the year touches); undefined for one without. */
   readonly levels: readonly (number | "all")[] | undefined;
   readonly unit: "%" | undefined;
@@ -77,6 +79,7 @@ export const TROPHY_GUIDE: readonly TrophyGuide[] = DEFINITIONS.map((d) => ({
   name: d.name,
   card: d.card,
   about: d.about,
+  detail: d.detail ?? d.about,
   // A fixed ladder's thresholds, or, for levels that read the year, the ones written out (the guide test checks both).
   levels: d.levels === undefined ? undefined : (d.levelsShown ?? d.levels.fixed),
   unit: d.unit,
