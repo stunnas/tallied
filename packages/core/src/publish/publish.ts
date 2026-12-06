@@ -272,8 +272,7 @@ function withReach(
 function elsewhereDays(days: readonly ElsewhereDay[]): { date: string; contributions: number }[] {
   const byDate = new Map<string, number>();
   for (const day of days) byDate.set(day.date, (byDate.get(day.date) ?? 0) + day.contributions);
-  return [...byDate]
+  return sortedEntries(byDate)
     .filter(([, contributions]) => contributions > 0)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([date, contributions]) => ({ date, contributions }));
 }
