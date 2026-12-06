@@ -66,6 +66,10 @@ describe("the examples gallery's contents", () => {
     const index = pages.get("trophies/README.md") ?? "";
     for (const g of TROPHY_GUIDE) expect([g.id, index.includes(`](${g.id}.md)`)]).toEqual([g.id, true]);
     expect(pages.get("trophies/night-owl.md")).toContain("| 3 | 25 |");
+    // A page says how it's earned in full, though its tile draws the short line.
+    expect(pages.get("trophies/nine-to-five.md")).toContain(
+      "**How it's earned:** 80% or more of commits on weekdays, 9 am to 5 pm.",
+    );
     expect(pages.get("trophies/full-tally.md")).toContain("| 5 | Every week the year touches (52 or 53) |");
     expect(pages.get("trophies/tidy-history.md")).toContain("| 5 | 90% |");
     expect(pages.get("trophies/well-reviewed.md")).toContain("`firstReviewTimes: true`");

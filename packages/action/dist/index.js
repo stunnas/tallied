@@ -20169,7 +20169,8 @@ var ACTIVITY_TROPHIES = [
   {
     id: "every-month",
     name: "Every Month",
-    about: "Activity in each of the last twelve whole months",
+    about: "Activity in each of 12 months",
+    detail: "Activity in each of the last twelve whole months",
     span: "the twelve whole months before the current one",
     card: "activity",
     needs: ["timezone"],
@@ -20200,7 +20201,8 @@ var ACTIVITY_TROPHIES = [
   {
     id: "comeback",
     name: "Comeback",
-    about: "Active again after 30 or more days with none",
+    about: "Back after 30 or more quiet days",
+    detail: "Active again after 30 or more days with none",
     card: "activity",
     needs: ["timezone"],
     measure: (year) => {
@@ -20211,7 +20213,8 @@ var ACTIVITY_TROPHIES = [
   {
     id: "weekends-off",
     name: "Weekends Off",
-    about: "Whole weekends off after a week with activity",
+    about: "Weekends off after an active week",
+    detail: "Whole weekends off after a week with activity",
     card: "activity",
     needs: ["timezone"],
     levels: ladder(5, 10, 20, 30, 40),
@@ -20240,7 +20243,8 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "committed",
     name: "Committed",
-    about: "Commits in the year, merges skipped",
+    about: "Commits, merges skipped",
+    detail: "Commits in the year, merges skipped",
     card: "commit-style",
     levels: ladder(50, 100, 250, 500, 1000),
     measure: (year) => year.style.commits
@@ -20248,7 +20252,8 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "tidy-history",
     name: "Tidy History",
-    about: "Share of commits following Conventional Commits",
+    about: "Share of Conventional Commits",
+    detail: "Share of commits following Conventional Commits",
     from: COMMITS_FROM,
     unit: "%",
     card: "commit-style",
@@ -20266,7 +20271,8 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "clear-subjects",
     name: "Clear Subjects",
-    about: "A median subject under 50 characters",
+    about: "Median subject under 50 characters",
+    detail: "A median commit subject under 50 characters",
     from: COMMITS_FROM,
     card: "commit-style",
     measure: (year) => medianUnder(year.style.subjectLengths, 50)
@@ -20329,7 +20335,8 @@ var LANGUAGE_TROPHIES = [
   {
     id: "well-rounded",
     name: "Well Rounded",
-    about: "Three languages, each over 10% of lines",
+    about: "3 languages each over 10% of lines",
+    detail: "Three languages, each over 10% of lines changed",
     from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.1).length >= 3)
@@ -20337,7 +20344,8 @@ var LANGUAGE_TROPHIES = [
   {
     id: "specialist",
     name: "Specialist",
-    about: "80% or more of lines in one language",
+    about: "80%+ of lines in one language",
+    detail: "80% or more of lines changed in one language",
     from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.some((share) => share >= 0.8))
@@ -20345,7 +20353,8 @@ var LANGUAGE_TROPHIES = [
   {
     id: "bilingual",
     name: "Bilingual",
-    about: "Two languages, each over 30% of lines",
+    about: "2 languages each over 30% of lines",
+    detail: "Two languages, each over 30% of lines changed",
     from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.3).length >= 2)
@@ -20372,7 +20381,8 @@ var PROJECT_TROPHIES = [
   {
     id: "test-minded",
     name: "Test Minded",
-    about: "Share of lines changed in test files",
+    about: "Share of lines changed in tests",
+    detail: "Share of lines changed in test files",
     from: LINES_FROM,
     unit: "%",
     card: "projects",
@@ -20385,7 +20395,8 @@ var PROJECT_TROPHIES = [
   {
     id: "starred",
     name: "Starred",
-    about: "Stars on your most-starred public or named repo",
+    about: "Stars on top public or named repo",
+    detail: "Stars on your most-starred public or named repo",
     span: "the stars as they are when the data file is made",
     card: "projects",
     levels: ladder(5, 10, 25, 50, 100),
@@ -20451,7 +20462,7 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "thorough",
     name: "Thorough",
-    about: "Two comments per review",
+    about: "2 comments per review",
     from: `${MIN_SAMPLE + 1} reviews or more`,
     card: "pull-requests",
     measure: (year) => year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)
@@ -20459,7 +20470,8 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "well-reviewed",
     name: "Well Reviewed",
-    about: "Others' first review under a day, at the median",
+    about: "A median first review under a day",
+    detail: "A median wait under a day for others' first review of your pull requests",
     from: `${MIN_SAMPLE} first reviews or more`,
     card: "pull-requests",
     needs: ["firstReviewTimes"],
@@ -20504,7 +20516,8 @@ var RHYTHM_TROPHIES = [
   {
     id: "nine-to-five",
     name: "Nine to Five",
-    about: "80% of commits on weekdays, 9 am to 5 pm",
+    about: "80%+ of commits 9 to 5, weekdays",
+    detail: "80% or more of commits on weekdays, 9 am to 5 pm",
     from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
@@ -20519,7 +20532,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "deep-work",
     name: "Deep Work",
-    about: "Coding sessions over two hours",
+    about: "Coding sessions over 2 hours",
     card: "rhythm",
     levels: ladder(3, 5, 10, 25, 50),
     measure: (year) => countIn(year.sessions.lengths, (bin) => bin.from > 120)
@@ -20535,7 +20548,8 @@ var RHYTHM_TROPHIES = [
   {
     id: "every-day-of-the-week",
     name: "Every Day of the Week",
-    about: "Every day of the week over 10% of commits",
+    about: "All 7 days over 10% of commits",
+    detail: "Every day of the week over 10% of commits",
     from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
@@ -20562,6 +20576,7 @@ var TROPHY_GUIDE = DEFINITIONS.map((d) => ({
   name: d.name,
   card: d.card,
   about: d.about,
+  detail: d.detail ?? d.about,
   levels: d.levels === undefined ? undefined : d.levelsShown ?? d.levels.fixed,
   unit: d.unit,
   from: d.from,

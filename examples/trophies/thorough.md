@@ -2,7 +2,7 @@
 
 <img src="thorough.svg" alt="Thorough trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Two comments per review.
+**How it's earned:** 2 comments per review.
 
 It's one of the Pull requests card's trophies, and reads the past year.
 

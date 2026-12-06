@@ -2,7 +2,7 @@
 
 <img src="specialist.svg" alt="Specialist trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** 80% or more of lines in one language.
+**How it's earned:** 80% or more of lines changed in one language.
 
 It's one of the Languages card's trophies, and reads the past year.
 

@@ -113,8 +113,13 @@ export function yearOf(file: DataFile): Year {
 export interface Definition {
   readonly id: string;
   readonly name: string;
-  /** How it's earned, in a short line, as the examples gallery writes it (and, later, the dashboard). */
+  /**
+   * How it's earned, in a short line that fits one line of a trophy tile in the widest face: about 34 characters,
+   * Matrix's mono face at the narrow tile's text width (render-cards' tile test fails on a cut line).
+   */
   readonly about: string;
+  /** How it's earned in full, where there's room (a trophy's page, its alt text), when `about` had to shorten it. */
+  readonly detail?: string;
   /** The unit of its levels when they're shares: "%". */
   readonly unit?: "%";
   /** What it reads when that isn't the card's year, such as "the twelve whole months before the current one". */

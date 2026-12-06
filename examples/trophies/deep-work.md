@@ -2,7 +2,7 @@
 
 <img src="deep-work.svg" alt="Deep Work trophy tile, drawn at its top level" dir="auto">
 
-**How it's earned:** Coding sessions over two hours.
+**How it's earned:** Coding sessions over 2 hours.
 
 It's one of the Rhythm card's trophies, and reads the past year.
 
