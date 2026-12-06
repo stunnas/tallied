@@ -5,15 +5,18 @@
 // - commits: non-merge commits in the year, as the Commit style card and the Committed trophy count them
 //   (metrics/time-and-style.ts's commitStyle).
 // - PRs merged and reviews: added up over the year, from the all-groups rows.
-// - streak: the current streak, active days in a row up to the file's day.
+// - streak: the current streak, active days in a row up to the file's day, counting days active only in contributions
+//   elsewhere on a card over all groups.
 // - languages: up to four by lines changed and Other, from languages.top (at most four, which the card's colors
 //   allow; year.ts's CARD_LANGUAGES) and languages.minShare.
 // - trophies: up to SHOWN_TROPHIES, as shownTrophies picks them, from cards.trophies when it names any.
 // - login: a GitHub login, or it throws.
 // - repos: the public repos the file names, and the private ones counted only when private.showCount publishes it.
+// - elsewhere: the year's contributions elsewhere (year.ts's elsewhereIn), on a card over all groups, left out when none.
 //
 // With a scope (cards/scope.ts), commits, PRs merged, reviews, the streak and languages count only that group or repo;
-// trophies, which the whole account earns, are left out, and repos is undefined, since the card names its scope.
+// trophies, which the whole account earns, are left out, and repos is undefined, since the card names its scope;
+// contributions elsewhere, which no group or repo owns, are left out too.
 
 import { activityCounts, linesAndLanguages } from "../metrics/core-metrics.ts";
 import { commitStyle, streaks } from "../metrics/time-and-style.ts";
