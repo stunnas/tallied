@@ -10255,7 +10255,7 @@ var SourceLabel = String2({
 });
 var SourceSecret = String2({
   pattern: "^TALLIED_SOURCE_[1-9][0-9]?$",
-  description: "The name of the secret holding this source's read-only token, in the tallied-sources environment. Never a value."
+  description: "The name of the environment variable that gives the read step this source's read-only token: one the workflow makes from the run App, or the tallied-sources environment secret of that name holding a fine-grained token. Never a value."
 });
 var RepoNodeId = String2({
   pattern: "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
@@ -34717,7 +34717,7 @@ async function readRun(input) {
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
 var ELSEWHERE_LEFT_OUT = `
-Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions includes work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
+Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions can include work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
 function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
   const lines = ["## Tallied", ""];
