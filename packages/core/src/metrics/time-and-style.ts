@@ -84,13 +84,18 @@ export interface CommitStyleSummary {
   readonly subjectLengths: readonly CountBin[];
 }
 
-export function streaks(file: DataFile, scope: MetricScope = {}): Streaks {
+/**
+ * Active days in a row. `also` adds days active only elsewhere (contributions elsewhere, cards/year.ts), which the
+ * cards count; nothing else does.
+ */
+export function streaks(file: DataFile, scope: MetricScope = {}, also: ReadonlySet<string> = new Set()): Streaks {
   const last = scope.to ?? generatedDay(file);
   const active = new Set(
     rowsIn(file, { ...scope, to: last })
       .filter(isActive)
       .map((row) => row.date),
   );
+  for (const day of also) if (day <= last && (scope.from === undefined || day >= scope.from)) active.add(day);
   const days = [...active].sort();
   let longest = 0;
   let longestFrom: string | undefined;

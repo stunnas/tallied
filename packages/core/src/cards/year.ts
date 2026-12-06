@@ -54,3 +54,21 @@ export function cardRepos(file: DataFile): { readonly public: number; readonly p
     ...(file.privateRepos === undefined ? {} : { private: file.privateRepos }),
   };
 }
+
+/**
+ * The days in a span with contributions elsewhere (the data file's `elsewhere`, UTC days, published once approved), and
+ * their total: work in private repos no source reads, which counts toward a card's active days and streaks. None for
+ * a scoped card, since that work belongs to no group or repo.
+ */
+export function elsewhereIn(
+  file: DataFile,
+  span: { readonly from: string; readonly to: string },
+  scoped: boolean,
+): { readonly days: ReadonlySet<string>; readonly contributions: number } {
+  if (scoped) return { days: new Set(), contributions: 0 };
+  const inSpan = (file.elsewhere ?? []).filter((day) => day.date >= span.from && day.date <= span.to);
+  return {
+    days: new Set(inSpan.map((day) => day.date)),
+    contributions: inSpan.reduce((sum, day) => sum + day.contributions, 0),
+  };
+}

@@ -26,6 +26,7 @@ function weeks(days: (i: number) => number = (i) => i % 8): ActivityFigures["wee
   return Array.from({ length: 53 }, (_, i) => ({
     monday: new Date(Date.UTC(2025, 11, 1 + i * 7)).toISOString().slice(0, 10),
     activeDays: days(i),
+    elsewhereDays: 0,
   }));
 }
 
@@ -51,6 +52,17 @@ const cases = CARD_LAYOUTS.flatMap((layout) =>
 describe.each([
   ["languages", (l: CardLook) => languagesCard(LANGUAGES, l)],
   ["activity", (l: CardLook) => activityCard(ACTIVITY, l)],
+  [
+    "activity, with contributions elsewhere,",
+    (l: CardLook) =>
+      activityCard(
+        {
+          ...ACTIVITY,
+          weeks: ACTIVITY.weeks.map((week) => ({ ...week, elsewhereDays: Math.min(1, week.activeDays) })),
+        },
+        l,
+      ),
+  ],
 ] as const)("the %s card", (_, make) => {
   test.each(cases)("%s layout, %s, %s: passes the card check, and every line fits", async (layout, preset, width) => {
     const card = await renderCard(make({ layout, preset, mode: "auto", width }), FONTS);
@@ -318,6 +330,42 @@ describe("the activity card", () => {
     expect(groups.filter(([, color]) => color === "play")).toHaveLength(1);
     // Seven idle weeks in the tally, and one more dot in the key.
     expect(card.svg.match(/<circle class="fill-text-muted"/g)).toHaveLength(8);
+  });
+
+  test("draws days active only elsewhere as dashed strokes after the week's read days, with a key entry and alt text", async () => {
+    // Every week: 3 days the run read and 2 only elsewhere, so the 4th and 5th strokes (the gate) are dashed.
+    const weeksElsewhere = weeks(() => 5).map((week) => ({ ...week, elsewhereDays: 2 }));
+    const card = await render({ ...ACTIVITY, weeks: weeksElsewhere });
+    const groups = [...card.svg.matchAll(/<g class="stroke-(accent|play)"[^>]*>(.*?)<\/g>/g)];
+    expect(groups).toHaveLength(53);
+    for (const [, , body] of groups) {
+      const lines = (body ?? "").match(/<line [^>]*\/>/g) ?? [];
+      expect(lines.map((line) => line.includes("stroke-dasharray"))).toEqual([false, false, false, true, true]);
+    }
+    expect((await drawnLines(card.svg)).map((l) => l.text)).toContain("Only in private repos no source reads");
+    expect(card.alt).toContain("active only in private repos no source reads, drawn dashed");
+    const plain = await render(ACTIVITY);
+    expect(plain.svg).not.toContain("stroke-dasharray");
+    expect(plain.alt).not.toContain("elsewhere");
+    // One such day in the year is said in the singular.
+    const one = await render({
+      ...ACTIVITY,
+      weeks: weeks((i) => (i === 52 ? 2 : 0)).map((w, i) => ({ ...w, elsewhereDays: i === 52 ? 1 : 0 })),
+    });
+    expect(one.alt).toContain("One of them was active only in private repos no source reads");
+    // A full week with 3 elsewhere days: the last three strokes, the 5th (the gate) included, are dashed.
+    const full = await render({ ...ACTIVITY, weeks: weeks(() => 7).map((w) => ({ ...w, elsewhereDays: 3 })) });
+    const body = full.svg.match(/<g class="stroke-accent"[^>]*>(.*?)<\/g>/)?.[1] ?? "";
+    expect((body.match(/<line [^>]*\/>/g) ?? []).map((line) => line.includes("stroke-dasharray"))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect((await drawnLines(plain.svg)).map((l) => l.text)).not.toContain("Only in private repos no source reads");
   });
 
   test("underlines this week, so it stands out by shape where play and accent are one color", async () => {

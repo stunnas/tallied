@@ -55,7 +55,7 @@ const cards = (scope: ScopeLabel): readonly (readonly [string, string, (look: Ca
           streak: 2,
           longest: 5,
           activeDays: 40,
-          weeks: [{ monday: "2026-11-30", activeDays: 2 }],
+          weeks: [{ monday: "2026-11-30", activeDays: 2, elsewhereDays: 0 }],
           timezone: undefined,
           scope,
         },

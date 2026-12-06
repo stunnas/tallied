@@ -13400,9 +13400,12 @@ function sizeBins(file, scope, sizesOf) {
 
 // packages/core/src/metrics/time-and-style.ts
 var CALENDAR_DAYS = 365;
-function streaks(file, scope = {}) {
+function streaks(file, scope = {}, also = new Set) {
   const last = scope.to ?? generatedDay(file);
   const active = new Set(rowsIn(file, { ...scope, to: last }).filter(isActive).map((row) => row.date));
+  for (const day of also)
+    if (day <= last && (scope.from === undefined || day >= scope.from))
+      active.add(day);
   const days = [...active].sort();
   let longest = 0;
   let longestFrom;
@@ -19400,6 +19403,15 @@ function cardRepos(file) {
     ...file.privateRepos === undefined ? {} : { private: file.privateRepos }
   };
 }
+function elsewhereIn(file, span, scoped) {
+  if (scoped)
+    return { days: new Set, contributions: 0 };
+  const inSpan = (file.elsewhere ?? []).filter((day) => day.date >= span.from && day.date <= span.to);
+  return {
+    days: new Set(inSpan.map((day) => day.date)),
+    contributions: inSpan.reduce((sum, day) => sum + day.contributions, 0)
+  };
+}
 
 // packages/core/src/cards/scope.ts
 function scopeTarget(scope) {
@@ -19441,18 +19453,26 @@ function resolveCardScope(file, entry, keyOfId) {
 function activityFigures(file, scope) {
   const { from, to } = pastYear(file);
   const target = scopeTarget(scope);
-  const active = new Set(rowsIn(file, { from, to, ...target }).filter(isActive).map((row) => row.date));
+  const read = new Set(rowsIn(file, { from, to, ...target }).filter(isActive).map((row) => row.date));
+  const elsewhere = elsewhereIn(file, { from, to }, scope !== undefined).days;
+  const active = new Set([...read, ...elsewhere]);
   const weeks = [];
   for (let monday = addDays(from, -weekdayOf(from));monday <= to; monday = addDays(monday, 7)) {
     let days = 0;
-    for (let n = 0;n < 7; n++)
-      if (active.has(addDays(monday, n)))
-        days += 1;
-    weeks.push({ monday, activeDays: days });
+    let only = 0;
+    for (let n = 0;n < 7; n++) {
+      const day = addDays(monday, n);
+      if (day < from || day > to || !active.has(day))
+        continue;
+      days += 1;
+      if (!read.has(day))
+        only += 1;
+    }
+    weeks.push({ monday, activeDays: days, elsewhereDays: only });
   }
   return {
-    streak: streaks(file, { to, ...target }).current,
-    longest: streaks(file, { from, to, ...target }).longest,
+    streak: streaks(file, { to, ...target }, elsewhere).current,
+    longest: streaks(file, { from, to, ...target }, elsewhere).longest,
     activeDays: active.size,
     weeks,
     timezone: file.timezoneSet ? file.timezone : undefined,
@@ -20441,17 +20461,22 @@ function profileFigures(file, config, login, scope) {
   const { from, to } = pastYear(file);
   const target = scopeTarget(scope);
   const counts = activityCounts(file, { from, to, ...target });
+  const elsewhere = elsewhereIn(file, { from, to }, scope !== undefined);
   const languages = linesAndLanguages(file, cardLanguageSettings(config), { from, to, ...target }).languages;
   const figures = {
     login,
     commits: commitStyle(file, { from, to, ...target }).commits,
     prsMerged: counts.prsMerged,
     reviews: counts.reviews,
-    streak: streaks(file, { to, ...target }).current,
+    streak: streaks(file, { to, ...target }, elsewhere.days).current,
     languages: (languages ?? []).map(({ name, share }) => withColor({ name, share }, config.cards.languageColorOverrides)),
     trophies: scope === undefined ? shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name })) : []
   };
-  return scope === undefined ? { ...figures, repos: cardRepos(file) } : { ...figures, scope: scopeLabel(file, scope) };
+  return scope === undefined ? {
+    ...figures,
+    repos: cardRepos(file),
+    ...elsewhere.contributions > 0 ? { elsewhere: elsewhere.contributions } : {}
+  } : { ...figures, scope: scopeLabel(file, scope) };
 }
 // packages/core/src/cards/projects.ts
 var TOP_REPOS = 3;
@@ -31300,6 +31325,7 @@ var WEEKS = "WEEKS";
 var TALLY_ROWS = { narrow: 5, wide: 2 };
 var days = (n) => plural2(n, "day", "days");
 var activeWeeks = (figures) => figures.weeks.filter((week) => week.activeDays > 0).length;
+var elsewhereDays2 = (figures) => figures.weeks.reduce((sum, week) => sum + week.elsewhereDays, 0);
 var weeksPerRow = (figures, rowCount) => Math.ceil(figures.weeks.length / rowCount);
 function rowLabels(figures, rowCount) {
   const perRow = weeksPerRow(figures, rowCount);
@@ -31323,14 +31349,21 @@ function textsOf(figures) {
       { label: "Weeks active", value: weeks }
     ],
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
-    key: { marks: "Each mark is a day with activity; five make a gate", none: "No activity", now: "This week" },
+    key: {
+      marks: "Each mark is a day with activity; five make a gate",
+      none: "No activity",
+      now: "This week",
+      ...elsewhereDays2(figures) > 0 ? { elsewhere: "Only in private repos no source reads" } : {}
+    },
     meta: withScope(`${plural2(figures.activeDays, "active day", "active days")} · days in ${figures.timezone ?? "UTC"}`, figures.scope)
   };
 }
 function description(figures) {
   const zone = figures.timezone === undefined ? "UTC (no time zone set)" : figures.timezone;
   const now = figures.weeks.at(-1)?.activeDays ?? 0;
-  return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural2(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks. This week so far: ${plural2(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
+  const only = elsewhereDays2(figures);
+  const elsewhere = only === 0 ? "" : ` ${only === 1 ? "One of them was" : `${count(only)} of them were`} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
+  return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural2(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural2(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 function activityCard(figures, look) {
   if (!Object.hasOwn(LAYOUTS, look.layout))
@@ -31344,7 +31377,7 @@ function activityCard(figures, look) {
     texts: [
       ...layout.texts(t),
       ...t.labels[look.width].map((text) => ({ style: "label-mono", text })),
-      ...Object.values(t.key).map((text) => ({ style: "caption", text })),
+      ...Object.values(t.key).flatMap((text) => text === undefined ? [] : [{ style: "caption", text }]),
       ...metaTexts(t.meta)
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look)
@@ -31404,6 +31437,7 @@ function ledger(ctx, figures, t, look) {
     meta3(ctx, t.meta, w, { ruled: false })
   ], 0);
 }
+var DASH = "1 4.5";
 var GLYPH = {
   width: 26,
   height: 30,
@@ -31442,7 +31476,7 @@ function tally(ctx, figures, t, w, look) {
           children: [
             /* @__PURE__ */ jsx("g", {
               transform: `translate(${x} ${TALLY.padY}) scale(${scale})`,
-              children: glyph(week.activeDays, now)
+              children: glyph(week.activeDays, week.elsewhereDays, now)
             }, undefined, false, undefined, this),
             now ? /* @__PURE__ */ jsx("rect", {
               class: "fill-play",
@@ -31467,7 +31501,7 @@ function tally(ctx, figures, t, w, look) {
     children: trees
   }, undefined, false, undefined, this) };
 }
-function glyph(activeDays, now) {
+function glyph(activeDays, elsewhereDays, now) {
   if (activeDays <= 0) {
     return /* @__PURE__ */ jsx("circle", {
       class: "fill-text-muted",
@@ -31477,23 +31511,28 @@ function glyph(activeDays, now) {
     }, undefined, false, undefined, this);
   }
   const n = Math.min(activeDays, 7);
-  const uprights = GLYPH.uprights.slice(0, n > 4 ? n - 1 : n);
+  const read = n - Math.min(Math.max(elsewhereDays, 0), n);
+  const strokes = Array.from({ length: n }, (_, i) => {
+    const day = i + 1;
+    const shape = day === 5 ? GLYPH.gate : {
+      x1: GLYPH.uprights[day > 5 ? day - 2 : day - 1] ?? 0,
+      y1: GLYPH.top,
+      x2: GLYPH.uprights[day > 5 ? day - 2 : day - 1] ?? 0,
+      y2: GLYPH.bottom
+    };
+    return { shape, read: day <= read };
+  });
   return /* @__PURE__ */ jsx("g", {
     class: now ? "stroke-play" : "stroke-accent",
     "stroke-width": STROKE,
     "stroke-linecap": "round",
-    children: [
-      uprights.map((x) => /* @__PURE__ */ jsx("line", {
-        x1: x,
-        y1: GLYPH.top,
-        x2: x,
-        y2: GLYPH.bottom
-      }, undefined, false, undefined, this)),
-      n >= 5 ? /* @__PURE__ */ jsx("line", {
-        ...GLYPH.gate
-      }, undefined, false, undefined, this) : null
-    ]
-  }, undefined, true, undefined, this);
+    children: strokes.map(({ shape, read: isRead }) => isRead ? /* @__PURE__ */ jsx("line", {
+      ...shape
+    }, undefined, false, undefined, this) : /* @__PURE__ */ jsx("line", {
+      "stroke-dasharray": DASH,
+      ...shape
+    }, undefined, false, undefined, this))
+  }, undefined, false, undefined, this);
 }
 function key(ctx, t, w) {
   const swatch = SPACE[3];
@@ -31551,6 +31590,33 @@ function key(ctx, t, w) {
       }, undefined, true, undefined, this)
     }
   ];
+  if (t.key.elsewhere !== undefined) {
+    const elsewhere = ctx.fit("caption", t.key.elsewhere, w - swatch - SPACE[2]);
+    items.push({
+      width: swatch + SPACE[2] + elsewhere.width,
+      tree: /* @__PURE__ */ jsx(Fragment, {
+        children: [
+          /* @__PURE__ */ jsx("line", {
+            class: "stroke-accent",
+            "stroke-dasharray": DASH,
+            x1: swatch / 2,
+            y1: SPACE[1],
+            x2: swatch / 2,
+            y2: height - SPACE[1],
+            "stroke-width": STROKE,
+            "stroke-linecap": "round"
+          }, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx(Line, {
+            style: "caption",
+            fitted: elsewhere,
+            x: swatch + SPACE[2],
+            y,
+            color: "text.muted"
+          }, undefined, false, undefined, this)
+        ]
+      }, undefined, true, undefined, this)
+    });
+  }
   const laid = rows(items.map((item) => item.width), w, height, SPACE[3]);
   return {
     height: laid.height,
@@ -32115,7 +32181,7 @@ function pills(ctx, t, w) {
     transform: `translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`,
     children: [
       /* @__PURE__ */ jsx("rect", {
-        class: `fill-accent-soft${pill.outlined ? " stroke-play" : ""}`,
+        class: `fill-accent-soft${pill.outlined ? pill.elsewhere === true ? " stroke-text-muted" : " stroke-play" : ""}`,
         width: widths[i],
         height,
         rx: height / 2,
@@ -32147,7 +32213,8 @@ function textsOf4(figures, look) {
     pills: [
       { text: plural2(figures.prsMerged, "PR merged", "PRs merged"), outlined: false },
       { text: plural2(figures.reviews, "review", "reviews"), outlined: false },
-      { text: `${count(figures.streak)}-day streak`, outlined }
+      { text: `${count(figures.streak)}-day streak`, outlined },
+      ...look.layout === "signal" && figures.elsewhere !== undefined ? [{ text: `${count(figures.elsewhere)} elsewhere`, outlined: true, elsewhere: true }] : []
     ],
     figures: [
       {
@@ -32161,7 +32228,7 @@ function textsOf4(figures, look) {
     languages: shown.languages,
     colors: shown.classes,
     trophies: figures.trophies.map((t) => t.name),
-    meta: figures.scope === undefined ? reposText(figures.repos) : onlyText(figures.scope)
+    meta: figures.scope !== undefined ? onlyText(figures.scope) : look.layout !== "signal" && figures.elsewhere !== undefined ? `${reposText(figures.repos)} · ${plural2(figures.elsewhere, "contribution", "contributions")} elsewhere` : reposText(figures.repos)
   };
 }
 
@@ -32175,9 +32242,10 @@ function description4(figures, t) {
   const languages = t.languages.length === 0 ? "no languages yet" : t.languages.map((l) => l.text).join(", ");
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
   const commits = plural2(figures.commits, "commit", "commits");
-  const pills = t.pills.map((p) => p.text).join(", ");
+  const pills = t.pills.filter((p) => p.elsewhere !== true).map((p) => p.text).join(", ");
+  const elsewhere = figures.elsewhere === undefined ? "" : ` ${plural2(figures.elsewhere, "contribution", "contributions")} in private repos no source reads, counted by GitHub.`;
   const repos = figures.scope !== undefined ? "" : figures.repos.private === undefined ? ` ${plural2(figures.repos.public, "public repo", "public repos")} (private work counted, not named).` : ` ${plural2(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named).`;
-  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}`;
+  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}${elsewhere}`;
 }
 function profileCard(figures, look) {
   if (!Object.hasOwn(LAYOUTS4, look.layout))

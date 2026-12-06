@@ -1,7 +1,7 @@
 /** @jsxImportSource @tallied/render-cards */
 // The profile card in the Signal layout, as its approved design draws it: a header with the login and the wordmark, the
-// hero number (commits in the past year), pills for PRs merged, reviews and the current streak, the languages as a bar
-// and a legend, an optional row of up to three trophies, and a meta line under a rule. Narrow, it's one column; wide,
+// hero number (commits in the past year), pills for PRs merged, reviews and the current streak (and, when any,
+// contributions elsewhere, outlined in the muted text color), the languages as a bar and a legend, an optional row of up to three trophies, and a meta line under a rule. Narrow, it's one column; wide,
 // the hero sits left of the pills, bar and legend, with the trophies and the meta line under both. With trophies shown,
 // the streak pill drops its play-colored outline, so the badges are the card's one play color. Pills are round-ended,
 // and the wide card's hero column is a fixed width (shared/layouts.tsx's SIGNAL_WIDE_HERO).
@@ -73,7 +73,9 @@ function pills(ctx: LayoutContext, t: Texts, w: number): Layout {
   const trees = t.pills.map((pill, i) => (
     <g transform={`translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`}>
       <rect
-        class={`fill-accent-soft${pill.outlined ? " stroke-play" : ""}`}
+        // The elsewhere pill is outlined in the muted text color, the cards' mark for work not read, so play stays the
+        // streak's highlight.
+        class={`fill-accent-soft${pill.outlined ? (pill.elsewhere === true ? " stroke-text-muted" : " stroke-play") : ""}`}
         width={widths[i]}
         height={height}
         rx={height / 2}

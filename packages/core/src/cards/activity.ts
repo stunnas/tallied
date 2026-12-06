@@ -5,7 +5,9 @@
 //   reach back before the year). longest: the longest streak inside the year.
 // - weeks: every week (Monday to Sunday) the year touches, oldest first, each with its Monday and how many of its days
 //   in the year had activity; the last is the current week. A week at either end counts only its days in the year.
-// - activeDays: days in the year with activity.
+// - activeDays: days in the year with activity. Over all groups, a day with contributions elsewhere (work in private
+//   repos no source reads, by UTC day) counts as active too, in the streaks, the weeks and activeDays; each week also
+//   says how many of its days were active only elsewhere (elsewhereDays). A scoped card leaves them out.
 // - timezone: the IANA zone days count in, or undefined while tallied.yml sets none and days count in UTC.
 //
 // With a scope (cards/scope.ts), every figure counts only that group or repo, and `scope` names it.
@@ -15,13 +17,14 @@ import { isActive, rowsIn } from "../metrics/scope.ts";
 import { streaks } from "../metrics/time-and-style.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { type CardScope, type ScopeLabel, scopeLabel, scopeTarget } from "./scope.ts";
-import { pastYear } from "./year.ts";
+import { elsewhereIn, pastYear } from "./year.ts";
 
 export interface ActivityFigures {
   readonly streak: number;
   readonly longest: number;
   readonly activeDays: number;
-  readonly weeks: readonly { readonly monday: string; readonly activeDays: number }[];
+  /** Each week's active days, and how many of them were active only elsewhere. */
+  readonly weeks: readonly { readonly monday: string; readonly activeDays: number; readonly elsewhereDays: number }[];
   readonly timezone: string | undefined;
   /** The group or repo the card counts, or undefined for all groups together. */
   readonly scope?: ScopeLabel | undefined;
@@ -30,20 +33,28 @@ export interface ActivityFigures {
 export function activityFigures(file: DataFile, scope?: CardScope): ActivityFigures {
   const { from, to } = pastYear(file);
   const target = scopeTarget(scope);
-  const active = new Set(
+  const read = new Set(
     rowsIn(file, { from, to, ...target })
       .filter(isActive)
       .map((row) => row.date),
   );
-  const weeks: { monday: string; activeDays: number }[] = [];
+  const elsewhere = elsewhereIn(file, { from, to }, scope !== undefined).days;
+  const active = new Set([...read, ...elsewhere]);
+  const weeks: { monday: string; activeDays: number; elsewhereDays: number }[] = [];
   for (let monday = addDays(from, -weekdayOf(from)); monday <= to; monday = addDays(monday, 7)) {
     let days = 0;
-    for (let n = 0; n < 7; n++) if (active.has(addDays(monday, n))) days += 1;
-    weeks.push({ monday, activeDays: days });
+    let only = 0;
+    for (let n = 0; n < 7; n++) {
+      const day = addDays(monday, n);
+      if (day < from || day > to || !active.has(day)) continue;
+      days += 1;
+      if (!read.has(day)) only += 1;
+    }
+    weeks.push({ monday, activeDays: days, elsewhereDays: only });
   }
   return {
-    streak: streaks(file, { to, ...target }).current,
-    longest: streaks(file, { from, to, ...target }).longest,
+    streak: streaks(file, { to, ...target }, elsewhere).current,
+    longest: streaks(file, { from, to, ...target }, elsewhere).longest,
     activeDays: active.size,
     weeks,
     timezone: file.timezoneSet ? file.timezone : undefined,

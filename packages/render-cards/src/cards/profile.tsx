@@ -4,7 +4,8 @@
 // profile/trophies.tsx. Every layout says the same
 // things: the login, commits, PRs merged and reviews in the past year, the current streak, up to four languages and
 // Other, an optional row of up to three trophies, and a meta line counting repos, private ones never named (or, on a
-// scoped card, naming its group or repo). So the
+// scoped card, naming its group or repo); and, when there were any, the past year's contributions elsewhere (a pill in
+// Signal, the meta line in Instrument and Ledger). So the
 // card's <desc> and alt text are the same in every layout.
 //
 // It takes figures, not the data file: what each figure counts is core's job (core's cards/profile.ts, whose
@@ -48,7 +49,14 @@ function description(figures: ProfileFigures, t: Texts): string {
   const languages = t.languages.length === 0 ? "no languages yet" : t.languages.map((l) => l.text).join(", ");
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
   const commits = plural(figures.commits, "commit", "commits");
-  const pills = t.pills.map((p) => p.text).join(", ");
+  const pills = t.pills
+    .filter((p) => p.elsewhere !== true)
+    .map((p) => p.text)
+    .join(", ");
+  const elsewhere =
+    figures.elsewhere === undefined
+      ? ""
+      : ` ${plural(figures.elsewhere, "contribution", "contributions")} in private repos no source reads, counted by GitHub.`;
   // A scoped card's alt text names its scope at the start, so it doesn't repeat it at the end as the meta line does.
   const repos =
     figures.scope !== undefined
@@ -56,7 +64,7 @@ function description(figures: ProfileFigures, t: Texts): string {
       : figures.repos.private === undefined
         ? ` ${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named).`
         : ` ${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named).`;
-  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}`;
+  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}${elsewhere}`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {

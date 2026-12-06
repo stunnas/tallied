@@ -33,10 +33,16 @@ interface ProfileCounts {
 }
 
 /**
- * Public repos counted, and private ones only when the user publishes how many (private.showCount), on a card over all
- * groups; a scoped card names its group or repo instead (shared/scope.ts).
+ * The figures. On a card over all groups: public repos counted, private ones only when the user publishes how many
+ * (private.showCount), and contributions elsewhere in the past year (core's cards/year.ts elsewhereIn: work in
+ * private repos no source reads, a count only, left out when there was none). A scoped card names its group or repo
+ * instead (shared/scope.ts), and has neither.
  */
-export type ProfileFigures = ProfileCounts & ReposOrScope;
+export type ProfileFigures = ProfileCounts &
+  (
+    | (Extract<ReposOrScope, { readonly scope?: undefined }> & { readonly elsewhere?: number | undefined })
+    | (Extract<ReposOrScope, { readonly scope: unknown }> & { readonly elsewhere?: undefined })
+  );
 
 /** Everything the card writes, worked out once. */
 export interface Texts {
@@ -44,7 +50,8 @@ export interface Texts {
   readonly title: readonly TitlePart[];
   readonly hero: string;
   readonly heroCaption: string;
-  readonly pills: readonly { readonly text: string; readonly outlined: boolean }[];
+  /** Signal's pills; `elsewhere` marks the one for contributions elsewhere, which the alt text says in its own words. */
+  readonly pills: readonly { readonly text: string; readonly outlined: boolean; readonly elsewhere?: true }[];
   /** The four figures, labelled, for the layouts that list them: Instrument's grid and Ledger's rows. */
   readonly figures: readonly { readonly label: string; readonly value: string }[];
   readonly languages: readonly ShownLanguage[];
@@ -67,6 +74,10 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
       { text: plural(figures.prsMerged, "PR merged", "PRs merged"), outlined: false },
       { text: plural(figures.reviews, "review", "reviews"), outlined: false },
       { text: `${count(figures.streak)}-day streak`, outlined },
+      // Work no source reads is drawn outlined, apart from what the run reads, in Signal's pills.
+      ...(look.layout === "signal" && figures.elsewhere !== undefined
+        ? [{ text: `${count(figures.elsewhere)} elsewhere`, outlined: true, elsewhere: true as const }]
+        : []),
     ],
     figures: [
       {
@@ -80,6 +91,11 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
     languages: shown.languages,
     colors: shown.classes,
     trophies: figures.trophies.map((t) => t.name),
-    meta: figures.scope === undefined ? reposText(figures.repos) : onlyText(figures.scope),
+    meta:
+      figures.scope !== undefined
+        ? onlyText(figures.scope)
+        : look.layout !== "signal" && figures.elsewhere !== undefined
+          ? `${reposText(figures.repos)} · ${plural(figures.elsewhere, "contribution", "contributions")} elsewhere`
+          : reposText(figures.repos),
   };
 }

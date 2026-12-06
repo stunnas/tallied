@@ -44,6 +44,19 @@ describe("the profile card", () => {
     },
   );
 
+  test.each(cases)(
+    "%s layout, %s, %s, with contributions elsewhere: every line still fits",
+    async (layout, preset, width) => {
+      const card = await renderCard(
+        profileCard({ ...FIGURES, elsewhere: 123_456 }, { layout, preset, mode: "auto", width }),
+        FONTS,
+      );
+      for (const line of await drawnLines(card.svg)) {
+        expect([line.text, line.width <= CARD.widths[width] - CARD.padding * 2]).toEqual([line.text, true]);
+      }
+    },
+  );
+
   test("says everything it shows in its <desc> and alt text", async () => {
     const card = await renderCard(
       profileCard(FIGURES, { layout: "signal", preset: "signal", mode: "dark", width: "narrow" }),
@@ -198,6 +211,39 @@ describe("the profile card", () => {
     ];
     const card = await renderCard(profileCard({ ...FIGURES, languages }, NARROW), FONTS);
     expect(card.alt).toContain("Languages: TypeScript 100%, Rust <1%.");
+  });
+});
+
+describe("the profile card's contributions elsewhere", () => {
+  const withElsewhere = { ...FIGURES, elsewhere: 475 };
+
+  test("Signal draws them as an outlined pill; Instrument and Ledger in the meta line; all say them in the alt text", async () => {
+    const signal = await renderCard(
+      profileCard(withElsewhere, { layout: "signal", preset: "signal", mode: "auto", width: "wide" }),
+      FONTS,
+    );
+    const signalText = (await drawnLines(signal.svg)).map((l) => l.text);
+    expect(signalText).toContain("475 elsewhere");
+    // Outlined in the muted text color, not the streak's play color.
+    expect(signal.svg).toMatch(
+      /<rect[^>]*class="fill-accent-soft stroke-text-muted"[^>]*>(?:(?!<rect).)*475 elsewhere/s,
+    );
+    expect(signal.alt).toContain("475 contributions in private repos no source reads, counted by GitHub.");
+    expect(signal.alt).not.toContain("475 elsewhere");
+    for (const layout of ["instrument", "ledger"] as const) {
+      const card = await renderCard(
+        profileCard(withElsewhere, { layout, preset: "signal", mode: "auto", width: "wide" }),
+        FONTS,
+      );
+      const text = (await drawnLines(card.svg)).map((l) => l.text).join(" ");
+      expect(text).toContain("475 contributions elsewhere");
+      expect(card.alt).toContain("475 contributions in private repos no source reads");
+    }
+    const plain = await renderCard(
+      profileCard(FIGURES, { layout: "signal", preset: "signal", mode: "auto", width: "wide" }),
+      FONTS,
+    );
+    expect(plain.alt).not.toContain("private repos no source reads");
   });
 });
 

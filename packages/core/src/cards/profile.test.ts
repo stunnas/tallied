@@ -173,3 +173,20 @@ describe("the profile card's figures", () => {
     });
   });
 });
+
+describe("the profile card's contributions elsewhere", () => {
+  const elsewhere = [
+    { date: "2025-11-01", contributions: 9 },
+    { date: "2026-12-02", contributions: 2 },
+    { date: "2026-12-03", contributions: 4 },
+  ];
+
+  test("total the past year's, and count their days in the streak; none for a scoped card or with none", () => {
+    const withElsewhere = file([commits(TODAY, 1)], { elsewhere });
+    const figures = profileFigures(withElsewhere, CONFIG, "example");
+    expect(figures.scope === undefined && figures.elsewhere).toBe(6);
+    expect(figures.streak).toBe(3);
+    expect("elsewhere" in profileFigures(withElsewhere, CONFIG, "example", { group: "All" })).toBe(false);
+    expect("elsewhere" in profileFigures(file([commits(TODAY, 1)]), CONFIG, "example")).toBe(false);
+  });
+});
