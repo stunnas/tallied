@@ -16,8 +16,10 @@
 //    known slow shapes. Send it all in one PR, reviewed as third-party code.
 //
 // From languages.yml it keeps each language's name (the top-level keys, in file order), its type, the extensions
-// and file names that identify its files, and its color, where it has one (the color GitHub draws the language in,
-// which cards take for it); aliases and the rest are left out. Every name must be a valid published
+// and file names that identify its files, its color, where it has one (the color GitHub draws the language in,
+// which cards take for it), and its group, where it has one (the language GitHub counts it as in its language
+// statistics, such as TypeScript for TSX); aliases and the rest are left out. A group must name another language on the
+// list that has no group of its own; a language grouped under itself counts as having none. Every name must be a valid published
 // language name. From vendor.yml it keeps the list of path patterns, each checked to compile as a JavaScript regular
 // expression (without the u flag, as Ruby's syntax allows `\-`).
 
@@ -38,6 +40,8 @@ export interface LanguageFiles {
   readonly color?: string;
   readonly extensions: readonly string[];
   readonly filenames: readonly string[];
+  /** The language GitHub counts this one as, where Linguist gives one. */
+  readonly group?: string;
 }
 
 function parse(yamlText: string, file: string): Document {
@@ -71,12 +75,26 @@ export function extractLanguages(yamlText: string): Record<string, LanguageFiles
     if (color !== undefined && (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color))) {
       throw new Error(`languages.yml gives ${name} a color that isn't #rrggbb`);
     }
+    // A language Linguist groups under itself has no group to fold into.
+    const group = entry.group === name ? undefined : entry.group;
+    if (group !== undefined && (typeof group !== "string" || !Value.Check(LanguageName, group))) {
+      throw new Error(`languages.yml gives ${name} a group that isn't a valid language name`);
+    }
     languages[name] = {
       type: type as LanguageType,
       ...(color === undefined ? {} : { color: color.toLowerCase() }),
       extensions: strings(entry.extensions, name, "extensions", (e) => /^\.[^/\s]+$/.test(e)),
       filenames: strings(entry.filenames, name, "filenames", (f) => /^[^/\s]+$/.test(f)),
+      ...(group === undefined ? {} : { group }),
     };
+  }
+  for (const [name, entry] of Object.entries(languages)) {
+    if (entry.group === undefined) continue;
+    const parent = languages[entry.group];
+    if (parent === undefined)
+      throw new Error(`languages.yml groups ${name} under ${entry.group}, which isn't on the list`);
+    if (parent.group !== undefined)
+      throw new Error(`languages.yml groups ${name} under ${entry.group}, which has a group itself`);
   }
   return languages;
 }
@@ -130,7 +148,13 @@ export function linguistFile(
 ) {
   const files: Record<
     string,
-    { type: LanguageType; color?: string; extensions?: readonly string[]; filenames?: readonly string[] }
+    {
+      type: LanguageType;
+      color?: string;
+      extensions?: readonly string[];
+      filenames?: readonly string[];
+      group?: string;
+    }
   > = {};
   for (const [name, entry] of Object.entries(languages)) {
     files[name] = {
@@ -138,6 +162,7 @@ export function linguistFile(
       ...(entry.color === undefined ? {} : { color: entry.color }),
       ...(entry.extensions.length > 0 ? { extensions: entry.extensions } : {}),
       ...(entry.filenames.length > 0 ? { filenames: entry.filenames } : {}),
+      ...(entry.group === undefined ? {} : { group: entry.group }),
     };
   }
   return {

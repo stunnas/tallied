@@ -4,6 +4,7 @@ import { Value } from "typebox/value";
 import { LanguageName } from "../schema/fields.ts";
 import { gitBlobSha } from "./extract-linguist.ts";
 import {
+  countedLanguage,
   EXTENSION_OVERRIDES,
   isKnownLanguage,
   isPublishableLanguage,
@@ -69,10 +70,34 @@ describe("isPublishableLanguage", () => {
   });
 });
 
+describe("countedLanguage", () => {
+  test("folds a language into its Linguist group, and leaves any other name as it is", () => {
+    expect(countedLanguage("TSX")).toBe("TypeScript");
+    expect(countedLanguage("JSON with Comments")).toBe("JSON");
+    expect(countedLanguage("TypeScript")).toBe("TypeScript");
+    // Linguist groups Cairo under itself, which counts as no group.
+    expect(countedLanguage("Cairo")).toBe("Cairo");
+    expect(countedLanguage("AcmeScript")).toBe("AcmeScript");
+  });
+
+  test("the file holds 82 groups, each naming a language on the list that has no group itself", () => {
+    const files = linguist.files as Record<string, { group?: string }>;
+    const grouped = Object.entries(files).filter(([, entry]) => entry.group !== undefined);
+    expect(grouped).toHaveLength(82);
+    for (const [name, entry] of grouped) {
+      expect(entry.group).not.toBe(name);
+      expect(linguist.names).toContain(entry.group as string);
+      expect(files[entry.group as string]?.group).toBeUndefined();
+    }
+  });
+});
+
 describe("languageOfPath", () => {
   test.each([
     ["src/app.ts", "TypeScript"],
-    ["src/App.TSX", "TSX"],
+    // TSX is in Linguist's TypeScript group, so it counts as TypeScript, as GitHub counts it.
+    ["src/App.TSX", "TypeScript"],
+    ["tsconfig.jsonc", "JSON"],
     ["lib/main.go", "Go"],
     ["src/lib.rs", "Rust"],
     ["docs/guide.md", "Markdown"],

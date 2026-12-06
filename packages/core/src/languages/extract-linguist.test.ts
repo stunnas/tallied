@@ -81,6 +81,39 @@ describe("extractLanguages", () => {
   });
 });
 
+describe("extractLanguages' groups", () => {
+  const yaml = (extra: string) => `TypeScript:\n  type: programming\nTSX:\n  type: programming\n${extra}`;
+
+  test("keeps a language's group, and drops one that names the language itself", () => {
+    const languages = extractLanguages(yaml("  group: TypeScript\nCairo:\n  type: programming\n  group: Cairo\n"));
+    expect(languages.TSX?.group).toBe("TypeScript");
+    expect(languages.TypeScript?.group).toBeUndefined();
+    expect("group" in (languages.Cairo ?? {})).toBe(false);
+  });
+
+  test("refuses a group that isn't on the list, that has a group itself, or that isn't a valid name", () => {
+    expect(() => extractLanguages(yaml("  group: Nowhere\n"))).toThrow(
+      "groups TSX under Nowhere, which isn't on the list",
+    );
+    expect(() => extractLanguages(yaml("  group: TypeScript\nTSX Lite:\n  type: programming\n  group: TSX\n"))).toThrow(
+      "groups TSX Lite under TSX, which has a group itself",
+    );
+    expect(() => extractLanguages(yaml("  group: 7\n"))).toThrow("gives TSX a group that isn't a valid language name");
+  });
+
+  test("linguistFile writes a group only where there is one", () => {
+    const file = linguistFile(extractLanguages(yaml("  group: TypeScript\n")), [], {
+      release: "v1.0.0",
+      commit: "a".repeat(40),
+      languagesBlob: "b".repeat(40),
+      vendorBlob: "c".repeat(40),
+      licenseBlob: "d".repeat(40),
+    });
+    expect(file.files.TSX?.group).toBe("TypeScript");
+    expect("group" in (file.files.TypeScript ?? {})).toBe(false);
+  });
+});
+
 describe("extractVendorPatterns", () => {
   test("keeps the patterns in file order, including Ruby's escaped hyphen", () => {
     expect(extractVendorPatterns("# c\n- (^|/)vendor/\n- (^|/)jquery\\-\\d\\.js$\n")).toEqual([
