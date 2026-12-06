@@ -13,7 +13,8 @@
 // in group rows and public repos' own rows. Releases go in every row; lines in test files, like other lines, need show
 // level "lines". Public and named repos' entries carry their stars, forks and creation day, and the file the user's
 // followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
-// zone the file counts in, rather than leaving it at UTC.
+// zone the file counts in, rather than leaving it at UTC. Contributions elsewhere (the user's daily contributions in
+// private repos no source reads) are published only once approved (contributionsElsewhere), by UTC day, counts only.
 
 import { type DaySessions, emptySessionLengths, sessionsByDate } from "../commits/commit-style.ts";
 import { dayFormatter } from "../dates/day.ts";
@@ -30,6 +31,7 @@ import {
   type Collected,
   type CollectedDay,
   type CollectedRepo,
+  type ElsewhereDay,
   EXTRA_COUNTS,
   emptyActivity,
   emptyCommitStyle,
@@ -141,11 +143,15 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
       showCount: config.private.showCount,
       firstReviewTimes: config.firstReviewTimes,
       splitCard: config.splitCard,
+      contributionsElsewhere: config.contributionsElsewhere,
     },
     repos: [...exposure.shown.entries()].map(([id, shown]) => withReach(shown, reposById.get(id), dayOf)),
     days,
     repoDays,
     ...(collected.followers === undefined ? {} : { followers: collected.followers }),
+    ...(config.contributionsElsewhere && collected.elsewhere !== undefined
+      ? { elsewhere: elsewhereDays(collected.elsewhere) }
+      : {}),
   };
   if (config.private.showCount) {
     return { ...file, privateRepos: collected.repos.filter((r) => r.private).length };
@@ -260,4 +266,14 @@ function withReach(
     ...(repo.forks === undefined ? {} : { forks: repo.forks }),
     ...(created === undefined ? {} : { created }),
   };
+}
+
+/** Contributions elsewhere as the data file holds them: days with any, one entry a day, oldest first. */
+function elsewhereDays(days: readonly ElsewhereDay[]): { date: string; contributions: number }[] {
+  const byDate = new Map<string, number>();
+  for (const day of days) byDate.set(day.date, (byDate.get(day.date) ?? 0) + day.contributions);
+  return [...byDate]
+    .filter(([, contributions]) => contributions > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([date, contributions]) => ({ date, contributions }));
 }

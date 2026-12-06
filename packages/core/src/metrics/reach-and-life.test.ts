@@ -44,6 +44,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
       showCount: false,
       firstReviewTimes: false,
       splitCard: false,
+      contributionsElsewhere: false,
     },
     followers: 42,
     repos: [

@@ -103,6 +103,18 @@ describe("the Split card's first publish", () => {
   });
 });
 
+describe("the first publish of contributions elsewhere", () => {
+  test("waits until a baseline records it, named by the sources section, then never waits again", () => {
+    const before = { ...approved, contributionsElsewhere: false };
+    expect(wideningChanges(config(BASE), before)).toEqual([{ kind: "contributions-elsewhere", path: "/sources" }]);
+    expect(narrowToApproved(config(BASE), before).contributionsElsewhere).toBe(false);
+    expect(narrowToApproved(config(BASE), approved).contributionsElsewhere).toBe(true);
+    expect(describeChange({ kind: "contributions-elsewhere", path: "/sources" })).toBe(
+      "/sources: your contributions in private repos no source reads, as daily counts, published for the first time",
+    );
+  });
+});
+
 describe("a source is approved by its label, kind and secret together", () => {
   test("an approved label pointed at another secret is a new source, and is held back", () => {
     const cfg = config({ ...BASE, sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_2" }] });
@@ -146,6 +158,7 @@ describe("with no baseline, nothing counts as approved", () => {
       "anonymous-row",
       "show-count",
       "split-card",
+      "contributions-elsewhere",
     ]);
   });
 

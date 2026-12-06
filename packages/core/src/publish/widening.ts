@@ -11,8 +11,9 @@
 // was approved.
 //
 // The widening changes: a new source (or an approved source's label given another kind or secret), a new named repo or
-// owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, and the Split
-// card's first publish (it has no setting, so it waits until a baseline records `splitCard`). Everything else only adds work to
+// owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, and the first
+// publish of the Split card and of contributions elsewhere (neither has a setting, so each waits until a baseline records
+// `splitCard` or `contributionsElsewhere`). Everything else only adds work to
 // totals or regroups it, and isn't gated. A release that makes a show level publish more (as schema version 0.5.0 did,
 // adding languages at `everything`) must change `schemaVersion` so the old baseline doesn't read and the next run needs
 // the owner's approval: its minor version before 1.0, its major version from 1.0 (version.ts reads an older minor then).
@@ -30,7 +31,14 @@ export type ApprovedSettings = DataFile["settings"];
  */
 export type WideningChange =
   | {
-      readonly kind: "source" | "named-repo" | "named-owner" | "show-count" | "first-review-times" | "split-card";
+      readonly kind:
+        | "source"
+        | "named-repo"
+        | "named-owner"
+        | "show-count"
+        | "first-review-times"
+        | "split-card"
+        | "contributions-elsewhere";
       readonly path: string;
     }
   | { readonly kind: "anonymous-row"; readonly path: string; readonly show: AnonymousShowLevel }
@@ -66,6 +74,10 @@ export function wideningChanges(config: ResolvedConfig, approved: ApprovedSettin
   }
   // The Split card has no place in tallied.yml, so its change is named by the cards section it belongs to.
   if (config.splitCard && !ok.splitCard) changes.push({ kind: "split-card", path: "/cards" });
+  // Contributions elsewhere have no place in tallied.yml either; they come from the sources, so are named by that section.
+  if (config.contributionsElsewhere && !ok.contributionsElsewhere) {
+    changes.push({ kind: "contributions-elsewhere", path: "/sources" });
+  }
   return changes;
 }
 
@@ -92,6 +104,7 @@ export function narrowToApproved(config: ResolvedConfig, approved: ApprovedSetti
     },
     firstReviewTimes: config.firstReviewTimes && ok.firstReviewTimes,
     splitCard: config.splitCard && ok.splitCard,
+    contributionsElsewhere: config.contributionsElsewhere && ok.contributionsElsewhere,
   };
 }
 
@@ -109,6 +122,7 @@ interface ApprovedLookup {
   readonly showCount: boolean;
   readonly firstReviewTimes: boolean;
   readonly splitCard: boolean;
+  readonly contributionsElsewhere: boolean;
 }
 
 /**
@@ -127,6 +141,7 @@ function approvedLookup(approved: ApprovedSettings | undefined): ApprovedLookup 
     showCount: approved?.showCount === true,
     firstReviewTimes: approved?.firstReviewTimes === true,
     splitCard: approved?.splitCard === true,
+    contributionsElsewhere: approved?.contributionsElsewhere === true,
   };
 }
 
@@ -149,6 +164,8 @@ export function describeChange(change: WideningChange): string {
       return `${change.path}: first-review times, a collaborator's timing, turned on`;
     case "split-card":
       return `${change.path}: the Split card, your public against your private work, published for the first time`;
+    case "contributions-elsewhere":
+      return `${change.path}: your contributions in private repos no source reads, as daily counts, published for the first time`;
   }
 }
 

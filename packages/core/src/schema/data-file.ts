@@ -257,6 +257,10 @@ const ApprovedSettings = Type.Object(
       description:
         "Whether the Split card, public against private, is published: true once the Tallied repo's owner has approved its first publish.",
     }),
+    contributionsElsewhere: Type.Boolean({
+      description:
+        "Whether contributions elsewhere are published: true once the Tallied repo's owner has approved their first publish.",
+    }),
   },
   { additionalProperties: false },
 );
@@ -279,6 +283,19 @@ export const DataFileSchema = Type.Object(
     ),
     followers: Type.Optional(
       Type.Integer({ ...COUNT_BOUNDS, description: "The user's followers when the file was made." }),
+    ),
+    elsewhere: Type.Optional(
+      Type.Array(
+        Type.Object(
+          { date: IsoDate, contributions: Type.Integer({ ...COUNT_BOUNDS, minimum: 1 }) },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 400,
+          description:
+            "The user's contributions in private repos no source reads, per UTC day over the past year, from GitHub's contribution calendar: counts only, days with none left out. Present only when settings.contributionsElsewhere is true.",
+        },
+      ),
     ),
     repos: Type.Array(Repo, { maxItems: 5000 }),
     days: Type.Array(GroupDay, { maxItems: 400_000 }),

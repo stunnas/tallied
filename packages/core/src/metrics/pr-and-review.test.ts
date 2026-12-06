@@ -60,6 +60,7 @@ function file(extra: Partial<DataFile> = {}, settings: Partial<DataFile["setting
       showCount: false,
       firstReviewTimes: true,
       splitCard: false,
+      contributionsElsewhere: false,
       ...settings,
     },
     repos: [

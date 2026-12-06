@@ -41,7 +41,8 @@
         "namedOwners",
         "showCount",
         "firstReviewTimes",
-        "splitCard"
+        "splitCard",
+        "contributionsElsewhere"
       ],
       "properties": {
         "sources": {
@@ -152,6 +153,10 @@
         "splitCard": {
           "type": "boolean",
           "description": "Whether the Split card, public against private, is published: true once the Tallied repo's owner has approved its first publish."
+        },
+        "contributionsElsewhere": {
+          "type": "boolean",
+          "description": "Whether contributions elsewhere are published: true once the Tallied repo's owner has approved their first publish."
         }
       },
       "additionalProperties": false
@@ -167,6 +172,30 @@
       "minimum": 0,
       "maximum": 1000000000,
       "description": "The user's followers when the file was made."
+    },
+    "elsewhere": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "date",
+          "contributions"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+          },
+          "contributions": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 400,
+      "description": "The user's contributions in private repos no source reads, per UTC day over the past year, from GitHub's contribution calendar: counts only, days with none left out. Present only when settings.contributionsElsewhere is true."
     },
     "repos": {
       "type": "array",

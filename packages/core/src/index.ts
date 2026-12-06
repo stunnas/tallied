@@ -110,6 +110,7 @@ export {
   type CollectedRepo,
   type CommitStyle,
   type CommitStyleTotals,
+  type ElsewhereDay,
   emptyActivity,
   emptyCommitStyle,
   type LanguageLines,
