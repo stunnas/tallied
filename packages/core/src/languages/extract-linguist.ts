@@ -56,7 +56,7 @@ export function extractLanguageNames(yamlText: string): string[] {
   return Object.keys(extractLanguages(yamlText));
 }
 
-/** Each language's type, color (where it has one), extensions and file names, keyed by name in file order. */
+/** Each language's type, color (where it has one), extensions, file names and group (where it has one), keyed by name in file order. */
 export function extractLanguages(yamlText: string): Record<string, LanguageFiles> {
   const document = parse(yamlText, "languages.yml");
   if (!isMap(document.contents)) throw new Error("languages.yml's top level isn't a mapping");
@@ -90,7 +90,7 @@ export function extractLanguages(yamlText: string): Record<string, LanguageFiles
   }
   for (const [name, entry] of Object.entries(languages)) {
     if (entry.group === undefined) continue;
-    const parent = languages[entry.group];
+    const parent = Object.hasOwn(languages, entry.group) ? languages[entry.group] : undefined;
     if (parent === undefined)
       throw new Error(`languages.yml groups ${name} under ${entry.group}, which isn't on the list`);
     if (parent.group !== undefined)

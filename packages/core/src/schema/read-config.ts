@@ -1,7 +1,7 @@
 // Reads tallied.yml: YAML in, a checked and defaulted config out, or the problems found. Checks run in stages (size,
 // YAML, version, schema, then the rules between fields), and a stage's problems are reported before later stages run.
 import { isAlias, parseDocument, visit } from "yaml";
-import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
+import { countedLanguage, isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import { TROPHY_IDS } from "../trophies/trophies.ts";
 import { type Config, ConfigSchema, groupLabels, type ResolvedConfig, resolveConfig } from "./config.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
@@ -86,6 +86,12 @@ function meaningIssues(config: Config): Issue[] {
       issues.push({
         path: pointer("cards", "languageColorOverrides", name),
         message: "isn't a language name Linguist gives, or Other",
+      });
+    } else if (name !== OTHER_LANGUAGE && countedLanguage(name) !== name) {
+      // A language in a Linguist group is counted as its group, so its own name never reaches a card.
+      issues.push({
+        path: pointer("cards", "languageColorOverrides", name),
+        message: `counts as ${countedLanguage(name)}, its Linguist group; set the color there`,
       });
     }
   }

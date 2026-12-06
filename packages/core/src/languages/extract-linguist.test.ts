@@ -91,6 +91,13 @@ describe("extractLanguages' groups", () => {
     expect("group" in (languages.Cairo ?? {})).toBe(false);
   });
 
+  test("accepts a group named before the language it groups is listed", () => {
+    const languages = extractLanguages(
+      "TSX:\n  type: programming\n  group: TypeScript\nTypeScript:\n  type: programming\n",
+    );
+    expect(languages.TSX?.group).toBe("TypeScript");
+  });
+
   test("refuses a group that isn't on the list, that has a group itself, or that isn't a valid name", () => {
     expect(() => extractLanguages(yaml("  group: Nowhere\n"))).toThrow(
       "groups TSX under Nowhere, which isn't on the list",

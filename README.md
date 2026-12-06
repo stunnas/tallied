@@ -227,7 +227,7 @@ its logo where it has one, or `square`, a square in its color in the logo's plac
 whose owners ask that they not be recolored are drawn: `respect`, the default, draws each in its own colors, except on
 a card that takes its preset's colors, which draws it in black or white (below), and `recolor` tints every logo in its
 language's color, against some owners' rules (but see below for one a licence keeps unaltered). `languageColorOverrides` picks a
-color (`#rrggbb`) for any language, by its Linguist name or `Other`, used in place of the one the card would pick under
+color (`#rrggbb`) for any language, by its Linguist name or `Other` (a language in a Linguist group by its group's name, such as `TypeScript` for TSX), used in place of the one the card would pick under
 either source and fitted the same way, with the language's logo tinted in it so the legend shows it; the card's other
 languages, Other included, keep apart from it where a color allows (under `preset`, by passing over chart colors too
 close to it), and leaving a language out restores its default color.

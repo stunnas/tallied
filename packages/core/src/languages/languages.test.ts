@@ -75,7 +75,7 @@ describe("countedLanguage", () => {
     expect(countedLanguage("TSX")).toBe("TypeScript");
     expect(countedLanguage("JSON with Comments")).toBe("JSON");
     expect(countedLanguage("TypeScript")).toBe("TypeScript");
-    // Linguist groups Cairo under itself, which counts as no group.
+    // A language with no group counts as itself (a self-group is dropped at extraction: extract-linguist.test.ts).
     expect(countedLanguage("Cairo")).toBe("Cairo");
     expect(countedLanguage("AcmeScript")).toBe("AcmeScript");
   });
@@ -98,6 +98,8 @@ describe("languageOfPath", () => {
     // TSX is in Linguist's TypeScript group, so it counts as TypeScript, as GitHub counts it.
     ["src/App.TSX", "TypeScript"],
     ["tsconfig.jsonc", "JSON"],
+    // Folded through the file-name lookup: APKBUILD is Alpine Abuild, in Linguist's Shell group.
+    ["pkg/APKBUILD", "Shell"],
     ["lib/main.go", "Go"],
     ["src/lib.rs", "Rust"],
     ["docs/guide.md", "Markdown"],
