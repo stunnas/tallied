@@ -2,6 +2,7 @@
 // publishes from it.
 import { describe, expect, test } from "bun:test";
 import { type Collected, leakTest, publish, resolveConfig, SCHEMA_VERSION } from "@tallied/core";
+import type { Client } from "./api/client.ts";
 import { ClientError } from "./api/client.ts";
 import { fakeClient, fakeGithub, ME, ORG, repoNode, repoRef, searchPage } from "./api/fake-github.ts";
 import { type CollectInput, collect, type SourceToken } from "./collect.ts";
@@ -10,6 +11,8 @@ import type { ReadRepoInput } from "./git/read-repo.ts";
 
 const NOW = new Date("2026-12-03T12:00:00Z");
 const MY_EMAIL = "octo@example.com";
+/** A commit GitHub attributes to the user, from an address the run isn't given. */
+const ATTRIBUTED_SHA = "a9".padEnd(40, "0");
 
 const REPOS = {
   tool: repoNode("R_tool", "octo-cat/tool", { databaseId: 700001, stargazerCount: 12, forkCount: 2 }),
@@ -96,6 +99,21 @@ function github(
         },
       }),
       Followers: () => ({ data: { user: { followers: { totalCount: owner === ME ? 3 : 8 } } } }),
+      // GitHub attributes ATTRIBUTED_SHA to the user, in every repo; the git fixtures' commits match by address.
+      Attributed: () => ({
+        data: {
+          node: {
+            defaultBranchRef: {
+              target: {
+                history: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: [{ oid: ATTRIBUTED_SHA, author: { user: { id: user.id } } }],
+                },
+              },
+            },
+          },
+        },
+      }),
       // Contributions it can't read: 5 a day for the user's own token, 3 for the org's.
       Elsewhere: (variables) => elsewhereAnswer(variables, owner === ME ? 5 : 3),
       ReposById: (variables) => ({
@@ -160,7 +178,12 @@ function setup(
   ];
   const clones: { name: string; token: string | undefined }[] = [];
   const history: Record<string, LogCommit[]> = {
-    "octo-cat/tool": [commit("a1"), commit("a2", { authorEmail: "mona@example.com" })],
+    // a9 is from an address the run isn't given, but GitHub attributes it to the user.
+    "octo-cat/tool": [
+      commit("a1"),
+      commit("a2", { authorEmail: "mona@example.com" }),
+      commit("a9", { authorEmail: "octo-work@example.com", authorDate: "2026-03-04T09:00:00Z" }),
+    ],
     // Its commit touches a test file too: its 4 test lines reach the day's row.
     "octo-cat/secret-plan": [
       commit("b1", {
@@ -235,6 +258,56 @@ describe("collect", () => {
       { name: "acme-labs/client-app", token: "token-two" },
       { name: "someone/lib", token: "token-one" },
     ]);
+  });
+
+  test("counts a commit GitHub attributes to the user, though no address matches, asking with the repo's and user's IDs", async () => {
+    const { input } = setup();
+    const { days } = await collect(input);
+    expect(days.find((day) => day.repo === "R_tool" && day.date === "2026-03-04")).toMatchObject({
+      commits: 1,
+      linesAdded: 10,
+    });
+    const s1 = setup().input;
+    const asked: Record<string, unknown>[] = [];
+    await collect({
+      ...s1,
+      clientFor: (token) => {
+        const client = (s1.clientFor as (token: string) => Client)(token);
+        return {
+          ...client,
+          graphql: (q, variables) => {
+            if (q.includes("query Attributed")) asked.push(variables);
+            return client.graphql(q, variables);
+          },
+        };
+      },
+    });
+    expect(asked.map((v) => [v.repo, v.user])).toContainEqual(["R_tool", ME.id]);
+    // Without attribution, the same commit isn't the user's: only addresses would count.
+    const { input: plain } = setup();
+    const none = await collect({
+      ...plain,
+      clientFor: (token) => {
+        const client = (plain.clientFor as (token: string) => Client)(token);
+        return {
+          ...client,
+          graphql: (q, variables) =>
+            q.includes("query Attributed")
+              ? Promise.resolve({
+                  data: {
+                    node: {
+                      defaultBranchRef: {
+                        target: { history: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } },
+                      },
+                    },
+                  } as never,
+                  errors: [],
+                })
+              : client.graphql(q, variables),
+        };
+      },
+    });
+    expect(none.days.find((day) => day.repo === "R_tool" && day.date === "2026-03-04")).toBeUndefined();
   });
 
   test("puts git's commits and lines and the API's PRs, reviews and issues on one row per repo per day", async () => {

@@ -328,6 +328,35 @@ describe("countCommits on hand-written history", () => {
   const run = (commits: LogCommit[], options: Partial<CountOptions> = {}) =>
     countCommits(commits, IDENTITY, { ...OPTIONS, ...options });
 
+  describe("attribution", () => {
+    const sha = "c".repeat(40);
+    const other = { emails: [], login: ME.login, attributed: new Set([sha]) };
+    const elsewhere = (overrides: Partial<LogCommit> = {}) =>
+      commit({ sha, authorEmail: "octo@unlisted.example.com", ...overrides });
+
+    test("counts a commit GitHub attributes to the user, with no address given, and only that commit", () => {
+      const commits = [elsewhere(), elsewhere({ sha: "d".repeat(40) })];
+      expect(countCommits(commits, other, OPTIONS).map((d) => [d.commits, d.linesAdded])).toEqual([[1, 3]]);
+      expect(commits.filter(usersCommit(other)).map((c) => c.sha)).toEqual([sha]);
+      expect(countCommits(commits, { emails: [], login: ME.login }, OPTIONS)).toEqual([]);
+    });
+
+    test("takes the attributed author as the user for co-authors: someone else on it makes it co-authored", () => {
+      const paired = elsewhere({
+        coAuthors: ["Mona <mona@example.com>"],
+        files: [{ path: "src/a.ts", added: 4, removed: 0 }],
+      });
+      const lines = (coAuthoredLines: CountOptions["coAuthoredLines"]) =>
+        countCommits([paired], other, { ...OPTIONS, coAuthoredLines })[0]?.linesAdded;
+      expect([lines("none"), lines("split"), lines("full")]).toEqual([0, 2, 4]);
+    });
+
+    test("still leaves out a bot's commit, attributed or not", () => {
+      const bot = elsewhere({ authorName: "helper[bot]", authorEmail: "1+helper[bot]@users.noreply.github.com" });
+      expect(countCommits([bot], other, OPTIONS)).toEqual([]);
+    });
+  });
+
   test.each([
     ["the noreply address with an ID", "1234567+octo-cat@users.noreply.github.com"],
     ["the older noreply address without an ID", "octo-cat@users.noreply.github.com"],
