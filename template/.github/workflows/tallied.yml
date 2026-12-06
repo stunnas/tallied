@@ -27,7 +27,7 @@ jobs:
     name: Read and check
     runs-on: ubuntu-latest
     # The run App's key and any source tokens are secrets of this environment. Limit its deployments to the default
-    # branch (README step 3) so a run started from any other branch can't read them.
+    # branch (Tallied's setup guide, step 3) so a run started from any other branch can't read them.
     environment: tallied-sources
     timeout-minutes: 30
     permissions:
@@ -44,9 +44,9 @@ jobs:
           persist-credentials: false
           sparse-checkout: tallied.yml
           sparse-checkout-cone-mode: false
-      # Source 1 is your own account, read through your run App (README step 3). The token is made for this run only,
-      # read-only, for the one owner named here, and revoked when the job ends (it expires within an hour anyway).
-      # Don't change `owner`: add a new source instead (README step 3).
+      # Source 1 is your own account, read through your run App (Tallied's setup guide, steps 4 to 6). The token is made
+      # for this run only, read-only, for the one owner named here, and revoked when the job ends (it expires within an
+      # hour anyway). Don't change `owner`: add a new source instead (the setup guide, "Keeping it safe").
       - name: Make source 1's read-only token
         id: source-1
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -68,7 +68,7 @@ jobs:
           token: ${{ github.token }}
           approve: ${{ inputs.approve }}
         # Each source's token, under the variable name tallied.yml's `secret` gives it, is listed here and only here,
-        # with the optional addresses you commit with (README step 3).
+        # with the optional addresses you commit with (Tallied's setup guide, "Add your other email addresses").
         env:
           TALLIED_SOURCE_1: ${{ steps.source-1.outputs.token }}
           TALLIED_EMAILS: ${{ secrets.TALLIED_EMAILS }}

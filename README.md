@@ -1,11 +1,198 @@
 # Tallied
 
-Your work, tallied. Tallied is being built to turn a developer's activity into one data file, and from it profile
-cards, embeddable widgets and interactive pages. The goals: it runs as a GitHub Action in your own account, so
-no server holds your token, and private work counts without its names appearing in any output unless you choose to
-show them.
+Your work, tallied. Tallied turns your GitHub activity into stat cards for your profile README and a data file you can
+build on. It runs as a GitHub Action in your own account, so no outside server ever holds your tokens, and your private
+work counts in every total without its names appearing anywhere unless you choose to show them.
 
-**Status:** early development. Nothing is usable yet, and this README describes the workspace, not the product.
+<img src="https://stunnas.github.io/stats/cards/profile.svg" alt="An example Tallied profile card: commits in the past year, PRs merged, the current streak, top languages and trophies" dir="auto">
+
+**Status:** pre-release. It works end to end and runs on a real profile every day, but settings may still change
+between versions; each release says what to update.
+
+## What you get
+
+Once a day, Tallied reads your commits, pull requests, reviews, issues and releases, and publishes to your own GitHub
+Pages site:
+
+- **Eight cards**, each in a wide and a narrow size:
+
+  | Card               | File            | Shows                                                                                    |
+  | ------------------ | --------------- | ---------------------------------------------------------------------------------------- |
+  | Profile            | `profile`       | Commits in the past year, PRs merged, reviews, your streak, top languages and trophies   |
+  | Languages          | `languages`     | Your top languages by lines you changed                                                  |
+  | Activity           | `activity`      | Your year as tally marks, with active days and streaks                                   |
+  | Rhythm             | `rhythm`        | When you work: busiest hour and weekday, and your coding sessions                        |
+  | Pull requests      | `pull-requests` | PRs merged and closed, reviews given, and how fast they move                             |
+  | Commit style       | `commit-style`  | Typical commit size, commit types and message habits                                     |
+  | Projects           | `projects`      | Active and quiet projects, stars, followers, releases and how much of your work is tests |
+  | Public and private | `split`         | How your work splits between public and private repos, with no private names             |
+
+  Each is at `cards/<file>.svg` on your site, and `cards/<file>-narrow.svg` for the narrow size.
+
+- **Your own data file**, `tallied.json`: daily counts you can build your own pages and charts on.
+- **A ready-made snippet** to paste into your profile README.
+
+## Get started
+
+Setting up happens all in your browser, and is free on a public repo. The full walkthrough is in
+[`template/README.md`](template/README.md); in short:
+
+1. Make a repo from the [`template`](template/) folder in your personal account.
+2. Turn on GitHub Pages for it.
+3. Make a protected place for your App's key (an environment only your default branch can use), then create your own
+   small GitHub App, which gives each run read-only access to your repos.
+4. Run the workflow once, check what it would publish, and approve it.
+5. Paste the card snippet into your profile README. From then on it updates every day.
+
+## Make it yours
+
+Everything is set in one file, `tallied.yml`, in your repo. Change it, and the next run draws the new look.
+
+Each example below shows only the keys it's about. Add them to your `tallied.yml` alongside what's already there: a key
+such as `cards:` may appear only once, so put every `cards` setting under one `cards:`.
+
+### The look
+
+```yaml
+cards:
+  layout: ledger # signal (the default), instrument or ledger
+  preset: deep-sea # any preset below
+  mode: auto # auto follows the reader's light or dark mode; or light, or dark
+```
+
+- **Layouts:** `signal` puts one big number up front, `instrument` lays the figures out as a grid, and `ledger` lists
+  them in ruled rows.
+- **Presets:** `signal`, `instrument`, `ledger`, `monochrome`, `high-contrast`, `matrix`, `synthwave`, `sunrise`,
+  `deep-sea`, `forest`, `bubblegum` and `ember`. Every preset has a light and a dark version, and every one is checked
+  for readable contrast.
+- Any layout works with any preset, so you can mix them freely.
+
+### Languages
+
+```yaml
+cards:
+  languageColors: language # each language in its own color, or preset for the preset's palette
+  languageMarks: logo # each language's logo, or square for a colored square
+  languageColorOverrides: # pick your own color for any language
+    TypeScript: "#3178c6"
+languages:
+  minShare: 0.02 # languages under 2% of your lines go to Other
+exclude: ["docs/**", "*.snap"] # paths whose lines don't count
+```
+
+Cards show up to four of your top languages and fold the rest into Other. Languages count the way GitHub groups them, so
+TSX counts as TypeScript.
+
+### Trophies
+
+The profile card shows up to three trophies you've earned, such as `night-owl`, `early-bird`, `polyglot`,
+`merge-train`, `full-tally`, `shipper` or `test-minded`. By default it picks your highest; to choose which of your
+earned ones show, in order (a picked trophy shows once you've earned it):
+
+```yaml
+cards:
+  trophies: [night-owl, polyglot, merge-train]
+```
+
+### Your time zone
+
+```yaml
+timezone: America/New_York
+```
+
+Days, hours, streaks and the Rhythm card follow it. Until you set one, everything counts in UTC. (Contributions
+elsewhere, work GitHub counts that no source reads, always count by UTC day, since that's how GitHub gives them.)
+
+### More than one account
+
+Add an organization's repos as a second source, by your App or by a token ([the setup
+guide](template/README.md#add-an-organization) shows both). Groups then let you split your work, such as personal
+against studio:
+
+```yaml
+groups:
+  - { label: Personal, sources: [s1] }
+  - { label: Studio, sources: [s2] }
+```
+
+Listing `groups` replaces the default single group, `All`, so list a group for every source.
+
+### Cards for one project or group
+
+Add up to 20 extra cards that count only one group or one repo:
+
+```yaml
+cards:
+  scoped:
+    - { card: languages, group: Studio } # a group from `groups`, or All when you list none
+    - { card: rhythm, repo: you/your-project } # a public repo, as owner/name
+```
+
+Each is published as `cards/<card>-<n>.svg` and `cards/<card>-<n>-narrow.svg`, numbered from 1 by its place in the
+list. A private repo gets a card only when it's in `named.repos`, given by its node ID; an unnamed or anonymous one
+never does.
+
+### What your private work shows
+
+Private work always counts in your totals. Its names stay hidden unless you choose otherwise:
+
+```yaml
+private:
+  anonymousRows: [{ id: R_kgDOAAAAAA, number: 1 }] # one private repo as "Private project 1"
+  showCount: true # say how many private repos were counted
+named:
+  repos: [R_kgDOBBBBBB] # private repos you want shown by name
+  owners: [your-org] # organizations whose public repos may appear by name
+```
+
+A private repo is always given by its node ID, never its name, so `tallied.yml` can't reveal it. The IDs above are
+placeholders: to find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`.
+
+Anything that would show more than before, such as naming a repo or adding a source, waits until you approve it with
+one run you start by hand. Until then, daily runs keep publishing what you approved last
+([Approving changes](template/README.md#approving-changes)).
+
+The full list of settings, with what each does, is in the schema,
+[`packages/core/schemas/tallied-config.schema.json`](packages/core/schemas/tallied-config.schema.json).
+
+## Why your numbers differ from GitHub's
+
+Tallied and GitHub count different things, so their numbers rarely match. Both are right.
+
+GitHub's profile shows one number, "contributions in the last year", that adds every kind of contribution together:
+commits to a repo's default branch (or `gh-pages`), PRs opened, reviews, issues opened and repos created
+([GitHub's rules for which commits count](https://docs.github.com/en/account-and-profile/how-tos/contribution-settings/troubleshooting-missing-contributions)).
+Tallied shows each kind on its own:
+
+|             | GitHub's contribution count                                                            | Tallied                                                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What counts | Every kind of contribution, added into one number                                      | Commits, PRs merged, reviews and so on, each its own figure                                                                                             |
+| Merged PRs  | Counted twice: once as the PR, and again as the commits it lands on the default branch | The commits count as commits and the PR as a PR, in separate figures                                                                                    |
+| Merges      | A merge commit counts as a commit                                                      | The cards' commit counts leave merge commits out; the Rhythm card, the Public and private card's hours, and `tallied.json`'s daily commits include them |
+| Days        | UTC                                                                                    | Your time zone, once you set one                                                                                                                        |
+
+**Languages.** GitHub's profile has no language figure. GitHub's language bar on a repo, and many stats tools, measure
+the size of every file in your repos, whoever wrote it and whenever. Tallied counts the lines you changed yourself in
+the past year, leaving out generated, vendored and lock files. Bulk imports, such as a commit that adds a whole
+library, are counted apart, so one big paste doesn't swamp your languages.
+
+## Your privacy
+
+- Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo: its
+  `tallied` branch and Pages site, and, on scheduled runs, re-enabling its own workflow so the daily schedule is less
+  likely to pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
+  lasts until it expires.
+- The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
+  published: before each publish, a leak test checks every file and stops the run if one would. Tallied never writes a
+  commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
+- On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
+- Private work still counts in full, in every total.
+
+The exact rules are in ["Private work"](#private-work-whats-published-and-the-leak-test) below.
+
+---
+
+The rest of this README is for contributors: how Tallied is built, and the rules behind what it publishes.
 
 ## Folder map
 
@@ -136,6 +323,9 @@ here, unnamed. The figure is GitHub's own and may differ from Tallied's counts. 
 run, like the Split card's; from that run on, every run where no repo the sources read is private publishes it.
 
 ## Cards: escaping and the card check
+
+What each card setting does for users, with examples, is in "Make it yours" above; this section covers how cards are
+built and checked.
 
 Cards hold outside text (logins, repo and language names, labels) and, later, a user's own CSS, so
 `packages/render-cards` has two guards:
