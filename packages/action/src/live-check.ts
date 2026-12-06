@@ -23,6 +23,7 @@ import {
   type CollectResult,
   collect,
   createClient,
+  privateRepoAccess,
   SourceError,
 } from "@tallied/source-github";
 import { errorKind } from "./error-kind.ts";
@@ -56,26 +57,6 @@ export const KNOWN = {
 } as const satisfies { repo: string; days: readonly KnownDay[] };
 
 const FIGURES = ["commits", "prsOpened", "prsMerged", "releases"] as const;
-
-/** The installation's own repos, the ones an App installation token can read beyond public data. */
-const INSTALLATION_REPOS_PATH = "/installation/repositories?per_page=100";
-
-/**
- * Whether the token can read a private repo: "none" when its installation lists only repos GitHub marks public, "some"
- * when it lists any other, and "unknown" when GitHub refuses the read (the token isn't an installation's), doesn't
- * answer, answers something else, or lists more repos than one page, all of which the check treats as a stop.
- */
-export async function privateRepoAccess(client: Client): Promise<"none" | "some" | "unknown"> {
-  let answer: { total_count?: unknown; repositories?: unknown };
-  try {
-    answer = await client.rest<{ total_count?: unknown; repositories?: unknown }>(INSTALLATION_REPOS_PATH);
-  } catch {
-    return "unknown";
-  }
-  const repos = answer?.repositories;
-  if (!Array.isArray(repos) || answer.total_count !== repos.length) return "unknown";
-  return repos.every((repo) => (repo as { private?: unknown })?.private === false) ? "none" : "some";
-}
 
 /** Where the collected activity differs from KNOWN, one line per figure, or nothing when it matches. */
 export function knownProblems(result: Pick<CollectResult, "repos" | "days">): string[] {

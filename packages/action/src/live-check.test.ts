@@ -8,11 +8,12 @@ import {
   type CollectInput,
   type CollectResult,
   identifySource,
+  privateRepoAccess,
   SourceError,
   USER_QUERY,
 } from "@tallied/source-github";
 
-import { KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck, privateRepoAccess } from "./live-check.ts";
+import { KNOWN, knownProblems, LIVE_ACCOUNT, liveCheck } from "./live-check.ts";
 
 const NOW = new Date("2026-12-07T06:00:00Z");
 const PROFILE = { login: LIVE_ACCOUNT, id: "U_live", databaseId: 4242, createdAt: "2020-01-01T00:00:00Z" };
