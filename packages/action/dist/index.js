@@ -20081,6 +20081,8 @@ function releases(file, scope = {}) {
 // packages/core/src/trophies/year.ts
 var MIN_SAMPLE = 10;
 var MIN_LINES = 1000;
+var COMMITS_FROM = `${MIN_SAMPLE} commits or more`;
+var LINES_FROM = `${MIN_LINES.toLocaleString("en-US")} lines changed or more`;
 function yearOf(file) {
   const { from, to } = pastYear(file);
   const span = { from, to };
@@ -20129,7 +20131,7 @@ function yearOf(file) {
     }
   };
 }
-var ladder = (...thresholds) => () => thresholds;
+var ladder = (...thresholds) => Object.assign(() => thresholds, { fixed: thresholds });
 var earnedIf = (earned) => earned ? 1 : 0;
 var sum2 = (values) => values.reduce((total, n) => total + n, 0);
 var percent = (share) => Math.round(share * 1000) / 10;
@@ -20147,23 +20149,28 @@ function monthStart(date, months) {
     month = `${addDays(month, -1).slice(0, 7)}-01`;
   return month;
 }
+var FULL_TALLY = [10, 20, 30, 40];
 var ACTIVITY_TROPHIES = [
   {
     id: "full-tally",
     name: "Full Tally",
+    about: "Weeks with activity",
+    levelsShown: [...FULL_TALLY, "all"],
     card: "activity",
     needs: ["timezone"],
     levels: (year) => {
       let weeks = 0;
       for (let monday = mondayOf(year.from);monday <= year.to; monday = addDays(monday, 7))
         weeks += 1;
-      return [10, 20, 30, 40, weeks];
+      return [...FULL_TALLY, weeks];
     },
     measure: (year) => new Set([...year.active].map(mondayOf)).size
   },
   {
     id: "every-month",
     name: "Every Month",
+    about: "Activity in each of the last twelve whole months",
+    span: "the twelve whole months before the current one",
     card: "activity",
     needs: ["timezone"],
     measure: (year) => {
@@ -20175,6 +20182,7 @@ var ACTIVITY_TROPHIES = [
   {
     id: "long-gate",
     name: "Long Gate",
+    about: "Days in a row with activity",
     card: "activity",
     needs: ["timezone"],
     levels: ladder(7, 14, 30, 60, 100),
@@ -20183,6 +20191,7 @@ var ACTIVITY_TROPHIES = [
   {
     id: "steady",
     name: "Steady",
+    about: "Days with activity in the year",
     card: "activity",
     needs: ["timezone"],
     levels: ladder(25, 50, 100, 150, 200),
@@ -20191,6 +20200,7 @@ var ACTIVITY_TROPHIES = [
   {
     id: "comeback",
     name: "Comeback",
+    about: "Active again after 30 or more days with none",
     card: "activity",
     needs: ["timezone"],
     measure: (year) => {
@@ -20201,6 +20211,7 @@ var ACTIVITY_TROPHIES = [
   {
     id: "weekends-off",
     name: "Weekends Off",
+    about: "Whole weekends off after a week with activity",
     card: "activity",
     needs: ["timezone"],
     levels: ladder(5, 10, 20, 30, 40),
@@ -20229,6 +20240,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "committed",
     name: "Committed",
+    about: "Commits in the year, merges skipped",
     card: "commit-style",
     levels: ladder(50, 100, 250, 500, 1000),
     measure: (year) => year.style.commits
@@ -20236,6 +20248,9 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "tidy-history",
     name: "Tidy History",
+    about: "Share of commits following Conventional Commits",
+    from: COMMITS_FROM,
+    unit: "%",
     card: "commit-style",
     levels: ladder(50, 60, 70, 80, 90),
     measure: (year) => year.style.commits < MIN_SAMPLE ? undefined : percent(year.style.conventionalShare)
@@ -20243,18 +20258,23 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "small-steps",
     name: "Small Steps",
+    about: "A median commit under 50 lines",
+    from: COMMITS_FROM,
     card: "commit-style",
     measure: (year) => medianUnder(year.style.sizes ?? [], 50)
   },
   {
     id: "clear-subjects",
     name: "Clear Subjects",
+    about: "A median subject under 50 characters",
+    from: COMMITS_FROM,
     card: "commit-style",
     measure: (year) => medianUnder(year.style.subjectLengths, 50)
   },
   {
     id: "fixer",
     name: "Fixer",
+    about: "Commits typed fix",
     card: "commit-style",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (y) => typeCount(y, "fix")
@@ -20262,6 +20282,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "builder",
     name: "Builder",
+    about: "Commits typed feat",
     card: "commit-style",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (y) => typeCount(y, "feat")
@@ -20269,6 +20290,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "docs-keeper",
     name: "Docs Keeper",
+    about: "Commits typed docs",
     card: "commit-style",
     levels: ladder(3, 5, 10, 25, 50),
     measure: (y) => typeCount(y, "docs")
@@ -20276,6 +20298,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "refactorer",
     name: "Refactorer",
+    about: "Commits typed refactor",
     card: "commit-style",
     levels: ladder(3, 5, 10, 25, 50),
     measure: (y) => typeCount(y, "refactor")
@@ -20298,6 +20321,7 @@ var LANGUAGE_TROPHIES = [
   {
     id: "polyglot",
     name: "Polyglot",
+    about: "Languages with lines changed",
     card: "languages",
     levels: ladder(2, 3, 5, 7, 10),
     measure: (year) => year.languages.filter((l) => l.name !== OTHER_LANGUAGE && linesOf(l) > 0).length
@@ -20305,18 +20329,24 @@ var LANGUAGE_TROPHIES = [
   {
     id: "well-rounded",
     name: "Well Rounded",
+    about: "Three languages, each over 10% of lines",
+    from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.1).length >= 3)
   },
   {
     id: "specialist",
     name: "Specialist",
+    about: "80% or more of lines in one language",
+    from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.some((share) => share >= 0.8))
   },
   {
     id: "bilingual",
     name: "Bilingual",
+    about: "Two languages, each over 30% of lines",
+    from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.3).length >= 2)
   }
@@ -20327,12 +20357,14 @@ var PROJECT_TROPHIES = [
   {
     id: "shipped",
     name: "Shipped",
+    about: "A release published",
     card: "projects",
     measure: (year) => earnedIf(year.releases.releases > 0)
   },
   {
     id: "shipper",
     name: "Shipper",
+    about: "Releases published",
     card: "projects",
     levels: ladder(2, 3, 5, 10, 25),
     measure: (year) => year.releases.releases
@@ -20340,6 +20372,9 @@ var PROJECT_TROPHIES = [
   {
     id: "test-minded",
     name: "Test Minded",
+    about: "Share of lines changed in test files",
+    from: LINES_FROM,
+    unit: "%",
     card: "projects",
     levels: ladder(10, 20, 30, 40, 50),
     measure: (year) => {
@@ -20350,6 +20385,8 @@ var PROJECT_TROPHIES = [
   {
     id: "starred",
     name: "Starred",
+    about: "Stars on your most-starred public or named repo",
+    span: "the stars as they are when the data file is made",
     card: "projects",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => Math.max(0, ...year.file.repos.map((repo) => ("stars" in repo) ? repo.stars ?? 0 : 0))
@@ -20357,6 +20394,8 @@ var PROJECT_TROPHIES = [
   {
     id: "followed",
     name: "Followed",
+    about: "Followers",
+    span: "the followers as they are when the data file is made",
     card: "projects",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => year.file.followers ?? 0
@@ -20364,6 +20403,7 @@ var PROJECT_TROPHIES = [
   {
     id: "many-projects",
     name: "Many Projects",
+    about: "Repos with activity",
     card: "projects",
     levels: ladder(2, 3, 5, 7, 10),
     measure: (year) => new Set(year.repoRows.filter(isActive).map((row) => row.repo)).size
@@ -20375,12 +20415,14 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "first-merge",
     name: "First Merge",
+    about: "A pull request merged",
     card: "pull-requests",
     measure: (year) => earnedIf(year.flow.merged > 0)
   },
   {
     id: "merge-train",
     name: "Merge Train",
+    about: "Pull requests merged",
     card: "pull-requests",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => year.flow.merged
@@ -20388,6 +20430,8 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "fast-lane",
     name: "Fast Lane",
+    about: "A median merge under an hour",
+    from: `${MIN_SAMPLE + 1} merges or more`,
     card: "pull-requests",
     measure: (year) => {
       if (year.flow.merged <= MIN_SAMPLE)
@@ -20399,6 +20443,7 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "second-pair-of-eyes",
     name: "Second Pair of Eyes",
+    about: "Reviews given",
     card: "pull-requests",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => year.depth.reviews
@@ -20406,12 +20451,16 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "thorough",
     name: "Thorough",
+    about: "Two comments per review",
+    from: `${MIN_SAMPLE + 1} reviews or more`,
     card: "pull-requests",
     measure: (year) => year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)
   },
   {
     id: "well-reviewed",
     name: "Well Reviewed",
+    about: "Others' first review under a day, at the median",
+    from: `${MIN_SAMPLE} first reviews or more`,
     card: "pull-requests",
     needs: ["firstReviewTimes"],
     measure: (year) => {
@@ -20425,6 +20474,7 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "many-hands",
     name: "Many Hands",
+    about: "Repos with a pull request merged",
     card: "pull-requests",
     levels: ladder(2, 3, 5, 7, 10),
     measure: (year) => new Set(year.repoRows.filter((row) => row.prsMerged > 0).map((row) => row.repo)).size
@@ -20436,6 +20486,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "night-owl",
     name: "Night Owl",
+    about: "Commits from midnight to 5 am",
     card: "rhythm",
     needs: ["timezone"],
     levels: ladder(5, 10, 25, 50, 100),
@@ -20444,6 +20495,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "early-bird",
     name: "Early Bird",
+    about: "Commits from 5 to 8 am",
     card: "rhythm",
     needs: ["timezone"],
     levels: ladder(5, 10, 25, 50, 100),
@@ -20452,6 +20504,8 @@ var RHYTHM_TROPHIES = [
   {
     id: "nine-to-five",
     name: "Nine to Five",
+    about: "80% of commits on weekdays, 9 am to 5 pm",
+    from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
     measure: (year) => {
@@ -20465,6 +20519,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "deep-work",
     name: "Deep Work",
+    about: "Coding sessions over two hours",
     card: "rhythm",
     levels: ladder(3, 5, 10, 25, 50),
     measure: (year) => countIn(year.sessions.lengths, (bin) => bin.from > 120)
@@ -20472,6 +20527,7 @@ var RHYTHM_TROPHIES = [
   {
     id: "quick-fix",
     name: "Quick Fix",
+    about: "Coding sessions under 30 minutes",
     card: "rhythm",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => countIn(year.sessions.lengths, (bin) => bin.to !== undefined && bin.to < 30)
@@ -20479,6 +20535,8 @@ var RHYTHM_TROPHIES = [
   {
     id: "every-day-of-the-week",
     name: "Every Day of the Week",
+    about: "Every day of the week over 10% of commits",
+    from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
     measure: (year) => {
@@ -20499,6 +20557,17 @@ var DEFINITIONS = [
   ...COMMIT_STYLE_TROPHIES,
   ...PROJECT_TROPHIES
 ];
+var TROPHY_GUIDE = DEFINITIONS.map((d) => ({
+  id: d.id,
+  name: d.name,
+  card: d.card,
+  about: d.about,
+  levels: d.levels === undefined ? undefined : d.levelsShown ?? d.levels.fixed,
+  unit: d.unit,
+  from: d.from,
+  span: d.span,
+  needs: d.needs ?? []
+}));
 var TROPHY_IDS = DEFINITIONS.map((d) => d.id);
 function trophies(file) {
   const year = yearOf(file);
@@ -32013,6 +32082,7 @@ function ledger3(ctx, t, look) {
   return stack(blocks, 0);
 }
 // packages/render-cards/src/cards/trophy-icons.ts
+var ICON_GRID = 24;
 var TROPHY_ICONS = {
   bilingual: [{ rect: [4, 6, 7, 12, 1.5] }, { rect: [13, 6, 7, 12, 1.5] }],
   builder: [{ path: "M4 20h16M6 20V10h5v10M13 20V5h5v15" }],
@@ -32082,17 +32152,8 @@ var TROPHY_ICONS = {
   "well-rounded": [{ path: "M4 6h4M4 10h8M4 14h6M4 18h10M15 6h5M17 10h3M16 14h4" }]
 };
 
-// packages/render-cards/src/cards/profile/trophies.tsx
-var BADGE = {
-  box: SPACE[6],
-  icon: SPACE[4],
-  padY: SPACE[1],
-  padLeft: SPACE[2],
-  padRight: SPACE[3],
-  gap: SPACE[3],
-  between: SPACE[3]
-};
-function icon(id) {
+// packages/render-cards/src/cards/shared/trophy-badge.tsx
+function trophyIcon(id) {
   if (!Object.hasOwn(TROPHY_ICONS, id))
     throw new Error(`no icon for the trophy "${id}"`);
   const shapes = TROPHY_ICONS[id] ?? [];
@@ -32110,13 +32171,51 @@ function icon(id) {
     rx: shape.rect[4]
   }, undefined, false, undefined, this));
 }
+function trophyBadge(props) {
+  const stroke = props.earned === false ? "stroke-border-subtle" : "stroke-play";
+  const inset = (props.box - props.icon) / 2;
+  const scale = props.icon / ICON_GRID;
+  return /* @__PURE__ */ jsx(Fragment, {
+    children: [
+      /* @__PURE__ */ jsx("rect", {
+        class: stroke,
+        fill: "none",
+        x: 0.75,
+        y: 0.75,
+        width: props.box - 1.5,
+        height: props.box - 1.5,
+        rx: props.radius,
+        "stroke-width": 1.5
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx("g", {
+        class: stroke,
+        fill: "none",
+        "stroke-width": 1.75,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        transform: scale === 1 ? `translate(${inset} ${inset})` : `translate(${inset} ${inset}) scale(${scale})`,
+        children: trophyIcon(props.id)
+      }, undefined, false, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+
+// packages/render-cards/src/cards/profile/trophies.tsx
+var BADGE = {
+  box: SPACE[6],
+  icon: SPACE[4],
+  padY: SPACE[1],
+  padLeft: SPACE[2],
+  padRight: SPACE[3],
+  gap: SPACE[3],
+  between: SPACE[3]
+};
 function trophyRow(ctx, figures, w) {
   const height = BADGE.box + BADGE.padY * 2;
   const fixed = BADGE.padLeft + BADGE.box + BADGE.gap + BADGE.padRight;
   const names = figures.trophies.map((trophy) => ctx.fit("caption", trophy.name, w - fixed));
   const widths = names.map((name) => fixed + name.width);
   const laid = rows(widths, w, height, BADGE.between);
-  const inset = (BADGE.box - BADGE.icon) / 2;
   const trees = figures.trophies.map((trophy, i) => /* @__PURE__ */ jsx("g", {
     transform: `translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`,
     children: [
@@ -32132,28 +32231,8 @@ function trophyRow(ctx, figures, w) {
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx("g", {
         transform: `translate(${BADGE.padLeft} ${BADGE.padY})`,
-        children: [
-          /* @__PURE__ */ jsx("rect", {
-            class: "stroke-play",
-            fill: "none",
-            x: 0.75,
-            y: 0.75,
-            width: BADGE.box - 1.5,
-            height: BADGE.box - 1.5,
-            rx: RADIUS.sm,
-            "stroke-width": 1.5
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx("g", {
-            class: "stroke-play",
-            fill: "none",
-            "stroke-width": 1.75,
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-            transform: `translate(${inset} ${inset}) scale(${BADGE.icon / 24})`,
-            children: icon(trophy.id)
-          }, undefined, false, undefined, this)
-        ]
-      }, undefined, true, undefined, this),
+        children: trophyBadge({ id: trophy.id, box: BADGE.box, icon: BADGE.icon, radius: RADIUS.sm })
+      }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx(Line, {
         style: "caption",
         fitted: names[i],

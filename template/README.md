@@ -134,8 +134,8 @@ name.
 Layouts, color presets, light and dark, language colors and logos, trophies, groups and cards for one project are all
 set in `tallied.yml`. The Tallied README's ["Make it yours"](https://github.com/stunnas/tallied#make-it-yours)
 shows each one with an example, and the Tallied repo's
-[examples](https://github.com/stunnas/tallied/tree/main/examples) show every card in each layout and every preset in
-light and dark. Commit a change to `tallied.yml` and the next run draws the new look.
+[examples](https://github.com/stunnas/tallied/tree/main/examples) show every card in each layout, every preset in
+light and dark, and every trophy. Commit a change to `tallied.yml` and the next run draws the new look.
 
 Your numbers won't match GitHub's contribution count exactly, because the two count different things. The Tallied
 README's ["Why your numbers differ from GitHub's"](https://github.com/stunnas/tallied#why-your-numbers-differ-from-githubs)

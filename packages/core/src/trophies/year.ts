@@ -36,6 +36,10 @@ export const MIN_SAMPLE = 10;
 /** The fewest lines changed a share of lines is read from. */
 export const MIN_LINES = 1000;
 
+/** The least a sampled trophy reads from, as the guide writes it. */
+export const COMMITS_FROM = `${MIN_SAMPLE} commits or more`;
+export const LINES_FROM = `${MIN_LINES.toLocaleString("en-US")} lines changed or more`;
+
 export interface Year {
   readonly file: DataFile;
   readonly from: string;
@@ -109,19 +113,30 @@ export function yearOf(file: DataFile): Year {
 export interface Definition {
   readonly id: string;
   readonly name: string;
+  /** How it's earned, in a short line, as the examples gallery writes it (and, later, the dashboard). */
+  readonly about: string;
+  /** The unit of its levels when they're shares: "%". */
+  readonly unit?: "%";
+  /** What it reads when that isn't the card's year, such as "the twelve whole months before the current one". */
+  readonly span?: string;
+  /** The least it reads from, for a trophy that reads nothing from less, such as "10 commits or more". */
+  readonly from?: string;
+  /** Its levels as they're written, for a trophy whose levels depend on the year, such as Full Tally's top. */
+  readonly levelsShown?: readonly (number | "all")[];
   readonly card: TrophyCard;
   readonly needs?: readonly TrophySetting[];
-  /** The five levels' thresholds, lowest first; left out for a trophy without levels, earned when `measure` is 1. */
-  readonly levels?: (year: Year) => readonly number[];
+  /**
+   * The five levels' thresholds, lowest first; left out for a trophy without levels, earned when `measure` is 1. A
+   * fixed ladder (ladder()) carries its thresholds as `fixed`; one that reads the year gives levelsShown instead.
+   */
+  readonly levels?: ((year: Year) => readonly number[]) & { readonly fixed?: readonly number[] };
   /** The value, or undefined when there's too little to read it from. */
   readonly measure: (year: Year) => number | undefined;
 }
 
-/** Five fixed thresholds. */
-export const ladder =
-  (...thresholds: [number, number, number, number, number]) =>
-  () =>
-    thresholds;
+/** Five fixed thresholds, readable without a year as `fixed`. */
+export const ladder = (...thresholds: [number, number, number, number, number]) =>
+  Object.assign(() => thresholds, { fixed: thresholds });
 
 /** 1 when earned, 0 when not: a trophy without levels. */
 export const earnedIf = (earned: boolean) => (earned ? 1 : 0);

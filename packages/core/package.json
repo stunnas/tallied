@@ -2,7 +2,7 @@
   "name": "@tallied/core",
   "private": true,
   "type": "module",
-  "description": "Schemas for the data file and config, the metrics computed from activity rows, the trophies earned from them, and the figures each card shows.",
+  "description": "Schemas for the data file and config, the metrics computed from activity rows, the trophies earned from them and how each is earned, and the figures each card shows.",
   "exports": "./src/index.ts",
   "dependencies": {
     "typebox": "1.4.7",

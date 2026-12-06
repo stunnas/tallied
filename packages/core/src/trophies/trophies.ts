@@ -56,6 +56,35 @@ const DEFINITIONS: readonly Definition[] = [
   ...PROJECT_TROPHIES,
 ];
 
+/** How each trophy is earned, as the examples gallery writes it (and, later, the dashboard), in TROPHY_IDS' order. */
+export interface TrophyGuide {
+  readonly id: string;
+  readonly name: string;
+  readonly card: TrophyCard;
+  readonly about: string;
+  /** Its five levels' thresholds, lowest first ("all": every week the year touches); undefined for one without. */
+  readonly levels: readonly (number | "all")[] | undefined;
+  readonly unit: "%" | undefined;
+  readonly from: string | undefined;
+  /** What it reads when that isn't the card's year; undefined for the year, as most do. */
+  readonly span: string | undefined;
+  /** The settings it reads, which must be on for it to be earned. */
+  readonly needs: readonly TrophySetting[];
+}
+
+export const TROPHY_GUIDE: readonly TrophyGuide[] = DEFINITIONS.map((d) => ({
+  id: d.id,
+  name: d.name,
+  card: d.card,
+  about: d.about,
+  // A fixed ladder's thresholds, or, for levels that read the year, the ones written out (the guide test checks both).
+  levels: d.levels === undefined ? undefined : (d.levelsShown ?? d.levels.fixed),
+  unit: d.unit,
+  from: d.from,
+  span: d.span,
+  needs: d.needs ?? [],
+}));
+
 /** Every trophy's id, in the order cards and the dashboard list them. */
 export const TROPHY_IDS: readonly string[] = DEFINITIONS.map((d) => d.id);
 

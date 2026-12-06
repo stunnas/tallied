@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { addDays } from "../dates/day.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
-import { shownTrophies, TROPHY_CARDS, TROPHY_IDS, type Trophy, trophies } from "./trophies.ts";
+import { shownTrophies, TROPHY_CARDS, TROPHY_GUIDE, TROPHY_IDS, type Trophy, trophies } from "./trophies.ts";
+import { MIN_LINES, MIN_SAMPLE } from "./year.ts";
 
 // The year ends on Friday 4 December 2026, the day the file was made, and starts on Saturday 5 December 2025.
 const TODAY = "2026-12-04";
@@ -166,6 +167,57 @@ describe("ladders", () => {
       followed: [5, 10, 25, 50, 100],
       "many-projects": [2, 3, 5, 7, 10],
     });
+  });
+});
+
+describe("the guide", () => {
+  test("says how each trophy is earned, in TROPHY_IDS' order, with the levels it's earned at", () => {
+    const thresholds = new Map(trophies(file([])).map((t) => [t.id, t.thresholds]));
+    expect(TROPHY_GUIDE.map((g) => g.id)).toEqual([...TROPHY_IDS]);
+    for (const guide of TROPHY_GUIDE) {
+      expect([guide.id, guide.about.length > 0 && guide.about.length <= 50]).toEqual([guide.id, true]);
+      const levels = thresholds.get(guide.id) ?? [];
+      if (levels.length === 0) {
+        expect([guide.id, guide.levels]).toEqual([guide.id, undefined]);
+      } else if (guide.id === "full-tally") {
+        // Its top level is every week the year touches: 53 for this year, written "all".
+        expect(guide.levels).toEqual([...levels.slice(0, 4), "all"]);
+      } else {
+        expect([guide.id, guide.levels]).toEqual([guide.id, levels]);
+      }
+    }
+  });
+
+  test("names the settings each trophy waits for, its unit, the least it reads from, and what it reads", () => {
+    const byId = new Map(TROPHY_GUIDE.map((g) => [g.id, g]));
+    // With every setting off, each trophy is withheld for exactly the settings it reads.
+    const all = new Map(trophies(file([], { timezoneSet: false })).map((t) => [t.id, t]));
+    for (const guide of TROPHY_GUIDE) {
+      expect([guide.id, [...guide.needs]]).toEqual([guide.id, [...(all.get(guide.id)?.withheld ?? [])]]);
+    }
+    expect(TROPHY_GUIDE.filter((g) => g.unit === "%").map((g) => g.id)).toEqual(["tidy-history", "test-minded"]);
+    expect(byId.get("nine-to-five")?.from).toBe(`${MIN_SAMPLE} commits or more`);
+    expect(byId.get("specialist")?.from).toBe(`${MIN_LINES.toLocaleString("en-US")} lines changed or more`);
+    expect(byId.get("fast-lane")?.from).toBe(`${MIN_SAMPLE + 1} merges or more`);
+    expect(TROPHY_GUIDE.filter((g) => g.from !== undefined).map((g) => g.id)).toEqual([
+      "nine-to-five",
+      "every-day-of-the-week",
+      "fast-lane",
+      "thorough",
+      "well-reviewed",
+      "well-rounded",
+      "specialist",
+      "bilingual",
+      "tidy-history",
+      "small-steps",
+      "clear-subjects",
+      "test-minded",
+    ]);
+    expect(TROPHY_GUIDE.filter((g) => g.span !== undefined).map((g) => g.id)).toEqual([
+      "every-month",
+      "starred",
+      "followed",
+    ]);
   });
 });
 

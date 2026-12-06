@@ -14,23 +14,31 @@ function monthStart(date: string, months: number): string {
   return month;
 }
 
+/** Full Tally's first four levels, in weeks; its fifth is every week the year touches. */
+const FULL_TALLY = [10, 20, 30, 40] as const;
+
 export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "full-tally",
     name: "Full Tally",
+    about: "Weeks with activity",
+    // The top level is every week the year touches, 52 or 53.
+    levelsShown: [...FULL_TALLY, "all"],
     card: "activity",
     needs: ["timezone"],
     // Weeks (Monday to Sunday) with activity; the top level is every week the year touches.
     levels: (year) => {
       let weeks = 0;
       for (let monday = mondayOf(year.from); monday <= year.to; monday = addDays(monday, 7)) weeks += 1;
-      return [10, 20, 30, 40, weeks];
+      return [...FULL_TALLY, weeks];
     },
     measure: (year) => new Set([...year.active].map(mondayOf)).size,
   },
   {
     id: "every-month",
     name: "Every Month",
+    about: "Activity in each of the last twelve whole months",
+    span: "the twelve whole months before the current one",
     card: "activity",
     needs: ["timezone"],
     // Activity in each of the twelve whole calendar months before the current one, so a month only just begun can't
@@ -50,6 +58,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "long-gate",
     name: "Long Gate",
+    about: "Days in a row with activity",
     card: "activity",
     needs: ["timezone"],
     // The longest run of active days in the year.
@@ -59,6 +68,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "steady",
     name: "Steady",
+    about: "Days with activity in the year",
     card: "activity",
     needs: ["timezone"],
     levels: ladder(25, 50, 100, 150, 200),
@@ -67,6 +77,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "comeback",
     name: "Comeback",
+    about: "Active again after 30 or more days with none",
     card: "activity",
     needs: ["timezone"],
     // Active again after 30 or more days with no activity, with activity before them in the year.
@@ -78,6 +89,7 @@ export const ACTIVITY_TROPHIES: readonly Definition[] = [
   {
     id: "weekends-off",
     name: "Weekends Off",
+    about: "Whole weekends off after a week with activity",
     card: "activity",
     needs: ["timezone"],
     // Whole weekends in the year, Saturday and Sunday, with no activity on either day, after a week with activity

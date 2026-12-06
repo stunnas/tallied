@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { TROPHY_GUIDE } from "@tallied/core";
 import { CARD_WIDTHS } from "../card/render.tsx";
 import * as api from "../index.ts";
 import {
@@ -25,6 +26,7 @@ import {
   renderGallery,
   settingsOf,
 } from "./gallery.ts";
+import { trophyFiles, trophyPages } from "./trophies.ts";
 
 /** Files a desktop writes into a folder it opens, which git ignores: not part of the gallery. */
 const DESKTOP_FILES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
@@ -54,6 +56,20 @@ describe("the examples gallery's contents", () => {
     expect(paths).toContain("layouts/ledger/split-narrow.svg");
     expect(paths).toContain("presets/high-contrast-dark-narrow.svg");
     expect(paths).toContain("languages/recolored-logos.svg");
+  });
+
+  test("has a tile and a page for every trophy, and an index that links each page", () => {
+    const tiles = trophyFiles().map((file) => file.path);
+    expect(tiles).toEqual(TROPHY_GUIDE.map((g) => `trophies/${g.id}.svg`));
+    const pages = trophyPages(new Map(tiles.map((path) => [path, "alt"])));
+    expect([...pages.keys()]).toEqual(["trophies/README.md", ...TROPHY_GUIDE.map((g) => `trophies/${g.id}.md`)]);
+    const index = pages.get("trophies/README.md") ?? "";
+    for (const g of TROPHY_GUIDE) expect([g.id, index.includes(`](${g.id}.md)`)]).toEqual([g.id, true]);
+    expect(pages.get("trophies/night-owl.md")).toContain("| 3 | 25 |");
+    expect(pages.get("trophies/full-tally.md")).toContain("| 5 | Every week the year touches (52 or 53) |");
+    expect(pages.get("trophies/tidy-history.md")).toContain("| 5 | 90% |");
+    expect(pages.get("trophies/well-reviewed.md")).toContain("`firstReviewTimes: true`");
+    expect(() => trophyPages(new Map())).toThrow("No alt text for trophies/full-tally.svg");
   });
 
   test("shows each example's settings, built from the look it draws", () => {
@@ -129,15 +145,20 @@ describe("examples/ holds exactly what bun run examples writes", () => {
     drawn = await renderGallery(FONTS_DIR);
   }, 120_000);
 
-  test.each(galleryFiles().map((file) => file.path))("%s", (path) => {
-    expect(readFileSync(join(EXAMPLES_DIR, path), "utf8") === drawn.files.get(path)).toBe(true);
-  });
+  // Every file the gallery writes, listed before drawing so each gets its own test.
+  const paths = [
+    ...galleryFiles().map((file) => file.path),
+    ...trophyFiles().map((file) => file.path),
+    "README.md",
+    ...trophyPages(new Map(trophyFiles().map((file) => [file.path, ""]))).keys(),
+  ];
 
-  test("README.md", () => {
-    expect(readFileSync(join(EXAMPLES_DIR, "README.md"), "utf8")).toBe(drawn.readme);
+  test.each(paths)("%s", (path) => {
+    expect(readFileSync(join(EXAMPLES_DIR, path), "utf8") === drawn.get(path)).toBe(true);
   });
 
   test("and nothing else", () => {
-    expect(filesUnder(EXAMPLES_DIR)).toEqual([...drawn.files.keys(), "README.md"].sort());
+    expect([...drawn.keys()].sort()).toEqual([...paths].sort());
+    expect(filesUnder(EXAMPLES_DIR)).toEqual([...paths].sort());
   });
 });

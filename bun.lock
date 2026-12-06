@@ -42,6 +42,7 @@
         "harfbuzzjs": "1.6.4",
       },
       "devDependencies": {
+        "@tallied/core": "workspace:*",
         "opentype.js": "2.0.0",
       },
     },

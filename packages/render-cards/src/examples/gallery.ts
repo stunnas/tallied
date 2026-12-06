@@ -1,5 +1,6 @@
 // The examples gallery: every card in each layout, every preset in light and dark, and the language options, each at
-// both widths, drawn from the made-up figures in figures.ts. renderGallery() draws it all; scripts/examples.ts writes
+// both widths, drawn from the made-up figures in figures.ts, and every trophy's tile and page (trophies.ts).
+// renderGallery() draws it all; scripts/examples.ts writes
 // the result into the repo's examples/ folder, and gallery.test.ts fails when that folder differs from it, so a change
 // to how cards look updates the gallery in the same PR (bun run examples).
 
@@ -22,34 +23,50 @@ import { pullRequestsCard } from "../cards/pull-requests.tsx";
 import { rhythmCard } from "../cards/rhythm.tsx";
 import { PRESET_COLORED } from "../cards/shared/language-colors.ts";
 import { splitCard } from "../cards/split.tsx";
-import { escapeAttribute } from "../escape.ts";
 import { ACTIVITY, COMMIT_STYLE, LANGUAGES, PROFILE, PROJECTS, PULL_REQUESTS, RHYTHM, SPLIT } from "./figures.ts";
+import { anchor, CARD_TITLES, img } from "./shared.ts";
+import { TROPHIES_DIR, trophyFiles, trophyPages } from "./trophies.ts";
 
 /** Each card: the file name a run publishes it under, its title, its renderer, and how to draw it in a look. */
 export const GALLERY_CARDS = [
-  { file: "profile", title: "Profile", renderer: profileCard, draw: (l: CardLook) => profileCard(PROFILE, l) },
+  {
+    file: "profile",
+    title: CARD_TITLES.profile,
+    renderer: profileCard,
+    draw: (l: CardLook) => profileCard(PROFILE, l),
+  },
   {
     file: "languages",
-    title: "Languages",
+    title: CARD_TITLES.languages,
     renderer: languagesCard,
     draw: (l: CardLook) => languagesCard(LANGUAGES, l),
   },
-  { file: "activity", title: "Activity", renderer: activityCard, draw: (l: CardLook) => activityCard(ACTIVITY, l) },
-  { file: "rhythm", title: "Rhythm", renderer: rhythmCard, draw: (l: CardLook) => rhythmCard(RHYTHM, l) },
+  {
+    file: "activity",
+    title: CARD_TITLES.activity,
+    renderer: activityCard,
+    draw: (l: CardLook) => activityCard(ACTIVITY, l),
+  },
+  { file: "rhythm", title: CARD_TITLES.rhythm, renderer: rhythmCard, draw: (l: CardLook) => rhythmCard(RHYTHM, l) },
   {
     file: "pull-requests",
-    title: "Pull requests",
+    title: CARD_TITLES["pull-requests"],
     renderer: pullRequestsCard,
     draw: (l: CardLook) => pullRequestsCard(PULL_REQUESTS, l),
   },
   {
     file: "commit-style",
-    title: "Commit style",
+    title: CARD_TITLES["commit-style"],
     renderer: commitStyleCard,
     draw: (l: CardLook) => commitStyleCard(COMMIT_STYLE, l),
   },
-  { file: "projects", title: "Projects", renderer: projectsCard, draw: (l: CardLook) => projectsCard(PROJECTS, l) },
-  { file: "split", title: "Public and private", renderer: splitCard, draw: (l: CardLook) => splitCard(SPLIT, l) },
+  {
+    file: "projects",
+    title: CARD_TITLES.projects,
+    renderer: projectsCard,
+    draw: (l: CardLook) => projectsCard(PROJECTS, l),
+  },
+  { file: "split", title: CARD_TITLES.split, renderer: splitCard, draw: (l: CardLook) => splitCard(SPLIT, l) },
 ] as const;
 
 type GalleryCard = (typeof GALLERY_CARDS)[number];
@@ -218,14 +235,6 @@ export function gallerySections(): readonly Section[] {
   return [...layouts, presets, languageOptions];
 }
 
-/** GitHub's anchor for a heading: lower case, spaces as hyphens, punctuation other than hyphens dropped. */
-function anchor(heading: string): string {
-  return heading
-    .toLowerCase()
-    .replaceAll(" ", "-")
-    .replaceAll(/[^a-z0-9-]/g, "");
-}
-
 /** Each file the gallery draws, by its path under examples/, with its spec. */
 export function galleryFiles(): readonly { readonly path: string; readonly spec: CardSpec }[] {
   return gallerySections().flatMap((section) =>
@@ -244,12 +253,12 @@ export function galleryFiles(): readonly { readonly path: string; readonly spec:
  * `alts` gives each wide file's own alt text, by its path under examples/.
  */
 export function galleryReadme(alts: ReadonlyMap<string, string>): string {
-  const img = (path: string, alt: string) => `<img src="${path}" alt="${escapeAttribute(alt)}" dir="auto">`;
   const lines = [
     "# Examples",
     "",
-    `Every Tallied card in each layout, the profile card in all ${PRESETS.length} presets in light and dark, and the`,
-    `Languages card's color and logo options. Each is shown wide (${WIDE} px), then narrow (${NARROW} px). The figures`,
+    `Every Tallied card in each layout, the profile card in all ${PRESETS.length} presets in light and dark, the`,
+    `Languages card's color and logo options, and every trophy. Each card is shown wide (${WIDE} px), then narrow`,
+    `(${NARROW} px); trophy tiles are narrow only. The figures`,
     "are made up, so they show no one's real activity: one invented year, the same on every card. Commit totals skip",
     "merge commits, while the charts of commits by hour and weekday include them, as on real cards.",
     "",
@@ -260,6 +269,7 @@ export function galleryReadme(alts: ReadonlyMap<string, string>): string {
     "fails when they're out of date.",
     "",
     ...gallerySections().map((section) => `- [${section.heading}](#${anchor(section.heading)})`),
+    `- [Trophies](${TROPHIES_DIR}/README.md): every trophy, how it's earned and its levels, each on its own page`,
     "",
   ];
   for (const section of gallerySections()) {
@@ -283,15 +293,17 @@ export function galleryReadme(alts: ReadonlyMap<string, string>): string {
   return lines.join("\n");
 }
 
-/** Draws the whole gallery: every card's SVG by its path under examples/, then the README. */
-export async function renderGallery(fontsDir: URL): Promise<{ files: Map<string, string>; readme: string }> {
+/** Draws the whole gallery: every file by its path under examples/, the cards, the trophies and their pages. */
+export async function renderGallery(fontsDir: URL): Promise<Map<string, string>> {
   const files = new Map<string, string>();
   const alts = new Map<string, string>();
-  for (const file of galleryFiles()) {
+  for (const file of [...galleryFiles(), ...trophyFiles()]) {
     // No remote fonts: the made-up figures need only the fonts the repo keeps.
     const drawn = await renderCard(file.spec, fontsDir);
     files.set(file.path, drawn.svg);
     alts.set(file.path, drawn.alt);
   }
-  return { files, readme: galleryReadme(alts) };
+  files.set("README.md", galleryReadme(alts));
+  for (const [path, text] of trophyPages(alts)) files.set(path, text);
+  return files;
 }

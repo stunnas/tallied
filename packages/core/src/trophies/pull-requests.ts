@@ -6,12 +6,14 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "first-merge",
     name: "First Merge",
+    about: "A pull request merged",
     card: "pull-requests",
     measure: (year) => earnedIf(year.flow.merged > 0),
   },
   {
     id: "merge-train",
     name: "Merge Train",
+    about: "Pull requests merged",
     card: "pull-requests",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => year.flow.merged,
@@ -19,6 +21,8 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "fast-lane",
     name: "Fast Lane",
+    about: "A median merge under an hour",
+    from: `${MIN_SAMPLE + 1} merges or more`,
     card: "pull-requests",
     // A median merge under an hour, over 10 merges.
     measure: (year) => {
@@ -31,6 +35,7 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "second-pair-of-eyes",
     name: "Second Pair of Eyes",
+    about: "Reviews given",
     card: "pull-requests",
     levels: ladder(5, 10, 25, 50, 100),
     measure: (year) => year.depth.reviews,
@@ -38,6 +43,8 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "thorough",
     name: "Thorough",
+    about: "Two comments per review",
+    from: `${MIN_SAMPLE + 1} reviews or more`,
     card: "pull-requests",
     // Two comments per review, over 10 reviews.
     measure: (year) => (year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)),
@@ -45,6 +52,8 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "well-reviewed",
     name: "Well Reviewed",
+    about: "Others' first review under a day, at the median",
+    from: `${MIN_SAMPLE} first reviews or more`,
     card: "pull-requests",
     needs: ["firstReviewTimes"],
     // A median wait under a day for others' first review of your PRs, from 10 first reviews or more.
@@ -59,6 +68,7 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "many-hands",
     name: "Many Hands",
+    about: "Repos with a pull request merged",
     card: "pull-requests",
     // Repos with a merged PR, counted from per-repo rows, so never naming one.
     levels: ladder(2, 3, 5, 7, 10),
