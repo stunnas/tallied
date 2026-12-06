@@ -19804,7 +19804,7 @@ var ConfigSchema = _Object_({
     })),
     languageColorOverrides: Optional(Record(String2(), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
-      description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
+      description: "A color (#rrggbb) for each language named, by its Linguist name or Other (a language in a Linguist group is named by its group, such as TypeScript for TSX), used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
     scoped: Optional(_Array_(ScopedCardSchema, {
       maxItems: MAX_SCOPED_CARDS,
@@ -21747,6 +21747,11 @@ function meaningIssues(config) {
       issues.push({
         path: pointer3("cards", "languageColorOverrides", name),
         message: "isn't a language name Linguist gives, or Other"
+      });
+    } else if (name !== OTHER_LANGUAGE && countedLanguage(name) !== name) {
+      issues.push({
+        path: pointer3("cards", "languageColorOverrides", name),
+        message: `counts as ${countedLanguage(name)}, its Linguist group; set the color there`
       });
     }
   }

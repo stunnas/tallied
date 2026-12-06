@@ -11,6 +11,7 @@ import {
   CARD_MODES as CONFIG_MODES,
   CARD_PRESET_COLORED as CONFIG_PRESET_COLORED,
   CARD_PRESETS as CONFIG_PRESETS,
+  countedLanguage,
   type DataFile,
   isKnownLanguage,
   OTHER_LANGUAGE,
@@ -60,7 +61,13 @@ describe("the profile card from a data file", () => {
   });
 
   test("every language logo is for a language name core publishes, and never Other", () => {
-    for (const name of Object.keys(LANGUAGE_LOGOS)) expect([name, isKnownLanguage(name)]).toEqual([name, true]);
+    // These four are in a Linguist group, so core counts them as the group (as Python, CSS, HCL and INI) and never
+    // draws them; their removal from the logo set is a follow-up.
+    const grouped = ["EditorConfig", "NumPy", "PostCSS", "Terraform Template"];
+    for (const name of Object.keys(LANGUAGE_LOGOS)) {
+      expect([name, isKnownLanguage(name)]).toEqual([name, true]);
+      expect([name, countedLanguage(name) === name]).toEqual([name, !grouped.includes(name)]);
+    }
     expect(Object.hasOwn(LANGUAGE_LOGOS, OTHER_LANGUAGE)).toBe(false);
   });
 
