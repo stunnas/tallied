@@ -160,8 +160,8 @@ describe("the Activity card's figures", () => {
     ];
     const figures = activityFigures(file(days));
     expect(figures.weeks).toHaveLength(53);
-    expect(figures.weeks[0]).toEqual({ monday: "2025-12-01", activeDays: 2 });
-    expect(figures.weeks.at(-1)).toEqual({ monday: "2026-11-30", activeDays: 2 });
+    expect(figures.weeks[0]).toEqual({ monday: "2025-12-01", activeDays: 2, elsewhereDays: 0 });
+    expect(figures.weeks.at(-1)).toEqual({ monday: "2026-11-30", activeDays: 2, elsewhereDays: 0 });
     expect(figures.activeDays).toBe(4);
   });
 
@@ -185,24 +185,50 @@ describe("the Activity card's figures", () => {
     // 365 days to Sunday 3 January 2027 start on Sunday 4 January 2026; to Monday 4 January 2027, on Monday 5 January.
     const sunday = activityFigures(file([commit("2026-01-04")], { generatedAt: "2027-01-03T12:00:00Z" }));
     expect(sunday.weeks).toHaveLength(53);
-    expect(sunday.weeks[0]).toEqual({ monday: "2025-12-29", activeDays: 1 });
+    expect(sunday.weeks[0]).toEqual({ monday: "2025-12-29", activeDays: 1, elsewhereDays: 0 });
     expect(sunday.weeks.at(-1)?.monday).toBe("2026-12-28");
     const monday = activityFigures(file([commit("2026-01-05")], { generatedAt: "2027-01-04T12:00:00Z" }));
     expect(monday.weeks).toHaveLength(53);
-    expect(monday.weeks[0]).toEqual({ monday: "2026-01-05", activeDays: 1 });
+    expect(monday.weeks[0]).toEqual({ monday: "2026-01-05", activeDays: 1, elsewhereDays: 0 });
     expect(monday.weeks.at(-1)?.monday).toBe("2027-01-04");
   });
 
   test("a single active day is a one-day streak in one week", () => {
     const figures = activityFigures(file([commit(TODAY)]));
     expect([figures.activeDays, figures.streak, figures.longest]).toEqual([1, 1, 1]);
-    expect(figures.weeks.filter((week) => week.activeDays > 0)).toEqual([{ monday: "2026-11-30", activeDays: 1 }]);
+    expect(figures.weeks.filter((week) => week.activeDays > 0)).toEqual([
+      { monday: "2026-11-30", activeDays: 1, elsewhereDays: 0 },
+    ]);
   });
 
   test("an empty year has every week, none active, and no streaks", () => {
     const figures = activityFigures(file([]));
     expect(figures.weeks.every((week) => week.activeDays === 0)).toBe(true);
     expect([figures.streak, figures.longest, figures.activeDays]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("the Activity card's figures with contributions elsewhere", () => {
+  // Read work on 3 and 4 December; elsewhere on 1, 2 and 3 December (the 3rd both), and once before the year.
+  const elsewhere = [
+    { date: "2025-11-01", contributions: 9 },
+    { date: "2026-12-01", contributions: 1 },
+    { date: "2026-12-02", contributions: 2 },
+    { date: "2026-12-03", contributions: 4 },
+  ];
+  const withElsewhere = () => file([commit("2026-12-03"), commit(TODAY)], { elsewhere });
+
+  test("count those days as active, in the streaks, the weeks and activeDays, saying which were only elsewhere", () => {
+    const figures = activityFigures(withElsewhere());
+    expect([figures.streak, figures.longest, figures.activeDays]).toEqual([4, 4, 4]);
+    expect(figures.weeks.at(-1)).toEqual({ monday: "2026-11-30", activeDays: 4, elsewhereDays: 2 });
+  });
+
+  test("a scoped card leaves them out", () => {
+    // The file has no group rows, so the group's card counts nothing: the three elsewhere days would show if counted.
+    const figures = activityFigures(withElsewhere(), { group: "All" });
+    expect([figures.streak, figures.activeDays]).toEqual([0, 0]);
+    expect(figures.weeks.at(-1)?.elsewhereDays).toBe(0);
   });
 });
 

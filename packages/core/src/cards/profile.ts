@@ -22,7 +22,7 @@ import type { DataFile } from "../schema/data-file.ts";
 import { GITHUB_LOGIN } from "../schema/fields.ts";
 import { shownTrophies, trophies } from "../trophies/trophies.ts";
 import { type CardScope, type ScopeLabel, scopeLabel, scopeTarget } from "./scope.ts";
-import { cardLanguageSettings, cardRepos, pastYear, withColor } from "./year.ts";
+import { cardLanguageSettings, cardRepos, elsewhereIn, pastYear, withColor } from "./year.ts";
 
 interface ProfileCounts {
   readonly login: string;
@@ -45,7 +45,12 @@ interface ProfileCounts {
 /** The repos counted on a card over all groups; a scoped card names its group or repo instead. */
 export type ProfileFigures = ProfileCounts &
   (
-    | { readonly scope?: undefined; readonly repos: { readonly public: number; readonly private?: number } }
+    | {
+        readonly scope?: undefined;
+        readonly repos: { readonly public: number; readonly private?: number };
+        /** Contributions elsewhere in the past year (cards/year.ts's elsewhereIn), when there were any. */
+        readonly elsewhere?: number | undefined;
+      }
     | { readonly scope: ScopeLabel; readonly repos?: undefined }
   );
 
@@ -63,13 +68,14 @@ export function profileFigures(
   const { from, to } = pastYear(file);
   const target = scopeTarget(scope);
   const counts = activityCounts(file, { from, to, ...target });
+  const elsewhere = elsewhereIn(file, { from, to }, scope !== undefined);
   const languages = linesAndLanguages(file, cardLanguageSettings(config), { from, to, ...target }).languages;
   const figures = {
     login,
     commits: commitStyle(file, { from, to, ...target }).commits,
     prsMerged: counts.prsMerged,
     reviews: counts.reviews,
-    streak: streaks(file, { to, ...target }).current,
+    streak: streaks(file, { to, ...target }, elsewhere.days).current,
     languages: (languages ?? []).map(({ name, share }) =>
       withColor({ name, share }, config.cards.languageColorOverrides),
     ),
@@ -78,5 +84,11 @@ export function profileFigures(
         ? shownTrophies(trophies(file), config.cards.trophies).map(({ id, name }) => ({ id, name }))
         : [],
   };
-  return scope === undefined ? { ...figures, repos: cardRepos(file) } : { ...figures, scope: scopeLabel(file, scope) };
+  return scope === undefined
+    ? {
+        ...figures,
+        repos: cardRepos(file),
+        ...(elsewhere.contributions > 0 ? { elsewhere: elsewhere.contributions } : {}),
+      }
+    : { ...figures, scope: scopeLabel(file, scope) };
 }
