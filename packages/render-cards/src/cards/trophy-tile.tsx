@@ -105,9 +105,10 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
  * The body's height on every tile: its name, how it's earned on up to two lines (breakInTwo), its minimum and its
  * levels, or the badge with its tally, whichever is taller.
  */
+/** The styles of the most lines a tile draws: its name, how it's earned on two lines, its minimum and its levels. */
+const MOST_LINES = ["title", "body", "body", "caption", "label-mono"] as const;
 const TILE_BODY_HEIGHT = Math.max(
-  (["title", "body", "body", "caption", "label-mono"] as const).reduce((h, style) => h + lineHeight(style), 0) +
-    TILE.lines * 4,
+  MOST_LINES.reduce((h, style) => h + lineHeight(style), 0) + TILE.lines * (MOST_LINES.length - 1),
   TILE.box + TILE.tallyGap + TILE.tally.h,
 );
 
@@ -118,6 +119,7 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
   const textX = TILE_TEXT_X;
   const w = ctx.width - textX;
   const fitted = (style: TextStyle, text: string) => ctx.fit(style, text, w);
+  // MOST_LINES lists these lines' styles at their most: keep the two in step.
   const lines: { style: TextStyle; fitted: Fitted; muted: boolean }[] = [
     { style: "title", fitted: fitted("title", f.name), muted: false },
     ...breakInTwo(ctx, "body", f.about, w, " ").map((about) => ({
@@ -158,6 +160,7 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
     </>
   );
   // Every tile is the same height, the most any trophy's lines can take, so tiles side by side line up; the text sits
-  // at the top and any room it doesn't use is left below it.
+  // at the top and any room it doesn't use is left below it. The max only guards a line added here but not to
+  // TILE_BODY_HEIGHT, which the tile test would then catch.
   return { height: Math.max(textHeight, TILE_BODY_HEIGHT), tree: [badge, ...texts] };
 }

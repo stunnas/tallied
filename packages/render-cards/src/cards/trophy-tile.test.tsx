@@ -57,10 +57,19 @@ describe("the trophy tile", () => {
       const heights = new Set<number>();
       for (const figures of ALL)
         heights.add((await renderCard(trophyTile(figures, look({ preset, layout })), FONTS)).height);
-      const { levels: _, from: __, ...bare } = ALL[0] as TrophyTileFigures;
-      heights.add(
-        (await renderCard(trophyTile({ ...bare, level: 1, maxLevel: 1 }, look({ preset, layout })), FONTS)).height,
-      );
+      // The fewest lines (a name and a short line) and the most (a description on two lines, a minimum and levels).
+      const fewest: TrophyTileFigures = { ...NIGHT_OWL, about: "Short", level: 1, maxLevel: 1 };
+      delete (fewest as { levels?: string }).levels;
+      const most: TrophyTileFigures = {
+        ...NIGHT_OWL,
+        about: "A description far too long to fit on one line of the tile in any of the faces",
+        from: "10 commits or more",
+      };
+      const drawnMost = await renderCard(trophyTile(most, look({ preset, layout })), FONTS);
+      const lines = (await drawnLines(drawnMost.svg)).map((line) => line.text);
+      expect(lines.filter((text) => most.about.includes(text.replace("…", ""))).length).toBe(2);
+      heights.add(drawnMost.height);
+      heights.add((await renderCard(trophyTile(fewest, look({ preset, layout })), FONTS)).height);
       expect(heights.size).toBe(1);
     },
     120_000,
