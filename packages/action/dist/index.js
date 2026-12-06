@@ -20081,6 +20081,8 @@ function releases(file, scope = {}) {
 // packages/core/src/trophies/year.ts
 var MIN_SAMPLE = 10;
 var MIN_LINES = 1000;
+var COMMITS_FROM = `${MIN_SAMPLE} commits or more`;
+var LINES_FROM = `${MIN_LINES.toLocaleString("en-US")} lines changed or more`;
 function yearOf(file) {
   const { from, to } = pastYear(file);
   const span = { from, to };
@@ -20247,7 +20249,7 @@ var COMMIT_STYLE_TROPHIES = [
     id: "tidy-history",
     name: "Tidy History",
     about: "Share of commits following Conventional Commits",
-    from: `${MIN_SAMPLE} commits or more`,
+    from: COMMITS_FROM,
     unit: "%",
     card: "commit-style",
     levels: ladder(50, 60, 70, 80, 90),
@@ -20257,7 +20259,7 @@ var COMMIT_STYLE_TROPHIES = [
     id: "small-steps",
     name: "Small Steps",
     about: "A median commit under 50 lines",
-    from: `${MIN_SAMPLE} commits or more`,
+    from: COMMITS_FROM,
     card: "commit-style",
     measure: (year) => medianUnder(year.style.sizes ?? [], 50)
   },
@@ -20265,7 +20267,7 @@ var COMMIT_STYLE_TROPHIES = [
     id: "clear-subjects",
     name: "Clear Subjects",
     about: "A median subject under 50 characters",
-    from: `${MIN_SAMPLE} commits or more`,
+    from: COMMITS_FROM,
     card: "commit-style",
     measure: (year) => medianUnder(year.style.subjectLengths, 50)
   },
@@ -20328,7 +20330,7 @@ var LANGUAGE_TROPHIES = [
     id: "well-rounded",
     name: "Well Rounded",
     about: "Three languages, each over 10% of lines",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.1).length >= 3)
   },
@@ -20336,7 +20338,7 @@ var LANGUAGE_TROPHIES = [
     id: "specialist",
     name: "Specialist",
     about: "80% or more of lines in one language",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.some((share) => share >= 0.8))
   },
@@ -20344,7 +20346,7 @@ var LANGUAGE_TROPHIES = [
     id: "bilingual",
     name: "Bilingual",
     about: "Two languages, each over 30% of lines",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     card: "languages",
     measure: withShares((all) => all.filter((share) => share > 0.3).length >= 2)
   }
@@ -20371,7 +20373,7 @@ var PROJECT_TROPHIES = [
     id: "test-minded",
     name: "Test Minded",
     about: "Share of lines changed in test files",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     unit: "%",
     card: "projects",
     levels: ladder(10, 20, 30, 40, 50),
@@ -20503,7 +20505,7 @@ var RHYTHM_TROPHIES = [
     id: "nine-to-five",
     name: "Nine to Five",
     about: "80% of commits on weekdays, 9 am to 5 pm",
-    from: `${MIN_SAMPLE} commits or more`,
+    from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
     measure: (year) => {
@@ -20534,7 +20536,7 @@ var RHYTHM_TROPHIES = [
     id: "every-day-of-the-week",
     name: "Every Day of the Week",
     about: "Every day of the week over 10% of commits",
-    from: `${MIN_SAMPLE} commits or more`,
+    from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
     measure: (year) => {
