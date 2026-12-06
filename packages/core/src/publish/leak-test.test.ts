@@ -160,7 +160,7 @@ describe("checkShape catches a file with the wrong shape", () => {
     ],
     ["a private-repo count while showCount is off", (f) => ({ ...f, privateRepos: 6 }), "private-count"],
     [
-      "contributions elsewhere before their first publish is approved",
+      "contributions elsewhere before they're turned on (approved)",
       (f) => ({ ...f, elsewhere: [{ date: "2026-11-30", contributions: 2 }] }),
       "contributions-elsewhere",
       { ...cfg, contributionsElsewhere: false },

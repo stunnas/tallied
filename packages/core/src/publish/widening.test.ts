@@ -103,7 +103,7 @@ describe("the Split card's first publish", () => {
   });
 });
 
-describe("the first publish of contributions elsewhere", () => {
+describe("turning contributions elsewhere on", () => {
   test("waits until a baseline records it, named by the sources section, then never waits again", () => {
     const before = { ...approved, contributionsElsewhere: false };
     expect(wideningChanges(config(BASE), before)).toEqual([{ kind: "contributions-elsewhere", path: "/sources" }]);
