@@ -259,7 +259,7 @@ const ApprovedSettings = Type.Object(
     }),
     contributionsElsewhere: Type.Boolean({
       description:
-        "Whether contributions elsewhere are published: true once the Tallied repo's owner has approved their first publish.",
+        "Whether contributions elsewhere are on: true once the Tallied repo's owner has approved them. `elsewhere` is still left out of a run where a source reads a private repo.",
     }),
   },
   { additionalProperties: false },

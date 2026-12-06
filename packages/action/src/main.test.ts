@@ -9,7 +9,7 @@ import { SCHEMA_VERSION } from "@tallied/core";
 import type { CollectInput, CollectResult } from "@tallied/source-github";
 import { SourceError } from "@tallied/source-github";
 import { main, pagesAddress } from "./main.ts";
-import { readRun } from "./read-run.ts";
+import { ELSEWHERE_LEFT_OUT, readRun } from "./read-run.ts";
 import { workflow } from "./workflow.ts";
 
 const API = "https://api.github.test";
@@ -232,13 +232,23 @@ describe("main read", () => {
     expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: undefined }]);
     expect(calls[0]?.emails).toEqual(["octo@example.com", "other@example.com"]);
     expect(calls[0]?.talliedOwner).toBe("octo-cat");
-    // The workflow's own token, for contributions elsewhere with several sources.
-    expect(calls[0]?.publicToken).toBe("ghs_test");
     const total = written.days.find((day: { group: string | null }) => day.group === null);
     expect(total).toMatchObject({ date: "2026-12-01", commits: 2, linesAdded: 10 });
     // The followers collect returns reach the data file.
     expect(written.followers).toBe(5);
     expect(JSON.stringify(written)).not.toContain("acme");
+  });
+
+  test("says in the summary when the sources left contributions elsewhere out", async () => {
+    const base = fakeCollect([]);
+    const leftOut = async (input: CollectInput): Promise<CollectResult> => ({
+      ...(await base(input)),
+      elsewhereLeftOut: true,
+    });
+    const { error, written, summary } = await read("no-pages", byHand, "true", leftOut);
+    expect(error).toBeUndefined();
+    expect(written.settings.contributionsElsewhere).toBe(true);
+    expect(summary).toContain(ELSEWHERE_LEFT_OUT);
   });
 
   test("reads no source that isn't approved yet", async () => {

@@ -354,9 +354,10 @@ export interface ResolvedConfig {
    */
   readonly splitCard: boolean;
   /**
-   * Whether the run publishes contributions elsewhere: the user's daily contributions in private repos no source reads,
-   * from GitHub's contribution calendar. No setting, like splitCard: on, and false only in a config narrowed until the
-   * Tallied repo's owner approves its first publish.
+   * Whether contributions elsewhere are on: the user's daily contributions in private repos no source reads, from
+   * GitHub's contribution calendar. No setting, like splitCard: on, and false only in a config narrowed until the
+   * Tallied repo's owner approves them. On or not, a run where a source reads a private repo leaves them out
+   * (source-github's collect.ts).
    */
   readonly contributionsElsewhere: boolean;
   readonly countReposYouDontOwn: boolean;

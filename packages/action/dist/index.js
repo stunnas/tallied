@@ -20993,7 +20993,7 @@ var ApprovedSettings = _Object_({
     description: "Whether the Split card, public against private, is published: true once the Tallied repo's owner has approved its first publish."
   }),
   contributionsElsewhere: Boolean2({
-    description: "Whether contributions elsewhere are published: true once the Tallied repo's owner has approved their first publish."
+    description: "Whether contributions elsewhere are on: true once the Tallied repo's owner has approved them. `elsewhere` is still left out of a run where a source reads a private repo."
   })
 }, { additionalProperties: false });
 var DataFileSchema = _Object_({
@@ -21554,7 +21554,7 @@ function describeChange(change) {
     case "split-card":
       return `${change.path}: the Split card, your public against your private work, published for the first time`;
     case "contributions-elsewhere":
-      return `${change.path}: your contributions in private repos no source reads, as daily counts, published for the first time`;
+      return `${change.path}: contributions elsewhere turned on, daily counts of your work in private repos no source reads`;
   }
 }
 function rank(level) {
@@ -33377,63 +33377,6 @@ function apiDays(lists, timezone) {
   }
   return [...days.values()].sort((a, b) => a.date === b.date ? a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0 : a.date < b.date ? -1 : 1);
 }
-// packages/source-github/src/api/elsewhere.ts
-var INSTALLATION_REPOS_PATH = "/installation/repositories?per_page=100";
-async function privateRepoAccess(client) {
-  let answer;
-  try {
-    answer = await client.rest(INSTALLATION_REPOS_PATH);
-  } catch {
-    return "unknown";
-  }
-  const repos = answer?.repositories;
-  if (!Array.isArray(repos) || answer.total_count !== repos.length)
-    return "unknown";
-  return repos.every((repo) => repo?.private === false) ? "none" : "some";
-}
-var DAYS_PER_QUERY = 31;
-function pastYearUtcDays(now) {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return Array.from({ length: 365 }, (_, i) => new Date(today - (364 - i) * 86400000).toISOString().slice(0, 10));
-}
-async function restrictedByDay(client, label, login, days) {
-  const counts = new Map;
-  for (let start = 0;start < days.length; start += DAYS_PER_QUERY) {
-    const batch = days.slice(start, start + DAYS_PER_QUERY);
-    const variables = { login };
-    const params = ["$login: String!"];
-    const fields = batch.map((day, i) => {
-      variables[`f${i}`] = `${day}T00:00:00Z`;
-      variables[`t${i}`] = `${day}T23:59:59Z`;
-      params.push(`$f${i}: DateTime!`, `$t${i}: DateTime!`);
-      return `d${i}: contributionsCollection(from: $f${i}, to: $t${i}) { restrictedContributionsCount }`;
-    });
-    const data = await query(label, () => client.graphql(`query Elsewhere(${params.join(", ")}) { user(login: $login) { ${fields.join(" ")} } }`, variables));
-    if (data.user === null)
-      throw new SourceError(`source ${label}: GitHub found no user for the contribution counts`);
-    batch.forEach((day, i) => {
-      const count = data.user?.[`d${i}`]?.restrictedContributionsCount;
-      if (typeof count !== "number")
-        throw new SourceError(`source ${label}: GitHub's contribution counts were malformed`);
-      counts.set(day, Number.isInteger(count) && count > 0 ? count : 0);
-    });
-  }
-  return counts;
-}
-function elsewhereByDay(sourceCounts, publicCounts) {
-  const [first, ...rest] = sourceCounts;
-  if (first === undefined)
-    return [];
-  const days = [];
-  for (const [date, count] of first) {
-    let total = count;
-    for (const other of rest)
-      total += (other.get(date) ?? 0) - (publicCounts?.get(date) ?? 0);
-    if (total > 0)
-      days.push({ date, contributions: total });
-  }
-  return days;
-}
 // packages/source-github/src/api/activity.ts
 var SEARCH_LIMIT = 1000;
 var SMALLEST_WINDOW_MS = 60 * 60 * 1000;
@@ -33774,6 +33717,37 @@ async function attributedCommits(client, label, repoId, userId) {
       throw new SourceError(`source ${label}: GitHub's answer for a repo's commits was malformed`);
     cursor = history.pageInfo.endCursor;
   }
+}
+
+// packages/source-github/src/api/elsewhere.ts
+var DAYS_PER_QUERY = 31;
+function pastYearUtcDays(now) {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Array.from({ length: 365 }, (_, i) => new Date(today - (364 - i) * 86400000).toISOString().slice(0, 10));
+}
+async function restrictedByDay(client, label, login, days) {
+  const counts = new Map;
+  for (let start = 0;start < days.length; start += DAYS_PER_QUERY) {
+    const batch = days.slice(start, start + DAYS_PER_QUERY);
+    const variables = { login };
+    const params = ["$login: String!"];
+    const fields = batch.map((day, i) => {
+      variables[`f${i}`] = `${day}T00:00:00Z`;
+      variables[`t${i}`] = `${day}T23:59:59Z`;
+      params.push(`$f${i}: DateTime!`, `$t${i}: DateTime!`);
+      return `d${i}: contributionsCollection(from: $f${i}, to: $t${i}) { restrictedContributionsCount }`;
+    });
+    const data = await query(label, () => client.graphql(`query Elsewhere(${params.join(", ")}) { user(login: $login) { ${fields.join(" ")} } }`, variables));
+    if (data.user === null)
+      throw new SourceError(`source ${label}: GitHub found no user for the contribution counts`);
+    batch.forEach((day, i) => {
+      const count = data.user?.[`d${i}`]?.restrictedContributionsCount;
+      if (typeof count !== "number")
+        throw new SourceError(`source ${label}: GitHub's contribution counts were malformed`);
+      counts.set(day, Number.isInteger(count) && count > 0 ? count : 0);
+    });
+  }
+  return counts;
 }
 
 // packages/source-github/src/git/exclude.ts
@@ -34318,36 +34292,21 @@ async function collect(input) {
       createdAt: repo.createdAt
     })),
     followers: firstRead.followers,
-    ...await readElsewhereCounts(input, sources, firstRead.identity.user.login),
+    ...await readElsewhereCounts(input, first, [...reads.flatMap(({ read }) => read.repos), ...[...entries.values()].map((entry) => entry.repo)], firstRead.identity.user.login),
     days: [...days.values()].sort((a, b) => compareText2(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
     terms: leakTerms(input, owners, shownOwners, firstRead.identity.user),
     problems
   };
 }
-async function readElsewhereCounts(input, sources, login) {
+async function readElsewhereCounts(input, first, listed, login) {
   if (!input.config.contributionsElsewhere)
     return {};
-  if (sources.length > 1 && (input.publicToken === undefined || input.publicToken === ""))
-    return {};
-  const days = pastYearUtcDays(input.now);
-  const counts = [];
-  for (const source of sources)
-    counts.push(await restrictedByDay(source.client, source.token.label, login, days));
-  if (sources.length === 1)
-    return { elsewhere: elsewhereByDay(counts, undefined) };
-  const clientFor = input.clientFor ?? ((token) => createClient({ token }));
-  const publicClient = clientFor(input.publicToken ?? "");
-  if (await privateRepoAccess(publicClient) !== "none")
-    return {};
-  let publicCounts;
-  try {
-    publicCounts = await restrictedByDay(publicClient, "", login, days);
-  } catch (error) {
-    if (error instanceof SourceError)
-      throw new SourceError(error.message.replace(/^source : /, "the workflow token: "));
-    throw error;
-  }
-  return { elsewhere: elsewhereByDay(counts, publicCounts) };
+  if (listed.some((repo) => repo.private))
+    return { elsewhereLeftOut: true };
+  const counts = await restrictedByDay(first.client, first.token.label, login, pastYearUtcDays(input.now));
+  return {
+    elsewhere: [...counts].filter(([, count]) => count > 0).map(([date, contributions]) => ({ date, contributions }))
+  };
 }
 function compareText2(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -34734,7 +34693,7 @@ async function readRun(input) {
   });
   files.push(...drawn?.files ?? []);
   const baseline = input.baseline ?? (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
-  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
+  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -34757,6 +34716,9 @@ async function readRun(input) {
   ];
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
+var ELSEWHERE_LEFT_OUT = `
+Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions includes work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
+`;
 function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
   const lines = ["## Tallied", ""];
   if (approvalRefusal !== undefined) {
@@ -34997,8 +34959,7 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
   const parsed = readConfig(configText);
   const fromSources = parsed.ok ? await collectSources(wf, env, outside, now, {
     config: publishingConfig(parsed.value, approved, approveWidening),
-    talliedOwner,
-    publicToken: inputs.token
+    talliedOwner
   }) : { sourceProblems: [] };
   const result = await readRun({
     configText,
@@ -35056,14 +35017,14 @@ async function collectSources(wf, env, outside, now, input) {
       sources: sources.map(({ label, token, ownerLogin }) => ({ label, token, ownerLogin })),
       emails,
       talliedOwner: input.talliedOwner,
-      publicToken: input.publicToken,
       now
     });
     maskAll([...privateTerms(result), ...result.terms.unnamedOwners.flatMap((owner) => [owner.login, owner.nodeId ?? ""])], wf.setSecret);
     return {
       activity: activityOf(result),
       terms: result.terms,
-      sourceProblems: [...result.problems]
+      sourceProblems: [...result.problems],
+      ...result.elsewhereLeftOut === true ? { elsewhereLeftOut: true } : {}
     };
   } catch (error) {
     if (error instanceof SourceError)

@@ -106,7 +106,6 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     ? await collectSources(wf, env, outside, now, {
         config: publishingConfig(parsed.value, approved, approveWidening),
         talliedOwner,
-        publicToken: inputs.token,
       })
     : { sourceProblems: [] };
   const result = await readRun({
@@ -151,8 +150,6 @@ interface SourcesInput {
   /** The config the run publishes with, so a source that isn't approved is never read. */
   readonly config: ResolvedConfig;
   readonly talliedOwner: string;
-  /** The workflow's own token, for contributions elsewhere; used only if it reads no private repo (collect checks). */
-  readonly publicToken: string;
 }
 
 /**
@@ -172,6 +169,7 @@ async function collectSources(
   activity?: Pick<CollectResult, "repos" | "days">;
   terms?: CollectResult["terms"];
   sourceProblems: string[];
+  elsewhereLeftOut?: true;
 }> {
   const { config } = input;
   if (config.sources.length === 0) return { sourceProblems: [] };
@@ -200,8 +198,6 @@ async function collectSources(
       sources: sources.map(({ label, token, ownerLogin }) => ({ label, token, ownerLogin })),
       emails,
       talliedOwner: input.talliedOwner,
-      // The workflow's own token, for contributions elsewhere with several sources; collect checks it reads no private repo.
-      publicToken: input.publicToken,
       now,
     });
     maskAll(
@@ -212,6 +208,7 @@ async function collectSources(
       activity: activityOf(result),
       terms: result.terms,
       sourceProblems: [...result.problems],
+      ...(result.elsewhereLeftOut === true ? { elsewhereLeftOut: true } : {}),
     };
   } catch (error) {
     if (error instanceof SourceError) return { sourceProblems: [error.message] };

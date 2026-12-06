@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DAYS_PER_QUERY, elsewhereByDay, pastYearUtcDays, restrictedByDay } from "./elsewhere.ts";
+import { DAYS_PER_QUERY, pastYearUtcDays, restrictedByDay } from "./elsewhere.ts";
 import { fakeClient, fakeGithub, ME } from "./fake-github.ts";
 
 /** Answers each aliased day with its index in the query, plus `add`. */
@@ -61,40 +61,5 @@ describe("restrictedByDay", () => {
   test("stops, naming the source, on an error GitHub sends", async () => {
     const github = fakeGithub({ graphql: { Elsewhere: () => ({ data: null, errors: [{ type: "FORBIDDEN" }] }) } });
     await expect(restrictedByDay(fakeClient(github), "s2", ME.login, ["2026-01-01"])).rejects.toThrow(/^source s2: /);
-  });
-});
-
-describe("elsewhereByDay", () => {
-  const day = (entries: [string, number][]) => new Map(entries);
-
-  test("one source: its own count, days with none left out", () => {
-    expect(
-      elsewhereByDay(
-        [
-          day([
-            ["2026-01-01", 3],
-            ["2026-01-02", 0],
-          ]),
-        ],
-        undefined,
-      ),
-    ).toEqual([{ date: "2026-01-01", contributions: 3 }]);
-  });
-
-  test("several sources: their sum less the public count once for each source beyond the first", () => {
-    // Private work: 4 in source A's repos, 6 in source B's, 2 that no source reads. A can't read B's or the 2; B can't
-    // read A's or the 2; the public token reads none.
-    const a = day([["2026-01-01", 6 + 2]]);
-    const b = day([["2026-01-01", 4 + 2]]);
-    const pub = day([["2026-01-01", 4 + 6 + 2]]);
-    expect(elsewhereByDay([a, b], pub)).toEqual([{ date: "2026-01-01", contributions: 2 }]);
-    // Three sources, 1 each, and 5 that no source reads.
-    const c3 = [day([["d", 2 + 5]]), day([["d", 2 + 5]]), day([["d", 2 + 5]])];
-    expect(elsewhereByDay(c3, day([["d", 3 + 5]]))).toEqual([{ date: "d", contributions: 5 }]);
-  });
-
-  test("never goes below 0", () => {
-    expect(elsewhereByDay([day([["d", 1]]), day([["d", 1]])], day([["d", 9]]))).toEqual([]);
-    expect(elsewhereByDay([], undefined)).toEqual([]);
   });
 });
