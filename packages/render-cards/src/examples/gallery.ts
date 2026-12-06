@@ -105,7 +105,18 @@ const WIDE = CARD.widths.wide;
 const NARROW = CARD.widths.narrow;
 
 /** The look keys tallied.yml sets under `cards`, in the order the settings show them. */
-const LOOK_KEYS = ["layout", "preset", "mode", "languageColors", "languageMarks", "languageLogos"] as const;
+const LOOK_KEY_ORDER: Record<Exclude<keyof CardLook, "width">, number> = {
+  layout: 0,
+  preset: 1,
+  mode: 2,
+  languageColors: 3,
+  languageMarks: 4,
+  languageLogos: 5,
+};
+/** Every look key but width, in order; a key CardLook gains fails the type check above until it's listed. */
+const LOOK_KEYS = (Object.keys(LOOK_KEY_ORDER) as (keyof typeof LOOK_KEY_ORDER)[]).sort(
+  (a, b) => LOOK_KEY_ORDER[a] - LOOK_KEY_ORDER[b],
+);
 
 /**
  * The `tallied.yml` lines that give a look, built from the look itself so the two can't disagree: its layout and

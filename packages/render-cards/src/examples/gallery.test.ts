@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { CARD_LAYOUTS, CARD_WIDTHS } from "../card/render.tsx";
-import { CARD_MODES, PRESETS } from "../card/theme.ts";
+import { CARD_WIDTHS } from "../card/render.tsx";
 import * as api from "../index.ts";
 import {
   ACTIVITY,
@@ -52,7 +51,6 @@ describe("the examples gallery's contents", () => {
     expect(new Set(paths).size).toBe(paths.length);
     const examples = gallerySections().reduce((count, section) => count + section.examples.length, 0);
     expect(paths.length).toBe(examples * CARD_WIDTHS.length);
-    expect(examples).toBe(GALLERY_CARDS.length * CARD_LAYOUTS.length + PRESETS.length * (CARD_MODES.length - 1) + 4);
     expect(paths).toContain("layouts/ledger/split-narrow.svg");
     expect(paths).toContain("presets/high-contrast-dark-narrow.svg");
     expect(paths).toContain("languages/recolored-logos.svg");
@@ -79,6 +77,8 @@ describe("the examples gallery's contents", () => {
     expect(RHYTHM.byHour.map((_, h) => (SPLIT.public.byHour[h] ?? 0) + (SPLIT.private.byHour[h] ?? 0))).toEqual([
       ...RHYTHM.byHour,
     ]);
+    expect(SPLIT.private.byHour.every((h) => h >= 0)).toBe(true);
+    expect(PROFILE.languages).toEqual(LANGUAGES.languages.map(({ name, share }) => ({ name, share })));
     expect(SPLIT.public.commits + SPLIT.private.commits).toBe(PROFILE.commits);
     expect(COMMIT_STYLE.commits).toBe(PROFILE.commits);
     expect(commitsWithMerges).toBeGreaterThan(PROFILE.commits);

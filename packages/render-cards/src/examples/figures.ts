@@ -46,27 +46,6 @@ const PUBLIC_HOURS = scaled([1, 0, 0, 0, 0, 0, 0, 1, 2, 5, 6, 6, 4, 5, 6, 5, 4, 
 /** The rest of each hour, so the two sides add up to the Rhythm card's hours, hour by hour. */
 const PRIVATE_HOURS = HOURS.map((h, i) => h - (PUBLIC_HOURS[i] ?? 0));
 
-export const PROFILE: ProfileFigures = {
-  login: "example",
-  commits: 1284,
-  prsMerged: 88,
-  reviews: 141,
-  streak: 23,
-  languages: [
-    { name: "TypeScript", share: 0.46 },
-    { name: "Rust", share: 0.21 },
-    { name: "Go", share: 0.12 },
-    { name: "Python", share: 0.09 },
-    { name: "Other", share: 0.12 },
-  ],
-  trophies: [
-    { id: "night-owl", name: "Night Owl" },
-    { id: "every-day-of-the-week", name: "Every Day of the Week" },
-    { id: "full-tally", name: "Full Tally" },
-  ],
-  repos: REPOS,
-};
-
 export const LANGUAGES: LanguagesFigures = {
   languages: [
     { name: "TypeScript", share: 0.46, lines: 84_200 },
@@ -77,6 +56,21 @@ export const LANGUAGES: LanguagesFigures = {
   ],
   count: 7,
   lines: 183_200,
+};
+
+export const PROFILE: ProfileFigures = {
+  login: "example",
+  commits: 1284,
+  prsMerged: 88,
+  reviews: 141,
+  streak: 23,
+  languages: LANGUAGES.languages.map(({ name, share }) => ({ name, share })),
+  trophies: [
+    { id: "night-owl", name: "Night Owl" },
+    { id: "every-day-of-the-week", name: "Every Day of the Week" },
+    { id: "full-tally", name: "Full Tally" },
+  ],
+  repos: REPOS,
 };
 
 /**

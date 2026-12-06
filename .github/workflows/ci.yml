@@ -222,10 +222,11 @@ jobs:
           GITLEAKS_ENABLE_COMMENTS: false # report in the job log; no PR comments needed
           GITLEAKS_VERSION: 8.30.1 # released 2026-03-21; pinned, so use the same version for local scans; bump by hand
       # .gitattributes marks some generated files -diff (the Action's bundle, the examples gallery's cards), so git
-      # shows their changes as binary and the commit scan above skips them. git's --text shows them, so every run scans the whole history again with it (--all, since giving
-      # --log-opts drops gitleaks' own default of every ref): a secret added to the bundle and removed in a later commit
-      # is found too. Both steps use the gitleaks the step above puts on the PATH. gitleaks exits 0 when git fails (it
-      # reports "0 commits scanned"), so each step checks what it printed as well as how it exited.
+      # shows their changes as binary and the commit scan above skips them. git's --text shows them, so every run scans
+      # the whole history again with it (--all, since giving --log-opts drops gitleaks' own default of every ref): a
+      # secret added to the bundle and removed in a later commit is found too. Both steps use the gitleaks the step
+      # above puts on the PATH. gitleaks exits 0 when git fails (it reports "0 commits scanned"), so each step checks
+      # what it printed as well as how it exited.
       - name: gitleaks finds a secret in a -diff file's history with --text
         run: |
           repo="$RUNNER_TEMP/gitleaks-check"
