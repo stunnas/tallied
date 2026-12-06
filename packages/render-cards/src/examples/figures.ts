@@ -1,5 +1,6 @@
 // Made-up figures for the examples gallery (gallery.ts): one invented account's year, consistent across cards, so the
-// gallery shows no one's real activity and a reader comparing two cards finds the same numbers. They're kept apart
+// gallery shows no one's real activity and a reader comparing two cards finds the same numbers (gallery.test.ts
+// checks the sums that cross cards). They're kept apart
 // from the card tests' figures on purpose: changing the gallery never changes what the tests check.
 //
 // The year: 1,284 commits, merges skipped (1,330 with the 46 merges, which hours and weekdays count); 96 PRs opened
@@ -17,9 +18,10 @@ import type { SplitFigures } from "../cards/split.tsx";
 const TIMEZONE = "America/New_York";
 const REPOS = { public: 9, private: 3 } as const;
 
-/** A shape scaled to add up to `total` exactly, by largest remainder. */
+/** A shape scaled to add up to `total` exactly, by largest remainder (ties to the earlier index). */
 export function scaled(shape: readonly number[], total: number): number[] {
   const sum = shape.reduce((a, b) => a + b, 0);
+  if (!(sum > 0)) throw new Error("A shape to scale needs a positive sum");
   const exact = shape.map((v) => (v * total) / sum);
   const out = exact.map(Math.floor);
   const order = exact.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
@@ -31,16 +33,18 @@ export function scaled(shape: readonly number[], total: number): number[] {
   return out;
 }
 
-/** Every index holding the largest value. */
+/** Every index holding the largest value; none when every value is 0, as core's busiestOf does. */
 export function busiest(counts: readonly number[]): number[] {
-  const most = Math.max(...counts);
+  const most = Math.max(0, ...counts);
+  if (most === 0) return [];
   return counts.flatMap((v, i) => (v === most ? [i] : []));
 }
 
 const HOURS = scaled([2, 1, 0, 0, 0, 0, 0, 1, 4, 8, 10, 9, 6, 8, 10, 9, 7, 6, 6, 9, 12, 14, 9, 4], 1330);
 const WEEKDAYS = scaled([40, 52, 46, 44, 30, 8, 7], 1330);
 const PUBLIC_HOURS = scaled([1, 0, 0, 0, 0, 0, 0, 1, 2, 5, 6, 6, 4, 5, 6, 5, 4, 3, 4, 7, 9, 10, 6, 3], 820);
-const PRIVATE_HOURS = scaled([1, 1, 0, 0, 0, 0, 0, 0, 2, 3, 5, 3, 2, 3, 4, 4, 3, 3, 2, 2, 3, 4, 3, 1], 510);
+/** The rest of each hour, so the two sides add up to the Rhythm card's hours, hour by hour. */
+const PRIVATE_HOURS = HOURS.map((h, i) => h - (PUBLIC_HOURS[i] ?? 0));
 
 export const PROFILE: ProfileFigures = {
   login: "example",

@@ -3,6 +3,7 @@
 // the result into the repo's examples/ folder, and gallery.test.ts fails when that folder differs from it, so a change
 // to how cards look updates the gallery in the same PR (bun run examples).
 
+import { join } from "node:path";
 import {
   CARD_LAYOUTS,
   CARD_WIDTHS,
@@ -11,7 +12,7 @@ import {
   type CardSpec,
   renderCard,
 } from "../card/render.tsx";
-import { CARD, PRESETS, type Preset } from "../card/theme.ts";
+import { CARD, CARD_MODES, PRESETS, type Preset } from "../card/theme.ts";
 import { activityCard } from "../cards/activity.tsx";
 import { commitStyleCard } from "../cards/commit-style.tsx";
 import { languagesCard } from "../cards/languages.tsx";
@@ -19,6 +20,7 @@ import { profileCard } from "../cards/profile.tsx";
 import { projectsCard } from "../cards/projects.tsx";
 import { pullRequestsCard } from "../cards/pull-requests.tsx";
 import { rhythmCard } from "../cards/rhythm.tsx";
+import { PRESET_COLORED } from "../cards/shared/language-colors.ts";
 import { splitCard } from "../cards/split.tsx";
 import { escapeAttribute } from "../escape.ts";
 import { ACTIVITY, COMMIT_STYLE, LANGUAGES, PROFILE, PROJECTS, PULL_REQUESTS, RHYTHM, SPLIT } from "./figures.ts";
@@ -61,6 +63,8 @@ function card(file: GalleryCard["file"]): GalleryCard {
 /** One example: its heading, its exact settings, what it shows (for alt text), its path, and its look. */
 interface Example {
   readonly caption: string;
+  /** A sentence under the caption, when the look needs one. */
+  readonly note?: string;
   /** The `tallied.yml` lines that give this look, when they differ from the section's. */
   readonly yaml?: string;
   /** What the image shows, such as "Profile card, Matrix preset, Ledger layout, dark": the start of its alt text. */
@@ -93,23 +97,50 @@ function displayName(value: string): string {
     .join(" ");
 }
 
+/** Where the gallery lives (the repo's examples/ folder) and the fonts it's drawn with, found from this file. */
+export const EXAMPLES_DIR = join(import.meta.dir, "..", "..", "..", "..", "examples");
+export const FONTS_DIR = new URL("../../fonts/", import.meta.url);
+
 const WIDE = CARD.widths.wide;
 const NARROW = CARD.widths.narrow;
 
+/** The look keys tallied.yml sets under `cards`, in the order the settings show them. */
+const LOOK_KEYS = ["layout", "preset", "mode", "languageColors", "languageMarks", "languageLogos"] as const;
+
+/**
+ * The `tallied.yml` lines that give a look, built from the look itself so the two can't disagree: its layout and
+ * preset always, its mode unless it's the default (`auto`), and each language option it sets.
+ */
+export function settingsOf(look: Omit<CardLook, "width">): string {
+  const lines = ["cards:"];
+  for (const key of LOOK_KEYS) {
+    const value = look[key];
+    if (value === undefined || (key === "mode" && value === "auto")) continue;
+    lines.push(`  ${key}: ${value}`);
+  }
+  return lines.join("\n");
+}
+
+/** The modes a card can be fixed in: every mode but `auto`, which follows the reader. */
+const FIXED_MODES = CARD_MODES.filter((mode) => mode !== "auto");
+
 /** Every section of the gallery, in order. */
 export function gallerySections(): readonly Section[] {
-  const layouts: Section[] = CARD_LAYOUTS.map((layout) => ({
-    heading: `${displayName(layout)} layout`,
-    intro: `${LAYOUT_SHAPES[layout]}. All ${GALLERY_CARDS.length} cards, with the ${displayName(layout)} preset.`,
-    yaml: `cards:\n  layout: ${layout}\n  preset: ${layout}`,
-    examples: GALLERY_CARDS.map((c) => ({
-      caption: c.title,
-      label: `${c.title} card, ${displayName(layout)} layout and preset`,
-      path: `layouts/${layout}/${c.file}`,
-      card: c,
-      look: { layout, preset: layout, mode: "auto" },
-    })),
-  }));
+  const layouts: Section[] = CARD_LAYOUTS.map((layout) => {
+    const look = { layout, preset: layout, mode: "auto" } as const;
+    return {
+      heading: `${displayName(layout)} layout`,
+      intro: `${LAYOUT_SHAPES[layout]}. All ${GALLERY_CARDS.length} cards, with the ${displayName(layout)} preset.`,
+      yaml: settingsOf(look),
+      examples: GALLERY_CARDS.map((c) => ({
+        caption: c.title,
+        label: `${c.title} card, ${displayName(layout)} layout and preset`,
+        path: `layouts/${layout}/${c.file}`,
+        card: c,
+        look,
+      })),
+    };
+  });
 
   const profile = card("profile");
   const presets: Section = {
@@ -120,58 +151,56 @@ export function gallerySections(): readonly Section[] {
       "light or dark setting, as every other example on this page does.",
     examples: PRESETS.flatMap((preset: Preset, i) => {
       const layout = CARD_LAYOUTS[i % CARD_LAYOUTS.length] ?? "signal";
-      return (["light", "dark"] as const).map((mode) => ({
-        caption: `${displayName(preset)}, ${mode}`,
-        yaml: `cards:\n  layout: ${layout}\n  preset: ${preset}\n  mode: ${mode}`,
-        label: `Profile card, ${displayName(preset)} preset, ${displayName(layout)} layout, ${mode}`,
-        path: `presets/${preset}-${mode}`,
-        card: profile,
-        look: { layout, preset, mode },
-      }));
+      return FIXED_MODES.map((mode) => {
+        const look = { layout, preset, mode };
+        return {
+          caption: `${displayName(preset)}, ${mode}`,
+          yaml: settingsOf(look),
+          label: `Profile card, ${displayName(preset)} preset, ${displayName(layout)} layout, ${mode}`,
+          path: `presets/${preset}-${mode}`,
+          card: profile,
+          look,
+        };
+      });
     }),
   };
 
   const languages = card("languages");
-  const base = { layout: "signal", preset: "signal", mode: "auto" } as const;
-  const option = (
-    caption: string,
-    yaml: string,
-    what: string,
-    path: string,
-    extra: Partial<CardLook> = {},
-  ): Example => ({
-    caption,
-    yaml: `cards:\n  preset: signal\n${yaml}`,
-    label: `Languages card, Signal preset, ${what}`,
-    path: `languages/${path}`,
-    card: languages,
-    look: { ...base, ...extra },
-  });
+  const option = (caption: string, what: string, path: string, extra: Partial<CardLook>, note = ""): Example => {
+    const look = { layout: "signal", preset: "signal", mode: "auto", ...extra } as const;
+    return {
+      caption,
+      ...(note === "" ? {} : { note }),
+      yaml: settingsOf(look),
+      label: `Languages card, Signal preset, ${what}`,
+      path: `languages/${path}`,
+      card: languages,
+      look,
+    };
+  };
+  const presetColored = PRESET_COLORED.map(displayName).join(" and ");
   const languageOptions: Section = {
     heading: "Language colors and marks",
     intro:
       "The Languages card in the Signal preset, one option at a time. Each language in its own color with its " +
-      "logo is the default for every preset except Monochrome and High contrast, which take the preset's colors.",
+      `logo is the default for every preset except ${presetColored}, which take the preset's colors.`,
     examples: [
-      option(
-        "Own colors and logos",
-        "  languageColors: language\n  languageMarks: logo",
-        "own colors and logos",
-        "logos",
-      ),
-      option("Colored squares", "  languageMarks: square", "colored squares instead of logos", "squares", {
-        languageMarks: "square",
-      }),
-      option("The preset's colors", "  languageColors: preset", "the preset's chart colors", "preset-colors", {
-        languageColors: "preset",
+      option("Own colors and logos", "own colors and logos", "logos", {
+        languageColors: "language",
+        languageMarks: "logo",
       }),
       option(
-        "Every logo tinted",
-        "  languageLogos: recolor",
-        "every logo tinted in its language's color",
-        "recolored-logos",
-        { languageLogos: "recolor" },
+        "Colored squares",
+        "colored squares instead of logos",
+        "squares",
+        { languageMarks: "square" },
+        "Without a logo, a language whose color came from its logo takes GitHub's color for it, or a chart color " +
+          "where that's too close to another language's.",
       ),
+      option("The preset's colors", "the preset's chart colors", "preset-colors", { languageColors: "preset" }),
+      option("Every logo tinted", "every logo tinted in its language's color", "recolored-logos", {
+        languageLogos: "recolor",
+      }),
     ],
   };
 
@@ -210,8 +239,11 @@ export function galleryReadme(alts: ReadonlyMap<string, string>): string {
     "",
     `Every Tallied card in each layout, the profile card in all ${PRESETS.length} presets in light and dark, and the`,
     `Languages card's color and logo options. Each is shown wide (${WIDE} px), then narrow (${NARROW} px). The figures`,
-    "are made up, so they show no one's real activity. The `tallied.yml` lines above each example give its look; the",
-    'Tallied README\'s ["Make it yours"](../README.md#make-it-yours) explains each setting.',
+    "are made up, so they show no one's real activity: one invented year, the same on every card. Commit totals skip",
+    "merge commits, while the charts of commits by hour and weekday include them, as on real cards.",
+    "",
+    "The `tallied.yml` lines above each example give its look; the Tallied README's",
+    '["Make it yours"](../README.md#make-it-yours) explains each setting.',
     "",
     "These files are generated: run `bun run examples` from the repo root after changing how cards look. A test",
     "fails when they're out of date.",
@@ -227,6 +259,7 @@ export function galleryReadme(alts: ReadonlyMap<string, string>): string {
       const own = alts.get(wide);
       if (own === undefined) throw new Error(`No alt text for ${wide}`);
       lines.push(`### ${example.caption}`, "");
+      if (example.note !== undefined) lines.push(example.note, "");
       if (example.yaml !== undefined) lines.push("```yaml", example.yaml, "```", "");
       lines.push(
         img(wide, `${example.label}, wide (${WIDE} px). ${own}`),

@@ -1,14 +1,31 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { CARD_LAYOUTS } from "../card/render.tsx";
-import { PRESETS } from "../card/theme.ts";
+import { CARD_LAYOUTS, CARD_WIDTHS } from "../card/render.tsx";
+import { CARD_MODES, PRESETS } from "../card/theme.ts";
 import * as api from "../index.ts";
-import { busiest, scaled } from "./figures.ts";
-import { GALLERY_CARDS, galleryFiles, galleryReadme, gallerySections, renderGallery } from "./gallery.ts";
-
-const FONTS = new URL("../../fonts/", import.meta.url);
-const EXAMPLES = join(import.meta.dir, "..", "..", "..", "..", "examples");
+import {
+  ACTIVITY,
+  busiest,
+  COMMIT_STYLE,
+  LANGUAGES,
+  PROFILE,
+  PROJECTS,
+  PULL_REQUESTS,
+  RHYTHM,
+  SPLIT,
+  scaled,
+} from "./figures.ts";
+import {
+  EXAMPLES_DIR,
+  FONTS_DIR,
+  GALLERY_CARDS,
+  galleryFiles,
+  galleryReadme,
+  gallerySections,
+  renderGallery,
+  settingsOf,
+} from "./gallery.ts";
 
 /** Files a desktop writes into a folder it opens, which git ignores: not part of the gallery. */
 const DESKTOP_FILES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
@@ -33,27 +50,63 @@ describe("the examples gallery's contents", () => {
   test("draws every card in each layout, every preset in light and dark, and four language options, at both widths", () => {
     const paths = galleryFiles().map((file) => file.path);
     expect(new Set(paths).size).toBe(paths.length);
-    expect(paths.length).toBe(2 * (GALLERY_CARDS.length * CARD_LAYOUTS.length + PRESETS.length * 2 + 4));
+    const examples = gallerySections().reduce((count, section) => count + section.examples.length, 0);
+    expect(paths.length).toBe(examples * CARD_WIDTHS.length);
+    expect(examples).toBe(GALLERY_CARDS.length * CARD_LAYOUTS.length + PRESETS.length * (CARD_MODES.length - 1) + 4);
     expect(paths).toContain("layouts/ledger/split-narrow.svg");
     expect(paths).toContain("presets/high-contrast-dark-narrow.svg");
     expect(paths).toContain("languages/recolored-logos.svg");
   });
 
-  test("gives every example the settings for its look", () => {
+  test("shows each example's settings, built from the look it draws", () => {
+    expect(settingsOf({ layout: "ledger", preset: "ember", mode: "auto" })).toBe(
+      "cards:\n  layout: ledger\n  preset: ember",
+    );
+    expect(settingsOf({ layout: "signal", preset: "matrix", mode: "dark", languageMarks: "square" })).toBe(
+      "cards:\n  layout: signal\n  preset: matrix\n  mode: dark\n  languageMarks: square",
+    );
     for (const section of gallerySections()) {
       for (const example of section.examples) {
-        const yaml = `${section.yaml ?? ""}\n${example.yaml ?? ""}`;
-        expect([example.path, yaml.includes(`preset: ${example.look.preset}`)]).toEqual([example.path, true]);
+        expect([example.path, example.yaml ?? section.yaml]).toEqual([example.path, settingsOf(example.look)]);
       }
     }
   });
 
-  test("scales a shape to an exact total and keeps where it peaks", () => {
-    const shape = [2, 1, 0, 9, 4, 9];
-    const out = scaled(shape, 1330);
+  test("its figures agree across cards", () => {
+    const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+    const commitsWithMerges = sum(RHYTHM.byHour);
+    expect(sum(RHYTHM.byWeekday)).toBe(commitsWithMerges);
+    expect(RHYTHM.byHour.map((_, h) => (SPLIT.public.byHour[h] ?? 0) + (SPLIT.private.byHour[h] ?? 0))).toEqual([
+      ...RHYTHM.byHour,
+    ]);
+    expect(SPLIT.public.commits + SPLIT.private.commits).toBe(PROFILE.commits);
+    expect(COMMIT_STYLE.commits).toBe(PROFILE.commits);
+    expect(commitsWithMerges).toBeGreaterThan(PROFILE.commits);
+    expect(SPLIT.public.prsMerged + SPLIT.private.prsMerged).toBe(PROFILE.prsMerged);
+    expect(PULL_REQUESTS.merged).toBe(PROFILE.prsMerged);
+    expect(SPLIT.public.reviews + SPLIT.private.reviews).toBe(PROFILE.reviews);
+    expect(PULL_REQUESTS.reviews).toBe(PROFILE.reviews);
+    expect(SPLIT.public.lines + SPLIT.private.lines).toBe(LANGUAGES.lines);
+    expect(sum(LANGUAGES.languages.map((l) => l.lines))).toBe(LANGUAGES.lines);
+    if (!("reposActive" in PROJECTS)) throw new Error("The gallery's Projects figures are for the whole account");
+    expect(PROJECTS.active + PROJECTS.quiet).toBe(PROJECTS.reposActive);
+    if (!("repos" in PROFILE) || PROFILE.repos === undefined) throw new Error("The gallery's profile counts repos");
+    expect(PROJECTS.reposActive).toBe(PROFILE.repos.public);
+    expect(ACTIVITY.streak).toBe(PROFILE.streak);
+    expect(ACTIVITY.activeDays).toBe(sum(ACTIVITY.weeks.map((w) => w.activeDays)));
+    // The current streak is drawn: this week so far, after full weeks.
+    const weeks = ACTIVITY.weeks.map((w) => w.activeDays);
+    expect((weeks.at(-1) ?? 0) + 7 * 3).toBe(ACTIVITY.streak);
+    expect(weeks.slice(-4, -1)).toEqual([7, 7, 7]);
+  });
+
+  test("scales a shape to an exact total, breaks ties toward the earlier index, and refuses an empty shape", () => {
+    const out = scaled([2, 1, 0, 9, 4, 9], 1330);
     expect(out.reduce((a, b) => a + b, 0)).toBe(1330);
-    expect(busiest(out)).toEqual(busiest(shape));
     expect(scaled([1, 1, 1], 10)).toEqual([4, 3, 3]);
+    expect(() => scaled([0, 0], 10)).toThrow("positive sum");
+    expect(busiest([1, 5, 2, 5])).toEqual([1, 3]);
+    expect(busiest([0, 0])).toEqual([]);
   });
 
   test("the README labels each image's look and width, escapes alt text, and refuses a card with none", () => {
@@ -73,18 +126,18 @@ describe("the examples gallery's contents", () => {
 describe("examples/ holds exactly what bun run examples writes", () => {
   let drawn: Awaited<ReturnType<typeof renderGallery>>;
   beforeAll(async () => {
-    drawn = await renderGallery(FONTS);
+    drawn = await renderGallery(FONTS_DIR);
   }, 120_000);
 
   test.each(galleryFiles().map((file) => file.path))("%s", (path) => {
-    expect(readFileSync(join(EXAMPLES, path), "utf8") === drawn.files.get(path)).toBe(true);
+    expect(readFileSync(join(EXAMPLES_DIR, path), "utf8") === drawn.files.get(path)).toBe(true);
   });
 
   test("README.md", () => {
-    expect(readFileSync(join(EXAMPLES, "README.md"), "utf8")).toBe(drawn.readme);
+    expect(readFileSync(join(EXAMPLES_DIR, "README.md"), "utf8")).toBe(drawn.readme);
   });
 
   test("and nothing else", () => {
-    expect(filesUnder(EXAMPLES)).toEqual([...drawn.files.keys(), "README.md"].sort());
+    expect(filesUnder(EXAMPLES_DIR)).toEqual([...drawn.files.keys(), "README.md"].sort());
   });
 });

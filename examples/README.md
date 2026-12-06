@@ -2,8 +2,11 @@
 
 Every Tallied card in each layout, the profile card in all 12 presets in light and dark, and the
 Languages card's color and logo options. Each is shown wide (830 px), then narrow (410 px). The figures
-are made up, so they show no one's real activity. The `tallied.yml` lines above each example give its look; the
-Tallied README's ["Make it yours"](../README.md#make-it-yours) explains each setting.
+are made up, so they show no one's real activity: one invented year, the same on every card. Commit totals skip
+merge commits, while the charts of commits by hour and weekday include them, as on real cards.
+
+The `tallied.yml` lines above each example give its look; the Tallied README's
+["Make it yours"](../README.md#make-it-yours) explains each setting.
 
 These files are generated: run `bun run examples` from the repo root after changing how cards look. A test
 fails when they're out of date.
@@ -68,7 +71,7 @@ cards:
 
 ### Public and private
 
-<img src="layouts/signal/split.svg" alt="Public and private card, Signal layout and preset, wide (830 px). Public and private, past year: 62% of commits in public repos, 796 public and 488 private. Lines changed: 98,400 public, 84,800 private. PRs merged: 71 public, 17 private. Reviews given: 98 public, 43 private. Top language: TypeScript public, Go private. Public commits by hour, busiest 9 pm: 12 am 9, 1 am 0, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 9, 8 am 19, 9 am 47, 10 am 57, 11 am 57, 12 pm 38, 1 pm 47, 2 pm 57, 3 pm 47, 4 pm 38, 5 pm 28, 6 pm 38, 7 pm 66, 8 pm 85, 9 pm 94, 10 pm 56, 11 pm 28. Private commits by hour, busiest 10 am: 12 am 11, 1 am 10, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 0, 8 am 21, 9 am 31, 10 am 52, 11 am 31, 12 pm 21, 1 pm 31, 2 pm 42, 3 pm 42, 4 pm 31, 5 pm 31, 6 pm 21, 7 pm 21, 8 pm 31, 9 pm 42, 10 pm 31, 11 pm 10. Hours in America/New_York; sessions aren&apos;t split. Across 12 repos, 3 private, counted, not named." dir="auto">
+<img src="layouts/signal/split.svg" alt="Public and private card, Signal layout and preset, wide (830 px). Public and private, past year: 62% of commits in public repos, 796 public and 488 private. Lines changed: 98,400 public, 84,800 private. PRs merged: 71 public, 17 private. Reviews given: 98 public, 43 private. Top language: TypeScript public, Go private. Public commits by hour, busiest 9 pm: 12 am 9, 1 am 0, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 9, 8 am 19, 9 am 47, 10 am 57, 11 am 57, 12 pm 38, 1 pm 47, 2 pm 57, 3 pm 47, 4 pm 38, 5 pm 28, 6 pm 38, 7 pm 66, 8 pm 85, 9 pm 94, 10 pm 56, 11 pm 28. Private commits by hour, busiest 9 pm: 12 am 11, 1 am 10, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 1, 8 am 20, 9 am 32, 10 am 41, 11 am 32, 12 pm 21, 1 pm 32, 2 pm 41, 3 pm 42, 4 pm 31, 5 pm 31, 6 pm 21, 7 pm 23, 8 pm 33, 9 pm 44, 10 pm 33, 11 pm 11. Hours in America/New_York; sessions aren&apos;t split. Across 12 repos, 3 private, counted, not named." dir="auto">
 
 <img src="layouts/signal/split-narrow.svg" alt="Public and private card, Signal layout and preset, narrow (410 px), with the same figures." dir="auto">
 
@@ -126,7 +129,7 @@ cards:
 
 ### Public and private
 
-<img src="layouts/instrument/split.svg" alt="Public and private card, Instrument layout and preset, wide (830 px). Public and private, past year: 62% of commits in public repos, 796 public and 488 private. Lines changed: 98,400 public, 84,800 private. PRs merged: 71 public, 17 private. Reviews given: 98 public, 43 private. Top language: TypeScript public, Go private. Public commits by hour, busiest 9 pm: 12 am 9, 1 am 0, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 9, 8 am 19, 9 am 47, 10 am 57, 11 am 57, 12 pm 38, 1 pm 47, 2 pm 57, 3 pm 47, 4 pm 38, 5 pm 28, 6 pm 38, 7 pm 66, 8 pm 85, 9 pm 94, 10 pm 56, 11 pm 28. Private commits by hour, busiest 10 am: 12 am 11, 1 am 10, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 0, 8 am 21, 9 am 31, 10 am 52, 11 am 31, 12 pm 21, 1 pm 31, 2 pm 42, 3 pm 42, 4 pm 31, 5 pm 31, 6 pm 21, 7 pm 21, 8 pm 31, 9 pm 42, 10 pm 31, 11 pm 10. Hours in America/New_York; sessions aren&apos;t split. Across 12 repos, 3 private, counted, not named." dir="auto">
+<img src="layouts/instrument/split.svg" alt="Public and private card, Instrument layout and preset, wide (830 px). Public and private, past year: 62% of commits in public repos, 796 public and 488 private. Lines changed: 98,400 public, 84,800 private. PRs merged: 71 public, 17 private. Reviews given: 98 public, 43 private. Top language: TypeScript public, Go private. Public commits by hour, busiest 9 pm: 12 am 9, 1 am 0, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 9, 8 am 19, 9 am 47, 10 am 57, 11 am 57, 12 pm 38, 1 pm 47, 2 pm 57, 3 pm 47, 4 pm 38, 5 pm 28, 6 pm 38, 7 pm 66, 8 pm 85, 9 pm 94, 10 pm 56, 11 pm 28. Private commits by hour, busiest 9 pm: 12 am 11, 1 am 10, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 1, 8 am 20, 9 am 32, 10 am 41, 11 am 32, 12 pm 21, 1 pm 32, 2 pm 41, 3 pm 42, 4 pm 31, 5 pm 31, 6 pm 21, 7 pm 23, 8 pm 33, 9 pm 44, 10 pm 33, 11 pm 11. Hours in America/New_York; sessions aren&apos;t split. Across 12 repos, 3 private, counted, not named." dir="auto">
 
 <img src="layouts/instrument/split-narrow.svg" alt="Public and private card, Instrument layout and preset, narrow (410 px), with the same figures." dir="auto">
 
@@ -184,7 +187,7 @@ cards:
 
 ### Public and private
 
-<img src="layouts/ledger/split.svg" alt="Public and private card, Ledger layout and preset, wide (830 px). Public and private, past year: 62% of commits in public repos, 796 public and 488 private. Lines changed: 98,400 public, 84,800 private. PRs merged: 71 public, 17 private. Reviews given: 98 public, 43 private. Top language: TypeScript public, Go private. Public commits by hour, busiest 9 pm: 12 am 9, 1 am 0, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 9, 8 am 19, 9 am 47, 10 am 57, 11 am 57, 12 pm 38, 1 pm 47, 2 pm 57, 3 pm 47, 4 pm 38, 5 pm 28, 6 pm 38, 7 pm 66, 8 pm 85, 9 pm 94, 10 pm 56, 11 pm 28. Private commits by hour, busiest 10 am: 12 am 11, 1 am 10, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 0, 8 am 21, 9 am 31, 10 am 52, 11 am 31, 12 pm 21, 1 pm 31, 2 pm 42, 3 pm 42, 4 pm 31, 5 pm 31, 6 pm 21, 7 pm 21, 8 pm 31, 9 pm 42, 10 pm 31, 11 pm 10. Hours in America/New_York; sessions aren&apos;t split. Across 12 repos, 3 private, counted, not named." dir="auto">
+<img src="layouts/ledger/split.svg" alt="Public and private card, Ledger layout and preset, wide (830 px). Public and private, past year: 62% of commits in public repos, 796 public and 488 private. Lines changed: 98,400 public, 84,800 private. PRs merged: 71 public, 17 private. Reviews given: 98 public, 43 private. Top language: TypeScript public, Go private. Public commits by hour, busiest 9 pm: 12 am 9, 1 am 0, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 9, 8 am 19, 9 am 47, 10 am 57, 11 am 57, 12 pm 38, 1 pm 47, 2 pm 57, 3 pm 47, 4 pm 38, 5 pm 28, 6 pm 38, 7 pm 66, 8 pm 85, 9 pm 94, 10 pm 56, 11 pm 28. Private commits by hour, busiest 9 pm: 12 am 11, 1 am 10, 2 am 0, 3 am 0, 4 am 0, 5 am 0, 6 am 0, 7 am 1, 8 am 20, 9 am 32, 10 am 41, 11 am 32, 12 pm 21, 1 pm 32, 2 pm 41, 3 pm 42, 4 pm 31, 5 pm 31, 6 pm 21, 7 pm 23, 8 pm 33, 9 pm 44, 10 pm 33, 11 pm 11. Hours in America/New_York; sessions aren&apos;t split. Across 12 repos, 3 private, counted, not named." dir="auto">
 
 <img src="layouts/ledger/split-narrow.svg" alt="Public and private card, Ledger layout and preset, narrow (410 px), with the same figures." dir="auto">
 
@@ -506,12 +509,13 @@ cards:
 
 ## Language colors and marks
 
-The Languages card in the Signal preset, one option at a time. Each language in its own color with its logo is the default for every preset except Monochrome and High contrast, which take the preset's colors.
+The Languages card in the Signal preset, one option at a time. Each language in its own color with its logo is the default for every preset except Monochrome and High Contrast, which take the preset's colors.
 
 ### Own colors and logos
 
 ```yaml
 cards:
+  layout: signal
   preset: signal
   languageColors: language
   languageMarks: logo
@@ -523,8 +527,11 @@ cards:
 
 ### Colored squares
 
+Without a logo, a language whose color came from its logo takes GitHub's color for it, or a chart color where that's too close to another language's.
+
 ```yaml
 cards:
+  layout: signal
   preset: signal
   languageMarks: square
 ```
@@ -537,6 +544,7 @@ cards:
 
 ```yaml
 cards:
+  layout: signal
   preset: signal
   languageColors: preset
 ```
@@ -549,6 +557,7 @@ cards:
 
 ```yaml
 cards:
+  layout: signal
   preset: signal
   languageLogos: recolor
 ```
