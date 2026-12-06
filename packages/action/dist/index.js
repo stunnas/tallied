@@ -31362,7 +31362,7 @@ function description(figures) {
   const zone = figures.timezone === undefined ? "UTC (no time zone set)" : figures.timezone;
   const now = figures.weeks.at(-1)?.activeDays ?? 0;
   const only = elsewhereDays2(figures);
-  const elsewhere = only === 0 ? "" : ` ${plural2(only, "of them was", "of them were").replace(/^1 of them was/, "One of them was")} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
+  const elsewhere = only === 0 ? "" : ` ${only === 1 ? "One of them was" : `${count(only)} of them were`} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
   return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural2(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural2(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 function activityCard(figures, look) {
