@@ -3,7 +3,7 @@
 This folder holds everything you need to run Tallied in your own GitHub account. At the end you'll have stat cards on
 your profile that update every day, published from a repo you own, with no outside service holding your tokens.
 
-Every step happens in your browser on github.com. Where a step says **Settings**, it means your Tallied repo's
+Every step can be done in your browser on github.com. Where a step says **Settings**, it means your Tallied repo's
 Settings tab unless it says otherwise.
 
 ## Before you start
@@ -62,8 +62,9 @@ you add anything to it.
 
 ## Step 4: Create your GitHub App
 
-Tallied reads your activity through a small GitHub App that only you own. It can only read, and each run gets a fresh
-token that's revoked when the run ends (it would expire within an hour anyway).
+Tallied reads your activity through a small GitHub App that only you own. It can only read: each run asks for no more
+than the permissions below, and its token is revoked when the job that uses it ends (it would expire within an hour
+anyway).
 
 1. Your avatar → **Settings** (your account's, this time) → **Developer settings** → **GitHub Apps** →
    **New GitHub App**.
@@ -88,7 +89,7 @@ On the App's page:
    secret**: name `TALLIED_APP_KEY`, value the whole contents of that file. Then delete the file from your computer.
 
 Keep both in the `tallied-sources` environment, never as repository secrets: a workflow on any branch can read a
-repository secret. If you added one there before, move it here and delete the repository secret.
+repository secret. The same goes for every secret this guide adds ("Keeping it safe", below).
 
 The key doesn't expire. Make a new one at least once a year, and whenever someone else had write access to this repo:
 generate it, put it in `TALLIED_APP_KEY`, then delete the old key on the App's page so it stops working.
@@ -110,6 +111,9 @@ repos out entirely. Public repos can't be left out yet, since every token can re
 
 That run publishes your data and cards. From then on, Tallied runs by itself every day.
 
+Before you move on, consider the two settings in "Lock it down", below: they make your workflow and settings change
+only through a pull request you merge, and let runs use only pinned actions you allow.
+
 ## Step 8: Put the cards on your profile
 
 Your profile README is the README in the repo named after your login (`<your-login>/<your-login>`). If you don't have
@@ -122,13 +126,13 @@ site. Each card is an image, so you can pick the ones you like:
 <img src="https://<your-login>.github.io/<repo-name>/cards/profile.svg" alt="My Tallied profile card" />
 ```
 
-The cards are `profile`, `languages`, `activity`, `rhythm`, `pull-requests`, `commit-style`, `projects` and `split`
-(public and private). Each also comes narrow: add `-narrow` before `.svg`.
+The Tallied README's ["What you get"](https://github.com/stunnas/tallied#what-you-get) lists every card and its file
+name.
 
 ## Make it yours
 
-Layouts, twelve color presets, light and dark, language colors and logos, trophies, groups and cards for one project
-are all set in `tallied.yml`. The Tallied README's ["Make it yours"](https://github.com/stunnas/tallied#make-it-yours)
+Layouts, color presets, light and dark, language colors and logos, trophies, groups and cards for one project are all
+set in `tallied.yml`. The Tallied README's ["Make it yours"](https://github.com/stunnas/tallied#make-it-yours)
 shows each one with an example. Commit a change to `tallied.yml` and the next run draws the new look.
 
 Your numbers won't match GitHub's contribution count exactly, because the two count different things. The Tallied
@@ -246,7 +250,9 @@ level publish more (the Tallied README's "Private work" lists which versions did
   `TALLIED_SOURCE_2_OWNER`), or storing another owner's token under the same secret name, isn't a change the run asks
   you to approve. To read another account, add a new source with a new label and secret name, so it waits for you.
 - **Other branches.** With the branch limits from steps 2 and 3, a run started from any other branch stops before it
-  reads anything.
+  reads anything. That protects your key and tokens only while none of them is also a repository secret, which a
+  workflow on any branch can read: keep every one in `tallied-sources`, and if you ever added one as a repository
+  secret, move it there and delete the repository secret.
 
 ## Set up before v0.4.0?
 
@@ -258,3 +264,5 @@ A setup with a fine-grained `TALLIED_SOURCE_1` keeps working.
   revoke the token.
 - **If it reads another owner,** keep its `env:` line as it is, and add the App source for your own account as a new
   source, with its own label, secret name and step `id`.
+
+Either way, make sure every secret you keep is in `tallied-sources`, not a repository secret ("Keeping it safe").
