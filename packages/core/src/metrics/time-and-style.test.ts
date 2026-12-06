@@ -76,6 +76,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
       showCount: false,
       firstReviewTimes: false,
       splitCard: false,
+      contributionsElsewhere: false,
     },
     repos: [],
     days: DAYS,

@@ -232,6 +232,8 @@ describe("main read", () => {
     expect(calls[0]?.sources).toEqual([{ label: "s1", token: "github_pat_test1", ownerLogin: undefined }]);
     expect(calls[0]?.emails).toEqual(["octo@example.com", "other@example.com"]);
     expect(calls[0]?.talliedOwner).toBe("octo-cat");
+    // The workflow's own token, for contributions elsewhere with several sources.
+    expect(calls[0]?.publicToken).toBe("ghs_test");
     const total = written.days.find((day: { group: string | null }) => day.group === null);
     expect(total).toMatchObject({ date: "2026-12-01", commits: 2, linesAdded: 10 });
     // The followers collect returns reach the data file.

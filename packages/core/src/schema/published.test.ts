@@ -73,6 +73,7 @@ describe("no generated code", () => {
         showCount: false,
         firstReviewTimes: false,
         splitCard: false,
+        contributionsElsewhere: false,
       },
       repos: [],
       days: [],

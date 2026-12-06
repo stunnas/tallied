@@ -59,7 +59,7 @@ export interface ReadRunInput {
   /** Why a ticked approval box didn't approve this run (approval.ts), for the summary. */
   readonly approvalRefusal?: string;
   /** What the sources collected, with the config publishingConfig gave. Without it the data file has no activity. */
-  readonly activity?: Pick<Collected, "repos" | "days" | "followers">;
+  readonly activity?: Pick<Collected, "repos" | "days" | "followers" | "elsewhere">;
   /** The leak terms the sources found: unnamed source owners and the user's emails. */
   readonly terms?: Pick<LeakTerms, "unnamedOwners" | "emails">;
   /** Problems the sources found, such as a repo the config names that can't be used. Any stops the run. */
@@ -98,12 +98,16 @@ export type ReadRunResult =
 
 /** What readRun takes as `activity` from a collect result: repos and days, and followers when read. */
 export function activityOf(
-  result: Pick<Collected, "repos" | "days"> & { readonly followers?: number | undefined },
-): Pick<Collected, "repos" | "days" | "followers"> {
+  result: Pick<Collected, "repos" | "days"> & {
+    readonly followers?: number | undefined;
+    readonly elsewhere?: Collected["elsewhere"] | undefined;
+  },
+): Pick<Collected, "repos" | "days" | "followers" | "elsewhere"> {
   return {
     repos: result.repos,
     days: result.days,
     ...(result.followers === undefined ? {} : { followers: result.followers }),
+    ...(result.elsewhere === undefined ? {} : { elsewhere: result.elsewhere }),
   };
 }
 
@@ -127,6 +131,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     repos: input.activity?.repos ?? [],
     days: input.activity?.days ?? [],
     ...(input.activity?.followers === undefined ? {} : { followers: input.activity.followers }),
+    ...(input.activity?.elsewhere === undefined ? {} : { elsewhere: input.activity.elsewhere }),
   };
   const dataFile = publish(collected, config);
   // Compact: the file is for programs, and indentation makes a large account's file about two-thirds larger.

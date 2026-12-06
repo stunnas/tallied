@@ -87,6 +87,15 @@ function meaningIssues(file: DataFile): Issue[] {
   if (file.privateRepos !== undefined && !settings.showCount) {
     issues.push({ path: "/privateRepos", message: "is present although settings.showCount is false" });
   }
+  if (file.elsewhere !== undefined && !settings.contributionsElsewhere) {
+    issues.push({ path: "/elsewhere", message: "is present although settings.contributionsElsewhere is false" });
+  }
+  file.elsewhere?.forEach((day, index) => {
+    const before = file.elsewhere?.[index - 1];
+    if (before !== undefined && before.date >= day.date) {
+      issues.push({ path: `/elsewhere/${index}/date`, message: "doesn't come after the day before it" });
+    }
+  });
 
   const unknownGroup = "names a group not in settings.groups";
   file.days.forEach((row, index) => {

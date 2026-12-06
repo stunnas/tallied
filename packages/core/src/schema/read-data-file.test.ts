@@ -44,6 +44,7 @@ function sample(): DataFile {
       showCount: false,
       firstReviewTimes: false,
       splitCard: false,
+      contributionsElsewhere: false,
     },
     repos: [
       { key: "r1", kind: "public", name: "octo-cat/hello.world" },

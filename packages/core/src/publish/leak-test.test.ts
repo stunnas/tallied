@@ -160,6 +160,12 @@ describe("checkShape catches a file with the wrong shape", () => {
     ],
     ["a private-repo count while showCount is off", (f) => ({ ...f, privateRepos: 6 }), "private-count"],
     [
+      "contributions elsewhere before their first publish is approved",
+      (f) => ({ ...f, elsewhere: [{ date: "2026-11-30", contributions: 2 }] }),
+      "contributions-elsewhere",
+      { ...cfg, contributionsElsewhere: false },
+    ],
+    [
       "first-review times in a group row while firstReviewTimes is off",
       (f) => ({ ...f, days: f.days.map((r, i) => (i === 0 ? { ...r, prFirstReviewHours: { "1": 1 } } : r)) }),
       "first-review-times",

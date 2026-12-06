@@ -74,6 +74,7 @@ const FILE: DataFile = {
     showCount: true,
     firstReviewTimes: false,
     splitCard: false,
+    contributionsElsewhere: false,
   },
   repos: [
     { key: "r1", kind: "public", name: "Octo/Hello", stars: 7, created: "2020-01-01" },

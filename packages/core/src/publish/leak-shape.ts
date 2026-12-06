@@ -4,7 +4,8 @@
 // - no repo row names an unnamed private repo, each "Private project N" is the anonymous row the config lists under
 //   that number for a collected, unnamed private repo, once, and every repoDays row belongs to a repo row;
 // - an anonymous repo entry carries no stars, forks or creation day;
-// - the private-repo count is present only with private.showCount;
+// - the private-repo count is present only with private.showCount, and contributions elsewhere only once approved
+//   (contributionsElsewhere);
 // - first-review times are present only with firstReviewTimes, and never in a private repo's own repoDays rows;
 // - an anonymous row at show level "counts" has no lines fields (imported lines included), commit or PR sizes or test
 //   lines in its repoDays rows, and one at "counts" or "lines" has no languages there;
@@ -18,6 +19,7 @@ import { type Collected, type CollectedRepo, LINE_FIELDS } from "./collected.ts"
 export type ShapeRule =
   | "row-not-opted-in"
   | "private-count"
+  | "contributions-elsewhere"
   | "anonymous-row-shows-more"
   | "first-review-times"
   | "language-not-known";
@@ -86,6 +88,7 @@ export function checkShape(
   const keys = new Set(file.repos.map((r) => r.key));
   if (file.repoDays.some((r) => !keys.has(r.repo))) add("row-not-opted-in");
   if (file.privateRepos !== undefined && !config.private.showCount) add("private-count");
+  if (file.elsewhere !== undefined && !config.contributionsElsewhere) add("contributions-elsewhere");
   const showsMore = (r: DataFile["repoDays"][number]) =>
     (countsOnlyKeys.has(r.repo) &&
       (LINE_FIELDS.some((field) => field in r) || "commitSizes" in r || "prSizes" in r || "testLines" in r)) ||

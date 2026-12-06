@@ -33,6 +33,10 @@
 //   then no history is read and no repos or rows come back, since the run stops anyway. A failed read of GitHub or of
 //   a repo's history stops the collect, naming only the source's label.
 //
+// - Contributions elsewhere: when the config publishes them, the user's daily contributions over the past year in
+//   private repos no source reads, from GitHub's contribution calendar (api/elsewhere.ts); with several sources they
+//   need `publicToken` reading no private repo (checked), and otherwise aren't read.
+//
 // It also returns the terms the leak test needs beyond what the repos give: the sources' owners that aren't named,
 // and the user's emails other than their own GitHub noreply address.
 
@@ -43,6 +47,7 @@ import {
   type CollectedRepo,
   type CommitStyleTotals,
   DEFAULTS,
+  type ElsewhereDay,
   emptyActivity,
   emptyCommitStyle,
   type LeakTerms,
@@ -52,6 +57,7 @@ import type { ActivityLists } from "./api/activity.ts";
 import { type Client, createClient } from "./api/client.ts";
 import { checkNamedRepos, type NamedRepoRef, type NamedRepoRules, shownOwnerLogins } from "./api/config-repos.ts";
 import { apiDays } from "./api/daily.ts";
+import { elsewhereByDay, pastYearUtcDays, privateRepoAccess, restrictedByDay } from "./api/elsewhere.ts";
 import { SourceError } from "./api/errors.ts";
 import { readElsewhere, readSource, type SourceRead } from "./api/read-source.ts";
 import { type GithubRepo, reposById } from "./api/repos.ts";
@@ -76,6 +82,12 @@ export interface CollectInput {
   /** The account that owns the user's Tallied repo, which is always named. */
   readonly talliedOwner: string;
   readonly now: Date;
+  /**
+   * The workflow's own token, for contributions elsewhere with more than one source (api/elsewhere.ts): used only when
+   * its installation reads no private repo (the Tallied repo is public), checked; otherwise, or without it, several
+   * sources' contributions elsewhere aren't read.
+   */
+  readonly publicToken?: string | undefined;
   /** Tests stand in for GitHub and for git. */
   readonly clientFor?: (token: string) => Client;
   readonly readHistory?: (input: ReadRepoInput) => Promise<LogCommit[]>;
@@ -88,6 +100,8 @@ export interface CollectResult {
   readonly days: readonly CollectedDay[];
   /** The user's followers now, from the first source's read. */
   readonly followers?: number;
+  /** Contributions elsewhere over the past year, when the config publishes them and the sources could read them. */
+  readonly elsewhere?: readonly ElsewhereDay[];
   readonly terms: CollectTerms;
   /** Repos the config names that can't be used, by their place in the config. Any problem should stop the run. */
   readonly problems: readonly string[];
@@ -239,10 +253,38 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       createdAt: repo.createdAt,
     })),
     followers: firstRead.followers,
+    ...(await readElsewhereCounts(input, sources, firstRead.identity.user.login)),
     days: [...days.values()].sort((a, b) => compareText(`${a.date} ${a.repo}`, `${b.date} ${b.repo}`)),
     terms: leakTerms(input, owners, shownOwners, firstRead.identity.user),
     problems,
   };
+}
+
+/** Contributions elsewhere, when the config publishes them and the sources can be told apart (see api/elsewhere.ts). */
+async function readElsewhereCounts(
+  input: CollectInput,
+  sources: readonly Source[],
+  login: string,
+): Promise<{ elsewhere?: ElsewhereDay[] }> {
+  if (!input.config.contributionsElsewhere) return {};
+  if (sources.length > 1 && (input.publicToken === undefined || input.publicToken === "")) return {};
+  const days = pastYearUtcDays(input.now);
+  const counts = [];
+  for (const source of sources) counts.push(await restrictedByDay(source.client, source.token.label, login, days));
+  if (sources.length === 1) return { elsewhere: elsewhereByDay(counts, undefined) };
+  const clientFor = input.clientFor ?? ((token: string) => createClient({ token }));
+  const publicClient = clientFor(input.publicToken ?? "");
+  // Its count is only right if it reads no private repo: a private Tallied repo's token reads that repo.
+  if ((await privateRepoAccess(publicClient)) !== "none") return {};
+  let publicCounts: Map<string, number>;
+  try {
+    publicCounts = await restrictedByDay(publicClient, "", login, days);
+  } catch (error) {
+    if (error instanceof SourceError)
+      throw new SourceError(error.message.replace(/^source : /, "the workflow token: "));
+    throw error;
+  }
+  return { elsewhere: elsewhereByDay(counts, publicCounts) };
 }
 
 type Row = Omit<{ -readonly [K in keyof CollectedDay]: CollectedDay[K] }, keyof CommitStyleTotals> & CommitStyleTotals;

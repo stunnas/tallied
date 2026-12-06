@@ -353,6 +353,12 @@ export interface ResolvedConfig {
    * on, and false only in a config narrowed until the Tallied repo's owner approves its first publish (widening.ts).
    */
   readonly splitCard: boolean;
+  /**
+   * Whether the run publishes contributions elsewhere: the user's daily contributions in private repos no source reads,
+   * from GitHub's contribution calendar. No setting, like splitCard: on, and false only in a config narrowed until the
+   * Tallied repo's owner approves its first publish.
+   */
+  readonly contributionsElsewhere: boolean;
   readonly countReposYouDontOwn: boolean;
   readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
@@ -411,6 +417,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
     firstReviewTimes: config.firstReviewTimes ?? DEFAULTS.firstReviewTimes,
     splitCard: true,
+    contributionsElsewhere: true,
     countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines ?? DEFAULTS.coAuthoredLines,
     exclude: config.exclude ?? [],

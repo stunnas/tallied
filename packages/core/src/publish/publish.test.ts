@@ -505,3 +505,42 @@ describe("reach, releases and test lines", () => {
     },
   );
 });
+
+describe("contributions elsewhere", () => {
+  const elsewhere = [
+    { date: "2026-11-03", contributions: 2 },
+    { date: "2026-11-01", contributions: 4 },
+    { date: "2026-11-03", contributions: 1 },
+    { date: "2026-11-02", contributions: 0 },
+  ];
+
+  test("are published once approved: one entry a day with any, oldest first, and the file reads back", () => {
+    const file = publish({ ...collected([], []), elsewhere }, config());
+    expect(file.settings.contributionsElsewhere).toBe(true);
+    expect(file.elsewhere).toEqual([
+      { date: "2026-11-01", contributions: 4 },
+      { date: "2026-11-03", contributions: 3 },
+    ]);
+    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
+  });
+
+  test("aren't published while narrowed off, or when the sources read none", () => {
+    expect(
+      "elsewhere" in publish({ ...collected([], []), elsewhere }, { ...config(), contributionsElsewhere: false }),
+    ).toBe(false);
+    expect("elsewhere" in publish(collected([], []), config())).toBe(false);
+  });
+
+  test("the reader refuses them out of order, or with their setting off", () => {
+    const file = publish({ ...collected([], []), elsewhere }, config());
+    const reversed = { ...file, elsewhere: [...(file.elsewhere ?? [])].reverse() };
+    expect(readDataFile(JSON.stringify(reversed)).ok).toBe(false);
+    const off = { ...file, settings: { ...file.settings, contributionsElsewhere: false } };
+    expect(readDataFile(JSON.stringify(off)).ok).toBe(false);
+  });
+
+  test("the reader refuses a day with no contributions, which the file never holds", () => {
+    const file = { ...publish(collected([], []), config()), elsewhere: [{ date: "2026-11-01", contributions: 0 }] };
+    expect(readDataFile(JSON.stringify(file)).ok).toBe(false);
+  });
+});

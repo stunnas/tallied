@@ -69,6 +69,16 @@ export interface CollectedDay extends Activity, CommitStyle, PrFlow {
   readonly testLines?: number;
 }
 
+/**
+ * The user's contributions on one UTC day in private repos no source reads, as GitHub's contribution calendar counts
+ * them: a count only, with no type, repo or owner.
+ */
+export interface ElsewhereDay {
+  /** The UTC day, YYYY-MM-DD: GitHub counts these by whole UTC days. */
+  readonly date: string;
+  readonly contributions: number;
+}
+
 export interface Collected {
   readonly generatedAt: string;
   readonly timezone: string;
@@ -76,6 +86,8 @@ export interface Collected {
   readonly days: readonly CollectedDay[];
   /** The user's followers now. */
   readonly followers?: number;
+  /** Contributions elsewhere over the past year, when the sources could read them; days with none left out. */
+  readonly elsewhere?: readonly ElsewhereDay[];
 }
 
 export const ACTIVITY_FIELDS = [
