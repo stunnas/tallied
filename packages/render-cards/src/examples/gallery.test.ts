@@ -17,11 +17,12 @@ import {
   scaled,
 } from "./figures.ts";
 import {
+  CARD_FOLDERS,
   EXAMPLES_DIR,
   FONTS_DIR,
   GALLERY_CARDS,
   galleryFiles,
-  galleryReadme,
+  galleryPages,
   gallerySections,
   renderGallery,
   settingsOf,
@@ -54,26 +55,34 @@ describe("the examples gallery's contents", () => {
     const examples = gallerySections().reduce((count, section) => count + section.examples.length, 0);
     expect(paths.length).toBe(examples * CARD_WIDTHS.length);
     expect(paths).toContain("layouts/ledger/split-narrow.svg");
-    expect(paths).toContain("presets/high-contrast-dark-narrow.svg");
+    expect(paths).toContain("presets/high-contrast/dark-narrow.svg");
     expect(paths).toContain("languages/recolored-logos.svg");
   });
 
-  test("has a tile and a page for every trophy, and an index that links each page", () => {
+  test("puts each trophy in a folder of its own, with its tile and its page, and an index that links each page", () => {
     const tiles = trophyFiles().map((file) => file.path);
-    expect(tiles).toEqual(TROPHY_GUIDE.map((g) => `trophies/${g.id}.svg`));
+    expect(tiles).toEqual(TROPHY_GUIDE.map((g) => `trophies/${g.id}/${g.id}.svg`));
     const pages = trophyPages(new Map(tiles.map((path) => [path, "alt"])));
-    expect([...pages.keys()]).toEqual(["trophies/README.md", ...TROPHY_GUIDE.map((g) => `trophies/${g.id}.md`)]);
+    expect([...pages.keys()]).toEqual([
+      "trophies/README.md",
+      ...TROPHY_GUIDE.map((g) => `trophies/${g.id}/${g.id}.md`),
+    ]);
     const index = pages.get("trophies/README.md") ?? "";
-    for (const g of TROPHY_GUIDE) expect([g.id, index.includes(`](${g.id}.md)`)]).toEqual([g.id, true]);
-    expect(pages.get("trophies/night-owl.md")).toContain("| 3 | 25 |");
+    for (const g of TROPHY_GUIDE) expect([g.id, index.includes(`](${g.id}/${g.id}.md)`)]).toEqual([g.id, true]);
+    expect(index).toContain("[All examples](../README.md)");
+    const page = (id: string) => pages.get(`trophies/${id}/${id}.md`) ?? "";
+    expect(page("night-owl")).toContain('<img src="night-owl.svg"');
+    expect(page("night-owl")).toContain("| 3 | 25 |");
+    expect(page("night-owl")).toContain("[All trophies](../README.md)");
     // A page says how it's earned in full, though its tile draws the short line.
-    expect(pages.get("trophies/nine-to-five.md")).toContain(
-      "**How it's earned:** 80% or more of commits on weekdays, 9 am to 5 pm.",
-    );
-    expect(pages.get("trophies/full-tally.md")).toContain("| 5 | Every week the year touches (52 or 53) |");
-    expect(pages.get("trophies/tidy-history.md")).toContain("| 5 | 90% |");
-    expect(pages.get("trophies/well-reviewed.md")).toContain("`firstReviewTimes: true`");
-    expect(() => trophyPages(new Map())).toThrow("No alt text for trophies/full-tally.svg");
+    expect(page("nine-to-five")).toContain("| How it's earned | 80% or more of commits on weekdays, 9 am to 5 pm |");
+    expect(page("nine-to-five")).toContain("| Needs | 10 commits or more |");
+    expect(page("nine-to-five")).not.toContain("## Levels");
+    expect(page("full-tally")).toContain("| 5 | Every week the year touches (52 or 53) |");
+    expect(page("tidy-history")).toContain("| 5 | 90% |");
+    expect(page("well-reviewed")).toContain("`firstReviewTimes: true`");
+    expect(page("starred")).toContain("| Reads | the stars as they are when the data file is made |");
+    expect(() => trophyPages(new Map())).toThrow("No alt text for trophies/full-tally/full-tally.svg");
   });
 
   test("shows each example's settings, built from the look it draws", () => {
@@ -129,17 +138,29 @@ describe("the examples gallery's contents", () => {
     expect(busiest([0, 0])).toEqual([]);
   });
 
-  test("the README labels each image's look and width, escapes alt text, and refuses a card with none", () => {
-    const alts = new Map(galleryFiles().map((file) => [file.path, 'a "quoted" <card> & more']));
-    const readme = galleryReadme(alts);
-    expect(readme).toContain(
-      'alt="Profile card, Ember preset, Ledger layout, dark, wide (830 px). a &quot;quoted&quot;',
+  test("gives each card folder a page, wide then narrow, and the overview a few of each, narrow", () => {
+    const alts = new Map(
+      [...galleryFiles(), ...trophyFiles()].map((file) => [file.path, 'a "quoted" <card> & more'] as const),
     );
-    expect(readme).toContain(
+    const pages = galleryPages(alts);
+    expect([...pages.keys()]).toEqual(["README.md", "layouts/README.md", "presets/README.md", "languages/README.md"]);
+    const presets = pages.get("presets/README.md") ?? "";
+    // Paths are written from the page's own folder.
+    expect(presets).toContain('<img src="ember/dark.svg" alt="Profile card, Ember preset, Ledger layout, dark, wide');
+    expect(presets).toContain(
       'alt="Profile card, Ember preset, Ledger layout, dark, narrow (410 px), with the same figures."',
     );
-    expect(readme).toContain("&lt;card&gt; &amp; more");
-    expect(() => galleryReadme(new Map())).toThrow("No alt text for layouts/signal/profile.svg");
+    expect(presets).toContain("&lt;card&gt; &amp; more");
+    expect(pages.get("layouts/README.md")).toContain('<img src="signal/profile.svg"');
+    const overview = pages.get("README.md") ?? "";
+    for (const folder of CARD_FOLDERS) expect(overview).toContain(`(${folder}/README.md)`);
+    expect(overview).toContain("(trophies/README.md)");
+    expect(overview).toContain('<img src="presets/synthwave/dark-narrow.svg"');
+    expect(overview).toContain('align="top">');
+    expect(overview).toContain('<img src="trophies/night-owl/night-owl.svg"');
+    // Only narrow cards: no wide image on the overview.
+    expect(overview).not.toMatch(/src="(layouts|presets|languages)\/[^"]*[^w].svg"/);
+    expect(() => galleryPages(new Map())).toThrow("No alt text for layouts/signal/rhythm.svg");
   });
 });
 
@@ -153,7 +174,7 @@ describe("examples/ holds exactly what bun run examples writes", () => {
   const paths = [
     ...galleryFiles().map((file) => file.path),
     ...trophyFiles().map((file) => file.path),
-    "README.md",
+    ...galleryPages(new Map([...galleryFiles(), ...trophyFiles()].map((file) => [file.path, ""]))).keys(),
     ...trophyPages(new Map(trophyFiles().map((file) => [file.path, ""]))).keys(),
   ];
 

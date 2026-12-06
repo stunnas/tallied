@@ -1,0 +1,31 @@
+# Docs Keeper
+
+<img src="docs-keeper.svg" alt="Docs Keeper trophy tile, drawn at its top level" dir="auto">
+
+| | |
+| --- | --- |
+| How it's earned | Commits typed docs |
+| Card | Commit style |
+| Reads | the past year |
+| Levels | Five, each a stroke in its tally |
+
+## Levels
+
+| Level | At least |
+| --- | --- |
+| 1 | 3 |
+| 2 | 5 |
+| 3 | 10 |
+| 4 | 25 |
+| 5 | 50 |
+
+## Show it on your profile
+
+Once you've earned it, name it in `tallied.yml` (up to 3, in order):
+
+```yaml
+cards:
+  trophies: [docs-keeper]
+```
+
+[All trophies](../README.md)

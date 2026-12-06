@@ -24,7 +24,10 @@ export function anchor(heading: string): string {
     .replaceAll(/[^a-z0-9-]/g, "");
 }
 
-/** An image for a README, its alt text escaped, with dir="auto" as a card's alt text asks. */
-export function img(path: string, alt: string): string {
-  return `<img src="${path}" alt="${escapeAttribute(alt)}" dir="auto">`;
+/**
+ * An image for a README, its alt text escaped, with dir="auto" as a card's alt text asks. Images side by side take
+ * `top`, so cards of different heights line up at their tops (GitHub keeps `align`).
+ */
+export function img(path: string, alt: string, top = false): string {
+  return `<img src="${path}" alt="${escapeAttribute(alt)}" dir="auto"${top ? ' align="top"' : ""}>`;
 }
