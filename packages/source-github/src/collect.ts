@@ -266,6 +266,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
     ...(await readElsewhereCounts(
       input,
       first,
+      // Every repo the sources list, forks too, and those in other owners' repos read for the groups.
       [...reads.flatMap(({ read }) => read.repos), ...[...entries.values()].map((entry) => entry.repo)],
       firstRead.identity.user.login,
     )),

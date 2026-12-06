@@ -4,35 +4,15 @@
 // DAYS_PER_QUERY days to a query, each under its own alias. A count is 0 unless the user's profile shows private
 // contributions, GitHub's own setting.
 //
-// The count holds every private contribution, whatever the token can read: checked on 2026-12-06 with a token that
-// reads all of the user's private repos, whose count still held all their private work and named none of those repos.
-// So it is work no source reads only when no source reads a private repo, and collect publishes it only then.
-//
-// privateRepoAccess, below, is the live check's: it proves its token reads public data only.
+// The count holds every private contribution, whatever the token can read. Checked on 2026-12-06 two ways: an OAuth
+// token with the repo scope, reading all of the user's private repos, got all their private work in its count and none
+// of those repos named; and a run of the earlier method with two fine-grained tokens, between them reading every
+// private repo the user worked in, still published the user's whole private count as contributions elsewhere. App
+// installation tokens weren't checked; the rule below is the safe one either way. So the count is work no source
+// reads only when no source reads a private repo, and collect publishes it only then.
 
 import type { Client } from "./client.ts";
 import { query, SourceError } from "./errors.ts";
-
-/** The installation's own repos, the ones an App installation token can read beyond public data. */
-const INSTALLATION_REPOS_PATH = "/installation/repositories?per_page=100";
-
-/**
- * Whether the token can read a private repo: "none" when its installation lists only repos GitHub marks public, "some"
- * when it lists any other, and "unknown" when GitHub refuses the read (the token isn't an installation's), doesn't
- * answer, answers something else, or lists more repos than one page: anything but "none" isn't proven public, so the
- * live check stops.
- */
-export async function privateRepoAccess(client: Client): Promise<"none" | "some" | "unknown"> {
-  let answer: { total_count?: unknown; repositories?: unknown };
-  try {
-    answer = await client.rest<{ total_count?: unknown; repositories?: unknown }>(INSTALLATION_REPOS_PATH);
-  } catch {
-    return "unknown";
-  }
-  const repos = answer?.repositories;
-  if (!Array.isArray(repos) || answer.total_count !== repos.length) return "unknown";
-  return repos.every((repo) => (repo as { private?: unknown })?.private === false) ? "none" : "some";
-}
 
 /** Days asked for in one query. */
 export const DAYS_PER_QUERY = 31;

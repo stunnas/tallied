@@ -10,8 +10,8 @@ export { readCapped } from "./api/body.ts";
 export { type Client, ClientError, type ClientOptions, createClient } from "./api/client.ts";
 export { type CheckedRepo, checkNamedRepos, type NamedRepoRef, type NamedRepoRules } from "./api/config-repos.ts";
 export { type ApiDay, apiDays } from "./api/daily.ts";
-export { privateRepoAccess } from "./api/elsewhere.ts";
 export { SourceError } from "./api/errors.ts";
+export { privateRepoAccess } from "./api/private-repo-access.ts";
 export {
   type ElsewhereRead,
   type ReadSourceInput,

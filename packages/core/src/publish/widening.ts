@@ -165,7 +165,7 @@ export function describeChange(change: WideningChange): string {
     case "split-card":
       return `${change.path}: the Split card, your public against your private work, published for the first time`;
     case "contributions-elsewhere":
-      return `${change.path}: your contributions in private repos no source reads, as daily counts, published for the first time`;
+      return `${change.path}: contributions elsewhere turned on, daily counts of your work in private repos no source reads`;
   }
 }
 

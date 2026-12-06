@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { type Collected, leakTest, publish, resolveConfig, SCHEMA_VERSION } from "@tallied/core";
 import type { Client } from "./api/client.ts";
 import { ClientError } from "./api/client.ts";
+import { pastYearUtcDays } from "./api/elsewhere.ts";
 import { fakeClient, fakeGithub, ME, ORG, repoNode, repoRef, searchPage } from "./api/fake-github.ts";
 import { type CollectInput, collect, type SourceToken } from "./collect.ts";
 import type { LogCommit } from "./git/log.ts";
@@ -650,19 +651,37 @@ describe("collect", () => {
     expect(org.requests.some((r) => r.operation === "Elsewhere")).toBe(false);
   });
 
-  test("contributions elsewhere leave out days GitHub counts none on", async () => {
+  test("contributions elsewhere leave out days GitHub counts none on, keeping the others' counts", async () => {
     const { input } = setup();
     const fake = github(ME, "User", [REPOS.tool]);
-    const result = await collect({
+    const oneSource = {
       ...input,
       sources: [{ label: "s1", token: "token-one" }],
       config: resolveConfig({
         schemaVersion: SCHEMA_VERSION,
         sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
       }),
+    };
+    const none = await collect({
+      ...oneSource,
       clientFor: () => answeringElsewhere(fakeClient(fake), (variables) => elsewhereAnswer(variables, 0)),
     });
-    expect(result.elsewhere).toEqual([]);
+    expect(none.elsewhere).toEqual([]);
+    // Every other day asked for in a query has 2, the rest none: 16 days of each 31-day query, 12 of the last 24.
+    const some = await collect({
+      ...oneSource,
+      clientFor: () =>
+        answeringElsewhere(fakeClient(fake), (variables) => {
+          const user: Record<string, { restrictedContributionsCount: number }> = {};
+          for (const key of Object.keys(variables).filter((k) => k.startsWith("f"))) {
+            user[`d${key.slice(1)}`] = { restrictedContributionsCount: Number(key.slice(1)) % 2 === 0 ? 2 : 0 };
+          }
+          return { data: { user } };
+        }),
+    });
+    expect(some.elsewhere).toHaveLength(11 * 16 + 12);
+    expect(some.elsewhere?.every((day) => day.contributions === 2)).toBe(true);
+    expect(some.elsewhere?.[0]?.date).toBe(pastYearUtcDays(NOW)[0]);
   });
 
   test("contributions elsewhere are left out, unread, when any source lists a private repo, since GitHub's count holds its work", async () => {
@@ -670,6 +689,8 @@ describe("collect", () => {
     for (const [mineRepos, orgRepos] of [
       [[REPOS.tool, REPOS.plan], [REPOS.openTool]],
       [[REPOS.tool], [REPOS.client]],
+      // A private fork isn't collected, but its owner's source still reads a private repo.
+      [[REPOS.tool, { ...REPOS.fork, isPrivate: true }], [REPOS.openTool]],
     ]) {
       const mine = github(ME, "User", mineRepos as object[]);
       const org = github(ORG, "Organization", orgRepos as object[]);
@@ -681,6 +702,27 @@ describe("collect", () => {
       expect(result.elsewhereLeftOut).toBe(true);
       expect([...mine.requests, ...org.requests].some((r) => r.operation === "Elsewhere")).toBe(false);
     }
+  });
+
+  test("contributions elsewhere are left out, unread, when a group's own repos add a private repo no source owns", async () => {
+    const { input } = setup(
+      {},
+      {
+        groups: [
+          { label: "All", sources: ["s1", "s2"] },
+          { label: "Picked", repos: ["R_client"] },
+        ],
+        countReposYouDontOwn: false,
+      },
+    );
+    const mine = github(ME, "User", [REPOS.tool]);
+    const org = github(ORG, "Organization", [REPOS.openTool]);
+    const result = await collect({ ...input, clientFor: (token) => fakeClient(token === "token-one" ? mine : org) });
+    expect(result.problems).toEqual([]);
+    expect(result.repos.find((repo) => repo.name === "acme-labs/client-app")?.groups).toEqual(["Picked"]);
+    expect(result.elsewhere).toBeUndefined();
+    expect(result.elsewhereLeftOut).toBe(true);
+    expect([...mine.requests, ...org.requests].some((r) => r.operation === "Elsewhere")).toBe(false);
   });
 
   test("contributions elsewhere aren't read, or noted as left out, once narrowed off", async () => {

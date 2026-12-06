@@ -86,7 +86,7 @@ export interface Collected {
   readonly days: readonly CollectedDay[];
   /** The user's followers now. */
   readonly followers?: number;
-  /** Contributions elsewhere over the past year, when the sources could read them; days with none left out. */
+  /** Contributions elsewhere over the past year, when on and no source reads a private repo; days with none left out. */
   readonly elsewhere?: readonly ElsewhereDay[];
 }
 

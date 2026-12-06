@@ -110,7 +110,7 @@ describe("the first publish of contributions elsewhere", () => {
     expect(narrowToApproved(config(BASE), before).contributionsElsewhere).toBe(false);
     expect(narrowToApproved(config(BASE), approved).contributionsElsewhere).toBe(true);
     expect(describeChange({ kind: "contributions-elsewhere", path: "/sources" })).toBe(
-      "/sources: your contributions in private repos no source reads, as daily counts, published for the first time",
+      "/sources: contributions elsewhere turned on, daily counts of your work in private repos no source reads",
     );
   });
 });

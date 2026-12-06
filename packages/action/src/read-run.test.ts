@@ -370,13 +370,16 @@ describe("contributions elsewhere through the run", () => {
     const waiting = await run(config(), { activity });
     if (!waiting.ok) throw new Error(waiting.problems.join("\n"));
     expect("elsewhere" in JSON.parse(waiting.files[0]?.text ?? "{}")).toBe(false);
-    expect(waiting.summary).toContain("/sources: your contributions in private repos no source reads");
+    expect(waiting.summary).toContain("/sources: contributions elsewhere turned on");
   });
 
   test("left out because a source reads a private repo, say so in the summary while they're published", async () => {
     const leftOut = await run(config(), { approveWidening: true, elsewhereLeftOut: true });
     if (!leftOut.ok) throw new Error(leftOut.problems.join("\n"));
     expect(leftOut.summary).toContain(ELSEWHERE_LEFT_OUT);
+    // Approval turns them on; the summary doesn't claim they were published.
+    expect(leftOut.summary).toContain("/sources: contributions elsewhere turned on");
+    expect(leftOut.summary).not.toMatch(/elsewhere[^\n]*published for the first time/);
     expect("elsewhere" in JSON.parse(leftOut.files[0]?.text ?? "{}")).toBe(false);
     // Not yet approved, they aren't published anyway, so there's nothing to explain.
     const waiting = await run(config(), { elsewhereLeftOut: true });
