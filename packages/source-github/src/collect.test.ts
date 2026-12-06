@@ -55,6 +55,15 @@ const pr = (id: string, repo: string, ownerId: number, extra: Record<string, unk
   ...extra,
 });
 
+/** An Elsewhere answer giving every day asked for `count`. */
+function elsewhereAnswer(variables: Record<string, unknown>, count: number) {
+  const user: Record<string, { restrictedContributionsCount: number }> = {};
+  for (const key of Object.keys(variables).filter((k) => k.startsWith("f"))) {
+    user[`d${key.slice(1)}`] = { restrictedContributionsCount: count };
+  }
+  return { data: { user } };
+}
+
 /** A fake GitHub as one source's token sees it. */
 function github(
   owner: { login: string; id: string; databaseId: number },
@@ -87,6 +96,8 @@ function github(
         },
       }),
       Followers: () => ({ data: { user: { followers: { totalCount: owner === ME ? 3 : 8 } } } }),
+      // Contributions it can't read: 5 a day for the user's own token, 3 for the org's.
+      Elsewhere: (variables) => elsewhereAnswer(variables, owner === ME ? 5 : 3),
       ReposById: (variables) => ({
         data: {
           nodes: (variables.ids as string[]).map((id) =>
@@ -524,6 +535,62 @@ describe("collect", () => {
     });
     expect(result.problems).toEqual([]);
     expect(result.repos.map((repo) => repo.name)).toContain("acme-labs/client-app");
+  });
+
+  test("contributions elsewhere: one source's own count, several sources' sum less the workflow token's", async () => {
+    const { input } = setup();
+    const one = await collect({
+      ...input,
+      sources: [{ label: "s1", token: "token-one" }],
+      config: resolveConfig({
+        schemaVersion: SCHEMA_VERSION,
+        sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
+      }),
+      clientFor: () => fakeClient(github(ME, "User", [REPOS.tool, REPOS.plan])),
+    });
+    expect(one.elsewhere).toHaveLength(365);
+    expect(one.elsewhere?.every((day) => day.contributions === 5)).toBe(true);
+    // Two sources: 5 + 3 less the workflow token's 7 (it reads no private repo) leaves 1 a day that no source reads.
+    const pub = fakeGithub({ graphql: { Elsewhere: (variables) => elsewhereAnswer(variables, 7) } });
+    const two = await collect({
+      ...input,
+      publicToken: "workflow",
+      clientFor: (token) =>
+        token === "workflow"
+          ? fakeClient(pub)
+          : fakeClient(
+              token === "token-one"
+                ? github(ME, "User", [REPOS.tool, REPOS.plan])
+                : github(ORG, "Organization", [REPOS.client]),
+            ),
+    });
+    expect(two.elsewhere?.every((day) => day.contributions === 1)).toBe(true);
+  });
+
+  test("contributions elsewhere aren't read for several sources without the workflow token, or once narrowed off", async () => {
+    const { input } = setup();
+    const both = await collect({
+      ...input,
+      clientFor: (token) =>
+        fakeClient(
+          token === "token-one"
+            ? github(ME, "User", [REPOS.tool, REPOS.plan])
+            : github(ORG, "Organization", [REPOS.client]),
+        ),
+    });
+    expect(both.elsewhere).toBeUndefined();
+    const off = await collect({
+      ...input,
+      config: { ...input.config, contributionsElsewhere: false },
+      publicToken: "workflow",
+      clientFor: (token) =>
+        fakeClient(
+          token === "token-one"
+            ? github(ME, "User", [REPOS.tool, REPOS.plan])
+            : github(ORG, "Organization", [REPOS.client]),
+        ),
+    });
+    expect(off.elsewhere).toBeUndefined();
   });
 
   test("reads the user as the Tallied repo's owner, by login, with every source's token", async () => {
