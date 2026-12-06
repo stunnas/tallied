@@ -1,7 +1,8 @@
 # Examples
 
-Every Tallied card in each layout, the profile card in all 12 presets in light and dark, and the
-Languages card's color and logo options. Each is shown wide (830 px), then narrow (410 px). The figures
+Every Tallied card in each layout, the profile card in all 12 presets in light and dark, the
+Languages card's color and logo options, and every trophy. Each card is shown wide (830 px), then narrow
+(410 px); trophy tiles are narrow only. The figures
 are made up, so they show no one's real activity: one invented year, the same on every card. Commit totals skip
 merge commits, while the charts of commits by hour and weekday include them, as on real cards.
 

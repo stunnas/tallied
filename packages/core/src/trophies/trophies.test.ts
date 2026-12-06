@@ -198,7 +198,21 @@ describe("the guide", () => {
     expect(TROPHY_GUIDE.filter((g) => g.unit === "%").map((g) => g.id)).toEqual(["tidy-history", "test-minded"]);
     expect(byId.get("nine-to-five")?.from).toBe(`${MIN_SAMPLE} commits or more`);
     expect(byId.get("specialist")?.from).toBe(`${MIN_LINES.toLocaleString("en-US")} lines changed or more`);
-    expect(byId.get("fast-lane")?.about).toContain(`over ${MIN_SAMPLE} merges`);
+    expect(byId.get("fast-lane")?.from).toBe(`${MIN_SAMPLE + 1} merges or more`);
+    expect(TROPHY_GUIDE.filter((g) => g.from !== undefined).map((g) => g.id)).toEqual([
+      "nine-to-five",
+      "every-day-of-the-week",
+      "fast-lane",
+      "thorough",
+      "well-reviewed",
+      "well-rounded",
+      "specialist",
+      "bilingual",
+      "tidy-history",
+      "small-steps",
+      "clear-subjects",
+      "test-minded",
+    ]);
     expect(TROPHY_GUIDE.filter((g) => g.span !== undefined).map((g) => g.id)).toEqual([
       "every-month",
       "starred",

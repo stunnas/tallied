@@ -21,7 +21,8 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "fast-lane",
     name: "Fast Lane",
-    about: `A median merge under an hour, over ${MIN_SAMPLE} merges`,
+    about: "A median merge under an hour",
+    from: `${MIN_SAMPLE + 1} merges or more`,
     card: "pull-requests",
     // A median merge under an hour, over 10 merges.
     measure: (year) => {
@@ -42,7 +43,8 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "thorough",
     name: "Thorough",
-    about: `Two comments per review, over ${MIN_SAMPLE} reviews`,
+    about: "Two comments per review",
+    from: `${MIN_SAMPLE + 1} reviews or more`,
     card: "pull-requests",
     // Two comments per review, over 10 reviews.
     measure: (year) => (year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)),

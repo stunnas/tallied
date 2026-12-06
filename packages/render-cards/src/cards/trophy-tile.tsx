@@ -1,7 +1,7 @@
 /** @jsxImportSource @tallied/render-cards */
 // One trophy on its own, as the approved trophy set draws each one: its icon in a `play` outline with its level tally
 // under it (one stroke per level, the fifth striking the four before it; earned strokes in `play`, the rest in the
-// subtle border), then its name, how it's earned, the least it reads from when it has one, and its levels. A header
+// subtle border; a trophy not yet earned has its badge in the subtle border too), then its name, how it's earned, the least it reads from when it has one, and its levels. A header
 // names the card it belongs to. It's drawn the same in every layout but for the header's wordmark, and at the narrow
 // width (the gallery's index and each trophy's page show it there).
 //
@@ -14,7 +14,8 @@ import { RADIUS, SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { breakInTwo, header, headerTexts, lineHeight, stack, WORDMARKS, wordSplits } from "./shared/blocks.tsx";
-import { type IconShape, TROPHY_ICONS } from "./trophy-icons.ts";
+import { trophyBadge } from "./shared/trophy-badge.tsx";
+import { ICON_GRID } from "./trophy-icons.ts";
 
 export interface TrophyTileFigures {
   readonly id: string;
@@ -35,21 +36,8 @@ export interface TrophyTileFigures {
 
 type TextStyle = "title" | "body" | "caption" | "label-mono";
 
-const TILE = { box: 44, icon: 24, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
-
-function icon(id: string): Child {
-  if (!Object.hasOwn(TROPHY_ICONS, id)) throw new Error(`no icon for the trophy "${id}"`);
-  const shapes: readonly IconShape[] = TROPHY_ICONS[id] ?? [];
-  return shapes.map((shape) =>
-    "path" in shape ? (
-      <path d={shape.path} />
-    ) : "circle" in shape ? (
-      <circle cx={shape.circle[0]} cy={shape.circle[1]} r={shape.circle[2]} />
-    ) : (
-      <rect x={shape.rect[0]} y={shape.rect[1]} width={shape.rect[2]} height={shape.rect[3]} rx={shape.rect[4]} />
-    ),
-  );
-}
+/** The badge is 44 px, as the approved trophy set draws it, its icon at the icons' own grid; the rest is the scale. */
+const TILE = { box: 44, icon: ICON_GRID, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
 
 /** The five-level tally, `level` strokes earned: four uprights, then the fifth across them, drawn under them unearned. */
 function tally(level: number): Child {
@@ -68,11 +56,18 @@ function levelsText(levels: string): string {
   return `Levels ${levels}`;
 }
 
+/** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100". */
+function spoken(levels: string): string {
+  const parts = levels.split(" · ");
+  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
 function description(f: TrophyTileFigures): string {
   const parts = [
     `${f.name}, a trophy on the ${f.card} card: ${f.about}`,
     ...(f.from === undefined ? [] : [`from ${f.from}`]),
-    ...(f.levels === undefined ? ["one level"] : [`levels ${f.levels}`]),
+    // Listed with commas, as a screen reader reads "·" as a word or not at all.
+    ...(f.levels === undefined ? ["one level"] : [`levels ${spoken(f.levels)}`]),
   ];
   const earned =
     f.maxLevel === 1 ? (f.level >= 1 ? "Earned." : "Not yet earned.") : `Drawn at level ${f.level} of ${f.maxLevel}.`;
@@ -85,7 +80,9 @@ function title(f: TrophyTileFigures) {
 
 export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec {
   if (!Object.hasOwn(WORDMARKS, look.layout)) throw new Error(`"${look.layout}" isn't a card layout`);
-  if (figures.level < 0 || figures.level > figures.maxLevel) throw new Error("a trophy's level is 0 to its levels");
+  if (!Number.isInteger(figures.level) || figures.level < 0 || figures.level > figures.maxLevel) {
+    throw new Error("a trophy's level is a whole number from 0 to its levels");
+  }
   const wordmark = WORDMARKS[look.layout];
   return {
     look,
@@ -103,8 +100,11 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
   };
 }
 
+/** Where the tile's text column starts, in px from the safe area's left: past the badge and its gap. */
+export const TILE_TEXT_X = TILE.box + TILE.gap;
+
 function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
-  const textX = TILE.box + TILE.gap;
+  const textX = TILE_TEXT_X;
   const w = ctx.width - textX;
   const fitted = (style: TextStyle, text: string) => ctx.fit(style, text, w);
   const lines: { style: TextStyle; fitted: Fitted; muted: boolean }[] = [
@@ -136,29 +136,9 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
     );
   });
   const textHeight = y - TILE.lines;
-  const inset = (TILE.box - TILE.icon) / 2;
   const badge = (
     <>
-      <rect
-        class="stroke-play"
-        fill="none"
-        x={0.75}
-        y={0.75}
-        width={TILE.box - 1.5}
-        height={TILE.box - 1.5}
-        rx={RADIUS.lg}
-        stroke-width={1.5}
-      />
-      <g
-        class="stroke-play"
-        fill="none"
-        stroke-width={1.75}
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        transform={`translate(${inset} ${inset})`}
-      >
-        {icon(f.id)}
-      </g>
+      {trophyBadge({ id: f.id, box: TILE.box, icon: TILE.icon, radius: RADIUS.lg, earned: f.level > 0 })}
       {f.maxLevel === 5 ? (
         <g fill="none" transform={`translate(${(TILE.box - TILE.tally.w) / 2} ${TILE.box + TILE.tallyGap})`}>
           {tally(f.level)}

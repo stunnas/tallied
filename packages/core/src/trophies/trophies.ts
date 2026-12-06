@@ -56,7 +56,7 @@ const DEFINITIONS: readonly Definition[] = [
   ...PROJECT_TROPHIES,
 ];
 
-/** How each trophy is earned, as the examples gallery and the dashboard write it, in TROPHY_IDS' order. */
+/** How each trophy is earned, as the examples gallery writes it (and, later, the dashboard), in TROPHY_IDS' order. */
 export interface TrophyGuide {
   readonly id: string;
   readonly name: string;
@@ -72,15 +72,13 @@ export interface TrophyGuide {
   readonly needs: readonly TrophySetting[];
 }
 
-// A fixed ladder's levels ignore the year they're given; a trophy whose levels read it gives levelsShown instead.
-const NO_YEAR = undefined as unknown as Parameters<NonNullable<Definition["levels"]>>[0];
-
 export const TROPHY_GUIDE: readonly TrophyGuide[] = DEFINITIONS.map((d) => ({
   id: d.id,
   name: d.name,
   card: d.card,
   about: d.about,
-  levels: d.levels === undefined ? undefined : (d.levelsShown ?? d.levels(NO_YEAR)),
+  // A fixed ladder's thresholds, or, for levels that read the year, the ones written out (the guide test checks both).
+  levels: d.levels === undefined ? undefined : (d.levelsShown ?? d.levels.fixed),
   unit: d.unit,
   from: d.from,
   span: d.span,

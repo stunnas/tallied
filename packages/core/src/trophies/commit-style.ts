@@ -26,7 +26,7 @@ export const COMMIT_STYLE_TROPHIES: readonly Definition[] = [
   {
     id: "tidy-history",
     name: "Tidy History",
-    about: "Commits following Conventional Commits",
+    about: "Share of commits following Conventional Commits",
     from: `${MIN_SAMPLE} commits or more`,
     unit: "%",
     card: "commit-style",

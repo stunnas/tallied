@@ -1,6 +1,9 @@
 // Each trophy's icon, as the trophies' approved design draws it: stroked shapes on a 24 by 24 grid, drawn in the card's
 // play color inside the badge's box. Keyed by the trophy's id in core's trophies.
 
+/** The grid the icons are drawn on, in units: a 24 by 24 square. */
+export const ICON_GRID = 24;
+
 export type IconShape =
   | { readonly path: string }
   | { readonly circle: readonly [cx: number, cy: number, r: number] }

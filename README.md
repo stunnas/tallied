@@ -47,7 +47,7 @@ Setting up happens all in your browser, and is free on a public repo. The full w
 ## Make it yours
 
 Everything is set in one file, `tallied.yml`, in your repo. Change it, and the next run draws the new look. To see
-every card in each layout, every preset in light and dark, and the language options, at both widths, browse the
+every card in each layout, every preset in light and dark, the language options and every trophy, browse the
 [examples](examples/).
 
 Each example below shows only the keys it's about. Add them to your `tallied.yml` alongside what's already there: a key

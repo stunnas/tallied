@@ -22,35 +22,50 @@ import { pullRequestsCard } from "../cards/pull-requests.tsx";
 import { rhythmCard } from "../cards/rhythm.tsx";
 import { PRESET_COLORED } from "../cards/shared/language-colors.ts";
 import { splitCard } from "../cards/split.tsx";
-import { escapeAttribute } from "../escape.ts";
 import { ACTIVITY, COMMIT_STYLE, LANGUAGES, PROFILE, PROJECTS, PULL_REQUESTS, RHYTHM, SPLIT } from "./figures.ts";
+import { anchor, CARD_TITLES, img } from "./shared.ts";
 import { TROPHIES_DIR, trophyFiles, trophyPages } from "./trophies.ts";
 
 /** Each card: the file name a run publishes it under, its title, its renderer, and how to draw it in a look. */
 export const GALLERY_CARDS = [
-  { file: "profile", title: "Profile", renderer: profileCard, draw: (l: CardLook) => profileCard(PROFILE, l) },
+  {
+    file: "profile",
+    title: CARD_TITLES.profile,
+    renderer: profileCard,
+    draw: (l: CardLook) => profileCard(PROFILE, l),
+  },
   {
     file: "languages",
-    title: "Languages",
+    title: CARD_TITLES.languages,
     renderer: languagesCard,
     draw: (l: CardLook) => languagesCard(LANGUAGES, l),
   },
-  { file: "activity", title: "Activity", renderer: activityCard, draw: (l: CardLook) => activityCard(ACTIVITY, l) },
-  { file: "rhythm", title: "Rhythm", renderer: rhythmCard, draw: (l: CardLook) => rhythmCard(RHYTHM, l) },
+  {
+    file: "activity",
+    title: CARD_TITLES.activity,
+    renderer: activityCard,
+    draw: (l: CardLook) => activityCard(ACTIVITY, l),
+  },
+  { file: "rhythm", title: CARD_TITLES.rhythm, renderer: rhythmCard, draw: (l: CardLook) => rhythmCard(RHYTHM, l) },
   {
     file: "pull-requests",
-    title: "Pull requests",
+    title: CARD_TITLES["pull-requests"],
     renderer: pullRequestsCard,
     draw: (l: CardLook) => pullRequestsCard(PULL_REQUESTS, l),
   },
   {
     file: "commit-style",
-    title: "Commit style",
+    title: CARD_TITLES["commit-style"],
     renderer: commitStyleCard,
     draw: (l: CardLook) => commitStyleCard(COMMIT_STYLE, l),
   },
-  { file: "projects", title: "Projects", renderer: projectsCard, draw: (l: CardLook) => projectsCard(PROJECTS, l) },
-  { file: "split", title: "Public and private", renderer: splitCard, draw: (l: CardLook) => splitCard(SPLIT, l) },
+  {
+    file: "projects",
+    title: CARD_TITLES.projects,
+    renderer: projectsCard,
+    draw: (l: CardLook) => projectsCard(PROJECTS, l),
+  },
+  { file: "split", title: CARD_TITLES.split, renderer: splitCard, draw: (l: CardLook) => splitCard(SPLIT, l) },
 ] as const;
 
 type GalleryCard = (typeof GALLERY_CARDS)[number];
@@ -219,14 +234,6 @@ export function gallerySections(): readonly Section[] {
   return [...layouts, presets, languageOptions];
 }
 
-/** GitHub's anchor for a heading: lower case, spaces as hyphens, punctuation other than hyphens dropped. */
-function anchor(heading: string): string {
-  return heading
-    .toLowerCase()
-    .replaceAll(" ", "-")
-    .replaceAll(/[^a-z0-9-]/g, "");
-}
-
 /** Each file the gallery draws, by its path under examples/, with its spec. */
 export function galleryFiles(): readonly { readonly path: string; readonly spec: CardSpec }[] {
   return gallerySections().flatMap((section) =>
@@ -245,12 +252,12 @@ export function galleryFiles(): readonly { readonly path: string; readonly spec:
  * `alts` gives each wide file's own alt text, by its path under examples/.
  */
 export function galleryReadme(alts: ReadonlyMap<string, string>): string {
-  const img = (path: string, alt: string) => `<img src="${path}" alt="${escapeAttribute(alt)}" dir="auto">`;
   const lines = [
     "# Examples",
     "",
-    `Every Tallied card in each layout, the profile card in all ${PRESETS.length} presets in light and dark, and the`,
-    `Languages card's color and logo options. Each is shown wide (${WIDE} px), then narrow (${NARROW} px). The figures`,
+    `Every Tallied card in each layout, the profile card in all ${PRESETS.length} presets in light and dark, the`,
+    `Languages card's color and logo options, and every trophy. Each card is shown wide (${WIDE} px), then narrow`,
+    `(${NARROW} px); trophy tiles are narrow only. The figures`,
     "are made up, so they show no one's real activity: one invented year, the same on every card. Commit totals skip",
     "merge commits, while the charts of commits by hour and weekday include them, as on real cards.",
     "",

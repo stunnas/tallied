@@ -109,7 +109,7 @@ export function yearOf(file: DataFile): Year {
 export interface Definition {
   readonly id: string;
   readonly name: string;
-  /** How it's earned, in a short line, as the examples gallery and the dashboard write it. */
+  /** How it's earned, in a short line, as the examples gallery writes it (and, later, the dashboard). */
   readonly about: string;
   /** The unit of its levels when they're shares: "%". */
   readonly unit?: "%";
@@ -121,17 +121,18 @@ export interface Definition {
   readonly levelsShown?: readonly (number | "all")[];
   readonly card: TrophyCard;
   readonly needs?: readonly TrophySetting[];
-  /** The five levels' thresholds, lowest first; left out for a trophy without levels, earned when `measure` is 1. */
-  readonly levels?: (year: Year) => readonly number[];
+  /**
+   * The five levels' thresholds, lowest first; left out for a trophy without levels, earned when `measure` is 1. A
+   * fixed ladder (ladder()) carries its thresholds as `fixed`; one that reads the year gives levelsShown instead.
+   */
+  readonly levels?: ((year: Year) => readonly number[]) & { readonly fixed?: readonly number[] };
   /** The value, or undefined when there's too little to read it from. */
   readonly measure: (year: Year) => number | undefined;
 }
 
-/** Five fixed thresholds. */
-export const ladder =
-  (...thresholds: [number, number, number, number, number]) =>
-  () =>
-    thresholds;
+/** Five fixed thresholds, readable without a year as `fixed`. */
+export const ladder = (...thresholds: [number, number, number, number, number]) =>
+  Object.assign(() => thresholds, { fixed: thresholds });
 
 /** 1 when earned, 0 when not: a trophy without levels. */
 export const earnedIf = (earned: boolean) => (earned ? 1 : 0);

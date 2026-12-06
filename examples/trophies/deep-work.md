@@ -1,10 +1,12 @@
 # Deep Work
 
-<img src="deep-work.svg" alt="Deep Work, a trophy on the Rhythm card: Coding sessions over two hours; levels 3 · 5 · 10 · 25 · 50. Drawn at level 5 of 5." dir="auto">
+<img src="deep-work.svg" alt="Deep Work trophy tile, drawn at its top level" dir="auto">
 
 **How it's earned:** Coding sessions over two hours.
 
 It's one of the Rhythm card's trophies, and reads the past year.
+
+Its five levels, each reached at the amount in its row:
 
 | Level | At least |
 | --- | --- |
@@ -16,7 +18,7 @@ It's one of the Rhythm card's trophies, and reads the past year.
 
 Each level is a stroke in its tally; the fifth strikes through the four before it.
 
-To show it on your profile card once you've earned it, name it in `tallied.yml` (up to three, in order):
+To show it on your profile card once you've earned it, name it in `tallied.yml` (up to 3, in order):
 
 ```yaml
 cards:

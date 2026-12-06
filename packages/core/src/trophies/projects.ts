@@ -23,7 +23,7 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "test-minded",
     name: "Test Minded",
-    about: "Lines changed in test files",
+    about: "Share of lines changed in test files",
     from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
     unit: "%",
     card: "projects",
@@ -37,7 +37,7 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "starred",
     name: "Starred",
-    about: "Stars on your most-starred repo",
+    about: "Stars on your most-starred public or named repo",
     span: "the stars as they are when the data file is made",
     card: "projects",
     // The most stars on one public or named repo as of the file's day, never saying which.

@@ -3,23 +3,13 @@
 // each trophy is and how it's earned comes from core's TROPHY_GUIDE, the one place the rules are written, so the pages
 // can't drift from them; gallery.ts draws and writes these with the rest of the gallery.
 
-import { TROPHY_CARDS, TROPHY_GUIDE, type TrophyCard, type TrophyGuide } from "@tallied/core";
+import { SHOWN_TROPHIES, TROPHY_CARDS, TROPHY_GUIDE, type TrophyGuide } from "@tallied/core";
 import type { CardLook, CardSpec } from "../card/render.tsx";
-import { trophyTile } from "../cards/trophy-tile.tsx";
-import { escapeAttribute } from "../escape.ts";
+import { type TrophyTileFigures, trophyTile } from "../cards/trophy-tile.tsx";
+import { anchor, CARD_TITLES, img } from "./shared.ts";
 
 /** The folder under examples/ the trophies go in. */
 export const TROPHIES_DIR = "trophies";
-
-/** Each card's title, as the gallery and the cards write it. */
-const CARD_TITLES: Record<TrophyCard, string> = {
-  activity: "Activity",
-  rhythm: "Rhythm",
-  "pull-requests": "Pull requests",
-  languages: "Languages",
-  "commit-style": "Commit style",
-  projects: "Projects",
-};
 
 const LOOK: Omit<CardLook, "width"> = { layout: "signal", preset: "signal", mode: "auto" };
 
@@ -36,31 +26,29 @@ export function levelsLine(guide: TrophyGuide): string | undefined {
   return `${numbers.join(" · ")}${guide.unit ?? ""}`;
 }
 
-/** Each trophy's tile, by its path under examples/, drawn at its top level. */
-export function trophyFiles(): readonly { readonly path: string; readonly spec: CardSpec }[] {
-  return TROPHY_GUIDE.map((guide) => {
-    const levels = levelsLine(guide);
-    return {
-      path: `${TROPHIES_DIR}/${guide.id}.svg`,
-      spec: trophyTile(
-        {
-          id: guide.id,
-          name: guide.name,
-          card: CARD_TITLES[guide.card],
-          about: guide.about,
-          ...(guide.from === undefined ? {} : { from: guide.from }),
-          ...(levels === undefined ? {} : { levels }),
-          level: guide.levels === undefined ? 1 : 5,
-          maxLevel: guide.levels === undefined ? 1 : 5,
-        },
-        { ...LOOK, width: "narrow" },
-      ),
-    };
-  });
+/** A trophy's tile figures, as the gallery draws it: at its top level, under its card's title. */
+export function trophyFigures(guide: TrophyGuide): TrophyTileFigures {
+  const levels = levelsLine(guide);
+  return {
+    id: guide.id,
+    name: guide.name,
+    card: CARD_TITLES[guide.card],
+    about: guide.about,
+    ...(guide.from === undefined ? {} : { from: guide.from }),
+    ...(levels === undefined ? {} : { levels }),
+    level: guide.levels === undefined ? 1 : 5,
+    maxLevel: guide.levels === undefined ? 1 : 5,
+  };
 }
 
-function img(path: string, alt: string): string {
-  return `<img src="${path}" alt="${escapeAttribute(alt)}" dir="auto">`;
+const tilePath = (guide: TrophyGuide) => `${TROPHIES_DIR}/${guide.id}.svg`;
+
+/** Each trophy's tile, by its path under examples/, drawn at its top level. */
+export function trophyFiles(): readonly { readonly path: string; readonly spec: CardSpec }[] {
+  return TROPHY_GUIDE.map((guide) => ({
+    path: tilePath(guide),
+    spec: trophyTile(trophyFigures(guide), { ...LOOK, width: "narrow" }),
+  }));
 }
 
 /** What a setting a trophy reads asks of tallied.yml. */
@@ -73,8 +61,10 @@ const NEEDS: Record<TrophyGuide["needs"][number], string> = {
     "review your pull requests.",
 };
 
-/** One trophy's page, under examples/trophies/. `alt` is its tile's alt text. */
-function trophyPage(guide: TrophyGuide, alt: string): string {
+/** One trophy's page, under examples/trophies/. */
+function trophyPage(guide: TrophyGuide): string {
+  // The facts follow in words, so the image's alt text only says what it is.
+  const alt = `${guide.name} trophy tile, drawn at its top level`;
   const lines = [
     `# ${guide.name}`,
     "",
@@ -85,20 +75,27 @@ function trophyPage(guide: TrophyGuide, alt: string): string {
     `It's one of the ${CARD_TITLES[guide.card]} card's trophies, and reads ${guide.span ?? "the past year"}.`,
     "",
   ];
-  if (guide.from !== undefined) lines.push(`It reads nothing from less than ${guide.from}.`, "");
+  if (guide.from !== undefined) lines.push(`It needs ${guide.from} before it can be earned.`, "");
   if (guide.levels === undefined) {
     lines.push("It has one level: earned or not.", "");
   } else {
-    lines.push("| Level | At least |", "| --- | --- |");
-    guide.levels.forEach((level, i) => {
-      const needs = level === "all" ? "Every week the year touches (52 or 53)" : levelText(level, guide.unit);
-      lines.push(`| ${i + 1} | ${needs} |`);
-    });
-    lines.push("", "Each level is a stroke in its tally; the fifth strikes through the four before it.", "");
+    lines.push(
+      "Its five levels, each reached at the amount in its row:",
+      "",
+      "| Level | At least |",
+      "| --- | --- |",
+      ...guide.levels.map(
+        (level, i) =>
+          `| ${i + 1} | ${level === "all" ? "Every week the year touches (52 or 53)" : levelText(level, guide.unit)} |`,
+      ),
+      "",
+      "Each level is a stroke in its tally; the fifth strikes through the four before it.",
+      "",
+    );
   }
   for (const setting of guide.needs) lines.push(NEEDS[setting], "");
   lines.push(
-    "To show it on your profile card once you've earned it, name it in `tallied.yml` (up to three, in order):",
+    `To show it on your profile card once you've earned it, name it in \`tallied.yml\` (up to ${SHOWN_TROPHIES}, in order):`,
     "",
     "```yaml",
     "cards:",
@@ -111,27 +108,31 @@ function trophyPage(guide: TrophyGuide, alt: string): string {
   return lines.join("\n");
 }
 
-/** The trophies' index, examples/trophies/README.md: every trophy by card, its tile linking to its page. */
+/**
+ * The trophies' index, examples/trophies/README.md: every trophy by card, its tile linking to its page, two to a line
+ * (GitHub puts them side by side where there's room). `alts` gives each tile's alt text, by its path under examples/.
+ */
 function trophyIndex(alts: ReadonlyMap<string, string>): string {
   const lines = [
     "# Trophies",
     "",
-    `Tallied has ${TROPHY_GUIDE.length} trophies, each earned from figures a card already shows, over the past year.`,
-    "Some have five levels, drawn as a tally whose fifth stroke strikes through the four before it; the rest have one.",
-    "The profile card shows up to three you've earned: the highest by default, or the ones you name under",
-    "`cards.trophies` in `tallied.yml`. Each tile here is drawn at its top level; select one for how it's earned.",
+    `Tallied has ${TROPHY_GUIDE.length} trophies, each earned from figures a card already shows, most over the past`,
+    "year (each page says what it reads). Some have five levels, drawn as a tally whose fifth stroke strikes through the",
+    `four before it; the rest have one. The profile card shows up to ${SHOWN_TROPHIES} you've earned: the highest by`,
+    "default, or the ones you name under `cards.trophies` in `tallied.yml`. Each tile here is drawn at its top level;",
+    "select one for how it's earned.",
     "",
-    ...TROPHY_CARDS.map((card) => `- [${CARD_TITLES[card]}](#${CARD_TITLES[card].toLowerCase().replaceAll(" ", "-")})`),
+    ...TROPHY_CARDS.map((card) => `- [${CARD_TITLES[card]}](#${anchor(CARD_TITLES[card])})`),
     "",
   ];
   for (const card of TROPHY_CARDS) {
     lines.push(`## ${CARD_TITLES[card]}`, "");
-    for (const guide of TROPHY_GUIDE.filter((g) => g.card === card)) {
-      const path = `${TROPHIES_DIR}/${guide.id}.svg`;
-      const alt = alts.get(path);
-      if (alt === undefined) throw new Error(`No alt text for ${path}`);
-      lines.push(`[${img(`${guide.id}.svg`, alt)}](${guide.id}.md)`, "");
-    }
+    const links = TROPHY_GUIDE.filter((g) => g.card === card).map((guide) => {
+      const alt = alts.get(tilePath(guide));
+      if (alt === undefined) throw new Error(`No alt text for ${tilePath(guide)}`);
+      return `[${img(`${guide.id}.svg`, alt)}](${guide.id}.md)`;
+    });
+    for (let i = 0; i < links.length; i += 2) lines.push(links.slice(i, i + 2).join(" "), "");
   }
   return lines.join("\n");
 }
@@ -139,10 +140,6 @@ function trophyIndex(alts: ReadonlyMap<string, string>): string {
 /** The trophies' Markdown files, by path under examples/: the index and each trophy's page. */
 export function trophyPages(alts: ReadonlyMap<string, string>): Map<string, string> {
   const pages = new Map<string, string>([[`${TROPHIES_DIR}/README.md`, trophyIndex(alts)]]);
-  for (const guide of TROPHY_GUIDE) {
-    const alt = alts.get(`${TROPHIES_DIR}/${guide.id}.svg`);
-    if (alt === undefined) throw new Error(`No alt text for ${guide.id}`);
-    pages.set(`${TROPHIES_DIR}/${guide.id}.md`, trophyPage(guide, alt));
-  }
+  for (const guide of TROPHY_GUIDE) pages.set(`${TROPHIES_DIR}/${guide.id}.md`, trophyPage(guide));
   return pages;
 }
