@@ -93,6 +93,15 @@ the repo selection of that owner's App install or fine-grained token keeps it ou
 token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
 them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
 
+**Contributions elsewhere.** Work in private repos no source can read (another org's, say) can still count, as a daily
+total with no type, repo or owner: the data file's `elsewhere` holds, for each UTC day of the past year, the user's
+contributions GitHub's contribution calendar counts in private repos no source reads. GitHub gives these only while the
+user's profile shows private contributions (its "Include private contributions on my profile" setting), and counts them
+by whole UTC days, so they don't follow the file's time zone. Each source's token sees its own owner's private repos, so
+with several sources the run adds up their counts and takes away, once for each source beyond the first, the count seen
+by the workflow's own token, which reads no private repo (`packages/source-github/src/api/elsewhere.ts`). Their first
+publish waits for an approving run, like the Split card's.
+
 - Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
   that isn't in `named.owners` (and doesn't own your Tallied repo): they count like private ones, since their names
   would show the owner. From schema version 0.8.0 a named private repo's entry also carries its stars, forks and
