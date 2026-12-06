@@ -189,6 +189,10 @@ describe("the guide", () => {
         expect([guide.id, guide.levels]).toEqual([guide.id, levels]);
       }
     }
+    // With nothing cut, the full wording is the short line; where it was cut, the full wording says it all.
+    const byGuideId = new Map(TROPHY_GUIDE.map((g) => [g.id, g]));
+    expect(byGuideId.get("night-owl")?.detail).toBe(byGuideId.get("night-owl")?.about);
+    expect(byGuideId.get("nine-to-five")?.detail).toBe("80% or more of commits on weekdays, 9 am to 5 pm");
   });
 
   test("names the settings each trophy waits for, its unit, the least it reads from, and what it reads", () => {

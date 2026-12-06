@@ -27,7 +27,7 @@ export const RHYTHM_TROPHIES: readonly Definition[] = [
   {
     id: "nine-to-five",
     name: "Nine to Five",
-    about: "80% of commits 9 to 5, weekdays",
+    about: "80%+ of commits 9 to 5, weekdays",
     detail: "80% or more of commits on weekdays, 9 am to 5 pm",
     from: COMMITS_FROM,
     card: "rhythm",
@@ -43,7 +43,7 @@ export const RHYTHM_TROPHIES: readonly Definition[] = [
   {
     id: "deep-work",
     name: "Deep Work",
-    about: "Coding sessions over two hours",
+    about: "Coding sessions over 2 hours",
     card: "rhythm",
     // Sessions over two hours.
     levels: ladder(3, 5, 10, 25, 50),

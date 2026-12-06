@@ -4,7 +4,7 @@
 
 **How it's earned:** Stars on your most-starred public or named repo.
 
-It's one of the Projects card's trophies, and reads the stars on your public and named repos as they are when the data file is made.
+It's one of the Projects card's trophies, and reads the stars as they are when the data file is made.
 
 Its five levels, each reached at the amount in its row:
 

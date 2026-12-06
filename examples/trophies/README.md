@@ -25,7 +25,7 @@ select one for how it's earned.
 
 [<img src="night-owl.svg" alt="Night Owl, a trophy on the Rhythm card: Commits from midnight to 5 am; levels 5, 10, 25, 50 and 100. Drawn at level 5 of 5." dir="auto">](night-owl.md) [<img src="early-bird.svg" alt="Early Bird, a trophy on the Rhythm card: Commits from 5 to 8 am; levels 5, 10, 25, 50 and 100. Drawn at level 5 of 5." dir="auto">](early-bird.md)
 
-[<img src="nine-to-five.svg" alt="Nine to Five, a trophy on the Rhythm card: 80% or more of commits on weekdays, 9 am to 5 pm; from 10 commits or more; one level. Earned." dir="auto">](nine-to-five.md) [<img src="deep-work.svg" alt="Deep Work, a trophy on the Rhythm card: Coding sessions over two hours; levels 3, 5, 10, 25 and 50. Drawn at level 5 of 5." dir="auto">](deep-work.md)
+[<img src="nine-to-five.svg" alt="Nine to Five, a trophy on the Rhythm card: 80% or more of commits on weekdays, 9 am to 5 pm; from 10 commits or more; one level. Earned." dir="auto">](nine-to-five.md) [<img src="deep-work.svg" alt="Deep Work, a trophy on the Rhythm card: Coding sessions over 2 hours; levels 3, 5, 10, 25 and 50. Drawn at level 5 of 5." dir="auto">](deep-work.md)
 
 [<img src="quick-fix.svg" alt="Quick Fix, a trophy on the Rhythm card: Coding sessions under 30 minutes; levels 5, 10, 25, 50 and 100. Drawn at level 5 of 5." dir="auto">](quick-fix.md) [<img src="every-day-of-the-week.svg" alt="Every Day of the Week, a trophy on the Rhythm card: Every day of the week over 10% of commits; from 10 commits or more; one level. Earned." dir="auto">](every-day-of-the-week.md)
 
@@ -35,7 +35,7 @@ select one for how it's earned.
 
 [<img src="fast-lane.svg" alt="Fast Lane, a trophy on the Pull requests card: A median merge under an hour; from 11 merges or more; one level. Earned." dir="auto">](fast-lane.md) [<img src="second-pair-of-eyes.svg" alt="Second Pair of Eyes, a trophy on the Pull requests card: Reviews given; levels 5, 10, 25, 50 and 100. Drawn at level 5 of 5." dir="auto">](second-pair-of-eyes.md)
 
-[<img src="thorough.svg" alt="Thorough, a trophy on the Pull requests card: Two comments per review; from 11 reviews or more; one level. Earned." dir="auto">](thorough.md) [<img src="well-reviewed.svg" alt="Well Reviewed, a trophy on the Pull requests card: Others&apos; first review of your pull requests under a day, at the median; from 10 first reviews or more; one level. Earned." dir="auto">](well-reviewed.md)
+[<img src="thorough.svg" alt="Thorough, a trophy on the Pull requests card: 2 comments per review; from 11 reviews or more; one level. Earned." dir="auto">](thorough.md) [<img src="well-reviewed.svg" alt="Well Reviewed, a trophy on the Pull requests card: A median wait under a day for others&apos; first review of your pull requests; from 10 first reviews or more; one level. Earned." dir="auto">](well-reviewed.md)
 
 [<img src="many-hands.svg" alt="Many Hands, a trophy on the Pull requests card: Repos with a pull request merged; levels 2, 3, 5, 7 and 10. Drawn at level 5 of 5." dir="auto">](many-hands.md)
 

@@ -34,7 +34,7 @@ export function trophyFigures(guide: TrophyGuide): TrophyTileFigures {
     name: guide.name,
     card: CARD_TITLES[guide.card],
     about: guide.about,
-    ...(guide.detail === guide.about ? {} : { detail: guide.detail }),
+    detail: guide.detail,
     ...(guide.from === undefined ? {} : { from: guide.from }),
     ...(levels === undefined ? {} : { levels }),
     level: guide.levels === undefined ? 1 : 5,

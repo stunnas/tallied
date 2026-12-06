@@ -43,7 +43,7 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
   {
     id: "thorough",
     name: "Thorough",
-    about: "Two comments per review",
+    about: "2 comments per review",
     from: `${MIN_SAMPLE + 1} reviews or more`,
     card: "pull-requests",
     // Two comments per review, over 10 reviews.
@@ -53,7 +53,7 @@ export const PULL_REQUEST_TROPHIES: readonly Definition[] = [
     id: "well-reviewed",
     name: "Well Reviewed",
     about: "A median first review under a day",
-    detail: "Others' first review of your pull requests under a day, at the median",
+    detail: "A median wait under a day for others' first review of your pull requests",
     from: `${MIN_SAMPLE} first reviews or more`,
     card: "pull-requests",
     needs: ["firstReviewTimes"],

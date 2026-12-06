@@ -52,7 +52,7 @@ function tally(level: number): Child {
 }
 
 /** The tile's third line: its levels, or "One level" for a trophy without them. */
-function detailText(f: TrophyTileFigures): string {
+function levelsText(f: TrophyTileFigures): string {
   return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
 }
 
@@ -92,7 +92,7 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
       ...headerTexts(title(figures), wordmark),
       { style: "title", text: figures.name },
       { style: "body", text: figures.about },
-      { style: "label-mono", text: detailText(figures) },
+      { style: "label-mono", text: levelsText(figures) },
     ],
     layout: (ctx) => stack([header(ctx, title(figures), ctx.width, wordmark), body(ctx, figures)], SPACE[5]),
   };
@@ -118,7 +118,7 @@ export const TILE_TEXT_X = TILE.box + TILE.gap;
 function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
   const textX = TILE_TEXT_X;
   const w = ctx.width - textX;
-  const texts: Record<(typeof LINES)[number], string> = { title: f.name, body: f.about, "label-mono": detailText(f) };
+  const texts: Record<(typeof LINES)[number], string> = { title: f.name, body: f.about, "label-mono": levelsText(f) };
   const lines = LINES.map((style) => ({ style, fitted: ctx.fit(style, texts[style], w), muted: style !== "title" }));
   let y = 0;
   const drawn = lines.map((line) => {

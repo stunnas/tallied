@@ -38,9 +38,9 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
   {
     id: "starred",
     name: "Starred",
-    about: "Stars on your most-starred repo",
+    about: "Stars on top public or named repo",
     detail: "Stars on your most-starred public or named repo",
-    span: "the stars on your public and named repos as they are when the data file is made",
+    span: "the stars as they are when the data file is made",
     card: "projects",
     // The most stars on one public or named repo as of the file's day, never saying which.
     levels: ladder(5, 10, 25, 50, 100),
