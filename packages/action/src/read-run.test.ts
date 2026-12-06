@@ -2,6 +2,7 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readDataFile, SCHEMA_VERSION, scanText } from "@tallied/core";
 import { DATA_FILE_PATH } from "./paths.ts";
 import {
+  activityOf,
   cardProblems,
   cardsSummary,
   leakProblem,
@@ -96,6 +97,7 @@ describe("readRun and the widening gate", () => {
     expect(result.changes).toEqual([
       { kind: "source", path: "/sources/0" },
       { kind: "split-card", path: "/cards" },
+      { kind: "contributions-elsewhere", path: "/sources" },
     ]);
     expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources).toEqual([]);
     expect(result.summary).toContain("No approved settings yet");
@@ -109,7 +111,7 @@ describe("readRun and the widening gate", () => {
     expect(JSON.parse(result.files[0]?.text ?? "{}").settings.sources.map((s: { label: string }) => s.label)).toEqual([
       "s1",
     ]);
-    expect(result.summary).toContain("Published 2 change(s) you approved");
+    expect(result.summary).toContain("Published 3 change(s) you approved");
   });
 
   test("with the approved settings as baseline, nothing waits on a scheduled run", async () => {
@@ -346,6 +348,25 @@ describe("a run that draws cards", () => {
     );
     const problems = leaking.ok ? [] : leaking.problems;
     expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in cards/rhythm-1.svg"))).toBe(true);
+  });
+});
+
+describe("contributions elsewhere through the run", () => {
+  const activity = { repos: [], days: [], elsewhere: [{ date: "2026-11-30", contributions: 3 }] };
+
+  test("are published once approved, and wait in the summary until then", async () => {
+    const approved = await run(config(), { approveWidening: true, activity });
+    if (!approved.ok) throw new Error(approved.problems.join("\n"));
+    expect(JSON.parse(approved.files[0]?.text ?? "{}").elsewhere).toEqual([{ date: "2026-11-30", contributions: 3 }]);
+    const waiting = await run(config(), { activity });
+    if (!waiting.ok) throw new Error(waiting.problems.join("\n"));
+    expect("elsewhere" in JSON.parse(waiting.files[0]?.text ?? "{}")).toBe(false);
+    expect(waiting.summary).toContain("/sources: your contributions in private repos no source reads");
+  });
+
+  test("activityOf carries them from what the sources collected", () => {
+    expect(activityOf({ repos: [], days: [], elsewhere: activity.elsewhere }).elsewhere).toEqual(activity.elsewhere);
+    expect("elsewhere" in activityOf({ repos: [], days: [] })).toBe(false);
   });
 });
 

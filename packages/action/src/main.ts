@@ -106,6 +106,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     ? await collectSources(wf, env, outside, now, {
         config: publishingConfig(parsed.value, approved, approveWidening),
         talliedOwner,
+        publicToken: inputs.token,
       })
     : { sourceProblems: [] };
   const result = await readRun({
@@ -150,6 +151,8 @@ interface SourcesInput {
   /** The config the run publishes with, so a source that isn't approved is never read. */
   readonly config: ResolvedConfig;
   readonly talliedOwner: string;
+  /** The workflow's own token, which reads no private repo. */
+  readonly publicToken: string;
 }
 
 /**
@@ -197,6 +200,8 @@ async function collectSources(
       sources: sources.map(({ label, token, ownerLogin }) => ({ label, token, ownerLogin })),
       emails,
       talliedOwner: input.talliedOwner,
+      // The workflow's own token reads no private repo: contributions elsewhere with several sources need it.
+      publicToken: input.publicToken,
       now,
     });
     maskAll(

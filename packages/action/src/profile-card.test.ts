@@ -83,6 +83,7 @@ describe("the profile card from a data file", () => {
         showCount: false,
         firstReviewTimes: false,
         splitCard: false,
+        contributionsElsewhere: false,
       },
       repos: [{ key: "r1", kind: "public", name: "octo/one" }],
       days: [],

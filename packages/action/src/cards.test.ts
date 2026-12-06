@@ -73,6 +73,7 @@ const FILE: DataFile = {
     showCount: false,
     firstReviewTimes: false,
     splitCard: false,
+    contributionsElsewhere: false,
   },
   repos: [],
   days: [],
