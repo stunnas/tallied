@@ -1,0 +1,143 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { CARD_WIDTHS } from "../card/render.tsx";
+import * as api from "../index.ts";
+import {
+  ACTIVITY,
+  busiest,
+  COMMIT_STYLE,
+  LANGUAGES,
+  PROFILE,
+  PROJECTS,
+  PULL_REQUESTS,
+  RHYTHM,
+  SPLIT,
+  scaled,
+} from "./figures.ts";
+import {
+  EXAMPLES_DIR,
+  FONTS_DIR,
+  GALLERY_CARDS,
+  galleryFiles,
+  galleryReadme,
+  gallerySections,
+  renderGallery,
+  settingsOf,
+} from "./gallery.ts";
+
+/** Files a desktop writes into a folder it opens, which git ignores: not part of the gallery. */
+const DESKTOP_FILES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
+
+/** Every file under a folder, as forward-slash paths relative to it. */
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && !DESKTOP_FILES.has(entry.name))
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
+    .sort();
+}
+
+describe("the examples gallery's contents", () => {
+  test("shows every card renderer render-cards exports", () => {
+    const renderers = Object.entries(api)
+      .filter(([name, value]) => name.endsWith("Card") && typeof value === "function")
+      .filter(([name]) => name !== "renderCard" && name !== "checkCard")
+      .map(([, value]) => value);
+    expect(new Set<unknown>(GALLERY_CARDS.map((c) => c.renderer))).toEqual(new Set<unknown>(renderers));
+  });
+
+  test("draws every card in each layout, every preset in light and dark, and four language options, at both widths", () => {
+    const paths = galleryFiles().map((file) => file.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    const examples = gallerySections().reduce((count, section) => count + section.examples.length, 0);
+    expect(paths.length).toBe(examples * CARD_WIDTHS.length);
+    expect(paths).toContain("layouts/ledger/split-narrow.svg");
+    expect(paths).toContain("presets/high-contrast-dark-narrow.svg");
+    expect(paths).toContain("languages/recolored-logos.svg");
+  });
+
+  test("shows each example's settings, built from the look it draws", () => {
+    expect(settingsOf({ layout: "ledger", preset: "ember", mode: "auto" })).toBe(
+      "cards:\n  layout: ledger\n  preset: ember",
+    );
+    expect(settingsOf({ layout: "signal", preset: "matrix", mode: "dark", languageMarks: "square" })).toBe(
+      "cards:\n  layout: signal\n  preset: matrix\n  mode: dark\n  languageMarks: square",
+    );
+    for (const section of gallerySections()) {
+      for (const example of section.examples) {
+        expect([example.path, example.yaml ?? section.yaml]).toEqual([example.path, settingsOf(example.look)]);
+      }
+    }
+  });
+
+  test("its figures agree across cards", () => {
+    const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+    const commitsWithMerges = sum(RHYTHM.byHour);
+    expect(sum(RHYTHM.byWeekday)).toBe(commitsWithMerges);
+    expect(RHYTHM.byHour.map((_, h) => (SPLIT.public.byHour[h] ?? 0) + (SPLIT.private.byHour[h] ?? 0))).toEqual([
+      ...RHYTHM.byHour,
+    ]);
+    expect(SPLIT.private.byHour.every((h) => h >= 0)).toBe(true);
+    expect(PROFILE.languages).toEqual(LANGUAGES.languages.map(({ name, share }) => ({ name, share })));
+    expect(SPLIT.public.commits + SPLIT.private.commits).toBe(PROFILE.commits);
+    expect(COMMIT_STYLE.commits).toBe(PROFILE.commits);
+    expect(commitsWithMerges).toBeGreaterThan(PROFILE.commits);
+    expect(SPLIT.public.prsMerged + SPLIT.private.prsMerged).toBe(PROFILE.prsMerged);
+    expect(PULL_REQUESTS.merged).toBe(PROFILE.prsMerged);
+    expect(SPLIT.public.reviews + SPLIT.private.reviews).toBe(PROFILE.reviews);
+    expect(PULL_REQUESTS.reviews).toBe(PROFILE.reviews);
+    expect(SPLIT.public.lines + SPLIT.private.lines).toBe(LANGUAGES.lines);
+    expect(sum(LANGUAGES.languages.map((l) => l.lines))).toBe(LANGUAGES.lines);
+    if (!("reposActive" in PROJECTS)) throw new Error("The gallery's Projects figures are for the whole account");
+    expect(PROJECTS.active + PROJECTS.quiet).toBe(PROJECTS.reposActive);
+    if (!("repos" in PROFILE) || PROFILE.repos === undefined) throw new Error("The gallery's profile counts repos");
+    expect(PROJECTS.reposActive).toBe(PROFILE.repos.public);
+    expect(ACTIVITY.streak).toBe(PROFILE.streak);
+    expect(ACTIVITY.activeDays).toBe(sum(ACTIVITY.weeks.map((w) => w.activeDays)));
+    // The current streak is drawn: this week so far, after full weeks.
+    const weeks = ACTIVITY.weeks.map((w) => w.activeDays);
+    expect((weeks.at(-1) ?? 0) + 7 * 3).toBe(ACTIVITY.streak);
+    expect(weeks.slice(-4, -1)).toEqual([7, 7, 7]);
+  });
+
+  test("scales a shape to an exact total, breaks ties toward the earlier index, and refuses an empty shape", () => {
+    const out = scaled([2, 1, 0, 9, 4, 9], 1330);
+    expect(out.reduce((a, b) => a + b, 0)).toBe(1330);
+    expect(scaled([1, 1, 1], 10)).toEqual([4, 3, 3]);
+    expect(() => scaled([0, 0], 10)).toThrow("positive sum");
+    expect(busiest([1, 5, 2, 5])).toEqual([1, 3]);
+    expect(busiest([0, 0])).toEqual([]);
+  });
+
+  test("the README labels each image's look and width, escapes alt text, and refuses a card with none", () => {
+    const alts = new Map(galleryFiles().map((file) => [file.path, 'a "quoted" <card> & more']));
+    const readme = galleryReadme(alts);
+    expect(readme).toContain(
+      'alt="Profile card, Ember preset, Ledger layout, dark, wide (830 px). a &quot;quoted&quot;',
+    );
+    expect(readme).toContain(
+      'alt="Profile card, Ember preset, Ledger layout, dark, narrow (410 px), with the same figures."',
+    );
+    expect(readme).toContain("&lt;card&gt; &amp; more");
+    expect(() => galleryReadme(new Map())).toThrow("No alt text for layouts/signal/profile.svg");
+  });
+});
+
+describe("examples/ holds exactly what bun run examples writes", () => {
+  let drawn: Awaited<ReturnType<typeof renderGallery>>;
+  beforeAll(async () => {
+    drawn = await renderGallery(FONTS_DIR);
+  }, 120_000);
+
+  test.each(galleryFiles().map((file) => file.path))("%s", (path) => {
+    expect(readFileSync(join(EXAMPLES_DIR, path), "utf8") === drawn.files.get(path)).toBe(true);
+  });
+
+  test("README.md", () => {
+    expect(readFileSync(join(EXAMPLES_DIR, "README.md"), "utf8")).toBe(drawn.readme);
+  });
+
+  test("and nothing else", () => {
+    expect(filesUnder(EXAMPLES_DIR)).toEqual([...drawn.files.keys(), "README.md"].sort());
+  });
+});

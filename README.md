@@ -46,7 +46,9 @@ Setting up happens all in your browser, and is free on a public repo. The full w
 
 ## Make it yours
 
-Everything is set in one file, `tallied.yml`, in your repo. Change it, and the next run draws the new look.
+Everything is set in one file, `tallied.yml`, in your repo. Change it, and the next run draws the new look. To see
+every card in each layout, every preset in light and dark, and the language options, at both widths, browse the
+[examples](examples/).
 
 Each example below shows only the keys it's about. Add them to your `tallied.yml` alongside what's already there: a key
 such as `cards:` may appear only once, so put every `cards` setting under one `cards:`.
@@ -203,6 +205,7 @@ The rest of this README is for contributors: how Tallied is built, and the rules
 | `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does |
 | `template/`       | The files a user copies to set Tallied up                                                                                                                            |
 | `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                         |
+| `examples/`       | The card gallery, drawn from made-up figures by `bun run examples` (from `packages/render-cards/src/examples/`)                                                      |
 | `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                |
 | `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                 |
 
@@ -221,6 +224,7 @@ the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version
 | `bun run test`                                             | Runs the tests                                                                  |
 | `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source              |
 | `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                           |
+| `bun run examples`                                         | Redraws the card gallery in `examples/`; a test fails when it's out of date     |
 | `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/`   |
 | `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                   |
 | `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size    |
