@@ -10,7 +10,8 @@
 //
 // Each row of the tally is labelled with the month its first week starts in, since the past year rarely starts in
 // January. The current week is underlined in `play`, and its strokes are drawn in it, so it stands out by shape where
-// a preset's `play` and `accent` match; a week with no activity, this one included, is a small dot. The meta line names the time zone days count in,
+// a preset's `play` and `accent` match; a week with no activity, this one included, is a small dot. Days active only
+// elsewhere (in private repos no source reads) are a week's last strokes, dashed, so they differ by shape in any preset, with a key entry. The meta line names the time zone days count in,
 // or UTC while tallied.yml sets none.
 //
 // It takes figures, not the data file: what each counts is core's job (core's cards/activity.ts, whose ActivityFigures
@@ -58,7 +59,7 @@ export interface ActivityFigures {
   readonly longest: number;
   readonly activeDays: number;
   /** Every week the year touches, oldest first, each with its Monday and its active days in the year; the last is now. */
-  readonly weeks: readonly { readonly monday: string; readonly activeDays: number }[];
+  readonly weeks: readonly { readonly monday: string; readonly activeDays: number; readonly elsewhereDays: number }[];
   /** The IANA zone days count in, or undefined while tallied.yml sets none (UTC). */
   readonly timezone: string | undefined;
   /** The group or repo the card counts (core's cards/scope.ts), or undefined for all groups together. */
@@ -75,7 +76,8 @@ interface Texts {
   readonly figures: readonly LabelledFigure[];
   /** Each row's label, by width. */
   readonly labels: Readonly<Record<CardLook["width"], readonly string[]>>;
-  readonly key: { readonly marks: string; readonly none: string; readonly now: string };
+  /** `elsewhere` only when some week has a day active only elsewhere. */
+  readonly key: { readonly marks: string; readonly none: string; readonly now: string; readonly elsewhere?: string };
   readonly meta: string;
 }
 
@@ -86,6 +88,7 @@ const TALLY_ROWS = { narrow: 5, wide: 2 } as const;
 
 const days = (n: number) => plural(n, "day", "days");
 const activeWeeks = (figures: ActivityFigures) => figures.weeks.filter((week) => week.activeDays > 0).length;
+const elsewhereDays = (figures: ActivityFigures) => figures.weeks.reduce((sum, week) => sum + week.elsewhereDays, 0);
 
 /** How many weeks each of the tally's `rowCount` rows holds. */
 const weeksPerRow = (figures: ActivityFigures, rowCount: number) => Math.ceil(figures.weeks.length / rowCount);
@@ -116,7 +119,12 @@ function textsOf(figures: ActivityFigures): Texts {
       { label: "Weeks active", value: weeks },
     ],
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
-    key: { marks: "Each mark is a day with activity; five make a gate", none: "No activity", now: "This week" },
+    key: {
+      marks: "Each mark is a day with activity; five make a gate",
+      none: "No activity",
+      now: "This week",
+      ...(elsewhereDays(figures) > 0 ? { elsewhere: "Only in private repos no source reads" } : {}),
+    },
     meta: withScope(
       `${plural(figures.activeDays, "active day", "active days")} · days in ${figures.timezone ?? "UTC"}`,
       figures.scope,
@@ -127,7 +135,12 @@ function textsOf(figures: ActivityFigures): Texts {
 function description(figures: ActivityFigures): string {
   const zone = figures.timezone === undefined ? "UTC (no time zone set)" : figures.timezone;
   const now = figures.weeks.at(-1)?.activeDays ?? 0;
-  return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks. This week so far: ${plural(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
+  const only = elsewhereDays(figures);
+  const elsewhere =
+    only === 0
+      ? ""
+      : ` ${plural(only, "of them was", "of them were").replace(/^1 of them was/, "One of them was")} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
+  return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 
 export function activityCard(figures: ActivityFigures, look: CardLook): CardSpec {
@@ -141,7 +154,7 @@ export function activityCard(figures: ActivityFigures, look: CardLook): CardSpec
     texts: [
       ...layout.texts(t),
       ...t.labels[look.width].map((text) => ({ style: "label-mono" as const, text })),
-      ...Object.values(t.key).map((text) => ({ style: "caption" as const, text })),
+      ...Object.values(t.key).flatMap((text) => (text === undefined ? [] : [{ style: "caption" as const, text }])),
       ...metaTexts(t.meta),
     ],
     layout: (ctx) => layout.draw(ctx, figures, t, look),
@@ -223,6 +236,8 @@ function ledger(ctx: LayoutContext, figures: ActivityFigures, t: Texts, look: Ca
  * A week's glyph, as drawn, in its own 26 by 30 box: uprights 4 px apart, a wider gap after the fourth for the gate,
  * which runs from (1, 22) to (17, 8). These are icon coordinates, not layout spacing.
  */
+/** The dash pattern of a day active only elsewhere, in the glyph's units: short dashes, round-capped. */
+const DASH = "1 4.5";
 const GLYPH = {
   width: 26,
   height: 30,
@@ -267,7 +282,9 @@ function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number
         const now = r * perRow + c === last;
         return (
           <>
-            <g transform={`translate(${x} ${TALLY.padY}) scale(${scale})`}>{glyph(week.activeDays, now)}</g>
+            <g transform={`translate(${x} ${TALLY.padY}) scale(${scale})`}>
+              {glyph(week.activeDays, week.elsewhereDays, now)}
+            </g>
             {now ? (
               <rect
                 class="fill-play"
@@ -288,21 +305,35 @@ function tally(ctx: LayoutContext, figures: ActivityFigures, t: Texts, w: number
 }
 
 /**
- * A week with `activeDays` (0 to 7) as tally strokes, the fifth the gate across the first four; none is a dot.
+ * A week with `activeDays` (0 to 7) as tally strokes, the fifth the gate across the first four; none is a dot. The last
+ * `elsewhereDays` of them, days active only elsewhere, are drawn dashed, after the days the run read.
  */
-function glyph(activeDays: number, now: boolean): Child {
+function glyph(activeDays: number, elsewhereDays: number, now: boolean): Child {
   if (activeDays <= 0) {
     return <circle class="fill-text-muted" cx={GLYPH.width / 2} cy={GLYPH.height / 2} r={DOT} />;
   }
   const n = Math.min(activeDays, 7);
-  // Four uprights, then the gate across them as the fifth, then uprights again past it.
-  const uprights = GLYPH.uprights.slice(0, n > 4 ? n - 1 : n);
+  const read = n - Math.min(Math.max(elsewhereDays, 0), n);
+  // Days 1 to 4 are uprights, day 5 the gate across them, days 6 and 7 uprights again past it.
+  const strokes = Array.from({ length: n }, (_, i) => {
+    const day = i + 1;
+    const shape =
+      day === 5
+        ? GLYPH.gate
+        : {
+            x1: GLYPH.uprights[day > 5 ? day - 2 : day - 1] ?? 0,
+            y1: GLYPH.top,
+            x2: GLYPH.uprights[day > 5 ? day - 2 : day - 1] ?? 0,
+            y2: GLYPH.bottom,
+          };
+    return { shape, read: day <= read };
+  });
+  // A day active only elsewhere is drawn dashed, in the week's own color.
   return (
     <g class={now ? "stroke-play" : "stroke-accent"} stroke-width={STROKE} stroke-linecap="round">
-      {uprights.map((x) => (
-        <line x1={x} y1={GLYPH.top} x2={x} y2={GLYPH.bottom} />
-      ))}
-      {n >= 5 ? <line {...GLYPH.gate} /> : null}
+      {strokes.map(({ shape, read: isRead }) =>
+        isRead ? <line {...shape} /> : <line stroke-dasharray={DASH} {...shape} />,
+      )}
     </g>
   );
 }
@@ -336,6 +367,27 @@ function key(ctx: LayoutContext, t: Texts, w: number): Layout {
       ),
     },
   ];
+  if (t.key.elsewhere !== undefined) {
+    const elsewhere = ctx.fit("caption", t.key.elsewhere, w - swatch - SPACE[2]);
+    items.push({
+      width: swatch + SPACE[2] + elsewhere.width,
+      tree: (
+        <>
+          <line
+            class="stroke-accent"
+            stroke-dasharray={DASH}
+            x1={swatch / 2}
+            y1={2}
+            x2={swatch / 2}
+            y2={height - 2}
+            stroke-width={STROKE}
+            stroke-linecap="round"
+          />
+          <Line style="caption" fitted={elsewhere} x={swatch + SPACE[2]} y={y} color="text.muted" />
+        </>
+      ),
+    });
+  }
   const laid = rows(
     items.map((item) => item.width),
     w,

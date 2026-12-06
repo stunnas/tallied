@@ -36,7 +36,11 @@ interface ProfileCounts {
  * Public repos counted, and private ones only when the user publishes how many (private.showCount), on a card over all
  * groups; a scoped card names its group or repo instead (shared/scope.ts).
  */
-export type ProfileFigures = ProfileCounts & ReposOrScope;
+/**
+ * The figures, with contributions elsewhere in the past year on a card over all groups (core's cards/year.ts
+ * elsewhereIn): work in private repos no source reads, a count only, left out when there was none.
+ */
+export type ProfileFigures = ProfileCounts & ReposOrScope & { readonly elsewhere?: number | undefined };
 
 /** Everything the card writes, worked out once. */
 export interface Texts {
@@ -67,6 +71,10 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
       { text: plural(figures.prsMerged, "PR merged", "PRs merged"), outlined: false },
       { text: plural(figures.reviews, "review", "reviews"), outlined: false },
       { text: `${count(figures.streak)}-day streak`, outlined },
+      // Work no source reads is drawn outlined, apart from what the run reads, in Signal's pills.
+      ...(look.layout === "signal" && figures.elsewhere !== undefined
+        ? [{ text: `${count(figures.elsewhere)} elsewhere`, outlined: true }]
+        : []),
     ],
     figures: [
       {
@@ -80,6 +88,11 @@ export function textsOf(figures: ProfileFigures, look: CardLook): Texts {
     languages: shown.languages,
     colors: shown.classes,
     trophies: figures.trophies.map((t) => t.name),
-    meta: figures.scope === undefined ? reposText(figures.repos) : onlyText(figures.scope),
+    meta:
+      figures.scope !== undefined
+        ? onlyText(figures.scope)
+        : look.layout !== "signal" && figures.elsewhere !== undefined
+          ? `${reposText(figures.repos)} · ${plural(figures.elsewhere, "contribution", "contributions")} elsewhere`
+          : reposText(figures.repos),
   };
 }

@@ -48,7 +48,14 @@ function description(figures: ProfileFigures, t: Texts): string {
   const languages = t.languages.length === 0 ? "no languages yet" : t.languages.map((l) => l.text).join(", ");
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
   const commits = plural(figures.commits, "commit", "commits");
-  const pills = t.pills.map((p) => p.text).join(", ");
+  const pills = t.pills
+    .filter((p) => !p.text.endsWith(" elsewhere"))
+    .map((p) => p.text)
+    .join(", ");
+  const elsewhere =
+    figures.elsewhere === undefined
+      ? ""
+      : ` ${plural(figures.elsewhere, "contribution", "contributions")} in private repos no source reads, counted by GitHub.`;
   // A scoped card's alt text names its scope at the start, so it doesn't repeat it at the end as the meta line does.
   const repos =
     figures.scope !== undefined
@@ -56,7 +63,7 @@ function description(figures: ProfileFigures, t: Texts): string {
       : figures.repos.private === undefined
         ? ` ${plural(figures.repos.public, "public repo", "public repos")} (private work counted, not named).`
         : ` ${plural(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named).`;
-  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}`;
+  return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}${elsewhere}`;
 }
 
 export function profileCard(figures: ProfileFigures, look: ProfileLook): CardSpec {
