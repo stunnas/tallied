@@ -18,7 +18,7 @@ import {
 } from "./figures.ts";
 import { CARD_FOLDERS, GALLERY_CARDS, galleryFiles, gallerySections, settingsOf } from "./gallery.ts";
 import { EXAMPLES_DIR, FONTS_DIR, galleryPages, OVERVIEW_TROPHIES, renderGallery } from "./pages.ts";
-import { anchor } from "./shared.ts";
+import { anchor, relativeTo } from "./shared.ts";
 import { trophyFiles, trophyPages } from "./trophies.ts";
 
 /** Files a desktop writes into a folder it opens, which git ignores: not part of the gallery. */
@@ -137,6 +137,12 @@ describe("the examples gallery's contents", () => {
     expect(busiest([0, 0])).toEqual([]);
   });
 
+  test("refuses to write a path from a page in another folder", () => {
+    expect(relativeTo("trophies", "trophies/night-owl/night-owl.svg")).toBe("night-owl/night-owl.svg");
+    expect(relativeTo("", "presets/forest/light.svg")).toBe("presets/forest/light.svg");
+    expect(() => relativeTo("trophies", "presets/forest/light.svg")).toThrow("isn't in trophies/");
+  });
+
   test("every image and link on every page leads to a file the gallery writes", () => {
     const alts = new Map([...galleryFiles(), ...trophyFiles()].map((file) => [file.path, "alt"] as const));
     const pages = new Map([...galleryPages(alts), ...trophyPages(alts)]);
@@ -185,6 +191,11 @@ describe("the examples gallery's contents", () => {
     expect(cards.length).toBe(3 + 4 + 2);
     for (const src of cards) expect([src, src.endsWith("-narrow.svg")]).toEqual([src, true]);
     expect([...overview.matchAll(/src="trophies\//g)].length).toBe(OVERVIEW_TROPHIES.length);
+    // Each row's caption names what it shows, in order.
+    expect(overview).toContain("The Rhythm card, in order: Signal, Instrument, Ledger.");
+    expect(overview).toContain(
+      "In order: Synthwave dark, Forest light, Monochrome dark, Signal light, all in the Signal layout.",
+    );
     // Both kinds of trophy: two with five levels and two with one.
     const levelled = OVERVIEW_TROPHIES.map((id) => TROPHY_GUIDE.find((g) => g.id === id)?.levels !== undefined);
     expect(levelled.filter(Boolean).length).toBe(2);

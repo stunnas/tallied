@@ -64,12 +64,17 @@ function folderPage(folder: CardFolder, alts: ReadonlyMap<string, string>): stri
   const groups = [...new Set(sections.flatMap((section) => section.examples.map((e) => e.group ?? "")))].filter(
     (group) => group !== "",
   );
-  const contents = several ? sections.map((section) => section.heading ?? "") : groups;
+  const headingOf = (section: (typeof sections)[number]) => {
+    if (section.heading === undefined)
+      throw new Error(`A section of ${folder}/ has no heading, and its page has several`);
+    return section.heading;
+  };
+  const contents = several ? sections.map(headingOf) : groups;
   const lines = [`# ${FOLDER_PAGES[folder].title}`, ""];
   for (const section of sections) {
     if (several) {
       if (section === sections[0]) lines.push(...contents.map((h) => `- [${h}](#${anchor(h)})`), "");
-      lines.push(`## ${section.heading}`, "");
+      lines.push(`## ${headingOf(section)}`, "");
     }
     lines.push(section.intro, "");
     if (!several && contents.length > 0) lines.push(...contents.map((h) => `- [${h}](#${anchor(h)})`), "");
@@ -115,8 +120,8 @@ function overviewNote(folder: CardFolder, shown: readonly Example[]): string {
 }
 
 /**
- * The trophies the overview shows, by id: two with five levels and two with one, so it shows both kinds; the first
- * three are the ones the sample profile card shows.
+ * The trophies the overview shows, by id: two with five levels and two with one, so it shows both kinds, in that order
+ * so each row of two holds one kind. The first three are the ones the sample profile card shows.
  */
 export const OVERVIEW_TROPHIES = ["night-owl", "full-tally", "every-day-of-the-week", "bilingual"];
 
@@ -157,6 +162,8 @@ function overviewPage(alts: ReadonlyMap<string, string>): string {
     "",
     // The overview sits in examples/ itself.
     OVERVIEW_TROPHIES.map((id) => trophyLink(id, alts, "")).join(" "),
+    "",
+    "Two with five levels, then two with one.",
     "",
     "These files are generated: run `bun run examples` from the repo root after changing how cards look. A test fails",
     "when they're out of date.",

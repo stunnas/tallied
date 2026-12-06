@@ -137,7 +137,7 @@ function trophyIndex(alts: ReadonlyMap<string, string>): string {
     `Tallied has ${TROPHY_GUIDE.length} trophies, each earned from figures a card already shows, most over the past`,
     "year (each page says what it reads). Some have five levels, drawn as a tally whose fifth stroke strikes through the",
     `four before it; the rest have one. The profile card shows up to ${SHOWN_TROPHIES} you've earned: the highest by`,
-    "default, or the ones you name under `cards.trophies` in `tallied.yml`. Each tile here is drawn at its top level (or earned, for a trophy with one);",
+    "default, or the ones you name under `cards.trophies` in `tallied.yml`. Each tile here is drawn at its top level (or earned, for a trophy with one level);",
     "select one for how it's earned. Each trophy has its own folder, holding its tile and its page.",
     "",
     ...TROPHY_CARDS.map((card) => `- [${CARD_TITLES[card]}](#${anchor(CARD_TITLES[card])})`),
