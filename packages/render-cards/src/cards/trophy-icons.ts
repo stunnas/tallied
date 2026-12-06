@@ -1,5 +1,5 @@
 // Each trophy's icon, as the trophies' approved design draws it: stroked shapes on a 24 by 24 grid, drawn in the card's
-// play color inside the badge's box. Keyed by the trophy's id in core's trophies.
+// play color inside the badge's box, or in the subtle border while not yet earned (shared/trophy-badge.tsx). Keyed by the trophy's id in core's trophies.
 
 /** The grid the icons are drawn on, in units: a 24 by 24 square. */
 export const ICON_GRID = 24;

@@ -2,7 +2,7 @@
 // own here.
 
 import { OTHER_LANGUAGE } from "../languages/languages.ts";
-import { type Definition, earnedIf, ladder, MIN_LINES, sum, type Year } from "./year.ts";
+import { type Definition, earnedIf, LINES_FROM, ladder, MIN_LINES, sum, type Year } from "./year.ts";
 
 const linesOf = (language: { added: number; removed: number }) => language.added + language.removed;
 
@@ -32,7 +32,7 @@ export const LANGUAGE_TROPHIES: readonly Definition[] = [
     id: "well-rounded",
     name: "Well Rounded",
     about: "Three languages, each over 10% of lines",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     card: "languages",
     // Three languages each over 10%.
     measure: withShares((all) => all.filter((share) => share > 0.1).length >= 3),
@@ -41,7 +41,7 @@ export const LANGUAGE_TROPHIES: readonly Definition[] = [
     id: "specialist",
     name: "Specialist",
     about: "80% or more of lines in one language",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     card: "languages",
     // One language with 80% or more.
     measure: withShares((all) => all.some((share) => share >= 0.8)),
@@ -50,7 +50,7 @@ export const LANGUAGE_TROPHIES: readonly Definition[] = [
     id: "bilingual",
     name: "Bilingual",
     about: "Two languages, each over 30% of lines",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     card: "languages",
     // Two languages each over 30%.
     measure: withShares((all) => all.filter((share) => share > 0.3).length >= 2),

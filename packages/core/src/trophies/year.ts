@@ -36,6 +36,10 @@ export const MIN_SAMPLE = 10;
 /** The fewest lines changed a share of lines is read from. */
 export const MIN_LINES = 1000;
 
+/** The least a sampled trophy reads from, as the guide writes it. */
+export const COMMITS_FROM = `${MIN_SAMPLE} commits or more`;
+export const LINES_FROM = `${MIN_LINES.toLocaleString("en-US")} lines changed or more`;
+
 export interface Year {
   readonly file: DataFile;
   readonly from: string;

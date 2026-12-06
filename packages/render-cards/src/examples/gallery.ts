@@ -1,5 +1,6 @@
 // The examples gallery: every card in each layout, every preset in light and dark, and the language options, each at
-// both widths, drawn from the made-up figures in figures.ts. renderGallery() draws it all; scripts/examples.ts writes
+// both widths, drawn from the made-up figures in figures.ts, and every trophy's tile and page (trophies.ts).
+// renderGallery() draws it all; scripts/examples.ts writes
 // the result into the repo's examples/ folder, and gallery.test.ts fails when that folder differs from it, so a change
 // to how cards look updates the gallery in the same PR (bun run examples).
 

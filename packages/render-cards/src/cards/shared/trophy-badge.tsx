@@ -7,7 +7,7 @@ import type { Child } from "../../jsx/render.ts";
 import { ICON_GRID, type IconShape, TROPHY_ICONS } from "../trophy-icons.ts";
 
 /** A trophy's icon as SVG shapes on ICON_GRID; a trophy with no icon throws. */
-export function trophyIcon(id: string): Child {
+function trophyIcon(id: string): Child {
   if (!Object.hasOwn(TROPHY_ICONS, id)) throw new Error(`no icon for the trophy "${id}"`);
   const shapes: readonly IconShape[] = TROPHY_ICONS[id] ?? [];
   return shapes.map((shape) =>

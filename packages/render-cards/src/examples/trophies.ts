@@ -20,7 +20,7 @@ function levelText(level: number | "all", unit: "%" | undefined): string {
 }
 
 /** A trophy's levels on one line: "5 · 10 · 25 · 50 · 100", the unit once at the end ("50 · 60 · 70 · 80 · 90%"). */
-export function levelsLine(guide: TrophyGuide): string | undefined {
+function levelsLine(guide: TrophyGuide): string | undefined {
   if (guide.levels === undefined) return undefined;
   const numbers = guide.levels.map((level) => levelText(level, undefined));
   return `${numbers.join(" · ")}${guide.unit ?? ""}`;

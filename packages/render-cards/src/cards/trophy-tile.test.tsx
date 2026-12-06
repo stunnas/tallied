@@ -69,12 +69,14 @@ describe("the trophy tile", () => {
 
   test("draws a trophy not yet earned with its badge in the subtle border, and an earned one in play", async () => {
     const { levels: _, ...one } = NIGHT_OWL;
-    const badge = async (level: number) => {
-      const svg = (await renderCard(trophyTile({ ...one, level, maxLevel: 1 }, look()), FONTS)).svg;
-      return [...svg.matchAll(/<rect class="(stroke-[a-z-]+)" fill="none"/g)].map((m) => m[1]);
+    // The outline and the icon both take the class: one <rect> and one <g> drawn with fill="none".
+    const badge = async (figures: TrophyTileFigures) => {
+      const svg = (await renderCard(trophyTile(figures, look()), FONTS)).svg;
+      return [...svg.matchAll(/<(?:rect|g) class="(stroke-[a-z-]+)" fill="none"/g)].map((m) => m[1]);
     };
-    expect(await badge(0)).toEqual(["stroke-border-subtle"]);
-    expect(await badge(1)).toEqual(["stroke-play"]);
+    expect(await badge({ ...one, level: 0, maxLevel: 1 })).toEqual(["stroke-border-subtle", "stroke-border-subtle"]);
+    expect(await badge({ ...one, level: 1, maxLevel: 1 })).toEqual(["stroke-play", "stroke-play"]);
+    expect(await badge({ ...NIGHT_OWL, level: 0 })).toEqual(["stroke-border-subtle", "stroke-border-subtle"]);
   });
 
   test("says what it shows in its title and alt text", async () => {
@@ -84,10 +86,9 @@ describe("the trophy tile", () => {
       "Night Owl, a trophy on the Rhythm card: Commits from midnight to 5 am; levels 5, 10, 25, 50 and 100. " +
         "Drawn at level 3 of 5.",
     );
-    const one = await renderCard(
-      trophyTile({ ...ALL.find((t) => t.id === "nine-to-five"), level: 0 } as TrophyTileFigures, look()),
-      FONTS,
-    );
+    const nineToFive = ALL.find((t) => t.id === "nine-to-five");
+    if (nineToFive === undefined) throw new Error("Nine to Five isn't in the guide");
+    const one = await renderCard(trophyTile({ ...nineToFive, level: 0 }, look()), FONTS);
     expect(one.alt).toContain("from 10 commits or more; one level. Not yet earned.");
   });
 

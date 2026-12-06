@@ -1,7 +1,7 @@
 // The Rhythm card's trophies, read from commit hours and weekdays (each waiting for a time zone) and session lengths
 // (whose minutes don't depend on one).
 
-import { countIn, type Definition, earnedIf, ladder, MIN_SAMPLE, sum } from "./year.ts";
+import { COMMITS_FROM, countIn, type Definition, earnedIf, ladder, MIN_SAMPLE, sum } from "./year.ts";
 
 export const RHYTHM_TROPHIES: readonly Definition[] = [
   {
@@ -28,7 +28,7 @@ export const RHYTHM_TROPHIES: readonly Definition[] = [
     id: "nine-to-five",
     name: "Nine to Five",
     about: "80% of commits on weekdays, 9 am to 5 pm",
-    from: `${MIN_SAMPLE} commits or more`,
+    from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
     // 80% of commits Monday to Friday, from 9:00 to 16:59, from 10 commits or more.
@@ -61,7 +61,7 @@ export const RHYTHM_TROPHIES: readonly Definition[] = [
     id: "every-day-of-the-week",
     name: "Every Day of the Week",
     about: "Every day of the week over 10% of commits",
-    from: `${MIN_SAMPLE} commits or more`,
+    from: COMMITS_FROM,
     card: "rhythm",
     needs: ["timezone"],
     // Each day of the week, Monday to Sunday, over 10% of commits, from 10 commits or more.

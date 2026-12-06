@@ -2,7 +2,7 @@
 // not the year.
 
 import { isActive } from "../metrics/scope.ts";
-import { type Definition, earnedIf, ladder, MIN_LINES, percent } from "./year.ts";
+import { type Definition, earnedIf, LINES_FROM, ladder, MIN_LINES, percent } from "./year.ts";
 
 export const PROJECT_TROPHIES: readonly Definition[] = [
   {
@@ -24,7 +24,7 @@ export const PROJECT_TROPHIES: readonly Definition[] = [
     id: "test-minded",
     name: "Test Minded",
     about: "Share of lines changed in test files",
-    from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
+    from: LINES_FROM,
     unit: "%",
     card: "projects",
     // The share of lines changed in tests, in percent, from 1,000 lines or more.
