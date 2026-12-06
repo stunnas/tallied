@@ -551,7 +551,10 @@ describe("collect", () => {
     expect(one.elsewhere).toHaveLength(365);
     expect(one.elsewhere?.every((day) => day.contributions === 5)).toBe(true);
     // Two sources: 5 + 3 less the workflow token's 7 (it reads no private repo) leaves 1 a day that no source reads.
-    const pub = fakeGithub({ graphql: { Elsewhere: (variables) => elsewhereAnswer(variables, 7) } });
+    const pub = fakeGithub({
+      graphql: { Elsewhere: (variables) => elsewhereAnswer(variables, 7) },
+      rest: { "/installation/repositories?per_page=100": { total_count: 1, repositories: [{ private: false }] } },
+    });
     const two = await collect({
       ...input,
       publicToken: "workflow",
@@ -564,7 +567,53 @@ describe("collect", () => {
                 : github(ORG, "Organization", [REPOS.client]),
             ),
     });
+    expect(two.elsewhere).toHaveLength(365);
     expect(two.elsewhere?.every((day) => day.contributions === 1)).toBe(true);
+  });
+
+  test("contributions elsewhere stop the read, naming the workflow token, when its read fails", async () => {
+    const { input } = setup();
+    const pub = fakeGithub({
+      graphql: { Elsewhere: () => ({ data: null, errors: [{ type: "FORBIDDEN" }] }) },
+      rest: { "/installation/repositories?per_page=100": { total_count: 1, repositories: [{ private: false }] } },
+    });
+    await expect(
+      collect({
+        ...input,
+        publicToken: "workflow",
+        clientFor: (token) =>
+          token === "workflow"
+            ? fakeClient(pub)
+            : fakeClient(
+                token === "token-one"
+                  ? github(ME, "User", [REPOS.tool, REPOS.plan])
+                  : github(ORG, "Organization", [REPOS.client]),
+              ),
+      }),
+    ).rejects.toThrow(/^the workflow token: a GraphQL query failed/);
+  });
+
+  test("contributions elsewhere aren't read for several sources when the workflow token reads a private repo", async () => {
+    const { input } = setup();
+    // A private Tallied repo: the workflow token's count would miss it, so it isn't used.
+    const pub = fakeGithub({
+      graphql: { Elsewhere: (variables) => elsewhereAnswer(variables, 7) },
+      rest: { "/installation/repositories?per_page=100": { total_count: 1, repositories: [{ private: true }] } },
+    });
+    const result = await collect({
+      ...input,
+      publicToken: "workflow",
+      clientFor: (token) =>
+        token === "workflow"
+          ? fakeClient(pub)
+          : fakeClient(
+              token === "token-one"
+                ? github(ME, "User", [REPOS.tool, REPOS.plan])
+                : github(ORG, "Organization", [REPOS.client]),
+            ),
+    });
+    expect(result.elsewhere).toBeUndefined();
+    expect(pub.requests.some((r) => r.operation === "Elsewhere")).toBe(false);
   });
 
   test("contributions elsewhere aren't read for several sources without the workflow token, or once narrowed off", async () => {

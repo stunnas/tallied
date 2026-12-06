@@ -6,11 +6,35 @@
 //
 // A token's count covers every private repo it can't read, so with several sources each one's count holds the other
 // sources' private work too. Sources never share an owner, so the work no source reads is the sum of the sources'
-// counts less the count of a token that reads no private repo (the workflow's own) once for each source beyond the
-// first: elsewhereByDay does that sum, never below 0.
+// counts less the count of a token that reads no private repo once for each source beyond the first: elsewhereByDay
+// does that sum, never below 0. The workflow's own token reads no private repo when the Tallied repo is public, which
+// privateRepoAccess checks before its count is used; otherwise, with several sources, the counts aren't read.
+//
+// With one source, its token's count also holds the work in its owner's private repos the token leaves out (an App
+// install's or fine-grained token's repo selection): those count here too, unnamed.
 
 import type { Client } from "./client.ts";
-import { query } from "./errors.ts";
+import { query, SourceError } from "./errors.ts";
+
+/** The installation's own repos, the ones an App installation token can read beyond public data. */
+const INSTALLATION_REPOS_PATH = "/installation/repositories?per_page=100";
+
+/**
+ * Whether the token can read a private repo: "none" when its installation lists only repos GitHub marks public, "some"
+ * when it lists any other, and "unknown" when GitHub refuses the read (the token isn't an installation's), doesn't
+ * answer, answers something else, or lists more repos than one page, all of which the check treats as a stop.
+ */
+export async function privateRepoAccess(client: Client): Promise<"none" | "some" | "unknown"> {
+  let answer: { total_count?: unknown; repositories?: unknown };
+  try {
+    answer = await client.rest<{ total_count?: unknown; repositories?: unknown }>(INSTALLATION_REPOS_PATH);
+  } catch {
+    return "unknown";
+  }
+  const repos = answer?.repositories;
+  if (!Array.isArray(repos) || answer.total_count !== repos.length) return "unknown";
+  return repos.every((repo) => (repo as { private?: unknown })?.private === false) ? "none" : "some";
+}
 
 /** Days asked for in one query. */
 export const DAYS_PER_QUERY = 31;
@@ -45,9 +69,13 @@ export async function restrictedByDay(
         variables,
       ),
     );
+    // A missing user or day means GitHub's answer changed: stop rather than publish an empty figure.
+    if (data.user === null) throw new SourceError(`source ${label}: GitHub found no user for the contribution counts`);
     batch.forEach((day, i) => {
       const count = data.user?.[`d${i}`]?.restrictedContributionsCount;
-      counts.set(day, typeof count === "number" && Number.isInteger(count) && count > 0 ? count : 0);
+      if (typeof count !== "number")
+        throw new SourceError(`source ${label}: GitHub's contribution counts were malformed`);
+      counts.set(day, Number.isInteger(count) && count > 0 ? count : 0);
     });
   }
   return counts;

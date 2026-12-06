@@ -35,7 +35,7 @@
 //
 // - Contributions elsewhere: when the config publishes them, the user's daily contributions over the past year in
 //   private repos no source reads, from GitHub's contribution calendar (api/elsewhere.ts); with several sources they
-//   need `publicToken`, and without it they aren't read.
+//   need `publicToken` reading no private repo (checked), and otherwise aren't read.
 //
 // It also returns the terms the leak test needs beyond what the repos give: the sources' owners that aren't named,
 // and the user's emails other than their own GitHub noreply address.
@@ -57,7 +57,7 @@ import type { ActivityLists } from "./api/activity.ts";
 import { type Client, createClient } from "./api/client.ts";
 import { checkNamedRepos, type NamedRepoRef, type NamedRepoRules, shownOwnerLogins } from "./api/config-repos.ts";
 import { apiDays } from "./api/daily.ts";
-import { elsewhereByDay, pastYearUtcDays, restrictedByDay } from "./api/elsewhere.ts";
+import { elsewhereByDay, pastYearUtcDays, privateRepoAccess, restrictedByDay } from "./api/elsewhere.ts";
 import { SourceError } from "./api/errors.ts";
 import { readElsewhere, readSource, type SourceRead } from "./api/read-source.ts";
 import { type GithubRepo, reposById } from "./api/repos.ts";
@@ -83,8 +83,9 @@ export interface CollectInput {
   readonly talliedOwner: string;
   readonly now: Date;
   /**
-   * A token that reads no private repo (the workflow's own), for contributions elsewhere with more than one source
-   * (api/elsewhere.ts). Without it, several sources' contributions elsewhere aren't read.
+   * The workflow's own token, for contributions elsewhere with more than one source (api/elsewhere.ts): used only when
+   * its installation reads no private repo (the Tallied repo is public), checked; otherwise, or without it, several
+   * sources' contributions elsewhere aren't read.
    */
   readonly publicToken?: string | undefined;
   /** Tests stand in for GitHub and for git. */
@@ -270,11 +271,19 @@ async function readElsewhereCounts(
   const days = pastYearUtcDays(input.now);
   const counts = [];
   for (const source of sources) counts.push(await restrictedByDay(source.client, source.token.label, login, days));
+  if (sources.length === 1) return { elsewhere: elsewhereByDay(counts, undefined) };
   const clientFor = input.clientFor ?? ((token: string) => createClient({ token }));
-  const publicCounts =
-    sources.length > 1
-      ? await restrictedByDay(clientFor(input.publicToken ?? ""), "the workflow token", login, days)
-      : undefined;
+  const publicClient = clientFor(input.publicToken ?? "");
+  // Its count is only right if it reads no private repo: a private Tallied repo's token reads that repo.
+  if ((await privateRepoAccess(publicClient)) !== "none") return {};
+  let publicCounts: Map<string, number>;
+  try {
+    publicCounts = await restrictedByDay(publicClient, "", login, days);
+  } catch (error) {
+    if (error instanceof SourceError)
+      throw new SourceError(error.message.replace(/^source : /, "the workflow token: "));
+    throw error;
+  }
   return { elsewhere: elsewhereByDay(counts, publicCounts) };
 }
 

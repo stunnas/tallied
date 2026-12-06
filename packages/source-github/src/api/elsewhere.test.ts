@@ -38,20 +38,24 @@ describe("restrictedByDay", () => {
     expect(counts.get(days[DAYS_PER_QUERY + 1] ?? "")).toBe(1);
   });
 
-  test("counts a missing, odd or negative answer as 0", async () => {
-    const github = fakeGithub({
+  test("counts an odd or negative answer as 0, and stops on a missing day or user", async () => {
+    const odd = fakeGithub({
       graphql: {
         Elsewhere: () => ({
           data: { user: { d0: { restrictedContributionsCount: -3 }, d1: { restrictedContributionsCount: 1.5 } } },
         }),
       },
     });
-    const counts = await restrictedByDay(fakeClient(github), "s1", ME.login, [
-      "2026-01-01",
-      "2026-01-02",
-      "2026-01-03",
-    ]);
-    expect([...counts.values()]).toEqual([0, 0, 0]);
+    expect([
+      ...(await restrictedByDay(fakeClient(odd), "s1", ME.login, ["2026-01-01", "2026-01-02"])).values(),
+    ]).toEqual([0, 0]);
+    await expect(
+      restrictedByDay(fakeClient(odd), "s1", ME.login, ["2026-01-01", "2026-01-02", "2026-01-03"]),
+    ).rejects.toThrow("source s1: GitHub's contribution counts were malformed");
+    const none = fakeGithub({ graphql: { Elsewhere: () => ({ data: { user: null } }) } });
+    await expect(restrictedByDay(fakeClient(none), "s1", ME.login, ["2026-01-01"])).rejects.toThrow(
+      "source s1: GitHub found no user for the contribution counts",
+    );
   });
 
   test("stops, naming the source, on an error GitHub sends", async () => {
