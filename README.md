@@ -163,12 +163,12 @@ commits to a repo's default branch (or `gh-pages`), PRs opened, reviews, issues 
 ([GitHub's rules for which commits count](https://docs.github.com/en/account-and-profile/how-tos/contribution-settings/troubleshooting-missing-contributions)).
 Tallied shows each kind on its own:
 
-|             | GitHub's contribution count                                                            | Tallied                                                                                                                                            |
-| ----------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What counts | Every kind of contribution, added into one number                                      | Commits, PRs merged, reviews and so on, each its own figure                                                                                        |
-| Merged PRs  | Counted twice: once as the PR, and again as the commits it lands on the default branch | The commits count as commits and the PR as a PR, in separate figures                                                                               |
-| Merges      | A merge commit counts as a commit                                                      | The cards' commit counts leave merge commits out; the Rhythm and Public and private cards' hours, and `tallied.json`'s daily commits, include them |
-| Days        | UTC                                                                                    | Your time zone, once you set one                                                                                                                   |
+|             | GitHub's contribution count                                                            | Tallied                                                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What counts | Every kind of contribution, added into one number                                      | Commits, PRs merged, reviews and so on, each its own figure                                                                                             |
+| Merged PRs  | Counted twice: once as the PR, and again as the commits it lands on the default branch | The commits count as commits and the PR as a PR, in separate figures                                                                                    |
+| Merges      | A merge commit counts as a commit                                                      | The cards' commit counts leave merge commits out; the Rhythm card, the Public and private card's hours, and `tallied.json`'s daily commits include them |
+| Days        | UTC                                                                                    | Your time zone, once you set one                                                                                                                        |
 
 **Languages.** GitHub's profile has no language figure. GitHub's language bar on a repo, and many stats tools, measure
 the size of every file in your repos, whoever wrote it and whenever. Tallied counts the lines you changed yourself in
@@ -178,9 +178,9 @@ library, are counted apart, so one big paste doesn't swamp your languages.
 ## Your privacy
 
 - Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo: its
-  `tallied` branch and Pages site, and, on scheduled runs, re-enabling its own workflow so the daily schedule doesn't
-  pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization, lasts until
-  it expires.
+  `tallied` branch and Pages site, and, on scheduled runs, re-enabling its own workflow so the daily schedule is less
+  likely to pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
+  lasts until it expires.
 - The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
   published: before each publish, a leak test checks every file and stops the run if one would. Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.

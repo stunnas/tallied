@@ -62,9 +62,9 @@ you add anything to it.
 
 ## Step 4: Create your GitHub App
 
-Tallied reads your activity through a small GitHub App that only you own. It can only read: each run asks for no more
-than the permissions below, and its token is revoked when the job that uses it ends (it would expire within an hour
-anyway).
+Tallied reads your activity through a small GitHub App that only you own, the run App. It can only read: each run asks
+for no more than the permissions below, and its token is revoked when the job that uses it ends (it would expire within
+an hour anyway).
 
 1. Your avatar → **Settings** (your account's, this time) → **Developer settings** → **GitHub Apps** →
    **New GitHub App**.
