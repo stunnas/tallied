@@ -20129,7 +20129,7 @@ function yearOf(file) {
     }
   };
 }
-var ladder = (...thresholds) => () => thresholds;
+var ladder = (...thresholds) => Object.assign(() => thresholds, { fixed: thresholds });
 var earnedIf = (earned) => earned ? 1 : 0;
 var sum2 = (values) => values.reduce((total, n) => total + n, 0);
 var percent = (share) => Math.round(share * 1000) / 10;
@@ -20147,19 +20147,20 @@ function monthStart(date, months) {
     month = `${addDays(month, -1).slice(0, 7)}-01`;
   return month;
 }
+var FULL_TALLY = [10, 20, 30, 40];
 var ACTIVITY_TROPHIES = [
   {
     id: "full-tally",
     name: "Full Tally",
     about: "Weeks with activity",
-    levelsShown: [10, 20, 30, 40, "all"],
+    levelsShown: [...FULL_TALLY, "all"],
     card: "activity",
     needs: ["timezone"],
     levels: (year) => {
       let weeks = 0;
       for (let monday = mondayOf(year.from);monday <= year.to; monday = addDays(monday, 7))
         weeks += 1;
-      return [10, 20, 30, 40, weeks];
+      return [...FULL_TALLY, weeks];
     },
     measure: (year) => new Set([...year.active].map(mondayOf)).size
   },
@@ -20245,7 +20246,7 @@ var COMMIT_STYLE_TROPHIES = [
   {
     id: "tidy-history",
     name: "Tidy History",
-    about: "Commits following Conventional Commits",
+    about: "Share of commits following Conventional Commits",
     from: `${MIN_SAMPLE} commits or more`,
     unit: "%",
     card: "commit-style",
@@ -20369,7 +20370,7 @@ var PROJECT_TROPHIES = [
   {
     id: "test-minded",
     name: "Test Minded",
-    about: "Lines changed in test files",
+    about: "Share of lines changed in test files",
     from: `${MIN_LINES.toLocaleString("en-US")} lines changed or more`,
     unit: "%",
     card: "projects",
@@ -20382,7 +20383,7 @@ var PROJECT_TROPHIES = [
   {
     id: "starred",
     name: "Starred",
-    about: "Stars on your most-starred repo",
+    about: "Stars on your most-starred public or named repo",
     span: "the stars as they are when the data file is made",
     card: "projects",
     levels: ladder(5, 10, 25, 50, 100),
@@ -20427,7 +20428,8 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "fast-lane",
     name: "Fast Lane",
-    about: `A median merge under an hour, over ${MIN_SAMPLE} merges`,
+    about: "A median merge under an hour",
+    from: `${MIN_SAMPLE + 1} merges or more`,
     card: "pull-requests",
     measure: (year) => {
       if (year.flow.merged <= MIN_SAMPLE)
@@ -20447,7 +20449,8 @@ var PULL_REQUEST_TROPHIES = [
   {
     id: "thorough",
     name: "Thorough",
-    about: `Two comments per review, over ${MIN_SAMPLE} reviews`,
+    about: "Two comments per review",
+    from: `${MIN_SAMPLE + 1} reviews or more`,
     card: "pull-requests",
     measure: (year) => year.depth.reviews <= MIN_SAMPLE ? undefined : earnedIf(year.depth.commentsPerReview >= 2)
   },
@@ -20552,13 +20555,12 @@ var DEFINITIONS = [
   ...COMMIT_STYLE_TROPHIES,
   ...PROJECT_TROPHIES
 ];
-var NO_YEAR = undefined;
 var TROPHY_GUIDE = DEFINITIONS.map((d) => ({
   id: d.id,
   name: d.name,
   card: d.card,
   about: d.about,
-  levels: d.levels === undefined ? undefined : d.levelsShown ?? d.levels(NO_YEAR),
+  levels: d.levels === undefined ? undefined : d.levelsShown ?? d.levels.fixed,
   unit: d.unit,
   from: d.from,
   span: d.span,
@@ -32078,6 +32080,7 @@ function ledger3(ctx, t, look) {
   return stack(blocks, 0);
 }
 // packages/render-cards/src/cards/trophy-icons.ts
+var ICON_GRID = 24;
 var TROPHY_ICONS = {
   bilingual: [{ rect: [4, 6, 7, 12, 1.5] }, { rect: [13, 6, 7, 12, 1.5] }],
   builder: [{ path: "M4 20h16M6 20V10h5v10M13 20V5h5v15" }],
@@ -32147,17 +32150,8 @@ var TROPHY_ICONS = {
   "well-rounded": [{ path: "M4 6h4M4 10h8M4 14h6M4 18h10M15 6h5M17 10h3M16 14h4" }]
 };
 
-// packages/render-cards/src/cards/profile/trophies.tsx
-var BADGE = {
-  box: SPACE[6],
-  icon: SPACE[4],
-  padY: SPACE[1],
-  padLeft: SPACE[2],
-  padRight: SPACE[3],
-  gap: SPACE[3],
-  between: SPACE[3]
-};
-function icon(id) {
+// packages/render-cards/src/cards/shared/trophy-badge.tsx
+function trophyIcon(id) {
   if (!Object.hasOwn(TROPHY_ICONS, id))
     throw new Error(`no icon for the trophy "${id}"`);
   const shapes = TROPHY_ICONS[id] ?? [];
@@ -32175,13 +32169,51 @@ function icon(id) {
     rx: shape.rect[4]
   }, undefined, false, undefined, this));
 }
+function trophyBadge(props) {
+  const stroke = props.earned === false ? "stroke-border-subtle" : "stroke-play";
+  const inset = (props.box - props.icon) / 2;
+  const scale = props.icon / ICON_GRID;
+  return /* @__PURE__ */ jsx(Fragment, {
+    children: [
+      /* @__PURE__ */ jsx("rect", {
+        class: stroke,
+        fill: "none",
+        x: 0.75,
+        y: 0.75,
+        width: props.box - 1.5,
+        height: props.box - 1.5,
+        rx: props.radius,
+        "stroke-width": 1.5
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx("g", {
+        class: stroke,
+        fill: "none",
+        "stroke-width": 1.75,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        transform: scale === 1 ? `translate(${inset} ${inset})` : `translate(${inset} ${inset}) scale(${scale})`,
+        children: trophyIcon(props.id)
+      }, undefined, false, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+
+// packages/render-cards/src/cards/profile/trophies.tsx
+var BADGE = {
+  box: SPACE[6],
+  icon: SPACE[4],
+  padY: SPACE[1],
+  padLeft: SPACE[2],
+  padRight: SPACE[3],
+  gap: SPACE[3],
+  between: SPACE[3]
+};
 function trophyRow(ctx, figures, w) {
   const height = BADGE.box + BADGE.padY * 2;
   const fixed = BADGE.padLeft + BADGE.box + BADGE.gap + BADGE.padRight;
   const names = figures.trophies.map((trophy) => ctx.fit("caption", trophy.name, w - fixed));
   const widths = names.map((name) => fixed + name.width);
   const laid = rows(widths, w, height, BADGE.between);
-  const inset = (BADGE.box - BADGE.icon) / 2;
   const trees = figures.trophies.map((trophy, i) => /* @__PURE__ */ jsx("g", {
     transform: `translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`,
     children: [
@@ -32197,28 +32229,8 @@ function trophyRow(ctx, figures, w) {
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx("g", {
         transform: `translate(${BADGE.padLeft} ${BADGE.padY})`,
-        children: [
-          /* @__PURE__ */ jsx("rect", {
-            class: "stroke-play",
-            fill: "none",
-            x: 0.75,
-            y: 0.75,
-            width: BADGE.box - 1.5,
-            height: BADGE.box - 1.5,
-            rx: RADIUS.sm,
-            "stroke-width": 1.5
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx("g", {
-            class: "stroke-play",
-            fill: "none",
-            "stroke-width": 1.75,
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-            transform: `translate(${inset} ${inset}) scale(${BADGE.icon / 24})`,
-            children: icon(trophy.id)
-          }, undefined, false, undefined, this)
-        ]
-      }, undefined, true, undefined, this),
+        children: trophyBadge({ id: trophy.id, box: BADGE.box, icon: BADGE.icon, radius: RADIUS.sm })
+      }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx(Line, {
         style: "caption",
         fitted: names[i],
