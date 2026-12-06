@@ -1,8 +1,23 @@
 # Presets
 
-The profile card in each of the 12 presets, in light and in dark. Any preset works with any layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's light or dark setting, as every other example on this page does.
+The profile card in each of the 12 presets, pinned to light and to dark. Any preset works with any layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's light or dark setting instead, as the examples on the other pages do.
 
-## Signal, light
+- [Signal](#signal)
+- [Instrument](#instrument)
+- [Ledger](#ledger)
+- [Monochrome](#monochrome)
+- [High Contrast](#high-contrast)
+- [Matrix](#matrix)
+- [Synthwave](#synthwave)
+- [Sunrise](#sunrise)
+- [Deep Sea](#deep-sea)
+- [Forest](#forest)
+- [Bubblegum](#bubblegum)
+- [Ember](#ember)
+
+## Signal
+
+### Light
 
 ```yaml
 cards:
@@ -15,7 +30,7 @@ cards:
 
 <img src="signal/light-narrow.svg" alt="Profile card, Signal preset, Signal layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Signal, dark
+### Dark
 
 ```yaml
 cards:
@@ -28,7 +43,9 @@ cards:
 
 <img src="signal/dark-narrow.svg" alt="Profile card, Signal preset, Signal layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Instrument, light
+## Instrument
+
+### Light
 
 ```yaml
 cards:
@@ -41,7 +58,7 @@ cards:
 
 <img src="instrument/light-narrow.svg" alt="Profile card, Instrument preset, Instrument layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Instrument, dark
+### Dark
 
 ```yaml
 cards:
@@ -54,7 +71,9 @@ cards:
 
 <img src="instrument/dark-narrow.svg" alt="Profile card, Instrument preset, Instrument layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Ledger, light
+## Ledger
+
+### Light
 
 ```yaml
 cards:
@@ -67,7 +86,7 @@ cards:
 
 <img src="ledger/light-narrow.svg" alt="Profile card, Ledger preset, Ledger layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Ledger, dark
+### Dark
 
 ```yaml
 cards:
@@ -80,7 +99,9 @@ cards:
 
 <img src="ledger/dark-narrow.svg" alt="Profile card, Ledger preset, Ledger layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Monochrome, light
+## Monochrome
+
+### Light
 
 ```yaml
 cards:
@@ -93,7 +114,7 @@ cards:
 
 <img src="monochrome/light-narrow.svg" alt="Profile card, Monochrome preset, Signal layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Monochrome, dark
+### Dark
 
 ```yaml
 cards:
@@ -106,7 +127,9 @@ cards:
 
 <img src="monochrome/dark-narrow.svg" alt="Profile card, Monochrome preset, Signal layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## High Contrast, light
+## High Contrast
+
+### Light
 
 ```yaml
 cards:
@@ -119,7 +142,7 @@ cards:
 
 <img src="high-contrast/light-narrow.svg" alt="Profile card, High Contrast preset, Instrument layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## High Contrast, dark
+### Dark
 
 ```yaml
 cards:
@@ -132,7 +155,9 @@ cards:
 
 <img src="high-contrast/dark-narrow.svg" alt="Profile card, High Contrast preset, Instrument layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Matrix, light
+## Matrix
+
+### Light
 
 ```yaml
 cards:
@@ -145,7 +170,7 @@ cards:
 
 <img src="matrix/light-narrow.svg" alt="Profile card, Matrix preset, Ledger layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Matrix, dark
+### Dark
 
 ```yaml
 cards:
@@ -158,7 +183,9 @@ cards:
 
 <img src="matrix/dark-narrow.svg" alt="Profile card, Matrix preset, Ledger layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Synthwave, light
+## Synthwave
+
+### Light
 
 ```yaml
 cards:
@@ -171,7 +198,7 @@ cards:
 
 <img src="synthwave/light-narrow.svg" alt="Profile card, Synthwave preset, Signal layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Synthwave, dark
+### Dark
 
 ```yaml
 cards:
@@ -184,7 +211,9 @@ cards:
 
 <img src="synthwave/dark-narrow.svg" alt="Profile card, Synthwave preset, Signal layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Sunrise, light
+## Sunrise
+
+### Light
 
 ```yaml
 cards:
@@ -197,7 +226,7 @@ cards:
 
 <img src="sunrise/light-narrow.svg" alt="Profile card, Sunrise preset, Instrument layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Sunrise, dark
+### Dark
 
 ```yaml
 cards:
@@ -210,7 +239,9 @@ cards:
 
 <img src="sunrise/dark-narrow.svg" alt="Profile card, Sunrise preset, Instrument layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Deep Sea, light
+## Deep Sea
+
+### Light
 
 ```yaml
 cards:
@@ -223,7 +254,7 @@ cards:
 
 <img src="deep-sea/light-narrow.svg" alt="Profile card, Deep Sea preset, Ledger layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Deep Sea, dark
+### Dark
 
 ```yaml
 cards:
@@ -236,7 +267,9 @@ cards:
 
 <img src="deep-sea/dark-narrow.svg" alt="Profile card, Deep Sea preset, Ledger layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Forest, light
+## Forest
+
+### Light
 
 ```yaml
 cards:
@@ -249,7 +282,7 @@ cards:
 
 <img src="forest/light-narrow.svg" alt="Profile card, Forest preset, Signal layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Forest, dark
+### Dark
 
 ```yaml
 cards:
@@ -262,7 +295,9 @@ cards:
 
 <img src="forest/dark-narrow.svg" alt="Profile card, Forest preset, Signal layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Bubblegum, light
+## Bubblegum
+
+### Light
 
 ```yaml
 cards:
@@ -275,7 +310,7 @@ cards:
 
 <img src="bubblegum/light-narrow.svg" alt="Profile card, Bubblegum preset, Instrument layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Bubblegum, dark
+### Dark
 
 ```yaml
 cards:
@@ -288,7 +323,9 @@ cards:
 
 <img src="bubblegum/dark-narrow.svg" alt="Profile card, Bubblegum preset, Instrument layout, dark, narrow (410 px), with the same figures." dir="auto">
 
-## Ember, light
+## Ember
+
+### Light
 
 ```yaml
 cards:
@@ -301,7 +338,7 @@ cards:
 
 <img src="ember/light-narrow.svg" alt="Profile card, Ember preset, Ledger layout, light, narrow (410 px), with the same figures." dir="auto">
 
-## Ember, dark
+### Dark
 
 ```yaml
 cards:

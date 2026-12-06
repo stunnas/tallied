@@ -2,11 +2,11 @@
 
 <img src="early-bird.svg" alt="Early Bird trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Commits from 5 to 8 am |
 | Card | Rhythm |
-| Reads | the past year |
+| Reads | The past year |
 | Counts only with | `timezone` set in `tallied.yml` (days and hours count in UTC until then) |
 | Levels | Five, each a stroke in its tally |
 

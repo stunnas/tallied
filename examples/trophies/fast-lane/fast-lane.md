@@ -1,13 +1,13 @@
 # Fast Lane
 
-<img src="fast-lane.svg" alt="Fast Lane trophy tile, drawn at its top level" dir="auto">
+<img src="fast-lane.svg" alt="Fast Lane trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | A median merge under an hour |
 | Card | Pull requests |
-| Reads | the past year |
-| Needs | 11 merges or more |
+| Reads | The past year |
+| Minimum | 11 merges or more |
 | Levels | One: earned or not |
 
 ## Show it on your profile

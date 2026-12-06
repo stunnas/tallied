@@ -2,11 +2,11 @@
 
 <img src="second-pair-of-eyes.svg" alt="Second Pair of Eyes trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Reviews given |
 | Card | Pull requests |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

@@ -1,12 +1,12 @@
 # First Merge
 
-<img src="first-merge.svg" alt="First Merge trophy tile, drawn at its top level" dir="auto">
+<img src="first-merge.svg" alt="First Merge trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | A pull request merged |
 | Card | Pull requests |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | One: earned or not |
 
 ## Show it on your profile

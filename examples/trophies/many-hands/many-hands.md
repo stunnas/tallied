@@ -2,11 +2,11 @@
 
 <img src="many-hands.svg" alt="Many Hands trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Repos with a pull request merged |
 | Card | Pull requests |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

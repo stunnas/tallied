@@ -1,13 +1,13 @@
 # Every Day of the Week
 
-<img src="every-day-of-the-week.svg" alt="Every Day of the Week trophy tile, drawn at its top level" dir="auto">
+<img src="every-day-of-the-week.svg" alt="Every Day of the Week trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Every day of the week over 10% of commits |
 | Card | Rhythm |
-| Reads | the past year |
-| Needs | 10 commits or more |
+| Reads | The past year |
+| Minimum | 10 commits or more |
 | Counts only with | `timezone` set in `tallied.yml` (days and hours count in UTC until then) |
 | Levels | One: earned or not |
 

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 import { TROPHY_GUIDE } from "@tallied/core";
 import { CARD_WIDTHS } from "../card/render.tsx";
 import * as api from "../index.ts";
@@ -16,17 +16,8 @@ import {
   SPLIT,
   scaled,
 } from "./figures.ts";
-import {
-  CARD_FOLDERS,
-  EXAMPLES_DIR,
-  FONTS_DIR,
-  GALLERY_CARDS,
-  galleryFiles,
-  galleryPages,
-  gallerySections,
-  renderGallery,
-  settingsOf,
-} from "./gallery.ts";
+import { CARD_FOLDERS, GALLERY_CARDS, galleryFiles, gallerySections, settingsOf } from "./gallery.ts";
+import { EXAMPLES_DIR, FONTS_DIR, galleryPages, OVERVIEW_TROPHIES, renderGallery } from "./pages.ts";
 import { trophyFiles, trophyPages } from "./trophies.ts";
 
 /** Files a desktop writes into a folder it opens, which git ignores: not part of the gallery. */
@@ -76,12 +67,18 @@ describe("the examples gallery's contents", () => {
     expect(page("night-owl")).toContain("[All trophies](../README.md)");
     // A page says how it's earned in full, though its tile draws the short line.
     expect(page("nine-to-five")).toContain("| How it's earned | 80% or more of commits on weekdays, 9 am to 5 pm |");
-    expect(page("nine-to-five")).toContain("| Needs | 10 commits or more |");
+    expect(page("nine-to-five")).toContain("| Minimum | 10 commits or more |");
+    expect(page("nine-to-five")).toContain("| Levels | One: earned or not |");
+    expect(page("nine-to-five")).toContain('alt="Nine to Five trophy tile, earned"');
+    expect(page("night-owl")).toContain("| Levels | Five, each a stroke in its tally |");
+    expect(page("night-owl")).toContain("| Fact | Detail |");
+    expect(page("well-reviewed")).toContain("| Counts only with | `firstReviewTimes: true` in `tallied.yml`");
+    expect(page("long-gate")).toContain("| Counts only with | `timezone` set in `tallied.yml`");
     expect(page("nine-to-five")).not.toContain("## Levels");
     expect(page("full-tally")).toContain("| 5 | Every week the year touches (52 or 53) |");
     expect(page("tidy-history")).toContain("| 5 | 90% |");
     expect(page("well-reviewed")).toContain("`firstReviewTimes: true`");
-    expect(page("starred")).toContain("| Reads | the stars as they are when the data file is made |");
+    expect(page("starred")).toContain("| Reads | The stars as they are when the data file is made |");
     expect(() => trophyPages(new Map())).toThrow("No alt text for trophies/full-tally/full-tally.svg");
   });
 
@@ -138,6 +135,24 @@ describe("the examples gallery's contents", () => {
     expect(busiest([0, 0])).toEqual([]);
   });
 
+  test("every image and link on every page leads to a file the gallery writes", () => {
+    const alts = new Map([...galleryFiles(), ...trophyFiles()].map((file) => [file.path, "alt"] as const));
+    const pages = new Map([...galleryPages(alts), ...trophyPages(alts)]);
+    const written = new Set([...alts.keys(), ...pages.keys()]);
+    for (const [page, text] of pages) {
+      const targets = [
+        ...[...text.matchAll(/src="([^"]+)"/g)].map((m) => m[1] ?? ""),
+        ...[...text.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? ""),
+      ].filter((target) => !target.startsWith("#") && !/^[a-z]+:/.test(target));
+      for (const target of targets) {
+        const resolved = posix.normalize(posix.join(posix.dirname(page), target.split("#")[0] ?? ""));
+        // The one link out of the gallery is to the Tallied README.
+        const ok = written.has(resolved) || resolved === "../README.md";
+        expect([page, target, ok]).toEqual([page, target, true]);
+      }
+    }
+  });
+
   test("gives each card folder a page, wide then narrow, and the overview a few of each, narrow", () => {
     const alts = new Map(
       [...galleryFiles(), ...trophyFiles()].map((file) => [file.path, 'a "quoted" <card> & more'] as const),
@@ -158,8 +173,16 @@ describe("the examples gallery's contents", () => {
     expect(overview).toContain('<img src="presets/synthwave/dark-narrow.svg"');
     expect(overview).toContain('align="top">');
     expect(overview).toContain('<img src="trophies/night-owl/night-owl.svg"');
-    // Only narrow cards: no wide image on the overview.
-    expect(overview).not.toMatch(/src="(layouts|presets|languages)\/[^"]*[^w].svg"/);
+    // Only narrow cards, and only the few it picks: three layouts, four presets, two language options, the trophies.
+    const cards = [...overview.matchAll(/src="((?:layouts|presets|languages)\/[^"]*)"/g)].map((m) => m[1] ?? "");
+    expect(cards.length).toBe(3 + 4 + 2);
+    for (const src of cards) expect([src, src.endsWith("-narrow.svg")]).toEqual([src, true]);
+    expect([...overview.matchAll(/src="trophies\//g)].length).toBe(OVERVIEW_TROPHIES.length);
+    // Each part's link names where it goes.
+    expect(overview).toContain("[See all presets](presets/README.md)");
+    // The presets page lists its presets, each with light and dark under it.
+    expect(presets).toContain("- [Synthwave](#synthwave)");
+    expect(presets).toContain("## Synthwave\n\n### Light");
     expect(() => galleryPages(new Map())).toThrow("No alt text for layouts/signal/rhythm.svg");
   });
 });

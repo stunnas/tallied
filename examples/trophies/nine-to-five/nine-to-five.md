@@ -1,13 +1,13 @@
 # Nine to Five
 
-<img src="nine-to-five.svg" alt="Nine to Five trophy tile, drawn at its top level" dir="auto">
+<img src="nine-to-five.svg" alt="Nine to Five trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | 80% or more of commits on weekdays, 9 am to 5 pm |
 | Card | Rhythm |
-| Reads | the past year |
-| Needs | 10 commits or more |
+| Reads | The past year |
+| Minimum | 10 commits or more |
 | Counts only with | `timezone` set in `tallied.yml` (days and hours count in UTC until then) |
 | Levels | One: earned or not |
 

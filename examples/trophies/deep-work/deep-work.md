@@ -2,11 +2,11 @@
 
 <img src="deep-work.svg" alt="Deep Work trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Coding sessions over 2 hours |
 | Card | Rhythm |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

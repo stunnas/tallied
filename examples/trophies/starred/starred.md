@@ -2,11 +2,11 @@
 
 <img src="starred.svg" alt="Starred trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Stars on your most-starred public or named repo |
 | Card | Projects |
-| Reads | the stars as they are when the data file is made |
+| Reads | The stars as they are when the data file is made |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

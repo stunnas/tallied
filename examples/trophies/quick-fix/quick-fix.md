@@ -2,11 +2,11 @@
 
 <img src="quick-fix.svg" alt="Quick Fix trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Coding sessions under 30 minutes |
 | Card | Rhythm |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

@@ -1,13 +1,12 @@
 // The trophies part of the examples gallery: examples/trophies/ holds an index of every trophy (README.md), and for each
 // trophy a folder of its own with its tile (<id>/<id>.svg, trophy-tile.tsx, drawn at its top level) and a page saying
-// how it's earned (<id>/<id>.md). What
-// each trophy is and how it's earned comes from core's TROPHY_GUIDE, the one place the rules are written, so the pages
-// can't drift from them; gallery.ts draws and writes these with the rest of the gallery.
+// how it's earned (<id>/<id>.md). What each trophy is and how it's earned comes from core's TROPHY_GUIDE, the one place
+// the rules are written, so the pages can't drift from them; pages.ts draws and writes these with the rest.
 
 import { SHOWN_TROPHIES, TROPHY_CARDS, TROPHY_GUIDE, type TrophyGuide } from "@tallied/core";
 import type { CardLook, CardSpec } from "../card/render.tsx";
 import { type TrophyTileFigures, trophyTile } from "../cards/trophy-tile.tsx";
-import { anchor, CARD_TITLES, img } from "./shared.ts";
+import { altOf, anchor, CARD_TITLES, img } from "./shared.ts";
 
 /** The folder under examples/ the trophies go in. */
 export const TROPHIES_DIR = "trophies";
@@ -44,13 +43,25 @@ export function trophyFigures(guide: TrophyGuide): TrophyTileFigures {
 }
 
 /** Each trophy's own folder under examples/trophies/ holds its tile and its page, both named for it. */
-const tilePath = (guide: TrophyGuide) => `${TROPHIES_DIR}/${guide.id}/${guide.id}.svg`;
-const pagePath = (guide: TrophyGuide) => `${TROPHIES_DIR}/${guide.id}/${guide.id}.md`;
+const tilePath = (id: string) => `${TROPHIES_DIR}/${id}/${id}.svg`;
+const pagePath = (id: string) => `${TROPHIES_DIR}/${id}/${id}.md`;
+
+/** A path under examples/ as written from a page in `dir` (examples/ itself is ""). */
+const fromDir = (dir: string, path: string) => (dir === "" ? path : path.slice(dir.length + 1));
+
+/**
+ * A trophy's tile, linking to its page, as a page in `dir` under examples/ writes it: "" for the overview, "trophies"
+ * for the index. Tiles side by side line up at their tops. `alts` gives each tile's alt text, by its path.
+ */
+export function trophyLink(id: string, alts: ReadonlyMap<string, string>, dir: string): string {
+  const tile = tilePath(id);
+  return `[${img(fromDir(dir, tile), altOf(alts, tile), true)}](${fromDir(dir, pagePath(id))})`;
+}
 
 /** Each trophy's tile, by its path under examples/, drawn at its top level. */
 export function trophyFiles(): readonly { readonly path: string; readonly spec: CardSpec }[] {
   return TROPHY_GUIDE.map((guide) => ({
-    path: tilePath(guide),
+    path: tilePath(guide.id),
     spec: trophyTile(trophyFigures(guide), { ...LOOK, width: "narrow" }),
   }));
 }
@@ -61,18 +72,21 @@ const NEEDS: Record<TrophyGuide["needs"][number], string> = {
   firstReviewTimes: "`firstReviewTimes: true` in `tallied.yml` (it reads others' first reviews of your pull requests)",
 };
 
+/** A sentence's start in capitals: "The past year". */
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * One trophy's page, examples/trophies/<id>/<id>.md: its tile, then its facts in a table (how it's earned, its card,
  * what it reads, its minimum and the setting it needs, where it has them), its levels, and how to show it.
  */
 function trophyPage(guide: TrophyGuide): string {
   // The facts follow in words, so the image's alt text only says what it is.
-  const alt = `${guide.name} trophy tile, drawn at its top level`;
+  const alt = `${guide.name} trophy tile, ${guide.levels === undefined ? "earned" : "drawn at its top level"}`;
   const facts: (readonly [string, string])[] = [
     ["How it's earned", guide.detail],
     ["Card", CARD_TITLES[guide.card]],
-    ["Reads", guide.span ?? "the past year"],
-    ...(guide.from === undefined ? [] : [["Needs", guide.from] as const]),
+    ["Reads", capitalized(guide.span ?? "the past year")],
+    ...(guide.from === undefined ? [] : [["Minimum", capitalized(guide.from)] as const]),
     ...guide.needs.map((setting) => ["Counts only with", NEEDS[setting]] as const),
     ["Levels", guide.levels === undefined ? "One: earned or not" : "Five, each a stroke in its tally"],
   ];
@@ -81,7 +95,7 @@ function trophyPage(guide: TrophyGuide): string {
     "",
     img(`${guide.id}.svg`, alt),
     "",
-    "| | |",
+    "| Fact | Detail |",
     "| --- | --- |",
     ...facts.map(([label, value]) => `| ${label} | ${value} |`),
     "",
@@ -134,11 +148,7 @@ function trophyIndex(alts: ReadonlyMap<string, string>): string {
   ];
   for (const card of TROPHY_CARDS) {
     lines.push(`## ${CARD_TITLES[card]}`, "");
-    const links = TROPHY_GUIDE.filter((g) => g.card === card).map((guide) => {
-      const alt = alts.get(tilePath(guide));
-      if (alt === undefined) throw new Error(`No alt text for ${tilePath(guide)}`);
-      return `[${img(`${guide.id}/${guide.id}.svg`, alt, true)}](${guide.id}/${guide.id}.md)`;
-    });
+    const links = TROPHY_GUIDE.filter((g) => g.card === card).map((guide) => trophyLink(guide.id, alts, TROPHIES_DIR));
     for (let i = 0; i < links.length; i += 2) lines.push(links.slice(i, i + 2).join(" "), "");
   }
   lines.push("[All examples](../README.md)", "");
@@ -148,6 +158,6 @@ function trophyIndex(alts: ReadonlyMap<string, string>): string {
 /** The trophies' Markdown files, by path under examples/: the index and each trophy's page. */
 export function trophyPages(alts: ReadonlyMap<string, string>): Map<string, string> {
   const pages = new Map<string, string>([[`${TROPHIES_DIR}/README.md`, trophyIndex(alts)]]);
-  for (const guide of TROPHY_GUIDE) pages.set(pagePath(guide), trophyPage(guide));
+  for (const guide of TROPHY_GUIDE) pages.set(pagePath(guide.id), trophyPage(guide));
   return pages;
 }

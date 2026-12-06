@@ -2,11 +2,11 @@
 
 <img src="docs-keeper.svg" alt="Docs Keeper trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Commits typed docs |
 | Card | Commit style |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

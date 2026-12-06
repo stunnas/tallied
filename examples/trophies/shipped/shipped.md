@@ -1,12 +1,12 @@
 # Shipped
 
-<img src="shipped.svg" alt="Shipped trophy tile, drawn at its top level" dir="auto">
+<img src="shipped.svg" alt="Shipped trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | A release published |
 | Card | Projects |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | One: earned or not |
 
 ## Show it on your profile

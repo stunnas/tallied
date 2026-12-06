@@ -1,13 +1,13 @@
 # Small Steps
 
-<img src="small-steps.svg" alt="Small Steps trophy tile, drawn at its top level" dir="auto">
+<img src="small-steps.svg" alt="Small Steps trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | A median commit under 50 lines |
 | Card | Commit style |
-| Reads | the past year |
-| Needs | 10 commits or more |
+| Reads | The past year |
+| Minimum | 10 commits or more |
 | Levels | One: earned or not |
 
 ## Show it on your profile

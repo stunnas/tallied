@@ -2,11 +2,11 @@
 
 <img src="followed.svg" alt="Followed trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Followers |
 | Card | Projects |
-| Reads | the followers as they are when the data file is made |
+| Reads | The followers as they are when the data file is made |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

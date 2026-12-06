@@ -1,13 +1,13 @@
 # Thorough
 
-<img src="thorough.svg" alt="Thorough trophy tile, drawn at its top level" dir="auto">
+<img src="thorough.svg" alt="Thorough trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | 2 comments per review |
 | Card | Pull requests |
-| Reads | the past year |
-| Needs | 11 reviews or more |
+| Reads | The past year |
+| Minimum | 11 reviews or more |
 | Levels | One: earned or not |
 
 ## Show it on your profile

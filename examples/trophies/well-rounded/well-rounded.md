@@ -1,13 +1,13 @@
 # Well Rounded
 
-<img src="well-rounded.svg" alt="Well Rounded trophy tile, drawn at its top level" dir="auto">
+<img src="well-rounded.svg" alt="Well Rounded trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Three languages, each over 10% of lines changed |
 | Card | Languages |
-| Reads | the past year |
-| Needs | 1,000 lines changed or more |
+| Reads | The past year |
+| Minimum | 1,000 lines changed or more |
 | Levels | One: earned or not |
 
 ## Show it on your profile

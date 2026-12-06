@@ -1,12 +1,12 @@
 # Comeback
 
-<img src="comeback.svg" alt="Comeback trophy tile, drawn at its top level" dir="auto">
+<img src="comeback.svg" alt="Comeback trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Active again after 30 or more days with none |
 | Card | Activity |
-| Reads | the past year |
+| Reads | The past year |
 | Counts only with | `timezone` set in `tallied.yml` (days and hours count in UTC until then) |
 | Levels | One: earned or not |
 

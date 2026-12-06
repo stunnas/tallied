@@ -29,5 +29,12 @@ export function anchor(heading: string): string {
  * `top`, so cards of different heights line up at their tops (GitHub keeps `align`).
  */
 export function img(path: string, alt: string, top = false): string {
-  return `<img src="${path}" alt="${escapeAttribute(alt)}" dir="auto"${top ? ' align="top"' : ""}>`;
+  return `<img src="${escapeAttribute(path)}" alt="${escapeAttribute(alt)}" dir="auto"${top ? ' align="top"' : ""}>`;
+}
+
+/** A drawn file's alt text, by its path under examples/; a file not drawn is a mistake, so it throws. */
+export function altOf(alts: ReadonlyMap<string, string>, path: string): string {
+  const alt = alts.get(path);
+  if (alt === undefined) throw new Error(`No alt text for ${path}`);
+  return alt;
 }

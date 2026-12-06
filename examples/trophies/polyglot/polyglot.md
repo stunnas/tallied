@@ -2,11 +2,11 @@
 
 <img src="polyglot.svg" alt="Polyglot trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Languages with lines changed |
 | Card | Languages |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

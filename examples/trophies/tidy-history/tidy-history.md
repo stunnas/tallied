@@ -2,12 +2,12 @@
 
 <img src="tidy-history.svg" alt="Tidy History trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Share of commits following Conventional Commits |
 | Card | Commit style |
-| Reads | the past year |
-| Needs | 10 commits or more |
+| Reads | The past year |
+| Minimum | 10 commits or more |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

@@ -2,12 +2,12 @@
 
 <img src="test-minded.svg" alt="Test Minded trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Share of lines changed in test files |
 | Card | Projects |
-| Reads | the past year |
-| Needs | 1,000 lines changed or more |
+| Reads | The past year |
+| Minimum | 1,000 lines changed or more |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

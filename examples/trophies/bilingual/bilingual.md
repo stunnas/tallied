@@ -1,13 +1,13 @@
 # Bilingual
 
-<img src="bilingual.svg" alt="Bilingual trophy tile, drawn at its top level" dir="auto">
+<img src="bilingual.svg" alt="Bilingual trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Two languages, each over 30% of lines changed |
 | Card | Languages |
-| Reads | the past year |
-| Needs | 1,000 lines changed or more |
+| Reads | The past year |
+| Minimum | 1,000 lines changed or more |
 | Levels | One: earned or not |
 
 ## Show it on your profile

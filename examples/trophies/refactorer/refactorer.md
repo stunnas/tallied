@@ -2,11 +2,11 @@
 
 <img src="refactorer.svg" alt="Refactorer trophy tile, drawn at its top level" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | Commits typed refactor |
 | Card | Commit style |
-| Reads | the past year |
+| Reads | The past year |
 | Levels | Five, each a stroke in its tally |
 
 ## Levels

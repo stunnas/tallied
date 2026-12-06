@@ -1,13 +1,13 @@
 # Specialist
 
-<img src="specialist.svg" alt="Specialist trophy tile, drawn at its top level" dir="auto">
+<img src="specialist.svg" alt="Specialist trophy tile, earned" dir="auto">
 
-| | |
+| Fact | Detail |
 | --- | --- |
 | How it's earned | 80% or more of lines changed in one language |
 | Card | Languages |
-| Reads | the past year |
-| Needs | 1,000 lines changed or more |
+| Reads | The past year |
+| Minimum | 1,000 lines changed or more |
 | Levels | One: earned or not |
 
 ## Show it on your profile
