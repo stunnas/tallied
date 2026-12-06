@@ -464,6 +464,14 @@ describe("countCommits on hand-written history", () => {
     expect(day?.languages).toEqual([]);
   });
 
+  test("counts a .tsx file as TypeScript, in one entry with a .ts file the same day", () => {
+    const files = [
+      { path: "src/a.ts", added: 3, removed: 1 },
+      { path: "src/B.tsx", added: 4, removed: 2 },
+    ];
+    expect(run([commit({ files })])[0]?.languages).toEqual([{ name: "TypeScript", added: 7, removed: 3 }]);
+  });
+
   test("puts a file with no known language in Other", () => {
     expect(run([commit({ files: [{ path: "data/x.acme", added: 2, removed: 0 }] })])[0]?.languages).toEqual([
       { name: "Other", added: 2, removed: 0 },
