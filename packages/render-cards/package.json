@@ -2,7 +2,7 @@
   "name": "@tallied/render-cards",
   "private": true,
   "type": "module",
-  "description": "Renders cards to SVG from TSX through its own JSX runtime, with the token file's colors and type and the presets' fonts, and when a card's text needs them pinned Noto fonts for other scripts downloaded and checked by SHA-256, subset and embedded under neutral names; measures and fits text with HarfBuzz's shaper; escapes outside text and checks every card against an allow-list. Renders the profile, Languages, Activity, Rhythm, Pull requests, Commit style and Projects cards from figures core works out from the data file, each in three layouts, with each language's logo, as its owner allows or, for some, as the maintainer chose; the other cards come next.",
+  "description": "Renders cards to SVG from TSX through its own JSX runtime, with the token file's colors and type and the presets' fonts, and when a card's text needs them pinned Noto fonts for other scripts downloaded and checked by SHA-256, subset and embedded under neutral names; measures and fits text with HarfBuzz's shaper; escapes outside text and checks every card against an allow-list. Renders the profile, Languages, Activity, Rhythm, Pull requests, Commit style, Projects and Public and private cards from figures core works out from the data file, each in three layouts, with each language's logo, as its owner allows or, for some, as the maintainer chose. Also draws the examples gallery in the repo's examples/ folder from made-up figures (bun run examples).",
   "exports": {
     ".": "./src/index.ts",
     "./jsx-runtime": "./src/jsx/jsx-runtime.ts",
