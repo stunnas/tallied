@@ -31600,9 +31600,9 @@ function key(ctx, t, w) {
             class: "stroke-accent",
             "stroke-dasharray": DASH,
             x1: swatch / 2,
-            y1: 2,
+            y1: SPACE[1],
             x2: swatch / 2,
-            y2: height - 2,
+            y2: height - SPACE[1],
             "stroke-width": STROKE,
             "stroke-linecap": "round"
           }, undefined, false, undefined, this),
@@ -32181,7 +32181,7 @@ function pills(ctx, t, w) {
     transform: `translate(${laid.at[i]?.x ?? 0} ${laid.at[i]?.y ?? 0})`,
     children: [
       /* @__PURE__ */ jsx("rect", {
-        class: `fill-accent-soft${pill.outlined ? " stroke-play" : ""}`,
+        class: `fill-accent-soft${pill.outlined ? pill.elsewhere === true ? " stroke-text-muted" : " stroke-play" : ""}`,
         width: widths[i],
         height,
         rx: height / 2,
@@ -32214,7 +32214,7 @@ function textsOf4(figures, look) {
       { text: plural2(figures.prsMerged, "PR merged", "PRs merged"), outlined: false },
       { text: plural2(figures.reviews, "review", "reviews"), outlined: false },
       { text: `${count(figures.streak)}-day streak`, outlined },
-      ...look.layout === "signal" && figures.elsewhere !== undefined ? [{ text: `${count(figures.elsewhere)} elsewhere`, outlined: true }] : []
+      ...look.layout === "signal" && figures.elsewhere !== undefined ? [{ text: `${count(figures.elsewhere)} elsewhere`, outlined: true, elsewhere: true }] : []
     ],
     figures: [
       {
@@ -32242,7 +32242,7 @@ function description4(figures, t) {
   const languages = t.languages.length === 0 ? "no languages yet" : t.languages.map((l) => l.text).join(", ");
   const trophies = t.trophies.length === 0 ? "" : ` Trophies: ${t.trophies.join(", ")}.`;
   const commits = plural2(figures.commits, "commit", "commits");
-  const pills = t.pills.filter((p) => !p.text.endsWith(" elsewhere")).map((p) => p.text).join(", ");
+  const pills = t.pills.filter((p) => p.elsewhere !== true).map((p) => p.text).join(", ");
   const elsewhere = figures.elsewhere === undefined ? "" : ` ${plural2(figures.elsewhere, "contribution", "contributions")} in private repos no source reads, counted by GitHub.`;
   const repos = figures.scope !== undefined ? "" : figures.repos.private === undefined ? ` ${plural2(figures.repos.public, "public repo", "public repos")} (private work counted, not named).` : ` ${plural2(figures.repos.public + figures.repos.private, "repo", "repos")}, ${count(figures.repos.private)} of them private (counted, not named).`;
   return `@${figures.login}${spokenFor(figures.scope)}, past year: ${commits} (merge commits skipped), ${pills}. Languages: ${languages}.${trophies}${repos}${elsewhere}`;
