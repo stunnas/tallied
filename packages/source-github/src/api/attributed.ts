@@ -63,7 +63,12 @@ export async function attributedCommits(
     const branch = data.node.defaultBranchRef;
     if (branch === null) return shas;
     const history = branch?.target?.history;
-    if (history === undefined || !Array.isArray(history.nodes))
+    if (
+      history === undefined ||
+      !Array.isArray(history.nodes) ||
+      typeof history.pageInfo?.hasNextPage !== "boolean" ||
+      (history.pageInfo.endCursor !== null && typeof history.pageInfo.endCursor !== "string")
+    )
       throw new SourceError(`source ${label}: GitHub's answer for a repo's commits was malformed`);
     for (const { oid, author } of history.nodes) {
       if (typeof oid !== "string" || !/^[0-9a-f]{40}$/.test(oid))

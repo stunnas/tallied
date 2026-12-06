@@ -80,7 +80,10 @@ export interface CollectInput {
   readonly config: ResolvedConfig;
   /** One per source in the config, matched by label. */
   readonly sources: readonly SourceToken[];
-  /** TALLIED_EMAILS: the addresses the user commits with. */
+  /**
+   * TALLIED_EMAILS, optional and possibly empty: addresses GitHub doesn't link to the user's account, and co-author
+   * addresses, since attribution (api/attributed.ts) covers the rest. They're also the addresses the leak test scans for.
+   */
   readonly emails: readonly string[];
   /** The account that owns the user's Tallied repo, which is always named. */
   readonly talliedOwner: string;

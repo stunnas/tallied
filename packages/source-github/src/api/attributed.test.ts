@@ -48,6 +48,7 @@ describe("attributedCommits", () => {
     ["no history", { data: { node: { defaultBranchRef: { target: {} } } } }, MALFORMED],
     ["an ID that isn't a full SHA", page(["abc"], null), MALFORMED],
     ["a next page with no cursor", history([], { hasNextPage: true, endCursor: null }), MALFORMED],
+    ["no page info", { data: { node: { defaultBranchRef: { target: { history: { nodes: [] } } } } } }, MALFORMED],
   ])("stops, naming only the source, on %s", async (_, answer, message) => {
     const github = fakeGithub({ graphql: { Attributed: () => answer } });
     await expect(attributedCommits(fakeClient(github), "s1", "R_x", ME.id)).rejects.toThrow(`source s1: ${message}`);

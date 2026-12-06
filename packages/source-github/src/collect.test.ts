@@ -755,6 +755,26 @@ describe("collect", () => {
     await expect(collect(input)).rejects.toThrow(TypeError);
   });
 
+  test("stops before cloning when GitHub won't say which of a repo's commits are the user's, naming only the source", async () => {
+    const { input, clones } = setup();
+    await expect(
+      collect({
+        ...input,
+        clientFor: (token) => {
+          const client = (input.clientFor as (token: string) => Client)(token);
+          return {
+            ...client,
+            graphql: (q, variables) =>
+              q.includes("query Attributed")
+                ? Promise.resolve({ data: { node: null } as never, errors: [] })
+                : client.graphql(q, variables),
+          };
+        },
+      }),
+    ).rejects.toThrow("source s1: GitHub didn't return a repo for its commits");
+    expect(clones).toEqual([]);
+  });
+
   test("stops on a repo whose history can't be read, naming only the source", async () => {
     const { ReadRepoError } = await import("./git/read-repo.ts");
     const { input } = setup({
