@@ -1,19 +1,11 @@
-// The examples gallery: every card in each layout, every preset in light and dark, and the language options, each at
-// both widths, drawn from the made-up figures in figures.ts, and every trophy's tile and page (trophies.ts).
-// renderGallery() draws it all; scripts/examples.ts writes
-// the result into the repo's examples/ folder, and gallery.test.ts fails when that folder differs from it, so a change
-// to how cards look updates the gallery in the same PR (bun run examples).
+// The examples gallery's cards: every card in each layout, every preset in light and dark, and the language options,
+// drawn from the made-up figures in figures.ts at both widths, in the folders pages.ts gives each a page. The trophies
+// are in trophies.ts. pages.ts's renderGallery() draws it all; scripts/examples.ts writes it into the repo's examples/
+// folder, and gallery.test.ts fails when that folder differs, so a change to how cards look updates the gallery in the
+// same PR (bun run examples).
 
-import { join } from "node:path";
-import {
-  CARD_LAYOUTS,
-  CARD_WIDTHS,
-  type CardLayout,
-  type CardLook,
-  type CardSpec,
-  renderCard,
-} from "../card/render.tsx";
-import { CARD, CARD_MODES, PRESETS, type Preset } from "../card/theme.ts";
+import { CARD_LAYOUTS, CARD_WIDTHS, type CardLayout, type CardLook, type CardSpec } from "../card/render.tsx";
+import { CARD_MODES, PRESETS, type Preset } from "../card/theme.ts";
 import { activityCard } from "../cards/activity.tsx";
 import { commitStyleCard } from "../cards/commit-style.tsx";
 import { languagesCard } from "../cards/languages.tsx";
@@ -24,8 +16,7 @@ import { rhythmCard } from "../cards/rhythm.tsx";
 import { PRESET_COLORED } from "../cards/shared/language-colors.ts";
 import { splitCard } from "../cards/split.tsx";
 import { ACTIVITY, COMMIT_STYLE, LANGUAGES, PROFILE, PROJECTS, PULL_REQUESTS, RHYTHM, SPLIT } from "./figures.ts";
-import { anchor, CARD_TITLES, img } from "./shared.ts";
-import { TROPHIES_DIR, trophyFiles, trophyPages } from "./trophies.ts";
+import { CARD_TITLES } from "./shared.ts";
 
 /** Each card: the file name a run publishes it under, its title, its renderer, and how to draw it in a look. */
 export const GALLERY_CARDS = [
@@ -78,8 +69,10 @@ function card(file: GalleryCard["file"]): GalleryCard {
 }
 
 /** One example: its heading, its exact settings, what it shows (for alt text), its path, and its look. */
-interface Example {
+export interface Example {
   readonly caption: string;
+  /** The heading it's grouped under on its page, such as its preset: its caption then goes under it. */
+  readonly group?: string;
   /** A sentence under the caption, when the look needs one. */
   readonly note?: string;
   /** The `tallied.yml` lines that give this look, when they differ from the section's. */
@@ -92,8 +85,14 @@ interface Example {
   readonly look: Omit<CardLook, "width">;
 }
 
-interface Section {
-  readonly heading: string;
+/** The folders under examples/ the cards go in, each with its own page (README.md, pages.ts). */
+export const CARD_FOLDERS = ["layouts", "presets", "languages"] as const;
+export type CardFolder = (typeof CARD_FOLDERS)[number];
+
+export interface Section {
+  readonly folder: CardFolder;
+  /** The section's heading, for a page of several sections (the layouts); a page of one takes its folder's title. */
+  readonly heading?: string;
   readonly intro: string;
   /** The `tallied.yml` lines every example in the section shares. */
   readonly yaml?: string;
@@ -107,19 +106,12 @@ const LAYOUT_SHAPES: Record<CardLayout, string> = {
 };
 
 /** A layout's or preset's display name: tallied.yml's kebab-case value in title case. */
-function displayName(value: string): string {
+export function displayName(value: string): string {
   return value
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
-
-/** Where the gallery lives (the repo's examples/ folder) and the fonts it's drawn with, found from this file. */
-export const EXAMPLES_DIR = join(import.meta.dir, "..", "..", "..", "..", "examples");
-export const FONTS_DIR = new URL("../../fonts/", import.meta.url);
-
-const WIDE = CARD.widths.wide;
-const NARROW = CARD.widths.narrow;
 
 /** The look keys tallied.yml sets under `cards`, in the order the settings show them. */
 const LOOK_KEY_ORDER: Record<Exclude<keyof CardLook, "width">, number> = {
@@ -157,13 +149,14 @@ export function gallerySections(): readonly Section[] {
   const layouts: Section[] = CARD_LAYOUTS.map((layout) => {
     const look = { layout, preset: layout, mode: "auto" } as const;
     return {
+      folder: "layouts",
       heading: `${displayName(layout)} layout`,
       intro: `${LAYOUT_SHAPES[layout]}. All ${GALLERY_CARDS.length} cards, with the ${displayName(layout)} preset.`,
       yaml: settingsOf(look),
       examples: GALLERY_CARDS.map((c) => ({
         caption: c.title,
         label: `${c.title} card, ${displayName(layout)} layout and preset`,
-        path: `layouts/${layout}/${c.file}`,
+        path: `${"layouts" satisfies CardFolder}/${layout}/${c.file}`,
         card: c,
         look,
       })),
@@ -172,20 +165,21 @@ export function gallerySections(): readonly Section[] {
 
   const profile = card("profile");
   const presets: Section = {
-    heading: "Presets in light and dark",
+    folder: "presets",
     intro:
-      `The profile card in each of the ${PRESETS.length} presets, in light and in dark. Any preset works with any ` +
-      "layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's " +
-      "light or dark setting, as every other example on this page does.",
+      `The profile card in each of the ${PRESETS.length} presets, pinned to light and to dark. Any preset works with ` +
+      "any layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's " +
+      "light or dark setting instead, as the examples on the other pages do.",
     examples: PRESETS.flatMap((preset: Preset, i) => {
       const layout = CARD_LAYOUTS[i % CARD_LAYOUTS.length] ?? "signal";
       return FIXED_MODES.map((mode) => {
         const look = { layout, preset, mode };
         return {
-          caption: `${displayName(preset)}, ${mode}`,
+          group: displayName(preset),
+          caption: displayName(mode),
           yaml: settingsOf(look),
           label: `Profile card, ${displayName(preset)} preset, ${displayName(layout)} layout, ${mode}`,
-          path: `presets/${preset}-${mode}`,
+          path: `${"presets" satisfies CardFolder}/${preset}/${mode}`,
           card: profile,
           look,
         };
@@ -201,14 +195,14 @@ export function gallerySections(): readonly Section[] {
       ...(note === "" ? {} : { note }),
       yaml: settingsOf(look),
       label: `Languages card, Signal preset, ${what}`,
-      path: `languages/${path}`,
+      path: `${"languages" satisfies CardFolder}/${path}`,
       card: languages,
       look,
     };
   };
   const presetColored = PRESET_COLORED.map(displayName).join(" and ");
   const languageOptions: Section = {
-    heading: "Language colors and marks",
+    folder: "languages",
     intro:
       "The Languages card in the Signal preset, one option at a time. Each language in its own color with its " +
       `logo is the default for every preset except ${presetColored}, which take the preset's colors.`,
@@ -245,65 +239,4 @@ export function galleryFiles(): readonly { readonly path: string; readonly spec:
       })),
     ),
   );
-}
-
-/**
- * The gallery's README. Each example's wide image has alt text that names its look and width, then the card's own
- * description of its figures; the narrow one names its look and width only, since its figures are the same.
- * `alts` gives each wide file's own alt text, by its path under examples/.
- */
-export function galleryReadme(alts: ReadonlyMap<string, string>): string {
-  const lines = [
-    "# Examples",
-    "",
-    `Every Tallied card in each layout, the profile card in all ${PRESETS.length} presets in light and dark, the`,
-    `Languages card's color and logo options, and every trophy. Each card is shown wide (${WIDE} px), then narrow`,
-    `(${NARROW} px); trophy tiles are narrow only. The figures`,
-    "are made up, so they show no one's real activity: one invented year, the same on every card. Commit totals skip",
-    "merge commits, while the charts of commits by hour and weekday include them, as on real cards.",
-    "",
-    "The `tallied.yml` lines above each example give its look; the Tallied README's",
-    '["Make it yours"](../README.md#make-it-yours) explains each setting.',
-    "",
-    "These files are generated: run `bun run examples` from the repo root after changing how cards look. A test",
-    "fails when they're out of date.",
-    "",
-    ...gallerySections().map((section) => `- [${section.heading}](#${anchor(section.heading)})`),
-    `- [Trophies](${TROPHIES_DIR}/README.md): every trophy, how it's earned and its levels, each on its own page`,
-    "",
-  ];
-  for (const section of gallerySections()) {
-    lines.push(`## ${section.heading}`, "", section.intro, "");
-    if (section.yaml !== undefined) lines.push("```yaml", section.yaml, "```", "");
-    for (const example of section.examples) {
-      const wide = `${example.path}.svg`;
-      const own = alts.get(wide);
-      if (own === undefined) throw new Error(`No alt text for ${wide}`);
-      lines.push(`### ${example.caption}`, "");
-      if (example.note !== undefined) lines.push(example.note, "");
-      if (example.yaml !== undefined) lines.push("```yaml", example.yaml, "```", "");
-      lines.push(
-        img(wide, `${example.label}, wide (${WIDE} px). ${own}`),
-        "",
-        img(`${example.path}-narrow.svg`, `${example.label}, narrow (${NARROW} px), with the same figures.`),
-        "",
-      );
-    }
-  }
-  return lines.join("\n");
-}
-
-/** Draws the whole gallery: every file by its path under examples/, the cards, the trophies and their pages. */
-export async function renderGallery(fontsDir: URL): Promise<Map<string, string>> {
-  const files = new Map<string, string>();
-  const alts = new Map<string, string>();
-  for (const file of [...galleryFiles(), ...trophyFiles()]) {
-    // No remote fonts: the made-up figures need only the fonts the repo keeps.
-    const drawn = await renderCard(file.spec, fontsDir);
-    files.set(file.path, drawn.svg);
-    alts.set(file.path, drawn.alt);
-  }
-  files.set("README.md", galleryReadme(alts));
-  for (const [path, text] of trophyPages(alts)) files.set(path, text);
-  return files;
 }
