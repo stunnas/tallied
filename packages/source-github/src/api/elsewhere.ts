@@ -10,8 +10,8 @@
 // does that sum, never below 0. The workflow's own token reads no private repo when the Tallied repo is public, which
 // privateRepoAccess checks before its count is used; otherwise, with several sources, the counts aren't read.
 //
-// With one source, its token's count also holds the work in its owner's private repos the token leaves out (an App
-// install's or fine-grained token's repo selection): those count here too, unnamed.
+// Each source's count also holds the work in its owner's private repos its token leaves out (an App install's or
+// fine-grained token's repo selection), so those count here too, unnamed, with any number of sources.
 
 import type { Client } from "./client.ts";
 import { query, SourceError } from "./errors.ts";
@@ -22,7 +22,8 @@ const INSTALLATION_REPOS_PATH = "/installation/repositories?per_page=100";
 /**
  * Whether the token can read a private repo: "none" when its installation lists only repos GitHub marks public, "some"
  * when it lists any other, and "unknown" when GitHub refuses the read (the token isn't an installation's), doesn't
- * answer, answers something else, or lists more repos than one page, all of which the check treats as a stop.
+ * answer, answers something else, or lists more repos than one page: anything but "none" isn't proven public, so the
+ * live check stops and collect skips several sources' contributions elsewhere.
  */
 export async function privateRepoAccess(client: Client): Promise<"none" | "some" | "unknown"> {
   let answer: { total_count?: unknown; repositories?: unknown };

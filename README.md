@@ -128,8 +128,8 @@ user's profile shows private contributions (its "Include private contributions o
 by whole UTC days, so they don't follow the file's time zone. Each source's token sees its own owner's private repos, so
 with several sources the run adds up their counts and takes away, once for each source beyond the first, the count seen
 by the workflow's own token, which reads no private repo when the Tallied repo is public; the run checks that, and
-with a private Tallied repo several sources' contributions elsewhere aren't read (`packages/source-github/src/api/elsewhere.ts`). With one source,
-its owner's private repos that its App install or fine-grained token leaves out count here too, unnamed. The figure is
+with a private Tallied repo several sources' contributions elsewhere aren't read (`packages/source-github/src/api/elsewhere.ts`). Every source's
+owner's private repos that its App install or fine-grained token leaves out count here too, unnamed. The figure is
 GitHub's own and may differ from Tallied's counts. Their first
 publish waits for an approving run, like the Split card's.
 
