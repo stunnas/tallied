@@ -1,7 +1,10 @@
 // Turns a repo's parsed history into the user's daily commits and lines. The rules:
 //
-// - Whose: a commit is the user's when its author or a co-author has an email in TALLIED_EMAILS or the user's GitHub
-//   noreply address (`<id>+<login>@` or `<login>@users.noreply.github.com`), compared without case. A commit whose
+// - Whose: a commit is the user's when GitHub attributes it to them (api/attributed.ts: its author email is one they
+//   verified on their account), or when its author or a co-author has an email in TALLIED_EMAILS or the user's GitHub
+//   noreply address (`<id>+<login>@` or `<login>@users.noreply.github.com`), compared without case. So TALLIED_EMAILS
+//   is optional: it adds addresses GitHub doesn't link to the account, and co-authors, whom attribution doesn't cover.
+//   On an attributed commit, the author's address counts as the user's for the co-author rule below. A commit whose
 //   author is a bot ([bot] noreply addresses, or a name ending in [bot]) is left out entirely, co-authors included,
 //   which also leaves out Tallied's own commits.
 // - Commits: each of the user's commits counts once, merges included, on the day of its author date in the configured
@@ -52,6 +55,8 @@ export interface Identity {
   readonly emails: readonly string[];
   /** The user's GitHub login, for their noreply address. */
   readonly login: string;
+  /** The full SHAs of the repo's commits GitHub attributes to the user (api/attributed.ts), when read. */
+  readonly attributed?: ReadonlySet<string>;
 }
 
 export interface CountOptions {
@@ -119,10 +124,20 @@ function peopleOn(commit: LogCommit): Set<string> {
   return people;
 }
 
+/** The people on a commit who are the user: by address, and its author when GitHub attributes the commit to them. */
+function minePeople(identity: Identity): (commit: LogCommit, people: ReadonlySet<string>) => string[] {
+  const isMine = mineTest(identity);
+  return (commit, people) => {
+    const author = commit.authorEmail.trim().toLowerCase();
+    const attributed = identity.attributed?.has(commit.sha) === true;
+    return [...people].filter((person) => isMine(person) || (attributed && person === author));
+  };
+}
+
 /** A test for the commits countCommits counts: not a bot's, and with the user as author or co-author. */
 export function usersCommit(identity: Identity): (commit: LogCommit) => boolean {
-  const isMine = mineTest(identity);
-  return (commit) => !isBot(commit.authorName, commit.authorEmail) && [...peopleOn(commit)].some(isMine);
+  const mineOn = minePeople(identity);
+  return (commit) => !isBot(commit.authorName, commit.authorEmail) && mineOn(commit, peopleOn(commit)).length > 0;
 }
 
 type CountedFile = LogFile & { readonly added: number; readonly removed: number };
@@ -137,7 +152,7 @@ interface DayTotals extends CommitStyleTotals {
 }
 
 export function countCommits(commits: readonly LogCommit[], identity: Identity, options: CountOptions): GitDay[] {
-  const isMine = mineTest(identity);
+  const mineOn = minePeople(identity);
   const excluded = compileExclude(options.exclude);
   const dayOf = dayFormatter(options.timezone);
   const hourOf = hourFormatter(options.timezone);
@@ -146,7 +161,7 @@ export function countCommits(commits: readonly LogCommit[], identity: Identity, 
   for (const commit of commits) {
     if (isBot(commit.authorName, commit.authorEmail)) continue;
     const people = peopleOn(commit);
-    const mine = [...people].filter(isMine);
+    const mine = mineOn(commit, people);
     if (mine.length === 0) continue;
 
     const date = dayOf(commit.authorDate);

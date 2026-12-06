@@ -22,7 +22,9 @@
 //   reported, so its name doesn't sit in the config.
 // - Lines: a repo's history is cloned and counted (git/count.ts) when the repo isn't empty and is a source owner's,
 //   one a group lists in `repos`, or one where the user has a merged PR, since only merged work is in a repo you don't
-//   own. Only the user's own commits have their files read. Lines of a commit over the import threshold are counted
+//   own. Only the user's own commits have their files read: those GitHub attributes to the user on the default branch
+//   (api/attributed.ts, read with the repo's source token before its clone) and those TALLIED_EMAILS or the noreply
+//   address matches (git/count.ts). Lines of a commit over the import threshold are counted
 //   apart, as imported lines, in no language.
 // - PRs, reviews and issues: those in source owners' repos, and, whenever a group counts others' repos or lists its
 //   own, those outside every source owner, read with the first source's token (so a private repo only a later source
@@ -54,6 +56,7 @@ import {
   type ResolvedConfig,
 } from "@tallied/core";
 import type { ActivityLists } from "./api/activity.ts";
+import { attributedCommits } from "./api/attributed.ts";
 import { type Client, createClient } from "./api/client.ts";
 import { checkNamedRepos, type NamedRepoRef, type NamedRepoRules, shownOwnerLogins } from "./api/config-repos.ts";
 import { apiDays } from "./api/daily.ts";
@@ -77,7 +80,10 @@ export interface CollectInput {
   readonly config: ResolvedConfig;
   /** One per source in the config, matched by label. */
   readonly sources: readonly SourceToken[];
-  /** TALLIED_EMAILS: the addresses the user commits with. */
+  /**
+   * TALLIED_EMAILS, optional and possibly empty: addresses GitHub doesn't link to the user's account, and co-author
+   * addresses, since attribution (api/attributed.ts) covers the rest. They're also the addresses the leak test scans for.
+   */
   readonly emails: readonly string[];
   /** The account that owns the user's Tallied repo, which is always named. */
   readonly talliedOwner: string;
@@ -215,18 +221,25 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
   const options = { timezone, coAuthoredLines: config.coAuthoredLines, exclude: config.exclude };
   for (const entry of counted) {
     if (!entry.clone) continue;
+    const attributed = await attributedCommits(
+      entry.source.client,
+      entry.source.token.label,
+      entry.repo.id,
+      firstRead.identity.user.id,
+    );
+    const repoIdentity: Identity = { ...identity, attributed };
     let commits: LogCommit[];
     try {
       commits = await readHistory({
         remote: `https://github.com/${entry.repo.name}.git`,
         token: entry.source.token.token,
-        select: usersCommit(identity),
+        select: usersCommit(repoIdentity),
       });
     } catch (error) {
       if (error instanceof ReadRepoError) throw new SourceError(`source ${entry.source.token.label}: ${error.message}`);
       throw error;
     }
-    for (const day of countCommits(commits, identity, options)) {
+    for (const day of countCommits(commits, repoIdentity, options)) {
       const target = row(day.date, entry.repo.id);
       target.commits += day.commits;
       target.linesAdded += day.linesAdded;
