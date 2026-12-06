@@ -80,8 +80,8 @@ languages:
 exclude: ["docs/**", "*.snap"] # paths whose lines don't count
 ```
 
-Cards show up to four of your top languages and fold the rest into Other. Languages count the way GitHub groups them, so TSX
-counts as TypeScript.
+Cards show up to four of your top languages and fold the rest into Other. Languages count the way GitHub groups them, so
+TSX counts as TypeScript.
 
 ### Trophies
 
@@ -105,8 +105,9 @@ elsewhere, work GitHub counts that no source reads, always count by UTC day, sin
 
 ### More than one account
 
-Add an organization's repos as a second source, by your App or by a token ([the setup guide](template/README.md#add-an-organization) shows both). Groups
-then let you split your work, such as personal against studio:
+Add an organization's repos as a second source, by your App or by a token ([the setup
+guide](template/README.md#add-an-organization) shows both). Groups then let you split your work, such as personal
+against studio:
 
 ```yaml
 groups:
