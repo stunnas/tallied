@@ -4,12 +4,15 @@
 // DAYS_PER_QUERY days to a query, each under its own alias. A count is 0 unless the user's profile shows private
 // contributions, GitHub's own setting.
 //
-// The count holds every private contribution, whatever the token can read. Checked on 2026-12-06 two ways: an OAuth
-// token with the repo scope, reading all of the user's private repos, got all their private work in its count and none
-// of those repos named; and a run of the earlier method with two fine-grained tokens, between them reading every
-// private repo the user worked in, still published the user's whole private count as contributions elsewhere. App
-// installation tokens weren't checked; the rule below is the safe one either way. So the count is work no source
-// reads only when no source reads a private repo, and collect publishes it only then.
+// What the count holds depends on who the token acts for. For a token that acts as the user it holds every private
+// contribution, whatever the token can read. Checked on 2026-12-06 two ways: an OAuth token with the repo scope,
+// reading all of the user's private repos, got all their private work in its count and none of those repos named; and
+// a run of the earlier method with two fine-grained tokens, between them reading every private repo the user worked
+// in, still published the user's whole private count as contributions elsewhere. An App installation token, which acts
+// for the App's bot, got a much smaller count than the user's own token on the same calendar in a check on 2026-12-05,
+// seemingly leaving out the private repos its installation reads. Either way, the count is work no source reads when
+// no source reads a private repo, so collect publishes it only then; subtracting what the sources read is left for
+// later.
 
 import type { Client } from "./client.ts";
 import { query, SourceError } from "./errors.ts";
@@ -23,7 +26,7 @@ export function pastYearUtcDays(now: Date): string[] {
   return Array.from({ length: 365 }, (_, i) => new Date(today - (364 - i) * 86_400_000).toISOString().slice(0, 10));
 }
 
-/** Each day's count of the user's contributions in private repos, whatever the token can read. */
+/** Each day's count of the user's private contributions as GitHub gives it to this token (see above). */
 export async function restrictedByDay(
   client: Client,
   label: string,
