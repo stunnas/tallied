@@ -5,7 +5,8 @@ schemaVersion: 0.9.0
 # Your IANA time zone, such as Europe/Berlin or America/New_York. Until it's set, days and hours count in UTC.
 # timezone: Europe/Berlin
 sources:
-  # One source per token. The token lives in the `tallied-sources` environment's secret named here, never in this file.
+  # One source per owner. `secret` names the read step's variable for its token (your run App's, or a fine-grained
+  # token in the `tallied-sources` environment), never a value.
   - label: s1
     kind: github
     secret: TALLIED_SOURCE_1
