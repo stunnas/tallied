@@ -34,6 +34,7 @@ export {
 export { dayFormatter, hourFormatter } from "./dates/day.ts";
 export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";
 export {
+  countedLanguage,
   isKnownLanguage,
   languageColor,
   languageOfPath,

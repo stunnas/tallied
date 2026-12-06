@@ -246,6 +246,16 @@ describe("readConfig refuses a config whose parts don't fit together", () => {
     ]);
   });
 
+  test("a color for a language Linguist puts in a group, which names the group to set instead", () => {
+    const text = 'cards: { languageColorOverrides: { TSX: "#123456", TypeScript: "#abcdef", Other: "#654321" } }\n';
+    expect(issuesOf(readConfig(withSource(text)))).toEqual([
+      {
+        path: "/cards/languageColorOverrides/TSX",
+        message: "counts as TypeScript, its Linguist group; set the color there",
+      },
+    ]);
+  });
+
   test("up to 20 scoped cards", () => {
     const twenty = Array.from({ length: 20 }, (_, i) => `    - { card: rhythm, repo: octo/r${i} }\n`).join("");
     expect(readConfig(withSource(`cards:\n  scoped:\n${twenty}`)).ok).toBe(true);

@@ -14469,7 +14469,8 @@ var linguist_languages_default = {
     "Alpine Abuild": {
       type: "programming",
       color: "#0d597f",
-      filenames: ["APKBUILD"]
+      filenames: ["APKBUILD"],
+      group: "Shell"
     },
     "Altium Designer": {
       type: "data",
@@ -14510,7 +14511,8 @@ var linguist_languages_default = {
     "Apollo Guidance Computer": {
       type: "programming",
       color: "#0b3d91",
-      extensions: [".agc"]
+      extensions: [".agc"],
+      group: "Assembly"
     },
     AppleScript: {
       type: "programming",
@@ -14640,7 +14642,8 @@ var linguist_languages_default = {
     BibTeX: {
       type: "markup",
       color: "#778899",
-      extensions: [".bib", ".bibtex"]
+      extensions: [".bib", ".bibtex"],
+      group: "TeX"
     },
     "BibTeX Style": {
       type: "programming",
@@ -14659,7 +14662,8 @@ var linguist_languages_default = {
     Bison: {
       type: "programming",
       color: "#6a463f",
-      extensions: [".bison"]
+      extensions: [".bison"],
+      group: "Yacc"
     },
     BitBake: {
       type: "programming",
@@ -14694,7 +14698,8 @@ var linguist_languages_default = {
     "Bluespec BH": {
       type: "programming",
       color: "#12223c",
-      extensions: [".bs"]
+      extensions: [".bs"],
+      group: "Bluespec"
     },
     Boo: {
       type: "programming",
@@ -14778,7 +14783,8 @@ var linguist_languages_default = {
     },
     "C2hs Haskell": {
       type: "programming",
-      extensions: [".chs"]
+      extensions: [".chs"],
+      group: "Haskell"
     },
     C3: {
       type: "programming",
@@ -14873,12 +14879,14 @@ var linguist_languages_default = {
     "Cairo Zero": {
       type: "programming",
       color: "#ff4a48",
-      extensions: [".cairo"]
+      extensions: [".cairo"],
+      group: "Cairo"
     },
     CameLIGO: {
       type: "programming",
       color: "#3be133",
-      extensions: [".mligo"]
+      extensions: [".mligo"],
+      group: "LigoLANG"
     },
     Cangjie: {
       type: "programming",
@@ -15024,7 +15032,8 @@ var linguist_languages_default = {
     "ColdFusion CFC": {
       type: "programming",
       color: "#ed2cd6",
-      extensions: [".cfc"]
+      extensions: [".cfc"],
+      group: "ColdFusion"
     },
     "Common Lisp": {
       type: "programming",
@@ -15100,7 +15109,8 @@ var linguist_languages_default = {
       type: "data",
       color: "#00b3fd",
       extensions: [".cylc"],
-      filenames: ["suite.rc"]
+      filenames: ["suite.rc"],
+      group: "INI"
     },
     Cypher: {
       type: "programming",
@@ -15255,7 +15265,8 @@ var linguist_languages_default = {
     ECLiPSe: {
       type: "programming",
       color: "#001d9d",
-      extensions: [".ecl"]
+      extensions: [".ecl"],
+      group: "Prolog"
     },
     EJS: {
       type: "markup",
@@ -15279,17 +15290,20 @@ var linguist_languages_default = {
     Easybuild: {
       type: "data",
       color: "#069406",
-      extensions: [".eb"]
+      extensions: [".eb"],
+      group: "Python"
     },
     "Ecere Projects": {
       type: "data",
       color: "#913960",
-      extensions: [".epj"]
+      extensions: [".epj"],
+      group: "JavaScript"
     },
     Ecmarkup: {
       type: "markup",
       color: "#eb8131",
-      extensions: [".html"]
+      extensions: [".html"],
+      group: "HTML"
     },
     Edge: {
       type: "markup",
@@ -15305,7 +15319,8 @@ var linguist_languages_default = {
       type: "data",
       color: "#fff1f2",
       extensions: [".editorconfig"],
-      filenames: [".editorconfig"]
+      filenames: [".editorconfig"],
+      group: "INI"
     },
     "Edje Data Collection": {
       type: "data",
@@ -15334,7 +15349,8 @@ var linguist_languages_default = {
     },
     "Elvish Transcript": {
       type: "programming",
-      color: "#55bb55"
+      color: "#55bb55",
+      group: "Elvish"
     },
     "Emacs Lisp": {
       type: "programming",
@@ -15434,7 +15450,8 @@ var linguist_languages_default = {
     },
     Filterscript: {
       type: "programming",
-      extensions: [".fs"]
+      extensions: [".fs"],
+      group: "RenderScript"
     },
     FlatBuffers: {
       type: "data",
@@ -15468,7 +15485,8 @@ var linguist_languages_default = {
     "Fortran Free Form": {
       type: "programming",
       color: "#4d41b1",
-      extensions: [".f90", ".f03", ".f08", ".f95"]
+      extensions: [".f90", ".f03", ".f08", ".f95"],
+      group: "Fortran"
     },
     FreeBASIC: {
       type: "programming",
@@ -15611,12 +15629,14 @@ var linguist_languages_default = {
     "Gentoo Ebuild": {
       type: "programming",
       color: "#9400ff",
-      extensions: [".ebuild"]
+      extensions: [".ebuild"],
+      group: "Shell"
     },
     "Gentoo Eclass": {
       type: "programming",
       color: "#9400ff",
-      extensions: [".eclass"]
+      extensions: [".eclass"],
+      group: "Shell"
     },
     "Gerber Image": {
       type: "data",
@@ -15663,7 +15683,8 @@ var linguist_languages_default = {
       type: "data",
       color: "#f44d27",
       extensions: [".gitconfig"],
-      filenames: [".gitconfig", ".gitmodules", ".tgitconfig", "config.worktree"]
+      filenames: [".gitconfig", ".gitmodules", ".tgitconfig", "config.worktree"],
+      group: "INI"
     },
     "Git Revision List": {
       type: "data",
@@ -15678,12 +15699,14 @@ var linguist_languages_default = {
     "Glimmer JS": {
       type: "programming",
       color: "#f5835f",
-      extensions: [".gjs"]
+      extensions: [".gjs"],
+      group: "JavaScript"
     },
     "Glimmer TS": {
       type: "programming",
       color: "#3178c6",
-      extensions: [".gts"]
+      extensions: [".gts"],
+      group: "TypeScript"
     },
     Glyph: {
       type: "programming",
@@ -15759,7 +15782,8 @@ var linguist_languages_default = {
     "Gradle Kotlin DSL": {
       type: "data",
       color: "#02303a",
-      extensions: [".gradle.kts"]
+      extensions: [".gradle.kts"],
+      group: "Gradle"
     },
     "Grammatical Framework": {
       type: "programming",
@@ -15789,7 +15813,8 @@ var linguist_languages_default = {
     "Groovy Server Pages": {
       type: "programming",
       color: "#4298b8",
-      extensions: [".gsp"]
+      extensions: [".gsp"],
+      group: "Groovy"
     },
     GtkRC: {
       type: "data",
@@ -15832,27 +15857,32 @@ var linguist_languages_default = {
     "HTML+ECR": {
       type: "markup",
       color: "#2e1052",
-      extensions: [".ecr"]
+      extensions: [".ecr"],
+      group: "HTML"
     },
     "HTML+EEX": {
       type: "markup",
       color: "#6e4a7e",
-      extensions: [".html.eex", ".heex", ".leex"]
+      extensions: [".html.eex", ".heex", ".leex"],
+      group: "HTML"
     },
     "HTML+ERB": {
       type: "markup",
       color: "#701516",
-      extensions: [".erb", ".erb.deface", ".rhtml"]
+      extensions: [".erb", ".erb.deface", ".rhtml"],
+      group: "HTML"
     },
     "HTML+PHP": {
       type: "markup",
       color: "#4f5d95",
-      extensions: [".phtml"]
+      extensions: [".phtml"],
+      group: "HTML"
     },
     "HTML+Razor": {
       type: "markup",
       color: "#512be4",
-      extensions: [".cshtml", ".razor"]
+      extensions: [".cshtml", ".razor"],
+      group: "HTML"
     },
     HTTP: {
       type: "data",
@@ -16069,7 +16099,8 @@ var linguist_languages_default = {
     "Isabelle ROOT": {
       type: "programming",
       color: "#fefe00",
-      filenames: ["ROOT"]
+      filenames: ["ROOT"],
+      group: "Isabelle"
     },
     J: {
       type: "programming",
@@ -16094,7 +16125,8 @@ var linguist_languages_default = {
     JFlex: {
       type: "programming",
       color: "#dbca00",
-      extensions: [".flex", ".jflex"]
+      extensions: [".flex", ".jflex"],
+      group: "Lex"
     },
     JSON: {
       type: "data",
@@ -16186,7 +16218,8 @@ var linguist_languages_default = {
         "language-configuration.json",
         "tsconfig.json",
         "tslint.json"
-      ]
+      ],
+      group: "JSON"
     },
     JSON5: {
       type: "data",
@@ -16236,12 +16269,14 @@ var linguist_languages_default = {
     "Java Server Pages": {
       type: "programming",
       color: "#2a6277",
-      extensions: [".jsp", ".tag"]
+      extensions: [".jsp", ".tag"],
+      group: "Java"
     },
     "Java Template Engine": {
       type: "programming",
       color: "#2a6277",
-      extensions: [".jte"]
+      extensions: [".jte"],
+      group: "Java"
     },
     JavaScript: {
       type: "programming",
@@ -16278,7 +16313,8 @@ var linguist_languages_default = {
     "JavaScript+ERB": {
       type: "programming",
       color: "#f1e05a",
-      extensions: [".js.erb"]
+      extensions: [".js.erb"],
+      group: "JavaScript"
     },
     "Jest Snapshot": {
       type: "data",
@@ -16298,12 +16334,14 @@ var linguist_languages_default = {
     Jison: {
       type: "programming",
       color: "#56b3cb",
-      extensions: [".jison"]
+      extensions: [".jison"],
+      group: "Yacc"
     },
     "Jison Lex": {
       type: "programming",
       color: "#56b3cb",
-      extensions: [".jisonlex"]
+      extensions: [".jisonlex"],
+      group: "Lex"
     },
     Jolie: {
       type: "programming",
@@ -16322,7 +16360,8 @@ var linguist_languages_default = {
     },
     "Julia REPL": {
       type: "programming",
-      color: "#a270ba"
+      color: "#a270ba",
+      group: "Julia"
     },
     "Jupyter Notebook": {
       type: "markup",
@@ -16476,7 +16515,8 @@ var linguist_languages_default = {
     },
     "Lean 4": {
       type: "programming",
-      extensions: [".lean"]
+      extensions: [".lean"],
+      group: "Lean"
     },
     Leo: {
       type: "programming",
@@ -16534,17 +16574,20 @@ var linguist_languages_default = {
     "Literate Agda": {
       type: "programming",
       color: "#315665",
-      extensions: [".lagda"]
+      extensions: [".lagda"],
+      group: "Agda"
     },
     "Literate CoffeeScript": {
       type: "programming",
       color: "#244776",
-      extensions: [".litcoffee", ".coffee.md"]
+      extensions: [".litcoffee", ".coffee.md"],
+      group: "CoffeeScript"
     },
     "Literate Haskell": {
       type: "programming",
       color: "#5e5086",
-      extensions: [".lhs"]
+      extensions: [".lhs"],
+      group: "Haskell"
     },
     "LiveCode Script": {
       type: "programming",
@@ -16607,7 +16650,8 @@ var linguist_languages_default = {
     M4Sugar: {
       type: "programming",
       extensions: [".m4"],
-      filenames: ["configure.ac"]
+      filenames: ["configure.ac"],
+      group: "M4"
     },
     MATLAB: {
       type: "programming",
@@ -16646,7 +16690,8 @@ var linguist_languages_default = {
     },
     MUF: {
       type: "programming",
-      extensions: [".muf", ".m"]
+      extensions: [".muf", ".m"],
+      group: "Forth"
     },
     Macaulay2: {
       type: "programming",
@@ -16714,7 +16759,8 @@ var linguist_languages_default = {
     },
     "Maven POM": {
       type: "data",
-      filenames: ["pom.xml"]
+      filenames: ["pom.xml"],
+      group: "XML"
     },
     Max: {
       type: "programming",
@@ -16843,7 +16889,8 @@ var linguist_languages_default = {
     "Motorola 68K Assembly": {
       type: "programming",
       color: "#005daa",
-      extensions: [".asm", ".i", ".inc", ".s", ".x68"]
+      extensions: [".asm", ".i", ".inc", ".s", ".x68"],
+      group: "Assembly"
     },
     Move: {
       type: "programming",
@@ -16888,7 +16935,8 @@ var linguist_languages_default = {
     "NPM Config": {
       type: "data",
       color: "#cb3837",
-      filenames: [".npmrc"]
+      filenames: [".npmrc"],
+      group: "INI"
     },
     NSIS: {
       type: "programming",
@@ -16985,7 +17033,8 @@ var linguist_languages_default = {
     NumPy: {
       type: "programming",
       color: "#9c8af9",
-      extensions: [".numpy", ".numpyw", ".numsc"]
+      extensions: [".numpy", ".numpyw", ".numsc"],
+      group: "Python"
     },
     Nunjucks: {
       type: "markup",
@@ -17000,22 +17049,26 @@ var linguist_languages_default = {
     "OASv2-json": {
       type: "data",
       color: "#85ea2d",
-      extensions: [".json"]
+      extensions: [".json"],
+      group: "OpenAPI Specification v2"
     },
     "OASv2-yaml": {
       type: "data",
       color: "#85ea2d",
-      extensions: [".yaml", ".yml"]
+      extensions: [".yaml", ".yml"],
+      group: "OpenAPI Specification v2"
     },
     "OASv3-json": {
       type: "data",
       color: "#85ea2d",
-      extensions: [".json"]
+      extensions: [".json"],
+      group: "OpenAPI Specification v3"
     },
     "OASv3-yaml": {
       type: "data",
       color: "#85ea2d",
-      extensions: [".yaml", ".yml"]
+      extensions: [".yaml", ".yml"],
+      group: "OpenAPI Specification v3"
     },
     OCaml: {
       type: "programming",
@@ -17099,7 +17152,8 @@ var linguist_languages_default = {
     OpenCL: {
       type: "programming",
       color: "#ed2e2d",
-      extensions: [".cl", ".opencl"]
+      extensions: [".cl", ".opencl"],
+      group: "C"
     },
     "OpenEdge ABL": {
       type: "programming",
@@ -17112,7 +17166,8 @@ var linguist_languages_default = {
       extensions: [".qasm"]
     },
     "OpenRC runscript": {
-      type: "programming"
+      type: "programming",
+      group: "Shell"
     },
     OpenSCAD: {
       type: "programming",
@@ -17236,11 +17291,13 @@ var linguist_languages_default = {
     },
     "Parrot Assembly": {
       type: "programming",
-      extensions: [".pasm"]
+      extensions: [".pasm"],
+      group: "Parrot"
     },
     "Parrot Internal Representation": {
       type: "programming",
-      extensions: [".pir"]
+      extensions: [".pir"],
+      group: "Parrot"
     },
     Pascal: {
       type: "programming",
@@ -17265,7 +17322,8 @@ var linguist_languages_default = {
     },
     Pic: {
       type: "markup",
-      extensions: [".pic", ".chem"]
+      extensions: [".pic", ".chem"],
+      group: "Roff"
     },
     Pickle: {
       type: "data",
@@ -17331,7 +17389,8 @@ var linguist_languages_default = {
     PostCSS: {
       type: "markup",
       color: "#dc3a0c",
-      extensions: [".pcss", ".postcss"]
+      extensions: [".pcss", ".postcss"],
+      group: "CSS"
     },
     PostScript: {
       type: "markup",
@@ -17465,12 +17524,14 @@ var linguist_languages_default = {
     },
     "Python console": {
       type: "programming",
-      color: "#3572a5"
+      color: "#3572a5",
+      group: "Python"
     },
     "Python traceback": {
       type: "data",
       color: "#3572a5",
-      extensions: [".pytb"]
+      extensions: [".pytb"],
+      group: "Python"
     },
     "Q#": {
       type: "programming",
@@ -17536,7 +17597,8 @@ var linguist_languages_default = {
     RBS: {
       type: "data",
       color: "#701516",
-      extensions: [".rbs"]
+      extensions: [".rbs"],
+      group: "Ruby"
     },
     RDoc: {
       type: "prose",
@@ -17630,7 +17692,8 @@ var linguist_languages_default = {
     },
     "Readline Config": {
       type: "data",
-      filenames: [".inputrc", "inputrc"]
+      filenames: [".inputrc", "inputrc"],
+      group: "INI"
     },
     Reason: {
       type: "programming",
@@ -17640,7 +17703,8 @@ var linguist_languages_default = {
     ReasonLIGO: {
       type: "programming",
       color: "#ff5847",
-      extensions: [".religo"]
+      extensions: [".religo"],
+      group: "LigoLANG"
     },
     Rebol: {
       type: "programming",
@@ -17786,7 +17850,8 @@ var linguist_languages_default = {
         ".9",
         ".man",
         ".mdoc"
-      ]
+      ],
+      group: "Roff"
     },
     Rouge: {
       type: "programming",
@@ -17907,7 +17972,8 @@ var linguist_languages_default = {
     },
     "SSH Config": {
       type: "data",
-      filenames: ["ssh-config", "ssh_config", "sshconfig", "sshconfig.snip", "sshd-config", "sshd_config"]
+      filenames: ["ssh-config", "ssh_config", "sshconfig", "sshconfig.snip", "sshd-config", "sshd_config"],
+      group: "INI"
     },
     STAR: {
       type: "data",
@@ -17920,7 +17986,8 @@ var linguist_languages_default = {
     },
     STON: {
       type: "data",
-      extensions: [".ston"]
+      extensions: [".ston"],
+      group: "Smalltalk"
     },
     SVG: {
       type: "data",
@@ -18071,7 +18138,8 @@ var linguist_languages_default = {
     "Simple File Verification": {
       type: "data",
       color: "#c9bfed",
-      extensions: [".sfv"]
+      extensions: [".sfv"],
+      group: "Checksums"
     },
     Singularity: {
       type: "programming",
@@ -18131,7 +18199,8 @@ var linguist_languages_default = {
       type: "programming",
       color: "#419179",
       extensions: [".smk", ".snakefile"],
-      filenames: ["Snakefile"]
+      filenames: ["Snakefile"],
+      group: "Python"
     },
     Solidity: {
       type: "programming",
@@ -18304,7 +18373,8 @@ var linguist_languages_default = {
     TSX: {
       type: "programming",
       color: "#3178c6",
-      extensions: [".tsx"]
+      extensions: [".tsx"],
+      group: "TypeScript"
     },
     TXL: {
       type: "programming",
@@ -18333,7 +18403,8 @@ var linguist_languages_default = {
     },
     Tcsh: {
       type: "programming",
-      extensions: [".tcsh", ".csh"]
+      extensions: [".tcsh", ".csh"],
+      group: "Shell"
     },
     TeX: {
       type: "markup",
@@ -18372,7 +18443,8 @@ var linguist_languages_default = {
     "Terraform Template": {
       type: "markup",
       color: "#7b42bb",
-      extensions: [".tftpl"]
+      extensions: [".tftpl"],
+      group: "HCL"
     },
     Texinfo: {
       type: "prose",
@@ -18486,7 +18558,8 @@ var linguist_languages_default = {
     "Unified Parallel C": {
       type: "programming",
       color: "#4e3617",
-      extensions: [".upc"]
+      extensions: [".upc"],
+      group: "C"
     },
     "Unity3D Asset": {
       type: "data",
@@ -18495,7 +18568,8 @@ var linguist_languages_default = {
     },
     "Unix Assembly": {
       type: "programming",
-      extensions: [".s", ".ms"]
+      extensions: [".s", ".ms"],
+      group: "Assembly"
     },
     Uno: {
       type: "programming",
@@ -18661,7 +18735,8 @@ var linguist_languages_default = {
     },
     "Wget Config": {
       type: "data",
-      filenames: [".wgetrc"]
+      filenames: [".wgetrc"],
+      group: "INI"
     },
     Whiley: {
       type: "programming",
@@ -18709,7 +18784,8 @@ var linguist_languages_default = {
     },
     "X BitMap": {
       type: "data",
-      extensions: [".xbm"]
+      extensions: [".xbm"],
+      group: "C"
     },
     "X Font Directory Index": {
       type: "data",
@@ -18717,7 +18793,8 @@ var linguist_languages_default = {
     },
     "X PixMap": {
       type: "data",
-      extensions: [".xpm", ".pm"]
+      extensions: [".xpm", ".pm"],
+      group: "C"
     },
     X10: {
       type: "programming",
@@ -18866,7 +18943,8 @@ var linguist_languages_default = {
     "XML Property List": {
       type: "data",
       color: "#0060ac",
-      extensions: [".plist", ".stTheme", ".tmCommand", ".tmLanguage", ".tmPreferences", ".tmSnippet", ".tmTheme"]
+      extensions: [".plist", ".stTheme", ".tmCommand", ".tmLanguage", ".tmPreferences", ".tmSnippet", ".tmTheme"],
+      group: "XML"
     },
     XPages: {
       type: "data",
@@ -19003,7 +19081,8 @@ var linguist_languages_default = {
     },
     "cURL Config": {
       type: "data",
-      filenames: [".curlrc", "_curlrc"]
+      filenames: [".curlrc", "_curlrc"],
+      group: "INI"
     },
     crontab: {
       type: "data",
@@ -19012,7 +19091,8 @@ var linguist_languages_default = {
     },
     desktop: {
       type: "data",
-      extensions: [".desktop", ".desktop.in"]
+      extensions: [".desktop", ".desktop.in"],
+      group: "INI"
     },
     dircolors: {
       type: "data",
@@ -19031,7 +19111,8 @@ var linguist_languages_default = {
     fish: {
       type: "programming",
       color: "#4aae47",
-      extensions: [".fish"]
+      extensions: [".fish"],
+      group: "Shell"
     },
     hoon: {
       type: "programming",
@@ -19077,7 +19158,8 @@ var linguist_languages_default = {
       type: "data",
       color: "#2d004d",
       extensions: [".nanorc"],
-      filenames: [".nanorc", "nanorc"]
+      filenames: [".nanorc", "nanorc"],
+      group: "INI"
     },
     nesC: {
       type: "programming",
@@ -19360,17 +19442,20 @@ function choose(candidates, extension) {
   const isPrimary = (name) => extension !== undefined && FILES[name]?.extensions?.[0]?.toLowerCase() === extension;
   return [...candidates].sort((a, b) => Number(isPrimary(b)) - Number(isPrimary(a)) || (TYPE_RANK[FILES[a]?.type ?? ""] ?? 4) - (TYPE_RANK[FILES[b]?.type ?? ""] ?? 4) || (ORDER.get(a) ?? 0) - (ORDER.get(b) ?? 0))[0];
 }
+function countedLanguage(name) {
+  return FILES[name]?.group ?? name;
+}
 function languageOfPath(path) {
   const base = path.slice(path.lastIndexOf("/") + 1);
   const named = byFilename.get(base);
   if (named !== undefined)
-    return choose(named);
+    return countedLanguage(choose(named));
   const lower = base.toLowerCase();
   for (let dot = lower.indexOf(".", 1);dot !== -1; dot = lower.indexOf(".", dot + 1)) {
     const extension = lower.slice(dot);
     const candidates = byExtension.get(extension);
     if (candidates !== undefined)
-      return choose(candidates, extension);
+      return countedLanguage(choose(candidates, extension));
   }
   return OTHER_LANGUAGE;
 }
@@ -19719,7 +19804,7 @@ var ConfigSchema = _Object_({
     })),
     languageColorOverrides: Optional(Record(String2(), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
-      description: "A color (#rrggbb) for each language named, by its Linguist name or Other, used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
+      description: "A color (#rrggbb) for each language named, by its Linguist name or Other (a language in a Linguist group is named by its group, such as TypeScript for TSX), used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
     scoped: Optional(_Array_(ScopedCardSchema, {
       maxItems: MAX_SCOPED_CARDS,
@@ -21662,6 +21747,11 @@ function meaningIssues(config) {
       issues.push({
         path: pointer3("cards", "languageColorOverrides", name),
         message: "isn't a language name Linguist gives, or Other"
+      });
+    } else if (name !== OTHER_LANGUAGE && countedLanguage(name) !== name) {
+      issues.push({
+        path: pointer3("cards", "languageColorOverrides", name),
+        message: `counts as ${countedLanguage(name)}, its Linguist group; set the color there`
       });
     }
   }
