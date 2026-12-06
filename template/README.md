@@ -64,8 +64,9 @@ reviews and issues through the source tokens; which repos count is set out in th
      If the fine-grained token can see no private repo, also add the environment secret `TALLIED_SOURCE_2_OWNER`
      holding the organization's login, and the line `TALLIED_SOURCE_2_OWNER: ${{ secrets.TALLIED_SOURCE_2_OWNER }}`;
      a mistyped login would read the wrong owner's public repos, so check it.
-   - Pointing a source at another account, by changing its step's `owner` or by storing another owner's token under the
-     same secret name, isn't a change the run asks you to approve. Add a new source instead (a new label and a new
+   - Pointing a source at another account, by changing its step's `owner` or its owner secret's value (such as
+     `TALLIED_SOURCE_2_OWNER`), or by storing another owner's token under the same secret name, isn't a change the run
+     asks you to approve. Add a new source instead (a new label and a new
      secret name in `tallied.yml`), so the first run waits for your approval.
    - Set up before v0.4.0 with a fine-grained `TALLIED_SOURCE_1`? It keeps working. If it reads your own account, you
      can move it to the run App: add the App's step, change the `TALLIED_SOURCE_1` line under `env:` to
