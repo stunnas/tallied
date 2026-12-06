@@ -11,9 +11,9 @@
 // was approved.
 //
 // The widening changes: a new source (or an approved source's label given another kind or secret), a new named repo or
-// owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, and the first
-// publish of the Split card and of contributions elsewhere (neither has a setting, so each waits until a baseline records
-// `splitCard` or `contributionsElsewhere`). Everything else only adds work to
+// owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, the Split
+// card's first publish, and contributions elsewhere turned on (neither has a setting, so each waits until a baseline
+// records `splitCard` or `contributionsElsewhere`). Everything else only adds work to
 // totals or regroups it, and isn't gated. A release that makes a show level publish more (as schema version 0.5.0 did,
 // adding languages at `everything`) must change `schemaVersion` so the old baseline doesn't read and the next run needs
 // the owner's approval: its minor version before 1.0, its major version from 1.0 (version.ts reads an older minor then).

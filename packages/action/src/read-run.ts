@@ -190,11 +190,11 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     : { ok: false, problems };
 }
 
-/** The summary's note when contributions elsewhere are on but were left out (source-github's api/elsewhere.ts). */
+/** The summary's note when contributions elsewhere are on but collect left them out (source-github's collect.ts). */
 export const ELSEWHERE_LEFT_OUT =
-  "\nContributions elsewhere are on but weren't published by this run: a source reads a private repo, and GitHub's " +
-  "count of private contributions includes work in repos Tallied reads. Any run where every source reads public " +
-  "repos only publishes them.\n";
+  "\nContributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private " +
+  "repo, and GitHub's count of private contributions includes work in repos Tallied reads. Any run where every " +
+  "source reads public repos only publishes them.\n";
 
 /** The job summary: what the run published against what was approved. Places in the config only, never values. */
 export function runSummary(

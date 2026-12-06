@@ -34717,7 +34717,7 @@ async function readRun(input) {
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
 var ELSEWHERE_LEFT_OUT = `
-Contributions elsewhere are on but weren't published by this run: a source reads a private repo, and GitHub's ` + "count of private contributions includes work in repos Tallied reads. Any run where every source reads public " + `repos only publishes them.
+Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions includes work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
 function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
   const lines = ["## Tallied", ""];

@@ -90,7 +90,7 @@ leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone,
 haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
 choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
 the repo selection of that owner's App install or fine-grained token keeps it out of the repos, rows and totals (its
-contributions count in contributions elsewhere, below, as unnamed daily totals, only while no repo the sources list is private); a public repo can't be left out yet, since every
+contributions count in contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo can't be left out yet, since every
 token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
 them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
 
@@ -126,11 +126,11 @@ total with no type, repo or owner: the data file's `elsewhere` holds, for each U
 contributions GitHub's contribution calendar counts in private repos. GitHub gives these only while the user's profile
 shows private contributions (its "Include private contributions on my profile" setting), and counts them by whole UTC
 days, so they don't follow the file's time zone. GitHub's count holds every private contribution, whatever the token
-asking can read, so it's work no source reads only when no repo the sources list is private: Tallied publishes it only
+asking can read, so it's work no source reads only when no repo the sources read is private: Tallied publishes it only
 then, and otherwise leaves it out and says so in the job summary (`packages/source-github/src/api/elsewhere.ts`). With
 sources that read public repos only, an owner's private repos the App install or fine-grained token leaves out count
 here, unnamed. The figure is GitHub's own and may differ from Tallied's counts. Turning it on waits for an approving
-run, like the Split card's; after that, every run where no listed repo is private publishes it.
+run, like the Split card's; from that run on, every run where no repo the sources read is private publishes it.
 
 ## Cards: escaping and the card check
 
