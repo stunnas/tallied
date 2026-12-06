@@ -179,13 +179,14 @@ attribute value as it builds them. Every card goes through the card check before
 draws figures that core works out from the data file over the past year (`packages/core/src/cards/profile.ts`), with up
 to three trophies (`packages/core/src/trophies/`, picked in `tallied.yml` under `cards.trophies`, or the highest levels);
 its commit total skips merges, as the Commit style card and the Committed trophy do. Once contributions elsewhere
-are published, it shows the past year's total (a pill in Signal, the meta line in Instrument and Ledger) and its
+are published, a card over all groups shows the past year's total (a pill in Signal, the meta line in Instrument and Ledger) and its
 streak counts their days; trophies count only the work the run reads.
 The Languages card (`packages/render-cards/src/cards/languages.tsx`) draws each language's share of lines changed
 and how many lines that is, and the Activity card (`packages/render-cards/src/cards/activity.tsx`) draws the year as
 a tally, each week's active days as strokes with every fifth striking the four before it, with the streaks. Days
 active only in contributions elsewhere count as active days and in the streaks, and are drawn dashed, after the
-week's other strokes; a card for one group or repo leaves them out. The
+week's other strokes; a card for one group or repo leaves them out. They're UTC days, so near midnight one may land a
+day apart from your time zone's. The
 Rhythm card (`packages/render-cards/src/cards/rhythm.tsx`) draws commits by hour and by weekday, merges included, with
 the busiest of each, and coding sessions with their average length; the Pull requests card
 (`packages/render-cards/src/cards/pull-requests.tsx`) draws PRs merged and closed, the reviews given, and median times.
