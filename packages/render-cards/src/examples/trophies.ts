@@ -6,7 +6,7 @@
 import { SHOWN_TROPHIES, TROPHY_CARDS, TROPHY_GUIDE, type TrophyGuide } from "@tallied/core";
 import type { CardLook, CardSpec } from "../card/render.tsx";
 import { type TrophyTileFigures, trophyTile } from "../cards/trophy-tile.tsx";
-import { altOf, anchor, CARD_TITLES, img } from "./shared.ts";
+import { altOf, anchor, CARD_TITLES, img, relativeTo } from "./shared.ts";
 
 /** The folder under examples/ the trophies go in. */
 export const TROPHIES_DIR = "trophies";
@@ -46,16 +46,13 @@ export function trophyFigures(guide: TrophyGuide): TrophyTileFigures {
 const tilePath = (id: string) => `${TROPHIES_DIR}/${id}/${id}.svg`;
 const pagePath = (id: string) => `${TROPHIES_DIR}/${id}/${id}.md`;
 
-/** A path under examples/ as written from a page in `dir` (examples/ itself is ""). */
-const fromDir = (dir: string, path: string) => (dir === "" ? path : path.slice(dir.length + 1));
-
 /**
  * A trophy's tile, linking to its page, as a page in `dir` under examples/ writes it: "" for the overview, "trophies"
  * for the index. Tiles side by side line up at their tops. `alts` gives each tile's alt text, by its path.
  */
 export function trophyLink(id: string, alts: ReadonlyMap<string, string>, dir: string): string {
   const tile = tilePath(id);
-  return `[${img(fromDir(dir, tile), altOf(alts, tile), true)}](${fromDir(dir, pagePath(id))})`;
+  return `[${img(relativeTo(dir, tile), altOf(alts, tile), true)}](${relativeTo(dir, pagePath(id))})`;
 }
 
 /** Each trophy's tile, by its path under examples/, drawn at its top level. */
@@ -93,7 +90,7 @@ function trophyPage(guide: TrophyGuide): string {
   const lines = [
     `# ${guide.name}`,
     "",
-    img(`${guide.id}.svg`, alt),
+    img(relativeTo(`${TROPHIES_DIR}/${guide.id}`, tilePath(guide.id)), alt),
     "",
     "| Fact | Detail |",
     "| --- | --- |",
@@ -140,7 +137,7 @@ function trophyIndex(alts: ReadonlyMap<string, string>): string {
     `Tallied has ${TROPHY_GUIDE.length} trophies, each earned from figures a card already shows, most over the past`,
     "year (each page says what it reads). Some have five levels, drawn as a tally whose fifth stroke strikes through the",
     `four before it; the rest have one. The profile card shows up to ${SHOWN_TROPHIES} you've earned: the highest by`,
-    "default, or the ones you name under `cards.trophies` in `tallied.yml`. Each tile here is drawn at its top level;",
+    "default, or the ones you name under `cards.trophies` in `tallied.yml`. Each tile here is drawn at its top level (or earned, for a trophy with one);",
     "select one for how it's earned. Each trophy has its own folder, holding its tile and its page.",
     "",
     ...TROPHY_CARDS.map((card) => `- [${CARD_TITLES[card]}](#${anchor(CARD_TITLES[card])})`),

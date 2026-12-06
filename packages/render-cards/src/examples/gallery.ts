@@ -91,8 +91,8 @@ export type CardFolder = (typeof CARD_FOLDERS)[number];
 
 export interface Section {
   readonly folder: CardFolder;
-  /** The section's heading, drawn only on a page of several sections (the layouts). */
-  readonly heading: string;
+  /** The section's heading, for a page of several sections (the layouts); a page of one takes its folder's title. */
+  readonly heading?: string;
   readonly intro: string;
   /** The `tallied.yml` lines every example in the section shares. */
   readonly yaml?: string;
@@ -166,7 +166,6 @@ export function gallerySections(): readonly Section[] {
   const profile = card("profile");
   const presets: Section = {
     folder: "presets",
-    heading: "Presets in light and dark",
     intro:
       `The profile card in each of the ${PRESETS.length} presets, pinned to light and to dark. Any preset works with ` +
       "any layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's " +
@@ -204,7 +203,6 @@ export function gallerySections(): readonly Section[] {
   const presetColored = PRESET_COLORED.map(displayName).join(" and ");
   const languageOptions: Section = {
     folder: "languages",
-    heading: "Language colors and marks",
     intro:
       "The Languages card in the Signal preset, one option at a time. Each language in its own color with its " +
       `logo is the default for every preset except ${presetColored}, which take the preset's colors.`,

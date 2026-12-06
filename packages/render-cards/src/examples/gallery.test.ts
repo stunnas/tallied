@@ -18,6 +18,7 @@ import {
 } from "./figures.ts";
 import { CARD_FOLDERS, GALLERY_CARDS, galleryFiles, gallerySections, settingsOf } from "./gallery.ts";
 import { EXAMPLES_DIR, FONTS_DIR, galleryPages, OVERVIEW_TROPHIES, renderGallery } from "./pages.ts";
+import { anchor } from "./shared.ts";
 import { trophyFiles, trophyPages } from "./trophies.ts";
 
 /** Files a desktop writes into a folder it opens, which git ignores: not part of the gallery. */
@@ -72,6 +73,7 @@ describe("the examples gallery's contents", () => {
     expect(page("nine-to-five")).toContain('alt="Nine to Five trophy tile, earned"');
     expect(page("night-owl")).toContain("| Levels | Five, each a stroke in its tally |");
     expect(page("night-owl")).toContain("| Fact | Detail |");
+    expect(page("night-owl")).toContain("| Card | Rhythm |");
     expect(page("well-reviewed")).toContain("| Counts only with | `firstReviewTimes: true` in `tallied.yml`");
     expect(page("long-gate")).toContain("| Counts only with | `timezone` set in `tallied.yml`");
     expect(page("nine-to-five")).not.toContain("## Levels");
@@ -143,11 +145,16 @@ describe("the examples gallery's contents", () => {
       const targets = [
         ...[...text.matchAll(/src="([^"]+)"/g)].map((m) => m[1] ?? ""),
         ...[...text.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1] ?? ""),
-      ].filter((target) => !target.startsWith("#") && !/^[a-z]+:/.test(target));
-      for (const target of targets) {
+      ].filter((target) => !/^[a-z]+:/.test(target));
+      // Each in-page link leads to one of the page's own headings.
+      const headings = new Set([...text.matchAll(/^#+ (.+)$/gm)].map((m) => `#${anchor(m[1] ?? "")}`));
+      for (const target of targets.filter((t) => t.startsWith("#"))) {
+        expect([page, target, headings.has(target)]).toEqual([page, target, true]);
+      }
+      for (const target of targets.filter((t) => !t.startsWith("#"))) {
         const resolved = posix.normalize(posix.join(posix.dirname(page), target.split("#")[0] ?? ""));
-        // The one link out of the gallery is to the Tallied README.
-        const ok = written.has(resolved) || resolved === "../README.md";
+        // The one link out of the gallery, from the overview only, is to the Tallied README.
+        const ok = written.has(resolved) || (page === "README.md" && resolved === "../README.md");
         expect([page, target, ok]).toEqual([page, target, true]);
       }
     }
@@ -178,6 +185,10 @@ describe("the examples gallery's contents", () => {
     expect(cards.length).toBe(3 + 4 + 2);
     for (const src of cards) expect([src, src.endsWith("-narrow.svg")]).toEqual([src, true]);
     expect([...overview.matchAll(/src="trophies\//g)].length).toBe(OVERVIEW_TROPHIES.length);
+    // Both kinds of trophy: two with five levels and two with one.
+    const levelled = OVERVIEW_TROPHIES.map((id) => TROPHY_GUIDE.find((g) => g.id === id)?.levels !== undefined);
+    expect(levelled.filter(Boolean).length).toBe(2);
+    expect(levelled.filter((l) => !l).length).toBe(2);
     // Each part's link names where it goes.
     expect(overview).toContain("[See all presets](presets/README.md)");
     // The presets page lists its presets, each with light and dark under it.

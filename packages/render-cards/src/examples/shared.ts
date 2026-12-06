@@ -32,6 +32,16 @@ export function img(path: string, alt: string, top = false): string {
   return `<img src="${escapeAttribute(path)}" alt="${escapeAttribute(alt)}" dir="auto"${top ? ' align="top"' : ""}>`;
 }
 
+/**
+ * A path under examples/ as written from a page in `dir` under examples/ ("" for examples/ itself). A path outside
+ * `dir` would make a broken link, so it throws.
+ */
+export function relativeTo(dir: string, path: string): string {
+  if (dir === "") return path;
+  if (!path.startsWith(`${dir}/`)) throw new Error(`${path} isn't in ${dir}/`);
+  return path.slice(dir.length + 1);
+}
+
 /** A drawn file's alt text, by its path under examples/; a file not drawn is a mistake, so it throws. */
 export function altOf(alts: ReadonlyMap<string, string>, path: string): string {
   const alt = alts.get(path);

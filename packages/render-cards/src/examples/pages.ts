@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { CARD_LAYOUTS, renderCard } from "../card/render.tsx";
 import { CARD } from "../card/theme.ts";
 import { CARD_FOLDERS, type CardFolder, displayName, type Example, galleryFiles, gallerySections } from "./gallery.ts";
-import { altOf, anchor, img } from "./shared.ts";
+import { altOf, anchor, img, relativeTo } from "./shared.ts";
 import { TROPHIES_DIR, trophyFiles, trophyLink, trophyPages } from "./trophies.ts";
 
 /** Where the gallery lives (the repo's examples/ folder) and the fonts it's drawn with, found from this file. */
@@ -38,19 +38,16 @@ const SEE_ALL: Record<CardFolder | "trophies", string> = {
   trophies: "See all trophies",
 };
 
-/** A path under examples/ as written from a page in `folder`; a path outside the folder is a mistake, so it throws. */
-function from(folder: string, path: string): string {
-  if (!path.startsWith(`${folder}/`)) throw new Error(`${path} isn't in ${folder}/`);
-  return path.slice(folder.length + 1);
-}
-
 /** An example's wide image and, under it, its narrow one, as a page in `folder` shows them. */
 function examplePair(folder: string, example: Example, alts: ReadonlyMap<string, string>): string[] {
   const own = altOf(alts, `${example.path}.svg`);
   return [
-    img(from(folder, `${example.path}.svg`), `${example.label}, wide (${WIDE} px). ${own}`),
+    img(relativeTo(folder, `${example.path}.svg`), `${example.label}, wide (${WIDE} px). ${own}`),
     "",
-    img(from(folder, `${example.path}-narrow.svg`), `${example.label}, narrow (${NARROW} px), with the same figures.`),
+    img(
+      relativeTo(folder, `${example.path}-narrow.svg`),
+      `${example.label}, narrow (${NARROW} px), with the same figures.`,
+    ),
     "",
   ];
 }
@@ -67,7 +64,7 @@ function folderPage(folder: CardFolder, alts: ReadonlyMap<string, string>): stri
   const groups = [...new Set(sections.flatMap((section) => section.examples.map((e) => e.group ?? "")))].filter(
     (group) => group !== "",
   );
-  const contents = several ? sections.map((section) => section.heading) : groups;
+  const contents = several ? sections.map((section) => section.heading ?? "") : groups;
   const lines = [`# ${FOLDER_PAGES[folder].title}`, ""];
   for (const section of sections) {
     if (several) {
@@ -103,15 +100,25 @@ const OVERVIEW: Record<CardFolder, readonly string[]> = {
   languages: ["languages/logos", "languages/squares"],
 };
 
-/** What the overview says under each folder's examples, when they need naming. */
-const OVERVIEW_NOTES: Partial<Record<CardFolder, string>> = {
-  layouts: `Left to right: ${CARD_LAYOUTS.map(displayName).join(", ")}.`,
-  presets: "Synthwave and Monochrome in dark, Forest and Signal in light, all in the Signal layout.",
-  languages: "Own colors and logos, then colored squares.",
-};
+/** What the overview says under each folder's examples, built from the examples it shows, so the two agree. */
+function overviewNote(folder: CardFolder, shown: readonly Example[]): string {
+  if (folder === "layouts") {
+    const cards = [...new Set(shown.map((e) => e.card.title))].join(" and ");
+    return `The ${cards} card, in order: ${shown.map((e) => displayName(e.look.layout)).join(", ")}.`;
+  }
+  if (folder === "presets") {
+    const looks = shown.map((e) => `${displayName(e.look.preset)} ${e.look.mode}`).join(", ");
+    const layouts = [...new Set(shown.map((e) => displayName(e.look.layout)))];
+    return `In order: ${looks}${layouts.length === 1 ? `, all in the ${layouts[0]} layout` : ""}.`;
+  }
+  return `In order: ${shown.map((e) => e.caption).join(", ")}.`;
+}
 
-/** The trophies the overview shows, by id: two with five levels and two with one, as the sample profile card has. */
-export const OVERVIEW_TROPHIES = ["night-owl", "full-tally", "every-day-of-the-week", "polyglot"];
+/**
+ * The trophies the overview shows, by id: two with five levels and two with one, so it shows both kinds; the first
+ * three are the ones the sample profile card shows.
+ */
+export const OVERVIEW_TROPHIES = ["night-owl", "full-tally", "every-day-of-the-week", "bilingual"];
 
 /**
  * The gallery's front page, examples/README.md: what the examples are, then a few from each folder, narrow and side by
@@ -136,11 +143,12 @@ function overviewPage(alts: ReadonlyMap<string, string>): string {
     const shown = OVERVIEW[folder].map((path) => {
       const example = examples.get(path);
       if (example === undefined) throw new Error(`No example ${path}`);
-      return img(`${path}-narrow.svg`, `${example.label}, narrow (${NARROW} px). ${altOf(alts, `${path}.svg`)}`, true);
+      return example;
     });
-    lines.push(shown.join(" "), "");
-    const note = OVERVIEW_NOTES[folder];
-    if (note !== undefined) lines.push(note, "");
+    const images = shown.map((e) =>
+      img(`${e.path}-narrow.svg`, `${e.label}, narrow (${NARROW} px). ${altOf(alts, `${e.path}.svg`)}`, true),
+    );
+    lines.push(images.join(" "), "", overviewNote(folder, shown), "");
   }
   lines.push(
     "## Trophies",
