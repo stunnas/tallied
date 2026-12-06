@@ -50,7 +50,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
-import { plural } from "./shared/words.ts";
+import { count, plural } from "./shared/words.ts";
 
 export interface ActivityFigures {
   /** The current streak, in days. */
@@ -139,7 +139,7 @@ function description(figures: ActivityFigures): string {
   const elsewhere =
     only === 0
       ? ""
-      : ` ${plural(only, "of them was", "of them were").replace(/^1 of them was/, "One of them was")} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
+      : ` ${only === 1 ? "One of them was" : `${count(only)} of them were`} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
   return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 
