@@ -1,10 +1,11 @@
-// The dashboard in a real browser: the Overview's figures, the stat deck's keyboard and buttons, card alt texts, the
-// Split tab, the problem states, the layout at phone, tablet and desktop widths, light and dark, and the page's
-// security policy. The site is e2e/site.ts; its data is core's publish test data (ten commits, five public).
+// The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
+// texts, the Split tab, the problem states, the layout at phone, tablet and desktop widths, light and dark, and no
+// console errors (security-policy violations included) once the page has loaded. The site is e2e/pages-server.ts;
+// its data is core's small year (ten commits, five public).
 
 import { expect, type Page, test } from "@playwright/test";
 
-/** Console errors, uncaught errors and policy violations while a page loads, which the page should have none of. */
+/** Console errors and uncaught errors while the page is open, which it should have none of. */
 function watch(page: Page): string[] {
   const problems: string[] = [];
   page.on("console", (message) => {
@@ -14,106 +15,193 @@ function watch(page: Page): string[] {
   return problems;
 }
 
+/** Opens a site's dashboard and waits until everything it loads (data, snippet, card, icon) has arrived. */
+async function open(page: Page, site: string): Promise<void> {
+  await page.goto(`/${site}/dashboard/`);
+  await page.waitForLoadState("networkidle");
+}
+
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const card = (page: Page) => page.getByRole("tabpanel").getByRole("img");
+const live = (page: Page) => page.locator("[aria-live=polite]");
+/** The run's alt text for a card, as e2e/pages-server.ts writes it into the snippet. */
+const runAlt = (name: string) => `The ${name} card: "${name}" & more`;
 
 test.describe("the Overview", () => {
-  test("shows the year's commits, four figures and how fresh the data is, with no errors", async ({ page }) => {
+  test("shows the year's commits and its four figures, and loads with no console errors", async ({ page }) => {
     const problems = watch(page);
-    await page.goto("/full/dashboard/");
+    await open(page, "full");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("10 commits in the past year.");
+    const hero = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
     for (const [label, value] of [
       ["Pull requests merged", "10"],
       ["Reviews given", "10"],
       ["Active days", "3"],
     ] as const) {
-      await expect(page.locator("dt", { hasText: label }).first().locator("+ dd")).toHaveText(value);
+      await expect(hero.locator("dt", { hasText: label }).locator("+ dd")).toHaveText(value);
     }
+    // The current streak counts back from today, so only its form is fixed: a count of days.
+    await expect(hero.locator("dt", { hasText: "Current streak" }).locator("+ dd")).toHaveText(/^\d+ days?$/);
     await expect(page.getByRole("status")).toContainText("Updated");
+    await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
     expect(problems).toEqual([]);
   });
 
-  test("each card is shown with the alt text the run wrote for it", async ({ page }) => {
-    await page.goto("/full/dashboard/");
-    await expect(page.getByRole("tabpanel").getByRole("img")).toHaveAttribute(
-      "alt",
-      'The activity card: "activity" & more',
-    );
+  test("the tab icon is served from the site", async ({ page }) => {
+    const response = await page.request.get("/full/dashboard/icon.svg");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("image/svg+xml");
+  });
+
+  test("each card is shown with the alt text the run wrote for it, following the selected tab", async ({ page }) => {
+    await open(page, "full");
+    await expect(card(page)).toHaveAccessibleName(runAlt("activity"));
+    await tab(page, "Rhythm").click();
+    await expect(card(page)).toHaveAccessibleName(runAlt("rhythm"));
+  });
+
+  test("without the run's snippet, each card is named by its tab", async ({ page }) => {
+    await open(page, "no-snippet");
+    await expect(card(page)).toHaveAccessibleName("Activity card");
   });
 
   test("the Split card's tab shows only once the run publishes that card", async ({ page }) => {
-    await page.goto("/full/dashboard/");
+    await open(page, "full");
     await expect(page.getByRole("tab")).toHaveCount(7);
     await expect(tab(page, "Public and private")).toBeVisible();
-    await page.goto("/no-split/dashboard/");
+    await open(page, "no-split");
+    // The snippet has arrived (its alt texts are in use), and still no Split tab.
+    await expect(card(page)).toHaveAccessibleName(runAlt("activity"));
     await expect(page.getByRole("tab")).toHaveCount(6);
     await expect(tab(page, "Public and private")).toHaveCount(0);
   });
 });
 
 test.describe("the stat deck", () => {
-  test("arrow keys, Home and End move the selection and the focus, wrapping at the ends", async ({ page }) => {
-    await page.goto("/full/dashboard/");
+  test("Tab reaches the selected tab, then the panel; the other tabs are skipped", async ({ page }) => {
+    await open(page, "full");
+    for (let presses = 0; presses < 10; presses++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.getAttribute("role") === "tab")) break;
+    }
+    await expect(tab(page, "Activity")).toBeFocused();
+    await expect(tab(page, "Activity")).toHaveAttribute("tabindex", "0");
+    for (const name of ["Rhythm", "Languages", "Public and private"]) {
+      await expect(tab(page, name)).toHaveAttribute("tabindex", "-1");
+    }
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Tab");
+    // Past the buttons beside the tabs (shown on wider screens) to the panel, which is named by its tab.
+    for (let presses = 0; presses < 4; presses++) {
+      if (await page.getByRole("tabpanel", { name: "Rhythm" }).evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press("Tab");
+    }
+    await expect(page.getByRole("tabpanel", { name: "Rhythm" })).toBeFocused();
+  });
+
+  test("arrow keys, Home and End move the selection and the focus together, wrapping at the ends", async ({ page }) => {
+    await open(page, "full");
+    await expect(page.getByRole("tab")).toHaveCount(7);
+    const at = async (name: string) => {
+      await expect(tab(page, name)).toBeFocused();
+      await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+    };
     await tab(page, "Activity").focus();
     await page.keyboard.press("ArrowRight");
-    await expect(tab(page, "Rhythm")).toBeFocused();
-    await expect(tab(page, "Rhythm")).toHaveAttribute("aria-selected", "true");
+    await at("Rhythm");
     await expect(page.getByRole("tabpanel")).toContainText("Busiest hour");
     await page.keyboard.press("End");
-    await expect(tab(page, "Public and private")).toBeFocused();
+    await at("Public and private");
     await page.keyboard.press("ArrowRight");
-    await expect(tab(page, "Activity")).toBeFocused();
+    await at("Activity");
     await page.keyboard.press("ArrowLeft");
-    await expect(tab(page, "Public and private")).toBeFocused();
+    await at("Public and private");
     await page.keyboard.press("Home");
-    await expect(tab(page, "Activity")).toHaveAttribute("aria-selected", "true");
+    await at("Activity");
+    // Keys move focus, which the screen reader announces, so the live region stays quiet.
+    await expect(live(page)).toHaveText("");
   });
 
   test("the previous and next buttons step through the cards and say where they are", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/full/dashboard/");
+    await open(page, "full");
+    await expect(page.getByRole("tab")).toHaveCount(7);
+    // The live region is there from the start, empty and not hidden, so its first message is announced.
+    await expect(live(page)).toHaveText("");
+    await expect(live(page)).toHaveCSS("display", "block");
     await page.getByRole("button", { name: "Next card" }).click();
     await expect(tab(page, "Rhythm")).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("[aria-live=polite]")).toHaveText("Rhythm, 2 of 7");
+    await expect(live(page)).toHaveText("Rhythm, 2 of 7");
     await page.getByRole("button", { name: "Previous card" }).click();
     await page.getByRole("button", { name: "Previous card" }).click();
-    await expect(page.locator("[aria-live=polite]")).toHaveText("Public and private, 7 of 7");
+    await expect(live(page)).toHaveText("Public and private, 7 of 7");
   });
 });
 
 test.describe("when there's nothing to show", () => {
-  test("no data file yet: says it appears after the first approved run", async ({ page }) => {
-    await page.goto("/no-data/dashboard/");
-    await expect(page.getByRole("alert").getByRole("heading")).toHaveText("No tallied.json here yet.");
-  });
-
-  test("a data file from an older Tallied: says the next run rewrites it", async ({ page }) => {
-    await page.goto("/older/dashboard/");
-    await expect(page.getByRole("alert").getByRole("heading")).toHaveText(
-      "tallied.json is from an older version of Tallied.",
-    );
-  });
+  for (const [site, problem] of [
+    ["no-data", "No tallied.json here yet."],
+    ["older", "tallied.json is from an older version of Tallied."],
+    ["broken", "tallied.json couldn't be read."],
+  ] as const) {
+    test(`${site}: the page's heading says what happened`, async ({ page }) => {
+      await open(page, site);
+      await expect(page.getByRole("alert").getByRole("heading", { level: 1 })).toHaveText(problem);
+      await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+    });
+  }
 });
 
 test.describe("layout", () => {
   for (const width of [320, 390, 768, 900, 1440]) {
-    test(`at ${width}px nothing is wider than the window, and the card fits its width`, async ({ page }) => {
+    test(`at ${width}px no element runs past the window, and the card is drawn no wider than it is`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/full/dashboard/");
-      const card = page.getByRole("tabpanel").getByRole("img");
-      await expect(card).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      // Below the wide breakpoint (54rem, 864px) the narrow card, never drawn wider than it is.
-      const src = await card.evaluate((img: HTMLImageElement) => img.currentSrc);
-      expect(src.endsWith(width < 864 ? "/cards/activity-narrow.svg" : "/cards/activity.svg")).toBe(true);
+      await open(page, "full");
+      await expect(card(page)).toBeVisible();
+      // The page clips sideways overflow, so the document never scrolls: measure each element's box instead. The tab
+      // chips scroll sideways on phones by design, and screen-reader-only text is clipped to nothing on purpose.
+      const past = await page.evaluate(() =>
+        [...document.querySelectorAll("header *, main *")]
+          .filter((el) => !el.closest("[role=tablist]") && !el.closest(".sr-only"))
+          .filter((el) => {
+            const box = el.getBoundingClientRect();
+            return box.width > 0 && (box.right > window.innerWidth + 0.5 || box.left < -0.5);
+          })
+          .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`),
+      );
+      expect(past).toEqual([]);
+      const drawn = await card(page).evaluate((img: HTMLImageElement) => ({
+        src: img.currentSrc,
+        width: img.getBoundingClientRect().width,
+        natural: img.naturalWidth,
+      }));
+      // Below the wide breakpoint (54rem, 864px) the narrow card; either way, never wider than it was drawn.
+      expect(drawn.src.endsWith(width < 864 ? "/cards/activity-narrow.svg" : "/cards/activity.svg")).toBe(true);
+      expect(drawn.width).toBeLessThanOrEqual(Math.min(drawn.natural, width));
     });
   }
+
+  test("the overflow check finds an element that runs past the window", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page, "full");
+    const past = await page.evaluate(() => {
+      const wide = document.querySelector("main dd");
+      if (wide instanceof HTMLElement) wide.style.width = "2000px";
+      return [...document.querySelectorAll("main *")].some(
+        (el) => el.getBoundingClientRect().right > window.innerWidth + 0.5,
+      );
+    });
+    expect(past).toBe(true);
+  });
 });
 
 test.describe("light and dark", () => {
   for (const colorScheme of ["dark", "light"] as const) {
     test(`in ${colorScheme} mode the page takes that mode's colors`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
-      await page.goto("/full/dashboard/");
+      await open(page, "full");
       const colors = await page.evaluate(() => {
         const probe = document.createElement("div");
         probe.style.setProperty("color", "var(--page)");

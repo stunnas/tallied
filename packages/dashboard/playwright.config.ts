@@ -1,5 +1,5 @@
 // The dashboard's browser tests (e2e/*.e2e.ts), run with Playwright against the built page (run `bun run build`
-// first) on a local copy of a Pages site (e2e/site.ts). They drive the Chrome installed on the machine, as GitHub's
+// first) on a local copy of a Pages site (e2e/pages-server.ts). They drive the Chrome installed on the machine, as GitHub's
 // Ubuntu runners have one, so nothing is downloaded. Unit tests stay with bun test; this runner only reads e2e/.
 
 import { defineConfig } from "@playwright/test";
@@ -14,10 +14,10 @@ export default defineConfig({
   workers: 2,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
-  use: { baseURL: `http://localhost:${PORT}`, channel: "chrome", headless: true },
+  use: { baseURL: `http://127.0.0.1:${PORT}`, channel: "chrome", headless: true },
   webServer: {
-    command: `bun e2e/site.ts ${PORT}`,
-    url: `http://localhost:${PORT}/full/dashboard/`,
+    command: `bun e2e/pages-server.ts ${PORT}`,
+    url: `http://127.0.0.1:${PORT}/full/dashboard/`,
     reuseExistingServer: !process.env.CI,
   },
 });
