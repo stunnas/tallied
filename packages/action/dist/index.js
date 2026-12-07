@@ -30257,19 +30257,20 @@ var at = (root, path) => path.split(".").reduce((node, key) => node?.[key], root
 function colors(preset, mode) {
   const out = {};
   for (const role of COLOR_ROLES) {
-    const hex = at(tallied_tokens_default.theme[preset], `${mode}.color.${role}.$value.hex`);
-    if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex))
-      throw new Error(`${preset} ${mode} has no ${role}`);
-    out[role] = hex;
+    out[role] = hexColor(`${preset} ${mode} ${role}`, at(tallied_tokens_default.theme[preset], `${mode}.color.${role}.$value.hex`));
   }
   return out;
 }
 var slug = (role) => role.replace(".", "-");
-function px(path) {
+function resolved2(path) {
   let value = at(tallied_tokens_default, `${path}.$value`);
-  for (let hops = 0;typeof value === "string" && hops < 4; hops++) {
+  for (let hops = 0;typeof value === "string" && value.startsWith("{") && hops < 4; hops++) {
     value = at(tallied_tokens_default, `${value.replace(/^\{|\}$/g, "")}.$value`);
   }
+  return value;
+}
+function px(path) {
+  const value = resolved2(path);
   const { value: n, unit } = value ?? {};
   if (typeof n !== "number" || unit !== "px")
     throw new Error(`${path} isn't a px dimension`);
@@ -30327,16 +30328,17 @@ var TYPE_STYLES = [
   "figure-large",
   "label-mono"
 ];
-var FAMILY_ROLE = {
-  "{font.family.display}": "display",
-  "{font.family.sans}": "text",
-  "{font.family.mono}": "mono"
-};
-var STYLES = Object.fromEntries(TYPE_STYLES.map((style) => {
-  const family = at(tallied_tokens_default.type, `${style}.font-family.$value`);
+var FAMILY_TOKEN = { display: "display", text: "sans", mono: "mono" };
+var FAMILY_ROLE = Object.fromEntries(Object.entries(FAMILY_TOKEN).map(([role, name]) => [`{font.family.${name}}`, role]));
+function faceRoleOf(path) {
+  const family = at(tallied_tokens_default, `${path}.$value`);
   const role = typeof family === "string" ? FAMILY_ROLE[family] : undefined;
   if (role === undefined)
-    throw new Error(`type.${style} has no display, sans or mono family`);
+    throw new Error(`${path} isn't the display, sans or mono family`);
+  return role;
+}
+var STYLES = Object.fromEntries(TYPE_STYLES.map((style) => {
+  const role = faceRoleOf(`type.${style}.font-family`);
   const weight = at(tallied_tokens_default.type, `${style}.font-weight.$value`);
   if (typeof weight !== "number")
     throw new Error(`type.${style} has no weight`);
@@ -34916,8 +34918,8 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "6ea081650965daf92c407c7de1df4abc029c03a5ecab411628a066fceb3e5743",
-  "app.js": "600531320c671b74ad077c2e992278e93b58d21dde0cbbcdd23eba3286145236",
+  "app.css": "2f96c8923da85382ab38ef4b90b9c6beec222775249927756438168b8d1be9b9",
+  "app.js": "c6c90d3f0160b7e0496d1703afc93e49e9f224e9b3f9a43a335f25cdcaeb584a",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "index.html": "51fd58f9de8cd9070308cd43f12bf01348e5f25584bdf1aa276e174b160909e5",
   "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
