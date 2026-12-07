@@ -14,7 +14,7 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 describe("the built dashboard", () => {
   test("dist/dashboard/ holds every file dashboard-files.json lists, each matching its SHA-256", () => {
     expect(Object.keys(DASHBOARD_HASHES).sort()).toEqual(
-      ["THIRD-PARTY-LICENSES.txt", "app.css", "app.js", "fonts.css", "index.html", "theme.css"].sort(),
+      ["THIRD-PARTY-LICENSES.txt", "app.css", "app.js", "fonts.css", "icon.svg", "index.html", "theme.css"].sort(),
     );
     for (const [name, hash] of Object.entries(DASHBOARD_HASHES)) {
       expect([name, sha256(readFileSync(new URL(name, DIST), "utf8"))]).toEqual([name, hash]);
