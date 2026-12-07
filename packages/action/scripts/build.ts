@@ -6,7 +6,8 @@
 // writes each dashboard file's SHA-256 to src/dashboard-files.json, which the bundle carries: a run publishes the
 // dashboard and skips the leak test only for files that match it exactly (src/dashboard.ts). It also writes each
 // language's logo file to src/dashboard-logos.json, by which a run publishes only its data file's languages' logos. CI
-// runs it and fails if any of these files differs from what's committed.
+// runs it and fails if dist/ or src/dashboard-files.json differs from what's committed; a stale
+// src/dashboard-logos.json fails dashboard.test.ts instead.
 //
 // Usage: bun run build (from the repo root)
 
