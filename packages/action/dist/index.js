@@ -32780,7 +32780,7 @@ var dashboard_files_default = {
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
   "studio.js": "e7c0c7049993470e5b6e2479f89873bf898a3e13985d144c7c95fe8b7672c1a2",
   "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
-  "THIRD-PARTY-LICENSES.txt": "2b23621687b0c1b2c832ef3194a420e1949915ee34e0ec4cbb05ab0fd869a7dd"
+  "THIRD-PARTY-LICENSES.txt": "61df7b43c38cf60edc9f9d3ca480f9e2fb963297b38a75cde0c5bfff2c31c880"
 };
 
 // packages/action/src/error-kind.ts

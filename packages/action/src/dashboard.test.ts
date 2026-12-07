@@ -44,6 +44,12 @@ describe("the built dashboard", () => {
     }
   });
 
+  test("no file has a carriage return, so each matches its SHA-256 however git checks it out (on LF)", () => {
+    for (const name of Object.keys(DASHBOARD_HASHES)) {
+      expect([name, readFileSync(new URL(name, DIST), "utf8").includes("\r")]).toEqual([name, false]);
+    }
+  });
+
   test("its notices name every package bundled into its scripts, every font and HarfBuzz", () => {
     const notices = readFileSync(new URL("THIRD-PARTY-LICENSES.txt", DIST), "utf8");
     for (const part of [

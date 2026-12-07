@@ -126,7 +126,9 @@ const fonts = dashboardFonts().map(
 // The Card studio's fonts (fonts/<sha256>.txt): every family render-cards ships, unchanged, each with its license.
 const studioFonts = shippedFontFamilies().map(
   ({ family, folder, license }) =>
-    `${family} (packages/render-cards/fonts/${folder}/), in fonts/ as base64, unchanged, for the Card studio\n\n${readFileSync(license, "utf8").trim()}\n`,
+    // IBM Plex's license files have Windows line endings: as LF, the notices match byte for byte however git checks
+    // them out (.gitattributes keeps dist/dashboard/ on LF), so their recorded SHA-256 holds.
+    `${family} (packages/render-cards/fonts/${folder}/), in fonts/ as base64, unchanged, for the Card studio\n\n${readFileSync(license, "utf8").replaceAll("\r\n", "\n").trim()}\n`,
 );
 const dashboardFiles = new Map(dashboard.files);
 dashboardFiles.set(
