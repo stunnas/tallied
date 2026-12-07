@@ -2,7 +2,7 @@
 // the card never names a font: some faces reserve their names for unmodified copies, and a subset is modified.
 
 import { MAX_FONT_URL_CHARS } from "../check/allow.ts";
-import { toBase64 } from "./harfbuzz-instance.ts";
+import { toBase64 } from "./base64.ts";
 
 const NAME = /^[a-z][a-z0-9]*$/;
 

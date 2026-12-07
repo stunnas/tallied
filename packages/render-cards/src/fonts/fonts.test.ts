@@ -10,9 +10,9 @@ import manifest from "../../fonts/fonts.json";
 import { gitBlobId } from "../../scripts/font-manifest.ts";
 import { MAX_FONT_URL_CHARS } from "../check/allow.ts";
 import { checkCard } from "../check/check-card.ts";
+import { fromBase64, toBase64 } from "./base64.ts";
 import { chooseFace, FONT_FAMILIES, readFontFile, subsetFace } from "./faces.ts";
 import { fontFace } from "./font-face.ts";
-import { toBase64 } from "./harfbuzz-instance.ts";
 import { HARFBUZZ_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
 import { remoteFont } from "./remote.ts";
 import { subsetFont } from "./subset.ts";
@@ -303,8 +303,8 @@ console.log(Buffer.from(face.bytes).toString("base64"));`,
   }, 30_000);
 });
 
-describe("toBase64", () => {
-  test("writes what Node's Buffer writes, for a whole font, an empty array, odd lengths and long inputs", () => {
+describe("toBase64 and fromBase64", () => {
+  test("toBase64 writes what Node's Buffer writes, for a whole font, an empty array, odd lengths and long inputs", () => {
     const font = readFileSync(new URL("geist/Geist[wght].ttf", FONTS));
     for (const bytes of [
       new Uint8Array(font),
@@ -314,5 +314,12 @@ describe("toBase64", () => {
     ]) {
       expect(toBase64(bytes)).toBe(Buffer.from(bytes).toString("base64"));
     }
+  });
+
+  test("fromBase64 reads back what toBase64 writes, and refuses text that isn't base64", () => {
+    const font = new Uint8Array(readFileSync(new URL("geist/Geist[wght].ttf", FONTS)));
+    expect(fromBase64(toBase64(font))).toEqual(font);
+    expect(fromBase64("")).toEqual(new Uint8Array(0));
+    expect(() => fromBase64("<html>")).toThrow();
   });
 });
