@@ -40,9 +40,7 @@ const at = (root: unknown, path: string): unknown =>
 export function colors(preset: Preset, mode: Mode): Record<ColorRole, string> {
   const out = {} as Record<ColorRole, string>;
   for (const role of COLOR_ROLES) {
-    const hex = at(tokens.theme[preset], `${mode}.color.${role}.$value.hex`);
-    if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`${preset} ${mode} has no ${role}`);
-    out[role] = hex;
+    out[role] = hexColor(`${preset} ${mode} ${role}`, at(tokens.theme[preset], `${mode}.color.${role}.$value.hex`));
   }
   return out;
 }
@@ -50,15 +48,22 @@ export function colors(preset: Preset, mode: Mode): Record<ColorRole, string> {
 /** A role's class-name form: "text.default" → "text-default". */
 export const slug = (role: ColorRole) => role.replace(".", "-");
 
-/** The value at a dot path in the token file, such as "dashboard.$extensions", for a reader with its own checks. */
+/** The value at a dot path in the token file, such as "dashboard.wordmark.font-weight.$value", for a reader with its
+ * own checks. */
 export const tokenValue = (path: string): unknown => at(tokens, path);
+
+/** A token's $value, following aliases such as "{space.6}" (up to four in a row) to the value they name. */
+function resolved(path: string): unknown {
+  let value = at(tokens, `${path}.$value`);
+  for (let hops = 0; typeof value === "string" && value.startsWith("{") && hops < 4; hops++) {
+    value = at(tokens, `${value.replace(/^\{|\}$/g, "")}.$value`);
+  }
+  return value;
+}
 
 /** The px value of a dimension token, following aliases such as "{space.6}". */
 export function px(path: string): number {
-  let value = at(tokens, `${path}.$value`);
-  for (let hops = 0; typeof value === "string" && hops < 4; hops++) {
-    value = at(tokens, `${value.replace(/^\{|\}$/g, "")}.$value`);
-  }
+  const value = resolved(path);
   const { value: n, unit } = (value ?? {}) as { value?: unknown; unit?: unknown };
   if (typeof n !== "number" || unit !== "px") throw new Error(`${path} isn't a px dimension`);
   return n;
@@ -87,11 +92,7 @@ export function colorRole(where: string, value: unknown): ColorRole {
 
 /** A color token's #rrggbb, following an alias such as "{theme.signal.light.color.accent}". */
 export function tokenColor(path: string): string {
-  let value = at(tokens, `${path}.$value`);
-  for (let hops = 0; typeof value === "string" && hops < 4; hops++) {
-    value = at(tokens, `${value.replace(/^\{|\}$/g, "")}.$value`);
-  }
-  return hexColor(path, (value as { hex?: unknown } | undefined)?.hex);
+  return hexColor(path, (resolved(path) as { hex?: unknown } | undefined)?.hex);
 }
 
 const role = (name: string): ColorRole => colorRole(`card's ${name}`, tokenExtensions("card")[name]);
@@ -151,11 +152,13 @@ export interface StyleMetrics {
   readonly letterSpacing: number;
 }
 
-const FAMILY_ROLE: Record<string, FaceRole> = {
-  "{font.family.display}": "display",
-  "{font.family.sans}": "text",
-  "{font.family.mono}": "mono",
-};
+/** Each face role's family token name: display, sans and mono, as font.family names them. */
+export const FAMILY_TOKEN: Readonly<Record<FaceRole, string>> = { display: "display", text: "sans", mono: "mono" };
+
+/** The other way round: the alias a type style's font-family holds, to its face role. */
+const FAMILY_ROLE: Readonly<Record<string, FaceRole>> = Object.fromEntries(
+  Object.entries(FAMILY_TOKEN).map(([role, name]) => [`{font.family.${name}}`, role as FaceRole]),
+);
 
 /** The face role a font-family token at `path` names: {font.family.display} is display, sans text, mono mono. */
 export function faceRoleOf(path: string): FaceRole {
@@ -165,15 +168,10 @@ export function faceRoleOf(path: string): FaceRole {
   return role;
 }
 
-/** Each face role's family token name: display, sans and mono, as font.family names them. */
-export const FAMILY_TOKEN: Readonly<Record<FaceRole, string>> = { display: "display", text: "sans", mono: "mono" };
-
 /** Each type style's face role, size, line height, weight and letter spacing, in px. */
 export const STYLES = Object.fromEntries(
   TYPE_STYLES.map((style) => {
-    const family = at(tokens.type, `${style}.font-family.$value`);
-    const role = typeof family === "string" ? FAMILY_ROLE[family] : undefined;
-    if (role === undefined) throw new Error(`type.${style} has no display, sans or mono family`);
+    const role = faceRoleOf(`type.${style}.font-family`);
     const weight = at(tokens.type, `${style}.font-weight.$value`);
     if (typeof weight !== "number") throw new Error(`type.${style} has no weight`);
     const spacing = at(tokens.type, `${style}.letter-spacing`) === undefined ? 0 : px(`type.${style}.letter-spacing`);

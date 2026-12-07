@@ -32,7 +32,6 @@ export {
   type FaceRole,
   faceFamilies,
   faceRoleOf,
-  hexColor,
   type Mode,
   PRESETS,
   type Preset,

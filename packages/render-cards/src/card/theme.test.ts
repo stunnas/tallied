@@ -6,11 +6,14 @@ describe("the token readers", () => {
     expect(tokenColor("dashboard.mark-square")).toBe(colors("signal", "light").accent);
     expect(tokenColor("dashboard.mark-strike")).toBe(colors("signal", "dark").play);
     expect(tokenColor("dashboard.mark-stroke")).toBe("#ffffff");
+    expect(() => tokenColor("dashboard.touch")).toThrow("dashboard.touch isn't a #rrggbb color");
+    expect(() => tokenColor("dashboard.no-such-token")).toThrow("isn't a #rrggbb color");
   });
 
   test("a dimension in px, following an alias", () => {
     expect(px("dashboard.touch")).toBe(44);
     expect(px("card.padding")).toBe(px("space.6"));
+    expect(() => px("dashboard.mark-square")).toThrow("dashboard.mark-square isn't a px dimension");
   });
 
   test("a family token's face role", () => {
