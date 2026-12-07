@@ -24,6 +24,14 @@ export function levelsLine(guide: TrophyGuide): string | undefined {
   return `${numbers.join(LEVELS_SEPARATOR)}${guide.unit ?? ""}`;
 }
 
+/**
+ * A level from a levels line, read aloud with its unit: the line writes a unit once, at its end ("50 · 60 · 90%"), so
+ * "60" reads "60%". A level that isn't a number ("every week") or already has the unit is left as it is.
+ */
+export function spokenLevel(level: string, unit: "%" | undefined): string {
+  return unit === undefined || !/\d$/.test(level) ? level : `${level}${unit}`;
+}
+
 /** A trophy's top level: 5 for one with levels, 1 for one without. */
 export const topLevel = (guide: TrophyGuide): 1 | 5 => (guide.levels === undefined ? 1 : 5);
 
@@ -38,14 +46,15 @@ export function trophyTileFigures(guide: TrophyGuide, level: number): TrophyTile
     detail: guide.detail,
     ...(guide.from === undefined ? {} : { from: guide.from }),
     ...(levels === undefined ? {} : { levels }),
+    ...(guide.unit === undefined ? {} : { unit: guide.unit }),
     level,
     maxLevel: topLevel(guide),
   };
 }
 
-/** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100". */
-function spoken(levels: string): string {
-  const parts = levels.split(LEVELS_SEPARATOR);
+/** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100", each with its unit ("50%, 60%…"). */
+function spoken(levels: string, unit: "%" | undefined): string {
+  const parts = levels.split(LEVELS_SEPARATOR).map((level) => spokenLevel(level, unit));
   return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
@@ -58,7 +67,7 @@ export function trophyAbout(f: TrophyTileFigures): string {
     `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
     ...(f.from === undefined ? [] : [`from ${f.from}`]),
     // Listed with commas, as a screen reader reads "·" as a word or not at all.
-    ...(f.levels === undefined ? ["one level"] : [`levels ${spoken(f.levels)}`]),
+    ...(f.levels === undefined ? ["one level"] : [`levels ${spoken(f.levels, f.unit)}`]),
   ];
   return parts.join("; ");
 }

@@ -4,6 +4,7 @@ import { CARD_LAYOUTS, type CardLook, renderCard } from "../card/render.tsx";
 import { CARD, PRESETS, STYLES } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
 import { trophyFigures } from "../examples/trophies.ts";
+import { trophyTileFigures } from "./shared/trophy-figures.ts";
 import { TILE_TEXT_X, type TrophyTileFigures, trophyTile } from "./trophy-tile.tsx";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
@@ -173,6 +174,24 @@ describe("the trophy tile", () => {
     expect(await alt(0)).toBe(`${about} Drawn at level 0 of 5.`);
     expect(await alt(2)).toBe(`${about} Drawn at level 2 of 5: 10.`);
     expect(await alt(5)).toBe(`${about} Drawn at level 5 of 5: 100.`);
+  });
+
+  test("a share's alt says each level with its unit, which its levels line writes once at the end", async () => {
+    const guide = TROPHY_GUIDE.find((g) => g.id === "tidy-history");
+    if (guide === undefined) throw new Error("no Tidy History");
+    const tidy = trophyTileFigures(guide, 2);
+    const card = await renderCard(trophyTile(tidy, look()), FONTS);
+    const numbers = tidy.levels?.split(" · ") ?? [];
+    expect(tidy.levels).toEndWith("%");
+    // The line is drawn as written, "%" once; the alt says it after every number, the reached one included.
+    expect(card.alt).toContain(
+      `levels ${numbers
+        .slice(0, -1)
+        .map((n) => `${n}%`)
+        .join(", ")} and ${numbers.at(-1)}`,
+    );
+    expect(card.alt).toEndWith(`Drawn at level 2 of 5: ${numbers[1]}%.`);
+    expect(card.alt).not.toContain("%%");
   });
 
   test("a levels line too long for the tile is cut with no mark, rather than marked in pieces that overflow", async () => {

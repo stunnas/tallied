@@ -47,7 +47,7 @@ select one for how it's earned. Each trophy has its own folder, holding its tile
 
 ## Commit style
 
-[<img src="committed/committed.svg" alt="Committed, a trophy on the Commit style card: Commits in the year, merges skipped; levels 50, 100, 250, 500 and 1,000. Drawn at level 5 of 5: 1,000." dir="auto" align="top">](committed/committed.md) [<img src="tidy-history/tidy-history.svg" alt="Tidy History, a trophy on the Commit style card: Share of commits following Conventional Commits; from 10 commits or more; levels 50, 60, 70, 80 and 90%. Drawn at level 5 of 5: 90%." dir="auto" align="top">](tidy-history/tidy-history.md)
+[<img src="committed/committed.svg" alt="Committed, a trophy on the Commit style card: Commits in the year, merges skipped; levels 50, 100, 250, 500 and 1,000. Drawn at level 5 of 5: 1,000." dir="auto" align="top">](committed/committed.md) [<img src="tidy-history/tidy-history.svg" alt="Tidy History, a trophy on the Commit style card: Share of commits following Conventional Commits; from 10 commits or more; levels 50%, 60%, 70%, 80% and 90%. Drawn at level 5 of 5: 90%." dir="auto" align="top">](tidy-history/tidy-history.md)
 
 [<img src="small-steps/small-steps.svg" alt="Small Steps, a trophy on the Commit style card: A median commit under 50 lines; from 10 commits or more; one level. Earned." dir="auto" align="top">](small-steps/small-steps.md) [<img src="clear-subjects/clear-subjects.svg" alt="Clear Subjects, a trophy on the Commit style card: A median commit subject under 50 characters; from 10 commits or more; one level. Earned." dir="auto" align="top">](clear-subjects/clear-subjects.md)
 
@@ -59,7 +59,7 @@ select one for how it's earned. Each trophy has its own folder, holding its tile
 
 [<img src="shipped/shipped.svg" alt="Shipped, a trophy on the Projects card: A release published; one level. Earned." dir="auto" align="top">](shipped/shipped.md) [<img src="shipper/shipper.svg" alt="Shipper, a trophy on the Projects card: Releases published; levels 2, 3, 5, 10 and 25. Drawn at level 5 of 5: 25." dir="auto" align="top">](shipper/shipper.md)
 
-[<img src="test-minded/test-minded.svg" alt="Test Minded, a trophy on the Projects card: Share of lines changed in test files; from 1,000 lines changed or more; levels 10, 20, 30, 40 and 50%. Drawn at level 5 of 5: 50%." dir="auto" align="top">](test-minded/test-minded.md) [<img src="starred/starred.svg" alt="Starred, a trophy on the Projects card: Stars on your most-starred public or named repo; levels 5, 10, 25, 50 and 100. Drawn at level 5 of 5: 100." dir="auto" align="top">](starred/starred.md)
+[<img src="test-minded/test-minded.svg" alt="Test Minded, a trophy on the Projects card: Share of lines changed in test files; from 1,000 lines changed or more; levels 10%, 20%, 30%, 40% and 50%. Drawn at level 5 of 5: 50%." dir="auto" align="top">](test-minded/test-minded.md) [<img src="starred/starred.svg" alt="Starred, a trophy on the Projects card: Stars on your most-starred public or named repo; levels 5, 10, 25, 50 and 100. Drawn at level 5 of 5: 100." dir="auto" align="top">](starred/starred.md)
 
 [<img src="followed/followed.svg" alt="Followed, a trophy on the Projects card: Followers; levels 5, 10, 25, 50 and 100. Drawn at level 5 of 5: 100." dir="auto" align="top">](followed/followed.md) [<img src="many-projects/many-projects.svg" alt="Many Projects, a trophy on the Projects card: Repos with activity; levels 2, 3, 5, 7 and 10. Drawn at level 5 of 5: 10." dir="auto" align="top">](many-projects/many-projects.md)
 
