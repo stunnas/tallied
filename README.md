@@ -218,8 +218,9 @@ The rest of this README is for contributors: how Tallied is built, and the rules
 ## Run it locally
 
 Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/workflows/ci.yml`; [git](https://git-scm.com),
-which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); and, for
-the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
+which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); for
+the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there; and, for the
+dashboard's browser tests (`bun run e2e`), [Google Chrome](https://www.google.com/chrome/).
 
 | Command                                                    | What it does                                                                           |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
