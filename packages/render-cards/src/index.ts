@@ -27,6 +27,8 @@ export {
   COLOR_ROLES,
   type ColorRole,
   colors,
+  type FaceRole,
+  faceFamilies,
   type Mode,
   PRESETS,
   type Preset,

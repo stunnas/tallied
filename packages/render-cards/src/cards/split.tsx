@@ -48,7 +48,7 @@ import {
 } from "./shared/layouts.tsx";
 import { acrossOrScope, scopedTitle, spokenLead, svgTitle } from "./shared/scope.ts";
 import { type TableLook, type TableRow, table, tableTexts } from "./shared/table.tsx";
-import { clockHour, compact, count } from "./shared/words.ts";
+import { clockHour, compact, count, shares } from "./shared/words.ts";
 
 export interface SplitSide {
   /** Non-merge commits. */
@@ -91,18 +91,6 @@ const CARD_NAME = "Public and private";
 const HEADINGS = ["PUBLIC", "PRIVATE"] as const;
 /** The most tied hours a chart's label names before counting the rest ("+2"). */
 const NAMED_TIES = 2;
-
-/**
- * The public and private shares of commits, as percentages that add up to 100: the public share rounded, the private
- * share what's left; a side with some commits that rounds to none reads "<1%". Dashes with no commits.
- */
-export function shares(publicCommits: number, privateCommits: number): [string, string] {
-  const total = publicCommits + privateCommits;
-  if (total === 0) return ["—", "—"];
-  const pub = Math.round((publicCommits / total) * 100);
-  const text = (n: number, commits: number) => (commits > 0 && n === 0 ? "<1%" : `${n}%`);
-  return [text(pub, publicCommits), text(100 - pub, privateCommits)];
-}
 
 /** Hours as a chart's label names them: "9 PM", "10 AM, 2 PM +2". */
 function busiestLabel(hours: readonly number[]): string {

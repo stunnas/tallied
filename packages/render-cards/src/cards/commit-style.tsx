@@ -38,8 +38,6 @@ import {
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
 import { below, count, percent, plural } from "./shared/words.ts";
 
-export { below };
-
 /** A range of whole numbers, both ends counted; `to` is undefined for the last range, with no end. */
 export interface CountRange {
   readonly from: number;

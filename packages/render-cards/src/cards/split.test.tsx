@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CARD_LAYOUTS, CARD_WIDTHS, type CardLook, renderCard } from "../card/render.tsx";
 import { CARD, PRESETS } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
-import { type SplitFigures, type SplitSide, shares, splitCard } from "./split.tsx";
+import { type SplitFigures, type SplitSide, splitCard } from "./split.tsx";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 
@@ -109,17 +109,6 @@ describe("the Split card", () => {
     ]) {
       expect(alt).toContain(said);
     }
-  });
-
-  test("the shares add up to 100: the private share is what's left of the rounded public one", () => {
-    // 5 public and 3 private would round to 63% and 38%.
-    expect(shares(5, 3)).toEqual(["63%", "37%"]);
-    expect(shares(796, 488)).toEqual(["62%", "38%"]);
-    expect(shares(10, 0)).toEqual(["100%", "0%"]);
-    expect(shares(0, 10)).toEqual(["0%", "100%"]);
-    // A side with some commits that rounds to none still shows it has some.
-    expect(shares(1000, 1)).toEqual(["100%", "<1%"]);
-    expect(shares(0, 0)).toEqual(["—", "—"]);
   });
 
   test("public filled, private outlined, in the bar and the hour charts alike", async () => {

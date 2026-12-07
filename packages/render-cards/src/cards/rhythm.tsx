@@ -37,7 +37,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
-import { clockHour, count, plural } from "./shared/words.ts";
+import { clockHour, count, plural, WEEKDAYS } from "./shared/words.ts";
 
 export interface RhythmFigures {
   /** Commits by hour of day, 24 entries from midnight. */
@@ -71,7 +71,6 @@ interface Texts {
   readonly meta: string;
 }
 
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** Between the hour chart's columns and the weekday chart's, from the space scale. */
 const GAPS = { hour: SPACE[1], weekday: SPACE[3] };
 

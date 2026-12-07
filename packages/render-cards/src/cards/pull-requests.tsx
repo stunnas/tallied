@@ -39,8 +39,6 @@ import {
 import { acrossOrScope, type ReposOrScope, scopedTitle, spokenLead, svgTitle } from "./shared/scope.ts";
 import { count, plural, upTo } from "./shared/words.ts";
 
-export { upTo };
-
 /** A time range in hours, from `fromHours` up to `toHours`, undefined for the last range, with no end. */
 export interface HourRange {
   readonly fromHours: number;
