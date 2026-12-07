@@ -110,7 +110,7 @@ const STACK: Record<FaceRole, string> = {
   mono: "ui-monospace, monospace",
 };
 
-/** A percent from a token group's $extensions, 0 to 100; `where` names it in the error. */
+/** Each of `keys` as a percent, 0 to 100, from a token group's $extensions; `where` names it in the error. */
 export const percents = <K extends string>(where: string, value: unknown, keys: readonly K[]): Record<K, number> =>
   Object.fromEntries(
     keys.map((key) => {
@@ -124,7 +124,8 @@ export const number = (where: string, value: unknown): number => {
   return value;
 };
 
-/** The dashboard's component tokens (the token file's dashboard group), in px, percents and colors. */
+/** The dashboard's component tokens (the token file's dashboard group): px, percents, colors, color roles and face
+ * roles. */
 export function dashboardTokens() {
   const d = (name: string) => tokenPx(`dashboard.${name}`);
   const ext = tokenExtensions("dashboard");
@@ -182,7 +183,8 @@ export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.w
  * variables (so they follow light and dark), spacing is the space scale (p-5 is space.5, 16px), rounded-* the radius
  * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
- * where its parts sit side by side), the mark's colors, the glass and glow amounts, and type-total and type-wordmark.
+ * where its parts sit side by side), the mark's colors and size, the status dot's colors, the glass and glow amounts,
+ * and type-total and type-wordmark.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);

@@ -5,8 +5,8 @@
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
 // columns) are the token file's dashboard group. Unprefixed classes are a phone's; wide: is a tablet's and up, and
-// roomy: is where the hero and the card panel sit side by side. Brackets only combine those values, as in the card
-// columns' minmax().
+// roomy: is where the hero and the card panel sit side by side. Brackets add no sizes of their own: they hold fr and
+// auto tracks, or arrange those values, as in the card columns' minmax().
 
 import type { DataFile } from "@tallied/core";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -165,12 +165,12 @@ function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts
           {said}
         </span>
         <button type="button" className={ROUND} aria-label="Previous card" onClick={() => step(-1)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="size-5" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" {...CHEVRON} />
           </svg>
         </button>
         <button type="button" className={ROUND} aria-label="Next card" onClick={() => step(1)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="size-5" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 18l6-6-6-6" {...CHEVRON} />
           </svg>
         </button>

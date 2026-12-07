@@ -91,6 +91,14 @@ describe("the built app.css", () => {
     ]) {
       expect([selector, css.includes(selector)]).toEqual([selector, true]);
     }
+    // The selected nav link's fill is set only where color-mix works, with no solid text-colored fallback.
+    expect(css).toContain("background:var(--selected-fill,transparent)");
+    // Likewise glass's edge, which falls back to the border color rather than the full accent.
+    const guarded = /@supports \(color:color-mix\(in srgb, red, red\)\)\{:root\{([^}]*)\}\}/.exec(css)?.[1] ?? "";
+    expect(guarded).toContain("--selected-fill:color-mix(");
+    expect(guarded).toContain("--glass-edge-color:color-mix(");
+    expect(css).toContain("border:1px solid var(--glass-edge-color,var(--border))");
+    expect(css).not.toMatch(/--selected-fill:var\(--text\)|--glass-edge-color:var\(--accent\)/);
     expect(css).not.toMatch(/--color-(?:red|blue|gray|slate)-|oklch\(|--spacing:|--text-xs/);
   });
 });
