@@ -8,6 +8,8 @@
 //   only the classes src/ uses, minified.
 // - theme.css: Signal's colors as CSS variables, dark first, light under prefers-color-scheme: light.
 // - icon.svg: the browser tab's icon, the Tallied mark in the token file's mark colors.
+// - site-index.html: the page a run publishes at the site's root, index.html there, which opens the dashboard, so the
+//   site's own address leads somewhere.
 // - fonts.css: Signal's three faces, the files render-cards keeps (unchanged, under the SIL Open Font License),
 //   embedded as data: URLs, so the page loads nothing from anywhere but its own site.
 
@@ -336,6 +338,7 @@ export async function buildDashboard(): Promise<DashboardBuild> {
     ["theme.css", dashboardThemeCss()],
     ["fonts.css", fontsCss()],
     ["icon.svg", iconSvg()],
+    ["site-index.html", readFileSync(join(PACKAGE, "site-index.html"), "utf8")],
   ]);
   return { files, unminified: readable };
 }

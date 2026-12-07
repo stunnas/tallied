@@ -64,21 +64,24 @@ Bun.serve({
       return new Response(snippet(site === "no-split" ? CARD_NAMES.filter((c) => c !== "split") : CARD_NAMES));
     }
     const file =
-      path === "dashboard" || path === "dashboard/"
-        ? Bun.file(join(DIST, "index.html"))
-        : /^dashboard\/[\w.-]+$/.test(path)
-          ? Bun.file(join(DIST, path.slice("dashboard/".length)))
-          : /^cards\/[\w-]+\.svg$/.test(path)
-            ? Bun.file(join(CARDS, path.slice("cards/".length)))
-            : /^cards\/trophies\/[\w-]+\.svg$/.test(path)
-              ? Bun.file(
-                  join(
-                    TROPHY_TILES,
-                    path.slice("cards/trophies/".length, -".svg".length),
-                    path.slice("cards/trophies/".length),
-                  ),
-                )
-              : undefined;
+      // The site's own address: the run publishes the root page there.
+      path === ""
+        ? Bun.file(join(DIST, "site-index.html"))
+        : path === "dashboard" || path === "dashboard/"
+          ? Bun.file(join(DIST, "index.html"))
+          : /^dashboard\/[\w.-]+$/.test(path)
+            ? Bun.file(join(DIST, path.slice("dashboard/".length)))
+            : /^cards\/[\w-]+\.svg$/.test(path)
+              ? Bun.file(join(CARDS, path.slice("cards/".length)))
+              : /^cards\/trophies\/[\w-]+\.svg$/.test(path)
+                ? Bun.file(
+                    join(
+                      TROPHY_TILES,
+                      path.slice("cards/trophies/".length, -".svg".length),
+                      path.slice("cards/trophies/".length),
+                    ),
+                  )
+                : undefined;
     return file !== undefined && (await file.exists())
       ? new Response(file)
       : new Response("Not found", { status: 404 });
