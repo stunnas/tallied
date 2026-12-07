@@ -1,18 +1,7 @@
-// What the gallery's pages share: each card's title, GitHub's anchor for a heading, and an image with escaped alt text.
+// What the gallery's pages share: each card's file name (its titles are in cards/shared/titles.ts), GitHub's anchor for a heading, and an image with escaped alt text.
 
+import type { CARD_TITLES } from "../cards/shared/titles.ts";
 import { escapeAttribute } from "../escape.ts";
-
-/** Each card's title as the cards and the gallery write it, by the file name a run publishes it under. */
-export const CARD_TITLES = {
-  profile: "Profile",
-  languages: "Languages",
-  activity: "Activity",
-  rhythm: "Rhythm",
-  "pull-requests": "Pull requests",
-  "commit-style": "Commit style",
-  projects: "Projects",
-  split: "Public and private",
-} as const;
 
 export type CardFile = keyof typeof CARD_TITLES;
 

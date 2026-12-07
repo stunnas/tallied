@@ -14,9 +14,9 @@ import { projectsCard } from "../cards/projects.tsx";
 import { pullRequestsCard } from "../cards/pull-requests.tsx";
 import { rhythmCard } from "../cards/rhythm.tsx";
 import { PRESET_COLORED } from "../cards/shared/language-colors.ts";
+import { CARD_TITLES } from "../cards/shared/titles.ts";
 import { splitCard } from "../cards/split.tsx";
 import { ACTIVITY, COMMIT_STYLE, LANGUAGES, PROFILE, PROJECTS, PULL_REQUESTS, RHYTHM, SPLIT } from "./figures.ts";
-import { CARD_TITLES } from "./shared.ts";
 
 /** Each card: the file name a run publishes it under, its title, its renderer, and how to draw it in a look. */
 export const GALLERY_CARDS = [

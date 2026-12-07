@@ -9,7 +9,9 @@
     "./jsx-dev-runtime": "./src/jsx/jsx-runtime.ts",
     "./words": "./src/cards/shared/words.ts",
     "./escape": "./src/escape.ts",
-    "./figures": "./src/cards/shared/figures.ts"
+    "./figures": "./src/cards/shared/figures.ts",
+    "./trophies": "./src/cards/shared/trophy-figures.ts",
+    "./titles": "./src/cards/shared/titles.ts"
   },
   "sideEffects": false,
   "dependencies": {
