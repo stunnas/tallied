@@ -35,6 +35,7 @@ import {
   tokenPx,
   tokenValue,
 } from "@tallied/render-cards";
+import { MARK } from "../src/mark.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const PACKAGE = join(ROOT, "packages", "dashboard");
@@ -294,15 +295,17 @@ async function bundle(minify: boolean): Promise<string> {
 /** Tailwind's package folder: its reset and utility rules are compiled into app.css, so its notice ships too. */
 export const TAILWIND = join(PACKAGE, "node_modules", "tailwindcss");
 
-/** The browser tab's icon: the Tallied mark, as the page's header draws it, in the dashboard group's mark colors. */
+/** The browser tab's icon: the Tallied mark from src/mark.ts, which the header draws too, in the mark colors. */
 export function iconSvg(): string {
   const { mark } = dashboardTokens();
+  const { square, stroke, tallies, strike } = MARK;
+  const line = ([x1, y1, x2, y2]: readonly number[]) => `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
   return [
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">',
-    `<rect x="2" y="2" width="52" height="52" rx="12" fill="${mark.square}"/>`,
-    `<path d="M18 9v26a7 7 0 0 0 7 7h2" fill="none" stroke="${mark.stroke}" stroke-width="7" stroke-linecap="round"/>`,
-    `<g stroke="${mark.square}" stroke-width="1.5"><line x1="13" y1="29" x2="23" y2="29"/><line x1="13" y1="34" x2="23" y2="34"/></g>`,
-    `<line x1="10.5" y1="21.5" x2="29.5" y2="19.2" stroke="${mark.strike}" stroke-width="5.5" stroke-linecap="round"/>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK.viewBox}">`,
+    `<rect x="${square.x}" y="${square.y}" width="${square.size}" height="${square.size}" rx="${square.radius}" fill="${mark.square}"/>`,
+    `<path d="${stroke.d}" fill="none" stroke="${mark.stroke}" stroke-width="${stroke.width}" stroke-linecap="round"/>`,
+    `<g stroke="${mark.square}" stroke-width="${tallies.width}">${tallies.lines.map((l) => `<line ${line(l)}/>`).join("")}</g>`,
+    `<line ${line(strike.line)} stroke="${mark.strike}" stroke-width="${strike.width}" stroke-linecap="round"/>`,
     "</svg>",
     "",
   ].join("\n");

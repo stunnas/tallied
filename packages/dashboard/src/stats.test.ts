@@ -1,19 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { type CollectedDay, type DataFile, publish, readDataFile } from "@tallied/core";
 // Core's own fixture for publish(): a small set of repos and days whose figures are easy to work out by hand.
-import { collected, config, day, repo } from "@tallied/core/test-data";
+import { collected, config, day, smallYear } from "@tallied/core/test-data";
 import { deck, freshness, hero } from "./stats.ts";
 
 const PUB = "R_kgDOpublic";
-const PRIV = "R_kgDOnorow1";
-const REPOS = [repo(PUB, "octo-cat/site", false, ["Studio"]), repo(PRIV, "octo-cat/secret", true, ["Studio"])];
-// Ten commits on three days, 24 and 25 November in a row; five public, five private. 25 November 2026 is a Wednesday.
-const DAYS = [
-  day("2026-11-24", PUB, 3),
-  day("2026-11-25", PUB, 2),
-  day("2026-11-25", PRIV, 4),
-  day("2026-11-30", PRIV, 1),
-];
+const REPOS = smallYear().repos;
+const DAYS = smallYear().days;
 
 /** A data file as a run publishes it, read back through core's reader, as the dashboard reads it. */
 function file(days: readonly CollectedDay[] = DAYS): DataFile {

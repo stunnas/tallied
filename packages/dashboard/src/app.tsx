@@ -11,6 +11,7 @@
 import type { DataFile } from "@tallied/core";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Loaded, load } from "./load.ts";
+import { MARK } from "./mark.ts";
 import { cardUrl, dataUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero } from "./stats.ts";
@@ -33,29 +34,33 @@ const CHEVRON = {
   strokeLinejoin: "round",
 } as const;
 
-/** The Tallied mark, in its fixed colors in both modes (the token file's dashboard group). */
+/** The Tallied mark (mark.ts), in its fixed colors in both modes (the token file's dashboard group). */
 function Mark() {
+  const { square, stroke, tallies, strike } = MARK;
+  const [x1, y1, x2, y2] = strike.line;
   return (
-    <svg className="size-mark" viewBox="0 0 56 56" aria-hidden="true">
-      <rect x="2" y="2" width="52" height="52" rx="12" className="fill-mark-square" />
-      <path
-        d="M18 9v26a7 7 0 0 0 7 7h2"
-        fill="none"
-        className="stroke-mark-stroke"
-        strokeWidth="7"
-        strokeLinecap="round"
+    <svg className="size-mark" viewBox={MARK.viewBox} aria-hidden="true">
+      <rect
+        x={square.x}
+        y={square.y}
+        width={square.size}
+        height={square.size}
+        rx={square.radius}
+        className="fill-mark-square"
       />
-      <g className="stroke-mark-square" strokeWidth="1.5">
-        <line x1="13" y1="29" x2="23" y2="29" />
-        <line x1="13" y1="34" x2="23" y2="34" />
+      <path d={stroke.d} fill="none" className="stroke-mark-stroke" strokeWidth={stroke.width} strokeLinecap="round" />
+      <g className="stroke-mark-square" strokeWidth={tallies.width}>
+        {tallies.lines.map(([a, b, c, d]) => (
+          <line key={`${a},${b}`} x1={a} y1={b} x2={c} y2={d} />
+        ))}
       </g>
       <line
-        x1="10.5"
-        y1="21.5"
-        x2="29.5"
-        y2="19.2"
+        x1={x1}
+        y1={y1}
+        x2={x2}
+        y2={y2}
         className="stroke-mark-strike"
-        strokeWidth="5.5"
+        strokeWidth={strike.width}
         strokeLinecap="round"
       />
     </svg>

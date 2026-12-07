@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { CARD, COLOR_ROLES, colors, RADIUS, SPACE, TYPE_STYLES, tokenColor, tokenPx } from "@tallied/render-cards";
-import { dashboardFonts, dashboardThemeCss, narrowMedia, number, percents, tailwindTheme } from "./build.ts";
+import { MARK } from "../src/mark.ts";
+import { dashboardFonts, dashboardThemeCss, iconSvg, narrowMedia, number, percents, tailwindTheme } from "./build.ts";
 
 const BUILT = new URL("../../action/dist/dashboard/", import.meta.url);
 
@@ -125,5 +126,21 @@ describe("the dashboard group's checks", () => {
     );
     expect(number("tallied.fluid", 12)).toBe(12);
     expect(() => number("tallied.fluid", "12vw")).toThrow("tallied.fluid isn't a number.");
+  });
+});
+
+describe("iconSvg", () => {
+  test("draws the shared mark in the token file's mark colors", () => {
+    const icon = iconSvg();
+    expect(icon).toContain(`viewBox="${MARK.viewBox}"`);
+    expect(icon).toContain(`d="${MARK.stroke.d}"`);
+    expect(icon).toContain(`fill="${tokenColor("dashboard.mark-square")}"`);
+    expect(icon).toContain(`stroke="${tokenColor("dashboard.mark-stroke")}"`);
+    expect(icon).toContain(`stroke="${tokenColor("dashboard.mark-strike")}"`);
+    expect(icon.match(/<line /g)).toHaveLength(MARK.tallies.lines.length + 1);
+  });
+
+  test("is the file the build ships", () => {
+    expect(readFileSync(new URL("icon.svg", BUILT), "utf8")).toBe(iconSvg());
   });
 });
