@@ -113,7 +113,7 @@ describe("freshness", () => {
 });
 
 describe("trophyEntries", () => {
-  test("every trophy, earned or not, in core's order, each labelled as its tile's badge says", () => {
+  test("every trophy, earned or not, in core's order, each labelled as the line under its tile says", () => {
     const f = file();
     const entries = trophyEntries(f);
     const core = trophies(f);

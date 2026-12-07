@@ -51,10 +51,9 @@ export interface DeckTab {
   readonly facts: readonly Fact[];
 }
 
-/** One trophy as the Trophies tab shows it: its tile under cards/trophies/, its card's title, and its level. */
+/** One trophy as the Trophies tab shows it: its tile under cards/trophies/, its card, and its level. */
 export interface TrophyEntry {
   readonly id: string;
-  readonly name: string;
   /** The card it belongs to. */
   readonly card: TrophyCard;
   readonly earned: boolean;
@@ -64,7 +63,7 @@ export interface TrophyEntry {
   readonly alt: string;
 }
 
-/** A trophy's level as its badge says it: "Level 4 of 5", "Earned", or "Not yet". */
+/** A trophy's level as the line under its tile says it: "Level 4 of 5", "Earned", or "Not yet". */
 export function levelLabel(level: number, maxLevel: number): string {
   if (level === 0) return "Not yet";
   return maxLevel === 1 ? "Earned" : `Level ${level} of ${maxLevel}`;
@@ -78,7 +77,6 @@ export function trophyEntries(file: DataFile): TrophyEntry[] {
     const about = guide === undefined ? trophy.name : trophyAbout(trophyTileFigures(guide, trophy.level));
     return {
       id: trophy.id,
-      name: trophy.name,
       card: trophy.card,
       earned: trophy.level > 0,
       label,

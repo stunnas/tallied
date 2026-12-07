@@ -20,8 +20,6 @@ import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } 
 import { tabFor } from "./tabs.ts";
 import { TrophyPanel } from "./trophy-panel.tsx";
 
-const page = here;
-
 /** A figure's row: a hairline above, its label, then its value. */
 const ROW = "border-t border-border py-4";
 const LABEL = "type-label-mono text-muted uppercase";
@@ -93,7 +91,7 @@ function Header() {
 
 function Status({ file }: { readonly file: DataFile }) {
   const fresh = freshness(file.generatedAt, new Date());
-  const runs = runsUrl(siteOf(page()));
+  const runs = runsUrl(siteOf(here()));
   return (
     <div
       className={`flex items-center gap-3 border-y border-border py-3 type-label-mono ${fresh.stale ? "text-text" : "text-muted"}`}
@@ -222,10 +220,10 @@ function CardPanel({ tab, alts }: { readonly tab: DeckTab; readonly alts: Readon
     <>
       <picture>
         {/* Below the wide breakpoint, the narrow card, never drawn wider than it is, so its text stays its size. */}
-        <source media={NARROW_MEDIA} srcSet={cardUrl(page(), tab.card, "narrow").href} />
+        <source media={NARROW_MEDIA} srcSet={cardUrl(here(), tab.card, "narrow").href} />
         <img
           className="block h-auto w-full max-w-card-narrow wide:max-w-card"
-          src={cardUrl(page(), tab.card).href}
+          src={cardUrl(here(), tab.card).href}
           alt={alts.get(tab.card) ?? `${tab.name} card`}
           dir="auto"
         />
@@ -248,7 +246,7 @@ function Overview({ file, alts }: { readonly file: DataFile; readonly alts: Read
   const top = useMemo(() => hero(file), [file]);
   const tabs = useMemo(() => deck(file, alts.has("split")), [file, alts]);
   const trophies = useMemo(() => trophyEntries(file), [file]);
-  const login = siteOf(page()).owner;
+  const login = siteOf(here()).owner;
   return (
     <>
       <section className="grid grid-cols-1 items-end gap-5 roomy:grid-cols-[minmax(0,1fr)_minmax(var(--container-hero-figures-min),var(--container-hero-figures))] roomy:gap-8">
@@ -277,7 +275,7 @@ function Overview({ file, alts }: { readonly file: DataFile; readonly alts: Read
 }
 
 function Problem({ problem, hint }: { readonly problem: string; readonly hint: string }) {
-  const runs = runsUrl(siteOf(page()));
+  const runs = runsUrl(siteOf(here()));
   return (
     <section className="max-w-problem rounded-lg border border-border bg-card p-6" role="alert">
       <h1 className="mb-3 type-heading">{problem}</h1>
@@ -298,13 +296,13 @@ export function App() {
   const [alts, setAlts] = useState(NO_ALTS);
   useEffect(() => {
     // load() turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
-    void load(dataUrl(page()))
+    void load(dataUrl(here()))
       .catch((error: unknown): Loaded => {
         console.error(error);
         return { ok: false, problem: "The data file couldn't be read.", hint: "Reload the page." };
       })
       .then(setLoaded);
-    void loadAlts(snippetUrl(page())).then(setAlts);
+    void loadAlts(snippetUrl(here())).then(setAlts);
   }, []);
   return (
     <div className="relative min-h-screen overflow-x-clip">
