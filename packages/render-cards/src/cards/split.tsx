@@ -25,6 +25,7 @@ import { SPACE } from "../card/theme.ts";
 import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import { type ColumnChart, columnChart, columnChartTexts, HOUR_TICKS } from "./shared/columns.tsx";
+import { splitFigureList } from "./shared/figures.ts";
 import {
   besideHero,
   figureGrid,
@@ -125,11 +126,7 @@ function textsOf(figures: SplitFigures): Texts {
     title: scopedTitle(CARD_NAME, undefined),
     hero: publicShare,
     heroCaption: total === 0 ? "no commits in the past year" : `of commits public · ${privateShare} private`,
-    figures: [
-      { label: "Public commits", value: count(figures.public.commits) },
-      { label: "Private commits", value: count(figures.private.commits) },
-      { label: "Public share", value: publicShare },
-    ],
+    figures: splitFigureList(figures),
     parts: [
       { text: `Public ${count(figures.public.commits)}`, share: share(figures.public.commits), paint: "accent" },
       {

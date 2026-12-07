@@ -22,6 +22,7 @@ import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.t
 import { SPACE } from "../card/theme.ts";
 import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
+import { perReview, pullRequestsFigureList, waitLabel } from "./shared/figures.ts";
 import {
   besideHero,
   figureGrid,
@@ -37,7 +38,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { acrossOrScope, type ReposOrScope, scopedTitle, spokenLead, svgTitle } from "./shared/scope.ts";
-import { count, plural, upTo } from "./shared/words.ts";
+import { count, plural } from "./shared/words.ts";
 
 /** A time range in hours, from `fromHours` up to `toHours`, undefined for the last range, with no end. */
 export interface HourRange {
@@ -82,30 +83,14 @@ export function spokenUpTo(range: HourRange | undefined): string {
   return `under ${range.toHours <= 24 ? plural(range.toHours, "hour", "hours") : days(range.toHours)}`;
 }
 
-const perReview = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-
-/** The fourth figure's label: the first-review wait where published, else the user's own review response. */
-const waitLabel = (figures: PullRequestsFigures) =>
-  figures.waitTime.kind === "firstReview" ? "Median first review" : "Median review response";
-
 function textsOf(figures: PullRequestsFigures): Texts {
-  const wait = waitLabel(figures);
-  const figuresOf: LabelledFigure[] = [
-    { label: "Median time to merge", value: upTo(figures.mergeTime) },
-    { label: "Reviews given", value: count(figures.reviews) },
-    { label: "Comments per review", value: perReview(figures.commentsPerReview) },
-    { label: wait, value: upTo(figures.waitTime.range) },
-  ];
+  const all = pullRequestsFigureList(figures);
   return {
     title: scopedTitle("Pull requests", figures.scope),
     hero: count(figures.merged),
     heroCaption: `${figures.merged === 1 ? "pull request" : "pull requests"} merged · of ${count(figures.opened)} opened`,
-    figures: figuresOf,
-    allFigures: [
-      { label: "Pull requests merged", value: count(figures.merged) },
-      { label: "Pull requests opened", value: count(figures.opened) },
-      ...figuresOf,
-    ],
+    figures: all.slice(2),
+    allFigures: all,
     parts: [
       { text: `Merged ${count(figures.merged)}`, share: outcomeShare(figures, figures.merged), ...OUTCOMES.merged },
       { text: `Closed ${count(figures.closed)}`, share: outcomeShare(figures, figures.closed), ...OUTCOMES.closed },

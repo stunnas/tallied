@@ -50,8 +50,11 @@ export function colors(preset: Preset, mode: Mode): Record<ColorRole, string> {
 /** A role's class-name form: "text.default" → "text-default". */
 export const slug = (role: ColorRole) => role.replace(".", "-");
 
+/** The value at a dot path in the token file, such as "dashboard.$extensions", for a reader with its own checks. */
+export const tokenValue = (path: string): unknown => at(tokens, path);
+
 /** The px value of a dimension token, following aliases such as "{space.6}". */
-function px(path: string): number {
+export function px(path: string): number {
   let value = at(tokens, `${path}.$value`);
   for (let hops = 0; typeof value === "string" && hops < 4; hops++) {
     value = at(tokens, `${value.replace(/^\{|\}$/g, "")}.$value`);

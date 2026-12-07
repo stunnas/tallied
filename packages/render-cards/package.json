@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./jsx-runtime": "./src/jsx/jsx-runtime.ts",
     "./jsx-dev-runtime": "./src/jsx/jsx-runtime.ts",
-    "./words": "./src/cards/shared/words.ts"
+    "./words": "./src/cards/shared/words.ts",
+    "./escape": "./src/escape.ts",
+    "./figures": "./src/cards/shared/figures.ts"
   },
   "sideEffects": false,
   "dependencies": {

@@ -62,3 +62,11 @@ export function shares(publicCommits: number, privateCommits: number): [string, 
   const text = (n: number, commits: number) => (commits > 0 && n === 0 ? "<1%" : `${n}%`);
   return [text(pub, publicCommits), text(100 - pub, privateCommits)];
 }
+
+/** Minutes as hours and minutes, rounded first: "1h 34m", or minutes alone under an hour; `spaced`, "1 h 34 m". */
+export function duration(minutes: number, spaced = false): string {
+  const m = Math.round(minutes);
+  const unit = (n: number, u: string) => (spaced ? `${n} ${u}` : `${n}${u}`);
+  if (m < 60) return unit(m, "m");
+  return m % 60 === 0 ? unit(Math.floor(m / 60), "h") : `${unit(Math.floor(m / 60), "h")} ${unit(m % 60, "m")}`;
+}

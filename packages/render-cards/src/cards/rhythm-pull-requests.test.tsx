@@ -3,8 +3,8 @@ import { CARD_LAYOUTS, CARD_WIDTHS, type CardLook, renderCard } from "../card/re
 import { CARD, PRESETS } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
 import { type PullRequestsFigures, pullRequestsCard, spokenUpTo } from "./pull-requests.tsx";
-import { duration, type RhythmFigures, rhythmCard } from "./rhythm.tsx";
-import { clockHour } from "./shared/words.ts";
+import { type RhythmFigures, rhythmCard } from "./rhythm.tsx";
+import { clockHour, duration } from "./shared/words.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 

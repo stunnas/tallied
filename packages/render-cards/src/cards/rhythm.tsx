@@ -19,6 +19,7 @@ import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.t
 import { SPACE } from "../card/theme.ts";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import { type ColumnChart, columnChart, columnChartTexts, HOUR_TICKS } from "./shared/columns.tsx";
+import { rhythmFigureList } from "./shared/figures.ts";
 import {
   besideHero,
   figureGrid,
@@ -37,7 +38,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
-import { clockHour, count, plural, WEEKDAYS } from "./shared/words.ts";
+import { clockHour, count, duration, plural, WEEKDAYS } from "./shared/words.ts";
 
 export interface RhythmFigures {
   /** Commits by hour of day, 24 entries from midnight. */
@@ -74,14 +75,6 @@ interface Texts {
 /** Between the hour chart's columns and the weekday chart's, from the space scale. */
 const GAPS = { hour: SPACE[1], weekday: SPACE[3] };
 
-/** Minutes as hours and minutes, rounded first: "1h 34m", or minutes alone under an hour; `spaced`, "1 h 34 m". */
-export function duration(minutes: number, spaced = false): string {
-  const m = Math.round(minutes);
-  const unit = (n: number, u: string) => (spaced ? `${n} ${u}` : `${n}${u}`);
-  if (m < 60) return unit(m, "m");
-  return m % 60 === 0 ? unit(Math.floor(m / 60), "h") : `${unit(Math.floor(m / 60), "h")} ${unit(m % 60, "m")}`;
-}
-
 /** Minutes as the alt text says them, so a screen reader reads words: "1 hour 34 minutes". */
 function spokenDuration(minutes: number): string {
   const m = Math.round(minutes);
@@ -103,6 +96,7 @@ function textsOf(figures: RhythmFigures): Texts {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
   const hour = figures.busiestHour === undefined ? undefined : clockHour(figures.busiestHour);
   const average = duration(figures.averageMinutes);
+  const all = rhythmFigureList(figures);
   return {
     title: scopedTitle("Rhythm", figures.scope),
     hero: hour ?? "—",
@@ -111,12 +105,7 @@ function textsOf(figures: RhythmFigures): Texts {
       { label: "Sessions", value: count(figures.sessions) },
       { label: "Average session", value: average },
     ],
-    figures: [
-      { label: "Busiest hour", value: hour ?? "—" },
-      { label: "Busiest day", value: day ?? "—" },
-      { label: "Sessions", value: count(figures.sessions) },
-      { label: "Average session", value: average },
-    ],
+    figures: all,
     byHour: {
       label: "BY HOUR",
       values: figures.byHour,
