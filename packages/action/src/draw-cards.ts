@@ -8,6 +8,9 @@
 // - cards/<card>-<n>.svg and cards/<card>-<n>-narrow.svg for the nth entry in cards.scoped, counted from 1, so no
 //   group label or repo name goes into a path; a repeat of an earlier entry, the same repo given another way, isn't
 //   drawn again;
+// - cards/trophies/<id>.svg: every trophy's tile, earned or not, drawn at the level the data file earns (a trophy a
+//   setting withholds at level 0), at the narrow width tiles are drawn at, for the dashboard's Trophies tab; not in the
+//   snippet;
 // - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
 //   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script.
 //
@@ -30,6 +33,8 @@ import {
   resolveCardScope,
   rhythmFigures,
   splitFigures,
+  TROPHY_GUIDE,
+  trophies,
 } from "@tallied/core";
 import {
   activityCard,
@@ -48,13 +53,17 @@ import {
   renderCard,
   rhythmCard,
   splitCard,
+  trophyTile,
 } from "@tallied/render-cards";
+import { trophyTileFigures } from "@tallied/render-cards/trophies";
 import { errorKind } from "./error-kind.ts";
 
 /** Where cards go, in out-dir and on the Pages site. */
 export const CARDS_DIR = "cards";
 /** The snippet's file, beside the cards. */
 export const SNIPPET_PATH = `${CARDS_DIR}/README.md`;
+/** Where the trophy tiles go: cards/trophies/<id>.svg. */
+export const TROPHIES_DIR = `${CARDS_DIR}/trophies`;
 
 type CardName = (typeof CARD_NAMES)[number];
 
@@ -77,7 +86,7 @@ export interface DrawInput {
 }
 
 export interface DrawnCards {
-  /** Every card at both widths, then the snippet. */
+  /** Every card at both widths, then each trophy tile, then the snippet. */
   readonly files: readonly OutputFile[];
   /** The snippet, as cards/README.md holds it. */
   readonly snippet: string;
@@ -158,6 +167,25 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
       } catch (error) {
         problems.push(...drawProblems(path, error));
       }
+    }
+  }
+  for (const trophy of trophies(input.dataFile)) {
+    const guide = TROPHY_GUIDE.find((g) => g.id === trophy.id);
+    const path = `${TROPHIES_DIR}/${trophy.id}.svg`;
+    if (guide === undefined) {
+      problems.push(`${path}: core has no guide for this trophy.`);
+      continue;
+    }
+    try {
+      const drawn = await renderCard(
+        trophyTile(trophyTileFigures(guide, trophy.level), look("narrow")),
+        input.fontsDir,
+        input.remote,
+      );
+      files.push({ path, text: drawn.svg });
+      fonts.set(path, drawn.embeddedFonts);
+    } catch (error) {
+      problems.push(...drawProblems(path, error));
     }
   }
   const snippet = snippetOf(images);
