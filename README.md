@@ -31,7 +31,7 @@ Pages site:
 
 - **Your own data file**, `tallied.json`: daily counts you can build your own pages and charts on.
 - **A ready-made snippet** to paste into your profile README.
-- **A dashboard** at `dashboard/` on your site, which the site's own address opens: a read-only overview of your year, with each stat card and a few of
+- **A dashboard** at `dashboard/` on your site: a read-only overview of your year, with each stat card and a few of
   its figures beside it, and a Trophies tab with every trophy's tile, earned or not, filtered by whether you've earned
   it and by card. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards,
   their snippet and the trophy tiles when someone opens it.
@@ -542,7 +542,7 @@ them, `site-index.html`, is published at the site's root as `index.html` instead
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
-Trophies tab's tiles and filters, alt
+Trophies tab's tiles and filters, the site's own address opening the dashboard, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
