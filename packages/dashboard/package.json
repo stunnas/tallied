@@ -2,8 +2,7 @@
   "name": "@tallied/dashboard",
   "private": true,
   "type": "module",
-  "description": "The optional static dashboard, published by each run at /dashboard/ beside the cards: the Overview of the deployed tallied.json, in the Stage look. Built for the browser with Bun into the Action's dist/dashboard/ (scripts/build.ts); later steps add the Card studio and Settings.",
-  "exports": "./src/stats.ts",
+  "description": "Tallied's static dashboard, published by each run at /dashboard/ beside the cards: a read-only Overview of the deployed tallied.json, styled like the cards' Signal preset. Built for the browser with Bun and Tailwind into the Action's dist/dashboard/ (scripts/build.ts).",
   "dependencies": {
     "@tallied/core": "workspace:*",
     "@tallied/render-cards": "workspace:*",
@@ -11,7 +10,10 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5",
     "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0"
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5"
   }
 }

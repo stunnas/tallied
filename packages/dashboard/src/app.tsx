@@ -1,15 +1,38 @@
-// The dashboard's page: the Stage shell and the Overview. One screen: the year's commits and four figures, the status
-// line, then the stat deck, a tab per card showing that card as the run published it, with three figures beside it.
-// Every page is public and read-only; the Card studio, Settings and signing in come in later steps.
+// The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
+// then the stat deck, a tab per card showing that card as the run published it, with three figures beside it. Every
+// page is public and read-only; the Card studio, Settings and signing in are planned.
+//
+// Classes are Tailwind's, over a theme made only from the token file (app.css says how): spacing steps are the token
+// scale's (p-5 is 16px), and type-* is a whole type style. Unprefixed classes are a phone's; wide: is a tablet's and
+// up, and roomy: is where the hero and the card panel sit side by side. Sizes in brackets are the page's own layout: widths,
+// columns and control heights, which the token file has no scale for.
 
 import type { DataFile } from "@tallied/core";
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Loaded, load } from "./load.ts";
-import { cardUrl, dataUrl, runsUrl, siteOf } from "./site.ts";
+import { cardUrl, dataUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
+import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero } from "./stats.ts";
+import { tabFor } from "./tabs.ts";
 
 const page = () => new URL(window.location.href);
 
+/** A figure's row: a hairline above, its label, then its value. */
+const ROW = "border-t border-border py-4";
+const LABEL = "type-label-mono text-muted uppercase";
+/** Links and controls are at least 44px tall on phones, for touch; tighter beside a pointer. */
+const TOUCH = "inline-flex min-h-[2.75rem] items-center wide:min-h-0";
+/** The deck's round previous and next buttons, beside the tabs where there's room; phones swipe the tabs instead. */
+const ROUND = "glass hidden size-[2.5rem] cursor-pointer items-center justify-center rounded-full text-text wide:flex";
+const CHEVRON = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+/** The Tallied mark, in the identity's fixed brand colors in both modes, as the logo always is. */
 function Mark() {
   return (
     <svg width="28" height="28" viewBox="0 0 56 56" aria-hidden="true">
@@ -26,17 +49,21 @@ function Mark() {
 
 function Header() {
   return (
-    <header className="top">
-      <span className="brand">
+    <header className="grid grid-cols-[1fr_auto] items-center gap-5 wide:grid-cols-[1fr_auto_1fr]">
+      <span className="flex items-center gap-3">
         <Mark />
         <span className="wordmark">tallied</span>
       </span>
-      <nav aria-label="Dashboard" className="glass pill-nav">
-        <a href="./" aria-current="page">
+      <nav aria-label="Dashboard" className="glass flex gap-2 rounded-full p-2">
+        <a
+          href="./"
+          aria-current="page"
+          className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:bg-text/14 aria-[current=page]:text-text`}
+        >
           Overview
         </a>
       </nav>
-      <span />
+      <span className="hidden wide:block" />
     </header>
   );
 }
@@ -45,11 +72,17 @@ function Status({ file }: { readonly file: DataFile }) {
   const fresh = freshness(file.generatedAt, new Date());
   const runs = runsUrl(siteOf(page()));
   return (
-    <div className={`status${fresh.stale ? " stale" : ""}`} role="status">
-      <span className="dot" aria-hidden="true" />
+    <div
+      className={`flex items-center gap-3 border-y border-border py-3 type-label-mono ${fresh.stale ? "text-text" : "text-muted"}`}
+      role="status"
+    >
+      <span
+        className={`size-3 shrink-0 rounded-full ${fresh.stale ? "bg-chart-4" : "bg-chart-3"}`}
+        aria-hidden="true"
+      />
       <span>{fresh.stale ? `${fresh.text}: the daily run may have stopped` : fresh.text}</span>
       {runs === undefined ? null : (
-        <a href={runs} className="runs">
+        <a href={runs} className={`${TOUCH} ml-auto type-label`}>
           Runs on GitHub
         </a>
       )}
@@ -57,64 +90,93 @@ function Status({ file }: { readonly file: DataFile }) {
   );
 }
 
-function Deck({ tabs }: { readonly tabs: readonly DeckTab[] }) {
+function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts: ReadonlyMap<string, string> }) {
   const [at, setAt] = useState(0);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tab = tabs[at] ?? tabs[0];
   if (tab === undefined) return null;
   const go = (i: number) => setAt((i + tabs.length) % tabs.length);
-  // Arrow keys move along the tabs, as a tab list expects.
+  // Arrow keys, Home and End move the selection and the focus with it, so the new tab is announced and in view.
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === "ArrowRight") go(at + 1);
-    else if (event.key === "ArrowLeft") go(at - 1);
-    else return;
+    const next = tabFor(event.key, at, tabs.length);
+    if (next === undefined) return;
     event.preventDefault();
+    go(next);
+    buttons.current[next]?.focus();
   };
   return (
-    <section aria-label="Stats" className="deck">
-      <div className="deck-bar">
-        <div role="tablist" aria-label="Stat" className="tabs" onKeyDown={onKey}>
+    <section aria-labelledby="deck-heading" className="flex flex-col gap-5">
+      <h2 id="deck-heading" className="sr-only">
+        Stats by card
+      </h2>
+      <div className="flex items-center gap-3">
+        {/* Padding inside the scroller, taken back by the margin, keeps the focus ring from being clipped. */}
+        <div
+          role="tablist"
+          aria-label="Card"
+          className="-m-3 -mr-5 flex flex-1 gap-3 overflow-x-auto p-3 wide:mr-0 wide:flex-wrap wide:overflow-visible"
+          onKeyDown={onKey}
+        >
           {tabs.map((t, i) => (
             <button
               key={t.card}
+              ref={(el) => {
+                buttons.current[i] = el;
+              }}
               type="button"
               role="tab"
               id={`tab-${t.card}`}
               aria-selected={i === at}
               aria-controls="deck-panel"
               tabIndex={i === at ? 0 : -1}
-              className={i === at ? "chip on" : "chip glass"}
+              className={`h-[2.75rem] shrink-0 cursor-pointer whitespace-nowrap rounded-full px-5 type-label wide:h-[2.25rem] ${i === at ? "border border-text bg-text text-page" : "glass text-text"}`}
               onClick={() => go(i)}
             >
               {t.name}
             </button>
           ))}
         </div>
-        <span className="counter">
+        <span className={`${LABEL} hidden wide:inline`} aria-hidden="true">
           {at + 1} / {tabs.length}
         </span>
-        <button type="button" className="round glass" aria-label="Previous stat" onClick={() => go(at - 1)}>
+        <span className="sr-only" aria-live="polite">
+          {`${tab.name}, ${at + 1} of ${tabs.length}`}
+        </span>
+        <button type="button" className={ROUND} aria-label="Previous card" onClick={() => go(at - 1)}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" />
+            <path d="M15 18l-6-6 6-6" {...CHEVRON} />
           </svg>
         </button>
-        <button type="button" className="round glass" aria-label="Next stat" onClick={() => go(at + 1)}>
+        <button type="button" className={ROUND} aria-label="Next card" onClick={() => go(at + 1)}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 18l6-6-6-6" />
+            <path d="M9 18l6-6-6-6" {...CHEVRON} />
           </svg>
         </button>
       </div>
-      <div id="deck-panel" role="tabpanel" aria-labelledby={`tab-${tab.card}`} className="panel">
+      <div
+        id="deck-panel"
+        role="tabpanel"
+        aria-labelledby={`tab-${tab.card}`}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the ARIA tabs pattern makes a panel with nothing focusable in it reachable by Tab.
+        tabIndex={0}
+        className="grid grid-cols-1 items-center gap-5 rounded-lg roomy:grid-cols-[minmax(0,47.5rem)_minmax(12rem,1fr)] roomy:gap-8"
+      >
         <picture>
-          {/* On a phone, the narrow card reads better, as the README guidance says. */}
-          <source media="(max-width: 860px)" srcSet={cardUrl(page(), tab.card, "narrow").href} />
-          <img className="card" src={cardUrl(page(), tab.card).href} alt={`${tab.name} card`} />
+          {/* Below the wide breakpoint, the narrow card fits a phone's width without shrinking its text. */}
+          <source media="(width < 54rem)" srcSet={cardUrl(page(), tab.card, "narrow").href} />
+          <img
+            className="block h-auto w-full"
+            src={cardUrl(page(), tab.card).href}
+            alt={alts.get(tab.card) ?? `${tab.name} card`}
+            dir="auto"
+          />
         </picture>
         {tab.facts.length === 0 ? null : (
-          <dl className="facts">
+          <dl className="wide:grid wide:grid-cols-3 wide:gap-x-6 roomy:block">
             {tab.facts.map((fact) => (
-              <div key={fact.label}>
-                <dt>{fact.label}</dt>
-                <dd>{fact.value}</dd>
+              <div key={fact.label} className={ROW}>
+                <dt className={LABEL}>{fact.label}</dt>
+                <dd className="mt-2 type-heading">{fact.value}</dd>
               </div>
             ))}
           </dl>
@@ -124,79 +186,78 @@ function Deck({ tabs }: { readonly tabs: readonly DeckTab[] }) {
   );
 }
 
-function Overview({ file, split }: { readonly file: DataFile; readonly split: boolean }) {
+function Overview({ file, alts }: { readonly file: DataFile; readonly alts: ReadonlyMap<string, string> }) {
   const top = useMemo(() => hero(file), [file]);
-  const tabs = useMemo(() => deck(file, split), [file, split]);
+  const tabs = useMemo(() => deck(file, alts.has("split")), [file, alts]);
   const login = siteOf(page()).owner;
   return (
-    <main className="overview">
-      <section className="hero">
+    <>
+      <section className="grid grid-cols-1 items-end gap-5 roomy:grid-cols-[minmax(0,1fr)_minmax(16rem,32.5rem)] roomy:gap-8">
         <div>
-          <span className="label">{login === undefined ? "The past year" : `@${login} · the past year`}</span>
-          <h1 className="total">{top.commits}</h1>
-          <p className="lede">
-            commits in the past year. <span className="muted">{top.repos}</span>
-          </p>
+          <span className={LABEL}>{login === undefined ? "The past year" : `@${login} · the past year`}</span>
+          {/* The heading says what the number is, so it reads whole in a list of headings. */}
+          <h1>
+            <span className="total block">{top.commits}</span>
+            <span className="mt-4 block type-title">commits in the past year.</span>
+          </h1>
+          <p className="type-title text-muted">{top.repos}</p>
         </div>
-        <dl className="figures">
+        <dl className="grid grid-cols-2 gap-x-6 wide:grid-cols-4 roomy:grid-cols-2">
           {top.facts.map((fact) => (
-            <div key={fact.label}>
-              <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
+            <div key={fact.label} className={ROW}>
+              <dt className={LABEL}>{fact.label}</dt>
+              <dd className="mt-2 type-heading">{fact.value}</dd>
             </div>
           ))}
         </dl>
       </section>
       <Status file={file} />
-      <Deck tabs={tabs} />
-    </main>
+      <Deck tabs={tabs} alts={alts} />
+    </>
   );
 }
 
 function Problem({ problem, hint }: { readonly problem: string; readonly hint: string }) {
   const runs = runsUrl(siteOf(page()));
   return (
-    <main className="overview">
-      <section className="problem glass" role="alert">
-        <p className="problem-title">{problem}</p>
-        <p className="muted">{hint}</p>
-        {runs === undefined ? null : <a href={runs}>Open the runs</a>}
-      </section>
-    </main>
+    <section className="glass max-w-[40rem] rounded-lg p-6" role="alert">
+      <h1 className="mb-3 type-heading">{problem}</h1>
+      <p className="mb-4 text-muted">{hint}</p>
+      {runs === undefined ? null : (
+        <a href={runs} className={TOUCH}>
+          Open the runs
+        </a>
+      )}
+    </section>
   );
 }
 
-/** The faint tally the contract asks for while loading. */
-function Loading() {
-  return (
-    <main className="overview" aria-busy="true">
-      <p className="loading">Reading tallied.json</p>
-    </main>
-  );
-}
+const NO_ALTS: ReadonlyMap<string, string> = new Map();
 
 export function App() {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
-  const [split, setSplit] = useState(false);
+  const [alts, setAlts] = useState(NO_ALTS);
   useEffect(() => {
-    void load(dataUrl(page())).then(setLoaded);
-    // The Split card is published only once its first publish was approved; its tab shows when the card is there.
-    const probe = new Image();
-    probe.onload = () => setSplit(true);
-    probe.src = cardUrl(page(), "split").href;
+    // load() turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
+    void load(dataUrl(page()))
+      .catch((): Loaded => ({ ok: false, problem: "The data file couldn't be read.", hint: "Reload the page." }))
+      .then(setLoaded);
+    void loadAlts(snippetUrl(page())).then(setAlts);
   }, []);
   return (
-    <div className="stage">
-      <div className="glow" aria-hidden="true" />
-      <div className="frame">
+    <div className="relative min-h-screen overflow-x-clip">
+      <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div className="relative mx-auto flex max-w-[83rem] flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8">
         <Header />
-        {loaded === undefined ? (
-          <Loading />
-        ) : loaded.ok ? (
-          <Overview file={loaded.file} split={split} />
-        ) : (
-          <Problem problem={loaded.problem} hint={loaded.hint} />
-        )}
+        <main className="flex flex-col gap-5" aria-busy={loaded === undefined}>
+          {loaded === undefined ? (
+            <p className="type-label-mono text-muted">Reading tallied.json</p>
+          ) : loaded.ok ? (
+            <Overview file={loaded.file} alts={alts} />
+          ) : (
+            <Problem problem={loaded.problem} hint={loaded.hint} />
+          )}
+        </main>
       </div>
     </div>
   );

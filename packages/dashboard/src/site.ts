@@ -17,8 +17,9 @@ export function siteOf(url: URL): Site {
   if (host === null) return { owner: undefined, repo: undefined };
   const owner = host[1] ?? "";
   const parts = url.pathname.split("/").filter((part) => part !== "");
-  // A user site serves the dashboard at /dashboard/; a project site at /<repo>/dashboard/.
-  const repo = parts[0] === "dashboard" || parts.length === 0 ? `${owner}.github.io` : parts[0];
+  // A project site serves the dashboard at /<repo>/dashboard/, so "dashboard" is the second part (also for a repo
+  // named dashboard, at /dashboard/dashboard/); a user site serves it at /dashboard/.
+  const repo = parts[1] === "dashboard" ? parts[0] : `${owner}.github.io`;
   return { owner, repo };
 }
 
@@ -28,6 +29,9 @@ export const dataUrl = (page: URL) => new URL("../tallied.json", page);
 /** A card's published SVG, wide by default, one folder up from the dashboard. */
 export const cardUrl = (page: URL, card: string, width: "wide" | "narrow" = "wide") =>
   new URL(`../cards/${card}${width === "narrow" ? "-narrow" : ""}.svg`, page);
+
+/** The README snippet the run publishes beside the cards, with each card's alt text (snippet.ts). */
+export const snippetUrl = (page: URL) => new URL("../cards/README.md", page);
 
 /** The repo's Actions page, where the runs are; undefined when the repo is unknown. */
 export const runsUrl = (site: Site) =>

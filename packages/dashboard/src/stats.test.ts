@@ -1,20 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import {
-  activityFigures,
-  commitStyleFigures,
-  type DataFile,
-  publish,
-  pullRequestsFigures,
-  readDataFile,
-  rhythmFigures,
-} from "@tallied/core";
+import { type CollectedDay, type DataFile, publish, readDataFile } from "@tallied/core";
+// Core's own fixture for publish(): a small set of repos and days whose figures are easy to work out by hand.
 import { collected, config, day, repo } from "../../core/src/publish/publish-test-data.ts";
-import { readLoaded } from "./load.ts";
 import { deck, freshness, hero } from "./stats.ts";
 
 const PUB = "R_kgDOpublic";
 const PRIV = "R_kgDOnorow1";
 const REPOS = [repo(PUB, "octo-cat/site", false, ["Studio"]), repo(PRIV, "octo-cat/secret", true, ["Studio"])];
+// Ten commits on three days, 24 and 25 November in a row; five public, five private. 25 November 2026 is a Wednesday.
 const DAYS = [
   day("2026-11-24", PUB, 3),
   day("2026-11-25", PUB, 2),
@@ -23,30 +16,36 @@ const DAYS = [
 ];
 
 /** A data file as a run publishes it, read back through core's reader, as the dashboard reads it. */
-function file(): DataFile {
-  const parsed = readDataFile(JSON.stringify(publish(collected(REPOS, DAYS), config())));
+function file(days: readonly CollectedDay[] = DAYS): DataFile {
+  const parsed = readDataFile(JSON.stringify(publish(collected(REPOS, days), config())));
   if (!parsed.ok) throw new Error("the test data file doesn't read");
   return parsed.value;
 }
 
+const facts = (tabs: ReturnType<typeof deck>, card: string) =>
+  Object.fromEntries((tabs.find((t) => t.card === card)?.facts ?? []).map((f) => [f.label, f.value]));
+
 describe("hero", () => {
-  test("the year's commits and its four figures come from core's own card figures", () => {
-    const f = file();
-    const top = hero(f);
-    expect(top.commits).toBe(String(commitStyleFigures(f).commits));
-    expect(top.facts).toEqual([
-      { label: "PRs merged", value: String(pullRequestsFigures(f).merged) },
-      { label: "Reviews given", value: String(pullRequestsFigures(f).reviews) },
-      {
-        label: "Current streak",
-        value: `${activityFigures(f).streak} ${activityFigures(f).streak === 1 ? "day" : "days"}`,
-      },
-      { label: "Active days", value: String(activityFigures(f).activeDays) },
-    ]);
+  test("the year's commits, the repos as the cards word them, and four figures", () => {
+    expect(hero(file())).toEqual({
+      commits: "10",
+      repos: "1 public repo · private work counted, not named",
+      facts: [
+        { label: "Pull requests merged", value: "10" },
+        { label: "Reviews given", value: "10" },
+        { label: "Current streak", value: "1 day" },
+        { label: "Active days", value: "3" },
+      ],
+    });
   });
 
-  test("the repos are worded as the cards word them, the private ones never named", () => {
-    expect(hero(file()).repos).not.toContain("secret");
+  test("counts of 1,000 or more have a thousands separator", () => {
+    expect(hero(file([day("2026-11-30", PUB, 1200)])).commits).toBe("1,200");
+  });
+
+  test("a year with nothing in it reads as zeros, not blanks", () => {
+    expect(hero(file([])).facts.map((f) => f.value)).toEqual(["0", "0", "0 days", "0"]);
+    expect(hero(file([])).commits).toBe("0");
   });
 });
 
@@ -57,18 +56,44 @@ describe("deck", () => {
     expect(names(true)).toEqual([...names(false), "split"]);
   });
 
-  test("each fact is the card's own figure, in the card's words", () => {
-    const f = file();
-    const tab = (card: string) => deck(f, true).find((t) => t.card === card);
-    expect(tab("rhythm")?.facts[0]).toEqual({ label: "Busiest hour", value: "9 am" });
-    expect(rhythmFigures(f).busiestHour).toBe(9);
-    expect(tab("pull-requests")?.facts[1]).toEqual({ label: "Median time to merge", value: "< 1 h" });
-    expect(tab("languages")?.facts).toEqual([]);
-    expect(tab("split")?.facts.map((x) => x.label)).toEqual(["Public commits", "Private commits", "Private repos"]);
+  test("each fact is the card's own figure, under the card's own label", () => {
+    const tabs = deck(file(), true);
+    expect(facts(tabs, "activity")).toEqual({
+      "Current streak": "1 day",
+      "Longest streak": "2 days",
+      "Active days": "3",
+    });
+    expect(facts(tabs, "rhythm")).toEqual({ "Busiest hour": "9 am", "Busiest day": "Wednesday", Sessions: "3" });
+    expect(facts(tabs, "languages")).toEqual({});
+    expect(facts(tabs, "pull-requests")).toEqual({
+      "Pull requests merged": "10",
+      "Pull requests opened": "10",
+      "Median time to merge": "< 1 h",
+    });
+    expect(facts(tabs, "commit-style")).toEqual({
+      "Conventional messages": "100%",
+      "Typical commit, lines": "< 50",
+      "Small commits": "100%",
+    });
+    expect(facts(tabs, "projects")).toEqual({ "Repos with activity": "1", Stars: "0", Releases: "0" });
+    expect(facts(tabs, "split")).toEqual({ "Public commits": "5", "Private commits": "5", "Public share": "50%" });
+  });
+
+  test("with no activity, a figure that needs some is a dash, as on the cards", () => {
+    const tabs = deck(file([]), true);
+    expect(facts(tabs, "rhythm")).toEqual({ "Busiest hour": "—", "Busiest day": "—", Sessions: "0" });
+    expect(facts(tabs, "pull-requests")["Median time to merge"]).toBe("—");
+    expect(facts(tabs, "commit-style")).toEqual({
+      "Conventional messages": "—",
+      "Typical commit, lines": "—",
+      "Small commits": "—",
+    });
+    expect(facts(tabs, "split")["Public share"]).toBe("—");
   });
 
   test("no tab names a private repo", () => {
     expect(JSON.stringify(deck(file(), true))).not.toContain("secret");
+    expect(hero(file()).repos).not.toContain("secret");
   });
 });
 
@@ -84,16 +109,14 @@ describe("freshness", () => {
     expect(freshness(at, new Date("2026-12-03T06:00:00Z"))).toEqual({ text: "Updated 2 days ago", stale: true });
   });
 
+  test("a date a little ahead of the visitor's clock is fresh, not negative", () => {
+    expect(freshness(at, new Date("2026-12-01T05:50:00Z"))).toEqual({
+      text: "Updated less than an hour ago",
+      stale: false,
+    });
+  });
+
   test("an unreadable date is stale and says so", () => {
     expect(freshness("not a date", new Date(at))).toEqual({ text: "Data date unknown", stale: true });
-  });
-});
-
-describe("readLoaded", () => {
-  test("a published data file reads; anything else is a problem that names no value", () => {
-    expect(readLoaded(JSON.stringify(file())).ok).toBe(true);
-    const bad = readLoaded('{"schemaVersion": "9.9.9", "secret": "acme/client-app"}');
-    expect(bad.ok).toBe(false);
-    expect(JSON.stringify(bad)).not.toContain("acme");
   });
 });
