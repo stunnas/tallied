@@ -119,6 +119,40 @@ const RepoRef = Type.Union([RepoNodeId, PublicRepoName], {
 
 const CardName = Type.Enum(CARD_NAMES, { description: `A card: ${CARD_NAMES.join(", ")}.` });
 
+/** The schemas of the card and language settings, shared by tallied.yml and the look file (look-file.ts). */
+export const CardLayout = Type.Enum(CARD_LAYOUTS, {
+  description: `How the cards arrange their figures: ${CARD_LAYOUTS.join(", ")}. Default ${DEFAULTS.cardLayout}.`,
+});
+export const CardPreset = Type.Enum(CARD_PRESETS, {
+  description: `The cards' colors and faces, any of the ${CARD_PRESETS.length} presets. Default ${DEFAULTS.cardPreset}.`,
+});
+export const CardMode = Type.Enum(CARD_MODES, {
+  description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`,
+});
+export const CardLanguageColors = Type.Enum(CARD_LANGUAGE_COLORS, {
+  description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset, and every other preset takes language.`,
+});
+export const CardLanguageMarks = Type.Enum(CARD_LANGUAGE_MARKS, {
+  description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`,
+});
+export const CardLanguageLogos = Type.Enum(CARD_LANGUAGE_LOGOS, {
+  description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`,
+});
+export const LanguagesTop = Type.Integer({
+  minimum: 3,
+  maximum: 8,
+  description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`,
+});
+export const LanguagesMinShare = Type.Number({
+  minimum: 0,
+  maximum: 0.2,
+  description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`,
+});
+/** A trophy's id, as tallied.yml and the look file name it; core's list of ids is checked after the schema. */
+export const TrophyId = Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 });
+/** A color as tallied.yml gives it, #rrggbb in either case. */
+export const HexColor = Type.String({ pattern: "^#[0-9a-fA-F]{6}$" });
+
 const ScopedCardSchema = Type.Union([
   Type.Object({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
   Type.Object({ card: CardName, repo: RepoRef }, { additionalProperties: false }),
@@ -217,20 +251,8 @@ export const ConfigSchema = Type.Object(
     languages: Type.Optional(
       Type.Object(
         {
-          top: Type.Optional(
-            Type.Integer({
-              minimum: 3,
-              maximum: 8,
-              description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`,
-            }),
-          ),
-          minShare: Type.Optional(
-            Type.Number({
-              minimum: 0,
-              maximum: 0.2,
-              description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`,
-            }),
-          ),
+          top: Type.Optional(LanguagesTop),
+          minShare: Type.Optional(LanguagesMinShare),
         },
         { additionalProperties: false },
       ),
@@ -238,57 +260,15 @@ export const ConfigSchema = Type.Object(
     cards: Type.Optional(
       Type.Object(
         {
-          layout: Type.Optional(
-            Type.Union(
-              CARD_LAYOUTS.map((name) => Type.Literal(name)),
-              {
-                description: `How the cards arrange their figures: ${CARD_LAYOUTS.join(", ")}. Default ${DEFAULTS.cardLayout}.`,
-              },
-            ),
-          ),
-          preset: Type.Optional(
-            Type.Union(
-              CARD_PRESETS.map((name) => Type.Literal(name)),
-              {
-                description: `The cards' colors and faces, any of the ${CARD_PRESETS.length} presets. Default ${DEFAULTS.cardPreset}.`,
-              },
-            ),
-          ),
-          mode: Type.Optional(
-            Type.Union(
-              CARD_MODES.map((name) => Type.Literal(name)),
-              {
-                description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`,
-              },
-            ),
-          ),
-          languageColors: Type.Optional(
-            Type.Union(
-              CARD_LANGUAGE_COLORS.map((name) => Type.Literal(name)),
-              {
-                description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset, and every other preset takes language.`,
-              },
-            ),
-          ),
-          languageMarks: Type.Optional(
-            Type.Union(
-              CARD_LANGUAGE_MARKS.map((name) => Type.Literal(name)),
-              {
-                description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`,
-              },
-            ),
-          ),
-          languageLogos: Type.Optional(
-            Type.Union(
-              CARD_LANGUAGE_LOGOS.map((name) => Type.Literal(name)),
-              {
-                description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`,
-              },
-            ),
-          ),
+          layout: Type.Optional(CardLayout),
+          preset: Type.Optional(CardPreset),
+          mode: Type.Optional(CardMode),
+          languageColors: Type.Optional(CardLanguageColors),
+          languageMarks: Type.Optional(CardLanguageMarks),
+          languageLogos: Type.Optional(CardLanguageLogos),
           languageColorOverrides: Type.Optional(
             // Each name is checked against Linguist's names, and Other, by read-config's rules.
-            Type.Record(Type.String(), Type.String({ pattern: "^#[0-9a-fA-F]{6}$" }), {
+            Type.Record(Type.String(), HexColor, {
               maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
               description:
                 "A color (#rrggbb) for each language named, by its Linguist name or Other (a language in a Linguist group is named by its group, such as TypeScript for TSX), used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color.",
@@ -302,7 +282,7 @@ export const ConfigSchema = Type.Object(
             }),
           ),
           trophies: Type.Optional(
-            Type.Array(Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
+            Type.Array(TrophyId, {
               maxItems: SHOWN_TROPHIES,
               description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`,
             }),
