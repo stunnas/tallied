@@ -19758,6 +19758,7 @@ var LanguagesMinShare = Number2({
 });
 var TrophyId = String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 });
 var HexColor = String2({ pattern: "^#[0-9a-fA-F]{6}$" });
+var LowercaseHexColor = String2({ pattern: "^#[0-9a-f]{6}$" });
 var ScopedCardSchema = Union([
   _Object_({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
   _Object_({ card: CardName, repo: RepoRef }, { additionalProperties: false })
@@ -21799,7 +21800,7 @@ var LookFileSchema = _Object_({
     languageColors: Optional(CardLanguageColors),
     languageMarks: CardLanguageMarks,
     languageLogos: CardLanguageLogos,
-    languageColorOverrides: Record(String2(), String2({ pattern: "^#[0-9a-f]{6}$" }), {
+    languageColorOverrides: Record(String2(), LowercaseHexColor, {
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES
     }),
     trophies: _Array_(TrophyId, { maxItems: SHOWN_TROPHIES })
@@ -35194,7 +35195,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
-  "app.js": "1a8fa671603ad7e1f5b68cc6bdd09c1f17b59ec6b279ae66b6f73f4649cc9fee",
+  "app.js": "0dee23a269aa1c16a140430e45508276d37cbf8abb5b8f303e1aab3b1d0cdb61",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
