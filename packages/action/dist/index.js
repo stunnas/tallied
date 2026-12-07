@@ -33421,11 +33421,7 @@ function levelText(level, unit) {
 function levelsLine(guide) {
   if (guide.levels === undefined)
     return;
-  const numbers = guide.levels.map((level) => levelText(level, undefined));
-  return `${numbers.join(LEVELS_SEPARATOR)}${guide.unit ?? ""}`;
-}
-function spokenLevel(level, unit) {
-  return unit === undefined || !/\d$/.test(level) ? level : `${level}${unit}`;
+  return guide.levels.map((level) => levelText(level, guide.unit)).join(LEVELS_SEPARATOR);
 }
 var topLevel = (guide) => guide.levels === undefined ? 1 : 5;
 function trophyTileFigures(guide, level) {
@@ -33438,20 +33434,19 @@ function trophyTileFigures(guide, level) {
     detail: guide.detail,
     ...guide.from === undefined ? {} : { from: guide.from },
     ...levels === undefined ? {} : { levels },
-    ...guide.unit === undefined ? {} : { unit: guide.unit },
     level,
     maxLevel: topLevel(guide)
   };
 }
-function spoken2(levels, unit) {
-  const parts = levels.split(LEVELS_SEPARATOR).map((level) => spokenLevel(level, unit));
+function spoken2(levels) {
+  const parts = levels.split(LEVELS_SEPARATOR);
   return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 function trophyAbout(f) {
   const parts = [
     `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
     ...f.from === undefined ? [] : [`from ${f.from}`],
-    ...f.levels === undefined ? ["one level"] : [`levels ${spoken2(f.levels, f.unit)}`]
+    ...f.levels === undefined ? ["one level"] : [`levels ${spoken2(f.levels)}`]
   ];
   return parts.join("; ");
 }
@@ -33510,8 +33505,7 @@ function reachedLevel(ctx, f, maxWidth) {
   };
 }
 function description9(f) {
-  const piece = reachedPieces(f)?.[1];
-  const reached = piece === undefined ? undefined : spokenLevel(piece, f.unit);
+  const reached = reachedPieces(f)?.[1];
   const earned = f.maxLevel === 1 ? f.level >= 1 ? "Earned." : "Not yet earned." : `Drawn at level ${f.level} of ${f.maxLevel}${reached === undefined ? "" : `: ${reached}`}.`;
   return `${trophyAbout(f)}. ${earned}`;
 }
@@ -35134,7 +35128,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
-  "app.js": "5629c85815a378bc030d437b3cd5f3983b6926a47453e54fe5f4f29415300dcf",
+  "app.js": "9b71b1c2717f9a8b0b9846e572502a95d87a1bc23aa0b13708ee9f9f80d71a66",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
