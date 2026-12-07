@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SCHEMA_VERSION } from "@tallied/core";
+import FONT_MANIFEST from "../../render-cards/fonts/fonts.json";
 import { DASHBOARD_HASHES, dashboardFiles, isBuiltDashboardFile, publishedPath, SITE_INDEX } from "./dashboard.ts";
 import { readRun } from "./read-run.ts";
 
@@ -13,7 +14,8 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 
 describe("the built dashboard", () => {
   test("dist/dashboard/ holds every file dashboard-files.json lists, each matching its SHA-256", () => {
-    expect(Object.keys(DASHBOARD_HASHES).sort()).toEqual(
+    const names = Object.keys(DASHBOARD_HASHES);
+    expect(names.filter((name) => !name.startsWith("fonts/")).sort()).toEqual(
       [
         "THIRD-PARTY-LICENSES.txt",
         "app.css",
@@ -21,16 +23,28 @@ describe("the built dashboard", () => {
         "fonts.css",
         "icon.svg",
         "index.html",
+        "shared.js",
         "site-index.html",
+        "studio.js",
         "theme.css",
       ].sort(),
     );
+    // The Card studio's fonts: every file render-cards ships, by its SHA-256.
+    const fonts = names.filter((name) => name.startsWith("fonts/"));
+    const fileCount = Object.values(FONT_MANIFEST.families).reduce((sum, family) => sum + family.files.length, 0);
+    expect(fonts).toHaveLength(fileCount);
+    for (const name of fonts) expect(name).toMatch(/^fonts\/[0-9a-f]{64}\.txt$/);
+    // Each decodes to exactly the file its name says.
+    for (const name of fonts) {
+      const bytes = Buffer.from(readFileSync(new URL(name, DIST), "utf8"), "base64");
+      expect([name, createHash("sha256").update(bytes).digest("hex")]).toEqual([name, name.slice(6, -4)]);
+    }
     for (const [name, hash] of Object.entries(DASHBOARD_HASHES)) {
       expect([name, sha256(readFileSync(new URL(name, DIST), "utf8"))]).toEqual([name, hash]);
     }
   });
 
-  test("its notices name every package bundled into app.js and every embedded font", () => {
+  test("its notices name every package bundled into its scripts, every font and HarfBuzz", () => {
     const notices = readFileSync(new URL("THIRD-PARTY-LICENSES.txt", DIST), "utf8");
     for (const part of [
       "react ",
@@ -42,6 +56,8 @@ describe("the built dashboard", () => {
       "Bricolage Grotesque",
       "Geist (",
       "Geist Mono",
+      ...Object.keys(FONT_MANIFEST.families),
+      "HarfBuzz",
     ]) {
       expect([part, notices.includes(part)]).toEqual([part, true]);
     }
@@ -53,7 +69,7 @@ describe("the built dashboard", () => {
     const html = readFileSync(new URL("index.html", DIST), "utf8");
     const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)?.[1];
     expect(policy).toBe(
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'",
     );
     expect(/\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html)).toBe(false);
     // Every url() in the styles is a data: URL, and none imports another stylesheet. (app.css starts with Tailwind's
@@ -192,7 +208,7 @@ describe("dashboardFiles", () => {
 });
 
 describe("the leak test and the dashboard", () => {
-  // "react" is a word in the built bundle: a private repo named react would match it, so the exact copy is skipped
+  // "react" is a word in the built bundle (React itself is in shared.js): a private repo named react would match it, so the exact copy is skipped
   // and a changed copy is scanned.
   const configText = [
     `schemaVersion: ${SCHEMA_VERSION}`,
@@ -210,9 +226,9 @@ describe("the leak test and the dashboard", () => {
       approved: undefined,
       approveWidening: true,
       activity: { repos: [{ id: "R_kgDOreact01", name: "octo-cat/react", private: true, groups: ["All"] }], days: [] },
-      dashboard: [{ path: "dashboard/app.js", text }],
+      dashboard: [{ path: "dashboard/shared.js", text }],
     });
-  const built = readFileSync(new URL("app.js", DIST), "utf8");
+  const built = readFileSync(new URL("shared.js", DIST), "utf8");
 
   test("the built bundle holds the word, so the check below means something", () => {
     expect(/\breact\b/i.test(built)).toBe(true);
@@ -220,12 +236,12 @@ describe("the leak test and the dashboard", () => {
 
   test("an exact copy of the built dashboard is published, not scanned", async () => {
     const result = await run(built);
-    expect(result.ok ? result.files.map((f) => f.path) : result.problems).toContain("dashboard/app.js");
+    expect(result.ok ? result.files.map((f) => f.path) : result.problems).toContain("dashboard/shared.js");
   });
 
   test("a changed copy is scanned like any other file, and the private name stops the run", async () => {
     const result = await run(`${built}\n`);
-    expect(result.ok ? [] : result.problems).toContain("Leak test: private-repo-name in dashboard/app.js:1");
+    expect(result.ok ? [] : result.problems).toContain("Leak test: private-repo-name in dashboard/shared.js:1");
   });
 
   // The root page names dashboard/: a private repo named dashboard would match it, so it's skipped only as an exact copy.

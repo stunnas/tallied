@@ -10,8 +10,8 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { buildDashboard, dashboardFonts, TAILWIND } from "../../dashboard/scripts/build.ts";
+import { dirname, join, relative } from "node:path";
+import { buildDashboard, dashboardFonts, shippedFontFamilies, TAILWIND } from "../../dashboard/scripts/build.ts";
 
 const DIST = "packages/action/dist";
 
@@ -123,6 +123,11 @@ const fonts = dashboardFonts().map(
   ({ family, file, license }) =>
     `${family} (${relative(".", file).replaceAll("\\", "/")}), embedded unchanged in fonts.css\n\n${readFileSync(license, "utf8").trim()}\n`,
 );
+// The Card studio's fonts (fonts/<sha256>.txt): every family render-cards ships, unchanged, each with its license.
+const studioFonts = shippedFontFamilies().map(
+  ({ family, folder, license }) =>
+    `${family} (packages/render-cards/fonts/${folder}/), in fonts/ as base64, unchanged, for the Card studio\n\n${readFileSync(license, "utf8").trim()}\n`,
+);
 const dashboardFiles = new Map(dashboard.files);
 dashboardFiles.set(
   "THIRD-PARTY-LICENSES.txt",
@@ -131,12 +136,14 @@ dashboardFiles.set(
     ...dashboardNotices.parts,
     packageNotice(TAILWIND, "its reset and utility rules compiled into app.css"),
     ...fonts,
+    ...studioFonts,
   ].join(RULE),
 );
 rmSync(DASHBOARD, { recursive: true, force: true });
 mkdirSync(DASHBOARD, { recursive: true });
 const hashes: Record<string, string> = {};
 for (const [name, text] of [...dashboardFiles].sort(([a], [b]) => a.localeCompare(b))) {
+  mkdirSync(dirname(join(DASHBOARD, name)), { recursive: true });
   writeFileSync(join(DASHBOARD, name), text);
   hashes[name] = createHash("sha256").update(text).digest("hex");
 }
