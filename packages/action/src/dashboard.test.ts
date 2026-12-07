@@ -107,8 +107,9 @@ describe("isBuiltDashboardFile", () => {
     expect(
       isBuiltDashboardFile({ path: "tallied.json", text: "<p>" }, { ...root, "tallied.json": sha256("<p>") }),
     ).toBe(false);
-    // A name the hashes don't hold as their own, such as an object's built-in property, never matches.
-    expect(isBuiltDashboardFile({ path: "dashboard/constructor", text: "" }, root)).toBe(false);
+    // A hash the list only inherits never matches, even one that would.
+    const inherited: Record<string, string> = Object.create({ "x.js": sha256("x") });
+    expect(isBuiltDashboardFile({ path: "dashboard/x.js", text: "x" }, inherited)).toBe(false);
     // The dashboard's own page isn't the root page, though both are index.html where they're published.
     expect(isBuiltDashboardFile({ path: "index.html", text: "built" }, { "index.html": sha256("built") })).toBe(false);
   });
