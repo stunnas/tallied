@@ -7,7 +7,7 @@
 // The run writes it from the config it published with (lookFile). readLookFile reads it back as untrusted input, like
 // tallied.json: size-limited, version-checked and schema-checked (read-json.ts), then each language name and trophy
 // checked by the same rules as tallied.yml (card-rules.ts), so the run never writes a file the reader refuses. Its
-// fields' schemas are tallied.yml's own (config.ts).
+// fields' schemas are tallied.yml's own (config.ts), the override colors lowercase, as the resolved config holds them.
 import Type from "typebox";
 import { cardPickIssues } from "./card-rules.ts";
 import {

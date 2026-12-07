@@ -1,5 +1,5 @@
 // The checks on the card settings a schema can't make, shared by tallied.yml (read-config.ts) and the look file
-// (look-file.ts), so the run never writes a look file the dashboard would refuse: each language a color override names
+// (look-file.ts), so the run never writes a look file `readLookFile` would refuse: each language a color override names
 // is one a card shows (a Linguist name counted as itself, or Other), and each trophy the profile card picks is one of
 // core's, named once.
 import { countedLanguage, isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
