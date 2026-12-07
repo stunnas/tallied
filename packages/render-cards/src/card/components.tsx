@@ -14,6 +14,8 @@ import { type ColorRole, STYLES, slug, type TypeStyle } from "./theme.ts";
 export interface LinePart {
   readonly fitted: Fitted;
   readonly isolate?: boolean;
+  /** A color role for this piece alone, over the line's own. */
+  readonly color?: ColorRole;
 }
 
 /**
@@ -43,7 +45,16 @@ export function Line(props: {
       unicode-bidi="plaintext"
     >
       {shown.map((part) =>
-        part.isolate === true ? <tspan unicode-bidi="plaintext">{part.fitted.text}</tspan> : part.fitted.text,
+        part.isolate === true || part.color !== undefined ? (
+          <tspan
+            {...(part.isolate === true ? { "unicode-bidi": "plaintext" } : {})}
+            {...(part.color === undefined ? {} : { class: `fill-${slug(part.color)}` })}
+          >
+            {part.fitted.text}
+          </tspan>
+        ) : (
+          part.fitted.text
+        ),
       )}
     </text>
   );

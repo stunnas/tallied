@@ -104,12 +104,30 @@ describe("the trophy tile", () => {
         subtle: (svg.match(/<line class="stroke-border-subtle"/g) ?? []).length,
       };
     };
+    // An earned level also draws one play-colored mark under its number in the levels line: one more play line.
     expect(await played({ ...NIGHT_OWL, level: 0 })).toEqual({ play: 0, subtle: 5 });
-    expect(await played({ ...NIGHT_OWL, level: 3 })).toEqual({ play: 3, subtle: 2 });
-    expect(await played({ ...NIGHT_OWL, level: 4 })).toEqual({ play: 4, subtle: 1 });
-    expect(await played({ ...NIGHT_OWL, level: 5 })).toEqual({ play: 5, subtle: 0 });
+    expect(await played({ ...NIGHT_OWL, level: 3 })).toEqual({ play: 3 + 1, subtle: 2 });
+    expect(await played({ ...NIGHT_OWL, level: 4 })).toEqual({ play: 4 + 1, subtle: 1 });
+    expect(await played({ ...NIGHT_OWL, level: 5 })).toEqual({ play: 5 + 1, subtle: 0 });
     const { levels: _, ...noLevels } = NIGHT_OWL;
     expect(await played({ ...noLevels, level: 1, maxLevel: 1 })).toEqual({ play: 0, subtle: 0 });
+  });
+
+  test("the level reached is drawn in the full text color with a play mark under it; none before the first", async () => {
+    const reached = async (level: number) => {
+      const svg = (await renderCard(trophyTile({ ...NIGHT_OWL, level }, look()), FONTS)).svg;
+      return {
+        bright: [...svg.matchAll(/<tspan class="fill-text-default">([^<]*)<\/tspan>/g)].map((m) => m[1]),
+      };
+    };
+    // Night Owl's levels are 5 · 10 · 25 · 50 · 100.
+    expect((await reached(2)).bright).toEqual(["10"]);
+    expect((await reached(5)).bright).toEqual(["100"]);
+    expect((await reached(0)).bright).toEqual([]);
+    // Its text is still the whole levels line, in order.
+    const svg = (await renderCard(trophyTile({ ...NIGHT_OWL, level: 2 }, look()), FONTS)).svg;
+    const line = svg.match(/<text class="t-label-mono[^"]*"[^>]*>(.*?)<\/text>/)?.[1]?.replace(/<[^>]+>/g, "");
+    expect(line).toBe("Levels 5 · 10 · 25 · 50 · 100");
   });
 
   test("draws a trophy not yet earned with its badge in the subtle border, and an earned one in play", async () => {

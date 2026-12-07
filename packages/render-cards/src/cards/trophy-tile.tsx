@@ -8,9 +8,9 @@
 // It takes figures, not the data file: what each trophy is and how it's earned is core's job (core's TROPHY_GUIDE), and
 // the caller writes the levels line.
 
-import { baseline, Line } from "../card/components.tsx";
+import { baseline, Line, type LinePart } from "../card/components.tsx";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { RADIUS, SPACE } from "../card/theme.ts";
+import { CARD, RADIUS, SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
 import { header, headerTexts, lineHeight, stack, WORDMARKS } from "./shared/blocks.tsx";
 import { trophyBadge } from "./shared/trophy-badge.tsx";
@@ -57,6 +57,38 @@ function levelsText(f: TrophyTileFigures): string {
   return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
 }
 
+/**
+ * The levels line in three pieces, before the level reached, the level reached, and after it; undefined for a trophy
+ * without levels or not yet earned. Fitted at the tile's layout, and declared with its texts so its fonts hold them.
+ */
+function reachedPieces(f: TrophyTileFigures): readonly [string, string, string] | undefined {
+  if (f.levels === undefined || f.level === 0) return undefined;
+  const numbers = f.levels.split(" · ");
+  const i = Math.min(f.level, numbers.length) - 1;
+  const before = `Levels ${numbers.slice(0, i).join(" · ")}${i > 0 ? " · " : ""}`;
+  const after = `${i < numbers.length - 1 ? " · " : ""}${numbers.slice(i + 1).join(" · ")}`;
+  return [before, numbers[i] ?? "", after];
+}
+
+/** The pieces fitted, the reached one in the full text color, and where it starts and how wide it is in px. */
+function reachedLevel(
+  ctx: LayoutContext,
+  f: TrophyTileFigures,
+): { readonly parts: LinePart[]; readonly x: number; readonly width: number } | undefined {
+  const pieces = reachedPieces(f);
+  if (pieces === undefined) return undefined;
+  // An empty piece (after the top level) is drawn as nothing, so it needs no fitting.
+  const [head, reached, tail] = pieces.map((piece) =>
+    piece === "" ? { text: "", cut: false, width: 0 } : ctx.fit("label-mono", piece),
+  );
+  if (head === undefined || reached === undefined || tail === undefined) return undefined;
+  return {
+    parts: [{ fitted: head }, { fitted: reached, color: "text.default" }, { fitted: tail }],
+    x: head.width,
+    width: reached.width,
+  };
+}
+
 function description(f: TrophyTileFigures): string {
   const earned =
     f.maxLevel === 1 ? (f.level >= 1 ? "Earned." : "Not yet earned.") : `Drawn at level ${f.level} of ${f.maxLevel}.`;
@@ -82,6 +114,9 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
       { style: "title", text: figures.name },
       { style: "body", text: figures.about },
       { style: "label-mono", text: levelsText(figures) },
+      ...(reachedPieces(figures) ?? [])
+        .filter((text) => text !== "")
+        .map((text) => ({ style: "label-mono" as const, text })),
     ],
     layout: (ctx) => stack([header(ctx, title(figures), ctx.width, wordmark), body(ctx, figures)], SPACE[5]),
   };
@@ -113,14 +148,36 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
   const drawn = lines.map((line) => {
     const top = y;
     y += lineHeight(line.style) + TILE.lines;
+    const at = baseline(line.style, top);
+    const reached = line.style === "label-mono" && !line.fitted.cut ? reachedLevel(ctx, f) : undefined;
+    if (reached === undefined) {
+      return (
+        <Line
+          style={line.style}
+          fitted={line.fitted}
+          x={textX}
+          y={at}
+          {...(line.muted ? { color: "text.muted" as const } : {})}
+        />
+      );
+    }
+    // The level reached: its number in the full text color, with a play-colored mark under it, as the tally's
+    // earned strokes are. The mark is a graphic, so the play color's 3:1 is enough in every preset; the number keeps
+    // the text color's contrast.
+    const markY = at + SPACE[1] + CARD.ruleHeavy / 2;
     return (
-      <Line
-        style={line.style}
-        fitted={line.fitted}
-        x={textX}
-        y={baseline(line.style, top)}
-        {...(line.muted ? { color: "text.muted" as const } : {})}
-      />
+      <>
+        <Line style={line.style} fitted={reached.parts} x={textX} y={at} color="text.muted" />
+        <line
+          class="stroke-play"
+          x1={textX + reached.x}
+          y1={markY}
+          x2={textX + reached.x + reached.width}
+          y2={markY}
+          stroke-width={CARD.ruleHeavy}
+          stroke-linecap="round"
+        />
+      </>
     );
   });
   const badge = (
