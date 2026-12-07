@@ -31,8 +31,8 @@ export interface TrophyTileFigures {
   /** The least it reads from, such as "10 commits or more", said in its alt text; undefined for any amount. */
   readonly from?: string;
   /**
-   * Its levels as written, such as "5 · 10 · 25 · 50 · 100": numbers separated by " · ", so the level reached is marked
-   * by its place; undefined for a trophy without levels.
+   * Its levels as written, such as "5 · 10 · 25 · 50 · 100" or "50% · 60% · 70% · 80% · 90%": levels separated by " · ",
+   * so the level reached is marked by its place; undefined for a trophy without levels.
    */
   readonly levels?: string;
   /** How many levels are drawn as earned, 0 to `maxLevel`. */
