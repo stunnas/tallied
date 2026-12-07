@@ -24641,7 +24641,7 @@ var tallied_tokens_default = {
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
   },
   dashboard: {
-    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), and the selected nav link's mix of the text color (tallied.selected, a percent). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), and the Trophies tab's unearned tiles' opacity and grayscale and its level badges' mix of the page color (tallied.trophies, percents). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
     $extensions: {
       "tallied.glass": {
         fill: 62,
@@ -24656,6 +24656,11 @@ var tallied_tokens_default = {
       "tallied.status": {
         fresh: "chart.3",
         stale: "chart.4"
+      },
+      "tallied.trophies": {
+        "unearned-opacity": 50,
+        "unearned-grayscale": 60,
+        "badge-fill": 75
       }
     },
     "page-width": {
@@ -24714,6 +24719,20 @@ var tallied_tokens_default = {
         unit: "px"
       }
     },
+    "trophy-tile-width": {
+      $type: "dimension",
+      $value: {
+        value: 300,
+        unit: "px"
+      }
+    },
+    "trophy-grid-height": {
+      $type: "dimension",
+      $value: {
+        value: 330,
+        unit: "px"
+      }
+    },
     "breakpoint-wide": {
       $type: "dimension",
       $value: {
@@ -24757,7 +24776,11 @@ var tallied_tokens_default = {
       $type: "color",
       $value: {
         colorSpace: "srgb",
-        components: [1, 1, 1],
+        components: [
+          1,
+          1,
+          1
+        ],
         hex: "#ffffff"
       }
     },
@@ -33381,6 +33404,102 @@ function ledger8(ctx, t, look) {
     meta3(ctx, t.meta, w, { ruled: false })
   ], 0);
 }
+// packages/render-cards/src/cards/trophy-tile.tsx
+var TILE = { box: 44, icon: ICON_GRID, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
+function tally2(level) {
+  const stroke = (earned) => earned ? "stroke-play" : "stroke-border-subtle";
+  const upright = (x, i) => /* @__PURE__ */ jsx("line", {
+    class: stroke(level > i),
+    x1: x,
+    y1: 2,
+    x2: x,
+    y2: 12,
+    "stroke-width": 2,
+    "stroke-linecap": "round"
+  }, undefined, false, undefined, this);
+  const gate = /* @__PURE__ */ jsx("line", {
+    class: stroke(level >= 5),
+    x1: 1,
+    y1: 10,
+    x2: 20,
+    y2: 4,
+    "stroke-width": 2,
+    "stroke-linecap": "round"
+  }, undefined, false, undefined, this);
+  const uprights = [3, 8, 13, 18].map(upright);
+  return level >= 5 ? [...uprights, gate] : [gate, ...uprights];
+}
+function levelsText(f) {
+  return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
+}
+function spoken2(levels) {
+  const parts = levels.split(" · ");
+  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+function description9(f) {
+  const parts = [
+    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
+    ...f.from === undefined ? [] : [`from ${f.from}`],
+    ...f.levels === undefined ? ["one level"] : [`levels ${spoken2(f.levels)}`]
+  ];
+  const earned = f.maxLevel === 1 ? f.level >= 1 ? "Earned." : "Not yet earned." : `Drawn at level ${f.level} of ${f.maxLevel}.`;
+  return `${parts.join("; ")}. ${earned}`;
+}
+function title(f) {
+  return [{ text: `${f.card} trophy` }];
+}
+function trophyTile(figures, look) {
+  if (!Object.hasOwn(WORDMARKS, look.layout))
+    throw new Error(`"${look.layout}" isn't a card layout`);
+  if (!Number.isInteger(figures.level) || figures.level < 0 || figures.level > figures.maxLevel) {
+    throw new Error("a trophy's level is a whole number from 0 to its levels");
+  }
+  const wordmark = WORDMARKS[look.layout];
+  return {
+    look,
+    title: `Tallied trophy: ${figures.name}`,
+    description: description9(figures),
+    texts: [
+      ...headerTexts(title(figures), wordmark),
+      { style: "title", text: figures.name },
+      { style: "body", text: figures.about },
+      { style: "label-mono", text: levelsText(figures) }
+    ],
+    layout: (ctx) => stack([header(ctx, title(figures), ctx.width, wordmark), body(ctx, figures)], SPACE[5])
+  };
+}
+var LINES = ["title", "body", "label-mono"];
+var TILE_BODY_HEIGHT = Math.max(LINES.reduce((h, style) => h + lineHeight(style), 0) + TILE.lines * (LINES.length - 1), TILE.box + TILE.tallyGap + TILE.tally.h);
+var TILE_TEXT_X = TILE.box + TILE.gap;
+function body(ctx, f) {
+  const textX = TILE_TEXT_X;
+  const w = ctx.width - textX;
+  const texts = { title: f.name, body: f.about, "label-mono": levelsText(f) };
+  const lines = LINES.map((style) => ({ style, fitted: ctx.fit(style, texts[style], w), muted: style !== "title" }));
+  let y = 0;
+  const drawn = lines.map((line) => {
+    const top = y;
+    y += lineHeight(line.style) + TILE.lines;
+    return /* @__PURE__ */ jsx(Line, {
+      style: line.style,
+      fitted: line.fitted,
+      x: textX,
+      y: baseline(line.style, top),
+      ...line.muted ? { color: "text.muted" } : {}
+    }, undefined, false, undefined, this);
+  });
+  const badge = /* @__PURE__ */ jsx(Fragment, {
+    children: [
+      trophyBadge({ id: f.id, box: TILE.box, icon: TILE.icon, radius: RADIUS.lg, earned: f.level > 0 }),
+      f.maxLevel === 5 ? /* @__PURE__ */ jsx("g", {
+        fill: "none",
+        transform: `translate(${(TILE.box - TILE.tally.w) / 2} ${TILE.box + TILE.tallyGap})`,
+        children: tally2(f.level)
+      }, undefined, false, undefined, this) : null
+    ]
+  }, undefined, true, undefined, this);
+  return { height: TILE_BODY_HEIGHT, tree: [badge, ...drawn] };
+}
 // packages/source-github/src/api/body.ts
 async function readCapped2(response, maxBytes) {
   const declared = Number(response.headers.get("content-length") ?? "0");
@@ -34918,8 +35037,8 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "2f96c8923da85382ab38ef4b90b9c6beec222775249927756438168b8d1be9b9",
-  "app.js": "c605e6485321e9d49f33122e964ff52c3832a119b71da10ede3b8e463f959d17",
+  "app.css": "77a4a10c9148865148c4fbaaddf82f288dc36514a3e9999ec98e8e9f618ceb42",
+  "app.js": "1bea003d5b1ef6be0c54a6136806719d3bf4d37eda9e63bcba61acc45665f1fb",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
@@ -34989,9 +35108,50 @@ function maskAll(terms, setSecret) {
       setSecret(term);
 }
 
+// packages/render-cards/src/cards/shared/titles.ts
+var CARD_TITLES = {
+  profile: "Profile",
+  languages: "Languages",
+  activity: "Activity",
+  rhythm: "Rhythm",
+  "pull-requests": "Pull requests",
+  "commit-style": "Commit style",
+  projects: "Projects",
+  split: "Public and private"
+};
+
+// packages/render-cards/src/cards/shared/trophy-figures.ts
+function levelText(level, unit) {
+  if (level === "all")
+    return "every week";
+  return `${level.toLocaleString("en-US")}${unit ?? ""}`;
+}
+function levelsLine(guide) {
+  if (guide.levels === undefined)
+    return;
+  const numbers = guide.levels.map((level) => levelText(level, undefined));
+  return `${numbers.join(" · ")}${guide.unit ?? ""}`;
+}
+var topLevel = (guide) => guide.levels === undefined ? 1 : 5;
+function trophyTileFigures(guide, level) {
+  const levels = levelsLine(guide);
+  return {
+    id: guide.id,
+    name: guide.name,
+    card: CARD_TITLES[guide.card],
+    about: guide.about,
+    detail: guide.detail,
+    ...guide.from === undefined ? {} : { from: guide.from },
+    ...levels === undefined ? {} : { levels },
+    level,
+    maxLevel: topLevel(guide)
+  };
+}
+
 // packages/action/src/draw-cards.ts
 var CARDS_DIR = "cards";
 var SNIPPET_PATH = `${CARDS_DIR}/README.md`;
+var TROPHIES_DIR = `${CARDS_DIR}/trophies`;
 async function drawCards(input) {
   const { config } = input;
   const look = (width) => ({
@@ -35050,6 +35210,21 @@ async function drawCards(input) {
       } catch (error) {
         problems.push(...drawProblems(path, error));
       }
+    }
+  }
+  for (const trophy of trophies(input.dataFile)) {
+    const guide = TROPHY_GUIDE.find((g) => g.id === trophy.id);
+    const path = `${TROPHIES_DIR}/${trophy.id}.svg`;
+    if (guide === undefined) {
+      problems.push(`${path}: core has no guide for this trophy.`);
+      continue;
+    }
+    try {
+      const drawn = await renderCard(trophyTile(trophyTileFigures(guide, trophy.level), look("narrow")), input.fontsDir, input.remote);
+      files.push({ path, text: drawn.svg });
+      fonts.set(path, drawn.embeddedFonts);
+    } catch (error) {
+      problems.push(...drawProblems(path, error));
     }
   }
   const snippet = snippetOf(images);

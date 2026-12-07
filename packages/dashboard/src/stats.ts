@@ -14,6 +14,8 @@ import {
   pullRequestsFigures,
   rhythmFigures,
   splitFigures,
+  TROPHY_CARDS,
+  trophies,
 } from "@tallied/core";
 import {
   activityFigureList,
@@ -24,6 +26,8 @@ import {
   rhythmFigureList,
   splitFigureList,
 } from "@tallied/render-cards/figures";
+import { CARD_TITLES } from "@tallied/render-cards/titles";
+import { levelLabel } from "@tallied/render-cards/trophies";
 import { count, plural, reposText } from "@tallied/render-cards/words";
 
 /** One labelled figure, as the Overview shows it. */
@@ -44,6 +48,31 @@ export interface DeckTab {
   readonly card: Exclude<(typeof CARD_NAMES)[number], "profile"> | "split";
   readonly name: string;
   readonly facts: readonly Fact[];
+}
+
+/** One trophy as the Trophies tab shows it: its tile under cards/trophies/, its card's title, and its level. */
+export interface TrophyEntry {
+  readonly id: string;
+  readonly name: string;
+  /** The card it belongs to, as its title says it: "Rhythm". */
+  readonly card: string;
+  readonly earned: boolean;
+  /** "Level 4 of 5", "Earned", "Not yet", or, for one a setting withholds, "Needs a setting". */
+  readonly label: string;
+}
+
+/** The cards trophies belong to, by title, in the order the Trophies tab's filters list them. */
+export const TROPHY_CARD_TITLES: readonly string[] = TROPHY_CARDS.map((card) => CARD_TITLES[card]);
+
+/** Every trophy, earned or not, in core's order, as the run draws its tiles: from core's own reading of the file. */
+export function trophyEntries(file: DataFile): TrophyEntry[] {
+  return trophies(file).map((trophy) => ({
+    id: trophy.id,
+    name: trophy.name,
+    card: CARD_TITLES[trophy.card],
+    earned: trophy.level > 0,
+    label: trophy.withheld.length > 0 ? "Needs a setting" : levelLabel(trophy.level, trophy.maxLevel),
+  }));
 }
 
 export function hero(file: DataFile): Hero {

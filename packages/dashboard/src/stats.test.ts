@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { type CollectedDay, type DataFile, publish, readDataFile } from "@tallied/core";
+import { type CollectedDay, type DataFile, publish, readDataFile, TROPHY_IDS, trophies } from "@tallied/core";
 // Core's own fixture for publish(): a small set of repos and days whose figures are easy to work out by hand.
 import { collected, config, day, ID, smallYear } from "@tallied/core/test-data";
-import { deck, freshness, hero } from "./stats.ts";
+import { levelLabel } from "@tallied/render-cards/trophies";
+import { deck, freshness, hero, TROPHY_CARD_TITLES, trophyEntries } from "./stats.ts";
 
 const { repos: REPOS, days: DAYS } = smallYear();
 
@@ -109,5 +110,37 @@ describe("freshness", () => {
 
   test("an unreadable date is stale and says so", () => {
     expect(freshness("not a date", new Date(at))).toEqual({ text: "Data date unknown", stale: true });
+  });
+});
+
+describe("trophyEntries", () => {
+  test("every trophy, earned or not, in core's order, each labelled as its tile's badge says", () => {
+    const f = file();
+    const entries = trophyEntries(f);
+    const core = trophies(f);
+    expect(entries.map((e) => e.id)).toEqual([...TROPHY_IDS]);
+    for (const [i, entry] of entries.entries()) {
+      const trophy = core[i];
+      if (trophy === undefined) throw new Error("core has fewer trophies");
+      expect(entry.earned).toBe(trophy.level > 0);
+      expect(entry.label).toBe(
+        trophy.withheld.length > 0 ? "Needs a setting" : levelLabel(trophy.level, trophy.maxLevel),
+      );
+    }
+    expect(TROPHY_CARD_TITLES).toEqual([
+      "Activity",
+      "Rhythm",
+      "Pull requests",
+      "Languages",
+      "Commit style",
+      "Projects",
+    ]);
+  });
+
+  test("a trophy a setting holds back says so, rather than 'Not yet'", () => {
+    // The small year sets no time zone, so trophies read by hour or by day are withheld.
+    const entries = trophyEntries(file());
+    expect(entries.find((e) => e.id === "night-owl")).toMatchObject({ earned: false, label: "Needs a setting" });
+    expect(entries.find((e) => e.id === "first-merge")).toMatchObject({ earned: true, label: "Earned" });
   });
 });

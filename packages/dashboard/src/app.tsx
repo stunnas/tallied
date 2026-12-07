@@ -12,9 +12,9 @@ import type { DataFile } from "@tallied/core";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
-import { cardUrl, dataUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
+import { cardUrl, dataUrl, runsUrl, siteOf, snippetUrl, trophyUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
-import { type DeckTab, deck, freshness, hero } from "./stats.ts";
+import { type DeckTab, deck, freshness, hero, TROPHY_CARD_TITLES, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { tabFor } from "./tabs.ts";
 
 const page = () => new URL(window.location.href);
@@ -110,13 +110,103 @@ function Status({ file }: { readonly file: DataFile }) {
   );
 }
 
-function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts: ReadonlyMap<string, string> }) {
+const STATES = ["All", "Earned", "Not yet"] as const;
+const EVERY_CARD = "Every card";
+/** A filter chip: pressed, it's filled like the selected tab. */
+const chip = (on: boolean) =>
+  `h-touch shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 type-label wide:h-tab ${on ? "border border-text bg-text text-page" : "glass text-text"}`;
+
+/** The Trophies tab's panel: every trophy's tile, earned or not, filtered by whether it's earned and by its card. */
+function TrophyPanel({ entries }: { readonly entries: readonly TrophyEntry[] }) {
+  const [state, setState] = useState<(typeof STATES)[number]>("All");
+  const [card, setCard] = useState(EVERY_CARD);
+  const earned = entries.filter((e) => e.earned).length;
+  const counts = { All: entries.length, Earned: earned, "Not yet": entries.length - earned };
+  const shown = entries.filter(
+    (e) => (state === "All" || (state === "Earned") === e.earned) && (card === EVERY_CARD || e.card === card),
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
+        <legend className="sr-only">Filter trophies</legend>
+        {STATES.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={s === state}
+            className={chip(s === state)}
+            onClick={() => setState(s)}
+          >
+            {s} {counts[s]}
+          </button>
+        ))}
+        <span aria-hidden="true" className="mx-3 hidden h-5 w-px bg-border wide:block" />
+        {[EVERY_CARD, ...TROPHY_CARD_TITLES].map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={c === card}
+            className={chip(c === card)}
+            onClick={() => setCard(c)}
+          >
+            {c}
+          </button>
+        ))}
+        <span className="ml-auto type-label-mono text-muted" aria-live="polite">
+          {shown.length} shown
+        </span>
+      </fieldset>
+      {/* Beside a pointer the grid scrolls in its own box, so the Overview stays one screen; on a phone the page scrolls. */}
+      <section
+        aria-label="Trophies"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling box is reachable by Tab, so a keyboard can scroll it.
+        tabIndex={0}
+        className="rounded-lg wide:max-h-trophy-grid wide:overflow-y-auto"
+      >
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,var(--container-trophy-tile)),1fr))] gap-x-5 gap-y-4">
+          {shown.map((e) => (
+            <li key={e.id} className="relative">
+              <img
+                src={trophyUrl(page(), e.id).href}
+                alt={`${e.name}, ${e.label}`}
+                loading="lazy"
+                className={`block h-auto w-full max-w-card-narrow ${e.earned ? "" : "unearned"}`}
+              />
+              <span
+                aria-hidden="true"
+                className="badge absolute right-3 bottom-3 rounded-full px-3 type-label-mono text-muted"
+              >
+                {e.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function Deck({
+  tabs: cardTabs,
+  alts,
+  trophies,
+}: {
+  readonly tabs: readonly DeckTab[];
+  readonly alts: ReadonlyMap<string, string>;
+  readonly trophies: readonly TrophyEntry[];
+}) {
+  // The card tabs, then Trophies.
+  const tabs: readonly { readonly card: string; readonly name: string }[] = [
+    ...cardTabs,
+    { card: "trophies", name: "Trophies" },
+  ];
   const [at, setAt] = useState(0);
   // What the previous and next buttons announce; a tab that takes focus is announced by the screen reader itself.
   const [said, setSaid] = useState("");
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tab = tabs[at] ?? tabs[0];
   if (tab === undefined) return null;
+  const cardTab = cardTabs.find((t) => t.card === tab.card);
   const go = (i: number) => setAt(i);
   const step = (delta: number) => {
     const next = tabFor(delta < 0 ? "ArrowLeft" : "ArrowRight", at, tabs.length) ?? at;
@@ -166,7 +256,7 @@ function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts
         <span className={`${LABEL} hidden wide:inline`} aria-hidden="true">
           {at + 1} / {tabs.length}
         </span>
-        <span className="sr-only" aria-live="polite">
+        <span id="deck-said" className="sr-only" aria-live="polite">
           {said}
         </span>
         <button type="button" className={ROUND} aria-label="Previous card" onClick={() => step(-1)}>
@@ -186,36 +276,50 @@ function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts
         aria-labelledby={`tab-${tab.card}`}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the ARIA tabs pattern makes a panel with nothing focusable in it reachable by Tab.
         tabIndex={0}
-        className="grid grid-cols-1 items-center gap-5 rounded-lg roomy:grid-cols-[minmax(0,var(--container-card))_minmax(var(--container-facts-min),1fr)] roomy:gap-8"
+        className={
+          cardTab === undefined
+            ? "rounded-lg"
+            : "grid grid-cols-1 items-center gap-5 rounded-lg roomy:grid-cols-[minmax(0,var(--container-card))_minmax(var(--container-facts-min),1fr)] roomy:gap-8"
+        }
       >
-        <picture>
-          {/* Below the wide breakpoint, the narrow card, never drawn wider than it is, so its text stays its size. */}
-          <source media={NARROW_MEDIA} srcSet={cardUrl(page(), tab.card, "narrow").href} />
-          <img
-            className="block h-auto w-full max-w-card-narrow wide:max-w-card"
-            src={cardUrl(page(), tab.card).href}
-            alt={alts.get(tab.card) ?? `${tab.name} card`}
-            dir="auto"
-          />
-        </picture>
-        {tab.facts.length === 0 ? null : (
-          <dl className="wide:grid wide:grid-cols-3 wide:gap-x-6 roomy:block">
-            {tab.facts.map((fact) => (
-              <div key={fact.label} className={ROW}>
-                <dt className={LABEL}>{fact.label}</dt>
-                <dd className="mt-2 type-heading">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        {cardTab === undefined ? <TrophyPanel entries={trophies} /> : <CardPanel tab={cardTab} alts={alts} />}
       </div>
     </section>
+  );
+}
+
+/** A card tab's panel: the card as the run published it, with three of its figures beside it. */
+function CardPanel({ tab, alts }: { readonly tab: DeckTab; readonly alts: ReadonlyMap<string, string> }) {
+  return (
+    <>
+      <picture>
+        {/* Below the wide breakpoint, the narrow card, never drawn wider than it is, so its text stays its size. */}
+        <source media={NARROW_MEDIA} srcSet={cardUrl(page(), tab.card, "narrow").href} />
+        <img
+          className="block h-auto w-full max-w-card-narrow wide:max-w-card"
+          src={cardUrl(page(), tab.card).href}
+          alt={alts.get(tab.card) ?? `${tab.name} card`}
+          dir="auto"
+        />
+      </picture>
+      {tab.facts.length === 0 ? null : (
+        <dl className="wide:grid wide:grid-cols-3 wide:gap-x-6 roomy:block">
+          {tab.facts.map((fact) => (
+            <div key={fact.label} className={ROW}>
+              <dt className={LABEL}>{fact.label}</dt>
+              <dd className="mt-2 type-heading">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
   );
 }
 
 function Overview({ file, alts }: { readonly file: DataFile; readonly alts: ReadonlyMap<string, string> }) {
   const top = useMemo(() => hero(file), [file]);
   const tabs = useMemo(() => deck(file, alts.has("split")), [file, alts]);
+  const trophies = useMemo(() => trophyEntries(file), [file]);
   const login = siteOf(page()).owner;
   return (
     <>
@@ -239,7 +343,7 @@ function Overview({ file, alts }: { readonly file: DataFile; readonly alts: Read
         </dl>
       </section>
       <Status file={file} />
-      <Deck tabs={tabs} alts={alts} />
+      <Deck tabs={tabs} alts={alts} trophies={trophies} />
     </>
   );
 }

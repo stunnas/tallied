@@ -39,6 +39,7 @@
   :root {
     --glass-edge-color: color-mix(in srgb, var(--accent) var(--glass-edge), transparent);
     --selected-fill: color-mix(in srgb, var(--text) var(--selected-mix), transparent);
+    --badge-fill-color: color-mix(in srgb, var(--page) var(--badge-fill), transparent);
   }
 }
 
@@ -62,4 +63,15 @@
       color-mix(in srgb, var(--play) var(--glow-play), transparent),
       transparent 70%
     );
+}
+
+/* A trophy not yet earned: its tile faded and mostly gray, by the token file's amounts. */
+@utility unearned {
+  opacity: var(--unearned-opacity);
+  filter: grayscale(var(--unearned-grayscale));
+}
+
+/* A trophy tile's level badge: over the tile's corner, on the page color. */
+@utility badge {
+  background: var(--badge-fill-color, var(--page));
 }

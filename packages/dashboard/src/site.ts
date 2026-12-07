@@ -30,6 +30,9 @@ export const dataUrl = (page: URL) => new URL("../tallied.json", page);
 export const cardUrl = (page: URL, card: string, width: "wide" | "narrow" = "wide") =>
   new URL(`../cards/${card}${width === "narrow" ? "-narrow" : ""}.svg`, page);
 
+/** A trophy's tile, as the run publishes it under cards/trophies/. */
+export const trophyUrl = (page: URL, id: string) => new URL(`../cards/trophies/${id}.svg`, page);
+
 /** The README snippet the run publishes beside the cards, with each card's alt text (snippet.ts). */
 export const snippetUrl = (page: URL) => new URL("../cards/README.md", page);
 

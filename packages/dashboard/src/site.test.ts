@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cardUrl, dataUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
+import { cardUrl, dataUrl, runsUrl, siteOf, snippetUrl, trophyUrl } from "./site.ts";
 
 describe("siteOf", () => {
   test("a project site: the owner from the host, the repo from the part before dashboard/", () => {
@@ -37,6 +37,7 @@ describe("addresses", () => {
     expect(cardUrl(page, "rhythm").href).toBe("https://octo-cat.github.io/stats/cards/rhythm.svg");
     expect(cardUrl(page, "rhythm", "narrow").href).toBe("https://octo-cat.github.io/stats/cards/rhythm-narrow.svg");
     expect(snippetUrl(page).href).toBe("https://octo-cat.github.io/stats/cards/README.md");
+    expect(trophyUrl(page, "night-owl").href).toBe("https://octo-cat.github.io/stats/cards/trophies/night-owl.svg");
   });
 
   test("the runs link is the repo's Actions page", () => {

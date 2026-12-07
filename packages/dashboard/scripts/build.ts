@@ -142,8 +142,19 @@ export function dashboardTokens() {
       factsMin: d("facts-min-width"),
       card: CARD.widths.wide,
       cardNarrow: CARD.widths.narrow,
+      trophyTile: d("trophy-tile-width"),
     },
-    controls: { touch: d("touch"), tab: d("tab-height"), round: d("round-button") },
+    controls: {
+      touch: d("touch"),
+      tab: d("tab-height"),
+      round: d("round-button"),
+      trophyGrid: d("trophy-grid-height"),
+    },
+    trophies: percents("tallied.trophies", ext["tallied.trophies"], [
+      "unearned-opacity",
+      "unearned-grayscale",
+      "badge-fill",
+    ] as const),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
     glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
@@ -199,7 +210,9 @@ export function tailwindTheme(): string {
     ...Object.entries(t.status).map(([state, role]) => `  --color-status-${state}: var(${variable(role)});`),
     "  --spacing-0: 0;",
     ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),
-    ...Object.entries(t.controls).map(([name, px]) => `  --spacing-${name}: ${rem(px)};`),
+    ...Object.entries(t.controls).map(
+      ([name, px]) => `  --spacing-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${rem(px)};`,
+    ),
     `  --spacing-mark: ${rem(t.markSize)};`,
     ...Object.entries(t.layout).map(
       ([name, px]) => `  --container-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${rem(px)};`,
@@ -218,6 +231,9 @@ export function tailwindTheme(): string {
     `  --glow-play: ${t.glow.play}%;`,
     `  --glow-total: ${t.glow.total}%;`,
     `  --selected-mix: ${t.selected}%;`,
+    `  --unearned-opacity: ${t.trophies["unearned-opacity"] / 100};`,
+    `  --unearned-grayscale: ${t.trophies["unearned-grayscale"] / 100};`,
+    `  --badge-fill: ${t.trophies["badge-fill"]}%;`,
     "}",
     ...TYPE_STYLES.map((style) => {
       const s = STYLES[style];
