@@ -1,6 +1,8 @@
 // Lines by language, added up by name and ordered the same way everywhere: most lines changed (added plus removed)
 // first, then by name. The data file's rows and the metrics read from them both use this order.
 
+import type { DataFile } from "../schema/data-file.ts";
+
 export interface LanguageLineCount {
   readonly name: string;
   readonly added: number;
@@ -32,4 +34,15 @@ export function sumLanguageLines(
     .filter(([, t]) => t.added + t.removed > 0)
     .map(([name, t]) => ({ name, added: t.added, removed: t.removed }))
     .sort(byLinesChanged);
+}
+
+/**
+ * Every language a data file names, in any group's or repo's row: the languages a card drawn from it can show, so the
+ * run publishes, and the dashboard's Card studio fetches, the logos of these and no others.
+ */
+export function dataFileLanguages(file: Pick<DataFile, "days" | "repoDays">): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const row of [...file.days, ...file.repoDays])
+    for (const language of row.languages ?? []) names.add(language.name);
+  return names;
 }

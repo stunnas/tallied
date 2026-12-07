@@ -32,7 +32,12 @@ export {
   subjectLengthBin,
 } from "./commits/commit-style.ts";
 export { dayFormatter, hourFormatter } from "./dates/day.ts";
-export { byLinesChanged, type LanguageLineCount, sumLanguageLines } from "./languages/language-lines.ts";
+export {
+  byLinesChanged,
+  dataFileLanguages,
+  type LanguageLineCount,
+  sumLanguageLines,
+} from "./languages/language-lines.ts";
 export {
   countedLanguage,
   isKnownLanguage,
