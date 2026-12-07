@@ -5,6 +5,7 @@
 // its data is core's small year (ten commits, five public).
 
 import { expect, type Page, test } from "@playwright/test";
+import LOGOS from "../../action/src/dashboard-logos.json" with { type: "json" };
 import { runAlt } from "./run-alt.ts";
 
 /** Console errors and uncaught errors while the page is open, which it should have none of. */
@@ -397,6 +398,52 @@ test.describe("the Card studio", () => {
     await page.getByRole("link", { name: "Overview" }).click();
     await expect(page).toHaveTitle("Tallied");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  });
+
+  test("fetches only the logos of the data file's languages, checked, and draws with them", async ({ page }) => {
+    const problems = watch(page);
+    const logos: string[] = [];
+    page.on("request", (request) => {
+      const name = /\/dashboard\/(logos\/[0-9a-f]{64}\.json)$/.exec(request.url())?.[1];
+      if (name !== undefined) logos.push(name);
+    });
+    await page.goto("/full/dashboard/#studio");
+    await expect(page.getByText(/ layout · .* · .* · (Wide|Narrow)$/)).toBeVisible({ timeout: 30_000 });
+    // The small year's only language is TypeScript.
+    expect(logos).toEqual([`logos/${(LOGOS as Record<string, string>).TypeScript}.json`]);
+    await page.waitForLoadState("networkidle");
+    expect(problems).toEqual([]);
+  });
+
+  test("says so when a logo isn't the one Tallied ships", async ({ page }) => {
+    const problems = watch(page);
+    await page.route(/\/dashboard\/logos\/[0-9a-f]{64}\.json$/, async (route) => {
+      const body = await (await route.fetch()).text();
+      await route.fulfill({ body: body.replace("{", "{ "), contentType: "application/json" });
+    });
+    await page.goto("/full/dashboard/#studio");
+    await expect(page.getByText("This card couldn't be drawn here.")).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.every((problem) => problem.includes("isn't the logo Tallied ships"))).toBe(true);
+  });
+
+  test("says so, rather than leaving a blank page, when the studio's script can't load", async ({ page }) => {
+    await page.route(/\/dashboard\/studio\.js$/, (route) => route.fulfill({ status: 404, body: "Not found" }));
+    await page.goto("/full/dashboard/#studio");
+    await expect(page.getByRole("heading", { name: "The Card studio couldn't be loaded." })).toBeVisible({
+      timeout: 30_000,
+    });
+    // The rest of the page still works: the Overview opens from the header.
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+  });
+
+  test("starts at the narrow card on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/full/dashboard/#studio");
+    await expect(picker(page, "Width")).toHaveValue("narrow");
+    await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
   });
 
   test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {

@@ -4,19 +4,30 @@
 //
 // This first step draws one card at a time with plain pickers; the stage, the preset scroller and the snippet come
 // next. A drawn card is shown as an image from a blob: URL the page makes itself, so its SVG never joins the page; the
-// last one stays shown while the next draws. Characters no preset face covers (Chinese, Japanese, Korean, Arabic,
+// last one stays shown while the next draws. Its language logos are fetched once, for every language the data file
+// names (studio-logos.ts), and given to the renderer in the card's look. Characters no preset face covers (Chinese, Japanese, Korean, Arabic,
 // Hebrew, emoji) are drawn in the reader's own fonts: the run's cards use downloaded fonts for them, so those lines can
 // differ a little here.
-import { CARD_LAYOUTS, CARD_MODES, CARD_NAMES, CARD_PRESETS, type DataFile, type LookFile } from "@tallied/core";
-import { CARD_WIDTHS, type CardLook, type CardWidth, renderCard } from "@tallied/render-cards";
+import {
+  CARD_LAYOUTS,
+  CARD_MODES,
+  CARD_NAMES,
+  CARD_PRESETS,
+  type DataFile,
+  dataFileLanguages,
+  type LookFile,
+} from "@tallied/core";
+import { CARD_WIDTHS, type CardLook, type CardWidth, type LanguageLogoTable, renderCard } from "@tallied/render-cards";
 import { cardLookFor, cardSpecFor, type DrawnCardName } from "@tallied/render-cards/spec";
 import { CARD_TITLES } from "@tallied/render-cards/titles";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
 import { here } from "./site.ts";
 import { fontFiles } from "./studio-fonts.ts";
+import { logoFiles, logoSource } from "./studio-logos.ts";
 
 const FONTS = fontFiles(here());
+const LOGOS = logoSource(here(), logoFiles());
 
 /** An id as the studio shows it: deep-sea → Deep sea. */
 const nameOf = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");
@@ -86,6 +97,8 @@ export default function Studio({
   const [shown, setShown] = useState<Card | undefined>(undefined);
   const [status, setStatus] = useState<"drawing" | "drawn" | "failed">("drawing");
   const heading = useRef<HTMLHeadingElement>(null);
+  // Every draw waits on the data file's logos, each fetched once for the page's life (LOGOS).
+  const logos = useMemo<Promise<LanguageLogoTable>>(() => LOGOS(dataFileLanguages(file)), [file]);
 
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
@@ -94,24 +107,28 @@ export default function Studio({
   useEffect(() => {
     let current = true;
     setStatus("drawing");
-    draw(card, file, look, cardLookFor(look.cards, width, { layout, preset, mode })).then(
-      (next) => {
-        if (!current) return URL.revokeObjectURL(next.url);
-        setShown(next);
-        setStatus("drawn");
-      },
-      (error: unknown) => {
-        console.error(error);
-        if (current) {
-          setShown(undefined);
-          setStatus("failed");
-        }
-      },
-    );
+    logos
+      .then((fetched) =>
+        draw(card, file, look, { ...cardLookFor(look.cards, width, { layout, preset, mode }), logos: fetched }),
+      )
+      .then(
+        (next) => {
+          if (!current) return URL.revokeObjectURL(next.url);
+          setShown(next);
+          setStatus("drawn");
+        },
+        (error: unknown) => {
+          console.error(error);
+          if (current) {
+            setShown(undefined);
+            setStatus("failed");
+          }
+        },
+      );
     return () => {
       current = false;
     };
-  }, [card, layout, preset, mode, width, file, look]);
+  }, [card, layout, preset, mode, width, file, look, logos]);
 
   // The previous drawing's image is let go once a new one replaces it.
   useEffect(() => () => (shown === undefined ? undefined : URL.revokeObjectURL(shown.url)), [shown]);
