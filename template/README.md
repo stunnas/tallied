@@ -109,8 +109,8 @@ repos out entirely. Public repos can't be left out yet, since every token can re
 3. If that all looks right, start a new run: **Run workflow** again (not **Re-run**), this time with **Approve waiting
    changes** ticked.
 
-That run publishes your data and cards, and a dashboard of them at
-`https://<your-login>.github.io/<repo-name>/dashboard/`. From then on, Tallied runs by itself every day.
+That run publishes your data and cards, and a dashboard of them, which your site's address
+(`https://<your-login>.github.io/<repo-name>/`) opens. From then on, Tallied runs by itself every day.
 
 Before you move on, consider the two settings in "Lock it down", below: they make your workflow and settings change
 only through a pull request you merge, and let runs use only pinned actions you allow.

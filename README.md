@@ -31,10 +31,10 @@ Pages site:
 
 - **Your own data file**, `tallied.json`: daily counts you can build your own pages and charts on.
 - **A ready-made snippet** to paste into your profile README.
-- **A dashboard** at `dashboard/` on your site: a read-only overview of your year, with each stat card and a few of
-  its figures beside it, and a Trophies tab with every trophy's tile, earned or not, filtered by whether you've earned
-  it and by card. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards,
-  their snippet and the trophy tiles when someone opens it.
+- **A dashboard** at `dashboard/` on your site, which the site's own address opens: a read-only overview of your year,
+  with each stat card and a few of its figures beside it, and a Trophies tab with every trophy's tile, earned or not,
+  filtered by whether you've earned it and by card. It's the same page for everyone and holds none of your data: it
+  reads `tallied.json`, the cards, their snippet and the trophy tiles when someone opens it.
 - **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
 ## Get started
