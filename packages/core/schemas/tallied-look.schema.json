@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Schema version 0.9.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "login",
+    "languages",
+    "cards"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+      "description": "The schema version this file was written for, as major.minor.patch."
+    },
+    "login": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$",
+      "description": "The account that owns the Tallied repo, as the profile card shows it."
+    },
+    "languages": {
+      "type": "object",
+      "required": [
+        "top",
+        "minShare"
+      ],
+      "properties": {
+        "top": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 8,
+          "description": "Languages shown before Other. Default 5."
+        },
+        "minShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2,
+          "description": "Languages below this share go to Other. Default 0.01."
+        }
+      },
+      "additionalProperties": false
+    },
+    "cards": {
+      "type": "object",
+      "required": [
+        "layout",
+        "preset",
+        "mode",
+        "languageMarks",
+        "languageLogos",
+        "languageColorOverrides",
+        "trophies"
+      ],
+      "properties": {
+        "layout": {
+          "enum": [
+            "signal",
+            "instrument",
+            "ledger"
+          ],
+          "description": "How the cards arrange their figures: signal, instrument, ledger. Default signal."
+        },
+        "preset": {
+          "enum": [
+            "signal",
+            "instrument",
+            "ledger",
+            "monochrome",
+            "high-contrast",
+            "matrix",
+            "synthwave",
+            "sunrise",
+            "deep-sea",
+            "forest",
+            "bubblegum",
+            "ember"
+          ],
+          "description": "The cards' colors and faces, any of the 12 presets. Default signal."
+        },
+        "mode": {
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "description": "light, dark, or auto to follow the reader's color scheme. Default auto."
+        },
+        "languageColors": {
+          "enum": [
+            "language",
+            "preset"
+          ],
+          "description": "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset, and every other preset takes language."
+        },
+        "languageMarks": {
+          "enum": [
+            "logo",
+            "square"
+          ],
+          "description": "logo to mark each language with its logo where it has one; square for a square in its color. Default logo."
+        },
+        "languageLogos": {
+          "enum": [
+            "respect",
+            "recolor"
+          ],
+          "description": "respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default respect."
+        },
+        "languageColorOverrides": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            }
+          },
+          "maxProperties": 100
+        },
+        "trophies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+(-[a-z]+)*$",
+            "maxLength": 40
+          },
+          "maxItems": 3
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "description": "The card settings a Tallied run drew its cards with (cards/look.json)."
+}

@@ -232,128 +232,56 @@
       "type": "object",
       "properties": {
         "layout": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "signal"
-            },
-            {
-              "type": "string",
-              "const": "instrument"
-            },
-            {
-              "type": "string",
-              "const": "ledger"
-            }
+          "enum": [
+            "signal",
+            "instrument",
+            "ledger"
           ],
           "description": "How the cards arrange their figures: signal, instrument, ledger. Default signal."
         },
         "preset": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "signal"
-            },
-            {
-              "type": "string",
-              "const": "instrument"
-            },
-            {
-              "type": "string",
-              "const": "ledger"
-            },
-            {
-              "type": "string",
-              "const": "monochrome"
-            },
-            {
-              "type": "string",
-              "const": "high-contrast"
-            },
-            {
-              "type": "string",
-              "const": "matrix"
-            },
-            {
-              "type": "string",
-              "const": "synthwave"
-            },
-            {
-              "type": "string",
-              "const": "sunrise"
-            },
-            {
-              "type": "string",
-              "const": "deep-sea"
-            },
-            {
-              "type": "string",
-              "const": "forest"
-            },
-            {
-              "type": "string",
-              "const": "bubblegum"
-            },
-            {
-              "type": "string",
-              "const": "ember"
-            }
+          "enum": [
+            "signal",
+            "instrument",
+            "ledger",
+            "monochrome",
+            "high-contrast",
+            "matrix",
+            "synthwave",
+            "sunrise",
+            "deep-sea",
+            "forest",
+            "bubblegum",
+            "ember"
           ],
           "description": "The cards' colors and faces, any of the 12 presets. Default signal."
         },
         "mode": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "auto"
-            },
-            {
-              "type": "string",
-              "const": "light"
-            },
-            {
-              "type": "string",
-              "const": "dark"
-            }
+          "enum": [
+            "auto",
+            "light",
+            "dark"
           ],
           "description": "light, dark, or auto to follow the reader's color scheme. Default auto."
         },
         "languageColors": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "language"
-            },
-            {
-              "type": "string",
-              "const": "preset"
-            }
+          "enum": [
+            "language",
+            "preset"
           ],
           "description": "language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, monochrome and high-contrast take preset, and every other preset takes language."
         },
         "languageMarks": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "logo"
-            },
-            {
-              "type": "string",
-              "const": "square"
-            }
+          "enum": [
+            "logo",
+            "square"
           ],
           "description": "logo to mark each language with its logo where it has one; square for a square in its color. Default logo."
         },
         "languageLogos": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "respect"
-            },
-            {
-              "type": "string",
-              "const": "recolor"
-            }
+          "enum": [
+            "respect",
+            "recolor"
           ],
           "description": "respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default respect."
         },

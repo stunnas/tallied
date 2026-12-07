@@ -2,9 +2,11 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { CollectedDay } from "@tallied/core";
 import {
   type DataFile,
+  LOOK_FILE_PATH,
   type ResolvedConfig,
   readConfig,
   readDataFile,
+  readLookFile,
   SCHEMA_VERSION,
   TROPHY_IDS,
   trophies,
@@ -70,7 +72,7 @@ const draw = async (extra = "", more: { keyOfId?: (id: string) => string | undef
   });
 
 describe("the cards a run draws", () => {
-  test("the seven cards and the Split card at both widths, every trophy tile, then the snippet, all passing the card check", async () => {
+  test("the seven cards and the Split card at both widths, every trophy tile, the snippet and the look, the cards passing the card check", async () => {
     const drawn = await draw();
     expect(drawn.problems).toEqual([]);
     const names = ["profile", "languages", "activity", "rhythm", "pull-requests", "commit-style", "projects", "split"];
@@ -78,6 +80,7 @@ describe("the cards a run draws", () => {
       ...names.flatMap((n) => [`${CARDS_DIR}/${n}.svg`, `${CARDS_DIR}/${n}-narrow.svg`]),
       ...TROPHY_IDS.map((id) => `${TROPHIES_DIR}/${id}.svg`),
       SNIPPET_PATH,
+      LOOK_FILE_PATH,
     ]);
     for (const file of drawn.files.filter((f) => f.path.endsWith(".svg"))) {
       expect([file.path, checkCard(file.text, { embeddedFonts: drawn.fonts.get(file.path) ?? [] }).ok]).toEqual([
@@ -165,7 +168,7 @@ describe("the cards a run draws", () => {
     expect(images).toHaveLength(8);
     expect(images[0]).toStartWith(`<img src="${SITE}cards/profile.svg" alt="@octo-cat, past year: 0 commits`);
     expect(drawn.snippet).not.toContain('-narrow.svg"');
-    expect(drawn.files.at(-1)).toEqual({ path: SNIPPET_PATH, text: drawn.snippet });
+    expect(drawn.files.find((f) => f.path === SNIPPET_PATH)).toEqual({ path: SNIPPET_PATH, text: drawn.snippet });
   });
 
   test("the alt text of a card naming outside text is escaped in the snippet, and each image reads its direction", async () => {
@@ -237,5 +240,34 @@ describe("the cards a run draws", () => {
       "Drawing cards/activity-1-narrow.svg failed (TypeError)",
     ]);
     expect(drawn.problems.join("\n")).not.toContain("secret-looking");
+  });
+});
+
+describe("the look file", () => {
+  test("holds the look the cards were drawn in and the profile card's login, and reads back", async () => {
+    const drawn = await draw(
+      ["cards:", "  layout: ledger", "  preset: synthwave", "  mode: dark", "  trophies: [night-owl]"].join("\n"),
+    );
+    const read = readLookFile(drawn.files.find((f) => f.path === LOOK_FILE_PATH)?.text ?? "");
+    expect(read.ok && read.value.login).toBe("octo-cat");
+    expect(read.ok && read.value.cards).toMatchObject({
+      layout: "ledger",
+      preset: "synthwave",
+      mode: "dark",
+      trophies: ["night-owl"],
+    });
+  });
+
+  test("never holds the scoped cards, or the repos they name, by node ID or by name", async () => {
+    const keys = await published();
+    const named = keys.dataFile.repos.find((r) => r.kind === "named");
+    const drawn = await draw(`cards:\n  scoped:\n    - { card: activity, repo: ${NAMED.id} }`, {
+      keyOfId: (id) => (id === NAMED.id ? named?.key : undefined),
+    });
+    expect(drawn.problems).toEqual([]);
+    const text = drawn.files.find((f) => f.path === LOOK_FILE_PATH)?.text ?? "";
+    expect(text).not.toContain("scoped");
+    expect(text).not.toContain(NAMED.id);
+    expect(text).not.toContain(NAMED.name);
   });
 });

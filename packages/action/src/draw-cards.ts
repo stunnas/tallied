@@ -12,10 +12,12 @@
 //   setting withholds at level 0), at the narrow width tiles are drawn at, for the dashboard's Trophies tab; not in the
 //   snippet;
 // - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
-//   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script.
+//   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script;
+// - cards/look.json: the card settings the cards were drawn with and the profile card's login (core's look-file.ts),
+//   for the dashboard's coming Card studio. Never cards.scoped.
 //
-// Nothing here checks what it draws: read-run.ts runs the leak test and the card check on every card, as on the data
-// file. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
+// Nothing here checks what it draws: read-run.ts runs the leak test on every file it returns, as on the data file, and
+// the card check on every card. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
 // stops the run, named by its path or its place in the config, never by a value.
 
 import {
@@ -24,7 +26,10 @@ import {
   type CardScope,
   commitStyleFigures,
   type DataFile,
+  LOOK_FILE_PATH,
   languagesFigures,
+  lookFile,
+  lookFileText,
   type OutputFile,
   profileFigures,
   projectsFigures,
@@ -86,7 +91,7 @@ export interface DrawInput {
 }
 
 export interface DrawnCards {
-  /** Every card at both widths, then each trophy tile, then the snippet. */
+  /** Every card at both widths, then each trophy tile, then the snippet, then the look file. */
   readonly files: readonly OutputFile[];
   /** The snippet, as cards/README.md holds it. */
   readonly snippet: string;
@@ -190,6 +195,7 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
   }
   const snippet = snippetOf(images);
   files.push({ path: SNIPPET_PATH, text: snippet });
+  files.push({ path: LOOK_FILE_PATH, text: lookFileText(lookFile(config, input.login)) });
   return { files, snippet, fonts, repeats, problems };
 }
 

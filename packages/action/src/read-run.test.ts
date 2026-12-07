@@ -270,7 +270,7 @@ describe("a run that draws cards", () => {
     expect(paths[0]).toBe(DATA_FILE_PATH);
     expect(paths).toContain("cards/profile.svg");
     expect(paths).toContain("cards/split-narrow.svg");
-    expect(paths.at(-1)).toBe("cards/README.md");
+    expect(paths.slice(-2)).toEqual(["cards/README.md", "cards/look.json"]);
     expect(result.summary).toContain("### Cards");
     expect(result.summary).toContain('<img src="https://octo-cat.github.io/stats/cards/profile.svg"');
   });

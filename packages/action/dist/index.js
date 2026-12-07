@@ -19728,6 +19728,37 @@ var RepoRef = Union([RepoNodeId, PublicRepoName], {
   description: "A repo by node ID (required for private repos) or, for a public repo, as owner/name."
 });
 var CardName = Enum(CARD_NAMES, { description: `A card: ${CARD_NAMES.join(", ")}.` });
+var CardLayout = Enum(CARD_LAYOUTS, {
+  description: `How the cards arrange their figures: ${CARD_LAYOUTS.join(", ")}. Default ${DEFAULTS.cardLayout}.`
+});
+var CardPreset = Enum(CARD_PRESETS, {
+  description: `The cards' colors and faces, any of the ${CARD_PRESETS.length} presets. Default ${DEFAULTS.cardPreset}.`
+});
+var CardMode = Enum(CARD_MODES, {
+  description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`
+});
+var CardLanguageColors = Enum(CARD_LANGUAGE_COLORS, {
+  description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset, and every other preset takes language.`
+});
+var CardLanguageMarks = Enum(CARD_LANGUAGE_MARKS, {
+  description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`
+});
+var CardLanguageLogos = Enum(CARD_LANGUAGE_LOGOS, {
+  description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`
+});
+var LanguagesTop = Integer({
+  minimum: 3,
+  maximum: 8,
+  description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`
+});
+var LanguagesMinShare = Number2({
+  minimum: 0,
+  maximum: 0.2,
+  description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
+});
+var TrophyId = String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 });
+var HexColor = String2({ pattern: "^#[0-9a-fA-F]{6}$" });
+var LowercaseHexColor = String2({ pattern: "^#[0-9a-f]{6}$" });
 var ScopedCardSchema = Union([
   _Object_({ card: CardName, group: GroupLabel }, { additionalProperties: false }),
   _Object_({ card: CardName, repo: RepoRef }, { additionalProperties: false })
@@ -19774,37 +19805,17 @@ var ConfigSchema = _Object_({
   })),
   exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning."), { maxItems: 100 })),
   languages: Optional(_Object_({
-    top: Optional(Integer({
-      minimum: 3,
-      maximum: 8,
-      description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`
-    })),
-    minShare: Optional(Number2({
-      minimum: 0,
-      maximum: 0.2,
-      description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
-    }))
+    top: Optional(LanguagesTop),
+    minShare: Optional(LanguagesMinShare)
   }, { additionalProperties: false })),
   cards: Optional(_Object_({
-    layout: Optional(Union(CARD_LAYOUTS.map((name) => Literal(name)), {
-      description: `How the cards arrange their figures: ${CARD_LAYOUTS.join(", ")}. Default ${DEFAULTS.cardLayout}.`
-    })),
-    preset: Optional(Union(CARD_PRESETS.map((name) => Literal(name)), {
-      description: `The cards' colors and faces, any of the ${CARD_PRESETS.length} presets. Default ${DEFAULTS.cardPreset}.`
-    })),
-    mode: Optional(Union(CARD_MODES.map((name) => Literal(name)), {
-      description: `light, dark, or auto to follow the reader's color scheme. Default ${DEFAULTS.cardMode}.`
-    })),
-    languageColors: Optional(Union(CARD_LANGUAGE_COLORS.map((name) => Literal(name)), {
-      description: `language to draw each language in its own color (GitHub's, or its logo's), fitted to the card; preset for the preset's chart colors. Left out, ${CARD_PRESET_COLORED.join(" and ")} take preset, and every other preset takes language.`
-    })),
-    languageMarks: Optional(Union(CARD_LANGUAGE_MARKS.map((name) => Literal(name)), {
-      description: `logo to mark each language with its logo where it has one; square for a square in its color. Default ${DEFAULTS.cardLanguageMarks}.`
-    })),
-    languageLogos: Optional(Union(CARD_LANGUAGE_LOGOS.map((name) => Literal(name)), {
-      description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`
-    })),
-    languageColorOverrides: Optional(Record(String2(), String2({ pattern: "^#[0-9a-fA-F]{6}$" }), {
+    layout: Optional(CardLayout),
+    preset: Optional(CardPreset),
+    mode: Optional(CardMode),
+    languageColors: Optional(CardLanguageColors),
+    languageMarks: Optional(CardLanguageMarks),
+    languageLogos: Optional(CardLanguageLogos),
+    languageColorOverrides: Optional(Record(String2(), HexColor, {
       maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
       description: "A color (#rrggbb) for each language named, by its Linguist name or Other (a language in a Linguist group is named by its group, such as TypeScript for TSX), used in place of the one the card would pick, and its logo tinted in it (against some owners' rules; a logo whose licence forbids recoloring draws the three-dot mark instead); still fitted to reach 3:1 on the card. Leave a language out for its default color."
     })),
@@ -19812,7 +19823,7 @@ var ConfigSchema = _Object_({
       maxItems: MAX_SCOPED_CARDS,
       description: "Extra cards, each counting one group (by its label) or one repo: a public repo as owner/name, or a private one listed in named.repos by its node ID. A private repo with no name never gets a card. The usual cards stay as they are."
     })),
-    trophies: Optional(_Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
+    trophies: Optional(_Array_(TrophyId, {
       maxItems: SHOWN_TROPHIES,
       description: `Up to ${SHOWN_TROPHIES} trophies the profile card shows, by id (night-owl, full-tally and so on), in order, when earned. Left out, it shows the earned ones with the highest levels.`
     }))
@@ -21731,6 +21742,95 @@ function describeChange(change) {
 function rank(level) {
   return ANONYMOUS_SHOW_LEVELS.indexOf(level);
 }
+// packages/core/src/schema/card-rules.ts
+function cardPickIssues(cards) {
+  const trophies = cards?.trophies ?? [];
+  const issues = repeatIssues(trophies, (id) => id, (i) => pointer3("cards", "trophies", i), "repeats another trophy");
+  for (const name of Object.keys(cards?.languageColorOverrides ?? {})) {
+    if (!isKnownLanguage(name) && name !== OTHER_LANGUAGE) {
+      issues.push({
+        path: pointer3("cards", "languageColorOverrides", name),
+        message: "isn't a language name Linguist gives, or Other"
+      });
+    } else if (name !== OTHER_LANGUAGE && countedLanguage(name) !== name) {
+      issues.push({
+        path: pointer3("cards", "languageColorOverrides", name),
+        message: `counts as ${countedLanguage(name)}, its Linguist group; set the color there`
+      });
+    }
+  }
+  trophies.forEach((id, i) => {
+    if (!TROPHY_IDS.includes(id))
+      issues.push({ path: pointer3("cards", "trophies", i), message: "isn't a trophy" });
+  });
+  return issues;
+}
+
+// packages/core/src/schema/read-json.ts
+function readJsonFile(text, maxBytes, schema) {
+  if (new TextEncoder().encode(text).length > maxBytes)
+    return fail("", `is larger than ${maxBytes} bytes`);
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError)
+      return fail("", "is not valid JSON");
+    throw error;
+  }
+  const version = fileVersion(value);
+  const issue = versionIssue(version);
+  if (issue !== undefined && version.kind !== "current")
+    return { ok: false, issues: [issue], version: version.kind };
+  const issues = schemaIssues(schema, value);
+  return issues.length > 0 ? { ok: false, issues } : { ok: true, value };
+}
+
+// packages/core/src/schema/look-file.ts
+var LOOK_FILE_PATH = "cards/look.json";
+var MAX_LOOK_FILE_BYTES = 64 * 1024;
+var LookFileSchema = _Object_({
+  schemaVersion: SchemaVersion,
+  login: { ...OwnerLogin, description: "The account that owns the Tallied repo, as the profile card shows it." },
+  languages: _Object_({ top: LanguagesTop, minShare: LanguagesMinShare }, { additionalProperties: false }),
+  cards: _Object_({
+    layout: CardLayout,
+    preset: CardPreset,
+    mode: CardMode,
+    languageColors: Optional(CardLanguageColors),
+    languageMarks: CardLanguageMarks,
+    languageLogos: CardLanguageLogos,
+    languageColorOverrides: Record(String2(), LowercaseHexColor, {
+      maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES
+    }),
+    trophies: _Array_(TrophyId, { maxItems: SHOWN_TROPHIES })
+  }, { additionalProperties: false })
+}, {
+  additionalProperties: false,
+  description: "The card settings a Tallied run drew its cards with (cards/look.json)."
+});
+function lookFile(config, login) {
+  const { cards } = config;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    login,
+    languages: { top: config.languages.top, minShare: config.languages.minShare },
+    cards: {
+      layout: cards.layout,
+      preset: cards.preset,
+      mode: cards.mode,
+      ...cards.languageColors === undefined ? {} : { languageColors: cards.languageColors },
+      languageMarks: cards.languageMarks,
+      languageLogos: cards.languageLogos,
+      languageColorOverrides: { ...cards.languageColorOverrides },
+      trophies: [...cards.trophies]
+    }
+  };
+}
+function lookFileText(look) {
+  return `${JSON.stringify(look, null, 2)}
+`;
+}
 // node_modules/.bun/yaml@2.9.1/node_modules/yaml/dist/index.js
 var composer = require_composer();
 var Document = require_Document();
@@ -21826,25 +21926,8 @@ function meaningIssues(config) {
     }),
     ...repeatIssues(config.sources, (s) => s.secret, (i) => pointer3("sources", i, "secret"), "repeats another source's secret"),
     ...repeatIssues(groups, (g) => g.label, (i) => pointer3("groups", i, "label"), "repeats another group's label"),
-    ...repeatIssues(config.cards?.trophies ?? [], (id) => id, (i) => pointer3("cards", "trophies", i), "repeats another trophy")
+    ...cardPickIssues(config.cards)
   ];
-  for (const name of Object.keys(config.cards?.languageColorOverrides ?? {})) {
-    if (!isKnownLanguage(name) && name !== OTHER_LANGUAGE) {
-      issues.push({
-        path: pointer3("cards", "languageColorOverrides", name),
-        message: "isn't a language name Linguist gives, or Other"
-      });
-    } else if (name !== OTHER_LANGUAGE && countedLanguage(name) !== name) {
-      issues.push({
-        path: pointer3("cards", "languageColorOverrides", name),
-        message: `counts as ${countedLanguage(name)}, its Linguist group; set the color there`
-      });
-    }
-  }
-  (config.cards?.trophies ?? []).forEach((id, i) => {
-    if (!TROPHY_IDS.includes(id))
-      issues.push({ path: pointer3("cards", "trophies", i), message: "isn't a trophy" });
-  });
   const labels = new Set(config.sources.map((s) => s.label));
   groups.forEach((group, g) => {
     const sources = group.sources ?? [];
@@ -21880,27 +21963,11 @@ function where(linePos) {
 // packages/core/src/schema/read-data-file.ts
 var MAX_DATA_FILE_BYTES = 64 * 1024 * 1024;
 function readDataFile(text) {
-  if (new TextEncoder().encode(text).length > MAX_DATA_FILE_BYTES) {
-    return fail("", `is larger than ${MAX_DATA_FILE_BYTES} bytes`);
-  }
-  let value;
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError)
-      return fail("", "is not valid JSON");
-    throw error;
-  }
-  const version = fileVersion(value);
-  const issue = versionIssue(version);
-  if (issue !== undefined && version.kind !== "current")
-    return { ok: false, issues: [issue], version: version.kind };
-  const issues = schemaIssues(DataFileSchema, value);
-  if (issues.length > 0)
-    return { ok: false, issues };
-  const file = value;
-  const meaning = meaningIssues2(file);
-  return meaning.length > 0 ? { ok: false, issues: meaning } : { ok: true, value: file };
+  const read = readJsonFile(text, MAX_DATA_FILE_BYTES, DataFileSchema);
+  if (!read.ok)
+    return read;
+  const meaning = meaningIssues2(read.value);
+  return meaning.length > 0 ? { ok: false, issues: meaning } : read;
 }
 function meaningIssues2(file) {
   const settings = file.settings;
@@ -35128,7 +35195,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
-  "app.js": "9b71b1c2717f9a8b0b9846e572502a95d87a1bc23aa0b13708ee9f9f80d71a66",
+  "app.js": "0dee23a269aa1c16a140430e45508276d37cbf8abb5b8f303e1aab3b1d0cdb61",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
@@ -35291,6 +35358,7 @@ async function drawCards(input) {
   }
   const snippet = snippetOf(images);
   files.push({ path: SNIPPET_PATH, text: snippet });
+  files.push({ path: LOOK_FILE_PATH, text: lookFileText(lookFile(config, input.login)) });
   return { files, snippet, fonts, repeats, problems };
 }
 function cardSpec(card, input, scope, look) {

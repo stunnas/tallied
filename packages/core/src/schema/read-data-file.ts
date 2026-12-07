@@ -7,37 +7,21 @@ import { SESSION_LENGTH_RANGES } from "../commits/commit-style.ts";
 import { isPublishableLanguage } from "../languages/languages.ts";
 import { type DataFile, DataFileSchema } from "./data-file.ts";
 import { anonymousLabelNumber } from "./fields.ts";
-import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
+import { type Issue, pointer, repeatIssues } from "./issues.ts";
+import { type FileRead, readJsonFile } from "./read-json.ts";
 import { calendarIssues, isCalendarDate, isTimeZone, publishingIssues, repoKey } from "./rules.ts";
-import { fileVersion, type VersionCheck, versionIssue } from "./version.ts";
 
 export const MAX_DATA_FILE_BYTES = 64 * 1024 * 1024;
 
 /** readDataFile's result. A file whose schema version this build can't read also says how it compares: older, newer or
  * invalid. */
-export type DataFileRead =
-  | Parsed<DataFile>
-  | { readonly ok: false; readonly issues: Issue[]; readonly version: Exclude<VersionCheck["kind"], "current"> };
+export type DataFileRead = FileRead<DataFile>;
 
 export function readDataFile(text: string): DataFileRead {
-  if (new TextEncoder().encode(text).length > MAX_DATA_FILE_BYTES) {
-    return fail("", `is larger than ${MAX_DATA_FILE_BYTES} bytes`);
-  }
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) return fail("", "is not valid JSON");
-    throw error;
-  }
-  const version = fileVersion(value);
-  const issue = versionIssue(version);
-  if (issue !== undefined && version.kind !== "current") return { ok: false, issues: [issue], version: version.kind };
-  const issues = schemaIssues(DataFileSchema, value);
-  if (issues.length > 0) return { ok: false, issues };
-  const file = value as DataFile;
-  const meaning = meaningIssues(file);
-  return meaning.length > 0 ? { ok: false, issues: meaning } : { ok: true, value: file };
+  const read = readJsonFile(text, MAX_DATA_FILE_BYTES, DataFileSchema);
+  if (!read.ok) return read;
+  const meaning = meaningIssues(read.value);
+  return meaning.length > 0 ? { ok: false, issues: meaning } : read;
 }
 
 function meaningIssues(file: DataFile): Issue[] {
