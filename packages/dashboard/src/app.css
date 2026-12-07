@@ -3,8 +3,8 @@
    faces and type styles come only from the token file: bg-page or text-muted is a color role (following light and
    dark through theme.css), p-5 is space.5 (16px), rounded-lg is radius.lg, and type-label-mono is that type style
    whole. The page's own sizes come from the token file's dashboard group: max-w-page, h-touch, the wide and roomy
-   breakpoints, the mark's colors and size, the status dot's colors, type-total and type-wordmark, and the glass, glow
-   and selected-link amounts these rules use.
+   breakpoints, the mark's colors and size, the status dot's colors, the Trophies tab's sizes, type-total and type-wordmark,
+   and the glass, glow, selected-link and unearned-trophy amounts these rules use.
 
    Glass is on the nav, the tab chips and the round buttons; the glow sits behind the content. Nothing moves yet,
    and each animated piece will bring its own still version for reduced motion. */
@@ -39,7 +39,6 @@
   :root {
     --glass-edge-color: color-mix(in srgb, var(--accent) var(--glass-edge), transparent);
     --selected-fill: color-mix(in srgb, var(--text) var(--selected-mix), transparent);
-    --badge-fill-color: color-mix(in srgb, var(--page) var(--badge-fill), transparent);
   }
 }
 
@@ -65,13 +64,8 @@
     );
 }
 
-/* A trophy not yet earned: its tile faded and mostly gray, by the token file's amounts. */
+/* A trophy not yet earned: its tile drawn mostly in gray, by the token file's amount. Not faded, so its text keeps the
+   contrast it's drawn with. */
 @utility unearned {
-  opacity: var(--unearned-opacity);
   filter: grayscale(var(--unearned-grayscale));
-}
-
-/* A trophy tile's level badge: over the tile's corner, on the page color. */
-@utility badge {
-  background: var(--badge-fill-color, var(--page));
 }

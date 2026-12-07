@@ -24641,7 +24641,7 @@ var tallied_tokens_default = {
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
   },
   dashboard: {
-    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), and the Trophies tab's unearned tiles' opacity and grayscale and its level badges' mix of the page color (tallied.trophies, percents). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), and how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
     $extensions: {
       "tallied.glass": {
         fill: 62,
@@ -24658,9 +24658,7 @@ var tallied_tokens_default = {
         stale: "chart.4"
       },
       "tallied.trophies": {
-        "unearned-opacity": 50,
-        "unearned-grayscale": 60,
-        "badge-fill": 75
+        "unearned-grayscale": 60
       }
     },
     "page-width": {
@@ -24722,7 +24720,7 @@ var tallied_tokens_default = {
     "trophy-tile-width": {
       $type: "dimension",
       $value: {
-        value: 300,
+        value: 360,
         unit: "px"
       }
     },
@@ -24776,11 +24774,7 @@ var tallied_tokens_default = {
       $type: "color",
       $value: {
         colorSpace: "srgb",
-        components: [
-          1,
-          1,
-          1
-        ],
+        components: [1, 1, 1],
         hex: "#ffffff"
       }
     },
@@ -33404,6 +33398,58 @@ function ledger8(ctx, t, look) {
     meta3(ctx, t.meta, w, { ruled: false })
   ], 0);
 }
+// packages/render-cards/src/cards/shared/titles.ts
+var CARD_TITLES = {
+  profile: "Profile",
+  languages: "Languages",
+  activity: "Activity",
+  rhythm: "Rhythm",
+  "pull-requests": "Pull requests",
+  "commit-style": "Commit style",
+  projects: "Projects",
+  split: "Public and private"
+};
+
+// packages/render-cards/src/cards/shared/trophy-figures.ts
+function levelText(level, unit) {
+  if (level === "all")
+    return "every week";
+  return `${level.toLocaleString("en-US")}${unit ?? ""}`;
+}
+function levelsLine(guide) {
+  if (guide.levels === undefined)
+    return;
+  const numbers = guide.levels.map((level) => levelText(level, undefined));
+  return `${numbers.join(" · ")}${guide.unit ?? ""}`;
+}
+var topLevel = (guide) => guide.levels === undefined ? 1 : 5;
+function trophyTileFigures(guide, level) {
+  const levels = levelsLine(guide);
+  return {
+    id: guide.id,
+    name: guide.name,
+    card: CARD_TITLES[guide.card],
+    about: guide.about,
+    detail: guide.detail,
+    ...guide.from === undefined ? {} : { from: guide.from },
+    ...levels === undefined ? {} : { levels },
+    level,
+    maxLevel: topLevel(guide)
+  };
+}
+function spoken2(levels) {
+  const parts = levels.split(" · ");
+  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+function trophyAbout(f) {
+  const parts = [
+    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
+    ...f.from === undefined ? [] : [`from ${f.from}`],
+    ...f.levels === undefined ? ["one level"] : [`levels ${spoken2(f.levels)}`]
+  ];
+  return parts.join("; ");
+}
+
 // packages/render-cards/src/cards/trophy-tile.tsx
 var TILE = { box: 44, icon: ICON_GRID, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
 function tally2(level) {
@@ -33432,18 +33478,9 @@ function tally2(level) {
 function levelsText(f) {
   return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
 }
-function spoken2(levels) {
-  const parts = levels.split(" · ");
-  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
 function description9(f) {
-  const parts = [
-    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
-    ...f.from === undefined ? [] : [`from ${f.from}`],
-    ...f.levels === undefined ? ["one level"] : [`levels ${spoken2(f.levels)}`]
-  ];
   const earned = f.maxLevel === 1 ? f.level >= 1 ? "Earned." : "Not yet earned." : `Drawn at level ${f.level} of ${f.maxLevel}.`;
-  return `${parts.join("; ")}. ${earned}`;
+  return `${trophyAbout(f)}. ${earned}`;
 }
 function title(f) {
   return [{ text: `${f.card} trophy` }];
@@ -35037,8 +35074,8 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "77a4a10c9148865148c4fbaaddf82f288dc36514a3e9999ec98e8e9f618ceb42",
-  "app.js": "1bea003d5b1ef6be0c54a6136806719d3bf4d37eda9e63bcba61acc45665f1fb",
+  "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
+  "app.js": "d6a1535f1f255dd0abf00f3887aaa8a888276afecf3f7172895d47c904f91f74",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
@@ -35106,46 +35143,6 @@ function maskAll(terms, setSecret) {
   for (const term of new Set(terms))
     if (term.length >= MIN_MASKED_LENGTH)
       setSecret(term);
-}
-
-// packages/render-cards/src/cards/shared/titles.ts
-var CARD_TITLES = {
-  profile: "Profile",
-  languages: "Languages",
-  activity: "Activity",
-  rhythm: "Rhythm",
-  "pull-requests": "Pull requests",
-  "commit-style": "Commit style",
-  projects: "Projects",
-  split: "Public and private"
-};
-
-// packages/render-cards/src/cards/shared/trophy-figures.ts
-function levelText(level, unit) {
-  if (level === "all")
-    return "every week";
-  return `${level.toLocaleString("en-US")}${unit ?? ""}`;
-}
-function levelsLine(guide) {
-  if (guide.levels === undefined)
-    return;
-  const numbers = guide.levels.map((level) => levelText(level, undefined));
-  return `${numbers.join(" · ")}${guide.unit ?? ""}`;
-}
-var topLevel = (guide) => guide.levels === undefined ? 1 : 5;
-function trophyTileFigures(guide, level) {
-  const levels = levelsLine(guide);
-  return {
-    id: guide.id,
-    name: guide.name,
-    card: CARD_TITLES[guide.card],
-    about: guide.about,
-    detail: guide.detail,
-    ...guide.from === undefined ? {} : { from: guide.from },
-    ...levels === undefined ? {} : { levels },
-    level,
-    maxLevel: topLevel(guide)
-  };
 }
 
 // packages/action/src/draw-cards.ts

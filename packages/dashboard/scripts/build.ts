@@ -106,6 +106,8 @@ export function fontsCss(): string {
 }
 
 const rem = (px: number) => `${px / 16}rem`;
+/** A token key as a CSS name: "trophyGrid" → "trophy-grid". */
+const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const STACK: Record<FaceRole, string> = {
   display: "system-ui, sans-serif",
   text: "system-ui, sans-serif",
@@ -150,11 +152,7 @@ export function dashboardTokens() {
       round: d("round-button"),
       trophyGrid: d("trophy-grid-height"),
     },
-    trophies: percents("tallied.trophies", ext["tallied.trophies"], [
-      "unearned-opacity",
-      "unearned-grayscale",
-      "badge-fill",
-    ] as const),
+    trophies: percents("tallied.trophies", ext["tallied.trophies"], ["unearned-grayscale"] as const),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
     glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
@@ -196,7 +194,8 @@ export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.w
  * variables (so they follow light and dark), spacing is the space scale (p-5 is space.5, 16px), rounded-* the radius
  * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
- * where its parts sit side by side), the mark's colors and size, the status dot's colors, the glass, glow and selected-link amounts,
+ * where its parts sit side by side), the mark's colors and size, the status dot's colors, the Trophies tab's tile
+ * width and grid height, the glass, glow, selected-link and unearned-trophy amounts,
  * and type-total and type-wordmark.
  */
 export function tailwindTheme(): string {
@@ -210,13 +209,9 @@ export function tailwindTheme(): string {
     ...Object.entries(t.status).map(([state, role]) => `  --color-status-${state}: var(${variable(role)});`),
     "  --spacing-0: 0;",
     ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),
-    ...Object.entries(t.controls).map(
-      ([name, px]) => `  --spacing-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${rem(px)};`,
-    ),
+    ...Object.entries(t.controls).map(([name, px]) => `  --spacing-${kebab(name)}: ${rem(px)};`),
     `  --spacing-mark: ${rem(t.markSize)};`,
-    ...Object.entries(t.layout).map(
-      ([name, px]) => `  --container-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${rem(px)};`,
-    ),
+    ...Object.entries(t.layout).map(([name, px]) => `  --container-${kebab(name)}: ${rem(px)};`),
     ...Object.entries(RADIUS).map(([name, px]) => `  --radius-${name}: ${name === "full" ? "9999px" : rem(px)};`),
     ...(Object.keys(STACK) as FaceRole[]).map(
       (role) => `  --font-${FAMILY_TOKEN[role]}: "${families[role]}", ${STACK[role]};`,
@@ -231,9 +226,7 @@ export function tailwindTheme(): string {
     `  --glow-play: ${t.glow.play}%;`,
     `  --glow-total: ${t.glow.total}%;`,
     `  --selected-mix: ${t.selected}%;`,
-    `  --unearned-opacity: ${t.trophies["unearned-opacity"] / 100};`,
     `  --unearned-grayscale: ${t.trophies["unearned-grayscale"] / 100};`,
-    `  --badge-fill: ${t.trophies["badge-fill"]}%;`,
     "}",
     ...TYPE_STYLES.map((style) => {
       const s = STYLES[style];

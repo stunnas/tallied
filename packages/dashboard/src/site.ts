@@ -23,6 +23,9 @@ export function siteOf(url: URL): Site {
   return { owner, repo };
 }
 
+/** The page the dashboard is open at, in the browser. */
+export const here = () => new URL(window.location.href);
+
 /** The deployed data file, one folder up from the dashboard. */
 export const dataUrl = (page: URL) => new URL("../tallied.json", page);
 

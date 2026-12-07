@@ -2,8 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type CollectedDay, type DataFile, publish, readDataFile, TROPHY_IDS, trophies } from "@tallied/core";
 // Core's own fixture for publish(): a small set of repos and days whose figures are easy to work out by hand.
 import { collected, config, day, ID, smallYear } from "@tallied/core/test-data";
-import { levelLabel } from "@tallied/render-cards/trophies";
-import { deck, freshness, hero, TROPHY_CARD_TITLES, trophyEntries } from "./stats.ts";
+import { deck, freshness, hero, levelLabel, trophyEntries } from "./stats.ts";
 
 const { repos: REPOS, days: DAYS } = smallYear();
 
@@ -127,14 +126,7 @@ describe("trophyEntries", () => {
         trophy.withheld.length > 0 ? "Needs a setting" : levelLabel(trophy.level, trophy.maxLevel),
       );
     }
-    expect(TROPHY_CARD_TITLES).toEqual([
-      "Activity",
-      "Rhythm",
-      "Pull requests",
-      "Languages",
-      "Commit style",
-      "Projects",
-    ]);
+    expect(entries.find((e) => e.id === "night-owl")?.card).toBe("rhythm");
   });
 
   test("a trophy a setting holds back says so, rather than 'Not yet'", () => {
@@ -142,5 +134,22 @@ describe("trophyEntries", () => {
     const entries = trophyEntries(file());
     expect(entries.find((e) => e.id === "night-owl")).toMatchObject({ earned: false, label: "Needs a setting" });
     expect(entries.find((e) => e.id === "first-merge")).toMatchObject({ earned: true, label: "Earned" });
+    expect(entries.find((e) => e.id === "polyglot")).toMatchObject({ earned: false, label: "Not yet" });
+    expect(entries.find((e) => e.id === "merge-train")?.label).toMatch(/^Level [1-5] of 5$/);
+  });
+
+  test("each tile's alt says what the trophy is and how it's earned, as the tile does, then its label", () => {
+    const first = trophyEntries(file()).find((e) => e.id === "first-merge");
+    expect(first?.alt).toStartWith("First Merge, a trophy on the Pull requests card: ");
+    expect(first?.alt).toEndWith("; one level. Earned.");
+  });
+});
+
+describe("levelLabel", () => {
+  test("says a level of five, earned for one level, and not yet for none", () => {
+    expect(levelLabel(4, 5)).toBe("Level 4 of 5");
+    expect(levelLabel(1, 1)).toBe("Earned");
+    expect(levelLabel(0, 5)).toBe("Not yet");
+    expect(levelLabel(0, 1)).toBe("Not yet");
   });
 });

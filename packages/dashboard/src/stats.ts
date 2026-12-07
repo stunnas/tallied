@@ -1,8 +1,8 @@
 // What the Overview shows, worked out from the deployed data file with core's own figures, so every number matches the
 // card it sits beside: each fact is one of the card's own labelled figures (render-cards' shared/figures.ts), so its
-// label and wording are the card's. None of these figures
-// needs tallied.yml, which isn't published: the hero and the deck use only what the data file holds. The Languages tab
-// shows its card alone, since its figures depend on tallied.yml's language settings.
+// label and wording are the card's, and each tab is named by the card's own title. None of these figures needs
+// tallied.yml, which isn't published: the hero, the deck and the trophies use only what the data file holds. The
+// Languages tab shows its card alone, since its figures depend on tallied.yml's language settings.
 
 import {
   activityFigures,
@@ -14,7 +14,8 @@ import {
   pullRequestsFigures,
   rhythmFigures,
   splitFigures,
-  TROPHY_CARDS,
+  TROPHY_GUIDE,
+  type TrophyCard,
   trophies,
 } from "@tallied/core";
 import {
@@ -27,7 +28,7 @@ import {
   splitFigureList,
 } from "@tallied/render-cards/figures";
 import { CARD_TITLES } from "@tallied/render-cards/titles";
-import { levelLabel } from "@tallied/render-cards/trophies";
+import { trophyAbout, trophyTileFigures } from "@tallied/render-cards/trophy-figures";
 import { count, plural, reposText } from "@tallied/render-cards/words";
 
 /** One labelled figure, as the Overview shows it. */
@@ -54,25 +55,36 @@ export interface DeckTab {
 export interface TrophyEntry {
   readonly id: string;
   readonly name: string;
-  /** The card it belongs to, as its title says it: "Rhythm". */
-  readonly card: string;
+  /** The card it belongs to. */
+  readonly card: TrophyCard;
   readonly earned: boolean;
   /** "Level 4 of 5", "Earned", "Not yet", or, for one a setting withholds, "Needs a setting". */
   readonly label: string;
+  /** Its tile's alt text: what the trophy is and how it's earned, as the tile says it, then its label. */
+  readonly alt: string;
 }
 
-/** The cards trophies belong to, by title, in the order the Trophies tab's filters list them. */
-export const TROPHY_CARD_TITLES: readonly string[] = TROPHY_CARDS.map((card) => CARD_TITLES[card]);
+/** A trophy's level as its badge says it: "Level 4 of 5", "Earned", or "Not yet". */
+export function levelLabel(level: number, maxLevel: number): string {
+  if (level === 0) return "Not yet";
+  return maxLevel === 1 ? "Earned" : `Level ${level} of ${maxLevel}`;
+}
 
 /** Every trophy, earned or not, in core's order, as the run draws its tiles: from core's own reading of the file. */
 export function trophyEntries(file: DataFile): TrophyEntry[] {
-  return trophies(file).map((trophy) => ({
-    id: trophy.id,
-    name: trophy.name,
-    card: CARD_TITLES[trophy.card],
-    earned: trophy.level > 0,
-    label: trophy.withheld.length > 0 ? "Needs a setting" : levelLabel(trophy.level, trophy.maxLevel),
-  }));
+  return trophies(file).map((trophy) => {
+    const label = trophy.withheld.length > 0 ? "Needs a setting" : levelLabel(trophy.level, trophy.maxLevel);
+    const guide = TROPHY_GUIDE.find((g) => g.id === trophy.id);
+    const about = guide === undefined ? trophy.name : trophyAbout(trophyTileFigures(guide, trophy.level));
+    return {
+      id: trophy.id,
+      name: trophy.name,
+      card: trophy.card,
+      earned: trophy.level > 0,
+      label,
+      alt: `${about}. ${label}.`,
+    };
+  });
 }
 
 export function hero(file: DataFile): Hero {
@@ -101,7 +113,7 @@ export function deck(file: DataFile, split: boolean): DeckTab[] {
   const tabs: DeckTab[] = [
     {
       card: "activity",
-      name: "Activity",
+      name: CARD_TITLES.activity,
       facts: pickFigures(activityFigureList(activityFigures(file)), [
         "Current streak",
         "Longest streak",
@@ -110,13 +122,13 @@ export function deck(file: DataFile, split: boolean): DeckTab[] {
     },
     {
       card: "rhythm",
-      name: "Rhythm",
+      name: CARD_TITLES.rhythm,
       facts: pickFigures(rhythmFigureList(rhythmFigures(file)), ["Busiest hour", "Busiest day", "Sessions"]),
     },
-    { card: "languages", name: "Languages", facts: [] },
+    { card: "languages", name: CARD_TITLES.languages, facts: [] },
     {
       card: "pull-requests",
-      name: "Pull requests",
+      name: CARD_TITLES["pull-requests"],
       facts: pickFigures(pullRequestsFigureList(pullRequestsFigures(file)), [
         "Pull requests merged",
         "Pull requests opened",
@@ -125,7 +137,7 @@ export function deck(file: DataFile, split: boolean): DeckTab[] {
     },
     {
       card: "commit-style",
-      name: "Commit style",
+      name: CARD_TITLES["commit-style"],
       facts: pickFigures(commitStyleFigureList(commitStyleFigures(file)), [
         "Conventional messages",
         "Typical commit, lines",
@@ -134,11 +146,11 @@ export function deck(file: DataFile, split: boolean): DeckTab[] {
     },
     {
       card: "projects",
-      name: "Projects",
+      name: CARD_TITLES.projects,
       facts: pickFigures(projectsFigureList(allProjects(file)), ["Repos with activity", "Stars", "Releases"]),
     },
   ];
-  if (split) tabs.push({ card: "split", name: "Public and private", facts: splitFigureList(splitFigures(file)) });
+  if (split) tabs.push({ card: "split", name: CARD_TITLES.split, facts: splitFigureList(splitFigures(file)) });
   return tabs;
 }
 

@@ -1,6 +1,7 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
-// then the stat deck, a tab per card showing that card as the run published it, with three figures beside it. Every
-// page is public and read-only; the Card studio, Settings and signing in are planned.
+// then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
+// Trophies tab with every trophy's tile (trophy-panel.tsx). Every page is public and read-only; the Card studio,
+// Settings and signing in are planned.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -12,12 +13,14 @@ import type { DataFile } from "@tallied/core";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
-import { cardUrl, dataUrl, runsUrl, siteOf, snippetUrl, trophyUrl } from "./site.ts";
+import { pill } from "./pill.ts";
+import { cardUrl, dataUrl, here, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
-import { type DeckTab, deck, freshness, hero, TROPHY_CARD_TITLES, type TrophyEntry, trophyEntries } from "./stats.ts";
+import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { tabFor } from "./tabs.ts";
+import { TrophyPanel } from "./trophy-panel.tsx";
 
-const page = () => new URL(window.location.href);
+const page = here;
 
 /** A figure's row: a hairline above, its label, then its value. */
 const ROW = "border-t border-border py-4";
@@ -110,81 +113,8 @@ function Status({ file }: { readonly file: DataFile }) {
   );
 }
 
-const STATES = ["All", "Earned", "Not yet"] as const;
-const EVERY_CARD = "Every card";
-/** A filter chip: pressed, it's filled like the selected tab. */
-const chip = (on: boolean) =>
-  `h-touch shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 type-label wide:h-tab ${on ? "border border-text bg-text text-page" : "glass text-text"}`;
-
-/** The Trophies tab's panel: every trophy's tile, earned or not, filtered by whether it's earned and by its card. */
-function TrophyPanel({ entries }: { readonly entries: readonly TrophyEntry[] }) {
-  const [state, setState] = useState<(typeof STATES)[number]>("All");
-  const [card, setCard] = useState(EVERY_CARD);
-  const earned = entries.filter((e) => e.earned).length;
-  const counts = { All: entries.length, Earned: earned, "Not yet": entries.length - earned };
-  const shown = entries.filter(
-    (e) => (state === "All" || (state === "Earned") === e.earned) && (card === EVERY_CARD || e.card === card),
-  );
-  return (
-    <div className="flex flex-col gap-4">
-      <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
-        <legend className="sr-only">Filter trophies</legend>
-        {STATES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={s === state}
-            className={chip(s === state)}
-            onClick={() => setState(s)}
-          >
-            {s} {counts[s]}
-          </button>
-        ))}
-        <span aria-hidden="true" className="mx-3 hidden h-5 w-px bg-border wide:block" />
-        {[EVERY_CARD, ...TROPHY_CARD_TITLES].map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={c === card}
-            className={chip(c === card)}
-            onClick={() => setCard(c)}
-          >
-            {c}
-          </button>
-        ))}
-        <span className="ml-auto type-label-mono text-muted" aria-live="polite">
-          {shown.length} shown
-        </span>
-      </fieldset>
-      {/* Beside a pointer the grid scrolls in its own box, so the Overview stays one screen; on a phone the page scrolls. */}
-      <section
-        aria-label="Trophies"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling box is reachable by Tab, so a keyboard can scroll it.
-        tabIndex={0}
-        className="rounded-lg wide:max-h-trophy-grid wide:overflow-y-auto"
-      >
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,var(--container-trophy-tile)),1fr))] gap-x-5 gap-y-4">
-          {shown.map((e) => (
-            <li key={e.id} className="relative">
-              <img
-                src={trophyUrl(page(), e.id).href}
-                alt={`${e.name}, ${e.label}`}
-                loading="lazy"
-                className={`block h-auto w-full max-w-card-narrow ${e.earned ? "" : "unearned"}`}
-              />
-              <span
-                aria-hidden="true"
-                className="badge absolute right-3 bottom-3 rounded-full px-3 type-label-mono text-muted"
-              >
-                {e.label}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}
+/** The deck's last tab, after the cards'. */
+const TROPHIES_TAB = { card: "trophies", name: "Trophies" } as const;
 
 function Deck({
   tabs: cardTabs,
@@ -196,17 +126,14 @@ function Deck({
   readonly trophies: readonly TrophyEntry[];
 }) {
   // The card tabs, then Trophies.
-  const tabs: readonly { readonly card: string; readonly name: string }[] = [
-    ...cardTabs,
-    { card: "trophies", name: "Trophies" },
-  ];
+  const tabs: readonly { readonly card: string; readonly name: string }[] = [...cardTabs, TROPHIES_TAB];
   const [at, setAt] = useState(0);
   // What the previous and next buttons announce; a tab that takes focus is announced by the screen reader itself.
   const [said, setSaid] = useState("");
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tab = tabs[at] ?? tabs[0];
   if (tab === undefined) return null;
-  const cardTab = cardTabs.find((t) => t.card === tab.card);
+  const cardTab = tab.card === TROPHIES_TAB.card ? undefined : cardTabs.find((t) => t.card === tab.card);
   const go = (i: number) => setAt(i);
   const step = (delta: number) => {
     const next = tabFor(delta < 0 ? "ArrowLeft" : "ArrowRight", at, tabs.length) ?? at;
@@ -246,7 +173,7 @@ function Deck({
               aria-selected={i === at}
               aria-controls="deck-panel"
               tabIndex={i === at ? 0 : -1}
-              className={`h-touch shrink-0 cursor-pointer whitespace-nowrap rounded-full px-5 type-label wide:h-tab ${i === at ? "border border-text bg-text text-page" : "glass text-text"}`}
+              className={pill(i === at)}
               onClick={() => go(i)}
             >
               {t.name}
@@ -274,8 +201,9 @@ function Deck({
         id="deck-panel"
         role="tabpanel"
         aria-labelledby={`tab-${tab.card}`}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the ARIA tabs pattern makes a panel with nothing focusable in it reachable by Tab.
-        tabIndex={0}
+        // A card's panel has nothing focusable in it, so the ARIA tabs pattern makes it a Tab stop; the Trophies panel
+        // starts with its filters, which are.
+        tabIndex={cardTab === undefined ? undefined : 0}
         className={
           cardTab === undefined
             ? "rounded-lg"
