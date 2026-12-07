@@ -1,7 +1,6 @@
 // A trophy's tile figures from core's TROPHY_GUIDE, at a level: what each trophy is and how it's earned is core's, and
 // this writes it as the tile says it. The examples gallery draws each tile at its top level; a run draws it at the
-// level the data file earns (packages/action/src/draw-cards.ts), and the dashboard labels it the same way. Only words
-// and type imports, so the dashboard's browser bundle can use it.
+// level the data file earns (packages/action/src/draw-cards.ts). Only words and type imports.
 
 import type { TrophyGuide } from "@tallied/core";
 import type { TrophyTileFigures } from "../trophy-tile.tsx";
@@ -39,8 +38,22 @@ export function trophyTileFigures(guide: TrophyGuide, level: number): TrophyTile
   };
 }
 
-/** A trophy's level as the dashboard's badge says it: "Level 4 of 5", "Earned", or "Not yet". */
-export function levelLabel(level: number, maxLevel: number): string {
-  if (level === 0) return "Not yet";
-  return maxLevel === 1 ? "Earned" : `Level ${level} of ${maxLevel}`;
+/** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100". */
+function spoken(levels: string): string {
+  const parts = levels.split(" · ");
+  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/**
+ * What a trophy is, read aloud, as its tile's alt text starts: "Full Tally, a trophy on the Activity card: Weeks with
+ * activity; levels 10, 20, 30, 40 and every week". The tile adds the level it's drawn at, the dashboard its badge.
+ */
+export function trophyAbout(f: TrophyTileFigures): string {
+  const parts = [
+    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
+    ...(f.from === undefined ? [] : [`from ${f.from}`]),
+    // Listed with commas, as a screen reader reads "·" as a word or not at all.
+    ...(f.levels === undefined ? ["one level"] : [`levels ${spoken(f.levels)}`]),
+  ];
+  return parts.join("; ");
 }

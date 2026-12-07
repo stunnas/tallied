@@ -14,6 +14,7 @@ import { RADIUS, SPACE } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
 import { header, headerTexts, lineHeight, stack, WORDMARKS } from "./shared/blocks.tsx";
 import { trophyBadge } from "./shared/trophy-badge.tsx";
+import { trophyAbout } from "./shared/trophy-figures.ts";
 import { ICON_GRID } from "./trophy-icons.ts";
 
 export interface TrophyTileFigures {
@@ -56,22 +57,10 @@ function levelsText(f: TrophyTileFigures): string {
   return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
 }
 
-/** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100". */
-function spoken(levels: string): string {
-  const parts = levels.split(" · ");
-  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
-
 function description(f: TrophyTileFigures): string {
-  const parts = [
-    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
-    ...(f.from === undefined ? [] : [`from ${f.from}`]),
-    // Listed with commas, as a screen reader reads "·" as a word or not at all.
-    ...(f.levels === undefined ? ["one level"] : [`levels ${spoken(f.levels)}`]),
-  ];
   const earned =
     f.maxLevel === 1 ? (f.level >= 1 ? "Earned." : "Not yet earned.") : `Drawn at level ${f.level} of ${f.maxLevel}.`;
-  return `${parts.join("; ")}. ${earned}`;
+  return `${trophyAbout(f)}. ${earned}`;
 }
 
 function title(f: TrophyTileFigures) {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { TROPHY_GUIDE } from "@tallied/core";
-import { levelLabel, levelsLine, topLevel, trophyTileFigures } from "./trophy-figures.ts";
+import { levelsLine, topLevel, trophyAbout, trophyTileFigures } from "./trophy-figures.ts";
 
 const guide = (id: string) => {
   const found = TROPHY_GUIDE.find((g) => g.id === id);
@@ -34,11 +34,12 @@ describe("trophyTileFigures", () => {
   });
 });
 
-describe("levelLabel", () => {
-  test("says a level of five, earned for one level, and not yet for none", () => {
-    expect(levelLabel(4, 5)).toBe("Level 4 of 5");
-    expect(levelLabel(1, 1)).toBe("Earned");
-    expect(levelLabel(0, 5)).toBe("Not yet");
-    expect(levelLabel(0, 1)).toBe("Not yet");
+describe("levelsLine and trophyAbout", () => {
+  test("Full Tally's top level is every week; the about line reads its levels aloud, with commas", () => {
+    expect(levelsLine(guide("full-tally"))?.endsWith("every week")).toBe(true);
+    const about = trophyAbout(trophyTileFigures(guide("full-tally"), 2));
+    expect(about).toStartWith("Full Tally, a trophy on the Activity card: ");
+    expect(about).toEndWith("levels 10, 20, 30, 40 and every week");
+    expect(about).not.toContain("·");
   });
 });
