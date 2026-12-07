@@ -1,4 +1,4 @@
-// The leak test: the text scan over every output file plus the shape check on the data file. It checks names and
+// The leak test: the text scan over every file it's given plus the shape check on the data file. It checks names and
 // identifiers, not figures (exposure.ts has the rule). It returns every violation it finds. The Action's
 // read command (packages/action/src/read-run.ts) calls it on everything it would publish before uploading anything,
 // except files it has checked another way (the dashboard's exact copies of the Action's build), and stops on any

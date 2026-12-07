@@ -13,7 +13,8 @@ import { fileVersion, type VersionCheck, versionIssue } from "./version.ts";
 
 export const MAX_DATA_FILE_BYTES = 64 * 1024 * 1024;
 
-/** readDataFile's result. A file in a schema version this build can't read also says which way it's out of step. */
+/** readDataFile's result. A file whose schema version this build can't read also says how it compares: older, newer or
+ * invalid. */
 export type DataFileRead =
   | Parsed<DataFile>
   | { readonly ok: false; readonly issues: Issue[]; readonly version: Exclude<VersionCheck["kind"], "current"> };
