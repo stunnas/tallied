@@ -21731,6 +21731,57 @@ function describeChange(change) {
 function rank(level) {
   return ANONYMOUS_SHOW_LEVELS.indexOf(level);
 }
+// packages/core/src/schema/look-file.ts
+var LOOK_FILE_PATH = "cards/look.json";
+var MAX_LOOK_FILE_BYTES = 64 * 1024;
+var literals = (names) => Union(names.map((name) => Literal(name)));
+var LookFileSchema = _Object_({
+  schemaVersion: SchemaVersion,
+  login: { ...OwnerLogin, description: "The account that owns the Tallied repo, as the profile card shows it." },
+  languages: _Object_({
+    top: Integer({ minimum: 3, maximum: 8 }),
+    minShare: Number2({ minimum: 0, maximum: 0.2 })
+  }, { additionalProperties: false }),
+  cards: _Object_({
+    layout: literals(CARD_LAYOUTS),
+    preset: literals(CARD_PRESETS),
+    mode: literals(CARD_MODES),
+    languageColors: Optional(literals(CARD_LANGUAGE_COLORS)),
+    languageMarks: literals(CARD_LANGUAGE_MARKS),
+    languageLogos: literals(CARD_LANGUAGE_LOGOS),
+    languageColorOverrides: Record(String2(), String2({ pattern: "^#[0-9a-f]{6}$" }), {
+      maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES
+    }),
+    trophies: _Array_(String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 }), {
+      maxItems: SHOWN_TROPHIES
+    })
+  }, { additionalProperties: false })
+}, {
+  additionalProperties: false,
+  description: "The card settings a Tallied run drew its cards with (cards/look.json)."
+});
+function lookFile(config, login) {
+  const { cards } = config;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    login,
+    languages: { top: config.languages.top, minShare: config.languages.minShare },
+    cards: {
+      layout: cards.layout,
+      preset: cards.preset,
+      mode: cards.mode,
+      ...cards.languageColors === undefined ? {} : { languageColors: cards.languageColors },
+      languageMarks: cards.languageMarks,
+      languageLogos: cards.languageLogos,
+      languageColorOverrides: { ...cards.languageColorOverrides },
+      trophies: [...cards.trophies]
+    }
+  };
+}
+function lookFileText(look) {
+  return `${JSON.stringify(look, null, 2)}
+`;
+}
 // node_modules/.bun/yaml@2.9.1/node_modules/yaml/dist/index.js
 var composer = require_composer();
 var Document = require_Document();
@@ -35128,7 +35179,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
-  "app.js": "9b71b1c2717f9a8b0b9846e572502a95d87a1bc23aa0b13708ee9f9f80d71a66",
+  "app.js": "eb066e6b8f0c359a73b6e5f3545ac81c5ffb084e33e3844dae5fdb7f8f8d6576",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
@@ -35291,6 +35342,7 @@ async function drawCards(input) {
   }
   const snippet = snippetOf(images);
   files.push({ path: SNIPPET_PATH, text: snippet });
+  files.push({ path: LOOK_FILE_PATH, text: lookFileText(lookFile(config, input.login)) });
   return { files, snippet, fonts, repeats, problems };
 }
 function cardSpec(card, input, scope, look) {
