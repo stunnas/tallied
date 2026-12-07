@@ -26,11 +26,12 @@ describe("trophyTileFigures", () => {
     expect(topLevel(guide("first-merge"))).toBe(1);
   });
 
-  test("a share's unit is written once, at the end", () => {
+  test("a share writes its unit with every level, so the level a tile marks carries it", () => {
     const share = TROPHY_GUIDE.find((g) => g.unit === "%");
     if (share === undefined) throw new Error("no trophy reads a share");
-    expect(levelsLine(share)?.endsWith("%")).toBe(true);
-    expect(levelsLine(share)?.split("%")).toHaveLength(2);
+    const levels = levelsLine(share)?.split(" · ") ?? [];
+    expect(levels).toHaveLength(5);
+    expect(levels.every((level) => /^\d+%$/.test(level))).toBe(true);
   });
 });
 

@@ -16,7 +16,7 @@ import type { Child } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { header, headerTexts, lineHeight, stack, WORDMARKS } from "./shared/blocks.tsx";
 import { trophyBadge } from "./shared/trophy-badge.tsx";
-import { LEVELS_SEPARATOR, spokenLevel, trophyAbout } from "./shared/trophy-figures.ts";
+import { LEVELS_SEPARATOR, trophyAbout } from "./shared/trophy-figures.ts";
 import { ICON_GRID } from "./trophy-icons.ts";
 
 export interface TrophyTileFigures {
@@ -35,8 +35,6 @@ export interface TrophyTileFigures {
    * by its place; undefined for a trophy without levels.
    */
   readonly levels?: string;
-  /** The unit its levels are in, written once at the end of `levels` ("50 · 60 · 70 · 80 · 90%"); said with each in its alt. */
-  readonly unit?: "%";
   /** How many levels are drawn as earned, 0 to `maxLevel`. */
   readonly level: number;
   /** 5 for a trophy with levels, 1 for one without (no tally). */
@@ -105,8 +103,7 @@ function reachedLevel(
 
 function description(f: TrophyTileFigures): string {
   // The level reached is named with its number, as the levels line marks it.
-  const piece = reachedPieces(f)?.[1];
-  const reached = piece === undefined ? undefined : spokenLevel(piece, f.unit);
+  const reached = reachedPieces(f)?.[1];
   const earned =
     f.maxLevel === 1
       ? f.level >= 1
