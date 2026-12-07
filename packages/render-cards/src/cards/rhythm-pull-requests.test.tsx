@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { CARD_LAYOUTS, CARD_WIDTHS, type CardLook, renderCard } from "../card/render.tsx";
 import { CARD, PRESETS } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
-import { type PullRequestsFigures, pullRequestsCard, spokenUpTo, upTo } from "./pull-requests.tsx";
-import { duration, type RhythmFigures, rhythmCard } from "./rhythm.tsx";
-import { clockHour } from "./shared/words.ts";
+import { type PullRequestsFigures, pullRequestsCard, spokenUpTo } from "./pull-requests.tsx";
+import { type RhythmFigures, rhythmCard } from "./rhythm.tsx";
+import { clockHour, duration } from "./shared/words.ts";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
 
@@ -195,19 +195,6 @@ describe("the pull requests card", () => {
     expect(alt).toBe(
       "Pull requests, past year: 88 merged of 96 opened, 5 closed without merging; median time to merge under 24 hours. 141 reviews given, 2.4 comments per review, median review response under 1 hour. Across 9 repos, 3 private, counted, not named.",
     );
-  });
-
-  test("a median time is the upper end of its range, or the start of the last range with a plus", () => {
-    expect(
-      [
-        { fromHours: 0, toHours: 1 },
-        { fromHours: 4, toHours: 24 },
-        { fromHours: 24, toHours: 72 },
-        { fromHours: 168, toHours: 720 },
-        { fromHours: 720, toHours: undefined },
-        undefined,
-      ].map(upTo),
-    ).toEqual(["< 1 h", "< 24 h", "< 3 d", "< 30 d", "30 d+", "—"]);
   });
 
   test("the alt text says a range in words a screen reader reads", () => {

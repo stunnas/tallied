@@ -31,6 +31,11 @@ Pages site:
 
 - **Your own data file**, `tallied.json`: daily counts you can build your own pages and charts on.
 - **A ready-made snippet** to paste into your profile README.
+- **A dashboard** at `dashboard/` on your site: a read-only overview of your year, with each stat card and a few of
+  its figures beside it, and a Trophies tab with every trophy's tile, earned or not, filtered by whether you've earned
+  it and by card. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards,
+  their snippet and the trophy tiles when someone opens it.
+- **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
 ## Get started
 
@@ -89,8 +94,11 @@ TSX counts as TypeScript.
 
 The profile card shows up to three trophies you've earned, such as `night-owl`, `early-bird`, `polyglot`,
 `merge-train`, `full-tally`, `shipper` or `test-minded`. [Every trophy](examples/trophies/README.md), with how it's
-earned and its levels, is in the examples. By default the card picks your highest; to choose which of your earned ones
-show, in order (a picked trophy shows once you've earned it):
+earned and its levels, is in the examples, and the dashboard's Trophies tab shows yours, every one at the level you've
+earned. On the Trophies tab, a trophy that reads a setting you haven't turned on (such as `timezone`) says "Needs a
+setting" rather than "Not yet". A tile marks the level you've reached in its levels line: that level in the full text
+color, where the rest of the line is muted, underlined in the tally's color. By default the card picks your highest; to
+choose which of your earned ones show, in order (a picked trophy shows once you've earned it):
 
 ```yaml
 cards:
@@ -186,7 +194,9 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   likely to pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
 - The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
-  published: before each publish, a leak test checks every file and stops the run if one would. Tallied never writes a
+  published: before each publish, a leak test checks every file and stops the run if one would. The one exception is
+  the dashboard's own files, which are the same for everyone and hold no data: each is published only as an exact copy
+  of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
 - On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
 - Private work still counts in full, in every total.
@@ -213,24 +223,26 @@ The rest of this README is for contributors: how Tallied is built, and the rules
 ## Run it locally
 
 Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/workflows/ci.yml`; [git](https://git-scm.com),
-which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); and, for
-the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
+which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); for
+the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there; and, for the
+dashboard's browser tests (`bun run e2e`), [Google Chrome](https://www.google.com/chrome/).
 
-| Command                                                    | What it does                                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off           |
-| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                        |
-| `bun run format`                                           | Fixes formatting and safe lint issues                                           |
-| `bun run typecheck`                                        | Type-checks everything in strict mode                                           |
-| `bun run test`                                             | Runs the tests                                                                  |
-| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source              |
-| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                           |
-| `bun run examples`                                         | Redraws the gallery in `examples/`; a test fails when it's out of date          |
-| `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/`   |
-| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                   |
-| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size    |
-| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included             |
-| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with an App installation token on public repos only |
+| Command                                                    | What it does                                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off                  |
+| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                               |
+| `bun run format`                                           | Fixes formatting and safe lint issues                                                  |
+| `bun run typecheck`                                        | Type-checks everything in strict mode                                                  |
+| `bun run test`                                             | Runs the tests                                                                         |
+| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source                     |
+| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                                  |
+| `bun run examples`                                         | Redraws the gallery in `examples/`; a test fails when it's out of date                 |
+| `bun run build`                                            | Rebuilds the Action bundle, the dashboard and their notices in `packages/action/dist/` |
+| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                          |
+| `bun run e2e`                                              | Runs the dashboard's browser tests in your installed Chrome, after `bun run build`     |
+| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size           |
+| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included                    |
+| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with an App installation token on public repos only        |
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
@@ -311,7 +323,8 @@ them in its `repos`. The rules are in the header of `packages/source-github/src/
 The rule lives in `packages/core/src/publish/exposure.ts`, and `publish()` (`publish.ts`) applies it. `leakTest()`
 (`leak-test.ts`) checks everything a run would publish without trusting `publish()`: a text scan for names, IDs,
 owners and emails, in escaped and encoded forms and as private names a card cut with "…" (`leak-text.ts`), and a shape check on the data file
-(`leak-shape.ts`). The Action's `read` command calls it on every file it would publish, and writes nothing if it
+(`leak-shape.ts`). The Action's `read` command calls it on every file it would publish but the dashboard's own files,
+which it publishes only as exact copies of its build (`packages/action/src/dashboard.ts`), and writes nothing if it
 finds a problem. The Linguist list is in `packages/core/src/languages/`, and `extract-linguist.ts` there says how to update it.
 
 **Contributions elsewhere.** Work in private repos no source can read (another org's, say) can still count, as a daily
@@ -489,9 +502,11 @@ once its first publish is approved (the widening gate above), the Split card fro
 beside `tallied.json`: `cards/<card>.svg` (830 px) and `cards/<card>-narrow.svg` (410 px), `cards/split.svg`, and
 `cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path. An entry
 that repeats an earlier one (the same repo given once as owner/name and once by node ID) isn't drawn again, and the job
-summary names it by its place in `cards.scoped`.
+summary names it by its place in `cards.scoped`. Each trophy's tile goes to `cards/trophies/<id>.svg`, at the narrow
+width tiles are drawn at, earned or not and at the level the data file earns (core's `trophies()`; a trophy a setting
+holds back is drawn at level 0), for the dashboard's Trophies tab; the snippet leaves them out.
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
-card, loaded from the Pages site, with its alt text. Every card goes through the leak test, as the data file does, and the
+card, loaded from the Pages site, with its alt text. Every card and trophy tile goes through the leak test, as the data file does, and the
 card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
 base64 holds many short "words" by chance, any of which could match a short private name and stop every run. The card
 check reads the card as published, and refuses a font from anywhere else. Fonts for other scripts are downloaded only
@@ -500,12 +515,40 @@ run's own in the runner's temp folder, each checked against its size and SHA-256
 
 The bundle is committed, with the license notices of the third-party code inside it
 (`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
-`dist/`; CI rebuilds both files and fails on any byte difference, then runs the bundle under Node. Dependabot can't
-rebuild, so its PRs for any package the bundle holds (`typebox`, `yaml`, and `harfbuzzjs`, whose wasm the bundle
-inlines, and whose pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts` must be updated too) fail CI until
-someone runs `bun run build` on the branch and commits. It
+`dist/`; CI rebuilds `dist/` (the bundle, the dashboard and their notices) and the dashboard's hashes, fails on any
+byte difference, then runs the bundle under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the
+dashboard holds (`typebox`, `yaml`, `harfbuzzjs`, whose wasm the bundle inlines, `react`, `react-dom`,
+`scheduler`, and `tailwindcss` with its `@tailwindcss/` build packages, which compile `app.css`) fail CI until
+someone runs `bun run build` on the branch and commits. A `harfbuzzjs` update also needs its pinned hashes in
+`packages/render-cards/src/fonts/harfbuzz-wasm.ts` updated. The bundle
 uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
 rather than bundling the Actions toolkit and its HTTP client.
+
+### The dashboard
+
+Each run also publishes the dashboard (`packages/dashboard/`) at `dashboard/`, beside `tallied.json` and `cards/`: a
+read-only page built with React and Tailwind. Its colors, spacing, radii, faces and type styles come only from the
+token file, and its own sizes and amounts (layout widths, control heights, breakpoints, the Trophies tab's tile and
+grid sizes, the glow, glass and unearned-trophy amounts) from the
+token file's `dashboard` group. It's the same for every
+user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
+takes each card's alt text from `cards/README.md`. Its Trophies tab works out each trophy's level with core's own
+`trophies()` and shows the run's tile for it. It loads nothing from anywhere but the site itself: its fonts are
+embedded, and a Content-Security-Policy allows only the site's own files. Its files are built into
+`packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
+`packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`).
+
+Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
+page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
+Trophies tab's tiles and filters, alt
+texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
+violations included). CI runs them on every PR.
+
+A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
+the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those
+exact copies: their minified code holds thousands of ordinary words, any of which could match a short private repo
+name ("api", "web") and stop every run, and since they hold no data, there's nothing private in them to find. Any
+other file under `dashboard/`, or a changed copy, is scanned like every other file.
 
 ## Design tokens
 
@@ -514,7 +557,11 @@ shared scales, the type styles, and twelve preset themes (Signal is the default)
 `tokens/` check, in every preset and mode, that text and muted text reach 4.5:1 on the page and the card, as do the
 accent and the pill text on its soft fill, and that the playful accent and the first four chart series reach 3:1 on
 the page and the card. Which background each text role
-belongs on is in the token file's `$description`. Spacing and sizes are in px, the unit SVG cards use; web outputs will convert them to rem.
+belongs on is in the token file's `$description`. Two parts have component groups of their own: `card` (widths,
+padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, the Trophies tab's tile and grid sizes, glow, glass, selected-link and
+unearned-trophy amounts, the
+hero total, the wordmark, the mark's colors and size, and the status dot's roles), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
+dashboard converts them to rem.
 
 ## Deploy
 

@@ -6945,7 +6945,7 @@ var require_public_api = __commonJS(function(exports) {
 });
 
 // packages/action/src/main.ts
-import { mkdir as mkdir2, mkdtemp as mkdtemp3, readFile as readFile3, writeFile as writeFile2 } from "node:fs/promises";
+import { mkdir as mkdir2, mkdtemp as mkdtemp3, readFile as readFile4, writeFile as writeFile2 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
 import { dirname, join as join3, resolve as resolve2, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10224,9 +10224,11 @@ function checkVersion(found, ours = SCHEMA_VERSION) {
   }
   return minor > myMinor ? { kind: "newer", found } : { kind: "current" };
 }
-function versionIssue(file) {
+function fileVersion(file) {
   const found = typeof file === "object" && file !== null && !Array.isArray(file) ? Reflect.get(file, "schemaVersion") : undefined;
-  const version = checkVersion(found);
+  return checkVersion(found);
+}
+function versionIssue(version) {
   switch (version.kind) {
     case "current":
       return;
@@ -21797,7 +21799,7 @@ function readConfig(text) {
   if (aliases > 0)
     return fail("", "uses YAML aliases (&anchor and *alias), which tallied.yml doesn't allow");
   const value = document.toJS({ maxAliasCount: 0 });
-  const version = versionIssue(value);
+  const version = versionIssue(fileVersion(value));
   if (version !== undefined)
     return { ok: false, issues: [version] };
   const issues = schemaIssues(ConfigSchema, value);
@@ -21889,9 +21891,10 @@ function readDataFile(text) {
       return fail("", "is not valid JSON");
     throw error;
   }
-  const version = versionIssue(value);
-  if (version !== undefined)
-    return { ok: false, issues: [version] };
+  const version = fileVersion(value);
+  const issue = versionIssue(version);
+  if (issue !== undefined && version.kind !== "current")
+    return { ok: false, issues: [issue], version: version.kind };
   const issues = schemaIssues(DataFileSchema, value);
   if (issues.length > 0)
     return { ok: false, issues };
@@ -24213,7 +24216,7 @@ function fit(given, faces, size, maxWidth, letterSpacing = 0) {
 }
 // tokens/tallied.tokens.json
 var tallied_tokens_default = {
-  $description: "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's component tokens and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
+  $description: "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's and the dashboard's component tokens, and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   space: {
     "0": {
       $value: {
@@ -24636,6 +24639,198 @@ var tallied_tokens_default = {
     "radius-ledger": { $type: "dimension", $value: "{radius.sm}" },
     "border-width": { $type: "dimension", $value: { value: 1, unit: "px" } },
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
+  },
+  dashboard: {
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), and how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
+    $extensions: {
+      "tallied.glass": {
+        fill: 62,
+        edge: 20
+      },
+      "tallied.glow": {
+        accent: 34,
+        play: 12,
+        total: 45
+      },
+      "tallied.selected": 14,
+      "tallied.status": {
+        fresh: "chart.3",
+        stale: "chart.4"
+      },
+      "tallied.trophies": {
+        "unearned-grayscale": 60
+      }
+    },
+    "page-width": {
+      $type: "dimension",
+      $value: {
+        value: 1328,
+        unit: "px"
+      }
+    },
+    "problem-width": {
+      $type: "dimension",
+      $value: {
+        value: 640,
+        unit: "px"
+      }
+    },
+    "hero-figures-width": {
+      $type: "dimension",
+      $value: {
+        value: 520,
+        unit: "px"
+      }
+    },
+    "hero-figures-min-width": {
+      $type: "dimension",
+      $value: {
+        value: 256,
+        unit: "px"
+      }
+    },
+    "facts-min-width": {
+      $type: "dimension",
+      $value: {
+        value: 192,
+        unit: "px"
+      }
+    },
+    touch: {
+      $type: "dimension",
+      $value: {
+        value: 44,
+        unit: "px"
+      }
+    },
+    "tab-height": {
+      $type: "dimension",
+      $value: {
+        value: 36,
+        unit: "px"
+      }
+    },
+    "round-button": {
+      $type: "dimension",
+      $value: {
+        value: 40,
+        unit: "px"
+      }
+    },
+    "trophy-tile-width": {
+      $type: "dimension",
+      $value: {
+        value: 360,
+        unit: "px"
+      }
+    },
+    "trophy-grid-height": {
+      $type: "dimension",
+      $value: {
+        value: 330,
+        unit: "px"
+      }
+    },
+    "breakpoint-wide": {
+      $type: "dimension",
+      $value: {
+        value: 864,
+        unit: "px"
+      }
+    },
+    "breakpoint-roomy": {
+      $type: "dimension",
+      $value: {
+        value: 1152,
+        unit: "px"
+      }
+    },
+    "glass-blur": {
+      $type: "dimension",
+      $value: {
+        value: 18,
+        unit: "px"
+      }
+    },
+    "total-glow-blur": {
+      $type: "dimension",
+      $value: {
+        value: 60,
+        unit: "px"
+      }
+    },
+    "mark-size": {
+      $type: "dimension",
+      $value: {
+        value: 28,
+        unit: "px"
+      }
+    },
+    "mark-square": {
+      $type: "color",
+      $value: "{theme.signal.light.color.accent}"
+    },
+    "mark-stroke": {
+      $type: "color",
+      $value: {
+        colorSpace: "srgb",
+        components: [1, 1, 1],
+        hex: "#ffffff"
+      }
+    },
+    "mark-strike": {
+      $type: "color",
+      $value: "{theme.signal.dark.color.play}"
+    },
+    total: {
+      $description: "The hero total.",
+      $extensions: {
+        "tallied.fluid": 12,
+        "tallied.letter-spacing-em": -0.055,
+        "tallied.line-height-ratio": 0.86
+      },
+      "font-family": {
+        $type: "fontFamily",
+        $value: "{font.family.display}"
+      },
+      "font-size-min": {
+        $type: "dimension",
+        $value: {
+          value: 64,
+          unit: "px"
+        }
+      },
+      "font-size-max": {
+        $type: "dimension",
+        $value: {
+          value: 168,
+          unit: "px"
+        }
+      },
+      "font-weight": {
+        $type: "fontWeight",
+        $value: 800
+      }
+    },
+    wordmark: {
+      $description: "The page's wordmark, beside the mark: the display face at the title style's size.",
+      "font-family": {
+        $type: "fontFamily",
+        $value: "{font.family.display}"
+      },
+      "font-size": {
+        $type: "dimension",
+        $value: "{type.title.font-size}"
+      },
+      "line-height": {
+        $type: "dimension",
+        $value: "{type.title.line-height}"
+      },
+      "font-weight": {
+        $type: "fontWeight",
+        $value: 700
+      }
+    }
   },
   theme: {
     signal: {
@@ -30079,31 +30274,43 @@ var at = (root, path) => path.split(".").reduce((node, key) => node?.[key], root
 function colors(preset, mode) {
   const out = {};
   for (const role of COLOR_ROLES) {
-    const hex = at(tallied_tokens_default.theme[preset], `${mode}.color.${role}.$value.hex`);
-    if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex))
-      throw new Error(`${preset} ${mode} has no ${role}`);
-    out[role] = hex;
+    out[role] = hexColor(`${preset} ${mode} ${role}`, at(tallied_tokens_default.theme[preset], `${mode}.color.${role}.$value.hex`));
   }
   return out;
 }
 var slug = (role) => role.replace(".", "-");
-function px(path) {
+function resolved2(path) {
   let value = at(tallied_tokens_default, `${path}.$value`);
-  for (let hops = 0;typeof value === "string" && hops < 4; hops++) {
+  for (let hops = 0;typeof value === "string" && value.startsWith("{") && hops < 4; hops++) {
     value = at(tallied_tokens_default, `${value.replace(/^\{|\}$/g, "")}.$value`);
   }
+  return value;
+}
+function px(path) {
+  const value = resolved2(path);
   const { value: n, unit } = value ?? {};
   if (typeof n !== "number" || unit !== "px")
     throw new Error(`${path} isn't a px dimension`);
   return n;
 }
-function role(name) {
-  const value = tallied_tokens_default.card.$extensions[name];
+function tokenExtensions(path) {
+  const value = at(tallied_tokens_default, `${path}.$extensions`);
+  if (typeof value !== "object" || value === null)
+    throw new Error(`${path} has no $extensions`);
+  return value;
+}
+function hexColor(where, value) {
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value))
+    throw new Error(`${where} isn't a #rrggbb color`);
+  return value;
+}
+function colorRole(where, value) {
   if (typeof value !== "string" || !COLOR_ROLES.includes(value)) {
-    throw new Error(`card's ${name} isn't a color role`);
+    throw new Error(`${where} isn't a color role`);
   }
   return value;
 }
+var role = (name) => colorRole(`card's ${name}`, tokenExtensions("card")[name]);
 var SPACE = {
   1: px("space.1"),
   2: px("space.2"),
@@ -30138,16 +30345,17 @@ var TYPE_STYLES = [
   "figure-large",
   "label-mono"
 ];
-var FAMILY_ROLE = {
-  "{font.family.display}": "display",
-  "{font.family.sans}": "text",
-  "{font.family.mono}": "mono"
-};
-var STYLES = Object.fromEntries(TYPE_STYLES.map((style) => {
-  const family = at(tallied_tokens_default.type, `${style}.font-family.$value`);
+var FAMILY_TOKEN = { display: "display", text: "sans", mono: "mono" };
+var FAMILY_ROLE = Object.fromEntries(Object.entries(FAMILY_TOKEN).map(([role, name]) => [`{font.family.${name}}`, role]));
+function faceRoleOf(path) {
+  const family = at(tallied_tokens_default, `${path}.$value`);
   const role = typeof family === "string" ? FAMILY_ROLE[family] : undefined;
   if (role === undefined)
-    throw new Error(`type.${style} has no display, sans or mono family`);
+    throw new Error(`${path} isn't the display, sans or mono family`);
+  return role;
+}
+var STYLES = Object.fromEntries(TYPE_STYLES.map((style) => {
+  const role = faceRoleOf(`type.${style}.font-family`);
   const weight = at(tallied_tokens_default.type, `${style}.font-weight.$value`);
   if (typeof weight !== "number")
     throw new Error(`type.${style} has no weight`);
@@ -30166,14 +30374,11 @@ function faceFamilies(preset) {
   return { display: roles.display, text: roles.text, mono: roles.mono };
 }
 var MONO_LOGO = (() => {
-  const value = tallied_tokens_default.card.$extensions["tallied.mono-logo"];
-  const hex = (mode) => {
-    const color = value?.[mode];
-    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))
-      throw new Error(`card's mono-logo has no ${mode}`);
-    return color;
+  const value = tokenExtensions("card")["tallied.mono-logo"];
+  return {
+    light: hexColor("card's mono-logo light", value?.light),
+    dark: hexColor("card's mono-logo dark", value?.dark)
   };
-  return { light: hex("light"), dark: hex("dark") };
 })();
 function colorRules(values, mode) {
   const roles = COLOR_ROLES.map((role) => `.fill-${slug(role)}{fill:${values[role]}}.stroke-${slug(role)}{stroke:${values[role]}}`).join("");
@@ -30453,8 +30658,9 @@ function Line(props) {
     y: props.y,
     "text-anchor": props.anchor === undefined || props.anchor === "start" ? undefined : props.anchor,
     "unicode-bidi": "plaintext",
-    children: shown.map((part) => part.isolate === true ? /* @__PURE__ */ jsx("tspan", {
-      "unicode-bidi": "plaintext",
+    children: shown.map((part) => part.isolate === true || part.color !== undefined ? /* @__PURE__ */ jsx("tspan", {
+      ...part.isolate === true ? { "unicode-bidi": "plaintext" } : {},
+      ...part.color === undefined ? {} : { class: `fill-${slug(part.color)}` },
       children: part.fitted.text
     }, undefined, false, undefined, this) : part.fitted.text)
   }, undefined, false, undefined, this);
@@ -30602,6 +30808,139 @@ function breakInTwo(ctx, style, text, w, separator) {
       return [first, ctx.fit(style, parts.slice(n).join(separator), w)];
   }
   return [whole];
+}
+
+// packages/render-cards/src/cards/shared/words.ts
+var count = (n) => n.toLocaleString("en-US");
+var plural2 = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
+var percent2 = (share) => share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
+function compact(n) {
+  if (n < 1000)
+    return count(n);
+  const short = (value, unit) => `${Number.parseFloat(value.toFixed(1))}${unit}`;
+  if (Math.round(n / 100) < 1e4)
+    return short(n / 1000, "k");
+  return short(n / 1e6, "M");
+}
+function reposText(repos, separator = " · ") {
+  return repos.private === undefined ? `${plural2(repos.public, "public repo", "public repos")}${separator}private work counted, not named` : `${plural2(repos.public + repos.private, "repo", "repos")}${separator}${count(repos.private)} private, counted, not named`;
+}
+var clockHour = (hour) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
+function upTo(range) {
+  if (range === undefined)
+    return "—";
+  const days = (hours) => `${Math.round(hours / 24)} d`;
+  if (range.toHours === undefined)
+    return `${days(range.fromHours)}+`;
+  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
+}
+function below(range) {
+  if (range === undefined)
+    return "—";
+  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
+}
+var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function shares2(publicCommits, privateCommits) {
+  const total = publicCommits + privateCommits;
+  if (total === 0)
+    return ["—", "—"];
+  const pub = Math.round(publicCommits / total * 100);
+  const text = (n, commits) => commits > 0 && n === 0 ? "<1%" : `${n}%`;
+  return [text(pub, publicCommits), text(100 - pub, privateCommits)];
+}
+function duration(minutes, spaced = false) {
+  const m = Math.round(minutes);
+  const unit = (n, u) => spaced ? `${n} ${u}` : `${n}${u}`;
+  if (m < 60)
+    return unit(m, "m");
+  return m % 60 === 0 ? unit(Math.floor(m / 60), "h") : `${unit(Math.floor(m / 60), "h")} ${unit(m % 60, "m")}`;
+}
+
+// packages/render-cards/src/cards/shared/figures.ts
+var days = (n) => plural2(n, "day", "days");
+function pickFigures(list, labels) {
+  return labels.map((label) => {
+    const figure = list.find((f) => f.label === label);
+    if (figure === undefined)
+      throw new Error(`No figure labelled ${label}.`);
+    return figure;
+  });
+}
+var activeWeeks = (figures) => figures.weeks.filter((week) => week.activeDays > 0).length;
+function activityFigureList(figures) {
+  return [
+    { label: "Current streak", value: days(figures.streak) },
+    { label: "Longest streak", value: days(figures.longest) },
+    { label: "Active days", value: String(figures.activeDays) },
+    { label: "Weeks active", value: `${activeWeeks(figures)} of ${figures.weeks.length}` }
+  ];
+}
+function rhythmFigureList(figures) {
+  const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
+  return [
+    { label: "Busiest hour", value: figures.busiestHour === undefined ? "—" : clockHour(figures.busiestHour) },
+    { label: "Busiest day", value: day ?? "—" },
+    { label: "Sessions", value: count(figures.sessions) },
+    { label: "Average session", value: duration(figures.averageMinutes) }
+  ];
+}
+var perReview = (n) => Number.isInteger(n) ? String(n) : n.toFixed(1);
+var waitLabel = (figures) => figures.waitTime.kind === "firstReview" ? "Median first review" : "Median review response";
+function pullRequestsFigureList(figures) {
+  return [
+    { label: "Pull requests merged", value: count(figures.merged) },
+    { label: "Pull requests opened", value: count(figures.opened) },
+    { label: "Median time to merge", value: upTo(figures.mergeTime) },
+    { label: "Reviews given", value: count(figures.reviews) },
+    { label: "Comments per review", value: perReview(figures.commentsPerReview) },
+    { label: waitLabel(figures), value: upTo(figures.waitTime.range) }
+  ];
+}
+var typeName = (type) => type === "ci" ? "CI" : `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`;
+function commitStyleFigureList(figures) {
+  return [
+    { label: "Commits", value: count(figures.commits) },
+    { label: "Typical commit, lines", value: below(figures.typicalSize) },
+    { label: "Conventional messages", value: figures.commits === 0 ? "—" : percent2(figures.conventionalShare) },
+    { label: "Median subject length", value: below(figures.subjectLength) },
+    { label: "Small commits", value: figures.smallShare === undefined ? "—" : percent2(figures.smallShare) },
+    { label: "Top type", value: figures.types[0] === undefined ? "—" : typeName(figures.types[0].type) }
+  ];
+}
+var STATE_WORDS = {
+  active: "Active",
+  quiet: "Quiet",
+  none: "No activity"
+};
+function projectsFigureList(figures) {
+  const releases = { label: "Releases", value: count(figures.releases) };
+  const tests = { label: "Test share", value: figures.testShare === undefined ? "—" : percent2(figures.testShare) };
+  if (figures.scope === undefined) {
+    return [
+      { label: "Repos with activity", value: count(figures.reposActive) },
+      { label: "Quiet repos", value: count(figures.quiet) },
+      { label: "Stars", value: compact(figures.stars) },
+      { label: "Followers", value: figures.followers === undefined ? "—" : compact(figures.followers) },
+      releases,
+      tests
+    ];
+  }
+  if ("state" in figures) {
+    return [
+      { label: "State", value: STATE_WORDS[figures.state] },
+      { label: "Stars", value: compact(figures.stars) },
+      releases,
+      tests
+    ];
+  }
+  return [releases, tests];
+}
+function splitFigureList(figures) {
+  return [
+    { label: "Public commits", value: count(figures.public.commits) },
+    { label: "Private commits", value: count(figures.private.commits) },
+    { label: "Public share", value: shares2(figures.public.commits, figures.private.commits)[0] }
+  ];
 }
 
 // packages/render-cards/src/cards/shared/bar.tsx
@@ -31068,23 +31407,6 @@ function chroma(hex) {
   const [, a, b] = oklab(hex);
   return Math.hypot(a, b);
 }
-
-// packages/render-cards/src/cards/shared/words.ts
-var count = (n) => n.toLocaleString("en-US");
-var plural2 = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
-var percent2 = (share) => share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
-function compact(n) {
-  if (n < 1000)
-    return count(n);
-  const short = (value, unit) => `${Number.parseFloat(value.toFixed(1))}${unit}`;
-  if (Math.round(n / 100) < 1e4)
-    return short(n / 1000, "k");
-  return short(n / 1e6, "M");
-}
-function reposText(repos, separator = " · ") {
-  return repos.private === undefined ? `${plural2(repos.public, "public repo", "public repos")}${separator}private work counted, not named` : `${plural2(repos.public + repos.private, "repo", "repos")}${separator}${count(repos.private)} private, counted, not named`;
-}
-var clockHour = (hour) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
 // packages/render-cards/src/cards/shared/languages.tsx
 var LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
 function logoDrawing(logo, look, colorChosen = false) {
@@ -31497,8 +31819,6 @@ function svgTitle(card, scope, subject) {
 var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 var WEEKS = "WEEKS";
 var TALLY_ROWS = { narrow: 5, wide: 2 };
-var days = (n) => plural2(n, "day", "days");
-var activeWeeks = (figures) => figures.weeks.filter((week) => week.activeDays > 0).length;
 var elsewhereDays2 = (figures) => figures.weeks.reduce((sum, week) => sum + week.elsewhereDays, 0);
 var weeksPerRow = (figures, rowCount) => Math.ceil(figures.weeks.length / rowCount);
 function rowLabels(figures, rowCount) {
@@ -31506,22 +31826,13 @@ function rowLabels(figures, rowCount) {
   return Array.from({ length: rowCount }, (_, i) => figures.weeks[i * perRow]?.monday).filter((monday) => monday !== undefined).map((monday) => MONTHS[Number(monday.slice(5, 7)) - 1] ?? "");
 }
 function textsOf(figures) {
-  const weeks = `${activeWeeks(figures)} of ${figures.weeks.length}`;
+  const all = activityFigureList(figures);
   return {
     title: scopedTitle("Activity", figures.scope),
     hero: days(figures.streak),
     heroCaption: `current streak · longest ${days(figures.longest)}`,
-    wideFigures: [
-      { label: "Active days", value: String(figures.activeDays) },
-      { label: "Weeks active", value: weeks },
-      { label: "Longest streak", value: days(figures.longest) }
-    ],
-    figures: [
-      { label: "Current streak", value: days(figures.streak) },
-      { label: "Longest streak", value: days(figures.longest) },
-      { label: "Active days", value: String(figures.activeDays) },
-      { label: "Weeks active", value: weeks }
-    ],
+    wideFigures: pickFigures(all, ["Active days", "Weeks active", "Longest streak"]),
+    figures: all,
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
     key: {
       marks: "Each mark is a day with activity; five make a gate",
@@ -31803,21 +32114,13 @@ function key(ctx, t, w) {
   };
 }
 // packages/render-cards/src/cards/commit-style.tsx
-function below(range) {
-  if (range === undefined)
-    return "—";
-  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
-}
 function spokenBelow(range) {
   return range.to === undefined ? `${count(range.from)} or more` : `under ${count(range.to + 1)}`;
 }
-var typeName = (type) => type === "ci" ? "CI" : `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`;
 var CHARTS = ["chart-1", "chart-2", "chart-3", "chart-4"];
 var OTHER_PAINT = "chart-5";
 function textsOf2(figures) {
-  const small = figures.smallShare === undefined ? "—" : percent2(figures.smallShare);
-  const conventional = figures.commits === 0 ? "—" : percent2(figures.conventionalShare);
-  const subject = below(figures.subjectLength);
+  const all = commitStyleFigureList(figures);
   const parts = [
     ...figures.types.map((t, i) => ({
       text: `${typeName(t.type)} ${percent2(t.share)}`,
@@ -31831,19 +32134,8 @@ function textsOf2(figures) {
     title: scopedTitle("Commit style", figures.scope),
     hero: below(figures.typicalSize),
     heroCaption: figures.commits === 0 ? "no commits in the past year" : sizeWord,
-    figures: [
-      { label: "Conventional messages", value: conventional },
-      { label: "Median subject length", value: subject },
-      { label: "Small commits", value: small }
-    ],
-    allFigures: [
-      { label: "Commits", value: count(figures.commits) },
-      { label: "Typical commit, lines", value: below(figures.typicalSize) },
-      { label: "Conventional messages", value: conventional },
-      { label: "Median subject length", value: subject },
-      { label: "Small commits", value: small },
-      { label: "Top type", value: figures.types[0] === undefined ? "—" : typeName(figures.types[0].type) }
-    ],
+    figures: all.slice(2, 5),
+    allFigures: all,
     parts,
     meta: withScope(`${plural2(figures.commits, "commit", "commits")} · merges skipped · small means under ${count(figures.smallLines)} lines`, figures.scope)
   };
@@ -32529,40 +32821,24 @@ function table2(ctx, rows, w, look) {
 var REPOS = "REPOS";
 var stars = (n) => n === 1 ? "1 star" : `${compact(n)} stars`;
 var releaseCount = (n) => n === 0 ? "No releases" : plural2(n, "release", "releases");
-var STATE_WORDS = { active: "Active", quiet: "Quiet", none: "No activity" };
 function stateCaption(state, days) {
   if (state === "none")
     return "no activity of yours in the past year";
   return `${state === "active" ? "activity" : "no activity"} of yours in the last ${plural2(days, "day", "days")}`;
 }
 function textsOf5(figures) {
-  const tests = figures.testShare === undefined ? "—" : percent2(figures.testShare);
-  const releasesFigure = { label: "Releases", value: count(figures.releases) };
-  const testsFigure = { label: "Test share", value: tests };
+  const all = projectsFigureList(figures);
   const title = scopedTitle("Projects", figures.scope);
   const method = "test share by lines changed";
   if (figures.scope === undefined) {
-    const followers = figures.followers === undefined ? "—" : compact(figures.followers);
     const total = figures.active + figures.quiet;
     const share = (n) => total === 0 ? 0 : n / total;
     return {
       title,
       hero: count(figures.reposActive),
       heroCaption: `public and named ${figures.reposActive === 1 ? "repo" : "repos"} with activity`,
-      figures: [
-        { label: "Stars", value: compact(figures.stars) },
-        { label: "Followers", value: followers },
-        releasesFigure,
-        testsFigure
-      ],
-      allFigures: [
-        { label: "Repos with activity", value: count(figures.reposActive) },
-        { label: "Quiet repos", value: count(figures.quiet) },
-        { label: "Stars", value: compact(figures.stars) },
-        { label: "Followers", value: followers },
-        releasesFigure,
-        testsFigure
-      ],
+      figures: all.slice(2),
+      allFigures: all,
       parts: [
         { text: `Active ${count(figures.active)}`, share: share(figures.active), paint: "accent" },
         { text: `Quiet ${count(figures.quiet)}`, share: share(figures.quiet), paint: "text-muted", outline: true }
@@ -32577,13 +32853,12 @@ function textsOf5(figures) {
   }
   const meta = `${onlyText(figures.scope)} · ${method}`;
   if ("state" in figures) {
-    const starsFigure = { label: "Stars", value: compact(figures.stars) };
     return {
       title,
       hero: STATE_WORDS[figures.state],
       heroCaption: stateCaption(figures.state, figures.quietAfterDays),
-      figures: [starsFigure, releasesFigure, testsFigure],
-      allFigures: [{ label: "State", value: STATE_WORDS[figures.state] }, starsFigure, releasesFigure, testsFigure],
+      figures: all.slice(1),
+      allFigures: all,
       parts: [],
       top: [],
       meta
@@ -32593,8 +32868,8 @@ function textsOf5(figures) {
     title,
     hero: count(figures.releases),
     heroCaption: `${figures.releases === 1 ? "release" : "releases"} in the past year`,
-    figures: [testsFigure],
-    allFigures: [releasesFigure, testsFigure],
+    figures: all.slice(1),
+    allFigures: all,
     parts: [],
     top: [],
     meta
@@ -32711,14 +32986,6 @@ function ledger5(ctx, t, look) {
   ], 0);
 }
 // packages/render-cards/src/cards/pull-requests.tsx
-function upTo(range) {
-  if (range === undefined)
-    return "—";
-  const days = (hours) => `${Math.round(hours / 24)} d`;
-  if (range.toHours === undefined)
-    return `${days(range.fromHours)}+`;
-  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
-}
 function spokenUpTo(range) {
   if (range === undefined)
     return "none";
@@ -32727,26 +32994,14 @@ function spokenUpTo(range) {
     return `${days(range.fromHours)} or more`;
   return `under ${range.toHours <= 24 ? plural2(range.toHours, "hour", "hours") : days(range.toHours)}`;
 }
-var perReview = (n) => Number.isInteger(n) ? String(n) : n.toFixed(1);
-var waitLabel = (figures) => figures.waitTime.kind === "firstReview" ? "Median first review" : "Median review response";
 function textsOf6(figures) {
-  const wait = waitLabel(figures);
-  const figuresOf = [
-    { label: "Median time to merge", value: upTo(figures.mergeTime) },
-    { label: "Reviews given", value: count(figures.reviews) },
-    { label: "Comments per review", value: perReview(figures.commentsPerReview) },
-    { label: wait, value: upTo(figures.waitTime.range) }
-  ];
+  const all = pullRequestsFigureList(figures);
   return {
     title: scopedTitle("Pull requests", figures.scope),
     hero: count(figures.merged),
     heroCaption: `${figures.merged === 1 ? "pull request" : "pull requests"} merged · of ${count(figures.opened)} opened`,
-    figures: figuresOf,
-    allFigures: [
-      { label: "Pull requests merged", value: count(figures.merged) },
-      { label: "Pull requests opened", value: count(figures.opened) },
-      ...figuresOf
-    ],
+    figures: all.slice(2),
+    allFigures: all,
     parts: [
       { text: `Merged ${count(figures.merged)}`, share: outcomeShare(figures, figures.merged), ...OUTCOMES.merged },
       { text: `Closed ${count(figures.closed)}`, share: outcomeShare(figures, figures.closed), ...OUTCOMES.closed }
@@ -32833,15 +33088,7 @@ function ledger6(ctx, t, look) {
   ], 0);
 }
 // packages/render-cards/src/cards/rhythm.tsx
-var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 var GAPS = { hour: SPACE[1], weekday: SPACE[3] };
-function duration(minutes, spaced = false) {
-  const m = Math.round(minutes);
-  const unit = (n, u) => spaced ? `${n} ${u}` : `${n}${u}`;
-  if (m < 60)
-    return unit(m, "m");
-  return m % 60 === 0 ? unit(Math.floor(m / 60), "h") : `${unit(Math.floor(m / 60), "h")} ${unit(m % 60, "m")}`;
-}
 function spokenDuration(minutes) {
   const m = Math.round(minutes);
   const hours = Math.floor(m / 60);
@@ -32855,21 +33102,13 @@ var gapText = (minutes) => duration(minutes, true);
 function textsOf7(figures) {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
   const hour = figures.busiestHour === undefined ? undefined : clockHour(figures.busiestHour);
-  const average = duration(figures.averageMinutes);
+  const all = rhythmFigureList(figures);
   return {
     title: scopedTitle("Rhythm", figures.scope),
     hero: hour ?? "—",
     heroCaption: hour === undefined ? "no commits in the past year" : `busiest hour · ${day}s busiest day`,
-    sessions: [
-      { label: "Sessions", value: count(figures.sessions) },
-      { label: "Average session", value: average }
-    ],
-    figures: [
-      { label: "Busiest hour", value: hour ?? "—" },
-      { label: "Busiest day", value: day ?? "—" },
-      { label: "Sessions", value: count(figures.sessions) },
-      { label: "Average session", value: average }
-    ],
+    sessions: pickFigures(all, ["Sessions", "Average session"]),
+    figures: all,
     byHour: {
       label: "BY HOUR",
       values: figures.byHour,
@@ -32989,14 +33228,6 @@ function ledger7(ctx, t, look) {
 var CARD_NAME = "Public and private";
 var HEADINGS = ["PUBLIC", "PRIVATE"];
 var NAMED_TIES = 2;
-function shares2(publicCommits, privateCommits) {
-  const total = publicCommits + privateCommits;
-  if (total === 0)
-    return ["—", "—"];
-  const pub = Math.round(publicCommits / total * 100);
-  const text = (n, commits) => commits > 0 && n === 0 ? "<1%" : `${n}%`;
-  return [text(pub, publicCommits), text(100 - pub, privateCommits)];
-}
 function busiestLabel(hours) {
   const named = hours.slice(0, NAMED_TIES).map((h) => clockHour(h).toUpperCase());
   return `${named.join(", ")}${hours.length > NAMED_TIES ? ` +${hours.length - NAMED_TIES}` : ""}`;
@@ -33025,11 +33256,7 @@ function textsOf8(figures) {
     title: scopedTitle(CARD_NAME, undefined),
     hero: publicShare,
     heroCaption: total === 0 ? "no commits in the past year" : `of commits public · ${privateShare} private`,
-    figures: [
-      { label: "Public commits", value: count(figures.public.commits) },
-      { label: "Private commits", value: count(figures.private.commits) },
-      { label: "Public share", value: publicShare }
-    ],
+    figures: splitFigureList(figures),
     parts: [
       { text: `Public ${count(figures.public.commits)}`, share: share(figures.public.commits), paint: "accent" },
       {
@@ -33171,6 +33398,197 @@ function ledger8(ctx, t, look) {
     spacer(SPACE[3]),
     meta3(ctx, t.meta, w, { ruled: false })
   ], 0);
+}
+// packages/render-cards/src/cards/shared/titles.ts
+var CARD_TITLES = {
+  profile: "Profile",
+  languages: "Languages",
+  activity: "Activity",
+  rhythm: "Rhythm",
+  "pull-requests": "Pull requests",
+  "commit-style": "Commit style",
+  projects: "Projects",
+  split: "Public and private"
+};
+
+// packages/render-cards/src/cards/shared/trophy-figures.ts
+var LEVELS_SEPARATOR = " · ";
+function levelText(level, unit) {
+  if (level === "all")
+    return "every week";
+  return `${level.toLocaleString("en-US")}${unit ?? ""}`;
+}
+function levelsLine(guide) {
+  if (guide.levels === undefined)
+    return;
+  return guide.levels.map((level) => levelText(level, guide.unit)).join(LEVELS_SEPARATOR);
+}
+var topLevel = (guide) => guide.levels === undefined ? 1 : 5;
+function trophyTileFigures(guide, level) {
+  const levels = levelsLine(guide);
+  return {
+    id: guide.id,
+    name: guide.name,
+    card: CARD_TITLES[guide.card],
+    about: guide.about,
+    detail: guide.detail,
+    ...guide.from === undefined ? {} : { from: guide.from },
+    ...levels === undefined ? {} : { levels },
+    level,
+    maxLevel: topLevel(guide)
+  };
+}
+function spoken2(levels) {
+  const parts = levels.split(LEVELS_SEPARATOR);
+  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+function trophyAbout(f) {
+  const parts = [
+    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
+    ...f.from === undefined ? [] : [`from ${f.from}`],
+    ...f.levels === undefined ? ["one level"] : [`levels ${spoken2(f.levels)}`]
+  ];
+  return parts.join("; ");
+}
+
+// packages/render-cards/src/cards/trophy-tile.tsx
+var TILE = { box: 44, icon: ICON_GRID, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
+function tally2(level) {
+  const stroke = (earned) => earned ? "stroke-play" : "stroke-border-subtle";
+  const upright = (x, i) => /* @__PURE__ */ jsx("line", {
+    class: stroke(level > i),
+    x1: x,
+    y1: 2,
+    x2: x,
+    y2: 12,
+    "stroke-width": 2,
+    "stroke-linecap": "round"
+  }, undefined, false, undefined, this);
+  const gate = /* @__PURE__ */ jsx("line", {
+    class: stroke(level >= 5),
+    x1: 1,
+    y1: 10,
+    x2: 20,
+    y2: 4,
+    "stroke-width": 2,
+    "stroke-linecap": "round"
+  }, undefined, false, undefined, this);
+  const uprights = [3, 8, 13, 18].map(upright);
+  return level >= 5 ? [...uprights, gate] : [gate, ...uprights];
+}
+var LEVELS_PREFIX = "Levels ";
+function levelsText(f) {
+  return f.levels === undefined ? "One level" : `${LEVELS_PREFIX}${f.levels}`;
+}
+function reachedPieces(f) {
+  if (f.levels === undefined || f.level === 0)
+    return;
+  const numbers = f.levels.split(LEVELS_SEPARATOR);
+  const i = Math.min(f.level, numbers.length) - 1;
+  const before = `${LEVELS_PREFIX}${numbers.slice(0, i).join(LEVELS_SEPARATOR)}${i > 0 ? LEVELS_SEPARATOR : ""}`;
+  const after = `${i < numbers.length - 1 ? LEVELS_SEPARATOR : ""}${numbers.slice(i + 1).join(LEVELS_SEPARATOR)}`;
+  return [before, numbers[i] ?? "", after];
+}
+function reachedLevel(ctx, f, maxWidth) {
+  const pieces = reachedPieces(f);
+  if (pieces === undefined)
+    return;
+  const fit = (piece) => piece === "" ? { text: "", cut: false, width: 0 } : ctx.fit("label-mono", piece, maxWidth);
+  const [before, at, after] = pieces;
+  const head = fit(before);
+  const reached = fit(at);
+  const spacing = STYLES["label-mono"].letterSpacing;
+  return {
+    parts: [{ fitted: head }, { fitted: reached, color: "text.default" }, { fitted: fit(after) }],
+    x: head.width,
+    width: reached.width - spacing
+  };
+}
+function description9(f) {
+  const reached = reachedPieces(f)?.[1];
+  const earned = f.maxLevel === 1 ? f.level >= 1 ? "Earned." : "Not yet earned." : `Drawn at level ${f.level} of ${f.maxLevel}${reached === undefined ? "" : `: ${reached}`}.`;
+  return `${trophyAbout(f)}. ${earned}`;
+}
+function title(f) {
+  return [{ text: `${f.card} trophy` }];
+}
+function trophyTile(figures, look) {
+  if (!Object.hasOwn(WORDMARKS, look.layout))
+    throw new Error(`"${look.layout}" isn't a card layout`);
+  if (!Number.isInteger(figures.level) || figures.level < 0 || figures.level > figures.maxLevel) {
+    throw new Error("a trophy's level is a whole number from 0 to its levels");
+  }
+  const wordmark = WORDMARKS[look.layout];
+  return {
+    look,
+    title: `Tallied trophy: ${figures.name}`,
+    description: description9(figures),
+    texts: [
+      ...headerTexts(title(figures), wordmark),
+      { style: "title", text: figures.name },
+      { style: "body", text: figures.about },
+      { style: "label-mono", text: levelsText(figures) },
+      ...(reachedPieces(figures) ?? []).filter((text) => text !== "").map((text) => ({ style: "label-mono", text }))
+    ],
+    layout: (ctx) => stack([header(ctx, title(figures), ctx.width, wordmark), body(ctx, figures)], SPACE[5])
+  };
+}
+var LINES = ["title", "body", "label-mono"];
+var TILE_BODY_HEIGHT = Math.max(LINES.reduce((h, style) => h + lineHeight(style), 0) + TILE.lines * (LINES.length - 1), TILE.box + TILE.tallyGap + TILE.tally.h);
+var TILE_TEXT_X = TILE.box + TILE.gap;
+function body(ctx, f) {
+  const textX = TILE_TEXT_X;
+  const w = ctx.width - textX;
+  const texts = { title: f.name, body: f.about, "label-mono": levelsText(f) };
+  const lines = LINES.map((style) => ({ style, fitted: ctx.fit(style, texts[style], w), muted: style !== "title" }));
+  let y = 0;
+  const drawn = lines.map((line) => {
+    const top = y;
+    y += lineHeight(line.style) + TILE.lines;
+    const at = baseline(line.style, top);
+    const reached = line.style === "label-mono" && !line.fitted.cut ? reachedLevel(ctx, f, w) : undefined;
+    if (reached === undefined) {
+      return /* @__PURE__ */ jsx(Line, {
+        style: line.style,
+        fitted: line.fitted,
+        x: textX,
+        y: at,
+        ...line.muted ? { color: "text.muted" } : {}
+      }, undefined, false, undefined, this);
+    }
+    const markY = at + SPACE[1] + CARD.ruleHeavy / 2;
+    return /* @__PURE__ */ jsx(Fragment, {
+      children: [
+        /* @__PURE__ */ jsx(Line, {
+          style: line.style,
+          fitted: reached.parts,
+          x: textX,
+          y: at,
+          color: "text.muted"
+        }, undefined, false, undefined, this),
+        /* @__PURE__ */ jsx("line", {
+          class: "stroke-play",
+          x1: textX + reached.x,
+          y1: markY,
+          x2: textX + reached.x + reached.width,
+          y2: markY,
+          "stroke-width": CARD.ruleHeavy,
+          "stroke-linecap": "round"
+        }, undefined, false, undefined, this)
+      ]
+    }, undefined, true, undefined, this);
+  });
+  const badge = /* @__PURE__ */ jsx(Fragment, {
+    children: [
+      trophyBadge({ id: f.id, box: TILE.box, icon: TILE.icon, radius: RADIUS.lg, earned: f.level > 0 }),
+      f.maxLevel === 5 ? /* @__PURE__ */ jsx("g", {
+        fill: "none",
+        transform: `translate(${(TILE.box - TILE.tally.w) / 2} ${TILE.box + TILE.tallyGap})`,
+        children: tally2(f.level)
+      }, undefined, false, undefined, this) : null
+    ]
+  }, undefined, true, undefined, this);
+  return { height: TILE_BODY_HEIGHT, tree: [badge, ...drawn] };
 }
 // packages/source-github/src/api/body.ts
 async function readCapped2(response, maxBytes) {
@@ -34703,9 +35121,60 @@ function requestError(error) {
   return `request failed (${name || "unknown error"})`;
 }
 
+// packages/action/src/dashboard.ts
+import { createHash as createHash2 } from "node:crypto";
+import { readFile as readFile3 } from "node:fs/promises";
+
+// packages/action/src/dashboard-files.json
+var dashboard_files_default = {
+  "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
+  "app.js": "9b71b1c2717f9a8b0b9846e572502a95d87a1bc23aa0b13708ee9f9f80d71a66",
+  "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
+  "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
+  "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
+  "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
+  "THIRD-PARTY-LICENSES.txt": "9cb506f46d7abf2e345817811c5cb543bfbbd8a8150ef94b1e0fc3ad5563adbb"
+};
+
 // packages/action/src/error-kind.ts
 function errorKind(error) {
   return error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+}
+
+// packages/action/src/dashboard.ts
+var DASHBOARD_DIR = "dashboard";
+var sha256 = (text) => createHash2("sha256").update(text).digest("hex");
+var DASHBOARD_HASHES = dashboard_files_default;
+function isBuiltDashboardFile(file, hashes = DASHBOARD_HASHES) {
+  const prefix = `${DASHBOARD_DIR}/`;
+  if (!file.path.startsWith(prefix))
+    return false;
+  const expected = hashes[file.path.slice(prefix.length)];
+  return expected !== undefined && sha256(file.text) === expected;
+}
+async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
+  const files = [];
+  for (const name of Object.keys(hashes).sort()) {
+    let text;
+    try {
+      text = await readFile3(new URL(name, dir), "utf8");
+    } catch (error) {
+      const missing = error?.code === "ENOENT";
+      return {
+        files: [],
+        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} ${missing ? "is missing from the Action" : `couldn't be read${errorKind(error)}`}.`
+      };
+    }
+    const file = { path: `${DASHBOARD_DIR}/${name}`, text };
+    if (!isBuiltDashboardFile(file, hashes)) {
+      return {
+        files: [],
+        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} differs from the Action's build.`
+      };
+    }
+    files.push(file);
+  }
+  return { files };
 }
 
 // packages/action/src/mask.ts
@@ -34732,6 +35201,7 @@ function maskAll(terms, setSecret) {
 // packages/action/src/draw-cards.ts
 var CARDS_DIR = "cards";
 var SNIPPET_PATH = `${CARDS_DIR}/README.md`;
+var TROPHIES_DIR = `${CARDS_DIR}/trophies`;
 async function drawCards(input) {
   const { config } = input;
   const look = (width) => ({
@@ -34790,6 +35260,21 @@ async function drawCards(input) {
       } catch (error) {
         problems.push(...drawProblems(path, error));
       }
+    }
+  }
+  for (const trophy of trophies(input.dataFile)) {
+    const guide = TROPHY_GUIDE.find((g) => g.id === trophy.id);
+    const path = `${TROPHIES_DIR}/${trophy.id}.svg`;
+    if (guide === undefined) {
+      problems.push(`${path}: core has no guide for this trophy.`);
+      continue;
+    }
+    try {
+      const drawn = await renderCard(trophyTile(trophyTileFigures(guide, trophy.level), look("narrow")), input.fontsDir, input.remote);
+      files.push({ path, text: drawn.svg });
+      fonts.set(path, drawn.embeddedFonts);
+    } catch (error) {
+      problems.push(...drawProblems(path, error));
     }
   }
   const snippet = snippetOf(images);
@@ -34875,7 +35360,7 @@ async function readRun(input) {
     fontsDir: input.cards.fontsDir,
     remote: input.cards.remote
   });
-  files.push(...drawn?.files ?? []);
+  files.push(...drawn?.files ?? [], ...input.dashboard ?? []);
   const baseline = input.baseline ?? (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
   const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
@@ -34889,7 +35374,7 @@ async function readRun(input) {
       config,
       dataFile,
       files: [
-        ...files.map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
+        ...files.filter((file) => !isBuiltDashboardFile(file)).map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
         { path: SUMMARY_PATH, text: summary }
       ],
       dataFilePath: DATA_FILE_PATH,
@@ -34999,6 +35484,7 @@ function workflow(env = process.env, write = (text) => process.stdout.write(text
     },
     setSecret: (value) => command("add-mask", value),
     info: (message) => write(`${message}${EOL}`),
+    warning: (message) => command("warning", message),
     error: (message) => command("error", message),
     setFailed(message) {
       fail();
@@ -35092,6 +35578,7 @@ function gitIn(cwd, token, allowLocal) {
 
 // packages/action/src/main.ts
 var FONTS_DIR = new URL("../../render-cards/fonts/", import.meta.url);
+var DASHBOARD_BUILD = new URL("../dist/dashboard/", import.meta.url);
 async function main(wf = workflow(), env = process.env, outside = {}) {
   const command = wf.getInput("command", true);
   const outDir = resolve2(wf.getInput("out-dir", true));
@@ -35137,7 +35624,7 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
 `);
     throw new Error(`Nothing was written: the approved settings couldn't be read (${baseline.reason}).`);
   }
-  const configText = await readFile3(inputs.configPath, "utf8");
+  const configText = await readFile4(inputs.configPath, "utf8");
   const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
   const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
   const parsed = readConfig(configText);
@@ -35145,6 +35632,9 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
     config: publishingConfig(parsed.value, approved, approveWidening),
     talliedOwner
   }) : { sourceProblems: [] };
+  const dashboard = await dashboardFiles(outside.dashboardDir ?? DASHBOARD_BUILD);
+  if (dashboard.warning !== undefined)
+    wf.warning(dashboard.warning);
   const result = await readRun({
     configText,
     configName: inputs.configPath,
@@ -35159,7 +35649,8 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
       fontsDir: FONTS_DIR,
       remote: outside.remoteFonts ?? await remoteFonts(env),
       site: baseline.outcome === "failed" ? pagesAddress(inputs.repository) : baseline.site ?? pagesAddress(inputs.repository)
-    }
+    },
+    dashboard: dashboard.files
   });
   if (!result.ok) {
     for (const problem of result.problems)
@@ -35229,7 +35720,7 @@ async function readEvent(path) {
   if (path === undefined || path === "")
     return;
   try {
-    return JSON.parse(await readFile3(path, "utf8"));
+    return JSON.parse(await readFile4(path, "utf8"));
   } catch {
     return;
   }

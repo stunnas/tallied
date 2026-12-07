@@ -21,6 +21,7 @@ import { githubSource, type RemoteSource } from "@tallied/render-cards";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { fetchBaseline } from "./baseline.ts";
+import { dashboardFiles } from "./dashboard.ts";
 import { errorKind } from "./error-kind.ts";
 import { maskAll, privateTerms } from "./mask.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
@@ -35,10 +36,14 @@ export interface Outside {
   readonly collect?: (input: CollectInput) => Promise<CollectResult>;
   /** Stands in for the download of fonts for other scripts in tests. */
   readonly remoteFonts?: RemoteSource;
+  /** Stands in for the Action's dist/dashboard/ in tests. */
+  readonly dashboardDir?: URL;
 }
 
 /** The fonts render-cards keeps, beside the bundle in the Action's checkout (dist/ and src/ are both two levels in). */
 const FONTS_DIR = new URL("../../render-cards/fonts/", import.meta.url);
+/** The dashboard the Action's build wrote, in dist/ beside the bundle (from src/ too, one level in). */
+const DASHBOARD_BUILD = new URL("../dist/dashboard/", import.meta.url);
 
 export async function main(
   wf: Workflow = workflow(),
@@ -108,6 +113,8 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
         talliedOwner,
       })
     : { sourceProblems: [] };
+  const dashboard = await dashboardFiles(outside.dashboardDir ?? DASHBOARD_BUILD);
+  if (dashboard.warning !== undefined) wf.warning(dashboard.warning);
   const result = await readRun({
     configText,
     configName: inputs.configPath,
@@ -126,6 +133,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
           ? pagesAddress(inputs.repository)
           : (baseline.site ?? pagesAddress(inputs.repository)),
     },
+    dashboard: dashboard.files,
   });
   if (!result.ok) {
     for (const problem of result.problems) wf.error(problem);

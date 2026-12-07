@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { DataFile } from "./data-file.ts";
 import type { Issue, Parsed } from "./issues.ts";
-import { MAX_DATA_FILE_BYTES, readDataFile } from "./read-data-file.ts";
+import { type DataFileRead, MAX_DATA_FILE_BYTES, readDataFile } from "./read-data-file.ts";
 
 const activity = {
   commits: 3,
@@ -64,7 +64,7 @@ function sample(): DataFile {
   };
 }
 
-function read(file: unknown): Parsed<DataFile> {
+function read(file: unknown): DataFileRead {
   return readDataFile(JSON.stringify(file));
 }
 
@@ -137,11 +137,18 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.9.0"],
-    ["newer", "0.10.0", "is newer than this version of Tallied reads (0.9.0)"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.9.0)"],
-  ])("a schemaVersion that's %s", (_, schemaVersion, message) => {
-    expect(issuesOf(read({ ...sample(), schemaVersion }))).toEqual([{ path: "/schemaVersion", message }]);
+    ["missing", undefined, "is missing or not a version such as 0.9.0", "invalid"],
+    ["newer", "0.10.0", "is newer than this version of Tallied reads (0.9.0)", "newer"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.9.0)", "older"],
+  ])("a schemaVersion that's %s, with how it compares", (_, schemaVersion, message, version) => {
+    const result = read({ ...sample(), schemaVersion });
+    expect(issuesOf(result)).toEqual([{ path: "/schemaVersion", message }]);
+    expect(result).toMatchObject({ ok: false, version });
+  });
+
+  test("JSON that isn't an object has an invalid version; a current file that fails the schema has none", () => {
+    expect(readDataFile("[1, 2]")).toMatchObject({ ok: false, version: "invalid" });
+    expect("version" in read({ ...sample(), secretclient: 1 })).toBe(false);
   });
 
   test("a field the schema doesn't know, reported without its name", () => {

@@ -21,6 +21,7 @@ import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.t
 import { SPACE } from "../card/theme.ts";
 import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
+import { projectsFigureList, STATE_WORDS } from "./shared/figures.ts";
 import {
   besideHero,
   figureGrid,
@@ -94,41 +95,24 @@ const REPOS = "REPOS";
 const stars = (n: number) => (n === 1 ? "1 star" : `${compact(n)} stars`);
 const releaseCount = (n: number) => (n === 0 ? "No releases" : plural(n, "release", "releases"));
 
-const STATE_WORDS: Readonly<Record<RepoState, string>> = { active: "Active", quiet: "Quiet", none: "No activity" };
-
 function stateCaption(state: RepoState, days: number): string {
   if (state === "none") return "no activity of yours in the past year";
   return `${state === "active" ? "activity" : "no activity"} of yours in the last ${plural(days, "day", "days")}`;
 }
 
 function textsOf(figures: ProjectsFigures): Texts {
-  const tests = figures.testShare === undefined ? "—" : percent(figures.testShare);
-  const releasesFigure = { label: "Releases", value: count(figures.releases) };
-  const testsFigure = { label: "Test share", value: tests };
+  const all = projectsFigureList(figures);
   const title = scopedTitle("Projects", figures.scope);
   const method = "test share by lines changed";
   if (figures.scope === undefined) {
-    const followers = figures.followers === undefined ? "—" : compact(figures.followers);
     const total = figures.active + figures.quiet;
     const share = (n: number) => (total === 0 ? 0 : n / total);
     return {
       title,
       hero: count(figures.reposActive),
       heroCaption: `public and named ${figures.reposActive === 1 ? "repo" : "repos"} with activity`,
-      figures: [
-        { label: "Stars", value: compact(figures.stars) },
-        { label: "Followers", value: followers },
-        releasesFigure,
-        testsFigure,
-      ],
-      allFigures: [
-        { label: "Repos with activity", value: count(figures.reposActive) },
-        { label: "Quiet repos", value: count(figures.quiet) },
-        { label: "Stars", value: compact(figures.stars) },
-        { label: "Followers", value: followers },
-        releasesFigure,
-        testsFigure,
-      ],
+      figures: all.slice(2),
+      allFigures: all,
       parts: [
         // As the Pull requests card's merged and closed: active filled in the accent, quiet outlined in the muted text
         // color, so the two differ by shape as well as color where a preset's colors are close (Matrix, High contrast).
@@ -145,13 +129,12 @@ function textsOf(figures: ProjectsFigures): Texts {
   }
   const meta = `${onlyText(figures.scope)} · ${method}`;
   if ("state" in figures) {
-    const starsFigure = { label: "Stars", value: compact(figures.stars) };
     return {
       title,
       hero: STATE_WORDS[figures.state],
       heroCaption: stateCaption(figures.state, figures.quietAfterDays),
-      figures: [starsFigure, releasesFigure, testsFigure],
-      allFigures: [{ label: "State", value: STATE_WORDS[figures.state] }, starsFigure, releasesFigure, testsFigure],
+      figures: all.slice(1),
+      allFigures: all,
       parts: [],
       top: [],
       meta,
@@ -162,8 +145,8 @@ function textsOf(figures: ProjectsFigures): Texts {
     title,
     hero: count(figures.releases),
     heroCaption: `${figures.releases === 1 ? "release" : "releases"} in the past year`,
-    figures: [testsFigure],
-    allFigures: [releasesFigure, testsFigure],
+    figures: all.slice(1),
+    allFigures: all,
     parts: [],
     top: [],
     meta,

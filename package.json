@@ -9,13 +9,14 @@
   "scripts": {
     "lint": "biome ci .",
     "format": "biome check --write .",
-    "typecheck": "tsc --project tsconfig.json",
+    "typecheck": "tsc --project tsconfig.json && tsc --project packages/dashboard/tsconfig.json",
     "test": "bun test",
     "schemas": "bun packages/core/src/schema/published.ts",
     "fonts": "bun packages/render-cards/scripts/font-manifest.ts",
     "examples": "bun packages/render-cards/scripts/examples.ts",
     "commitlint": "commitlint --config commitlint.config.mts",
-    "build": "bun packages/action/scripts/build.ts"
+    "build": "bun packages/action/scripts/build.ts",
+    "e2e": "bun run --filter @tallied/dashboard e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

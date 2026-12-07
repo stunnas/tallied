@@ -6,7 +6,7 @@ import { TROPHY_IDS } from "../trophies/trophies.ts";
 import { type Config, ConfigSchema, groupLabels, type ResolvedConfig, resolveConfig } from "./config.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
 import { isTimeZone, publishingIssues, repoKey } from "./rules.ts";
-import { versionIssue } from "./version.ts";
+import { fileVersion, versionIssue } from "./version.ts";
 
 /** Larger than any real config; a bigger file is refused before it's parsed. */
 export const MAX_CONFIG_BYTES = 256 * 1024;
@@ -34,7 +34,7 @@ export function readConfig(text: string): Parsed<ResolvedConfig> {
   if (aliases > 0) return fail("", "uses YAML aliases (&anchor and *alias), which tallied.yml doesn't allow");
   const value: unknown = document.toJS({ maxAliasCount: 0 });
 
-  const version = versionIssue(value);
+  const version = versionIssue(fileVersion(value));
   if (version !== undefined) return { ok: false, issues: [version] };
   const issues = schemaIssues(ConfigSchema, value);
   if (issues.length > 0) return { ok: false, issues };

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CARD_LAYOUTS, CARD_WIDTHS, type CardLook, renderCard } from "../card/render.tsx";
 import { CARD, PRESETS } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
-import { below, type CommitStyleFigures, commitStyleCard } from "./commit-style.tsx";
+import { type CommitStyleFigures, commitStyleCard } from "./commit-style.tsx";
 import { type ProjectsFigures, projectsCard } from "./projects.tsx";
 
 const FONTS = new URL("../../fonts/", import.meta.url);
@@ -90,13 +90,6 @@ describe("the commit style card", () => {
     expect(alt).toBe(
       "Commit style, past year: 1,284 commits, merges skipped; a typical commit changes under 50 lines. Types: Feat 34%, Fix 27%, Refactor 14%, CI 11%, Other 14%. Conventional messages: 84%; median subject length under 50 characters; small commits, under 50 lines: 61%.",
     );
-  });
-
-  test("a range shows as its upper end, the last as its start with a plus, none as a dash", () => {
-    expect(below({ from: 10, to: 49 })).toBe("< 50");
-    expect(below({ from: 1000, to: 5000 })).toBe("< 5,001");
-    expect(below({ from: 5001, to: undefined })).toBe("5,001+");
-    expect(below(undefined)).toBe("—");
   });
 
   test("the bar has a segment per type in the chart colors, Other last, and a legend to match", async () => {

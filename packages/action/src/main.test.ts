@@ -2,12 +2,14 @@
 // folder for the config, the event payload and out-dir.
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { SCHEMA_VERSION } from "@tallied/core";
 import type { CollectInput, CollectResult } from "@tallied/source-github";
 import { SourceError } from "@tallied/source-github";
+import { cardAlts } from "../../dashboard/src/snippet.ts";
 import { main, pagesAddress } from "./main.ts";
 import { ELSEWHERE_LEFT_OUT, readRun } from "./read-run.ts";
 import { workflow } from "./workflow.ts";
@@ -106,7 +108,13 @@ function fakeCollect(calls: CollectInput[], fail?: unknown, problems: string[] =
 
 const TOKENS = { TALLIED_SOURCE_1: "github_pat_test1", TALLIED_EMAILS: "octo@example.com, ,other@example.com" };
 
-async function read(site: Site, env: Record<string, string> = {}, approve = "", collect = fakeCollect([])) {
+async function read(
+  site: Site,
+  env: Record<string, string> = {},
+  approve = "",
+  collect = fakeCollect([]),
+  dashboardDir?: URL,
+) {
   const summary: string[] = [];
   const log: string[] = [];
   const fullEnv = {
@@ -142,6 +150,7 @@ async function read(site: Site, env: Record<string, string> = {}, approve = "", 
       collect,
       // No test may download fonts: a card needing one fails instead.
       remoteFonts: { get: () => Promise.reject(new Error("no downloads in tests")) },
+      ...(dashboardDir === undefined ? {} : { dashboardDir }),
     });
   } catch (e) {
     error = e as Error;
@@ -158,7 +167,7 @@ const labels = (file: { settings: { sources: { label: string }[] } }) => file.se
 
 describe("main read", () => {
   test("a scheduled run publishes what the deployed baseline approved", async () => {
-    const { error, written, summary, cards } = await read("deployed");
+    const { error, written, summary, cards, log } = await read("deployed");
     expect(error).toBeUndefined();
     expect(labels(written)).toEqual(["s1"]);
     expect(summary).toContain("nothing is waiting");
@@ -166,6 +175,33 @@ describe("main read", () => {
     expect(existsSync(join(root, "out", "cards", "split-narrow.svg"))).toBe(true);
     expect(cards).toContain(`<img src="${SITE}cards/profile.svg"`);
     expect(summary).toContain("### Cards");
+    // And the dashboard, beside them, which reads each card's alt text from that snippet.
+    expect(existsSync(join(root, "out", "dashboard", "index.html"))).toBe(true);
+    expect(log).not.toContain("The dashboard wasn't published");
+    const alts = cardAlts(cards ?? "");
+    expect([...alts.keys()].sort()).toEqual(
+      ["activity", "commit-style", "languages", "profile", "projects", "pull-requests", "rhythm", "split"].sort(),
+    );
+    for (const [card, alt] of alts)
+      expect([card, alt.length > 20, alt.includes("&quot;")]).toEqual([card, true, false]);
+  });
+
+  test("a missing or changed dashboard file: the run still publishes, warns, and leaves the dashboard out", async () => {
+    const built = new URL("../dist/dashboard/", import.meta.url);
+    for (const change of ["missing", "changed"] as const) {
+      const dir = join(root, `dashboard-${change}`);
+      await cp(fileURLToPath(built), dir, { recursive: true });
+      if (change === "missing") await rm(join(dir, "app.css"));
+      else await writeFile(join(dir, "app.css"), "changed");
+      await rm(join(root, "out"), { recursive: true, force: true });
+      const { error, written, log } = await read("deployed", {}, "", fakeCollect([]), pathToFileURL(`${dir}/`));
+      expect(error).toBeUndefined();
+      expect(labels(written)).toEqual(["s1"]);
+      expect(log).toContain(
+        `::warning::The dashboard wasn't published: dashboard/app.css ${change === "missing" ? "is missing from the Action" : "differs from the Action's build"}.`,
+      );
+      expect(existsSync(join(root, "out", "dashboard"))).toBe(false);
+    }
   });
 
   test("before Pages is on, the snippet uses the address GitHub gives a Pages site by default", async () => {

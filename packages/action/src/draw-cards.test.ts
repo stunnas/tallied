@@ -1,7 +1,17 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { type DataFile, type ResolvedConfig, readConfig, readDataFile, SCHEMA_VERSION } from "@tallied/core";
+import type { CollectedDay } from "@tallied/core";
+import {
+  type DataFile,
+  type ResolvedConfig,
+  readConfig,
+  readDataFile,
+  SCHEMA_VERSION,
+  TROPHY_IDS,
+  trophies,
+} from "@tallied/core";
+import { day } from "@tallied/core/test-data";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
-import { CARDS_DIR, drawCards, SNIPPET_PATH } from "./draw-cards.ts";
+import { CARDS_DIR, drawCards, SNIPPET_PATH, TROPHIES_DIR } from "./draw-cards.ts";
 import { readRun } from "./read-run.ts";
 
 // Most tests draw every card, at both widths.
@@ -27,7 +37,10 @@ function configText(extra = ""): string {
 }
 
 /** The data file and config a run publishes for `extra`, approved, with the public and the named repo collected. */
-async function published(extra = ""): Promise<{ dataFile: DataFile; config: ResolvedConfig }> {
+async function published(
+  extra = "",
+  days: readonly CollectedDay[] = [],
+): Promise<{ dataFile: DataFile; config: ResolvedConfig }> {
   const text = configText(extra);
   const run = await readRun({
     configText: text,
@@ -36,7 +49,7 @@ async function published(extra = ""): Promise<{ dataFile: DataFile; config: Reso
     talliedOwner: "octo-cat",
     approved: undefined,
     approveWidening: true,
-    activity: { repos: [PUBLIC, NAMED], days: [] },
+    activity: { repos: [PUBLIC, NAMED], days },
   });
   if (!run.ok) throw new Error(run.problems.join("\n"));
   const read = readDataFile(run.files[0]?.text ?? "");
@@ -57,12 +70,13 @@ const draw = async (extra = "", more: { keyOfId?: (id: string) => string | undef
   });
 
 describe("the cards a run draws", () => {
-  test("the seven cards and the Split card, each at both widths, then the snippet, all passing the card check", async () => {
+  test("the seven cards and the Split card at both widths, every trophy tile, then the snippet, all passing the card check", async () => {
     const drawn = await draw();
     expect(drawn.problems).toEqual([]);
     const names = ["profile", "languages", "activity", "rhythm", "pull-requests", "commit-style", "projects", "split"];
     expect(drawn.files.map((f) => f.path)).toEqual([
       ...names.flatMap((n) => [`${CARDS_DIR}/${n}.svg`, `${CARDS_DIR}/${n}-narrow.svg`]),
+      ...TROPHY_IDS.map((id) => `${TROPHIES_DIR}/${id}.svg`),
       SNIPPET_PATH,
     ]);
     for (const file of drawn.files.filter((f) => f.path.endsWith(".svg"))) {
@@ -72,6 +86,37 @@ describe("the cards a run draws", () => {
       ]);
     }
     expect(drawn.files.find((f) => f.path === "cards/profile-narrow.svg")?.text).toContain('width="410"');
+  });
+
+  test("each trophy tile is drawn at the level the data file earns, narrow, and stays out of the snippet", async () => {
+    // Commits on a week of days: enough to earn some trophies and not others.
+    const days = Array.from({ length: 7 }, (_, i) => day(`2026-11-${String(20 + i).padStart(2, "0")}`, PUBLIC.id, 4));
+    const { dataFile, config } = await published("", days);
+    const drawn = await drawCards({
+      dataFile,
+      config,
+      configName: "tallied.yml",
+      login: "octo-cat",
+      keyOfId: () => undefined,
+      site: SITE,
+      fontsDir: FONTS,
+    });
+    expect(drawn.problems).toEqual([]);
+    for (const trophy of trophies(dataFile)) {
+      const tile = drawn.files.find((f) => f.path === `${TROPHIES_DIR}/${trophy.id}.svg`)?.text ?? "";
+      const said =
+        trophy.maxLevel === 1
+          ? trophy.level === 1
+            ? "Earned."
+            : "Not yet earned."
+          : `Drawn at level ${trophy.level} of ${trophy.maxLevel}`;
+      expect([trophy.id, tile.includes(said), tile.includes('width="410"')]).toEqual([trophy.id, true, true]);
+    }
+    expect(trophies(dataFile).some((t) => t.level > 0)).toBe(true);
+    expect(trophies(dataFile).some((t) => t.level === 0)).toBe(true);
+    // The fixture sets no time zone, so some trophies are held back and drawn at level 0.
+    expect(trophies(dataFile).some((t) => t.withheld.length > 0)).toBe(true);
+    expect(drawn.snippet).not.toContain("trophies/");
   });
 
   test("without the Split card's approval, it isn't drawn or in the snippet", async () => {

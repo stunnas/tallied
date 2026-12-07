@@ -326,6 +326,32 @@ describe("right-to-left and mixed text", () => {
     expect(empty).not.toContain("<tspan");
   });
 
+  test("a part can take its own color role, isolated or not; an empty one drops out", () => {
+    const part = (text: string) => ({ text, cut: false, width: 10 });
+    const colored = renderSvg(
+      <Line
+        style="label-mono"
+        y={10}
+        color="text.muted"
+        fitted={[
+          { fitted: part("Levels 5 · ") },
+          { fitted: part("10"), color: "text.default" },
+          { fitted: part(" · 25") },
+        ]}
+      />,
+    );
+    expect(colored).toContain('class="t-label-mono fill-text-muted"');
+    expect(colored).toContain('>Levels 5 · <tspan class="fill-text-default">10</tspan> · 25</text>');
+    const both = renderSvg(
+      <Line style="body" y={10} fitted={[{ fitted: part("مرحبا"), isolate: true, color: "accent" }]} />,
+    );
+    expect(both).toContain('<tspan unicode-bidi="plaintext" class="fill-accent">مرحبا</tspan>');
+    const empty = renderSvg(
+      <Line style="body" y={10} fitted={[{ fitted: part("by ") }, { fitted: part(""), color: "accent" }]} />,
+    );
+    expect(empty).not.toContain("<tspan");
+  });
+
   test('each line is its own bidi paragraph, so a right-to-left name reads in order and its "…" goes on its left', () => {
     const line = renderSvg(<Line style="body" fitted={{ text: "مرحبا…", cut: true, width: 40 }} y={10} />);
     expect(line).toContain(` unicode-bidi="plaintext">مرحبا…</text>`);

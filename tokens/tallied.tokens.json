@@ -1,5 +1,5 @@
 {
-  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's component tokens and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
+  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's and the dashboard's component tokens, and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   "space": {
     "0": {
       "$value": {
@@ -422,6 +422,198 @@
     "radius-ledger": { "$type": "dimension", "$value": "{radius.sm}" },
     "border-width": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } },
     "rule-heavy-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" } }
+  },
+  "dashboard": {
+    "$description": "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), and how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
+    "$extensions": {
+      "tallied.glass": {
+        "fill": 62,
+        "edge": 20
+      },
+      "tallied.glow": {
+        "accent": 34,
+        "play": 12,
+        "total": 45
+      },
+      "tallied.selected": 14,
+      "tallied.status": {
+        "fresh": "chart.3",
+        "stale": "chart.4"
+      },
+      "tallied.trophies": {
+        "unearned-grayscale": 60
+      }
+    },
+    "page-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1328,
+        "unit": "px"
+      }
+    },
+    "problem-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 640,
+        "unit": "px"
+      }
+    },
+    "hero-figures-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 520,
+        "unit": "px"
+      }
+    },
+    "hero-figures-min-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 256,
+        "unit": "px"
+      }
+    },
+    "facts-min-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 192,
+        "unit": "px"
+      }
+    },
+    "touch": {
+      "$type": "dimension",
+      "$value": {
+        "value": 44,
+        "unit": "px"
+      }
+    },
+    "tab-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 36,
+        "unit": "px"
+      }
+    },
+    "round-button": {
+      "$type": "dimension",
+      "$value": {
+        "value": 40,
+        "unit": "px"
+      }
+    },
+    "trophy-tile-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 360,
+        "unit": "px"
+      }
+    },
+    "trophy-grid-height": {
+      "$type": "dimension",
+      "$value": {
+        "value": 330,
+        "unit": "px"
+      }
+    },
+    "breakpoint-wide": {
+      "$type": "dimension",
+      "$value": {
+        "value": 864,
+        "unit": "px"
+      }
+    },
+    "breakpoint-roomy": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1152,
+        "unit": "px"
+      }
+    },
+    "glass-blur": {
+      "$type": "dimension",
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      }
+    },
+    "total-glow-blur": {
+      "$type": "dimension",
+      "$value": {
+        "value": 60,
+        "unit": "px"
+      }
+    },
+    "mark-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    },
+    "mark-square": {
+      "$type": "color",
+      "$value": "{theme.signal.light.color.accent}"
+    },
+    "mark-stroke": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 1, 1],
+        "hex": "#ffffff"
+      }
+    },
+    "mark-strike": {
+      "$type": "color",
+      "$value": "{theme.signal.dark.color.play}"
+    },
+    "total": {
+      "$description": "The hero total.",
+      "$extensions": {
+        "tallied.fluid": 12,
+        "tallied.letter-spacing-em": -0.055,
+        "tallied.line-height-ratio": 0.86
+      },
+      "font-family": {
+        "$type": "fontFamily",
+        "$value": "{font.family.display}"
+      },
+      "font-size-min": {
+        "$type": "dimension",
+        "$value": {
+          "value": 64,
+          "unit": "px"
+        }
+      },
+      "font-size-max": {
+        "$type": "dimension",
+        "$value": {
+          "value": 168,
+          "unit": "px"
+        }
+      },
+      "font-weight": {
+        "$type": "fontWeight",
+        "$value": 800
+      }
+    },
+    "wordmark": {
+      "$description": "The page's wordmark, beside the mark: the display face at the title style's size.",
+      "font-family": {
+        "$type": "fontFamily",
+        "$value": "{font.family.display}"
+      },
+      "font-size": {
+        "$type": "dimension",
+        "$value": "{type.title.font-size}"
+      },
+      "line-height": {
+        "$type": "dimension",
+        "$value": "{type.title.line-height}"
+      },
+      "font-weight": {
+        "$type": "fontWeight",
+        "$value": 700
+      }
+    }
   },
   "theme": {
     "signal": {

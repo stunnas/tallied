@@ -5,41 +5,19 @@
 
 import { SHOWN_TROPHIES, TROPHY_CARDS, TROPHY_GUIDE, type TrophyGuide } from "@tallied/core";
 import type { CardLook, CardSpec } from "../card/render.tsx";
+import { CARD_TITLES } from "../cards/shared/titles.ts";
+import { levelText, topLevel, trophyTileFigures } from "../cards/shared/trophy-figures.ts";
 import { type TrophyTileFigures, trophyTile } from "../cards/trophy-tile.tsx";
-import { altOf, anchor, CARD_TITLES, img, relativeTo } from "./shared.ts";
+import { altOf, anchor, img, relativeTo } from "./shared.ts";
 
 /** The folder under examples/ the trophies go in. */
 export const TROPHIES_DIR = "trophies";
 
 const LOOK: Omit<CardLook, "width"> = { layout: "signal", preset: "signal", mode: "auto" };
 
-/** A level as written: "25", "90%", or "every week" for Full Tally's top. */
-function levelText(level: number | "all", unit: "%" | undefined): string {
-  if (level === "all") return "every week";
-  return `${level.toLocaleString("en-US")}${unit ?? ""}`;
-}
-
-/** A trophy's levels on one line: "5 · 10 · 25 · 50 · 100", the unit once at the end ("50 · 60 · 70 · 80 · 90%"). */
-function levelsLine(guide: TrophyGuide): string | undefined {
-  if (guide.levels === undefined) return undefined;
-  const numbers = guide.levels.map((level) => levelText(level, undefined));
-  return `${numbers.join(" · ")}${guide.unit ?? ""}`;
-}
-
 /** A trophy's tile figures, as the gallery draws it: at its top level, under its card's title. */
 export function trophyFigures(guide: TrophyGuide): TrophyTileFigures {
-  const levels = levelsLine(guide);
-  return {
-    id: guide.id,
-    name: guide.name,
-    card: CARD_TITLES[guide.card],
-    about: guide.about,
-    detail: guide.detail,
-    ...(guide.from === undefined ? {} : { from: guide.from }),
-    ...(levels === undefined ? {} : { levels }),
-    level: guide.levels === undefined ? 1 : 5,
-    maxLevel: guide.levels === undefined ? 1 : 5,
-  };
+  return trophyTileFigures(guide, topLevel(guide));
 }
 
 /** Each trophy's own folder under examples/trophies/ holds its tile and its page, both named for it. */

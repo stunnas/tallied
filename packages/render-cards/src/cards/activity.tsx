@@ -34,6 +34,7 @@ import {
   type TitlePart,
   WORDMARKS,
 } from "./shared/blocks.tsx";
+import { activeWeeks, activityFigureList, days, pickFigures } from "./shared/figures.ts";
 import {
   besideHero,
   figureGrid,
@@ -86,8 +87,6 @@ const WEEKS = "WEEKS";
 /** Rows of the tally, by width: enough that each week's column is at least a glyph wide, so glyphs draw full size. */
 const TALLY_ROWS = { narrow: 5, wide: 2 } as const;
 
-const days = (n: number) => plural(n, "day", "days");
-const activeWeeks = (figures: ActivityFigures) => figures.weeks.filter((week) => week.activeDays > 0).length;
 const elsewhereDays = (figures: ActivityFigures) => figures.weeks.reduce((sum, week) => sum + week.elsewhereDays, 0);
 
 /** How many weeks each of the tally's `rowCount` rows holds. */
@@ -102,22 +101,13 @@ function rowLabels(figures: ActivityFigures, rowCount: number): string[] {
 }
 
 function textsOf(figures: ActivityFigures): Texts {
-  const weeks = `${activeWeeks(figures)} of ${figures.weeks.length}`;
+  const all = activityFigureList(figures);
   return {
     title: scopedTitle("Activity", figures.scope),
     hero: days(figures.streak),
     heroCaption: `current streak · longest ${days(figures.longest)}`,
-    wideFigures: [
-      { label: "Active days", value: String(figures.activeDays) },
-      { label: "Weeks active", value: weeks },
-      { label: "Longest streak", value: days(figures.longest) },
-    ],
-    figures: [
-      { label: "Current streak", value: days(figures.streak) },
-      { label: "Longest streak", value: days(figures.longest) },
-      { label: "Active days", value: String(figures.activeDays) },
-      { label: "Weeks active", value: weeks },
-    ],
+    wideFigures: pickFigures(all, ["Active days", "Weeks active", "Longest streak"]),
+    figures: all,
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
     key: {
       marks: "Each mark is a day with activity; five make a gate",

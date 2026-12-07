@@ -1,5 +1,5 @@
-// Shared test data for publish() and the leak test: a small set of repos and days whose published figures are easy to
-// work out by hand. Not used outside tests.
+// Shared test data for publish() and the leak test, and smallYear() for the data file's readers: small sets of repos
+// and days whose published figures are easy to work out by hand. Not used outside tests; other packages' tests import it as @tallied/core/test-data.
 import { type ResolvedConfig, resolveConfig } from "../schema/config.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import type { Collected, CollectedDay, CollectedRepo } from "./collected.ts";
@@ -100,3 +100,19 @@ export const REPOS: readonly CollectedRepo[] = [
 
 /** Settings that name one private repo and give another anonymous row 1. */
 export const EXPOSE = { named: { repos: [ID.named] }, private: { anonymousRows: [{ id: ID.anon, number: 1 }] } };
+
+/**
+ * A small year for readers of the data file (the dashboard's tests): one public and one private repo in Studio, and
+ * ten commits on three days, 24 and 25 November in a row, five public and five private. 25 November 2026 is a Wednesday.
+ */
+export function smallYear(): Collected {
+  return collected(
+    [repo(ID.pub, "octo-cat/site", false, ["Studio"]), repo(ID.p1, "octo-cat/secret", true, ["Studio"])],
+    [
+      day("2026-11-24", ID.pub, 3),
+      day("2026-11-25", ID.pub, 2),
+      day("2026-11-25", ID.p1, 4),
+      day("2026-11-30", ID.p1, 1),
+    ],
+  );
+}

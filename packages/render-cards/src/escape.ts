@@ -14,6 +14,16 @@ const TEXT: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
 const ATTRIBUTE: Record<string, string> = { ...TEXT, '"': "&quot;", "'": "&apos;", "\t": "&#9;" };
 
 /**
+ * The text escapeAttribute escaped, back as it was (except what it removed or replaced): for a reader of a quoted
+ * attribute it wrote, such as the dashboard reading the README snippet's alt texts. &amp; goes last, so an escaped
+ * "&lt;" in the text comes back as "&lt;", not "<".
+ */
+export function unescapeAttribute(text: string): string {
+  const pairs = Object.entries(ATTRIBUTE).sort(([a], [b]) => (a === "&" ? 1 : b === "&" ? -1 : 0));
+  return pairs.reduce((out, [char, entity]) => out.replaceAll(entity, char), text);
+}
+
+/**
  * The bidi control characters in core's hidden-character list for published text (HIDDEN in
  * packages/core/src/schema/fields.ts; keep the two in step): the Arabic letter mark, the
  * left-to-right and right-to-left marks, embeddings and overrides (U+202A-202E) and isolates (U+2066-2069).

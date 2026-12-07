@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bidiSafe, escapeAttribute, escapeText, isXmlChar } from "./escape.ts";
+import { bidiSafe, escapeAttribute, escapeText, isXmlChar, unescapeAttribute } from "./escape.ts";
 
 describe("escapeText", () => {
   test("escapes the characters that start markup", () => {
@@ -74,5 +74,12 @@ describe("isXmlChar", () => {
     [0x110000, false],
   ])("U+%s is %p", (code, expected) => {
     expect(isXmlChar(code)).toBe(expected);
+  });
+});
+
+describe("unescapeAttribute", () => {
+  test("gives back what escapeAttribute escaped, entities typed in the text included", () => {
+    const text = `"C & C++" <Rust> it's\tfine &amp; a &lt;b&gt; &quot;c&quot; &#9;`;
+    expect(unescapeAttribute(escapeAttribute(text))).toBe(text);
   });
 });

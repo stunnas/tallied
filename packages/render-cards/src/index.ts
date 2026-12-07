@@ -26,16 +26,25 @@ export {
   type CardMode,
   COLOR_ROLES,
   type ColorRole,
+  colorRole,
   colors,
+  FAMILY_TOKEN,
+  type FaceRole,
+  faceFamilies,
+  faceRoleOf,
   type Mode,
   PRESETS,
   type Preset,
+  px as tokenPx,
   RADIUS,
   SPACE,
   STYLES,
   TYPE_STYLES,
   type TypeStyle,
   themeCss,
+  tokenColor,
+  tokenExtensions,
+  tokenValue,
 } from "./card/theme.ts";
 export { type ActivityFigures, activityCard } from "./cards/activity.tsx";
 export { type CommitStyleFigures, type CountRange, commitStyleCard } from "./cards/commit-style.tsx";
@@ -58,7 +67,7 @@ export {
 } from "./check/allow.ts";
 export { type CardCheck, type CheckOptions, checkCard, checkUserCss } from "./check/check-card.ts";
 export type { CardRule, CardViolation } from "./check/violations.ts";
-export { escapeAttribute, escapeText } from "./escape.ts";
+export { escapeAttribute, escapeText, unescapeAttribute } from "./escape.ts";
 export {
   chooseFace,
   type FaceChoice,

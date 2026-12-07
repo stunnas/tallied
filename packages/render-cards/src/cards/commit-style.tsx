@@ -21,6 +21,7 @@ import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.t
 import { SPACE } from "../card/theme.ts";
 import { barLegendTexts, barWithLegend, type LabelledPart } from "./shared/bar.tsx";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
+import { commitStyleFigureList, typeName } from "./shared/figures.ts";
 import {
   besideHero,
   figureGrid,
@@ -36,7 +37,7 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
-import { count, percent, plural } from "./shared/words.ts";
+import { below, count, percent, plural } from "./shared/words.ts";
 
 /** A range of whole numbers, both ends counted; `to` is undefined for the last range, with no end. */
 export interface CountRange {
@@ -89,27 +90,16 @@ interface Texts {
   readonly meta: string;
 }
 
-/** A range as its upper end: "< 50"; "5,001+" for the last, with no end; "—" for none. */
-export function below(range: CountRange | undefined): string {
-  if (range === undefined) return "—";
-  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
-}
-
 /** A range as the alt text says it: "under 50", "5,001 or more". */
 function spokenBelow(range: CountRange): string {
   return range.to === undefined ? `${count(range.from)} or more` : `under ${count(range.to + 1)}`;
 }
 
-/** A type as the legend writes it: "Feat", and "CI" for ci. */
-const typeName = (type: CommitTypeName) => (type === "ci" ? "CI" : `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`);
-
 const CHARTS = ["chart-1", "chart-2", "chart-3", "chart-4"] as const;
 const OTHER_PAINT = "chart-5";
 
 function textsOf(figures: CommitStyleFigures): Texts {
-  const small = figures.smallShare === undefined ? "—" : percent(figures.smallShare);
-  const conventional = figures.commits === 0 ? "—" : percent(figures.conventionalShare);
-  const subject = below(figures.subjectLength);
+  const all = commitStyleFigureList(figures);
   const parts: LabelledPart[] = [
     ...figures.types.map((t, i) => ({
       text: `${typeName(t.type)} ${percent(t.share)}`,
@@ -125,19 +115,8 @@ function textsOf(figures: CommitStyleFigures): Texts {
     title: scopedTitle("Commit style", figures.scope),
     hero: below(figures.typicalSize),
     heroCaption: figures.commits === 0 ? "no commits in the past year" : sizeWord,
-    figures: [
-      { label: "Conventional messages", value: conventional },
-      { label: "Median subject length", value: subject },
-      { label: "Small commits", value: small },
-    ],
-    allFigures: [
-      { label: "Commits", value: count(figures.commits) },
-      { label: "Typical commit, lines", value: below(figures.typicalSize) },
-      { label: "Conventional messages", value: conventional },
-      { label: "Median subject length", value: subject },
-      { label: "Small commits", value: small },
-      { label: "Top type", value: figures.types[0] === undefined ? "—" : typeName(figures.types[0].type) },
-    ],
+    figures: all.slice(2, 5),
+    allFigures: all,
     parts,
     meta: withScope(
       `${plural(figures.commits, "commit", "commits")} · merges skipped · small means under ${count(figures.smallLines)} lines`,

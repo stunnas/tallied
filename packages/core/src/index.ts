@@ -160,9 +160,9 @@ export {
 export { GITHUB_LOGIN } from "./schema/fields.ts";
 export type { Issue, Parsed } from "./schema/issues.ts";
 export { MAX_CONFIG_BYTES, readConfig } from "./schema/read-config.ts";
-export { MAX_DATA_FILE_BYTES, readDataFile } from "./schema/read-data-file.ts";
+export { type DataFileRead, MAX_DATA_FILE_BYTES, readDataFile } from "./schema/read-data-file.ts";
 export { isCalendarDate } from "./schema/rules.ts";
-export { checkVersion, SCHEMA_VERSION, type VersionCheck } from "./schema/version.ts";
+export { checkVersion, fileVersion, SCHEMA_VERSION, type VersionCheck } from "./schema/version.ts";
 export {
   MIN_LINES,
   MIN_SAMPLE,

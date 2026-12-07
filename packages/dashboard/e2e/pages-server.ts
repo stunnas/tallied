@@ -1,0 +1,87 @@
+// The browser tests' Pages site: the built dashboard from the Action's dist/dashboard/, beside a data file, cards,
+// every trophy's tile and a README snippet, as a run publishes them. Each first path part is a site of its own:
+//
+// - /full/: data from core's small year (publish-test-data.ts), every card, and the Split card's tab (its card is in
+//   the snippet).
+// - /no-split/: the same, but the snippet has no Split card, as before its first publish is approved.
+// - /no-snippet/: no cards/README.md, so no alt texts from the run (and no Split tab).
+// - /no-data/: no tallied.json yet.
+// - /older/: a data file from an older Tallied.
+// - /broken/: a tallied.json that isn't JSON.
+//
+// The cards are the examples gallery's Signal cards, and the trophy tiles its tiles, so their figures don't match the
+// data; the tests check the page, not the cards. Run by Playwright's webServer (playwright.config.ts):
+// bun e2e/pages-server.ts <port>. It listens on
+// 127.0.0.1 only.
+
+import { join } from "node:path";
+import { publish } from "@tallied/core";
+import { config, smallYear } from "@tallied/core/test-data";
+import { escapeAttribute } from "@tallied/render-cards/escape";
+import { runAlt } from "./run-alt.ts";
+
+const ROOT = join(import.meta.dir, "..", "..", "..");
+const DIST = join(ROOT, "packages", "action", "dist", "dashboard");
+const CARDS = join(ROOT, "examples", "layouts", "signal");
+/** The examples gallery's trophy tiles, each in its own folder: <id>/<id>.svg, drawn at its top level. */
+const TROPHY_TILES = join(ROOT, "examples", "trophies");
+const PORT = Number(process.argv[2]);
+if (!Number.isInteger(PORT) || PORT <= 0) throw new Error("Give the port: bun e2e/pages-server.ts <port>.");
+
+/** The data file a run would publish for core's small year: ten commits on three days, five public. */
+const DATA = JSON.stringify(publish(smallYear(), config()));
+
+const CARD_NAMES = ["profile", "activity", "rhythm", "languages", "pull-requests", "commit-style", "projects", "split"];
+/** The README snippet, as draw-cards.ts writes it: an <img> per wide card with its alt text, escaped. */
+const snippet = (cards: readonly string[]) =>
+  cards
+    .map(
+      (card) =>
+        `<img src="https://octo-cat.github.io/stats/cards/${card}.svg" alt="${escapeAttribute(runAlt(card))}" dir="auto">`,
+    )
+    .join("\n");
+
+type SiteVariant = "full" | "no-split" | "no-snippet" | "no-data" | "older" | "broken";
+const VARIANTS: readonly SiteVariant[] = ["full", "no-split", "no-snippet", "no-data", "older", "broken"];
+
+function data(site: SiteVariant): Response {
+  if (site === "no-data") return new Response("Not found", { status: 404 });
+  if (site === "broken") return new Response("{ not json", { headers: { "content-type": "application/json" } });
+  const text = site === "older" ? DATA.replace(/"schemaVersion":"[^"]+"/, '"schemaVersion":"0.0.1"') : DATA;
+  return new Response(text, { headers: { "content-type": "application/json" } });
+}
+
+Bun.serve({
+  port: PORT,
+  hostname: "127.0.0.1",
+  async fetch(request) {
+    const [site, ...rest] = new URL(request.url).pathname.split("/").filter((part) => part !== "");
+    if (!VARIANTS.includes(site as SiteVariant)) return new Response("Not found", { status: 404 });
+    const path = rest.join("/");
+    if (path === "tallied.json") return data(site as SiteVariant);
+    if (path === "cards/README.md") {
+      if (site === "no-snippet") return new Response("Not found", { status: 404 });
+      return new Response(snippet(site === "no-split" ? CARD_NAMES.filter((c) => c !== "split") : CARD_NAMES));
+    }
+    const file =
+      path === "dashboard" || path === "dashboard/"
+        ? Bun.file(join(DIST, "index.html"))
+        : /^dashboard\/[\w.-]+$/.test(path)
+          ? Bun.file(join(DIST, path.slice("dashboard/".length)))
+          : /^cards\/[\w-]+\.svg$/.test(path)
+            ? Bun.file(join(CARDS, path.slice("cards/".length)))
+            : /^cards\/trophies\/[\w-]+\.svg$/.test(path)
+              ? Bun.file(
+                  join(
+                    TROPHY_TILES,
+                    path.slice("cards/trophies/".length, -".svg".length),
+                    path.slice("cards/trophies/".length),
+                  ),
+                )
+              : undefined;
+    return file !== undefined && (await file.exists())
+      ? new Response(file)
+      : new Response("Not found", { status: 404 });
+  },
+});
+console.log(`The browser tests' site is on http://127.0.0.1:${PORT}/`);

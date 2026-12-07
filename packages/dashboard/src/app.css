@@ -1,0 +1,71 @@
+/* The dashboard's styles, in Tailwind. scripts/build.ts puts Tailwind's reset and utilities first, then a theme made
+   from tokens/tallied.tokens.json, then this file; Tailwind's own default theme isn't used. Colors, spacing, radii,
+   faces and type styles come only from the token file: bg-page or text-muted is a color role (following light and
+   dark through theme.css), p-5 is space.5 (16px), rounded-lg is radius.lg, and type-label-mono is that type style
+   whole. The page's own sizes come from the token file's dashboard group: max-w-page, h-touch, the wide and roomy
+   breakpoints, the mark's colors and size, the status dot's colors, the Trophies tab's sizes, type-total and type-wordmark,
+   and the glass, glow, selected-link and unearned-trophy amounts these rules use.
+
+   Glass is on the nav, the tab chips and the round buttons; the glow sits behind the content. Nothing moves yet,
+   and each animated piece will bring its own still version for reduced motion. */
+
+@layer base {
+  body {
+    @apply bg-page type-body text-text antialiased;
+  }
+
+  a {
+    @apply text-accent;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-accent;
+    outline-offset: var(--spacing-1);
+  }
+}
+
+/* Floating controls: the card color, partly see-through and blurred over the glow, with a faint accent edge (the
+   border color where color-mix doesn't work). */
+@utility glass {
+  background: color-mix(in srgb, var(--card) var(--glass-fill), transparent);
+  border: 1px solid var(--glass-edge-color, var(--border));
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+/* Mixes set only where color-mix works. Elsewhere glass's edge falls back to the border color and the selected nav
+   link's fill to none: the build's optimizer would otherwise fall back to the full accent for the edge, and to a solid
+   text-colored fill under text-colored text. */
+@supports (color: color-mix(in srgb, red, red)) {
+  :root {
+    --glass-edge-color: color-mix(in srgb, var(--accent) var(--glass-edge), transparent);
+    --selected-fill: color-mix(in srgb, var(--text) var(--selected-mix), transparent);
+  }
+}
+
+/* The current page in the nav: a little of the text color over the glass. */
+@utility selected {
+  background: var(--selected-fill, transparent);
+  color: var(--text);
+}
+
+/* The page's glow: the accent from the top left, a little of the play color from the right. The gradients' sizes and
+   places are the glow's shape, set here; how strong each is comes from the token file. */
+@utility stage-glow {
+  background:
+    radial-gradient(
+      60rem 46rem at -10% -20%,
+      color-mix(in srgb, var(--accent) var(--glow-accent), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      48rem 40rem at 110% 30%,
+      color-mix(in srgb, var(--play) var(--glow-play), transparent),
+      transparent 70%
+    );
+}
+
+/* A trophy not yet earned: its tile drawn mostly in gray, by the token file's amount. Not faded, so its text keeps the
+   contrast it's drawn with. */
+@utility unearned {
+  filter: grayscale(var(--unearned-grayscale));
+}

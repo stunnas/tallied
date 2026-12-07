@@ -2,18 +2,21 @@
 // One trophy on its own, after the approved trophy set: its icon in a `play` outline with its level tally under it (one
 // stroke per level, the fifth striking the four before it; earned strokes in `play`, the rest in the subtle border; a
 // trophy not yet earned has its badge in the subtle border too), then its lines (LINES says which, and why every tile
-// draws the same ones). A header names the card it belongs to. It's drawn the same in every layout but for the
+// draws the same ones). In the levels line, the level reached is drawn in the full text color with a `play` mark under
+// it, as the earned strokes are; nothing is marked before the first level or on a line cut to fit. A header names the card it belongs to. It's drawn the same in every layout but for the
 // header's wordmark, and at the narrow width.
 //
 // It takes figures, not the data file: what each trophy is and how it's earned is core's job (core's TROPHY_GUIDE), and
 // the caller writes the levels line.
 
-import { baseline, Line } from "../card/components.tsx";
+import { baseline, Line, type LinePart } from "../card/components.tsx";
 import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.tsx";
-import { RADIUS, SPACE } from "../card/theme.ts";
+import { CARD, RADIUS, SPACE, STYLES } from "../card/theme.ts";
 import type { Child } from "../jsx/render.ts";
+import type { Fitted } from "../text/measure.ts";
 import { header, headerTexts, lineHeight, stack, WORDMARKS } from "./shared/blocks.tsx";
 import { trophyBadge } from "./shared/trophy-badge.tsx";
+import { LEVELS_SEPARATOR, trophyAbout } from "./shared/trophy-figures.ts";
 import { ICON_GRID } from "./trophy-icons.ts";
 
 export interface TrophyTileFigures {
@@ -27,7 +30,10 @@ export interface TrophyTileFigures {
   readonly detail?: string;
   /** The least it reads from, such as "10 commits or more", said in its alt text; undefined for any amount. */
   readonly from?: string;
-  /** Its levels as written, such as "5 · 10 · 25 · 50 · 100"; undefined for a trophy without levels. */
+  /**
+   * Its levels as written, such as "5 · 10 · 25 · 50 · 100" or "50% · 60% · 70% · 80% · 90%": levels separated by " · ",
+   * so the level reached is marked by its place; undefined for a trophy without levels.
+   */
   readonly levels?: string;
   /** How many levels are drawn as earned, 0 to `maxLevel`. */
   readonly level: number;
@@ -51,27 +57,60 @@ function tally(level: number): Child {
   return level >= 5 ? [...uprights, gate] : [gate, ...uprights];
 }
 
+/** What starts a trophy's levels line, before its levels. */
+const LEVELS_PREFIX = "Levels ";
+
 /** The tile's third line: its levels, or "One level" for a trophy without them. */
 function levelsText(f: TrophyTileFigures): string {
-  return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
+  return f.levels === undefined ? "One level" : `${LEVELS_PREFIX}${f.levels}`;
 }
 
-/** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100". */
-function spoken(levels: string): string {
-  const parts = levels.split(" · ");
-  return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+/**
+ * The levels line in three pieces, before the level reached, the level reached, and after it; undefined for a trophy
+ * without levels or not yet earned. Fitted at the tile's layout, and declared with its texts so its fonts hold them.
+ */
+function reachedPieces(f: TrophyTileFigures): readonly [string, string, string] | undefined {
+  if (f.levels === undefined || f.level === 0) return undefined;
+  const numbers = f.levels.split(LEVELS_SEPARATOR);
+  const i = Math.min(f.level, numbers.length) - 1;
+  const before = `${LEVELS_PREFIX}${numbers.slice(0, i).join(LEVELS_SEPARATOR)}${i > 0 ? LEVELS_SEPARATOR : ""}`;
+  const after = `${i < numbers.length - 1 ? LEVELS_SEPARATOR : ""}${numbers.slice(i + 1).join(LEVELS_SEPARATOR)}`;
+  return [before, numbers[i] ?? "", after];
+}
+
+/** The pieces fitted, the reached one in the full text color, and where it starts and how wide it is in px. */
+function reachedLevel(
+  ctx: LayoutContext,
+  f: TrophyTileFigures,
+  maxWidth: number,
+): { readonly parts: LinePart[]; readonly x: number; readonly width: number } | undefined {
+  const pieces = reachedPieces(f);
+  if (pieces === undefined) return undefined;
+  // An empty piece (after the top level) is drawn as nothing, so it needs no fitting.
+  const fit = (piece: string): Fitted =>
+    piece === "" ? { text: "", cut: false, width: 0 } : ctx.fit("label-mono", piece, maxWidth);
+  const [before, at, after] = pieces;
+  const head = fit(before);
+  const reached = fit(at);
+  // A fitted width includes the spacing after its last character: the mark ends at the last digit.
+  const spacing = STYLES["label-mono"].letterSpacing;
+  return {
+    parts: [{ fitted: head }, { fitted: reached, color: "text.default" }, { fitted: fit(after) }],
+    x: head.width,
+    width: reached.width - spacing,
+  };
 }
 
 function description(f: TrophyTileFigures): string {
-  const parts = [
-    `${f.name}, a trophy on the ${f.card} card: ${f.detail ?? f.about}`,
-    ...(f.from === undefined ? [] : [`from ${f.from}`]),
-    // Listed with commas, as a screen reader reads "·" as a word or not at all.
-    ...(f.levels === undefined ? ["one level"] : [`levels ${spoken(f.levels)}`]),
-  ];
+  // The level reached is named with its number, as the levels line marks it.
+  const reached = reachedPieces(f)?.[1];
   const earned =
-    f.maxLevel === 1 ? (f.level >= 1 ? "Earned." : "Not yet earned.") : `Drawn at level ${f.level} of ${f.maxLevel}.`;
-  return `${parts.join("; ")}. ${earned}`;
+    f.maxLevel === 1
+      ? f.level >= 1
+        ? "Earned."
+        : "Not yet earned."
+      : `Drawn at level ${f.level} of ${f.maxLevel}${reached === undefined ? "" : `: ${reached}`}.`;
+  return `${trophyAbout(f)}. ${earned}`;
 }
 
 function title(f: TrophyTileFigures) {
@@ -93,6 +132,9 @@ export function trophyTile(figures: TrophyTileFigures, look: CardLook): CardSpec
       { style: "title", text: figures.name },
       { style: "body", text: figures.about },
       { style: "label-mono", text: levelsText(figures) },
+      ...(reachedPieces(figures) ?? [])
+        .filter((text) => text !== "")
+        .map((text) => ({ style: "label-mono" as const, text })),
     ],
     layout: (ctx) => stack([header(ctx, title(figures), ctx.width, wordmark), body(ctx, figures)], SPACE[5]),
   };
@@ -124,14 +166,36 @@ function body(ctx: LayoutContext, f: TrophyTileFigures): Layout {
   const drawn = lines.map((line) => {
     const top = y;
     y += lineHeight(line.style) + TILE.lines;
+    const at = baseline(line.style, top);
+    const reached = line.style === "label-mono" && !line.fitted.cut ? reachedLevel(ctx, f, w) : undefined;
+    if (reached === undefined) {
+      return (
+        <Line
+          style={line.style}
+          fitted={line.fitted}
+          x={textX}
+          y={at}
+          {...(line.muted ? { color: "text.muted" as const } : {})}
+        />
+      );
+    }
+    // The level reached: its number in the full text color, with a play-colored mark under it, as the tally's
+    // earned strokes are. The mark is a graphic, so the play color's 3:1 is enough in every preset; the number keeps
+    // the text color's contrast.
+    const markY = at + SPACE[1] + CARD.ruleHeavy / 2;
     return (
-      <Line
-        style={line.style}
-        fitted={line.fitted}
-        x={textX}
-        y={baseline(line.style, top)}
-        {...(line.muted ? { color: "text.muted" as const } : {})}
-      />
+      <>
+        <Line style={line.style} fitted={reached.parts} x={textX} y={at} color="text.muted" />
+        <line
+          class="stroke-play"
+          x1={textX + reached.x}
+          y1={markY}
+          x2={textX + reached.x + reached.width}
+          y2={markY}
+          stroke-width={CARD.ruleHeavy}
+          stroke-linecap="round"
+        />
+      </>
     );
   });
   const badge = (

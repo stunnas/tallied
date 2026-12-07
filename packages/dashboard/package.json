@@ -2,6 +2,22 @@
   "name": "@tallied/dashboard",
   "private": true,
   "type": "module",
-  "description": "The optional static dashboard: a visual editor for the config file.",
-  "exports": "./src/index.ts"
+  "description": "Tallied's static dashboard, published by each run at /dashboard/ beside the cards: a read-only Overview of the deployed tallied.json, styled like the cards' Signal preset. Built for the browser with Bun and Tailwind into the Action's dist/dashboard/ (scripts/build.ts).",
+  "scripts": {
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@tallied/core": "workspace:*",
+    "@tallied/render-cards": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5"
+  }
 }

@@ -44,6 +44,12 @@ describe("workflow", () => {
     expect(lines).toEqual([`::error::100%25 broken%0Asecond line${EOL}`, `Wrote 1 file.${EOL}`]);
   });
 
+  test("warning escapes its message as error does", () => {
+    const { wf, lines } = capture();
+    wf.warning("50% there\n::error::forged");
+    expect(lines).toEqual([`::warning::50%25 there%0A::error::forged${EOL}`]);
+  });
+
   test("setFailed fails the step and logs the error", () => {
     const { wf, lines, failed } = capture();
     wf.setFailed("Nothing was written.");

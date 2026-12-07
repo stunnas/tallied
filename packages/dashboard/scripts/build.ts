@@ -1,0 +1,341 @@
+// Builds the dashboard for the browser: the files the Action ships in dist/dashboard/ and each run publishes at
+// /dashboard/. The Action's build (packages/action/scripts/build.ts) calls it, writes the files and their SHA-256s, and
+// collects the notices of the npm packages bundled into app.js.
+//
+// - index.html: the page, as written in packages/dashboard/index.html.
+// - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode.
+// - app.css: Tailwind, compiled from src/app.css with a theme made from the token file (tailwindTheme below), with
+//   only the classes src/ uses, minified.
+// - theme.css: Signal's colors as CSS variables, dark first, light under prefers-color-scheme: light.
+// - icon.svg: the browser tab's icon, the Tallied mark in the token file's mark colors.
+// - fonts.css: Signal's three faces, the files render-cards keeps (unchanged, under the SIL Open Font License),
+//   embedded as data: URLs, so the page loads nothing from anywhere but its own site.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { compile, optimize } from "@tailwindcss/node";
+import { Scanner } from "@tailwindcss/oxide";
+import {
+  CARD,
+  COLOR_ROLES,
+  type ColorRole,
+  colorRole,
+  colors,
+  FAMILY_TOKEN,
+  type FaceRole,
+  faceFamilies,
+  faceRoleOf,
+  type Mode,
+  RADIUS,
+  SPACE,
+  STYLES,
+  TYPE_STYLES,
+  tokenColor,
+  tokenExtensions,
+  tokenPx,
+  tokenValue,
+} from "@tallied/render-cards";
+import { MARK } from "../src/mark.ts";
+
+const ROOT = join(import.meta.dir, "..", "..", "..");
+const PACKAGE = join(ROOT, "packages", "dashboard");
+const SOURCE = join(PACKAGE, "src");
+const FONTS = join(ROOT, "packages", "render-cards", "fonts");
+
+/** The dashboard's look: the Signal preset. */
+const PRESET = "signal";
+
+/** Roles whose short name differs from the token's: the others drop nothing ("chart.3" → chart-3). */
+const SHORT: Partial<Record<ColorRole, string>> = {
+  "surface.page": "page",
+  "surface.card": "card",
+  "border.subtle": "border",
+  "text.default": "text",
+  "text.muted": "muted",
+};
+/** A role's CSS variable, as the page and Tailwind's colors use it: "surface.page" → --page, "chart.3" → --chart-3. */
+const variable = (role: ColorRole) => `--${SHORT[role] ?? role.replace(".", "-")}`;
+
+interface ManifestFamily {
+  readonly folder: string;
+  readonly license: { readonly file: string };
+  readonly files: readonly { readonly file: string; readonly axes?: { readonly wght?: readonly number[] } }[];
+}
+
+/** Each face Signal uses: its family, file, weight range and license, from render-cards' fonts/fonts.json. */
+export function dashboardFonts(): { family: string; file: string; weights: string; license: string }[] {
+  const manifest = JSON.parse(readFileSync(join(FONTS, "fonts.json"), "utf8")) as {
+    readonly families: Readonly<Record<string, ManifestFamily>>;
+  };
+  const families = faceFamilies(PRESET);
+  return [...new Set((["display", "text", "mono"] as const).map((role) => families[role]))].map((family) => {
+    const entry = manifest.families[family];
+    const face = entry?.files[0];
+    const wght = face?.axes?.wght;
+    if (entry === undefined || face === undefined || wght === undefined || entry.files.length !== 1) {
+      throw new Error(`fonts.json has no single variable file for ${family}.`);
+    }
+    return {
+      family,
+      file: join(FONTS, entry.folder, face.file),
+      weights: `${wght[0]} ${wght[wght.length - 1]}`,
+      license: join(FONTS, entry.folder, entry.license.file),
+    };
+  });
+}
+
+function variables(mode: Mode, indent: string): string {
+  const values = colors(PRESET, mode);
+  return COLOR_ROLES.map((role) => `${indent}${variable(role)}: ${values[role]};`).join("\n");
+}
+
+export function dashboardThemeCss(): string {
+  return (
+    "/* Signal's colors, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts. */\n" +
+    `:root {\n  color-scheme: dark;\n${variables("dark", "  ")}\n}\n\n` +
+    `@media (prefers-color-scheme: light) {\n  :root {\n    color-scheme: light;\n${variables("light", "    ")}\n  }\n}\n`
+  );
+}
+
+export function fontsCss(): string {
+  const faces = dashboardFonts().map(({ family, file, weights }) => {
+    const data = readFileSync(file).toString("base64");
+    return `@font-face {\n  font-family: "${family}";\n  font-weight: ${weights};\n  font-display: swap;\n  src: url("data:font/ttf;base64,${data}") format("truetype");\n}`;
+  });
+  return `/* Signal's faces, unchanged, under the SIL Open Font License 1.1 (THIRD-PARTY-LICENSES.txt). */\n${faces.join("\n\n")}\n`;
+}
+
+const rem = (px: number) => `${px / 16}rem`;
+/** A token key as a CSS name: "trophyGrid" → "trophy-grid". */
+const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const STACK: Record<FaceRole, string> = {
+  display: "system-ui, sans-serif",
+  text: "system-ui, sans-serif",
+  mono: "ui-monospace, monospace",
+};
+
+/** Each of `keys` as a percent, 0 to 100, from a token group's $extensions; `where` names it in the error. */
+export const percents = <K extends string>(where: string, value: unknown, keys: readonly K[]): Record<K, number> =>
+  Object.fromEntries(
+    keys.map((key) => {
+      const n = (value as Readonly<Record<string, unknown>> | undefined)?.[key];
+      if (typeof n !== "number" || n < 0 || n > 100) throw new Error(`${where}.${key} isn't a percent.`);
+      return [key, n];
+    }),
+  ) as Record<K, number>;
+export const number = (where: string, value: unknown): number => {
+  if (typeof value !== "number") throw new Error(`${where} isn't a number.`);
+  return value;
+};
+
+/** The dashboard's component tokens (the token file's dashboard group): px, percents, colors, color roles and face
+ * roles. */
+export function dashboardTokens() {
+  const d = (name: string) => tokenPx(`dashboard.${name}`);
+  const ext = tokenExtensions("dashboard");
+  const total = tokenExtensions("dashboard.total");
+  const status = ext["tallied.status"] as Readonly<Record<string, unknown>> | undefined;
+  return {
+    layout: {
+      page: d("page-width"),
+      problem: d("problem-width"),
+      heroFigures: d("hero-figures-width"),
+      heroFiguresMin: d("hero-figures-min-width"),
+      factsMin: d("facts-min-width"),
+      card: CARD.widths.wide,
+      cardNarrow: CARD.widths.narrow,
+      trophyTile: d("trophy-tile-width"),
+    },
+    controls: {
+      touch: d("touch"),
+      tab: d("tab-height"),
+      round: d("round-button"),
+      trophyGrid: d("trophy-grid-height"),
+    },
+    trophies: percents("tallied.trophies", ext["tallied.trophies"], ["unearned-grayscale"] as const),
+    breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
+    glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
+    glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
+    selected: number("tallied.selected", ext["tallied.selected"]),
+    mark: {
+      square: tokenColor("dashboard.mark-square"),
+      stroke: tokenColor("dashboard.mark-stroke"),
+      strike: tokenColor("dashboard.mark-strike"),
+    },
+    markSize: d("mark-size"),
+    status: {
+      fresh: colorRole("tallied.status.fresh", status?.fresh),
+      stale: colorRole("tallied.status.stale", status?.stale),
+    },
+    total: {
+      face: faceRoleOf("dashboard.total.font-family"),
+      min: d("total.font-size-min"),
+      max: d("total.font-size-max"),
+      fluid: number("tallied.fluid", total["tallied.fluid"]),
+      weight: number("total.font-weight", tokenValue("dashboard.total.font-weight.$value")),
+      leading: number("tallied.line-height-ratio", total["tallied.line-height-ratio"]),
+      tracking: number("tallied.letter-spacing-em", total["tallied.letter-spacing-em"]),
+      glow: d("total-glow-blur"),
+    },
+    wordmark: {
+      face: faceRoleOf("dashboard.wordmark.font-family"),
+      size: d("wordmark.font-size"),
+      lineHeight: d("wordmark.line-height"),
+      weight: number("wordmark.font-weight", tokenValue("dashboard.wordmark.font-weight.$value")),
+    },
+  };
+}
+
+/** The media query below the wide breakpoint, where the page is a phone's and shows the narrow cards. */
+export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.wide)})`;
+
+/**
+ * Tailwind's theme, made from the token file, with Tailwind's own default theme left out: colors are the theme.css
+ * variables (so they follow light and dark), spacing is the space scale (p-5 is space.5, 16px), rounded-* the radius
+ * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
+ * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
+ * where its parts sit side by side), the mark's colors and size, the status dot's colors, the Trophies tab's tile
+ * width and grid height, the glass, glow, selected-link and unearned-trophy amounts,
+ * and type-total and type-wordmark.
+ */
+export function tailwindTheme(): string {
+  const families = faceFamilies(PRESET);
+  const t = dashboardTokens();
+  const lines = [
+    "@theme inline {",
+    ...COLOR_ROLES.map((role) => `  --color${variable(role).slice(1)}: var(${variable(role)});`),
+    "  --color-transparent: transparent;",
+    ...Object.entries(t.mark).map(([part, value]) => `  --color-mark-${part}: ${value};`),
+    ...Object.entries(t.status).map(([state, role]) => `  --color-status-${state}: var(${variable(role)});`),
+    "  --spacing-0: 0;",
+    ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),
+    ...Object.entries(t.controls).map(([name, px]) => `  --spacing-${kebab(name)}: ${rem(px)};`),
+    `  --spacing-mark: ${rem(t.markSize)};`,
+    ...Object.entries(t.layout).map(([name, px]) => `  --container-${kebab(name)}: ${rem(px)};`),
+    ...Object.entries(RADIUS).map(([name, px]) => `  --radius-${name}: ${name === "full" ? "9999px" : rem(px)};`),
+    ...(Object.keys(STACK) as FaceRole[]).map(
+      (role) => `  --font-${FAMILY_TOKEN[role]}: "${families[role]}", ${STACK[role]};`,
+    ),
+    ...Object.entries(t.breakpoints).map(([name, px]) => `  --breakpoint-${name}: ${rem(px)};`),
+    "}",
+    ":root {",
+    `  --glass-fill: ${t.glass.fill}%;`,
+    `  --glass-edge: ${t.glass.edge}%;`,
+    `  --glass-blur: ${rem(t.glass.blur)};`,
+    `  --glow-accent: ${t.glow.accent}%;`,
+    `  --glow-play: ${t.glow.play}%;`,
+    `  --glow-total: ${t.glow.total}%;`,
+    `  --selected-mix: ${t.selected}%;`,
+    `  --unearned-grayscale: ${t.trophies["unearned-grayscale"] / 100};`,
+    "}",
+    ...TYPE_STYLES.map((style) => {
+      const s = STYLES[style];
+      return [
+        `@utility type-${style} {`,
+        `  font-family: var(--font-${FAMILY_TOKEN[s.role]});`,
+        `  font-size: ${rem(s.size)};`,
+        `  line-height: ${rem(s.lineHeight)};`,
+        `  font-weight: ${s.weight};`,
+        `  letter-spacing: ${s.letterSpacing === 0 ? "normal" : `${s.letterSpacing / s.size}em`};`,
+        "}",
+      ].join("\n");
+    }),
+    [
+      "@utility type-total {",
+      `  font-family: var(--font-${FAMILY_TOKEN[t.total.face]});`,
+      `  font-size: clamp(${rem(t.total.min)}, ${t.total.fluid}vw, ${rem(t.total.max)});`,
+      `  font-weight: ${t.total.weight};`,
+      `  line-height: ${t.total.leading};`,
+      `  letter-spacing: ${t.total.tracking}em;`,
+      `  text-shadow: 0 0 ${rem(t.total.glow)} color-mix(in srgb, var(--accent) var(--glow-total), transparent);`,
+      "}",
+    ].join("\n"),
+    [
+      "@utility type-wordmark {",
+      `  font-family: var(--font-${FAMILY_TOKEN[t.wordmark.face]});`,
+      `  font-size: ${rem(t.wordmark.size)};`,
+      `  line-height: ${rem(t.wordmark.lineHeight)};`,
+      `  font-weight: ${t.wordmark.weight};`,
+      "}",
+    ].join("\n"),
+  ];
+  return lines.join("\n");
+}
+
+/** Compiles src/app.css with the token theme, keeping only the classes src/ uses. */
+async function styles(): Promise<string> {
+  // Tailwind's reset and utilities without its default theme, so the token theme is the only one.
+  const input = [
+    "@layer theme, base, components, utilities;",
+    '@import "tailwindcss/preflight.css" layer(base);',
+    '@import "tailwindcss/utilities.css" layer(utilities);',
+    tailwindTheme(),
+    readFileSync(join(SOURCE, "app.css"), "utf8"),
+  ].join("\n");
+  const compiler = await compile(input, { base: SOURCE, onDependency: () => {} });
+  const scanner = new Scanner({
+    sources: [
+      { base: SOURCE, pattern: "**/*.{ts,tsx}", negated: false },
+      { base: SOURCE, pattern: "**/*.test.{ts,tsx}", negated: true },
+    ],
+  });
+  return optimize(compiler.build(scanner.scan()), { minify: true }).code;
+}
+
+/** Bundles src/main.tsx for the browser; `minify` false keeps Bun's module comments, which name each package. */
+async function bundle(minify: boolean): Promise<string> {
+  const result = await Bun.build({
+    entrypoints: [join(SOURCE, "main.tsx")],
+    target: "browser",
+    format: "esm",
+    minify,
+    // The narrow cards' media query comes from the token file, as the layout's breakpoint does (src/env.d.ts).
+    define: { "process.env.NODE_ENV": '"production"', NARROW_MEDIA: JSON.stringify(narrowMedia()) },
+  });
+  if (!result.success) {
+    for (const log of result.logs) console.error(log);
+    throw new Error("The dashboard didn't build.");
+  }
+  const js = result.outputs.find((output) => output.path.endsWith(".js"));
+  if (js === undefined || result.outputs.length !== 1) throw new Error("The dashboard's build didn't make one app.js.");
+  return js.text();
+}
+
+/** Tailwind's package folder: its reset and utility rules are compiled into app.css, so its notice ships too. */
+export const TAILWIND = join(PACKAGE, "node_modules", "tailwindcss");
+
+/** The browser tab's icon: the Tallied mark from src/mark.ts, which the header draws too, in the mark colors. */
+export function iconSvg(): string {
+  const { mark } = dashboardTokens();
+  const { square, stroke, tallies, strike } = MARK;
+  const line = ([x1, y1, x2, y2]: readonly number[]) => `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK.viewBox}">`,
+    `<rect x="${square.x}" y="${square.y}" width="${square.size}" height="${square.size}" rx="${square.radius}" fill="${mark.square}"/>`,
+    `<path d="${stroke.d}" fill="none" stroke="${mark.stroke}" stroke-width="${stroke.width}" stroke-linecap="round"/>`,
+    `<g stroke="${mark.square}" stroke-width="${tallies.width}">${tallies.lines.map((l) => `<line ${line(l)}/>`).join("")}</g>`,
+    `<line ${line(strike.line)} stroke="${mark.strike}" stroke-width="${strike.width}" stroke-linecap="round"/>`,
+    "</svg>",
+    "",
+  ].join("\n");
+}
+
+export interface DashboardBuild {
+  /** Each file by its name in dist/dashboard/, as text. */
+  readonly files: ReadonlyMap<string, string>;
+  /** The unminified bundle, whose module comments name each npm package bundled into app.js. */
+  readonly unminified: string;
+}
+
+export async function buildDashboard(): Promise<DashboardBuild> {
+  const [shipped, readable, css] = await Promise.all([bundle(true), bundle(false), styles()]);
+  const files = new Map<string, string>([
+    ["index.html", readFileSync(join(PACKAGE, "index.html"), "utf8")],
+    ["app.js", shipped],
+    ["app.css", css],
+    ["theme.css", dashboardThemeCss()],
+    ["fonts.css", fontsCss()],
+    ["icon.svg", iconSvg()],
+  ]);
+  return { files, unminified: readable };
+}

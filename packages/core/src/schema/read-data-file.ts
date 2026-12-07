@@ -9,11 +9,17 @@ import { type DataFile, DataFileSchema } from "./data-file.ts";
 import { anonymousLabelNumber } from "./fields.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
 import { calendarIssues, isCalendarDate, isTimeZone, publishingIssues, repoKey } from "./rules.ts";
-import { versionIssue } from "./version.ts";
+import { fileVersion, type VersionCheck, versionIssue } from "./version.ts";
 
 export const MAX_DATA_FILE_BYTES = 64 * 1024 * 1024;
 
-export function readDataFile(text: string): Parsed<DataFile> {
+/** readDataFile's result. A file whose schema version this build can't read also says how it compares: older, newer or
+ * invalid. */
+export type DataFileRead =
+  | Parsed<DataFile>
+  | { readonly ok: false; readonly issues: Issue[]; readonly version: Exclude<VersionCheck["kind"], "current"> };
+
+export function readDataFile(text: string): DataFileRead {
   if (new TextEncoder().encode(text).length > MAX_DATA_FILE_BYTES) {
     return fail("", `is larger than ${MAX_DATA_FILE_BYTES} bytes`);
   }
@@ -24,8 +30,9 @@ export function readDataFile(text: string): Parsed<DataFile> {
     if (error instanceof SyntaxError) return fail("", "is not valid JSON");
     throw error;
   }
-  const version = versionIssue(value);
-  if (version !== undefined) return { ok: false, issues: [version] };
+  const version = fileVersion(value);
+  const issue = versionIssue(version);
+  if (issue !== undefined && version.kind !== "current") return { ok: false, issues: [issue], version: version.kind };
   const issues = schemaIssues(DataFileSchema, value);
   if (issues.length > 0) return { ok: false, issues };
   const file = value as DataFile;

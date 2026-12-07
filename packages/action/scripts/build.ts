@@ -1,11 +1,17 @@
 // Builds the Action bundle, dist/index.js, and the license notices of the third-party code inside it,
 // dist/THIRD-PARTY-LICENSES.txt: each bundled npm package, each vendored file listed in VENDORED, and each inlined part
-// listed in INLINED. CI runs it and fails if either file differs from what's committed.
+// listed in INLINED. It first builds the dashboard (packages/dashboard/scripts/build.ts) into dist/dashboard/, with its
+// own THIRD-PARTY-LICENSES.txt (the npm packages and vendored files bundled into app.js, and the fonts), and writes each
+// dashboard file's SHA-256 to src/dashboard-files.json, which the bundle carries: a run publishes the dashboard and
+// skips the leak test only for files that match it exactly (src/dashboard.ts). CI runs it and fails if any of these
+// files differs from what's committed.
 //
 // Usage: bun run build (from the repo root)
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { buildDashboard, dashboardFonts, TAILWIND } from "../../dashboard/scripts/build.ts";
 
 const DIST = "packages/action/dist";
 
@@ -48,6 +54,94 @@ const INLINED = [
   },
 ];
 
+const RULE = `\n${"-".repeat(80)}\n\n`;
+
+/** An npm package's notice from its folder: name, version and license, then its license file, with `note` if given. */
+function packageNotice(folder: string, note?: string): string {
+  const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as {
+    name: string;
+    version: string;
+    license?: string;
+  };
+  const licenseFile = readdirSync(folder).find((name) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(name));
+  if (licenseFile === undefined) throw new Error(`${manifest.name} has no license file to copy into the notices.`);
+  const text = readFileSync(join(folder, licenseFile), "utf8").trim();
+  return `${manifest.name} ${manifest.version} (${manifest.license ?? "see below"})${note === undefined ? "" : `, ${note}`}\n\n${text}\n`;
+}
+
+/**
+ * The notices for a bundle's text: each npm package Bun marks with a `// <path>` module comment, each VENDORED file and
+ * each INLINED module found in it. With `allVendored`, a VENDORED file missing from the bundle stops the build, so a
+ * stale list is caught; the dashboard's bundle holds only some of them.
+ */
+function noticesOf(bundle: string, allVendored: boolean): { readonly parts: string[]; readonly packages: number } {
+  // Bun marks each bundled module with a `// <path>` comment; a package's path starts with its folder in node_modules.
+  const PACKAGE = /^\/\/ (node_modules\/\.bun\/[^/]+\/node_modules\/(?:@[^/]+\/)?[^/]+)\//gm;
+  const folders = [...new Set([...bundle.matchAll(PACKAGE)].map((m) => m[1] ?? ""))].sort();
+  // Every module comment under node_modules must name a package, so a change in Bun's comments or the install layout
+  // fails the build instead of leaving a package's notice out.
+  const moduleComments = bundle.match(/^\/\/ node_modules\//gm)?.length ?? 0;
+  const packageComments = [...bundle.matchAll(PACKAGE)].length;
+  // Both bundles always hold core's yaml and typebox, so finding no package at all means the comments changed.
+  if (moduleComments !== packageComments || folders.length === 0) {
+    console.error(`${moduleComments - packageComments} bundled module(s) under node_modules don't name a package.`);
+    process.exit(1);
+  }
+  const notices = folders.map((folder) => packageNotice(folder));
+  // A vendored file shows up in the bundle as its own `// <path>` module comment.
+  const vendored = VENDORED.filter((v) => {
+    const found = bundle.includes(`\n// ${v.file}\n`);
+    if (!found && allVendored) {
+      console.error(`${v.file} isn't in the bundle: remove it from VENDORED, or check Bun's module comments.`);
+      process.exit(1);
+    }
+    return found;
+  }).map((v) => `${v.name} (${v.file})\n\n${readFileSync(v.license, "utf8").trim()}\n`);
+  // Modules that share a license file share one notice, naming each, so the same text isn't written twice.
+  const inlinedByLicense = new Map<string, (typeof INLINED)[number][]>();
+  for (const i of INLINED.filter((i) => bundle.includes(`\n// ${i.module}\n`))) {
+    inlinedByLicense.set(i.license, [...(inlinedByLicense.get(i.license) ?? []), i]);
+  }
+  const inlined = [...inlinedByLicense].map(
+    ([license, items]) =>
+      `${items.map((i) => `${i.name} (inlined into ${i.module})`).join("\n")}\n\n${readFileSync(license, "utf8").trim()}\n`,
+  );
+  // Inlined wasm starts with its magic bytes, "AGFzbQ" in base64: if the bundle holds some but no INLINED module was
+  // found, Bun's module comments changed and a notice would be left out.
+  if (bundle.includes("AGFzbQ") && inlined.length === 0) {
+    console.error("The bundle holds inlined wasm but no INLINED module: check Bun's module comments.");
+    process.exit(1);
+  }
+  return { parts: [...notices, ...vendored, ...inlined], packages: folders.length };
+}
+
+// The dashboard first, since the bundle carries its files' SHA-256s.
+const DASHBOARD = join(DIST, "dashboard");
+const dashboard = await buildDashboard();
+const dashboardNotices = noticesOf(dashboard.unminified, false);
+const fonts = dashboardFonts().map(
+  ({ family, file, license }) =>
+    `${family} (${relative(".", file).replaceAll("\\", "/")}), embedded unchanged in fonts.css\n\n${readFileSync(license, "utf8").trim()}\n`,
+);
+const dashboardFiles = new Map(dashboard.files);
+dashboardFiles.set(
+  "THIRD-PARTY-LICENSES.txt",
+  [
+    "Third-party code and fonts in the dashboard's files, with each part's license.\n",
+    ...dashboardNotices.parts,
+    packageNotice(TAILWIND, "its reset and utility rules compiled into app.css"),
+    ...fonts,
+  ].join(RULE),
+);
+rmSync(DASHBOARD, { recursive: true, force: true });
+mkdirSync(DASHBOARD, { recursive: true });
+const hashes: Record<string, string> = {};
+for (const [name, text] of [...dashboardFiles].sort(([a], [b]) => a.localeCompare(b))) {
+  writeFileSync(join(DASHBOARD, name), text);
+  hashes[name] = createHash("sha256").update(text).digest("hex");
+}
+writeFileSync("packages/action/src/dashboard-files.json", `${JSON.stringify(hashes, null, 2)}\n`);
+
 const result = await Bun.build({
   entrypoints: ["packages/action/src/entry.ts"],
   target: "node",
@@ -60,58 +154,10 @@ if (!result.success) {
   process.exit(1);
 }
 
-// Bun marks each bundled module with a `// <path>` comment; a package's path starts with its folder in node_modules.
 const bundle = readFileSync(join(DIST, "index.js"), "utf8");
-const PACKAGE = /^\/\/ (node_modules\/\.bun\/[^/]+\/node_modules\/(?:@[^/]+\/)?[^/]+)\//gm;
-const folders = [...new Set([...bundle.matchAll(PACKAGE)].map((m) => m[1] ?? ""))].sort();
-// Every module comment under node_modules must name a package, so a change in Bun's comments or the install layout
-// fails the build instead of leaving a package's notice out.
-const moduleComments = bundle.match(/^\/\/ node_modules\//gm)?.length ?? 0;
-const packageComments = [...bundle.matchAll(PACKAGE)].length;
-// The bundle always holds core's yaml and typebox, so finding no package at all means the comments changed.
-if (moduleComments !== packageComments || folders.length === 0) {
-  console.error(`${moduleComments - packageComments} bundled module(s) under node_modules don't name a package.`);
-  process.exit(1);
-}
-
-const notices = folders.map((folder) => {
-  const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as {
-    name: string;
-    version: string;
-    license?: string;
-  };
-  const licenseFile = readdirSync(folder).find((name) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(name));
-  if (licenseFile === undefined) throw new Error(`${manifest.name} has no license file to copy into the notices.`);
-  const text = readFileSync(join(folder, licenseFile), "utf8").trim();
-  return `${manifest.name} ${manifest.version} (${manifest.license ?? "see below"})\n\n${text}\n`;
-});
-
-// A vendored file shows up in the bundle as its own `// <path>` module comment.
-const vendored = VENDORED.map((v) => {
-  if (!bundle.includes(`\n// ${v.file}\n`)) {
-    console.error(`${v.file} isn't in the bundle: remove it from VENDORED, or check Bun's module comments.`);
-    process.exit(1);
-  }
-  return `${v.name} (${v.file})\n\n${readFileSync(v.license, "utf8").trim()}\n`;
-});
-
-// Modules that share a license file share one notice, naming each, so the same text isn't written twice.
-const inlinedByLicense = new Map<string, (typeof INLINED)[number][]>();
-for (const i of INLINED.filter((i) => bundle.includes(`\n// ${i.module}\n`))) {
-  inlinedByLicense.set(i.license, [...(inlinedByLicense.get(i.license) ?? []), i]);
-}
-const inlined = [...inlinedByLicense].map(
-  ([license, items]) =>
-    `${items.map((i) => `${i.name} (inlined into ${i.module})`).join("\n")}\n\n${readFileSync(license, "utf8").trim()}\n`,
-);
-// Inlined wasm starts with its magic bytes, "AGFzbQ" in base64: if the bundle holds some but no INLINED module was
-// found, Bun's module comments changed and a notice would be left out.
-if (bundle.includes("AGFzbQ") && inlined.length === 0) {
-  console.error("The bundle holds inlined wasm but no INLINED module: check Bun's module comments.");
-  process.exit(1);
-}
-
+const indexNotices = noticesOf(bundle, true);
 const header = "Third-party code bundled into dist/index.js, with each part's license.\n";
-const parts = [header, ...notices, ...vendored, ...inlined];
-writeFileSync(join(DIST, "THIRD-PARTY-LICENSES.txt"), parts.join(`\n${"-".repeat(80)}\n\n`));
-console.log(`Built ${DIST}/index.js with ${folders.length} package(s) and ${vendored.length} vendored file(s).`);
+writeFileSync(join(DIST, "THIRD-PARTY-LICENSES.txt"), [header, ...indexNotices.parts].join(RULE));
+console.log(
+  `Built ${DIST}/index.js with ${indexNotices.packages} package(s), and ${DASHBOARD}/ with ${dashboardFiles.size} file(s) and ${dashboardNotices.packages} package(s).`,
+);

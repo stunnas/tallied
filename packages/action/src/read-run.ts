@@ -1,7 +1,7 @@
 // The `read` command's work: config text in, the files to publish out, with no file or network access of its own except
 // the cards' fonts, read from the folder and the remote source `cards` gives. It reads the
 // config, publishes the data file from what was collected, and checks everything before anything leaves the job: the
-// leak test on every file and on the run summary, the card check on every card, and the data file against the size
+// leak test on every file but the dashboard's exact copies of its build (dashboard.ts says why) and on the run summary, the card check on every card, and the data file against the size
 // its readers accept. Any problem stops the run.
 //
 // The widening gate (core's widening.ts) decides which config is published: the config as written when the owner
@@ -34,6 +34,7 @@ import {
   wideningChanges,
 } from "@tallied/core";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
+import { isBuiltDashboardFile } from "./dashboard.ts";
 import { cardViolationProblem, drawCards } from "./draw-cards.ts";
 
 import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
@@ -70,6 +71,8 @@ export interface ReadRunInput {
   readonly maxDataFileBytes?: number;
   /** Where the cards' fonts come from and where they'll be served; without it, the run draws no cards. */
   readonly cards?: CardsInput;
+  /** The dashboard's files to publish beside the data file (dashboard.ts); without them, no dashboard. */
+  readonly dashboard?: readonly OutputFile[];
 }
 
 export interface CardsInput {
@@ -152,7 +155,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
           fontsDir: input.cards.fontsDir,
           remote: input.cards.remote,
         });
-  files.push(...(drawn?.files ?? []));
+  files.push(...(drawn?.files ?? []), ...(input.dashboard ?? []));
   const baseline: BaselineState =
     input.baseline ??
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
@@ -176,7 +179,10 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
       config,
       dataFile,
       files: [
-        ...files.map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
+        // The dashboard's files exactly as the Action's build wrote them hold no data; any other file is scanned.
+        ...files
+          .filter((file) => !isBuiltDashboardFile(file))
+          .map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
         { path: SUMMARY_PATH, text: summary },
       ],
       dataFilePath: DATA_FILE_PATH,
