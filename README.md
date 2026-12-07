@@ -530,8 +530,9 @@ embedded, and a Content-Security-Policy allows only the site's own files. Its fi
 `packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`).
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
-page, on a local copy of a Pages site: the figures, the stat deck's keyboard and buttons, alt texts, the problem
-states, the layout from 320 to 1440 px, and light and dark. CI runs them on every PR.
+page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, alt
+texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
+violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
 the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those
