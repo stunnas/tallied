@@ -72,6 +72,9 @@ jobs:
           [ -z "$changed" ] || { echo "packages/action/dist or its dashboard hashes don't match their source: run bun run build and commit them." >&2; exit 1; }
       - name: The Action bundle runs under Node (read, then write to a local repo)
         run: node packages/action/scripts/smoke.ts
+      # The runner's own Google Chrome: Playwright downloads no browser. The dashboard was just built above.
+      - name: The dashboard works in a browser (Playwright, against the built page)
+        run: bun run e2e
       - name: commitlint rejects plain messages, unknown types and messages it skips by default
         run: |
           for message in 'Revert "ci: x"' "Merge branch 'x'" 'fixup! ci: x' 'v1.2.3' 'add a check' 'nope: add a check'; do
