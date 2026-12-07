@@ -1,7 +1,7 @@
 // Finds the file and axis settings for a face at a weight: from fonts/fonts.json, the font files Tallied ships, taken
 // from github.com/google/fonts (see scripts/font-manifest.ts), or from fonts/remote.json, the fonts for other scripts
-// a run downloads when a card needs them (remote.ts). A variable font is pinned at the weight, clamped to its range;
-// a family of static files gives the file nearest the weight.
+// a run downloads when a card needs them (remote-fonts.ts lists them, remote.ts downloads them). A variable font is
+// pinned at the weight, clamped to its range; a family of static files gives the file nearest the weight.
 
 import { readFile } from "node:fs/promises";
 import manifest from "../../fonts/fonts.json";
@@ -21,7 +21,7 @@ interface ManifestFamily {
 
 const FAMILIES = manifest.families as unknown as Readonly<Record<string, ManifestFamily>>;
 
-/** Every family with files in fonts/; the remote families are in remote.ts. */
+/** Every family with files in fonts/; the remote families are in remote-fonts.ts. */
 export const FONT_FAMILIES: readonly string[] = Object.keys(FAMILIES);
 
 export interface FaceChoice {

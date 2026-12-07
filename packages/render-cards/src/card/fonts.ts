@@ -3,7 +3,7 @@
 // Each style draws through a chain of faces: the preset's face for the style's role (display, text or mono), then the
 // preset's other faces, at the style's weight, so a character its own face lacks falls back to another embedded face
 // first (measure.ts). When the style's text has characters none of those covers, and a remote source is given, the
-// remote fonts that cover them come next, in remote.ts's order (Arabic, Hebrew, Chinese, Japanese, Korean, emoji),
+// remote fonts that cover them come next, in remote-fonts.ts's order (Arabic, Hebrew, Chinese, Japanese, Korean, emoji),
 // downloaded only then. After them comes the generic family, for characters no embedded face covers.
 //
 // Measuring needs a face before the card's final text is known, since fitting decides it, so it takes two passes:
@@ -65,7 +65,7 @@ function chainFor(preset: Preset, style: TypeStyle): FaceRequest[] {
 const keyOf = (request: FaceRequest) => `${request.family}|${request.weight}|${request.opticalSize ?? ""}`;
 
 /**
- * The remote fonts that draw the graphemes in `texts` that no face in `chain` covers, in remote.ts's order: for each
+ * The remote fonts that draw the graphemes in `texts` that no face in `chain` covers, in remote-fonts.ts's order: for each
  * code point none of the chain's faces has, the first remote font that covers it.
  */
 function remoteFontsFor(chain: readonly Face[], texts: Iterable<string>): RemoteFont[] {
