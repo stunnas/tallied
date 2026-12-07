@@ -12,6 +12,7 @@ import { MAX_FONT_URL_CHARS } from "../check/allow.ts";
 import { checkCard } from "../check/check-card.ts";
 import { chooseFace, FONT_FAMILIES, readFontFile, subsetFace } from "./faces.ts";
 import { fontFace } from "./font-face.ts";
+import { toBase64 } from "./harfbuzz-instance.ts";
 import { HARFBUZZ_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
 import { remoteFont } from "./remote.ts";
 import { subsetFont } from "./subset.ts";
@@ -300,4 +301,18 @@ console.log(Buffer.from(face.bytes).toString("base64"));`,
       rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe("toBase64", () => {
+  test("writes what Node's Buffer writes, for a whole font, an empty array, odd lengths and long inputs", () => {
+    const font = readFileSync(new URL("geist/Geist[wght].ttf", FONTS));
+    for (const bytes of [
+      new Uint8Array(font),
+      new Uint8Array(0),
+      new Uint8Array([0, 255, 1]),
+      new Uint8Array(font.subarray(0, 0x8000 + 1)),
+    ]) {
+      expect(toBase64(bytes)).toBe(Buffer.from(bytes).toString("base64"));
+    }
+  });
 });
