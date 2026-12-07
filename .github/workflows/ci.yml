@@ -65,11 +65,11 @@ jobs:
           node-version: 24 # the runtime action.yml names
       - name: Tests
         run: bun run test
-      - name: The committed Action bundle is what its source builds, byte for byte
+      - name: The committed Action bundle and dashboard are what their source builds, byte for byte
         run: |
           bun run --silent build > /dev/null
-          changed=$(git status --porcelain -- packages/action/dist)
-          [ -z "$changed" ] || { echo "packages/action/dist doesn't match its source: run bun run build and commit it." >&2; exit 1; }
+          changed=$(git status --porcelain -- packages/action/dist packages/action/src/dashboard-files.json)
+          [ -z "$changed" ] || { echo "packages/action/dist or its dashboard hashes don't match their source: run bun run build and commit them." >&2; exit 1; }
       - name: The Action bundle runs under Node (read, then write to a local repo)
         run: node packages/action/scripts/smoke.ts
       - name: commitlint rejects plain messages, unknown types and messages it skips by default
