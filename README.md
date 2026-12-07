@@ -233,6 +233,7 @@ the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version
 | `bun run examples`                                         | Redraws the gallery in `examples/`; a test fails when it's out of date                 |
 | `bun run build`                                            | Rebuilds the Action bundle, the dashboard and their notices in `packages/action/dist/` |
 | `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                          |
+| `bun run e2e`                                              | Runs the dashboard's browser tests in your installed Chrome, after `bun run build`     |
 | `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size           |
 | `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included                    |
 | `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with an App installation token on public repos only        |
@@ -526,6 +527,10 @@ takes each card's alt text from `cards/README.md`. It loads nothing from anywher
 embedded, and a Content-Security-Policy allows only the site's own files. Its files are built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
 `packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`).
+
+Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
+page, on a local copy of a Pages site: the figures, the stat deck's keyboard and buttons, alt texts, the problem
+states, the layout from 320 to 1440 px, and light and dark. CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
 the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those
