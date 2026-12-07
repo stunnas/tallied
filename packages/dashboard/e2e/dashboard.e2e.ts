@@ -24,7 +24,7 @@ async function open(page: Page, site: string): Promise<void> {
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const card = (page: Page) => page.getByRole("tabpanel").getByRole("img");
-const live = (page: Page) => page.locator("[aria-live=polite]");
+const live = (page: Page) => page.locator("#deck-said");
 /**
  * Every element in the header and main whose box runs past the window, by tag and class. The page clips sideways
  * overflow, so the document never scrolls: each box is measured instead. Left out: the tab chips, which scroll
@@ -77,17 +77,17 @@ test.describe("the Overview", () => {
   test("without the run's snippet, each card is named by its tab, and there's no Split tab", async ({ page }) => {
     await open(page, "no-snippet");
     await expect(card(page)).toHaveAccessibleName("Activity card");
-    await expect(page.getByRole("tab")).toHaveCount(6);
+    await expect(page.getByRole("tab")).toHaveCount(7);
   });
 
   test("the Split card's tab shows only once the run publishes that card", async ({ page }) => {
     await open(page, "full");
-    await expect(page.getByRole("tab")).toHaveCount(7);
+    await expect(page.getByRole("tab")).toHaveCount(8);
     await expect(tab(page, "Public and private")).toBeVisible();
     await open(page, "no-split");
     // The snippet has arrived (its alt texts are in use), and still no Split tab.
     await expect(card(page)).toHaveAccessibleName(runAlt("activity"));
-    await expect(page.getByRole("tab")).toHaveCount(6);
+    await expect(page.getByRole("tab")).toHaveCount(7);
     await expect(tab(page, "Public and private")).toHaveCount(0);
   });
 });
@@ -102,9 +102,9 @@ test.describe("the stat deck", () => {
     await expect(tab(page, "Activity")).toBeFocused();
     const tabindexes = async () =>
       page.getByRole("tab").evaluateAll((tabs) => tabs.map((t) => t.getAttribute("tabindex")));
-    expect(await tabindexes()).toEqual(["0", "-1", "-1", "-1", "-1", "-1", "-1"]);
+    expect(await tabindexes()).toEqual(["0", "-1", "-1", "-1", "-1", "-1", "-1", "-1"]);
     await page.keyboard.press("ArrowRight");
-    expect(await tabindexes()).toEqual(["-1", "0", "-1", "-1", "-1", "-1", "-1"]);
+    expect(await tabindexes()).toEqual(["-1", "0", "-1", "-1", "-1", "-1", "-1", "-1"]);
     // Past the buttons beside the tabs (shown on wider screens) to the panel, which is named by its tab; Tab never
     // lands on another tab on the way.
     for (let presses = 0; presses < 4; presses++) {
@@ -117,7 +117,7 @@ test.describe("the stat deck", () => {
 
   test("arrow keys, Home and End move the selection and the focus together, wrapping at the ends", async ({ page }) => {
     await open(page, "full");
-    await expect(page.getByRole("tab")).toHaveCount(7);
+    await expect(page.getByRole("tab")).toHaveCount(8);
     const at = async (name: string) => {
       await expect(tab(page, name)).toBeFocused();
       await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
@@ -128,11 +128,11 @@ test.describe("the stat deck", () => {
     await at("Rhythm");
     await expect(page.getByRole("tabpanel")).toContainText("Busiest hour");
     await page.keyboard.press("End");
-    await at("Public and private");
+    await at("Trophies");
     await page.keyboard.press("ArrowRight");
     await at("Activity");
     await page.keyboard.press("ArrowLeft");
-    await at("Public and private");
+    await at("Trophies");
     await page.keyboard.press("Home");
     await at("Activity");
     // Keys move focus, which the screen reader announces, so the live region stays quiet.
@@ -142,16 +142,76 @@ test.describe("the stat deck", () => {
   test("the previous and next buttons step through the cards and say where they are", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "full");
-    await expect(page.getByRole("tab")).toHaveCount(7);
+    await expect(page.getByRole("tab")).toHaveCount(8);
     // The live region is there from the start, empty and not hidden, so its first message is announced.
     await expect(live(page)).toHaveText("");
     await expect(live(page)).toHaveCSS("display", "block");
     await page.getByRole("button", { name: "Next card" }).click();
     await expect(tab(page, "Rhythm")).toHaveAttribute("aria-selected", "true");
-    await expect(live(page)).toHaveText("Rhythm, 2 of 7");
+    await expect(live(page)).toHaveText("Rhythm, 2 of 8");
     await page.getByRole("button", { name: "Previous card" }).click();
     await page.getByRole("button", { name: "Previous card" }).click();
-    await expect(live(page)).toHaveText("Public and private, 7 of 7");
+    await expect(live(page)).toHaveText("Trophies, 8 of 8");
+  });
+});
+
+test.describe("the Trophies tab", () => {
+  const tiles = (page: Page) => page.getByRole("region", { name: "Trophies" }).getByRole("img");
+  const filter = (page: Page, name: RegExp | string) =>
+    page.getByRole("group", { name: "Filter trophies" }).getByRole("button", { name });
+  const shown = (page: Page) => page.getByRole("group", { name: "Filter trophies" }).getByText(/\d+ shown/);
+
+  test("shows every trophy's tile, earned or not, from the run's cards/trophies/", async ({ page }) => {
+    await open(page, "full");
+    await tab(page, "Trophies").click();
+    await expect(filter(page, "All 37")).toHaveAttribute("aria-pressed", "true");
+    await expect(tiles(page)).toHaveCount(37);
+    await expect(shown(page)).toHaveText("37 shown");
+    await expect(tiles(page).first()).toHaveAttribute("src", /\/cards\/trophies\/full-tally\.svg$/);
+    await expect(tiles(page).first()).toHaveAccessibleName(/^Full Tally, (Level \d of 5|Not yet|Needs a setting)$/);
+  });
+
+  test("Earned and Not yet split the tiles between them, faded only when not yet earned", async ({ page }) => {
+    await open(page, "full");
+    await tab(page, "Trophies").click();
+    const count = async (name: RegExp) => Number(((await filter(page, name).textContent()) ?? "").match(/\d+$/)?.[0]);
+    const earned = await count(/^Earned \d+$/);
+    const notYet = await count(/^Not yet \d+$/);
+    expect(earned + notYet).toBe(37);
+    expect(earned).toBeGreaterThan(0);
+    await filter(page, /^Earned \d+$/).click();
+    await expect(tiles(page)).toHaveCount(earned);
+    await expect(shown(page)).toHaveText(`${earned} shown`);
+    expect(await tiles(page).evaluateAll((imgs) => imgs.some((img) => img.classList.contains("unearned")))).toBe(false);
+    await filter(page, /^Not yet \d+$/).click();
+    await expect(tiles(page)).toHaveCount(notYet);
+    expect(await tiles(page).evaluateAll((imgs) => imgs.every((img) => img.classList.contains("unearned")))).toBe(true);
+  });
+
+  test("a card's filter shows only its trophies, and the filters combine", async ({ page }) => {
+    await open(page, "full");
+    await tab(page, "Trophies").click();
+    await filter(page, "Activity").click();
+    await expect(filter(page, "Activity")).toHaveAttribute("aria-pressed", "true");
+    await expect(filter(page, "Every card")).toHaveAttribute("aria-pressed", "false");
+    await expect(tiles(page)).toHaveCount(6);
+    await expect(shown(page)).toHaveText("6 shown");
+    await filter(page, /^Earned \d+$/).click();
+    expect(await tiles(page).count()).toBeLessThanOrEqual(6);
+    await filter(page, "Every card").click();
+    await filter(page, /^All 37$/).click();
+    await expect(tiles(page)).toHaveCount(37);
+  });
+
+  test("the grid is reachable by keyboard, and nothing runs past the window", async ({ page }) => {
+    for (const width of [390, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "full");
+      await tab(page, "Trophies").click();
+      await page.getByRole("region", { name: "Trophies" }).focus();
+      await expect(page.getByRole("region", { name: "Trophies" })).toBeFocused();
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+    }
   });
 });
 

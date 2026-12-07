@@ -8,8 +8,8 @@
 // - /older/: a data file from an older Tallied.
 // - /broken/: a tallied.json that isn't JSON.
 //
-// The cards are the examples gallery's Signal cards, so their figures don't match the data; the tests check the page,
-// not the cards. Run by Playwright's webServer (playwright.config.ts): bun e2e/pages-server.ts <port>. It listens on
+// The cards are the examples gallery's Signal cards, and the trophy tiles its tiles, so their figures don't match the
+// data; the tests check the page, not the cards. Run by Playwright's webServer (playwright.config.ts): bun e2e/pages-server.ts <port>. It listens on
 // 127.0.0.1 only.
 
 import { join } from "node:path";
@@ -21,6 +21,8 @@ import { runAlt } from "./run-alt.ts";
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const DIST = join(ROOT, "packages", "action", "dist", "dashboard");
 const CARDS = join(ROOT, "examples", "layouts", "signal");
+/** The examples gallery's trophy tiles, each in its own folder: <id>/<id>.svg, drawn at its top level. */
+const TROPHY_TILES = join(ROOT, "examples", "trophies");
 const PORT = Number(process.argv[2]);
 if (!Number.isInteger(PORT) || PORT <= 0) throw new Error("Give the port: bun e2e/pages-server.ts <port>.");
 
@@ -66,7 +68,15 @@ Bun.serve({
           ? Bun.file(join(DIST, path.slice("dashboard/".length)))
           : /^cards\/[\w-]+\.svg$/.test(path)
             ? Bun.file(join(CARDS, path.slice("cards/".length)))
-            : undefined;
+            : /^cards\/trophies\/[\w-]+\.svg$/.test(path)
+              ? Bun.file(
+                  join(
+                    TROPHY_TILES,
+                    path.slice("cards/trophies/".length, -".svg".length),
+                    path.slice("cards/trophies/".length),
+                  ),
+                )
+              : undefined;
     return file !== undefined && (await file.exists())
       ? new Response(file)
       : new Response("Not found", { status: 404 });
