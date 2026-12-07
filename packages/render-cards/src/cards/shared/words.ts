@@ -32,3 +32,17 @@ export function reposText(repos: { readonly public: number; readonly private?: n
 
 /** An hour of the day as a clock reads it: "12 am", "9 pm". */
 export const clockHour = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
+
+/** A range as its upper end: "< 4 h", "< 24 h", "< 3 d"; "30 d+" for the last, with no end; "—" for none. */
+export function upTo(range: { readonly fromHours: number; readonly toHours: number | undefined } | undefined): string {
+  if (range === undefined) return "—";
+  const days = (hours: number) => `${Math.round(hours / 24)} d`;
+  if (range.toHours === undefined) return `${days(range.fromHours)}+`;
+  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
+}
+
+/** A range as its upper end: "< 50"; "5,001+" for the last, with no end; "—" for none. */
+export function below(range: { readonly from: number; readonly to: number | undefined } | undefined): string {
+  if (range === undefined) return "—";
+  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
+}

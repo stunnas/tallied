@@ -36,7 +36,9 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { type ScopeLabel, scopedTitle, spokenLead, svgTitle, withScope } from "./shared/scope.ts";
-import { count, percent, plural } from "./shared/words.ts";
+import { below, count, percent, plural } from "./shared/words.ts";
+
+export { below };
 
 /** A range of whole numbers, both ends counted; `to` is undefined for the last range, with no end. */
 export interface CountRange {
@@ -87,12 +89,6 @@ interface Texts {
   readonly allFigures: readonly LabelledFigure[];
   readonly parts: readonly LabelledPart[];
   readonly meta: string;
-}
-
-/** A range as its upper end: "< 50"; "5,001+" for the last, with no end; "—" for none. */
-export function below(range: CountRange | undefined): string {
-  if (range === undefined) return "—";
-  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
 }
 
 /** A range as the alt text says it: "under 50", "5,001 or more". */

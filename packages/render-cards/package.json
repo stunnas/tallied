@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./jsx-runtime": "./src/jsx/jsx-runtime.ts",
-    "./jsx-dev-runtime": "./src/jsx/jsx-runtime.ts"
+    "./jsx-dev-runtime": "./src/jsx/jsx-runtime.ts",
+    "./words": "./src/cards/shared/words.ts"
   },
   "sideEffects": false,
   "dependencies": {

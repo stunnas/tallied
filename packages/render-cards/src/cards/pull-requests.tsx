@@ -37,7 +37,9 @@ import {
   signalHeroTexts,
 } from "./shared/layouts.tsx";
 import { acrossOrScope, type ReposOrScope, scopedTitle, spokenLead, svgTitle } from "./shared/scope.ts";
-import { count, plural } from "./shared/words.ts";
+import { count, plural, upTo } from "./shared/words.ts";
+
+export { upTo };
 
 /** A time range in hours, from `fromHours` up to `toHours`, undefined for the last range, with no end. */
 export interface HourRange {
@@ -72,14 +74,6 @@ interface Texts {
   /** The bar's parts, merged then closed, each with its legend entry (shared/bar.tsx). */
   readonly parts: readonly LabelledPart[];
   readonly meta: string;
-}
-
-/** A range as its upper end: "< 4 h", "< 24 h", "< 3 d"; "30 d+" for the last, with no end; "—" for none. */
-export function upTo(range: HourRange | undefined): string {
-  if (range === undefined) return "—";
-  const days = (hours: number) => `${Math.round(hours / 24)} d`;
-  if (range.toHours === undefined) return `${days(range.fromHours)}+`;
-  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
 }
 
 /** A range as the alt text says it, so a screen reader reads words: "under 24 hours", "30 days or more", "none". */
