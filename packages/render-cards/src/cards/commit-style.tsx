@@ -95,8 +95,6 @@ function spokenBelow(range: CountRange): string {
   return range.to === undefined ? `${count(range.from)} or more` : `under ${count(range.to + 1)}`;
 }
 
-/** A type as the legend writes it: "Feat", and "CI" for ci. */
-
 const CHARTS = ["chart-1", "chart-2", "chart-3", "chart-4"] as const;
 const OTHER_PAINT = "chart-5";
 

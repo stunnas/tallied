@@ -19,7 +19,7 @@ import type { CardLook, CardSpec, Layout, LayoutContext } from "../card/render.t
 import { SPACE } from "../card/theme.ts";
 import { header, headerTexts, meta, metaTexts, spacer, stack, type TitlePart, WORDMARKS } from "./shared/blocks.tsx";
 import { type ColumnChart, columnChart, columnChartTexts, HOUR_TICKS } from "./shared/columns.tsx";
-import { rhythmFigureList } from "./shared/figures.ts";
+import { pickFigures, rhythmFigureList } from "./shared/figures.ts";
 import {
   besideHero,
   figureGrid,
@@ -95,16 +95,12 @@ const gapText = (minutes: number) => duration(minutes, true);
 function textsOf(figures: RhythmFigures): Texts {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
   const hour = figures.busiestHour === undefined ? undefined : clockHour(figures.busiestHour);
-  const average = duration(figures.averageMinutes);
   const all = rhythmFigureList(figures);
   return {
     title: scopedTitle("Rhythm", figures.scope),
     hero: hour ?? "—",
     heroCaption: hour === undefined ? "no commits in the past year" : `busiest hour · ${day}s busiest day`,
-    sessions: [
-      { label: "Sessions", value: count(figures.sessions) },
-      { label: "Average session", value: average },
-    ],
+    sessions: pickFigures(all, ["Sessions", "Average session"]),
     figures: all,
     byHour: {
       label: "BY HOUR",

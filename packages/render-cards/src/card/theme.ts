@@ -64,13 +64,37 @@ export function px(path: string): number {
   return n;
 }
 
-function role(name: string): ColorRole {
-  const value = (tokens.card.$extensions as Record<string, unknown>)[name];
+/** A token group's $extensions, read whole, since its keys ("tallied.border") hold dots. */
+export function tokenExtensions(path: string): Readonly<Record<string, unknown>> {
+  const value = at(tokens, `${path}.$extensions`);
+  if (typeof value !== "object" || value === null) throw new Error(`${path} has no $extensions`);
+  return value as Readonly<Record<string, unknown>>;
+}
+
+/** `value` as a #rrggbb color; `where` names it in the error. */
+export function hexColor(where: string, value: unknown): string {
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`${where} isn't a #rrggbb color`);
+  return value;
+}
+
+/** `value` as one of the color roles; `where` names it in the error. */
+export function colorRole(where: string, value: unknown): ColorRole {
   if (typeof value !== "string" || !(COLOR_ROLES as readonly string[]).includes(value)) {
-    throw new Error(`card's ${name} isn't a color role`);
+    throw new Error(`${where} isn't a color role`);
   }
   return value as ColorRole;
 }
+
+/** A color token's #rrggbb, following an alias such as "{theme.signal.light.color.accent}". */
+export function tokenColor(path: string): string {
+  let value = at(tokens, `${path}.$value`);
+  for (let hops = 0; typeof value === "string" && hops < 4; hops++) {
+    value = at(tokens, `${value.replace(/^\{|\}$/g, "")}.$value`);
+  }
+  return hexColor(path, (value as { hex?: unknown } | undefined)?.hex);
+}
+
+const role = (name: string): ColorRole => colorRole(`card's ${name}`, tokenExtensions("card")[name]);
 
 /** The space scale's steps, in px: SPACE[4] is space.4. */
 export const SPACE: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10, number>> = {
@@ -133,6 +157,17 @@ const FAMILY_ROLE: Record<string, FaceRole> = {
   "{font.family.mono}": "mono",
 };
 
+/** The face role a font-family token at `path` names: {font.family.display} is display, sans text, mono mono. */
+export function faceRoleOf(path: string): FaceRole {
+  const family = at(tokens, `${path}.$value`);
+  const role = typeof family === "string" ? FAMILY_ROLE[family] : undefined;
+  if (role === undefined) throw new Error(`${path} isn't the display, sans or mono family`);
+  return role;
+}
+
+/** Each face role's family token name: display, sans and mono, as font.family names them. */
+export const FAMILY_TOKEN: Readonly<Record<FaceRole, string>> = { display: "display", text: "sans", mono: "mono" };
+
 /** Each type style's face role, size, line height, weight and letter spacing, in px. */
 export const STYLES = Object.fromEntries(
   TYPE_STYLES.map((style) => {
@@ -164,13 +199,11 @@ export function faceFamilies(preset: Preset): Record<FaceRole, string> {
  * card's tallied.mono-logo token: black on light, white on dark, exactly, whatever the preset's text colors are.
  */
 export const MONO_LOGO: Readonly<Record<Mode, string>> = (() => {
-  const value = (tokens.card.$extensions as Record<string, unknown>)["tallied.mono-logo"] as Record<string, unknown>;
-  const hex = (mode: Mode) => {
-    const color = value?.[mode];
-    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`card's mono-logo has no ${mode}`);
-    return color;
+  const value = tokenExtensions("card")["tallied.mono-logo"] as Readonly<Record<string, unknown>> | undefined;
+  return {
+    light: hexColor("card's mono-logo light", value?.light),
+    dark: hexColor("card's mono-logo dark", value?.dark),
   };
-  return { light: hex("light"), dark: hex("dark") };
 })();
 
 function colorRules(values: Record<ColorRole, string>, mode: Mode): string {

@@ -1,5 +1,5 @@
 // Each card's figures as labelled values, every one its layouts can show, in the order Instrument's grid and Ledger's
-// rows show them; Signal and the narrow sizes show a slice of each list. The dashboard shows some of them beside each
+// rows show them; Signal and the narrow sizes show some of each list, picked by label or as a slice. The dashboard shows some of them beside each
 // card, so a figure reads the same in both. Only words and type imports: the dashboard's browser bundle uses this
 // module without the renderer.
 
@@ -13,6 +13,15 @@ import type { LabelledFigure } from "./layouts.tsx";
 import { below, clockHour, compact, count, duration, percent, plural, shares, upTo, WEEKDAYS } from "./words.ts";
 
 export const days = (n: number) => plural(n, "day", "days");
+
+/** The figures labelled `labels` in a card's list, in that order. A label the list doesn't have is a bug: it throws. */
+export function pickFigures(list: readonly LabelledFigure[], labels: readonly string[]): LabelledFigure[] {
+  return labels.map((label) => {
+    const figure = list.find((f) => f.label === label);
+    if (figure === undefined) throw new Error(`No figure labelled ${label}.`);
+    return figure;
+  });
+}
 
 /** Weeks with at least one active day. */
 export const activeWeeks = (figures: ActivityFigures) => figures.weeks.filter((week) => week.activeDays > 0).length;
@@ -56,6 +65,7 @@ export function pullRequestsFigureList(figures: PullRequestsFigures): LabelledFi
   ];
 }
 
+/** A type as the legend writes it: "Feat", and "CI" for ci. */
 export const typeName = (type: CommitTypeName) =>
   type === "ci" ? "CI" : `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`;
 

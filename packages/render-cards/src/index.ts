@@ -26,9 +26,13 @@ export {
   type CardMode,
   COLOR_ROLES,
   type ColorRole,
+  colorRole,
   colors,
+  FAMILY_TOKEN,
   type FaceRole,
   faceFamilies,
+  faceRoleOf,
+  hexColor,
   type Mode,
   PRESETS,
   type Preset,
@@ -39,6 +43,8 @@ export {
   TYPE_STYLES,
   type TypeStyle,
   themeCss,
+  tokenColor,
+  tokenExtensions,
   tokenValue,
 } from "./card/theme.ts";
 export { type ActivityFigures, activityCard } from "./cards/activity.tsx";
