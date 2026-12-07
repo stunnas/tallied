@@ -1,6 +1,8 @@
 // A trophy's tile figures from core's TROPHY_GUIDE, at a level: what each trophy is and how it's earned is core's, and
 // this writes it as the tile says it. The examples gallery draws each tile at its top level; a run draws it at the
-// level the data file earns (packages/action/src/draw-cards.ts). Only words and type imports.
+// level the data file earns (packages/action/src/draw-cards.ts). It also writes what a trophy is, read aloud, which
+// starts both the tile's alt text and the dashboard's. Only words and type imports, so the dashboard's browser bundle
+// can use it.
 
 import type { TrophyGuide } from "@tallied/core";
 import type { TrophyTileFigures } from "../trophy-tile.tsx";
@@ -46,7 +48,7 @@ function spoken(levels: string): string {
 
 /**
  * What a trophy is, read aloud, as its tile's alt text starts: "Full Tally, a trophy on the Activity card: Weeks with
- * activity; levels 10, 20, 30, 40 and every week". The tile adds the level it's drawn at, the dashboard its badge.
+ * activity; levels 10, 20, 30, 40 and every week". The tile adds the level it's drawn at, the dashboard its level line.
  */
 export function trophyAbout(f: TrophyTileFigures): string {
   const parts = [
