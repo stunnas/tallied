@@ -109,7 +109,7 @@ describe("the cards a run draws", () => {
           ? trophy.level === 1
             ? "Earned."
             : "Not yet earned."
-          : `Drawn at level ${trophy.level} of ${trophy.maxLevel}.`;
+          : `Drawn at level ${trophy.level} of ${trophy.maxLevel}`;
       expect([trophy.id, tile.includes(said), tile.includes('width="410"')]).toEqual([trophy.id, true, true]);
     }
     expect(trophies(dataFile).some((t) => t.level > 0)).toBe(true);

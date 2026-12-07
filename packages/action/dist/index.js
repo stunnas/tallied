@@ -33412,6 +33412,7 @@ var CARD_TITLES = {
 };
 
 // packages/render-cards/src/cards/shared/trophy-figures.ts
+var LEVELS_SEPARATOR = " · ";
 function levelText(level, unit) {
   if (level === "all")
     return "every week";
@@ -33421,7 +33422,7 @@ function levelsLine(guide) {
   if (guide.levels === undefined)
     return;
   const numbers = guide.levels.map((level) => levelText(level, undefined));
-  return `${numbers.join(" · ")}${guide.unit ?? ""}`;
+  return `${numbers.join(LEVELS_SEPARATOR)}${guide.unit ?? ""}`;
 }
 var topLevel = (guide) => guide.levels === undefined ? 1 : 5;
 function trophyTileFigures(guide, level) {
@@ -33439,7 +33440,7 @@ function trophyTileFigures(guide, level) {
   };
 }
 function spoken2(levels) {
-  const parts = levels.split(" · ");
+  const parts = levels.split(LEVELS_SEPARATOR);
   return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 function trophyAbout(f) {
@@ -33476,33 +33477,37 @@ function tally2(level) {
   const uprights = [3, 8, 13, 18].map(upright);
   return level >= 5 ? [...uprights, gate] : [gate, ...uprights];
 }
+var LEVELS_PREFIX = "Levels ";
 function levelsText(f) {
-  return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
+  return f.levels === undefined ? "One level" : `${LEVELS_PREFIX}${f.levels}`;
 }
 function reachedPieces(f) {
   if (f.levels === undefined || f.level === 0)
     return;
-  const numbers = f.levels.split(" · ");
+  const numbers = f.levels.split(LEVELS_SEPARATOR);
   const i = Math.min(f.level, numbers.length) - 1;
-  const before = `Levels ${numbers.slice(0, i).join(" · ")}${i > 0 ? " · " : ""}`;
-  const after = `${i < numbers.length - 1 ? " · " : ""}${numbers.slice(i + 1).join(" · ")}`;
+  const before = `${LEVELS_PREFIX}${numbers.slice(0, i).join(LEVELS_SEPARATOR)}${i > 0 ? LEVELS_SEPARATOR : ""}`;
+  const after = `${i < numbers.length - 1 ? LEVELS_SEPARATOR : ""}${numbers.slice(i + 1).join(LEVELS_SEPARATOR)}`;
   return [before, numbers[i] ?? "", after];
 }
-function reachedLevel(ctx, f) {
+function reachedLevel(ctx, f, maxWidth) {
   const pieces = reachedPieces(f);
   if (pieces === undefined)
     return;
-  const [head, reached, tail] = pieces.map((piece) => piece === "" ? { text: "", cut: false, width: 0 } : ctx.fit("label-mono", piece));
-  if (head === undefined || reached === undefined || tail === undefined)
-    return;
+  const fit = (piece) => piece === "" ? { text: "", cut: false, width: 0 } : ctx.fit("label-mono", piece, maxWidth);
+  const [before, at, after] = pieces;
+  const head = fit(before);
+  const reached = fit(at);
+  const spacing = STYLES["label-mono"].letterSpacing;
   return {
-    parts: [{ fitted: head }, { fitted: reached, color: "text.default" }, { fitted: tail }],
+    parts: [{ fitted: head }, { fitted: reached, color: "text.default" }, { fitted: fit(after) }],
     x: head.width,
-    width: reached.width
+    width: reached.width - spacing
   };
 }
 function description9(f) {
-  const earned = f.maxLevel === 1 ? f.level >= 1 ? "Earned." : "Not yet earned." : `Drawn at level ${f.level} of ${f.maxLevel}.`;
+  const reached = reachedPieces(f)?.[1];
+  const earned = f.maxLevel === 1 ? f.level >= 1 ? "Earned." : "Not yet earned." : `Drawn at level ${f.level} of ${f.maxLevel}${reached === undefined ? "" : `: ${reached}`}.`;
   return `${trophyAbout(f)}. ${earned}`;
 }
 function title(f) {
@@ -33542,7 +33547,7 @@ function body(ctx, f) {
     const top = y;
     y += lineHeight(line.style) + TILE.lines;
     const at = baseline(line.style, top);
-    const reached = line.style === "label-mono" && !line.fitted.cut ? reachedLevel(ctx, f) : undefined;
+    const reached = line.style === "label-mono" && !line.fitted.cut ? reachedLevel(ctx, f, w) : undefined;
     if (reached === undefined) {
       return /* @__PURE__ */ jsx(Line, {
         style: line.style,
@@ -35124,7 +35129,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
-  "app.js": "137694525457b7a76b160edb8681eae157cefae239badb702a28be5b3522f507",
+  "app.js": "a19c4a04768a13760c11e632864543cd10bcf16267859e27582c5eddf8c1d201",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
