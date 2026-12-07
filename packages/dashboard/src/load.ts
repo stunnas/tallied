@@ -2,7 +2,7 @@
 // dashboard never shows figures from a file that doesn't match the schema. Every way it can fail ends in a problem and
 // a hint the page shows: what happened and what to do, never a value from the file.
 
-import { checkVersion, type DataFile, readDataFile } from "@tallied/core";
+import { type DataFile, type DataFileRead, readDataFile } from "@tallied/core";
 
 export type Loaded =
   | { readonly ok: true; readonly file: DataFile }
@@ -14,34 +14,26 @@ const UNREADABLE: Loaded = {
   hint: "The next run writes it again. If this stays, the runs page shows what went wrong.",
 };
 
-/** The file's schemaVersion, when it's JSON with one; only read once core's reader has refused the file. */
-function versionOf(text: string): unknown {
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null ? Reflect.get(value, "schemaVersion") : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Reads the data file's text. A file in another schema version says which way it's out of step. */
 export function readLoaded(text: string): Loaded {
-  let parsed: ReturnType<typeof readDataFile>;
+  let parsed: DataFileRead;
   try {
     parsed = readDataFile(text);
-  } catch {
+  } catch (error) {
+    // Only a bug in the reader throws; the console is the visitor's own, so it can say what.
+    console.error(error);
     return UNREADABLE;
   }
   if (parsed.ok) return { ok: true, file: parsed.value };
-  const version = checkVersion(versionOf(text));
-  if (version.kind === "older") {
+  const version = "version" in parsed ? parsed.version : undefined;
+  if (version === "older") {
     return {
       ok: false,
       problem: "tallied.json is from an older version of Tallied.",
       hint: "The next run writes it in the shape this dashboard reads.",
     };
   }
-  if (version.kind === "newer") {
+  if (version === "newer") {
     return {
       ok: false,
       problem: "tallied.json is newer than this dashboard.",

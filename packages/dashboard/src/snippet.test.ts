@@ -7,10 +7,12 @@ const img = (card: string, alt: string) =>
 
 describe("cardAlts", () => {
   test("each card's alt text, by name, unescaped as the run escaped it", () => {
-    const alt = `Languages, past year: "C & C++" 40%, <Rust> 30%, it's\tfine &amp; done`;
+    // Literal entities in the alt text itself must come back as typed: unescaping &amp; first would turn them into
+    // characters.
+    const alt = `Languages, past year: "C & C++" 40%, <Rust> 30%, it's\tfine &amp; done, a &lt;b&gt; &quot;c&quot;`;
     const snippet = ["<!-- Tallied's cards -->", img("languages", alt), img("split", "Public and private")].join("\n");
     const alts = cardAlts(snippet);
-    expect(alts.get("languages")).toBe(alt.replace("\t", "\t"));
+    expect(alts.get("languages")).toBe(alt);
     expect(alts.get("split")).toBe("Public and private");
     expect([...alts.keys()]).toEqual(["languages", "split"]);
   });
@@ -30,6 +32,18 @@ describe("loadAlts", () => {
       throw new TypeError("offline");
     }) as unknown as typeof fetch;
     expect((await loadAlts(url, offline)).size).toBe(0);
+  });
+
+  test("a snippet cut off partway gives no alt texts", async () => {
+    const cut = (async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError("connection reset"));
+          },
+        }),
+      )) as unknown as typeof fetch;
+    expect((await loadAlts(url, cut)).size).toBe(0);
   });
 
   test("a served snippet is read", async () => {

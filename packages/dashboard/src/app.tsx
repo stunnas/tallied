@@ -2,9 +2,10 @@
 // then the stat deck, a tab per card showing that card as the run published it, with three figures beside it. Every
 // page is public and read-only; the Card studio, Settings and signing in are planned.
 //
-// Classes are Tailwind's, over a theme made only from the token file (app.css says how): spacing steps are the token
-// scale's (p-5 is 16px), and type-* is a whole type style. Unprefixed classes are a phone's; wide: is a tablet's and
-// up, and roomy: is where the hero and the card panel sit side by side. Sizes in brackets are the page's own layout: widths,
+// Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
+// scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
+// columns) are the token file's dashboard group. Unprefixed classes are a phone's; wide: is a tablet's and up, and
+// roomy: is where the hero and the card panel sit side by side. Sizes in brackets are the page's own layout: widths,
 // columns and control heights, which the token file has no scale for.
 
 import type { DataFile } from "@tallied/core";
@@ -21,9 +22,9 @@ const page = () => new URL(window.location.href);
 const ROW = "border-t border-border py-4";
 const LABEL = "type-label-mono text-muted uppercase";
 /** Links and controls are at least 44px tall on phones, for touch; tighter beside a pointer. */
-const TOUCH = "inline-flex min-h-[2.75rem] items-center wide:min-h-0";
+const TOUCH = "inline-flex min-h-touch items-center wide:min-h-0";
 /** The deck's round previous and next buttons, beside the tabs where there's room; phones swipe the tabs instead. */
-const ROUND = "glass hidden size-[2.5rem] cursor-pointer items-center justify-center rounded-full text-text wide:flex";
+const ROUND = "glass hidden size-round cursor-pointer items-center justify-center rounded-full text-text wide:flex";
 const CHEVRON = {
   fill: "none",
   stroke: "currentColor",
@@ -32,17 +33,31 @@ const CHEVRON = {
   strokeLinejoin: "round",
 } as const;
 
-/** The Tallied mark, in the identity's fixed brand colors in both modes, as the logo always is. */
+/** The Tallied mark, in its fixed colors in both modes (the token file's dashboard group). */
 function Mark() {
   return (
     <svg width="28" height="28" viewBox="0 0 56 56" aria-hidden="true">
-      <rect x="2" y="2" width="52" height="52" rx="12" fill="#2f4fe0" />
-      <path d="M18 9v26a7 7 0 0 0 7 7h2" fill="none" stroke="#ffffff" strokeWidth="7" strokeLinecap="round" />
-      <g stroke="#2f4fe0" strokeWidth="1.5">
+      <rect x="2" y="2" width="52" height="52" rx="12" className="fill-mark-square" />
+      <path
+        d="M18 9v26a7 7 0 0 0 7 7h2"
+        fill="none"
+        className="stroke-mark-stroke"
+        strokeWidth="7"
+        strokeLinecap="round"
+      />
+      <g className="stroke-mark-square" strokeWidth="1.5">
         <line x1="13" y1="29" x2="23" y2="29" />
         <line x1="13" y1="34" x2="23" y2="34" />
       </g>
-      <line x1="10.5" y1="21.5" x2="29.5" y2="19.2" stroke="#ff8a73" strokeWidth="5.5" strokeLinecap="round" />
+      <line
+        x1="10.5"
+        y1="21.5"
+        x2="29.5"
+        y2="19.2"
+        className="stroke-mark-strike"
+        strokeWidth="5.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -52,13 +67,13 @@ function Header() {
     <header className="grid grid-cols-[1fr_auto] items-center gap-5 wide:grid-cols-[1fr_auto_1fr]">
       <span className="flex items-center gap-3">
         <Mark />
-        <span className="wordmark">tallied</span>
+        <span className="type-wordmark">tallied</span>
       </span>
       <nav aria-label="Dashboard" className="glass flex gap-2 rounded-full p-2">
         <a
           href="./"
           aria-current="page"
-          className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:bg-text/14 aria-[current=page]:text-text`}
+          className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:selected`}
         >
           Overview
         </a>
@@ -82,7 +97,7 @@ function Status({ file }: { readonly file: DataFile }) {
       />
       <span>{fresh.stale ? `${fresh.text}: the daily run may have stopped` : fresh.text}</span>
       {runs === undefined ? null : (
-        <a href={runs} className={`${TOUCH} ml-auto type-label`}>
+        <a href={runs} className={`${TOUCH} ml-auto type-label underline underline-offset-4`}>
           Runs on GitHub
         </a>
       )}
@@ -92,10 +107,17 @@ function Status({ file }: { readonly file: DataFile }) {
 
 function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts: ReadonlyMap<string, string> }) {
   const [at, setAt] = useState(0);
+  // What the previous and next buttons announce; a tab that takes focus is announced by the screen reader itself.
+  const [said, setSaid] = useState("");
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tab = tabs[at] ?? tabs[0];
   if (tab === undefined) return null;
-  const go = (i: number) => setAt((i + tabs.length) % tabs.length);
+  const go = (i: number) => setAt(i);
+  const step = (delta: number) => {
+    const next = tabFor(delta < 0 ? "ArrowLeft" : "ArrowRight", at, tabs.length) ?? at;
+    go(next);
+    setSaid(`${tabs[next]?.name ?? ""}, ${next + 1} of ${tabs.length}`);
+  };
   // Arrow keys, Home and End move the selection and the focus with it, so the new tab is announced and in view.
   const onKey = (event: KeyboardEvent) => {
     const next = tabFor(event.key, at, tabs.length);
@@ -129,7 +151,7 @@ function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts
               aria-selected={i === at}
               aria-controls="deck-panel"
               tabIndex={i === at ? 0 : -1}
-              className={`h-[2.75rem] shrink-0 cursor-pointer whitespace-nowrap rounded-full px-5 type-label wide:h-[2.25rem] ${i === at ? "border border-text bg-text text-page" : "glass text-text"}`}
+              className={`h-touch shrink-0 cursor-pointer whitespace-nowrap rounded-full px-5 type-label wide:h-tab ${i === at ? "border border-text bg-text text-page" : "glass text-text"}`}
               onClick={() => go(i)}
             >
               {t.name}
@@ -140,14 +162,14 @@ function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts
           {at + 1} / {tabs.length}
         </span>
         <span className="sr-only" aria-live="polite">
-          {`${tab.name}, ${at + 1} of ${tabs.length}`}
+          {said}
         </span>
-        <button type="button" className={ROUND} aria-label="Previous card" onClick={() => go(at - 1)}>
+        <button type="button" className={ROUND} aria-label="Previous card" onClick={() => step(-1)}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" {...CHEVRON} />
           </svg>
         </button>
-        <button type="button" className={ROUND} aria-label="Next card" onClick={() => go(at + 1)}>
+        <button type="button" className={ROUND} aria-label="Next card" onClick={() => step(1)}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 18l6-6-6-6" {...CHEVRON} />
           </svg>
@@ -159,13 +181,13 @@ function Deck({ tabs, alts }: { readonly tabs: readonly DeckTab[]; readonly alts
         aria-labelledby={`tab-${tab.card}`}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the ARIA tabs pattern makes a panel with nothing focusable in it reachable by Tab.
         tabIndex={0}
-        className="grid grid-cols-1 items-center gap-5 rounded-lg roomy:grid-cols-[minmax(0,47.5rem)_minmax(12rem,1fr)] roomy:gap-8"
+        className="grid grid-cols-1 items-center gap-5 rounded-lg roomy:grid-cols-[minmax(0,var(--container-card))_minmax(var(--container-facts-min),1fr)] roomy:gap-8"
       >
         <picture>
-          {/* Below the wide breakpoint, the narrow card fits a phone's width without shrinking its text. */}
-          <source media="(width < 54rem)" srcSet={cardUrl(page(), tab.card, "narrow").href} />
+          {/* Below the wide breakpoint, the narrow card, never drawn wider than it is, so its text stays its size. */}
+          <source media={NARROW_MEDIA} srcSet={cardUrl(page(), tab.card, "narrow").href} />
           <img
-            className="block h-auto w-full"
+            className="block h-auto w-full max-w-card-narrow wide:max-w-card"
             src={cardUrl(page(), tab.card).href}
             alt={alts.get(tab.card) ?? `${tab.name} card`}
             dir="auto"
@@ -192,12 +214,12 @@ function Overview({ file, alts }: { readonly file: DataFile; readonly alts: Read
   const login = siteOf(page()).owner;
   return (
     <>
-      <section className="grid grid-cols-1 items-end gap-5 roomy:grid-cols-[minmax(0,1fr)_minmax(16rem,32.5rem)] roomy:gap-8">
+      <section className="grid grid-cols-1 items-end gap-5 roomy:grid-cols-[minmax(0,1fr)_minmax(var(--container-hero-figures-min),var(--container-hero-figures))] roomy:gap-8">
         <div>
           <span className={LABEL}>{login === undefined ? "The past year" : `@${login} · the past year`}</span>
           {/* The heading says what the number is, so it reads whole in a list of headings. */}
           <h1>
-            <span className="total block">{top.commits}</span>
+            <span className="type-total block">{top.commits}</span>{" "}
             <span className="mt-4 block type-title">commits in the past year.</span>
           </h1>
           <p className="type-title text-muted">{top.repos}</p>
@@ -220,11 +242,11 @@ function Overview({ file, alts }: { readonly file: DataFile; readonly alts: Read
 function Problem({ problem, hint }: { readonly problem: string; readonly hint: string }) {
   const runs = runsUrl(siteOf(page()));
   return (
-    <section className="glass max-w-[40rem] rounded-lg p-6" role="alert">
+    <section className="max-w-problem rounded-lg border border-border bg-card p-6" role="alert">
       <h1 className="mb-3 type-heading">{problem}</h1>
       <p className="mb-4 text-muted">{hint}</p>
       {runs === undefined ? null : (
-        <a href={runs} className={TOUCH}>
+        <a href={runs} className={`${TOUCH} underline underline-offset-4`}>
           Open the runs
         </a>
       )}
@@ -240,14 +262,17 @@ export function App() {
   useEffect(() => {
     // load() turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void load(dataUrl(page()))
-      .catch((): Loaded => ({ ok: false, problem: "The data file couldn't be read.", hint: "Reload the page." }))
+      .catch((error: unknown): Loaded => {
+        console.error(error);
+        return { ok: false, problem: "The data file couldn't be read.", hint: "Reload the page." };
+      })
       .then(setLoaded);
     void loadAlts(snippetUrl(page())).then(setAlts);
   }, []);
   return (
     <div className="relative min-h-screen overflow-x-clip">
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div className="relative mx-auto flex max-w-[83rem] flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8">
+      <div className="relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8">
         <Header />
         <main className="flex flex-col gap-5" aria-busy={loaded === undefined}>
           {loaded === undefined ? (

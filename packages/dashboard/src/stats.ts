@@ -1,5 +1,6 @@
 // What the Overview shows, worked out from the deployed data file with core's own figures, so every number matches the
-// card it sits beside, under the card's own label and in the cards' own words (render-cards' shared/words.ts). None of these figures
+// card it sits beside: each fact is one of the card's own labelled figures (render-cards' shared/figures.ts), so its
+// label and wording are the card's. None of these figures
 // needs tallied.yml, which isn't published: the hero and the deck use only what the data file holds. The Languages tab
 // shows its card alone, since its figures depend on tallied.yml's language settings.
 
@@ -15,17 +16,14 @@ import {
   splitFigures,
 } from "@tallied/core";
 import {
-  below,
-  clockHour,
-  compact,
-  count,
-  percent,
-  plural,
-  reposText,
-  shares,
-  upTo,
-  WEEKDAYS,
-} from "@tallied/render-cards/words";
+  activityFigureList,
+  commitStyleFigureList,
+  projectsFigureList,
+  pullRequestsFigureList,
+  rhythmFigureList,
+  splitFigureList,
+} from "@tallied/render-cards/figures";
+import { count, plural, reposText } from "@tallied/render-cards/words";
 
 /** One labelled figure, as the Overview shows it. */
 export interface Fact {
@@ -47,21 +45,24 @@ export interface DeckTab {
   readonly facts: readonly Fact[];
 }
 
-const days = (n: number) => plural(n, "day", "days");
+/** The figures labelled `labels` in a card's list, in that order: the card's own label and value for each. */
+function pick(list: readonly Fact[], labels: readonly string[]): Fact[] {
+  return labels.map((label) => {
+    const fact = list.find((f) => f.label === label);
+    if (fact === undefined) throw new Error(`The card has no figure labelled ${label}.`);
+    return fact;
+  });
+}
 
 export function hero(file: DataFile): Hero {
-  const style = commitStyleFigures(file);
-  const prs = pullRequestsFigures(file);
-  const activity = activityFigures(file);
-  const projects = allProjects(file);
+  const prs = pullRequestsFigureList(pullRequestsFigures(file));
+  const activity = activityFigureList(activityFigures(file));
   return {
-    commits: count(style.commits),
-    repos: reposText(projects.repos),
+    commits: count(commitStyleFigures(file).commits),
+    repos: reposText(allProjects(file).repos),
     facts: [
-      { label: "Pull requests merged", value: count(prs.merged) },
-      { label: "Reviews given", value: count(prs.reviews) },
-      { label: "Current streak", value: days(activity.streak) },
-      { label: "Active days", value: count(activity.activeDays) },
+      ...pick(prs, ["Pull requests merged", "Reviews given"]),
+      ...pick(activity, ["Current streak", "Active days"]),
     ],
   };
 }
@@ -73,76 +74,46 @@ function allProjects(file: DataFile): Extract<ProjectsFigures, { readonly scope?
   return figures;
 }
 
-/** The deck's card tabs, in the Overview's order. The Split card's tab shows only where `split` is true. */
+/** The deck's card tabs, in the Overview's order, each with three of its card's figures. The Split card's tab shows
+ * only where `split` is true. */
 export function deck(file: DataFile, split: boolean): DeckTab[] {
-  const activity = activityFigures(file);
-  const rhythm = rhythmFigures(file);
-  const prs = pullRequestsFigures(file);
-  const style = commitStyleFigures(file);
-  const projects = allProjects(file);
   const tabs: DeckTab[] = [
     {
       card: "activity",
       name: "Activity",
-      facts: [
-        { label: "Current streak", value: days(activity.streak) },
-        { label: "Longest streak", value: days(activity.longest) },
-        { label: "Active days", value: count(activity.activeDays) },
-      ],
+      facts: pick(activityFigureList(activityFigures(file)), ["Current streak", "Longest streak", "Active days"]),
     },
     {
       card: "rhythm",
       name: "Rhythm",
-      facts: [
-        { label: "Busiest hour", value: rhythm.busiestHour === undefined ? "—" : clockHour(rhythm.busiestHour) },
-        {
-          label: "Busiest day",
-          value: rhythm.busiestWeekday === undefined ? "—" : (WEEKDAYS[rhythm.busiestWeekday] ?? "—"),
-        },
-        { label: "Sessions", value: count(rhythm.sessions) },
-      ],
+      facts: pick(rhythmFigureList(rhythmFigures(file)), ["Busiest hour", "Busiest day", "Sessions"]),
     },
     { card: "languages", name: "Languages", facts: [] },
     {
       card: "pull-requests",
       name: "Pull requests",
-      facts: [
-        { label: "Pull requests merged", value: count(prs.merged) },
-        { label: "Pull requests opened", value: count(prs.opened) },
-        { label: "Median time to merge", value: upTo(prs.mergeTime) },
-      ],
+      facts: pick(pullRequestsFigureList(pullRequestsFigures(file)), [
+        "Pull requests merged",
+        "Pull requests opened",
+        "Median time to merge",
+      ]),
     },
     {
       card: "commit-style",
       name: "Commit style",
-      facts: [
-        { label: "Conventional messages", value: style.commits === 0 ? "—" : percent(style.conventionalShare) },
-        { label: "Typical commit, lines", value: below(style.typicalSize) },
-        { label: "Small commits", value: style.smallShare === undefined ? "—" : percent(style.smallShare) },
-      ],
+      facts: pick(commitStyleFigureList(commitStyleFigures(file)), [
+        "Conventional messages",
+        "Typical commit, lines",
+        "Small commits",
+      ]),
     },
     {
       card: "projects",
       name: "Projects",
-      facts: [
-        { label: "Repos with activity", value: count(projects.reposActive) },
-        { label: "Stars", value: compact(projects.stars) },
-        { label: "Releases", value: count(projects.releases) },
-      ],
+      facts: pick(projectsFigureList(allProjects(file)), ["Repos with activity", "Stars", "Releases"]),
     },
   ];
-  if (split) {
-    const sides = splitFigures(file);
-    tabs.push({
-      card: "split",
-      name: "Public and private",
-      facts: [
-        { label: "Public commits", value: count(sides.public.commits) },
-        { label: "Private commits", value: count(sides.private.commits) },
-        { label: "Public share", value: shares(sides.public.commits, sides.private.commits)[0] },
-      ],
-    });
-  }
+  if (split) tabs.push({ card: "split", name: "Public and private", facts: splitFigureList(splitFigures(file)) });
   return tabs;
 }
 
@@ -157,7 +128,7 @@ export function freshness(generatedAt: string, now: Date): { readonly text: stri
       ? "Updated less than an hour ago"
       : hours < 24
         ? `Updated ${plural(hours, "hour", "hours")} ago`
-        : `Updated ${days(daysOld)} ago`;
+        : `Updated ${plural(daysOld, "day", "days")} ago`;
   // The run is daily; two days without one means at least one was missed.
   return { text, stale: hours >= 48 };
 }

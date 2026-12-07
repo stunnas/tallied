@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import {
+  CARD,
   COLOR_ROLES,
   type ColorRole,
   colors,
@@ -25,6 +26,8 @@ import {
   SPACE,
   STYLES,
   TYPE_STYLES,
+  tokenPx,
+  tokenValue,
 } from "@tallied/render-cards";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -101,28 +104,114 @@ const STACK: Record<FaceRole, string> = {
   text: "system-ui, sans-serif",
   mono: "ui-monospace, monospace",
 };
+/** Each face role's Tailwind name, as the token file's font.family names it: font-display, font-sans, font-mono. */
 const FONT_NAME: Record<FaceRole, string> = { display: "display", text: "sans", mono: "mono" };
 
+type Json = Readonly<Record<string, unknown>>;
+/** A token group's $extensions, whose keys ("tallied.glass") hold dots, so they're read whole and indexed. */
+const extensions = (path: string): Json => {
+  const value = tokenValue(`${path}.$extensions`);
+  if (typeof value !== "object" || value === null) throw new Error(`${path} has no $extensions.`);
+  return value as Json;
+};
+const percents = <K extends string>(where: string, value: unknown, keys: readonly K[]): Record<K, number> =>
+  Object.fromEntries(
+    keys.map((key) => {
+      const n = (value as Json | undefined)?.[key];
+      if (typeof n !== "number" || n < 0 || n > 100) throw new Error(`${where}.${key} isn't a percent.`);
+      return [key, n];
+    }),
+  ) as Record<K, number>;
+const hex = (where: string, value: unknown): string => {
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`${where} isn't a hex color.`);
+  return value;
+};
+const number = (where: string, value: unknown): number => {
+  if (typeof value !== "number") throw new Error(`${where} isn't a number.`);
+  return value;
+};
+
+/** The dashboard's component tokens (the token file's dashboard group), in px, percents and colors. */
+export function dashboardTokens() {
+  const d = (name: string) => tokenPx(`dashboard.${name}`);
+  const ext = extensions("dashboard");
+  const total = extensions("dashboard.total");
+  const mark = ext["tallied.mark"] as Json | undefined;
+  return {
+    layout: {
+      page: d("page-width"),
+      problem: d("problem-width"),
+      heroFigures: d("hero-figures-width"),
+      heroFiguresMin: d("hero-figures-min-width"),
+      factsMin: d("facts-min-width"),
+      card: CARD.widths.wide,
+      cardNarrow: CARD.widths.narrow,
+    },
+    controls: { touch: d("touch"), tab: d("tab-height"), round: d("round-button") },
+    breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
+    glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
+    glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
+    selected: number("tallied.selected", ext["tallied.selected"]),
+    mark: {
+      square: hex("tallied.mark.square", mark?.square),
+      stroke: hex("tallied.mark.stroke", mark?.stroke),
+      strike: hex("tallied.mark.strike", mark?.strike),
+    },
+    total: {
+      min: d("total.font-size-min"),
+      max: d("total.font-size-max"),
+      fluid: number("tallied.fluid", total["tallied.fluid"]),
+      weight: number("total.font-weight", tokenValue("dashboard.total.font-weight.$value")),
+      leading: number("tallied.line-height-ratio", total["tallied.line-height-ratio"]),
+      tracking: number("tallied.letter-spacing-em", total["tallied.letter-spacing-em"]),
+      glow: d("total-glow-blur"),
+    },
+    wordmark: {
+      size: d("wordmark.font-size"),
+      lineHeight: d("wordmark.line-height"),
+      weight: number("wordmark.font-weight", tokenValue("dashboard.wordmark.font-weight.$value")),
+    },
+  };
+}
+
+/** The media query below the wide breakpoint, where the page is a phone's and shows the narrow cards. */
+export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.wide)})`;
+
 /**
- * Tailwind's theme, made from the token file, with Tailwind's own scales cleared so a class can only use a token:
- * colors are the theme.css variables (so they follow light and dark), spacing is the space scale (p-5 is space.5,
- * 16px), rounded-* the radius scale, font-* the preset's three faces, and type-* each type style whole. Two
- * breakpoints: wide, where the page stops being a phone's, and roomy, where its parts sit side by side.
+ * Tailwind's theme, made from the token file, with Tailwind's own default theme left out: colors are the theme.css
+ * variables (so they follow light and dark), spacing is the space scale (p-5 is space.5, 16px), rounded-* the radius
+ * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
+ * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
+ * where its parts sit side by side), the mark's colors, the glass and glow amounts, and type-total and type-wordmark.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);
+  const t = dashboardTokens();
   const lines = [
     "@theme inline {",
     ...COLOR_ROLES.map((role) => `  --color${variable(role).slice(1)}: var(${variable(role)});`),
     "  --color-transparent: transparent;",
+    ...Object.entries(t.mark).map(([part, value]) => `  --color-mark-${part}: ${value};`),
     "  --spacing-0: 0;",
     ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),
+    ...Object.entries(t.controls).map(([name, px]) => `  --spacing-${name}: ${rem(px)};`),
+    ...Object.entries(t.layout).map(
+      ([name, px]) => `  --container-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${rem(px)};`,
+    ),
     ...Object.entries(RADIUS).map(([name, px]) => `  --radius-${name}: ${name === "full" ? "9999px" : rem(px)};`),
     ...(Object.keys(STACK) as FaceRole[]).map(
       (role) => `  --font-${FONT_NAME[role]}: "${families[role]}", ${STACK[role]};`,
     ),
-    "  --breakpoint-wide: 54rem;",
-    "  --breakpoint-roomy: 72rem;",
+    ...Object.entries(t.breakpoints).map(([name, px]) => `  --breakpoint-${name}: ${rem(px)};`),
+    "}",
+    ":root {",
+    `  --glass-fill: ${t.glass.fill}%;`,
+    `  --glass-edge: ${t.glass.edge}%;`,
+    `  --glass-blur: ${rem(t.glass.blur)};`,
+    `  --glow-accent: ${t.glow.accent}%;`,
+    `  --glow-play: ${t.glow.play}%;`,
+    `  --glow-total: ${t.glow.total}%;`,
+    `  --selected-mix: ${t.selected}%;`,
     "}",
     ...TYPE_STYLES.map((style) => {
       const s = STYLES[style];
@@ -136,6 +225,24 @@ export function tailwindTheme(): string {
         "}",
       ].join("\n");
     }),
+    [
+      "@utility type-total {",
+      "  font-family: var(--font-display);",
+      `  font-size: clamp(${rem(t.total.min)}, ${t.total.fluid}vw, ${rem(t.total.max)});`,
+      `  font-weight: ${t.total.weight};`,
+      `  line-height: ${t.total.leading};`,
+      `  letter-spacing: ${t.total.tracking}em;`,
+      `  text-shadow: 0 0 ${rem(t.total.glow)} color-mix(in srgb, var(--accent) var(--glow-total), transparent);`,
+      "}",
+    ].join("\n"),
+    [
+      "@utility type-wordmark {",
+      "  font-family: var(--font-display);",
+      `  font-size: ${rem(t.wordmark.size)};`,
+      `  line-height: ${rem(t.wordmark.lineHeight)};`,
+      `  font-weight: ${t.wordmark.weight};`,
+      "}",
+    ].join("\n"),
   ];
   return lines.join("\n");
 }
@@ -151,7 +258,7 @@ async function styles(): Promise<string> {
     readFileSync(join(SOURCE, "app.css"), "utf8"),
   ].join("\n");
   const compiler = await compile(input, { base: SOURCE, onDependency: () => {} });
-  const scanner = new Scanner({ sources: [{ base: SOURCE, pattern: "**/*.tsx", negated: false }] });
+  const scanner = new Scanner({ sources: [{ base: SOURCE, pattern: "**/*.{ts,tsx}", negated: false }] });
   return optimize(compiler.build(scanner.scan()), { minify: true }).code;
 }
 
@@ -162,7 +269,8 @@ async function bundle(minify: boolean): Promise<string> {
     target: "browser",
     format: "esm",
     minify,
-    define: { "process.env.NODE_ENV": '"production"' },
+    // The narrow cards' media query comes from the token file, as the layout's breakpoint does (src/env.d.ts).
+    define: { "process.env.NODE_ENV": '"production"', NARROW_MEDIA: JSON.stringify(narrowMedia()) },
   });
   if (!result.success) {
     for (const log of result.logs) console.error(log);
@@ -173,13 +281,8 @@ async function bundle(minify: boolean): Promise<string> {
   return js.text();
 }
 
-/** Tailwind's own license and version: its reset and utility rules are compiled into app.css. */
-export function tailwindNotice(): string {
-  const folder = join(PACKAGE, "node_modules", "tailwindcss");
-  const { version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as { version: string };
-  const license = readFileSync(join(folder, "LICENSE"), "utf8").trim();
-  return `tailwindcss ${version} (MIT), its reset and utility rules compiled into app.css\n\n${license}\n`;
-}
+/** Tailwind's package folder: its reset and utility rules are compiled into app.css, so its notice ships too. */
+export const TAILWIND = join(PACKAGE, "node_modules", "tailwindcss");
 
 export interface DashboardBuild {
   /** Each file by its name in dist/dashboard/, as text. */

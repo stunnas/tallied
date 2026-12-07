@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type CollectedDay, type DataFile, publish, readDataFile } from "@tallied/core";
 // Core's own fixture for publish(): a small set of repos and days whose figures are easy to work out by hand.
-import { collected, config, day, repo } from "../../core/src/publish/publish-test-data.ts";
+import { collected, config, day, repo } from "@tallied/core/test-data";
 import { deck, freshness, hero } from "./stats.ts";
 
 const PUB = "R_kgDOpublic";

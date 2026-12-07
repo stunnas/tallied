@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { publish, SCHEMA_VERSION } from "@tallied/core";
-import { collected, config } from "../../core/src/publish/publish-test-data.ts";
+import { collected, config } from "@tallied/core/test-data";
 import { load, readLoaded } from "./load.ts";
 
 const url = new URL("https://octo-cat.github.io/stats/tallied.json");
