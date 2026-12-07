@@ -24,12 +24,29 @@ async function open(page: Page, site: string): Promise<void> {
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const card = (page: Page) => page.getByRole("tabpanel").getByRole("img");
 const live = (page: Page) => page.locator("[aria-live=polite]");
+/**
+ * Every element in the header and main whose box runs past the window, by tag and class. The page clips sideways
+ * overflow, so the document never scrolls: each box is measured instead. Left out: the tab chips, which scroll
+ * sideways on phones by design (the strip itself is still measured), and screen-reader-only text, clipped on purpose.
+ */
+function overflowing(): string[] {
+  return [...document.querySelectorAll("header *, main *")]
+    .filter((el) => !el.parentElement?.closest("[role=tablist]") && !el.closest(".sr-only"))
+    .filter((el) => {
+      const box = el.getBoundingClientRect();
+      return box.width > 0 && (box.right > window.innerWidth + 0.5 || box.left < -0.5);
+    })
+    .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`);
+}
+
 /** The run's alt text for a card, as e2e/pages-server.ts writes it into the snippet. */
 const runAlt = (name: string) => `The ${name} card: "${name}" & more`;
 
 test.describe("the Overview", () => {
   test("shows the year's commits and its four figures, and loads with no console errors", async ({ page }) => {
     const problems = watch(page);
+    // Six hours after the data file was made (core's test data is generated at 2026-12-01 06:00 UTC).
+    await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
     await open(page, "full");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("10 commits in the past year.");
     const hero = page.locator("section", { has: page.getByRole("heading", { level: 1 }) });
@@ -40,9 +57,8 @@ test.describe("the Overview", () => {
     ] as const) {
       await expect(hero.locator("dt", { hasText: label }).locator("+ dd")).toHaveText(value);
     }
-    // The current streak counts back from today, so only its form is fixed: a count of days.
-    await expect(hero.locator("dt", { hasText: "Current streak" }).locator("+ dd")).toHaveText(/^\d+ days?$/);
-    await expect(page.getByRole("status")).toContainText("Updated");
+    await expect(hero.locator("dt", { hasText: "Current streak" }).locator("+ dd")).toHaveText("1 day");
+    await expect(page.getByRole("status")).toContainText("Updated 6 hours ago");
     await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
     expect(problems).toEqual([]);
   });
@@ -60,9 +76,10 @@ test.describe("the Overview", () => {
     await expect(card(page)).toHaveAccessibleName(runAlt("rhythm"));
   });
 
-  test("without the run's snippet, each card is named by its tab", async ({ page }) => {
+  test("without the run's snippet, each card is named by its tab, and there's no Split tab", async ({ page }) => {
     await open(page, "no-snippet");
     await expect(card(page)).toHaveAccessibleName("Activity card");
+    await expect(page.getByRole("tab")).toHaveCount(6);
   });
 
   test("the Split card's tab shows only once the run publishes that card", async ({ page }) => {
@@ -85,16 +102,17 @@ test.describe("the stat deck", () => {
       if (await page.evaluate(() => document.activeElement?.getAttribute("role") === "tab")) break;
     }
     await expect(tab(page, "Activity")).toBeFocused();
-    await expect(tab(page, "Activity")).toHaveAttribute("tabindex", "0");
-    for (const name of ["Rhythm", "Languages", "Public and private"]) {
-      await expect(tab(page, name)).toHaveAttribute("tabindex", "-1");
-    }
+    const tabindexes = async () =>
+      page.getByRole("tab").evaluateAll((tabs) => tabs.map((t) => t.getAttribute("tabindex")));
+    expect(await tabindexes()).toEqual(["0", "-1", "-1", "-1", "-1", "-1", "-1"]);
     await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("Tab");
-    // Past the buttons beside the tabs (shown on wider screens) to the panel, which is named by its tab.
+    expect(await tabindexes()).toEqual(["-1", "0", "-1", "-1", "-1", "-1", "-1"]);
+    // Past the buttons beside the tabs (shown on wider screens) to the panel, which is named by its tab; Tab never
+    // lands on another tab on the way.
     for (let presses = 0; presses < 4; presses++) {
-      if (await page.getByRole("tabpanel", { name: "Rhythm" }).evaluate((el) => el === document.activeElement)) break;
       await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("role"))).not.toBe("tab");
+      if (await page.getByRole("tabpanel", { name: "Rhythm" }).evaluate((el) => el === document.activeElement)) break;
     }
     await expect(page.getByRole("tabpanel", { name: "Rhythm" })).toBeFocused();
   });
@@ -105,6 +123,7 @@ test.describe("the stat deck", () => {
     const at = async (name: string) => {
       await expect(tab(page, name)).toBeFocused();
       await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+      await expect(tab(page, name)).toHaveAttribute("tabindex", "0");
     };
     await tab(page, "Activity").focus();
     await page.keyboard.press("ArrowRight");
@@ -160,17 +179,7 @@ test.describe("layout", () => {
       await page.setViewportSize({ width, height: 900 });
       await open(page, "full");
       await expect(card(page)).toBeVisible();
-      // The page clips sideways overflow, so the document never scrolls: measure each element's box instead. The tab
-      // chips scroll sideways on phones by design, and screen-reader-only text is clipped to nothing on purpose.
-      const past = await page.evaluate(() =>
-        [...document.querySelectorAll("header *, main *")]
-          .filter((el) => !el.closest("[role=tablist]") && !el.closest(".sr-only"))
-          .filter((el) => {
-            const box = el.getBoundingClientRect();
-            return box.width > 0 && (box.right > window.innerWidth + 0.5 || box.left < -0.5);
-          })
-          .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`),
-      );
+      const past = await page.evaluate(overflowing);
       expect(past).toEqual([]);
       const drawn = await card(page).evaluate((img: HTMLImageElement) => ({
         src: img.currentSrc,
@@ -186,14 +195,11 @@ test.describe("layout", () => {
   test("the overflow check finds an element that runs past the window", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page, "full");
-    const past = await page.evaluate(() => {
+    await page.evaluate(() => {
       const wide = document.querySelector("main dd");
       if (wide instanceof HTMLElement) wide.style.width = "2000px";
-      return [...document.querySelectorAll("main *")].some(
-        (el) => el.getBoundingClientRect().right > window.innerWidth + 0.5,
-      );
     });
-    expect(past).toBe(true);
+    expect((await page.evaluate(overflowing)).some((name) => name.startsWith("dd"))).toBe(true);
   });
 });
 
