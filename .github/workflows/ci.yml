@@ -74,7 +74,9 @@ jobs:
         run: node packages/action/scripts/smoke.ts
       # The runner's own Google Chrome: Playwright downloads no browser. The dashboard was just built above.
       - name: The dashboard works in a browser (Playwright, against the built page)
-        run: bun run e2e
+        run: |
+          google-chrome --version
+          bun run e2e
       - name: commitlint rejects plain messages, unknown types and messages it skips by default
         run: |
           for message in 'Revert "ci: x"' "Merge branch 'x'" 'fixup! ci: x' 'v1.2.3' 'add a check' 'nope: add a check'; do
@@ -102,7 +104,7 @@ jobs:
           done
       - name: Ignore rules (scratch and local files ignored, shared settings committed)
         run: |
-          for p in .sillplate/review/x.diff .sillplate/hallway/x.html node_modules/x .claude/settings.local.json .env .env.local; do
+          for p in .sillplate/review/x.diff .sillplate/hallway/x.html node_modules/x .claude/settings.local.json .env .env.local packages/dashboard/test-results/x packages/dashboard/playwright-report/x; do
             git check-ignore -q --no-index "$p" || { echo "$p must be ignored." >&2; exit 1; }
           done
           tracked=$(git ls-files -- .sillplate node_modules)
