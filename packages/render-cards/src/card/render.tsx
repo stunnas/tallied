@@ -11,6 +11,7 @@
 
 import { type CardCheck, checkCard } from "../check/check-card.ts";
 import { bidiSafe } from "../escape.ts";
+import type { FontFiles } from "../fonts/faces.ts";
 import type { RemoteSource } from "../fonts/remote.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
@@ -119,10 +120,11 @@ export class CardRefusedError extends Error {
 }
 
 /**
- * Renders `spec` with the preset fonts in `fontsDir` and, when a card's text needs them, the remote fonts `remote` gives
- * (remote.ts); without it, characters no preset face covers fall to the reader's own fonts.
+ * Renders `spec` with the preset fonts from `fontFiles` (the fonts folder, or a function the dashboard fetches them
+ * with) and, when a card's text needs them, the remote fonts `remote` gives (remote.ts); without it, characters no
+ * preset face covers fall to the reader's own fonts.
  */
-export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteSource): Promise<RenderedCard> {
+export async function renderCard(spec: CardSpec, fontFiles: FontFiles, remote?: RemoteSource): Promise<RenderedCard> {
   const { look } = spec;
   if (!Object.hasOwn(CARD.widths, look.width)) throw new Error(`"${look.width}" isn't a card width`);
   if (!Object.hasOwn(FRAME_RADIUS, look.layout)) throw new Error(`"${look.layout}" isn't a card layout`);
@@ -130,7 +132,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteS
   const cardWidth = CARD.widths[look.width];
   const pad = CARD.padding;
   const inner = cardWidth - pad * 2;
-  const fonts = await prepareFonts(look.preset, spec.texts, fontsDir, remote);
+  const fonts = await prepareFonts(look.preset, spec.texts, fontFiles, remote);
   let layout: Layout;
   let embedded: Awaited<ReturnType<typeof fonts.embed>>;
   try {

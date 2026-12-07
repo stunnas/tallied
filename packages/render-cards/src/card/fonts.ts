@@ -13,7 +13,7 @@
 // glyphs that are drawn stays with them.
 
 import { bidiSafe } from "../escape.ts";
-import { type FaceRequest, subsetFace } from "../fonts/faces.ts";
+import { type FaceRequest, type FontFiles, subsetFace } from "../fonts/faces.ts";
 import { fontFace } from "../fonts/font-face.ts";
 import { REMOTE_FONTS, type RemoteFont, type RemoteSource, remoteFor } from "../fonts/remote.ts";
 import { ELLIPSIS, type Fitted, fit, graphemes, neededCodePoints, runs } from "../text/measure.ts";
@@ -87,7 +87,7 @@ function remoteFontsFor(chain: readonly Face[], texts: Iterable<string>): Remote
 export async function prepareFonts(
   preset: Preset,
   texts: readonly CardText[],
-  fontsDir: URL,
+  fontFiles: FontFiles,
   remote?: RemoteSource,
 ): Promise<CardFonts> {
   const faces = new Map<string, Face>();
@@ -119,7 +119,7 @@ export async function prepareFonts(
   };
   const load = async (face: Face) => {
     const text = [...face.candidates, ELLIPSIS].join("");
-    face.shaper = await loadShaper((await subsetFace(face.request, text, fontsDir, remote)).bytes);
+    face.shaper = await loadShaper((await subsetFace(face.request, text, fontFiles, remote)).bytes);
   };
   try {
     for (const face of faces.values()) await load(face);
@@ -177,7 +177,7 @@ export async function prepareFonts(
       for (const face of faces.values()) {
         const text = [...face.drawn].join("");
         if (text === "") continue;
-        const subset = await subsetFace(face.request, text, fontsDir, remote);
+        const subset = await subsetFace(face.request, text, fontFiles, remote);
         const name = `f${names.size + 1}`;
         names.set(face.key, name);
         // Declared at the weight the style asks for, even when the family's nearest is another (VT323 has only 400):

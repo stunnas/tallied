@@ -73,6 +73,8 @@ export {
   type FaceChoice,
   type FaceRequest,
   FONT_FAMILIES,
+  type FontFiles,
+  readFontFile,
   type SubsetFace,
   subsetFace,
 } from "./fonts/faces.ts";

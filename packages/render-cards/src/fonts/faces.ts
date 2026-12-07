@@ -29,6 +29,8 @@ export interface FaceChoice {
   readonly path: string;
   /** The remote font, for a family a RemoteSource supplies; undefined for a font in the repo. */
   readonly remote?: RemoteFont;
+  /** The file's SHA-256 as fonts/fonts.json records it, for a font in the repo; undefined for a remote font. */
+  readonly sha256?: string;
   /** The weight the face is drawn at, after clamping to what the family has. */
   readonly weight: number;
   /** Where to pin each variation axis; empty for a static file. */
@@ -66,7 +68,12 @@ export function chooseFace(request: FaceRequest): FaceChoice {
   const variable = family.files.find((file) => file.axes !== undefined);
   if (variable?.axes !== undefined) {
     const axes = pin(request, variable.axes);
-    return { path: `${family.folder}/${variable.file}`, weight: axes.wght ?? request.weight, axes };
+    return {
+      path: `${family.folder}/${variable.file}`,
+      sha256: variable.sha256,
+      weight: axes.wght ?? request.weight,
+      axes,
+    };
   }
   // Static files: the nearest weight, and on a tie the heavier one above 500 and the lighter one up to it.
   const ranked = [...family.files].sort((a, b) => {
@@ -77,7 +84,12 @@ export function chooseFace(request: FaceRequest): FaceChoice {
   });
   const file = ranked[0];
   if (file === undefined) throw new Error(`"${request.family}" has no font files`);
-  return { path: `${family.folder}/${file.file}`, weight: file.weight ?? request.weight, axes: {} };
+  return {
+    path: `${family.folder}/${file.file}`,
+    sha256: file.sha256,
+    weight: file.weight ?? request.weight,
+    axes: {},
+  };
 }
 
 export interface SubsetFace extends FaceChoice {
@@ -85,21 +97,43 @@ export interface SubsetFace extends FaceChoice {
 }
 
 /**
- * `request`'s face cut down to `text`, read from `fontsDir` (the fonts folder, such as packages/render-cards/fonts in
- * the repo, as a URL ending in "/"), or from `remote` for a remote font. Throws for a remote font without one.
+ * Where the fonts Tallied ships come from: the fonts folder (such as packages/render-cards/fonts in the repo, as a URL
+ * ending in "/"), or a function that returns a file's bytes by its path in that folder, such as the dashboard fetching
+ * them from its own site. A function's bytes are checked against the file's SHA-256 in fonts/fonts.json, since they may
+ * come from somewhere the build doesn't control; the folder is the build's own.
+ */
+export type FontFiles = URL | ((path: string) => Promise<Uint8Array>);
+
+/** A font file's bytes from `fonts`, checked against `sha256` when they come from a function. */
+export async function readFontFile(fonts: FontFiles, path: string, sha256: string | undefined): Promise<Uint8Array> {
+  if (fonts instanceof URL) {
+    if (!fonts.pathname.endsWith("/")) throw new Error(`the fonts folder ${fonts.href} must end in "/"`);
+    return new Uint8Array(await readFile(new URL(encodeURI(path), fonts)));
+  }
+  if (sha256 === undefined) throw new Error(`${path} has no recorded SHA-256`);
+  const bytes = await fonts(path);
+  // A copy, so the digest reads an ArrayBuffer whatever buffer the function's bytes sit in.
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
+  const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+  if (hex !== sha256) throw new Error(`${path} isn't the font Tallied ships (its SHA-256 differs)`);
+  return bytes;
+}
+
+/**
+ * `request`'s face cut down to `text`, read from `fonts`, or from `remote` for a remote font. Throws for a remote font
+ * without one.
  */
 export async function subsetFace(
   request: FaceRequest,
   text: string,
-  fontsDir: URL,
+  fonts: FontFiles,
   remote?: RemoteSource,
 ): Promise<SubsetFace> {
-  if (!fontsDir.pathname.endsWith("/")) throw new Error(`the fonts folder ${fontsDir.href} must end in "/"`);
   const choice = chooseFace(request);
   let font: Uint8Array;
   if (choice.remote !== undefined) {
     if (remote === undefined) throw new Error(`${request.family} needs a remote font source`);
     font = await remote.get(choice.remote);
-  } else font = new Uint8Array(await readFile(new URL(encodeURI(choice.path), fontsDir)));
+  } else font = await readFontFile(fonts, choice.path, choice.sha256);
   return { ...choice, bytes: await subsetFont(font, { text, axes: choice.axes }) };
 }
