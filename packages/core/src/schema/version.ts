@@ -44,11 +44,15 @@ export function checkVersion(found: unknown, ours: string = SCHEMA_VERSION): Ver
   return minor > myMinor ? { kind: "newer", found } : { kind: "current" };
 }
 
-/** The issue for a parsed file whose `schemaVersion` this build can't read, or undefined when it can. */
-export function versionIssue(file: unknown): Issue | undefined {
+/** How a parsed file's `schemaVersion` compares with this build's: invalid when it has none, or isn't an object. */
+export function fileVersion(file: unknown): VersionCheck {
   const found =
     typeof file === "object" && file !== null && !Array.isArray(file) ? Reflect.get(file, "schemaVersion") : undefined;
-  const version = checkVersion(found);
+  return checkVersion(found);
+}
+
+/** The issue for a version this build can't read (from fileVersion), or undefined when it can. */
+export function versionIssue(version: VersionCheck): Issue | undefined {
   switch (version.kind) {
     case "current":
       return undefined;

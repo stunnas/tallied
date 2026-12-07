@@ -1,5 +1,5 @@
 // Shared test data for publish() and the leak test: a small set of repos and days whose published figures are easy to
-// work out by hand. Not used outside tests.
+// work out by hand. Not used outside tests; other packages' tests import it as @tallied/core/test-data.
 import { type ResolvedConfig, resolveConfig } from "../schema/config.ts";
 import { SCHEMA_VERSION } from "../schema/version.ts";
 import type { Collected, CollectedDay, CollectedRepo } from "./collected.ts";

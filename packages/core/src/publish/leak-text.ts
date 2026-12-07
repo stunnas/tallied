@@ -1,4 +1,4 @@
-// The text half of the leak test: scans every output file for things that must never be published, in the forms a
+// The text half of the leak test: scans every file it's given for things that must never be published, in the forms a
 // renderer or encoder could turn them into (JSON escapes, URL encoding, HTML or XML entities, a change of case; node
 // IDs, owners' and private repos', are matched as written). Each kind of decoding is repeated up to four rounds
 // (double encoding and more), but kinds aren't mixed, and binary or base64 outputs aren't read. A violation names the
