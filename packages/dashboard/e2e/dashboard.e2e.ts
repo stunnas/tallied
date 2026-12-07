@@ -162,8 +162,17 @@ test.describe("the Trophies tab", () => {
   const filter = (page: Page, group: "Earned or not" | "Card", name: RegExp | string) =>
     page.getByRole("group", { name: group }).getByRole("button", { name });
   const shown = (page: Page) => page.getByText(/^\d+ shown$/);
-  /** The Activity card's trophies, in core's order (examples/trophies/README.md lists them the same way). */
+  /** Two cards' trophies, in core's order (examples/trophies/README.md lists them the same way). */
   const ACTIVITY = ["full-tally", "every-month", "long-gate", "steady", "comeback", "weekends-off"];
+  const PULL_REQUESTS = [
+    "first-merge",
+    "merge-train",
+    "fast-lane",
+    "second-pair-of-eyes",
+    "thorough",
+    "well-reviewed",
+    "many-hands",
+  ];
   const ids = (page: Page) =>
     tiles(page).evaluateAll((imgs) => imgs.map((img) => img.getAttribute("src")?.match(/([\w-]+)\.svg$/)?.[1]));
   const openTrophies = async (page: Page) => {
@@ -214,15 +223,31 @@ test.describe("the Trophies tab", () => {
     await expect(filter(page, "Card", "Every card")).toHaveAttribute("aria-pressed", "false");
     await expect(tiles(page)).toHaveCount(ACTIVITY.length);
     expect(await ids(page)).toEqual(ACTIVITY);
+    // The small year earns some Pull requests trophies and not others, so Earned narrows that card's tiles.
+    await filter(page, "Card", "Pull requests").click();
+    await expect(tiles(page)).toHaveCount(PULL_REQUESTS.length);
+    expect(await ids(page)).toEqual(PULL_REQUESTS);
     const earnedHere = await tiles(page).evaluateAll(
-      (imgs) => imgs.filter((img) => !img.classList.contains("unearned")).length,
+      (imgs) => imgs.filter((img) => !/(Not yet|Needs a setting)\.$/.test(img.getAttribute("alt") ?? "")).length,
     );
+    expect(earnedHere > 0 && earnedHere < PULL_REQUESTS.length).toBe(true);
     await filter(page, "Earned or not", /^Earned \d+$/).click();
     await expect(tiles(page)).toHaveCount(earnedHere);
-    expect((await ids(page)).every((id) => ACTIVITY.includes(id ?? ""))).toBe(true);
+    expect((await ids(page)).every((id) => PULL_REQUESTS.includes(id ?? ""))).toBe(true);
     await filter(page, "Card", "Every card").click();
     await filter(page, "Earned or not", "All 37").click();
     await expect(tiles(page)).toHaveCount(37);
+  });
+
+  test("from the Trophies tab, Tab reaches the first filter, with no stop on the panel itself", async ({ page }) => {
+    await openTrophies(page);
+    await tab(page, "Trophies").focus();
+    for (let presses = 0; presses < 4; presses++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("role"))).not.toBe("tabpanel");
+      if (await filter(page, "Earned or not", "All 37").evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(filter(page, "Earned or not", "All 37")).toBeFocused();
   });
 
   test("Tab moves from the filters into the grid, and nothing runs past the window", async ({ page }) => {
