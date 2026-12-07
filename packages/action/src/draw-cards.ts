@@ -14,10 +14,10 @@
 // - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
 //   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script;
 // - cards/look.json: the card settings the cards were drawn with and the profile card's login (core's look-file.ts),
-//   so the dashboard's Card studio can draw the same cards, and other looks, in the browser. Never cards.scoped.
+//   for the dashboard's coming Card studio. Never cards.scoped.
 //
-// Nothing here checks what it draws: read-run.ts runs the leak test and the card check on every card, as on the data
-// file. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
+// Nothing here checks what it draws: read-run.ts runs the leak test on every file it returns, as on the data file, and
+// the card check on every card. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
 // stops the run, named by its path or its place in the config, never by a value.
 
 import {
