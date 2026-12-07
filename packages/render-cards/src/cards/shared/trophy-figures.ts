@@ -12,7 +12,7 @@ import { CARD_TITLES } from "./titles.ts";
 export const LEVELS_SEPARATOR = " · ";
 
 /** A level as written: "25", "90%", or "every week" for Full Tally's top. */
-export function levelText(level: number | "all", unit: "%" | undefined): string {
+export function levelText(level: number | "all", unit: TrophyGuide["unit"]): string {
   if (level === "all") return "every week";
   return `${level.toLocaleString("en-US")}${unit ?? ""}`;
 }

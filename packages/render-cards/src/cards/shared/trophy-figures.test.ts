@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { TROPHY_GUIDE } from "@tallied/core";
-import { levelsLine, topLevel, trophyAbout, trophyTileFigures } from "./trophy-figures.ts";
+import { LEVELS_SEPARATOR, levelsLine, topLevel, trophyAbout, trophyTileFigures } from "./trophy-figures.ts";
 
 const guide = (id: string) => {
   const found = TROPHY_GUIDE.find((g) => g.id === id);
@@ -27,11 +27,12 @@ describe("trophyTileFigures", () => {
   });
 
   test("a share writes its unit with every level, so the level a tile marks carries it", () => {
-    const share = TROPHY_GUIDE.find((g) => g.unit === "%");
-    if (share === undefined) throw new Error("no trophy reads a share");
-    const levels = levelsLine(share)?.split(" · ") ?? [];
-    expect(levels).toHaveLength(5);
-    expect(levels.every((level) => /^\d+%$/.test(level))).toBe(true);
+    const shares = TROPHY_GUIDE.filter((g) => g.unit === "%");
+    expect(shares.map((g) => g.id)).toEqual(["tidy-history", "test-minded"]);
+    for (const share of shares) {
+      const levels = levelsLine(share)?.split(LEVELS_SEPARATOR) ?? [];
+      expect([share.id, levels.length, levels.every((level) => /^\d+%$/.test(level))]).toEqual([share.id, 5, true]);
+    }
   });
 });
 
