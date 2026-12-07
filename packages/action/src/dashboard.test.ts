@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -42,8 +42,11 @@ describe("the built dashboard", () => {
   // loading from anywhere else.
   test("the page loads only from its own site: a strict policy, and no outside address in the page or its styles", () => {
     const html = readFileSync(new URL("index.html", DIST), "utf8");
-    expect(html).toContain("default-src 'none'; script-src 'self'");
-    expect(/\b(?:src|href)="https?:/.test(html)).toBe(false);
+    const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)?.[1];
+    expect(policy).toBe(
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'",
+    );
+    expect(/\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html)).toBe(false);
     // Every url() in the styles is a data: URL, and none imports another stylesheet. (app.css starts with Tailwind's
     // license banner, whose address is only text in a comment.)
     for (const name of ["app.css", "theme.css", "fonts.css"]) {
@@ -100,6 +103,16 @@ describe("dashboardFiles", () => {
     expect(await dashboardFiles(url, hashes)).toEqual({
       files: [],
       warning: "The dashboard wasn't published: dashboard/index.html differs from the Action's build.",
+    });
+  });
+
+  test("a file that's there but can't be read says so, by its error's kind and never its message", async () => {
+    const { dir, url } = folder();
+    writeFileSync(join(dir, "a.js"), "a");
+    mkdirSync(join(dir, "index.html"));
+    expect(await dashboardFiles(url, hashes)).toEqual({
+      files: [],
+      warning: "The dashboard wasn't published: dashboard/index.html couldn't be read (Error).",
     });
   });
 

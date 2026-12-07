@@ -10224,9 +10224,11 @@ function checkVersion(found, ours = SCHEMA_VERSION) {
   }
   return minor > myMinor ? { kind: "newer", found } : { kind: "current" };
 }
-function versionIssue(file) {
+function fileVersion(file) {
   const found = typeof file === "object" && file !== null && !Array.isArray(file) ? Reflect.get(file, "schemaVersion") : undefined;
-  const version = checkVersion(found);
+  return checkVersion(found);
+}
+function versionIssue(version) {
   switch (version.kind) {
     case "current":
       return;
@@ -21797,7 +21799,7 @@ function readConfig(text) {
   if (aliases > 0)
     return fail("", "uses YAML aliases (&anchor and *alias), which tallied.yml doesn't allow");
   const value = document.toJS({ maxAliasCount: 0 });
-  const version = versionIssue(value);
+  const version = versionIssue(fileVersion(value));
   if (version !== undefined)
     return { ok: false, issues: [version] };
   const issues = schemaIssues(ConfigSchema, value);
@@ -21889,9 +21891,10 @@ function readDataFile(text) {
       return fail("", "is not valid JSON");
     throw error;
   }
-  const version = versionIssue(value);
-  if (version !== undefined)
-    return { ok: false, issues: [version] };
+  const version = fileVersion(value);
+  const issue = versionIssue(version);
+  if (issue !== undefined && version.kind !== "current")
+    return { ok: false, issues: [issue], version: version.kind };
   const issues = schemaIssues(DataFileSchema, value);
   if (issues.length > 0)
     return { ok: false, issues };
@@ -24636,6 +24639,159 @@ var tallied_tokens_default = {
     "radius-ledger": { $type: "dimension", $value: "{radius.sm}" },
     "border-width": { $type: "dimension", $value: { value: 1, unit: "px" } },
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
+  },
+  dashboard: {
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the 44px touch height phones get, the tab chips' and round buttons' heights beside a pointer, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), and the selected nav link's mix of the text color (tallied.selected, a percent). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps its fixed colors in both modes (tallied.mark).",
+    $extensions: {
+      "tallied.glass": {
+        fill: 62,
+        edge: 20
+      },
+      "tallied.glow": {
+        accent: 34,
+        play: 12,
+        total: 45
+      },
+      "tallied.selected": 14,
+      "tallied.mark": {
+        square: "#2f4fe0",
+        stroke: "#ffffff",
+        strike: "#ff8a73"
+      }
+    },
+    "page-width": {
+      $type: "dimension",
+      $value: {
+        value: 1328,
+        unit: "px"
+      }
+    },
+    "problem-width": {
+      $type: "dimension",
+      $value: {
+        value: 640,
+        unit: "px"
+      }
+    },
+    "hero-figures-width": {
+      $type: "dimension",
+      $value: {
+        value: 520,
+        unit: "px"
+      }
+    },
+    "hero-figures-min-width": {
+      $type: "dimension",
+      $value: {
+        value: 256,
+        unit: "px"
+      }
+    },
+    "facts-min-width": {
+      $type: "dimension",
+      $value: {
+        value: 192,
+        unit: "px"
+      }
+    },
+    touch: {
+      $type: "dimension",
+      $value: {
+        value: 44,
+        unit: "px"
+      }
+    },
+    "tab-height": {
+      $type: "dimension",
+      $value: {
+        value: 36,
+        unit: "px"
+      }
+    },
+    "round-button": {
+      $type: "dimension",
+      $value: {
+        value: 40,
+        unit: "px"
+      }
+    },
+    "breakpoint-wide": {
+      $type: "dimension",
+      $value: {
+        value: 864,
+        unit: "px"
+      }
+    },
+    "breakpoint-roomy": {
+      $type: "dimension",
+      $value: {
+        value: 1152,
+        unit: "px"
+      }
+    },
+    "glass-blur": {
+      $type: "dimension",
+      $value: {
+        value: 18,
+        unit: "px"
+      }
+    },
+    "total-glow-blur": {
+      $type: "dimension",
+      $value: {
+        value: 60,
+        unit: "px"
+      }
+    },
+    total: {
+      $description: "The hero total.",
+      $extensions: {
+        "tallied.fluid": 12,
+        "tallied.letter-spacing-em": -0.055,
+        "tallied.line-height-ratio": 0.86
+      },
+      "font-family": {
+        $type: "fontFamily",
+        $value: "{font.family.display}"
+      },
+      "font-size-min": {
+        $type: "dimension",
+        $value: {
+          value: 64,
+          unit: "px"
+        }
+      },
+      "font-size-max": {
+        $type: "dimension",
+        $value: {
+          value: 168,
+          unit: "px"
+        }
+      },
+      "font-weight": {
+        $type: "fontWeight",
+        $value: 800
+      }
+    },
+    wordmark: {
+      $description: "The page's wordmark, beside the mark: the display face at the title style's size.",
+      "font-family": {
+        $type: "fontFamily",
+        $value: "{font.family.display}"
+      },
+      "font-size": {
+        $type: "dimension",
+        $value: "{type.title.font-size}"
+      },
+      "line-height": {
+        $type: "dimension",
+        $value: "{type.title.line-height}"
+      },
+      "font-weight": {
+        $type: "fontWeight",
+        $value: 700
+      }
+    }
   },
   theme: {
     signal: {
@@ -30604,6 +30760,131 @@ function breakInTwo(ctx, style, text, w, separator) {
   return [whole];
 }
 
+// packages/render-cards/src/cards/shared/words.ts
+var count = (n) => n.toLocaleString("en-US");
+var plural2 = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
+var percent2 = (share) => share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
+function compact(n) {
+  if (n < 1000)
+    return count(n);
+  const short = (value, unit) => `${Number.parseFloat(value.toFixed(1))}${unit}`;
+  if (Math.round(n / 100) < 1e4)
+    return short(n / 1000, "k");
+  return short(n / 1e6, "M");
+}
+function reposText(repos, separator = " · ") {
+  return repos.private === undefined ? `${plural2(repos.public, "public repo", "public repos")}${separator}private work counted, not named` : `${plural2(repos.public + repos.private, "repo", "repos")}${separator}${count(repos.private)} private, counted, not named`;
+}
+var clockHour = (hour) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
+function upTo(range) {
+  if (range === undefined)
+    return "—";
+  const days = (hours) => `${Math.round(hours / 24)} d`;
+  if (range.toHours === undefined)
+    return `${days(range.fromHours)}+`;
+  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
+}
+function below(range) {
+  if (range === undefined)
+    return "—";
+  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
+}
+var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function shares2(publicCommits, privateCommits) {
+  const total = publicCommits + privateCommits;
+  if (total === 0)
+    return ["—", "—"];
+  const pub = Math.round(publicCommits / total * 100);
+  const text = (n, commits) => commits > 0 && n === 0 ? "<1%" : `${n}%`;
+  return [text(pub, publicCommits), text(100 - pub, privateCommits)];
+}
+function duration(minutes, spaced = false) {
+  const m = Math.round(minutes);
+  const unit = (n, u) => spaced ? `${n} ${u}` : `${n}${u}`;
+  if (m < 60)
+    return unit(m, "m");
+  return m % 60 === 0 ? unit(Math.floor(m / 60), "h") : `${unit(Math.floor(m / 60), "h")} ${unit(m % 60, "m")}`;
+}
+
+// packages/render-cards/src/cards/shared/figures.ts
+var days = (n) => plural2(n, "day", "days");
+var activeWeeks = (figures) => figures.weeks.filter((week) => week.activeDays > 0).length;
+function activityFigureList(figures) {
+  return [
+    { label: "Current streak", value: days(figures.streak) },
+    { label: "Longest streak", value: days(figures.longest) },
+    { label: "Active days", value: String(figures.activeDays) },
+    { label: "Weeks active", value: `${activeWeeks(figures)} of ${figures.weeks.length}` }
+  ];
+}
+function rhythmFigureList(figures) {
+  const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
+  return [
+    { label: "Busiest hour", value: figures.busiestHour === undefined ? "—" : clockHour(figures.busiestHour) },
+    { label: "Busiest day", value: day ?? "—" },
+    { label: "Sessions", value: count(figures.sessions) },
+    { label: "Average session", value: duration(figures.averageMinutes) }
+  ];
+}
+var perReview = (n) => Number.isInteger(n) ? String(n) : n.toFixed(1);
+var waitLabel = (figures) => figures.waitTime.kind === "firstReview" ? "Median first review" : "Median review response";
+function pullRequestsFigureList(figures) {
+  return [
+    { label: "Pull requests merged", value: count(figures.merged) },
+    { label: "Pull requests opened", value: count(figures.opened) },
+    { label: "Median time to merge", value: upTo(figures.mergeTime) },
+    { label: "Reviews given", value: count(figures.reviews) },
+    { label: "Comments per review", value: perReview(figures.commentsPerReview) },
+    { label: waitLabel(figures), value: upTo(figures.waitTime.range) }
+  ];
+}
+var typeName = (type) => type === "ci" ? "CI" : `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`;
+function commitStyleFigureList(figures) {
+  return [
+    { label: "Commits", value: count(figures.commits) },
+    { label: "Typical commit, lines", value: below(figures.typicalSize) },
+    { label: "Conventional messages", value: figures.commits === 0 ? "—" : percent2(figures.conventionalShare) },
+    { label: "Median subject length", value: below(figures.subjectLength) },
+    { label: "Small commits", value: figures.smallShare === undefined ? "—" : percent2(figures.smallShare) },
+    { label: "Top type", value: figures.types[0] === undefined ? "—" : typeName(figures.types[0].type) }
+  ];
+}
+var STATE_WORDS = {
+  active: "Active",
+  quiet: "Quiet",
+  none: "No activity"
+};
+function projectsFigureList(figures) {
+  const releases = { label: "Releases", value: count(figures.releases) };
+  const tests = { label: "Test share", value: figures.testShare === undefined ? "—" : percent2(figures.testShare) };
+  if (figures.scope === undefined) {
+    return [
+      { label: "Repos with activity", value: count(figures.reposActive) },
+      { label: "Quiet repos", value: count(figures.quiet) },
+      { label: "Stars", value: compact(figures.stars) },
+      { label: "Followers", value: figures.followers === undefined ? "—" : compact(figures.followers) },
+      releases,
+      tests
+    ];
+  }
+  if ("state" in figures) {
+    return [
+      { label: "State", value: STATE_WORDS[figures.state] },
+      { label: "Stars", value: compact(figures.stars) },
+      releases,
+      tests
+    ];
+  }
+  return [releases, tests];
+}
+function splitFigureList(figures) {
+  return [
+    { label: "Public commits", value: count(figures.public.commits) },
+    { label: "Private commits", value: count(figures.private.commits) },
+    { label: "Public share", value: shares2(figures.public.commits, figures.private.commits)[0] }
+  ];
+}
+
 // packages/render-cards/src/cards/shared/bar.tsx
 var BAR = { height: SPACE[3], gap: SPACE[1] };
 function segmentedBar(parts, w, id) {
@@ -31068,45 +31349,6 @@ function chroma(hex) {
   const [, a, b] = oklab(hex);
   return Math.hypot(a, b);
 }
-
-// packages/render-cards/src/cards/shared/words.ts
-var count = (n) => n.toLocaleString("en-US");
-var plural2 = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
-var percent2 = (share) => share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
-function compact(n) {
-  if (n < 1000)
-    return count(n);
-  const short = (value, unit) => `${Number.parseFloat(value.toFixed(1))}${unit}`;
-  if (Math.round(n / 100) < 1e4)
-    return short(n / 1000, "k");
-  return short(n / 1e6, "M");
-}
-function reposText(repos, separator = " · ") {
-  return repos.private === undefined ? `${plural2(repos.public, "public repo", "public repos")}${separator}private work counted, not named` : `${plural2(repos.public + repos.private, "repo", "repos")}${separator}${count(repos.private)} private, counted, not named`;
-}
-var clockHour = (hour) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
-function upTo(range) {
-  if (range === undefined)
-    return "—";
-  const days = (hours) => `${Math.round(hours / 24)} d`;
-  if (range.toHours === undefined)
-    return `${days(range.fromHours)}+`;
-  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
-}
-function below(range) {
-  if (range === undefined)
-    return "—";
-  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
-}
-var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-function shares2(publicCommits, privateCommits) {
-  const total = publicCommits + privateCommits;
-  if (total === 0)
-    return ["—", "—"];
-  const pub = Math.round(publicCommits / total * 100);
-  const text = (n, commits) => commits > 0 && n === 0 ? "<1%" : `${n}%`;
-  return [text(pub, publicCommits), text(100 - pub, privateCommits)];
-}
 // packages/render-cards/src/cards/shared/languages.tsx
 var LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
 function logoDrawing(logo, look, colorChosen = false) {
@@ -31519,8 +31761,7 @@ function svgTitle(card, scope, subject) {
 var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 var WEEKS = "WEEKS";
 var TALLY_ROWS = { narrow: 5, wide: 2 };
-var days = (n) => plural2(n, "day", "days");
-var activeWeeks = (figures) => figures.weeks.filter((week) => week.activeDays > 0).length;
+var days2 = (n) => plural2(n, "day", "days");
 var elsewhereDays2 = (figures) => figures.weeks.reduce((sum, week) => sum + week.elsewhereDays, 0);
 var weeksPerRow = (figures, rowCount) => Math.ceil(figures.weeks.length / rowCount);
 function rowLabels(figures, rowCount) {
@@ -31531,19 +31772,14 @@ function textsOf(figures) {
   const weeks = `${activeWeeks(figures)} of ${figures.weeks.length}`;
   return {
     title: scopedTitle("Activity", figures.scope),
-    hero: days(figures.streak),
-    heroCaption: `current streak · longest ${days(figures.longest)}`,
+    hero: days2(figures.streak),
+    heroCaption: `current streak · longest ${days2(figures.longest)}`,
     wideFigures: [
       { label: "Active days", value: String(figures.activeDays) },
       { label: "Weeks active", value: weeks },
-      { label: "Longest streak", value: days(figures.longest) }
+      { label: "Longest streak", value: days2(figures.longest) }
     ],
-    figures: [
-      { label: "Current streak", value: days(figures.streak) },
-      { label: "Longest streak", value: days(figures.longest) },
-      { label: "Active days", value: String(figures.activeDays) },
-      { label: "Weeks active", value: weeks }
-    ],
+    figures: activityFigureList(figures),
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
     key: {
       marks: "Each mark is a day with activity; five make a gate",
@@ -31559,7 +31795,7 @@ function description(figures) {
   const now = figures.weeks.at(-1)?.activeDays ?? 0;
   const only = elsewhereDays2(figures);
   const elsewhere = only === 0 ? "" : ` ${only === 1 ? "One of them was" : `${count(only)} of them were`} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
-  return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural2(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural2(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
+  return `${spokenLead("Activity", figures.scope)}: current streak ${days2(figures.streak)}, longest ${days2(figures.longest)}; ${plural2(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural2(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 function activityCard(figures, look) {
   if (!Object.hasOwn(LAYOUTS, look.layout))
@@ -31828,13 +32064,10 @@ function key(ctx, t, w) {
 function spokenBelow(range) {
   return range.to === undefined ? `${count(range.from)} or more` : `under ${count(range.to + 1)}`;
 }
-var typeName = (type) => type === "ci" ? "CI" : `${type[0]?.toUpperCase() ?? ""}${type.slice(1)}`;
 var CHARTS = ["chart-1", "chart-2", "chart-3", "chart-4"];
 var OTHER_PAINT = "chart-5";
 function textsOf2(figures) {
-  const small = figures.smallShare === undefined ? "—" : percent2(figures.smallShare);
-  const conventional = figures.commits === 0 ? "—" : percent2(figures.conventionalShare);
-  const subject = below(figures.subjectLength);
+  const all = commitStyleFigureList(figures);
   const parts = [
     ...figures.types.map((t, i) => ({
       text: `${typeName(t.type)} ${percent2(t.share)}`,
@@ -31848,19 +32081,8 @@ function textsOf2(figures) {
     title: scopedTitle("Commit style", figures.scope),
     hero: below(figures.typicalSize),
     heroCaption: figures.commits === 0 ? "no commits in the past year" : sizeWord,
-    figures: [
-      { label: "Conventional messages", value: conventional },
-      { label: "Median subject length", value: subject },
-      { label: "Small commits", value: small }
-    ],
-    allFigures: [
-      { label: "Commits", value: count(figures.commits) },
-      { label: "Typical commit, lines", value: below(figures.typicalSize) },
-      { label: "Conventional messages", value: conventional },
-      { label: "Median subject length", value: subject },
-      { label: "Small commits", value: small },
-      { label: "Top type", value: figures.types[0] === undefined ? "—" : typeName(figures.types[0].type) }
-    ],
+    figures: all.slice(2, 5),
+    allFigures: all,
     parts,
     meta: withScope(`${plural2(figures.commits, "commit", "commits")} · merges skipped · small means under ${count(figures.smallLines)} lines`, figures.scope)
   };
@@ -32546,40 +32768,24 @@ function table2(ctx, rows, w, look) {
 var REPOS = "REPOS";
 var stars = (n) => n === 1 ? "1 star" : `${compact(n)} stars`;
 var releaseCount = (n) => n === 0 ? "No releases" : plural2(n, "release", "releases");
-var STATE_WORDS = { active: "Active", quiet: "Quiet", none: "No activity" };
 function stateCaption(state, days) {
   if (state === "none")
     return "no activity of yours in the past year";
   return `${state === "active" ? "activity" : "no activity"} of yours in the last ${plural2(days, "day", "days")}`;
 }
 function textsOf5(figures) {
-  const tests = figures.testShare === undefined ? "—" : percent2(figures.testShare);
-  const releasesFigure = { label: "Releases", value: count(figures.releases) };
-  const testsFigure = { label: "Test share", value: tests };
+  const all = projectsFigureList(figures);
   const title = scopedTitle("Projects", figures.scope);
   const method = "test share by lines changed";
   if (figures.scope === undefined) {
-    const followers = figures.followers === undefined ? "—" : compact(figures.followers);
     const total = figures.active + figures.quiet;
     const share = (n) => total === 0 ? 0 : n / total;
     return {
       title,
       hero: count(figures.reposActive),
       heroCaption: `public and named ${figures.reposActive === 1 ? "repo" : "repos"} with activity`,
-      figures: [
-        { label: "Stars", value: compact(figures.stars) },
-        { label: "Followers", value: followers },
-        releasesFigure,
-        testsFigure
-      ],
-      allFigures: [
-        { label: "Repos with activity", value: count(figures.reposActive) },
-        { label: "Quiet repos", value: count(figures.quiet) },
-        { label: "Stars", value: compact(figures.stars) },
-        { label: "Followers", value: followers },
-        releasesFigure,
-        testsFigure
-      ],
+      figures: all.slice(2),
+      allFigures: all,
       parts: [
         { text: `Active ${count(figures.active)}`, share: share(figures.active), paint: "accent" },
         { text: `Quiet ${count(figures.quiet)}`, share: share(figures.quiet), paint: "text-muted", outline: true }
@@ -32594,13 +32800,12 @@ function textsOf5(figures) {
   }
   const meta = `${onlyText(figures.scope)} · ${method}`;
   if ("state" in figures) {
-    const starsFigure = { label: "Stars", value: compact(figures.stars) };
     return {
       title,
       hero: STATE_WORDS[figures.state],
       heroCaption: stateCaption(figures.state, figures.quietAfterDays),
-      figures: [starsFigure, releasesFigure, testsFigure],
-      allFigures: [{ label: "State", value: STATE_WORDS[figures.state] }, starsFigure, releasesFigure, testsFigure],
+      figures: all.slice(1),
+      allFigures: all,
       parts: [],
       top: [],
       meta
@@ -32610,8 +32815,8 @@ function textsOf5(figures) {
     title,
     hero: count(figures.releases),
     heroCaption: `${figures.releases === 1 ? "release" : "releases"} in the past year`,
-    figures: [testsFigure],
-    allFigures: [releasesFigure, testsFigure],
+    figures: all.slice(1),
+    allFigures: all,
     parts: [],
     top: [],
     meta
@@ -32736,26 +32941,14 @@ function spokenUpTo(range) {
     return `${days(range.fromHours)} or more`;
   return `under ${range.toHours <= 24 ? plural2(range.toHours, "hour", "hours") : days(range.toHours)}`;
 }
-var perReview = (n) => Number.isInteger(n) ? String(n) : n.toFixed(1);
-var waitLabel = (figures) => figures.waitTime.kind === "firstReview" ? "Median first review" : "Median review response";
 function textsOf6(figures) {
-  const wait = waitLabel(figures);
-  const figuresOf = [
-    { label: "Median time to merge", value: upTo(figures.mergeTime) },
-    { label: "Reviews given", value: count(figures.reviews) },
-    { label: "Comments per review", value: perReview(figures.commentsPerReview) },
-    { label: wait, value: upTo(figures.waitTime.range) }
-  ];
+  const all = pullRequestsFigureList(figures);
   return {
     title: scopedTitle("Pull requests", figures.scope),
     hero: count(figures.merged),
     heroCaption: `${figures.merged === 1 ? "pull request" : "pull requests"} merged · of ${count(figures.opened)} opened`,
-    figures: figuresOf,
-    allFigures: [
-      { label: "Pull requests merged", value: count(figures.merged) },
-      { label: "Pull requests opened", value: count(figures.opened) },
-      ...figuresOf
-    ],
+    figures: all.slice(2),
+    allFigures: all,
     parts: [
       { text: `Merged ${count(figures.merged)}`, share: outcomeShare(figures, figures.merged), ...OUTCOMES.merged },
       { text: `Closed ${count(figures.closed)}`, share: outcomeShare(figures, figures.closed), ...OUTCOMES.closed }
@@ -32843,13 +33036,6 @@ function ledger6(ctx, t, look) {
 }
 // packages/render-cards/src/cards/rhythm.tsx
 var GAPS = { hour: SPACE[1], weekday: SPACE[3] };
-function duration(minutes, spaced = false) {
-  const m = Math.round(minutes);
-  const unit = (n, u) => spaced ? `${n} ${u}` : `${n}${u}`;
-  if (m < 60)
-    return unit(m, "m");
-  return m % 60 === 0 ? unit(Math.floor(m / 60), "h") : `${unit(Math.floor(m / 60), "h")} ${unit(m % 60, "m")}`;
-}
 function spokenDuration(minutes) {
   const m = Math.round(minutes);
   const hours = Math.floor(m / 60);
@@ -32864,6 +33050,7 @@ function textsOf7(figures) {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
   const hour = figures.busiestHour === undefined ? undefined : clockHour(figures.busiestHour);
   const average = duration(figures.averageMinutes);
+  const all = rhythmFigureList(figures);
   return {
     title: scopedTitle("Rhythm", figures.scope),
     hero: hour ?? "—",
@@ -32872,12 +33059,7 @@ function textsOf7(figures) {
       { label: "Sessions", value: count(figures.sessions) },
       { label: "Average session", value: average }
     ],
-    figures: [
-      { label: "Busiest hour", value: hour ?? "—" },
-      { label: "Busiest day", value: day ?? "—" },
-      { label: "Sessions", value: count(figures.sessions) },
-      { label: "Average session", value: average }
-    ],
+    figures: all,
     byHour: {
       label: "BY HOUR",
       values: figures.byHour,
@@ -33025,11 +33207,7 @@ function textsOf8(figures) {
     title: scopedTitle(CARD_NAME, undefined),
     hero: publicShare,
     heroCaption: total === 0 ? "no commits in the past year" : `of commits public · ${privateShare} private`,
-    figures: [
-      { label: "Public commits", value: count(figures.public.commits) },
-      { label: "Private commits", value: count(figures.private.commits) },
-      { label: "Public share", value: publicShare }
-    ],
+    figures: splitFigureList(figures),
     parts: [
       { text: `Public ${count(figures.public.commits)}`, share: share(figures.public.commits), paint: "accent" },
       {
@@ -34709,8 +34887,8 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "cd0fed3cfa0aec843915ee6189ba28f5b5a2667ae93bc51901f154f941ecba1e",
-  "app.js": "6aed9ac94ae280490a8bb734953a605d132d0ec9e9b6db9f9173ac46551d97a4",
+  "app.css": "0a91cdbfac791f6c9059bafc16878a261e3eb7a18eb79bd5ace0c5d4e522eb1f",
+  "app.js": "604863a5f9bbb270078e4fef46975033ed20e5af4491a863ec3896c02dda7955",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "index.html": "51fd58f9de8cd9070308cd43f12bf01348e5f25584bdf1aa276e174b160909e5",
   "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",

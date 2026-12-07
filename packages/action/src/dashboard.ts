@@ -1,7 +1,7 @@
 // The dashboard a run publishes at dashboard/ beside tallied.json and cards/: the files the Action's build wrote to
 // dist/dashboard/, the same for every user, with no data in them (the page reads tallied.json when someone views it).
 //
-// The leak test scans every other file a run publishes for private names. The dashboard's code, a minified bundle of React
+// The leak test scans every file a run publishes for private names, except the dashboard's exact copies. The dashboard's code, a minified bundle of React
 // and Tallied's own modules, holds thousands of ordinary words, any of which could match a short private repo name
 // ("api", "web") and stop runs for no reason. So the leak test skips a dashboard file only when its SHA-256 matches the
 // one the Action's build recorded in dashboard-files.json, which the bundle carries; any other or changed file is

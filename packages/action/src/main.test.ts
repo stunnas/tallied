@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { SCHEMA_VERSION } from "@tallied/core";
 import type { CollectInput, CollectResult } from "@tallied/source-github";
 import { SourceError } from "@tallied/source-github";
+import { cardAlts } from "../../dashboard/src/snippet.ts";
 import { main, pagesAddress } from "./main.ts";
 import { ELSEWHERE_LEFT_OUT, readRun } from "./read-run.ts";
 import { workflow } from "./workflow.ts";
@@ -166,7 +167,7 @@ const labels = (file: { settings: { sources: { label: string }[] } }) => file.se
 
 describe("main read", () => {
   test("a scheduled run publishes what the deployed baseline approved", async () => {
-    const { error, written, summary, cards } = await read("deployed");
+    const { error, written, summary, cards, log } = await read("deployed");
     expect(error).toBeUndefined();
     expect(labels(written)).toEqual(["s1"]);
     expect(summary).toContain("nothing is waiting");
@@ -174,8 +175,15 @@ describe("main read", () => {
     expect(existsSync(join(root, "out", "cards", "split-narrow.svg"))).toBe(true);
     expect(cards).toContain(`<img src="${SITE}cards/profile.svg"`);
     expect(summary).toContain("### Cards");
-    // And the dashboard, beside them.
+    // And the dashboard, beside them, which reads each card's alt text from that snippet.
     expect(existsSync(join(root, "out", "dashboard", "index.html"))).toBe(true);
+    expect(log).not.toContain("The dashboard wasn't published");
+    const alts = cardAlts(cards ?? "");
+    expect([...alts.keys()].sort()).toEqual(
+      ["activity", "commit-style", "languages", "profile", "projects", "pull-requests", "rhythm", "split"].sort(),
+    );
+    for (const [card, alt] of alts)
+      expect([card, alt.length > 20, alt.includes("&quot;")]).toEqual([card, true, false]);
   });
 
   test("a missing or changed dashboard file: the run still publishes, warns, and leaves the dashboard out", async () => {

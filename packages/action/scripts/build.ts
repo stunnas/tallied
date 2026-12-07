@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { buildDashboard, dashboardFonts, tailwindNotice } from "../../dashboard/scripts/build.ts";
+import { buildDashboard, dashboardFonts, TAILWIND } from "../../dashboard/scripts/build.ts";
 
 const DIST = "packages/action/dist";
 
@@ -56,6 +56,19 @@ const INLINED = [
 
 const RULE = `\n${"-".repeat(80)}\n\n`;
 
+/** An npm package's notice from its folder: name, version and license, then its license file, with `note` if given. */
+function packageNotice(folder: string, note?: string): string {
+  const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as {
+    name: string;
+    version: string;
+    license?: string;
+  };
+  const licenseFile = readdirSync(folder).find((name) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(name));
+  if (licenseFile === undefined) throw new Error(`${manifest.name} has no license file to copy into the notices.`);
+  const text = readFileSync(join(folder, licenseFile), "utf8").trim();
+  return `${manifest.name} ${manifest.version} (${manifest.license ?? "see below"})${note === undefined ? "" : `, ${note}`}\n\n${text}\n`;
+}
+
 /**
  * The notices for a bundle's text: each npm package Bun marks with a `// <path>` module comment, each VENDORED file and
  * each INLINED module found in it. With `allVendored`, a VENDORED file missing from the bundle stops the build, so a
@@ -74,17 +87,7 @@ function noticesOf(bundle: string, allVendored: boolean): { readonly parts: stri
     console.error(`${moduleComments - packageComments} bundled module(s) under node_modules don't name a package.`);
     process.exit(1);
   }
-  const notices = folders.map((folder) => {
-    const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as {
-      name: string;
-      version: string;
-      license?: string;
-    };
-    const licenseFile = readdirSync(folder).find((name) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(name));
-    if (licenseFile === undefined) throw new Error(`${manifest.name} has no license file to copy into the notices.`);
-    const text = readFileSync(join(folder, licenseFile), "utf8").trim();
-    return `${manifest.name} ${manifest.version} (${manifest.license ?? "see below"})\n\n${text}\n`;
-  });
+  const notices = folders.map((folder) => packageNotice(folder));
   // A vendored file shows up in the bundle as its own `// <path>` module comment.
   const vendored = VENDORED.filter((v) => {
     const found = bundle.includes(`\n// ${v.file}\n`);
@@ -126,7 +129,7 @@ dashboardFiles.set(
   [
     "Third-party code and fonts in the dashboard's files, with each part's license.\n",
     ...dashboardNotices.parts,
-    tailwindNotice(),
+    packageNotice(TAILWIND, "its reset and utility rules compiled into app.css"),
     ...fonts,
   ].join(RULE),
 );
