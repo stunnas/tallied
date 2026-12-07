@@ -32,8 +32,10 @@ Pages site:
 - **Your own data file**, `tallied.json`: daily counts you can build your own pages and charts on.
 - **A ready-made snippet** to paste into your profile README.
 - **A dashboard** at `dashboard/` on your site: a read-only overview of your year, with each stat card and a few of
-  its figures beside it. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the
-  cards and their snippet when someone opens it.
+  its figures beside it, and a Trophies tab with every trophy's tile, earned or not, filtered by whether you've earned
+  it and by card. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards,
+  their snippet and the trophy tiles when someone opens it.
+- **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
 ## Get started
 
@@ -497,7 +499,9 @@ once its first publish is approved (the widening gate above), the Split card fro
 beside `tallied.json`: `cards/<card>.svg` (830 px) and `cards/<card>-narrow.svg` (410 px), `cards/split.svg`, and
 `cards/<card>-<n>.svg` for the nth entry in `cards.scoped`, so no group label or repo name goes into a path. An entry
 that repeats an earlier one (the same repo given once as owner/name and once by node ID) isn't drawn again, and the job
-summary names it by its place in `cards.scoped`.
+summary names it by its place in `cards.scoped`. Each trophy's tile goes to `cards/trophies/<id>.svg`, at the narrow
+width tiles are drawn at, earned or not and at the level the data file earns (core's `trophies()`; a trophy a setting
+holds back is drawn at level 0), for the dashboard's Trophies tab; the snippet leaves them out.
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
 card, loaded from the Pages site, with its alt text. Every card goes through the leak test, as the data file does, and the
 card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
@@ -524,7 +528,8 @@ read-only page built with React and Tailwind. Its colors, spacing, radii, faces 
 token file, and its own sizes (layout widths, control heights, breakpoints, the glow and glass amounts) from the
 token file's `dashboard` group. It's the same for every
 user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
-takes each card's alt text from `cards/README.md`. It loads nothing from anywhere but the site itself: its fonts are
+takes each card's alt text from `cards/README.md`. Its Trophies tab works out each trophy's level with core's own
+`trophies()` and shows the run's tile for it. It loads nothing from anywhere but the site itself: its fonts are
 embedded, and a Content-Security-Policy allows only the site's own files. Its files are built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
 `packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`).
