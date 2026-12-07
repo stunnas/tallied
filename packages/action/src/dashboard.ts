@@ -7,7 +7,9 @@
 // and Tallied's own modules, holds thousands of ordinary words, any of which could match a short private repo name
 // ("api", "web") and stop runs for no reason. So the leak test skips a dashboard file only when its SHA-256 matches the
 // one the Action's build recorded in dashboard-files.json, which the bundle carries; any other or changed file is
-// scanned like every other output. tallied.json, which the dashboard shows, is always scanned.
+// scanned like every other output. tallied.json, which the dashboard shows, is always scanned. The root page
+// (site-index.html) isn't minified, but it names dashboard/, so a private repo named dashboard would match it: it too
+// is skipped only as an exact copy, and only at the site's root.
 //
 // A missing or changed file isn't published, and the run says so as a warning: the dashboard is optional, so a broken
 // Action checkout never stops a run.
@@ -53,7 +55,7 @@ export function isBuiltDashboardFile(
   hashes: Readonly<Record<string, string>> = DASHBOARD_HASHES,
 ): boolean {
   const name = builtName(file.path);
-  const expected = name === undefined ? undefined : hashes[name];
+  const expected = name !== undefined && Object.hasOwn(hashes, name) ? hashes[name] : undefined;
   return expected !== undefined && sha256(file.text) === expected;
 }
 

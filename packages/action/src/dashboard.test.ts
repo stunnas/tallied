@@ -102,6 +102,13 @@ describe("isBuiltDashboardFile", () => {
     expect(isBuiltDashboardFile({ path: "index.html", text: "<p> " }, root)).toBe(false);
     expect(isBuiltDashboardFile({ path: "dashboard/site-index.html", text: "<p>" }, root)).toBe(false);
     expect(isBuiltDashboardFile({ path: "cards/index.html", text: "<p>" }, root)).toBe(false);
+    // No other root file is skipped, even one the hashes list.
+    expect(isBuiltDashboardFile({ path: "site-index.html", text: "<p>" }, root)).toBe(false);
+    expect(
+      isBuiltDashboardFile({ path: "tallied.json", text: "<p>" }, { ...root, "tallied.json": sha256("<p>") }),
+    ).toBe(false);
+    // A name the hashes don't hold as their own, such as an object's built-in property, never matches.
+    expect(isBuiltDashboardFile({ path: "dashboard/constructor", text: "" }, root)).toBe(false);
     // The dashboard's own page isn't the root page, though both are index.html where they're published.
     expect(isBuiltDashboardFile({ path: "index.html", text: "built" }, { "index.html": sha256("built") })).toBe(false);
   });
@@ -154,6 +161,15 @@ describe("dashboardFiles", () => {
     expect(await dashboardFiles(url, hashes)).toEqual({
       files: [],
       warning: "The dashboard wasn't published: dashboard/index.html differs from the Action's build.",
+    });
+  });
+
+  test("a changed root page publishes no dashboard, its warning naming it where it's published", async () => {
+    const { dir, url } = folder();
+    writeFileSync(join(dir, SITE_INDEX.built), "<a> changed");
+    expect(await dashboardFiles(url, { [SITE_INDEX.built]: sha256("<a>") })).toEqual({
+      files: [],
+      warning: "The dashboard wasn't published: index.html differs from the Action's build.",
     });
   });
 
