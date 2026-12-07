@@ -15,7 +15,8 @@
     "fonts": "bun packages/render-cards/scripts/font-manifest.ts",
     "examples": "bun packages/render-cards/scripts/examples.ts",
     "commitlint": "commitlint --config commitlint.config.mts",
-    "build": "bun packages/action/scripts/build.ts"
+    "build": "bun packages/action/scripts/build.ts",
+    "e2e": "bun run --filter @tallied/dashboard e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

@@ -16,3 +16,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Playwright's output from the dashboard's browser tests (bun run e2e)
+test-results/
+playwright-report/
