@@ -1,5 +1,5 @@
 {
-  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's component tokens and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
+  "$description": "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's and the dashboard's component tokens, and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   "space": {
     "0": {
       "$value": {
@@ -424,7 +424,7 @@
     "rule-heavy-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" } }
   },
   "dashboard": {
-    "$description": "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the 44px touch height phones get, the tab chips' and round buttons' heights beside a pointer, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), and the selected nav link's mix of the text color (tallied.selected, a percent). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps its fixed colors in both modes (tallied.mark).",
+    "$description": "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), and the selected nav link's mix of the text color (tallied.selected, a percent). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
     "$extensions": {
       "tallied.glass": {
         "fill": 62,
@@ -436,10 +436,9 @@
         "total": 45
       },
       "tallied.selected": 14,
-      "tallied.mark": {
-        "square": "#2f4fe0",
-        "stroke": "#ffffff",
-        "strike": "#ff8a73"
+      "tallied.status": {
+        "fresh": "chart.3",
+        "stale": "chart.4"
       }
     },
     "page-width": {
@@ -525,6 +524,29 @@
         "value": 60,
         "unit": "px"
       }
+    },
+    "mark-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    },
+    "mark-square": {
+      "$type": "color",
+      "$value": "{theme.signal.light.color.accent}"
+    },
+    "mark-stroke": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 1, 1],
+        "hex": "#ffffff"
+      }
+    },
+    "mark-strike": {
+      "$type": "color",
+      "$value": "{theme.signal.dark.color.play}"
     },
     "total": {
       "$description": "The hero total.",
