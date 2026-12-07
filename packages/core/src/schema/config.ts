@@ -152,6 +152,8 @@ export const LanguagesMinShare = Type.Number({
 export const TrophyId = Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 });
 /** A color as tallied.yml gives it, #rrggbb in either case. */
 export const HexColor = Type.String({ pattern: "^#[0-9a-fA-F]{6}$" });
+/** A color as the resolved config holds it, and the look file writes it: #rrggbb in lowercase. */
+export const LowercaseHexColor = Type.String({ pattern: "^#[0-9a-f]{6}$" });
 
 const ScopedCardSchema = Type.Union([
   Type.Object({ card: CardName, group: GroupLabel }, { additionalProperties: false }),

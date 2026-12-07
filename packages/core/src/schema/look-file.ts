@@ -19,6 +19,7 @@ import {
   CardPreset,
   LanguagesMinShare,
   LanguagesTop,
+  LowercaseHexColor,
   MAX_LANGUAGE_COLOR_OVERRIDES,
   type ResolvedConfig,
   SHOWN_TROPHIES,
@@ -48,7 +49,7 @@ export const LookFileSchema = Type.Object(
         languageMarks: CardLanguageMarks,
         languageLogos: CardLanguageLogos,
         // Lowercase, as the resolved config holds it (tallied.yml takes either case).
-        languageColorOverrides: Type.Record(Type.String(), Type.String({ pattern: "^#[0-9a-f]{6}$" }), {
+        languageColorOverrides: Type.Record(Type.String(), LowercaseHexColor, {
           maxProperties: MAX_LANGUAGE_COLOR_OVERRIDES,
         }),
         trophies: Type.Array(TrophyId, { maxItems: SHOWN_TROPHIES }),

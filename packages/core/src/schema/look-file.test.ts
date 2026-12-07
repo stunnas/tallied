@@ -110,7 +110,6 @@ describe("readLookFile", () => {
   });
 
   test.each([
-    ["a field it doesn't know", { ...look(), scoped: [] }, ""],
     ["a login that isn't a GitHub login", { ...look(), login: "not a login" }, "/login"],
     ["a preset Tallied doesn't have", withCards({ preset: "neon" }), "/cards/preset"],
     [
@@ -128,6 +127,10 @@ describe("readLookFile", () => {
     const issues = issuesOf(read(value));
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.every((issue) => issue.startsWith(`${path}`))).toBe(true);
+  });
+
+  test("refuses a field it doesn't know, at the file's root, without naming it", () => {
+    expect(issuesOf(read({ ...look(), scoped: [] }))).toEqual([": must not have additional properties"]);
   });
 
   test("refuses a language a card never shows, by tallied.yml's own rules, and accepts Other and a counted name", () => {
