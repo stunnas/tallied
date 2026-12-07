@@ -34,6 +34,7 @@ import {
   wideningChanges,
 } from "@tallied/core";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
+import { isBuiltDashboardFile } from "./dashboard.ts";
 import { cardViolationProblem, drawCards } from "./draw-cards.ts";
 
 import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
@@ -70,6 +71,8 @@ export interface ReadRunInput {
   readonly maxDataFileBytes?: number;
   /** Where the cards' fonts come from and where they'll be served; without it, the run draws no cards. */
   readonly cards?: CardsInput;
+  /** The dashboard's files to publish beside the data file (dashboard.ts); without them, no dashboard. */
+  readonly dashboard?: readonly OutputFile[];
 }
 
 export interface CardsInput {
@@ -152,7 +155,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
           fontsDir: input.cards.fontsDir,
           remote: input.cards.remote,
         });
-  files.push(...(drawn?.files ?? []));
+  files.push(...(drawn?.files ?? []), ...(input.dashboard ?? []));
   const baseline: BaselineState =
     input.baseline ??
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
@@ -176,7 +179,10 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
       config,
       dataFile,
       files: [
-        ...files.map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
+        // The dashboard's files exactly as the Action's build wrote them hold no data; any other file is scanned.
+        ...files
+          .filter((file) => !isBuiltDashboardFile(file))
+          .map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
         { path: SUMMARY_PATH, text: summary },
       ],
       dataFilePath: DATA_FILE_PATH,

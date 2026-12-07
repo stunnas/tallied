@@ -14,6 +14,8 @@ export interface Workflow {
   /** Tells the runner to mask the value in every later log line. */
   setSecret(value: string): void;
   info(message: string): void;
+  /** A warning annotation: shown on the run, without failing the step. */
+  warning(message: string): void;
   error(message: string): void;
   /** Logs the error and makes the step fail when the process exits. */
   setFailed(message: string): void;
@@ -44,6 +46,7 @@ export function workflow(
     setSecret: (value) => command("add-mask", value),
     // A plain log line is written as it is, as the toolkit's info() does; only Tallied's own text goes through it.
     info: (message) => write(`${message}${EOL}`),
+    warning: (message) => command("warning", message),
     error: (message) => command("error", message),
     setFailed(message) {
       fail();

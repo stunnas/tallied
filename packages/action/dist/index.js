@@ -6945,7 +6945,7 @@ var require_public_api = __commonJS(function(exports) {
 });
 
 // packages/action/src/main.ts
-import { mkdir as mkdir2, mkdtemp as mkdtemp3, readFile as readFile3, writeFile as writeFile2 } from "node:fs/promises";
+import { mkdir as mkdir2, mkdtemp as mkdtemp3, readFile as readFile4, writeFile as writeFile2 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
 import { dirname, join as join3, resolve as resolve2, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31085,6 +31085,19 @@ function reposText(repos, separator = " · ") {
   return repos.private === undefined ? `${plural2(repos.public, "public repo", "public repos")}${separator}private work counted, not named` : `${plural2(repos.public + repos.private, "repo", "repos")}${separator}${count(repos.private)} private, counted, not named`;
 }
 var clockHour = (hour) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "am" : "pm"}`;
+function upTo(range) {
+  if (range === undefined)
+    return "—";
+  const days = (hours) => `${Math.round(hours / 24)} d`;
+  if (range.toHours === undefined)
+    return `${days(range.fromHours)}+`;
+  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
+}
+function below(range) {
+  if (range === undefined)
+    return "—";
+  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
+}
 // packages/render-cards/src/cards/shared/languages.tsx
 var LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
 function logoDrawing(logo, look, colorChosen = false) {
@@ -31803,11 +31816,6 @@ function key(ctx, t, w) {
   };
 }
 // packages/render-cards/src/cards/commit-style.tsx
-function below(range) {
-  if (range === undefined)
-    return "—";
-  return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
-}
 function spokenBelow(range) {
   return range.to === undefined ? `${count(range.from)} or more` : `under ${count(range.to + 1)}`;
 }
@@ -32711,14 +32719,6 @@ function ledger5(ctx, t, look) {
   ], 0);
 }
 // packages/render-cards/src/cards/pull-requests.tsx
-function upTo(range) {
-  if (range === undefined)
-    return "—";
-  const days = (hours) => `${Math.round(hours / 24)} d`;
-  if (range.toHours === undefined)
-    return `${days(range.fromHours)}+`;
-  return range.toHours <= 24 ? `< ${range.toHours} h` : `< ${days(range.toHours)}`;
-}
 function spokenUpTo(range) {
   if (range === undefined)
     return "none";
@@ -34703,6 +34703,55 @@ function requestError(error) {
   return `request failed (${name || "unknown error"})`;
 }
 
+// packages/action/src/dashboard.ts
+import { createHash as createHash2 } from "node:crypto";
+import { readFile as readFile3 } from "node:fs/promises";
+
+// packages/action/src/dashboard-files.json
+var dashboard_files_default = {
+  "app.css": "e7034faecb4c604fd2889f725b6a69dfb6b9e302c47ebeaf4875c58e05d4c295",
+  "app.js": "8047afca42e0f3cba4da9972174e0f34a03c30b01d6d60a0be4497560a2349fa",
+  "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
+  "index.html": "51fd58f9de8cd9070308cd43f12bf01348e5f25584bdf1aa276e174b160909e5",
+  "theme.css": "542a9a3c094a52bc1e7fda09d8d1b0227282290532333e06b44d54f391b813a2",
+  "THIRD-PARTY-LICENSES.txt": "611dec2714f4675fc6d7d754ba16c5fe9b2115e2e4e4cbc0246d83634dbea867"
+};
+
+// packages/action/src/dashboard.ts
+var DASHBOARD_DIR = "dashboard";
+var sha256 = (text) => createHash2("sha256").update(text).digest("hex");
+var DASHBOARD_HASHES = dashboard_files_default;
+function isBuiltDashboardFile(file, hashes = DASHBOARD_HASHES) {
+  const prefix = `${DASHBOARD_DIR}/`;
+  if (!file.path.startsWith(prefix))
+    return false;
+  const expected = hashes[file.path.slice(prefix.length)];
+  return expected !== undefined && sha256(file.text) === expected;
+}
+async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
+  const files = [];
+  for (const name of Object.keys(hashes).sort()) {
+    let text;
+    try {
+      text = await readFile3(new URL(name, dir), "utf8");
+    } catch {
+      return {
+        files: [],
+        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} is missing from the Action.`
+      };
+    }
+    const file = { path: `${DASHBOARD_DIR}/${name}`, text };
+    if (!isBuiltDashboardFile(file, hashes)) {
+      return {
+        files: [],
+        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} differs from the Action's build.`
+      };
+    }
+    files.push(file);
+  }
+  return { files };
+}
+
 // packages/action/src/error-kind.ts
 function errorKind(error) {
   return error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
@@ -34875,7 +34924,7 @@ async function readRun(input) {
     fontsDir: input.cards.fontsDir,
     remote: input.cards.remote
   });
-  files.push(...drawn?.files ?? []);
+  files.push(...drawn?.files ?? [], ...input.dashboard ?? []);
   const baseline = input.baseline ?? (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
   const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
@@ -34889,7 +34938,7 @@ async function readRun(input) {
       config,
       dataFile,
       files: [
-        ...files.map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
+        ...files.filter((file) => !isBuiltDashboardFile(file)).map((file) => withoutFontData(file, drawn?.fonts.get(file.path))),
         { path: SUMMARY_PATH, text: summary }
       ],
       dataFilePath: DATA_FILE_PATH,
@@ -34999,6 +35048,7 @@ function workflow(env = process.env, write = (text) => process.stdout.write(text
     },
     setSecret: (value) => command("add-mask", value),
     info: (message) => write(`${message}${EOL}`),
+    warning: (message) => command("warning", message),
     error: (message) => command("error", message),
     setFailed(message) {
       fail();
@@ -35092,6 +35142,7 @@ function gitIn(cwd, token, allowLocal) {
 
 // packages/action/src/main.ts
 var FONTS_DIR = new URL("../../render-cards/fonts/", import.meta.url);
+var DASHBOARD_BUILD = new URL("../dist/dashboard/", import.meta.url);
 async function main(wf = workflow(), env = process.env, outside = {}) {
   const command = wf.getInput("command", true);
   const outDir = resolve2(wf.getInput("out-dir", true));
@@ -35137,7 +35188,7 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
 `);
     throw new Error(`Nothing was written: the approved settings couldn't be read (${baseline.reason}).`);
   }
-  const configText = await readFile3(inputs.configPath, "utf8");
+  const configText = await readFile4(inputs.configPath, "utf8");
   const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
   const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
   const parsed = readConfig(configText);
@@ -35145,6 +35196,9 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
     config: publishingConfig(parsed.value, approved, approveWidening),
     talliedOwner
   }) : { sourceProblems: [] };
+  const dashboard = await dashboardFiles(DASHBOARD_BUILD);
+  if (dashboard.warning !== undefined)
+    wf.warning(dashboard.warning);
   const result = await readRun({
     configText,
     configName: inputs.configPath,
@@ -35159,7 +35213,8 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
       fontsDir: FONTS_DIR,
       remote: outside.remoteFonts ?? await remoteFonts(env),
       site: baseline.outcome === "failed" ? pagesAddress(inputs.repository) : baseline.site ?? pagesAddress(inputs.repository)
-    }
+    },
+    dashboard: dashboard.files
   });
   if (!result.ok) {
     for (const problem of result.problems)
@@ -35229,7 +35284,7 @@ async function readEvent(path) {
   if (path === undefined || path === "")
     return;
   try {
-    return JSON.parse(await readFile3(path, "utf8"));
+    return JSON.parse(await readFile4(path, "utf8"));
   } catch {
     return;
   }
