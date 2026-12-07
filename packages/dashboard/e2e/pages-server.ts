@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { publish } from "@tallied/core";
 import { config, smallYear } from "@tallied/core/test-data";
 import { escapeAttribute } from "@tallied/render-cards/escape";
+import { runAlt } from "./run-alt.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const DIST = join(ROOT, "packages", "action", "dist", "dashboard");
@@ -32,7 +33,7 @@ const snippet = (cards: readonly string[]) =>
   cards
     .map(
       (card) =>
-        `<img src="https://octo-cat.github.io/stats/cards/${card}.svg" alt="${escapeAttribute(`The ${card} card: "${card}" & more`)}" dir="auto">`,
+        `<img src="https://octo-cat.github.io/stats/cards/${card}.svg" alt="${escapeAttribute(runAlt(card))}" dir="auto">`,
     )
     .join("\n");
 

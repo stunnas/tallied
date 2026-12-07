@@ -4,6 +4,7 @@
 // its data is core's small year (ten commits, five public).
 
 import { expect, type Page, test } from "@playwright/test";
+import { runAlt } from "./run-alt.ts";
 
 /** Console errors and uncaught errors while the page is open, which it should have none of. */
 function watch(page: Page): string[] {
@@ -39,9 +40,6 @@ function overflowing(): string[] {
     .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`);
 }
 
-/** The run's alt text for a card, as e2e/pages-server.ts writes it into the snippet. */
-const runAlt = (name: string) => `The ${name} card: "${name}" & more`;
-
 test.describe("the Overview", () => {
   test("shows the year's commits and its four figures, and loads with no console errors", async ({ page }) => {
     const problems = watch(page);
@@ -58,7 +56,7 @@ test.describe("the Overview", () => {
       await expect(hero.locator("dt", { hasText: label }).locator("+ dd")).toHaveText(value);
     }
     await expect(hero.locator("dt", { hasText: "Current streak" }).locator("+ dd")).toHaveText("1 day");
-    await expect(page.getByRole("status")).toContainText("Updated 6 hours ago");
+    await expect(page.getByRole("status")).toHaveText("Updated 6 hours ago");
     await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
     expect(problems).toEqual([]);
   });
