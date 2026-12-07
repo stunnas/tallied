@@ -19,6 +19,7 @@ describe("the token readers", () => {
   test("a family token's face role", () => {
     expect(faceRoleOf("dashboard.total.font-family")).toBe("display");
     expect(faceRoleOf("type.label-mono.font-family")).toBe("mono");
+    expect(faceRoleOf("type.body.font-family")).toBe("text");
     expect(() => faceRoleOf("dashboard.touch")).toThrow("isn't the display, sans or mono family");
   });
 
