@@ -8,6 +8,9 @@ import type { TrophyGuide } from "@tallied/core";
 import type { TrophyTileFigures } from "../trophy-tile.tsx";
 import { CARD_TITLES } from "./titles.ts";
 
+/** What separates a trophy's levels in its levels line: "5 · 10 · 25 · 50 · 100". */
+export const LEVELS_SEPARATOR = " · ";
+
 /** A level as written: "25", "90%", or "every week" for Full Tally's top. */
 export function levelText(level: number | "all", unit: "%" | undefined): string {
   if (level === "all") return "every week";
@@ -18,7 +21,7 @@ export function levelText(level: number | "all", unit: "%" | undefined): string 
 export function levelsLine(guide: TrophyGuide): string | undefined {
   if (guide.levels === undefined) return undefined;
   const numbers = guide.levels.map((level) => levelText(level, undefined));
-  return `${numbers.join(" · ")}${guide.unit ?? ""}`;
+  return `${numbers.join(LEVELS_SEPARATOR)}${guide.unit ?? ""}`;
 }
 
 /** A trophy's top level: 5 for one with levels, 1 for one without. */
@@ -42,7 +45,7 @@ export function trophyTileFigures(guide: TrophyGuide, level: number): TrophyTile
 
 /** A levels line read aloud: "5, 10, 25, 50 and 100" for "5 · 10 · 25 · 50 · 100". */
 function spoken(levels: string): string {
-  const parts = levels.split(" · ");
+  const parts = levels.split(LEVELS_SEPARATOR);
   return parts.length < 2 ? levels : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 

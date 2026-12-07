@@ -114,20 +114,58 @@ describe("the trophy tile", () => {
   });
 
   test("the level reached is drawn in the full text color with a play mark under it; none before the first", async () => {
-    const reached = async (level: number) => {
-      const svg = (await renderCard(trophyTile({ ...NIGHT_OWL, level }, look()), FONTS)).svg;
+    const drawn = async (figures: TrophyTileFigures) => {
+      const svg = (await renderCard(trophyTile(figures, look()), FONTS)).svg;
+      const levels = [...svg.matchAll(/<text class="t-label-mono[^"]*"[^>]*>(.*?)<\/text>/g)].at(-1)?.[1] ?? "";
+      // The mark is the one play line drawn level, as the tally's strokes aren't.
+      const mark = [
+        ...svg.matchAll(/<line class="stroke-play" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="\2"/g),
+      ].map((m) => ({ x1: Number(m[1]), x2: Number(m[3]) }));
       return {
         bright: [...svg.matchAll(/<tspan class="fill-text-default">([^<]*)<\/tspan>/g)].map((m) => m[1]),
+        text: levels.replace(/<[^>]+>/g, ""),
+        mark,
+        textX: Number(svg.match(/<text class="t-label-mono[^"]*" x="([\d.]+)"/)?.[1]),
       };
     };
-    // Night Owl's levels are 5 · 10 · 25 · 50 · 100.
-    expect((await reached(2)).bright).toEqual(["10"]);
-    expect((await reached(5)).bright).toEqual(["100"]);
-    expect((await reached(0)).bright).toEqual([]);
-    // Its text is still the whole levels line, in order.
-    const svg = (await renderCard(trophyTile({ ...NIGHT_OWL, level: 2 }, look()), FONTS)).svg;
-    const line = svg.match(/<text class="t-label-mono[^"]*"[^>]*>(.*?)<\/text>/)?.[1]?.replace(/<[^>]+>/g, "");
-    expect(line).toBe("Levels 5 · 10 · 25 · 50 · 100");
+    // Night Owl's levels are 5 · 10 · 25 · 50 · 100: each level marks its own number, the line whole and in order.
+    const marks: { x1: number; x2: number }[] = [];
+    for (const [level, number] of [
+      [1, "5"],
+      [2, "10"],
+      [3, "25"],
+      [4, "50"],
+      [5, "100"],
+    ] as const) {
+      const at = await drawn({ ...NIGHT_OWL, level });
+      expect([level, at.bright, at.text, at.mark.length]).toEqual([
+        level,
+        [number],
+        "Levels 5 · 10 · 25 · 50 · 100",
+        1,
+      ]);
+      const mark = at.mark[0];
+      if (mark === undefined) throw new Error("no mark");
+      marks.push(mark);
+    }
+    // Each mark starts past "Levels " and further along at each level, and the three-digit 100 is the widest.
+    expect(marks.map((m) => m.x1)).toEqual([...marks.map((m) => m.x1)].sort((a, b) => a - b));
+    const widths = marks.map((m) => m.x2 - m.x1);
+    expect(Math.max(...widths)).toBe(widths[4] ?? Number.NaN);
+    expect(widths[1]).toBeGreaterThan(widths[0] ?? 0);
+    const level1 = await drawn({ ...NIGHT_OWL, level: 1 });
+    expect(level1.mark[0]?.x1 ?? 0).toBeGreaterThan(level1.textX);
+    const none = await drawn({ ...NIGHT_OWL, level: 0 });
+    expect([none.bright, none.mark]).toEqual([[], []]);
+  });
+
+  test("a levels line too long for the tile is cut with no mark, rather than marked in pieces that overflow", async () => {
+    const long = { ...NIGHT_OWL, levels: "1000000000 · 2000000000 · 3000000000 · 4000000000 · 5000000000", level: 2 };
+    const svg = (await renderCard(trophyTile(long, look()), FONTS)).svg;
+    expect(svg).toContain("…");
+    expect(svg).not.toContain('class="fill-text-default"');
+    // Only the tally's two earned strokes are in play.
+    expect((svg.match(/<line class="stroke-play"/g) ?? []).length).toBe(2);
   });
 
   test("draws a trophy not yet earned with its badge in the subtle border, and an earned one in play", async () => {
@@ -147,7 +185,7 @@ describe("the trophy tile", () => {
     expect(card.svg).toContain('<title id="card-title">Tallied trophy: Night Owl</title>');
     expect(card.alt).toBe(
       "Night Owl, a trophy on the Rhythm card: Commits from midnight to 5 am; levels 5, 10, 25, 50 and 100. " +
-        "Drawn at level 3 of 5.",
+        "Drawn at level 3 of 5: 25.",
     );
     const nineToFive = ALL.find((t) => t.id === "nine-to-five");
     if (nineToFive === undefined) throw new Error("Nine to Five isn't in the guide");

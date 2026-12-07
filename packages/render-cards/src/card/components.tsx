@@ -6,7 +6,7 @@ import type { Fitted } from "../text/measure.ts";
 import { type ColorRole, STYLES, slug, type TypeStyle } from "./theme.ts";
 
 /**
- * One piece of a line made of several: fitted text, and whether it's a name to isolate. An isolated piece is its own bidi
+ * One piece of a line made of several: fitted text, whether it's a name to isolate, and optionally its own color role. An isolated piece is its own bidi
  * paragraph (`unicode-bidi: plaintext`, which isolates it and takes its direction from its first strong character), so
  * its digits and punctuation can't reorder the pieces around it, such as "مرحبا 123" before ": 45 stars", and a cut
  * right-to-left name keeps its "…" on its left. The "…" is part of the fitted text, so it stays inside, in the same text.
