@@ -3,7 +3,7 @@
 // stroke per level, the fifth striking the four before it; earned strokes in `play`, the rest in the subtle border; a
 // trophy not yet earned has its badge in the subtle border too), then its lines (LINES says which, and why every tile
 // draws the same ones). In the levels line, the level reached is drawn in the full text color with a `play` mark under
-// it, as the earned strokes are; nothing is marked before the first level. A header names the card it belongs to. It's drawn the same in every layout but for the
+// it, as the earned strokes are; nothing is marked before the first level or on a line cut to fit. A header names the card it belongs to. It's drawn the same in every layout but for the
 // header's wordmark, and at the narrow width.
 //
 // It takes figures, not the data file: what each trophy is and how it's earned is core's job (core's TROPHY_GUIDE), and

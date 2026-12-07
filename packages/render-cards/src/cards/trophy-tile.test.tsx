@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { TROPHY_GUIDE } from "@tallied/core";
 import { CARD_LAYOUTS, type CardLook, renderCard } from "../card/render.tsx";
-import { CARD, PRESETS } from "../card/theme.ts";
+import { CARD, PRESETS, STYLES } from "../card/theme.ts";
 import { drawnLines } from "../card-test-support.ts";
 import { trophyFigures } from "../examples/trophies.ts";
 import { TILE_TEXT_X, type TrophyTileFigures, trophyTile } from "./trophy-tile.tsx";
@@ -125,7 +125,9 @@ describe("the trophy tile", () => {
         bright: [...svg.matchAll(/<tspan class="fill-text-default">([^<]*)<\/tspan>/g)].map((m) => m[1]),
         text: levels.replace(/<[^>]+>/g, ""),
         mark,
-        textX: Number(svg.match(/<text class="t-label-mono[^"]*" x="([\d.]+)"/)?.[1]),
+        // The levels line is the last label-mono text (a header's wordmark can be label-mono too).
+        textX: Number([...svg.matchAll(/<text class="t-label-mono[^"]*" x="([\d.]+)"/g)].at(-1)?.[1]),
+        svg,
       };
     };
     // Night Owl's levels are 5 · 10 · 25 · 50 · 100: each level marks its own number, the line whole and in order.
@@ -149,7 +151,7 @@ describe("the trophy tile", () => {
       marks.push(mark);
     }
     // Each mark starts past "Levels " and further along at each level, and the three-digit 100 is the widest.
-    expect(marks.map((m) => m.x1)).toEqual([...marks.map((m) => m.x1)].sort((a, b) => a - b));
+    expect(marks.every((m, i) => i === 0 || m.x1 > (marks[i - 1]?.x1 ?? Number.POSITIVE_INFINITY))).toBe(true);
     const widths = marks.map((m) => m.x2 - m.x1);
     expect(Math.max(...widths)).toBe(widths[4] ?? Number.NaN);
     expect(widths[1]).toBeGreaterThan(widths[0] ?? 0);
@@ -157,6 +159,20 @@ describe("the trophy tile", () => {
     expect(level1.mark[0]?.x1 ?? 0).toBeGreaterThan(level1.textX);
     const none = await drawn({ ...NIGHT_OWL, level: 0 });
     expect([none.bright, none.mark]).toEqual([[], []]);
+    // At the top level "100" ends the line: the mark ends at its last digit, not past the spacing after it.
+    const top = await drawn({ ...NIGHT_OWL, level: 5 });
+    const line = (await drawnLines(top.svg)).filter((l) => l.style === "label-mono").at(-1);
+    const end = top.textX + (line?.width ?? 0) - STYLES["label-mono"].letterSpacing;
+    expect(Math.abs((top.mark[0]?.x2 ?? 0) - end)).toBeLessThan(0.05);
+  });
+
+  test("the alt names the level reached by its number, and none before the first", async () => {
+    const alt = async (level: number) => (await renderCard(trophyTile({ ...NIGHT_OWL, level }, look()), FONTS)).alt;
+    const about =
+      "Night Owl, a trophy on the Rhythm card: Commits from midnight to 5 am; levels 5, 10, 25, 50 and 100.";
+    expect(await alt(0)).toBe(`${about} Drawn at level 0 of 5.`);
+    expect(await alt(2)).toBe(`${about} Drawn at level 2 of 5: 10.`);
+    expect(await alt(5)).toBe(`${about} Drawn at level 5 of 5: 100.`);
   });
 
   test("a levels line too long for the tile is cut with no mark, rather than marked in pieces that overflow", async () => {
