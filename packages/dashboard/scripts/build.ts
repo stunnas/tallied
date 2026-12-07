@@ -1,6 +1,7 @@
 // Builds the dashboard for the browser: the files the Action ships in dist/dashboard/ and each run publishes at
-// /dashboard/ (site-index.html at the site's root). The Action's build (packages/action/scripts/build.ts) calls it, writes the files and their SHA-256s, and
-// collects the notices of the npm packages bundled into app.js.
+// /dashboard/ (site-index.html at the site's root). The Action's build (packages/action/scripts/build.ts) calls it,
+// writes the files and their SHA-256s, and collects the notices of the npm packages bundled into app.js, shared.js and
+// studio.js.
 //
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
@@ -81,10 +82,10 @@ function fontManifest(): Readonly<Record<string, ManifestFamily>> {
 
 /** Each face Signal uses: its family, file, weight range and license, from render-cards' fonts/fonts.json. */
 export function dashboardFonts(): { family: string; file: string; weights: string; license: string }[] {
-  const manifest = { families: fontManifest() };
+  const manifest = fontManifest();
   const families = faceFamilies(PRESET);
   return [...new Set((["display", "text", "mono"] as const).map((role) => families[role]))].map((family) => {
-    const entry = manifest.families[family];
+    const entry = manifest[family];
     const face = entry?.files[0];
     const wght = face?.axes?.wght;
     if (entry === undefined || face === undefined || wght === undefined || entry.files.length !== 1) {
@@ -297,12 +298,11 @@ async function styles(): Promise<string> {
   return optimize(compiler.build(scanner.scan()), { minify: true }).code;
 }
 
-/** Bundles src/main.tsx for the browser; `minify` false keeps Bun's module comments, which name each package. */
 /**
- * The page's script, split so the Card studio's code (the card renderer, HarfBuzz and the language logos, imported by
+ * Bundles src/main.tsx for the browser, as the page's script, split so the Card studio's code (the card renderer, HarfBuzz and the language logos, imported by
  * src/studio.tsx) loads only when the studio opens: app.js, studio.js (the chunk app.js imports on demand), and
  * shared.js (the code both use, such as React and core). Bun names chunks by their content, so every file's imports are
- * rewritten to these fixed names.
+ * rewritten to these fixed names. `minify` false keeps Bun's module comments, which name each package.
  */
 async function bundle(minify: boolean): Promise<Map<string, string>> {
   const result = await Bun.build({
@@ -334,7 +334,11 @@ async function bundle(minify: boolean): Promise<Map<string, string>> {
   const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), chunk === onDemand[0] ? "studio.js" : "shared.js"]));
   const rename = (text: string) => [...names].reduce((out, [built, fixed]) => out.replaceAll(built, fixed), text);
   const files = new Map([["app.js", rename(app)]]);
-  for (const chunk of chunks) files.set(names.get(fileOf(chunk.path)) ?? "", rename(await chunk.text()));
+  for (const chunk of chunks) {
+    const name = names.get(fileOf(chunk.path));
+    if (name === undefined) throw new Error(`The dashboard's build lost the name of ${chunk.path}.`);
+    files.set(name, rename(await chunk.text()));
+  }
   return files;
 }
 
@@ -387,7 +391,7 @@ export function iconSvg(): string {
 export interface DashboardBuild {
   /** Each file by its name in dist/dashboard/, as text. */
   readonly files: ReadonlyMap<string, string>;
-  /** The unminified bundles, app.js's and the studio's, whose module comments name each package bundled into them. */
+  /** The unminified app.js, shared.js and studio.js, joined, whose module comments name each package bundled into them. */
   readonly unminified: string;
 }
 

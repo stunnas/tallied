@@ -16,6 +16,9 @@ packages/action/dist/dashboard/** text eol=lf
 packages/action/dist/dashboard/app.js linguist-generated=true -diff
 packages/action/dist/dashboard/app.css linguist-generated=true -diff
 packages/action/dist/dashboard/fonts.css linguist-generated=true -diff
+packages/action/dist/dashboard/shared.js linguist-generated=true -diff
+packages/action/dist/dashboard/studio.js linguist-generated=true -diff
+packages/action/dist/dashboard/fonts/** linguist-generated=true -diff
 packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt text eol=lf
 # The examples gallery's cards: drawn by `bun run examples`, checked byte for byte by a test, hidden from diffs.
 examples/**/*.svg text eol=lf linguist-generated=true -diff

@@ -31,9 +31,11 @@ describe("the built dashboard", () => {
     );
     // The Card studio's fonts: every file render-cards ships, by its SHA-256.
     const fonts = names.filter((name) => name.startsWith("fonts/"));
-    const fileCount = Object.values(FONT_MANIFEST.families).reduce((sum, family) => sum + family.files.length, 0);
-    expect(fonts).toHaveLength(fileCount);
-    for (const name of fonts) expect(name).toMatch(/^fonts\/[0-9a-f]{64}\.txt$/);
+    // Exactly the SHA-256s fonts.json records, which the studio fetches them by.
+    const recorded = Object.values(FONT_MANIFEST.families).flatMap((family) =>
+      family.files.map((file: { readonly sha256: string }) => `fonts/${file.sha256}.txt`),
+    );
+    expect(fonts.sort()).toEqual([...new Set(recorded)].sort());
     // Each decodes to exactly the file its name says.
     for (const name of fonts) {
       const bytes = Buffer.from(readFileSync(new URL(name, DIST), "utf8"), "base64");
