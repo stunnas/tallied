@@ -1,7 +1,7 @@
 // The `read` command's work: config text in, the files to publish out, with no file or network access of its own except
 // the cards' fonts, read from the folder and the remote source `cards` gives. It reads the
 // config, publishes the data file from what was collected, and checks everything before anything leaves the job: the
-// leak test on every file and on the run summary, the card check on every card, and the data file against the size
+// leak test on every file but the dashboard's exact copies of its build (dashboard.ts says why) and on the run summary, the card check on every card, and the data file against the size
 // its readers accept. Any problem stops the run.
 //
 // The widening gate (core's widening.ts) decides which config is published: the config as written when the owner

@@ -31098,6 +31098,15 @@ function below(range) {
     return "—";
   return range.to === undefined ? `${count(range.from)}+` : `< ${count(range.to + 1)}`;
 }
+var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function shares2(publicCommits, privateCommits) {
+  const total = publicCommits + privateCommits;
+  if (total === 0)
+    return ["—", "—"];
+  const pub = Math.round(publicCommits / total * 100);
+  const text = (n, commits) => commits > 0 && n === 0 ? "<1%" : `${n}%`;
+  return [text(pub, publicCommits), text(100 - pub, privateCommits)];
+}
 // packages/render-cards/src/cards/shared/languages.tsx
 var LEGEND = { mark: SPACE[4], markGap: SPACE[3], colGap: SPACE[4], rowGap: SPACE[2] };
 function logoDrawing(logo, look, colorChosen = false) {
@@ -32833,7 +32842,6 @@ function ledger6(ctx, t, look) {
   ], 0);
 }
 // packages/render-cards/src/cards/rhythm.tsx
-var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 var GAPS = { hour: SPACE[1], weekday: SPACE[3] };
 function duration(minutes, spaced = false) {
   const m = Math.round(minutes);
@@ -32989,14 +32997,6 @@ function ledger7(ctx, t, look) {
 var CARD_NAME = "Public and private";
 var HEADINGS = ["PUBLIC", "PRIVATE"];
 var NAMED_TIES = 2;
-function shares2(publicCommits, privateCommits) {
-  const total = publicCommits + privateCommits;
-  if (total === 0)
-    return ["—", "—"];
-  const pub = Math.round(publicCommits / total * 100);
-  const text = (n, commits) => commits > 0 && n === 0 ? "<1%" : `${n}%`;
-  return [text(pub, publicCommits), text(100 - pub, privateCommits)];
-}
 function busiestLabel(hours) {
   const named = hours.slice(0, NAMED_TIES).map((h) => clockHour(h).toUpperCase());
   return `${named.join(", ")}${hours.length > NAMED_TIES ? ` +${hours.length - NAMED_TIES}` : ""}`;
@@ -34709,13 +34709,18 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "e7034faecb4c604fd2889f725b6a69dfb6b9e302c47ebeaf4875c58e05d4c295",
-  "app.js": "8047afca42e0f3cba4da9972174e0f34a03c30b01d6d60a0be4497560a2349fa",
+  "app.css": "cd0fed3cfa0aec843915ee6189ba28f5b5a2667ae93bc51901f154f941ecba1e",
+  "app.js": "6aed9ac94ae280490a8bb734953a605d132d0ec9e9b6db9f9173ac46551d97a4",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "index.html": "51fd58f9de8cd9070308cd43f12bf01348e5f25584bdf1aa276e174b160909e5",
-  "theme.css": "542a9a3c094a52bc1e7fda09d8d1b0227282290532333e06b44d54f391b813a2",
-  "THIRD-PARTY-LICENSES.txt": "611dec2714f4675fc6d7d754ba16c5fe9b2115e2e4e4cbc0246d83634dbea867"
+  "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
+  "THIRD-PARTY-LICENSES.txt": "9cb506f46d7abf2e345817811c5cb543bfbbd8a8150ef94b1e0fc3ad5563adbb"
 };
+
+// packages/action/src/error-kind.ts
+function errorKind(error) {
+  return error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
+}
 
 // packages/action/src/dashboard.ts
 var DASHBOARD_DIR = "dashboard";
@@ -34734,10 +34739,11 @@ async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
     let text;
     try {
       text = await readFile3(new URL(name, dir), "utf8");
-    } catch {
+    } catch (error) {
+      const missing = error?.code === "ENOENT";
       return {
         files: [],
-        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} is missing from the Action.`
+        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} ${missing ? "is missing from the Action" : `couldn't be read${errorKind(error)}`}.`
       };
     }
     const file = { path: `${DASHBOARD_DIR}/${name}`, text };
@@ -34750,11 +34756,6 @@ async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
     files.push(file);
   }
   return { files };
-}
-
-// packages/action/src/error-kind.ts
-function errorKind(error) {
-  return error instanceof Error && /^[A-Za-z]+$/.test(error.name) ? ` (${error.name})` : "";
 }
 
 // packages/action/src/mask.ts
@@ -35196,7 +35197,7 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
     config: publishingConfig(parsed.value, approved, approveWidening),
     talliedOwner
   }) : { sourceProblems: [] };
-  const dashboard = await dashboardFiles(DASHBOARD_BUILD);
+  const dashboard = await dashboardFiles(outside.dashboardDir ?? DASHBOARD_BUILD);
   if (dashboard.warning !== undefined)
     wf.warning(dashboard.warning);
   const result = await readRun({

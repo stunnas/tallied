@@ -36,6 +36,8 @@ export interface Outside {
   readonly collect?: (input: CollectInput) => Promise<CollectResult>;
   /** Stands in for the download of fonts for other scripts in tests. */
   readonly remoteFonts?: RemoteSource;
+  /** Stands in for the Action's dist/dashboard/ in tests. */
+  readonly dashboardDir?: URL;
 }
 
 /** The fonts render-cards keeps, beside the bundle in the Action's checkout (dist/ and src/ are both two levels in). */
@@ -111,7 +113,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
         talliedOwner,
       })
     : { sourceProblems: [] };
-  const dashboard = await dashboardFiles(DASHBOARD_BUILD);
+  const dashboard = await dashboardFiles(outside.dashboardDir ?? DASHBOARD_BUILD);
   if (dashboard.warning !== undefined) wf.warning(dashboard.warning);
   const result = await readRun({
     configText,

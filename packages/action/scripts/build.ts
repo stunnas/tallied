@@ -10,8 +10,8 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { buildDashboard, DASHBOARD_FONTS, fontLicense } from "../../dashboard/scripts/build.ts";
+import { join, relative } from "node:path";
+import { buildDashboard, dashboardFonts, tailwindNotice } from "../../dashboard/scripts/build.ts";
 
 const DIST = "packages/action/dist";
 
@@ -116,9 +116,9 @@ function noticesOf(bundle: string, allVendored: boolean): { readonly parts: stri
 const DASHBOARD = join(DIST, "dashboard");
 const dashboard = await buildDashboard();
 const dashboardNotices = noticesOf(dashboard.unminified, false);
-const fonts = DASHBOARD_FONTS.map(
-  ({ family, file }) =>
-    `${family} (packages/render-cards/fonts/${file}), embedded unchanged in fonts.css\n\n${readFileSync(fontLicense(file), "utf8").trim()}\n`,
+const fonts = dashboardFonts().map(
+  ({ family, file, license }) =>
+    `${family} (${relative(".", file).replaceAll("\\", "/")}), embedded unchanged in fonts.css\n\n${readFileSync(license, "utf8").trim()}\n`,
 );
 const dashboardFiles = new Map(dashboard.files);
 dashboardFiles.set(
@@ -126,6 +126,7 @@ dashboardFiles.set(
   [
     "Third-party code and fonts in the dashboard's files, with each part's license.\n",
     ...dashboardNotices.parts,
+    tailwindNotice(),
     ...fonts,
   ].join(RULE),
 );

@@ -1,7 +1,7 @@
 // The dashboard a run publishes at dashboard/ beside tallied.json and cards/: the files the Action's build wrote to
 // dist/dashboard/, the same for every user, with no data in them (the page reads tallied.json when someone views it).
 //
-// The leak test scans every file a run publishes for private names. The dashboard's code, a minified bundle of React
+// The leak test scans every other file a run publishes for private names. The dashboard's code, a minified bundle of React
 // and Tallied's own modules, holds thousands of ordinary words, any of which could match a short private repo name
 // ("api", "web") and stop runs for no reason. So the leak test skips a dashboard file only when its SHA-256 matches the
 // one the Action's build recorded in dashboard-files.json, which the bundle carries; any other or changed file is
@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { OutputFile } from "@tallied/core";
 import HASHES from "./dashboard-files.json" with { type: "json" };
+import { errorKind } from "./error-kind.ts";
 
 /** Where the dashboard goes, in out-dir and on the Pages site. */
 export const DASHBOARD_DIR = "dashboard";
@@ -44,10 +45,11 @@ export async function dashboardFiles(
     let text: string;
     try {
       text = await readFile(new URL(name, dir), "utf8");
-    } catch {
+    } catch (error) {
+      const missing = (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
       return {
         files: [],
-        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} is missing from the Action.`,
+        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} ${missing ? "is missing from the Action" : `couldn't be read${errorKind(error)}`}.`,
       };
     }
     const file = { path: `${DASHBOARD_DIR}/${name}`, text };

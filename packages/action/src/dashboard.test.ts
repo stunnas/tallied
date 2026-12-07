@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,11 +21,36 @@ describe("the built dashboard", () => {
     }
   });
 
+  test("its notices name every package bundled into app.js and every embedded font", () => {
+    const notices = readFileSync(new URL("THIRD-PARTY-LICENSES.txt", DIST), "utf8");
+    for (const part of [
+      "react ",
+      "react-dom ",
+      "scheduler ",
+      "typebox ",
+      "yaml ",
+      "tailwindcss ",
+      "Bricolage Grotesque",
+      "Geist (",
+      "Geist Mono",
+    ]) {
+      expect([part, notices.includes(part)]).toEqual([part, true]);
+    }
+  });
+
+  // app.js holds addresses only as text (React's error links, the "Runs on GitHub" link); the policy is what stops it
+  // loading from anywhere else.
   test("the page loads only from its own site: a strict policy, and no outside address in the page or its styles", () => {
     const html = readFileSync(new URL("index.html", DIST), "utf8");
     expect(html).toContain("default-src 'none'; script-src 'self'");
-    for (const name of ["index.html", "app.css", "theme.css", "fonts.css"]) {
-      expect([name, /\bhttps?:/.test(readFileSync(new URL(name, DIST), "utf8"))]).toEqual([name, false]);
+    expect(/\b(?:src|href)="https?:/.test(html)).toBe(false);
+    // Every url() in the styles is a data: URL, and none imports another stylesheet. (app.css starts with Tailwind's
+    // license banner, whose address is only text in a comment.)
+    for (const name of ["app.css", "theme.css", "fonts.css"]) {
+      const css = readFileSync(new URL(name, DIST), "utf8");
+      const urls = [...css.matchAll(/url\(\s*["']?([^"')\s]*)/g)].map((m) => m[1] ?? "");
+      expect([name, urls.filter((u) => !u.startsWith("data:"))]).toEqual([name, []]);
+      expect([name, css.includes("@import")]).toEqual([name, false]);
     }
   });
 });
@@ -41,8 +66,13 @@ describe("isBuiltDashboardFile", () => {
 });
 
 describe("dashboardFiles", () => {
+  const made: string[] = [];
+  afterAll(() => {
+    for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  });
   const folder = () => {
     const dir = mkdtempSync(join(tmpdir(), "tallied-dashboard-"));
+    made.push(dir);
     return { dir, url: pathToFileURL(`${dir}/`) };
   };
   const hashes = { "a.js": sha256("a"), "index.html": sha256("<p>") };

@@ -11,7 +11,7 @@
 // - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
 //   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script.
 //
-// Nothing here checks what it draws: read-run.ts runs the leak test and the card check on every file, as on the data
+// Nothing here checks what it draws: read-run.ts runs the leak test and the card check on every card, as on the data
 // file. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
 // stops the run, named by its path or its place in the config, never by a value.
 
