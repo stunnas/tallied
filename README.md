@@ -95,7 +95,8 @@ TSX counts as TypeScript.
 The profile card shows up to three trophies you've earned, such as `night-owl`, `early-bird`, `polyglot`,
 `merge-train`, `full-tally`, `shipper` or `test-minded`. [Every trophy](examples/trophies/README.md), with how it's
 earned and its levels, is in the examples, and the dashboard's Trophies tab shows yours, every one at the level you've
-earned. There, a trophy that reads a setting you haven't turned on (such as `timezone`) says "Needs a setting" rather
+earned. A tile marks the level you've reached in its levels line: that number in full color, underlined in the tally's
+color. There, a trophy that reads a setting you haven't turned on (such as `timezone`) says "Needs a setting" rather
 than "Not yet". By default the card picks your highest; to choose which of your earned ones show, in order (a picked
 trophy shows once you've earned it):
 
