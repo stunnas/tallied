@@ -94,8 +94,10 @@ TSX counts as TypeScript.
 
 The profile card shows up to three trophies you've earned, such as `night-owl`, `early-bird`, `polyglot`,
 `merge-train`, `full-tally`, `shipper` or `test-minded`. [Every trophy](examples/trophies/README.md), with how it's
-earned and its levels, is in the examples. By default the card picks your highest; to choose which of your earned ones
-show, in order (a picked trophy shows once you've earned it):
+earned and its levels, is in the examples, and the dashboard's Trophies tab shows yours, every one at the level you've
+earned. There, a trophy that reads a setting you haven't turned on (such as `timezone`) says "Needs a setting" rather
+than "Not yet". By default the card picks your highest; to choose which of your earned ones show, in order (a picked
+trophy shows once you've earned it):
 
 ```yaml
 cards:
@@ -503,7 +505,7 @@ summary names it by its place in `cards.scoped`. Each trophy's tile goes to `car
 width tiles are drawn at, earned or not and at the level the data file earns (core's `trophies()`; a trophy a setting
 holds back is drawn at level 0), for the dashboard's Trophies tab; the snippet leaves them out.
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
-card, loaded from the Pages site, with its alt text. Every card goes through the leak test, as the data file does, and the
+card, loaded from the Pages site, with its alt text. Every card and trophy tile goes through the leak test, as the data file does, and the
 card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
 base64 holds many short "words" by chance, any of which could match a short private name and stop every run. The card
 check reads the card as published, and refuses a font from anywhere else. Fonts for other scripts are downloaded only
@@ -525,7 +527,8 @@ rather than bundling the Actions toolkit and its HTTP client.
 
 Each run also publishes the dashboard (`packages/dashboard/`) at `dashboard/`, beside `tallied.json` and `cards/`: a
 read-only page built with React and Tailwind. Its colors, spacing, radii, faces and type styles come only from the
-token file, and its own sizes (layout widths, control heights, breakpoints, the glow and glass amounts) from the
+token file, and its own sizes and amounts (layout widths, control heights, breakpoints, the Trophies tab's tile and
+grid sizes, the glow, glass and unearned-trophy amounts) from the
 token file's `dashboard` group. It's the same for every
 user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
 takes each card's alt text from `cards/README.md`. Its Trophies tab works out each trophy's level with core's own
@@ -535,7 +538,8 @@ embedded, and a Content-Security-Policy allows only the site's own files. Its fi
 `packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`).
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
-page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, alt
+page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
+Trophies tab's tiles and filters, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
@@ -553,7 +557,8 @@ shared scales, the type styles, and twelve preset themes (Signal is the default)
 accent and the pill text on its soft fill, and that the playful accent and the first four chart series reach 3:1 on
 the page and the card. Which background each text role
 belongs on is in the token file's `$description`. Two parts have component groups of their own: `card` (widths,
-padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, glow, glass and selected-link amounts, the
+padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, the Trophies tab's tile and grid sizes, glow, glass, selected-link and
+unearned-trophy amounts, the
 hero total, the wordmark, the mark's colors and size, and the status dot's roles), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
 dashboard converts them to rem.
 
