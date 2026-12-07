@@ -24216,7 +24216,7 @@ function fit(given, faces, size, maxWidth, letterSpacing = 0) {
 }
 // tokens/tallied.tokens.json
 var tallied_tokens_default = {
-  $description: "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's component tokens and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
+  $description: "Tallied's design tokens in the W3C Design Tokens Format (2025.10): the shared scales, the type styles, the card's and the dashboard's component tokens, and the twelve preset themes, each in light and dark. Each preset sets its own colors and shadows, and lists its font faces in $extensions (tallied.faces) and which face fills each type role (tallied.faceRoles): display fills the hero figure and headings, text fills title, body, label and caption, and mono fills figures and monospace labels, falling back to Geist Mono when the preset has no mono face. The type styles' families are Signal's: a renderer swaps each for the preset's face in that role, text taking the place of sans. Text and the accent sit on the page and card backgrounds; accent-ink is the only text role on accent-soft. Spacing, radius, type sizes and motion are shared by every preset. Shadows in presets other than Signal follow Signal's pattern: the same offsets, blur and opacity, tinted with the preset's default text color in light mode and black in dark mode.",
   space: {
     "0": {
       $value: {
@@ -24641,7 +24641,7 @@ var tallied_tokens_default = {
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
   },
   dashboard: {
-    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the 44px touch height phones get, the tab chips' and round buttons' heights beside a pointer, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), and the selected nav link's mix of the text color (tallied.selected, a percent). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps its fixed colors in both modes (tallied.mark).",
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), and the selected nav link's mix of the text color (tallied.selected, a percent). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
     $extensions: {
       "tallied.glass": {
         fill: 62,
@@ -24653,10 +24653,9 @@ var tallied_tokens_default = {
         total: 45
       },
       "tallied.selected": 14,
-      "tallied.mark": {
-        square: "#2f4fe0",
-        stroke: "#ffffff",
-        strike: "#ff8a73"
+      "tallied.status": {
+        fresh: "chart.3",
+        stale: "chart.4"
       }
     },
     "page-width": {
@@ -24742,6 +24741,29 @@ var tallied_tokens_default = {
         value: 60,
         unit: "px"
       }
+    },
+    "mark-size": {
+      $type: "dimension",
+      $value: {
+        value: 28,
+        unit: "px"
+      }
+    },
+    "mark-square": {
+      $type: "color",
+      $value: "{theme.signal.light.color.accent}"
+    },
+    "mark-stroke": {
+      $type: "color",
+      $value: {
+        colorSpace: "srgb",
+        components: [1, 1, 1],
+        hex: "#ffffff"
+      }
+    },
+    "mark-strike": {
+      $type: "color",
+      $value: "{theme.signal.dark.color.play}"
     },
     total: {
       $description: "The hero total.",
@@ -30253,13 +30275,24 @@ function px(path) {
     throw new Error(`${path} isn't a px dimension`);
   return n;
 }
-function role(name) {
-  const value = tallied_tokens_default.card.$extensions[name];
+function tokenExtensions(path) {
+  const value = at(tallied_tokens_default, `${path}.$extensions`);
+  if (typeof value !== "object" || value === null)
+    throw new Error(`${path} has no $extensions`);
+  return value;
+}
+function hexColor(where, value) {
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value))
+    throw new Error(`${where} isn't a #rrggbb color`);
+  return value;
+}
+function colorRole(where, value) {
   if (typeof value !== "string" || !COLOR_ROLES.includes(value)) {
-    throw new Error(`card's ${name} isn't a color role`);
+    throw new Error(`${where} isn't a color role`);
   }
   return value;
 }
+var role = (name) => colorRole(`card's ${name}`, tokenExtensions("card")[name]);
 var SPACE = {
   1: px("space.1"),
   2: px("space.2"),
@@ -30322,14 +30355,11 @@ function faceFamilies(preset) {
   return { display: roles.display, text: roles.text, mono: roles.mono };
 }
 var MONO_LOGO = (() => {
-  const value = tallied_tokens_default.card.$extensions["tallied.mono-logo"];
-  const hex = (mode) => {
-    const color = value?.[mode];
-    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))
-      throw new Error(`card's mono-logo has no ${mode}`);
-    return color;
+  const value = tokenExtensions("card")["tallied.mono-logo"];
+  return {
+    light: hexColor("card's mono-logo light", value?.light),
+    dark: hexColor("card's mono-logo dark", value?.dark)
   };
-  return { light: hex("light"), dark: hex("dark") };
 })();
 function colorRules(values, mode) {
   const roles = COLOR_ROLES.map((role) => `.fill-${slug(role)}{fill:${values[role]}}.stroke-${slug(role)}{stroke:${values[role]}}`).join("");
@@ -30808,6 +30838,14 @@ function duration(minutes, spaced = false) {
 
 // packages/render-cards/src/cards/shared/figures.ts
 var days = (n) => plural2(n, "day", "days");
+function pickFigures(list, labels) {
+  return labels.map((label) => {
+    const figure = list.find((f) => f.label === label);
+    if (figure === undefined)
+      throw new Error(`No figure labelled ${label}.`);
+    return figure;
+  });
+}
 var activeWeeks = (figures) => figures.weeks.filter((week) => week.activeDays > 0).length;
 function activityFigureList(figures) {
   return [
@@ -31761,7 +31799,6 @@ function svgTitle(card, scope, subject) {
 var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 var WEEKS = "WEEKS";
 var TALLY_ROWS = { narrow: 5, wide: 2 };
-var days2 = (n) => plural2(n, "day", "days");
 var elsewhereDays2 = (figures) => figures.weeks.reduce((sum, week) => sum + week.elsewhereDays, 0);
 var weeksPerRow = (figures, rowCount) => Math.ceil(figures.weeks.length / rowCount);
 function rowLabels(figures, rowCount) {
@@ -31769,17 +31806,13 @@ function rowLabels(figures, rowCount) {
   return Array.from({ length: rowCount }, (_, i) => figures.weeks[i * perRow]?.monday).filter((monday) => monday !== undefined).map((monday) => MONTHS[Number(monday.slice(5, 7)) - 1] ?? "");
 }
 function textsOf(figures) {
-  const weeks = `${activeWeeks(figures)} of ${figures.weeks.length}`;
+  const all = activityFigureList(figures);
   return {
     title: scopedTitle("Activity", figures.scope),
-    hero: days2(figures.streak),
-    heroCaption: `current streak · longest ${days2(figures.longest)}`,
-    wideFigures: [
-      { label: "Active days", value: String(figures.activeDays) },
-      { label: "Weeks active", value: weeks },
-      { label: "Longest streak", value: days2(figures.longest) }
-    ],
-    figures: activityFigureList(figures),
+    hero: days(figures.streak),
+    heroCaption: `current streak · longest ${days(figures.longest)}`,
+    wideFigures: pickFigures(all, ["Active days", "Weeks active", "Longest streak"]),
+    figures: all,
     labels: { narrow: rowLabels(figures, TALLY_ROWS.narrow), wide: rowLabels(figures, TALLY_ROWS.wide) },
     key: {
       marks: "Each mark is a day with activity; five make a gate",
@@ -31795,7 +31828,7 @@ function description(figures) {
   const now = figures.weeks.at(-1)?.activeDays ?? 0;
   const only = elsewhereDays2(figures);
   const elsewhere = only === 0 ? "" : ` ${only === 1 ? "One of them was" : `${count(only)} of them were`} active only in private repos no source reads, drawn dashed (GitHub counts those by UTC day).`;
-  return `${spokenLead("Activity", figures.scope)}: current streak ${days2(figures.streak)}, longest ${days2(figures.longest)}; ${plural2(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural2(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
+  return `${spokenLead("Activity", figures.scope)}: current streak ${days(figures.streak)}, longest ${days(figures.longest)}; ${plural2(figures.activeDays, "active day", "active days")}, in ${activeWeeks(figures)} of ${figures.weeks.length} weeks.${elsewhere} This week so far: ${plural2(now, "active day", "active days")}. Each week is drawn as a tally of its active days, a week with none as a dot. Days count in ${zone}.`;
 }
 function activityCard(figures, look) {
   if (!Object.hasOwn(LAYOUTS, look.layout))
@@ -33049,16 +33082,12 @@ var gapText = (minutes) => duration(minutes, true);
 function textsOf7(figures) {
   const day = figures.busiestWeekday === undefined ? undefined : WEEKDAYS[figures.busiestWeekday];
   const hour = figures.busiestHour === undefined ? undefined : clockHour(figures.busiestHour);
-  const average = duration(figures.averageMinutes);
   const all = rhythmFigureList(figures);
   return {
     title: scopedTitle("Rhythm", figures.scope),
     hero: hour ?? "—",
     heroCaption: hour === undefined ? "no commits in the past year" : `busiest hour · ${day}s busiest day`,
-    sessions: [
-      { label: "Sessions", value: count(figures.sessions) },
-      { label: "Average session", value: average }
-    ],
+    sessions: pickFigures(all, ["Sessions", "Average session"]),
     figures: all,
     byHour: {
       label: "BY HOUR",
@@ -34887,8 +34916,8 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "0a91cdbfac791f6c9059bafc16878a261e3eb7a18eb79bd5ace0c5d4e522eb1f",
-  "app.js": "604863a5f9bbb270078e4fef46975033ed20e5af4491a863ec3896c02dda7955",
+  "app.css": "6ea081650965daf92c407c7de1df4abc029c03a5ecab411628a066fceb3e5743",
+  "app.js": "600531320c671b74ad077c2e992278e93b58d21dde0cbbcdd23eba3286145236",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "index.html": "51fd58f9de8cd9070308cd43f12bf01348e5f25584bdf1aa276e174b160909e5",
   "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
