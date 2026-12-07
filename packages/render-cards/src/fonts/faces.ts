@@ -5,6 +5,7 @@
 
 import { readFile } from "node:fs/promises";
 import manifest from "../../fonts/fonts.json";
+import { sha256Hex } from "./digest.ts";
 import { type Range, type RemoteFont, type RemoteSource, remoteFont } from "./remote-fonts.ts";
 import { subsetFont } from "./subset.ts";
 
@@ -113,10 +114,8 @@ export async function readFontFile(fonts: FontFiles, path: string, sha256: strin
   }
   if (sha256 === undefined) throw new Error(`${path} has no recorded SHA-256`);
   const bytes = await fonts(path, sha256);
-  // A copy, so the digest reads an ArrayBuffer whatever buffer the function's bytes sit in.
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
-  const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-  if (hex !== sha256) throw new Error(`${path} isn't the font Tallied ships (its SHA-256 differs)`);
+  if ((await sha256Hex(bytes)) !== sha256)
+    throw new Error(`${path} isn't the font Tallied ships (its SHA-256 differs)`);
   return bytes;
 }
 

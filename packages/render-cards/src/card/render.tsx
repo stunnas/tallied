@@ -69,7 +69,8 @@ export interface CardLook {
   /**
    * The logos a card may draw, by language: left out, every logo Tallied ships (cards/language-logos.ts), as a run
    * draws. The dashboard's Card studio passes the ones it fetched for the data file's languages, since its script
-   * carries none; a language with no logo here gets its square.
+   * carries none (its build swaps the logo table for an empty one, so a studio look without logos draws only squares);
+   * a language with no logo here gets its square.
    */
   readonly logos?: LanguageLogoTable;
   readonly preset: Preset;

@@ -70,6 +70,7 @@ export { type CardCheck, type CheckOptions, checkCard, checkUserCss } from "./ch
 export type { CardRule, CardViolation } from "./check/violations.ts";
 export { escapeAttribute, escapeText, unescapeAttribute } from "./escape.ts";
 export { fromBase64, toBase64 } from "./fonts/base64.ts";
+export { sha256Hex } from "./fonts/digest.ts";
 export {
   chooseFace,
   type FaceChoice,
