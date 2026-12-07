@@ -4,7 +4,7 @@ import { themeCss } from "../../card/theme.ts";
 import { renderSvg } from "../../jsx/render.ts";
 import type { LanguageLogo } from "../language-logos.ts";
 import { LANGUAGE_LOGOS } from "../language-logos.ts";
-import { logoCredits, logoDrawing, mark, type ShownLanguage } from "./languages.tsx";
+import { logoCredits, logoDrawing, mark, type ShownLanguage, shownLanguages } from "./languages.tsx";
 
 // A logo in its own colors kept to light cards, as a manifest `only: light` would keep it (no logo sets one now), with
 // a credit to carry while it's drawn.
@@ -134,5 +134,23 @@ describe("the logos' licences", () => {
     }
     expect(Object.hasOwn(LANGUAGE_LOGOS, "fish")).toBe(false);
     expect(Object.hasOwn(LANGUAGE_LOGOS, "Emacs Lisp")).toBe(false);
+  });
+});
+
+describe("shownLanguages' logos", () => {
+  const look = { layout: "signal", preset: "signal", width: "narrow", mode: "auto" } as const;
+  const rust = [{ name: "Rust", share: 1 }];
+  const logoOf = (logos?: Readonly<Record<string, LanguageLogo>>) =>
+    shownLanguages(rust, logos === undefined ? look : { ...look, logos }).languages[0]?.logo;
+
+  test("come from every logo Tallied ships when the look gives none, as a run draws", () => {
+    expect(logoOf()).toBe(LANGUAGE_LOGOS.Rust);
+  });
+
+  test("come only from the look's table when it gives one, as the Card studio draws", () => {
+    const rustLogo = LANGUAGE_LOGOS.Rust;
+    if (rustLogo === undefined) throw new Error("Tallied ships no Rust logo");
+    expect(logoOf({ Rust: rustLogo })).toBe(rustLogo);
+    expect(logoOf({})).toBeUndefined();
   });
 });

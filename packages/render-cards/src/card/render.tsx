@@ -9,6 +9,7 @@
 //   with the safe area's top-left corner at 0,0.
 // - What's returned is the card check's output, never the markup as built: a card the check refuses throws.
 
+import type { LanguageLogo } from "../cards/language-logos.ts";
 import { type CardCheck, checkCard } from "../check/check-card.ts";
 import { bidiSafe } from "../escape.ts";
 import type { FontFiles } from "../fonts/faces.ts";
@@ -48,6 +49,9 @@ export type LanguageMark = (typeof LANGUAGE_MARKS)[number];
 export const LANGUAGE_LOGO_RULES = ["respect", "recolor"] as const;
 export type LanguageLogoRule = (typeof LANGUAGE_LOGO_RULES)[number];
 
+/** Language logos by language name, as cards/language-logos.ts holds every one Tallied ships. */
+export type LanguageLogoTable = Readonly<Record<string, LanguageLogo>>;
+
 export interface CardLook {
   readonly layout: CardLayout;
   /**
@@ -62,6 +66,12 @@ export interface CardLook {
    * cards/shared/languages.tsx's logoDrawing says.
    */
   readonly languageLogos?: LanguageLogoRule;
+  /**
+   * The logos a card may draw, by language: left out, every logo Tallied ships (cards/language-logos.ts), as a run
+   * draws. The dashboard's Card studio passes the ones it fetched for the data file's languages, since its script
+   * carries none; a language with no logo here gets its square.
+   */
+  readonly logos?: LanguageLogoTable;
   readonly preset: Preset;
   readonly mode: CardMode;
   readonly width: CardWidth;

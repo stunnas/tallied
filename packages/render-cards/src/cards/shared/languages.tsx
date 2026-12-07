@@ -90,9 +90,10 @@ export function shownLanguages<
 ): { readonly languages: (ShownLanguage & { readonly source: T })[]; readonly classes: readonly ExtraColor[] } {
   const visible = languages.filter((l) => l.share > 0);
   const square = look.languageMarks === "square";
+  const logos = look.logos ?? LANGUAGE_LOGOS;
   // Each language's logo and how it's drawn: none with square marks, or where a licence forbids the recoloring asked.
   const drawn = visible.map((l) => {
-    const logo = square || !Object.hasOwn(LANGUAGE_LOGOS, l.name) ? undefined : LANGUAGE_LOGOS[l.name];
+    const logo = square || !Object.hasOwn(logos, l.name) ? undefined : logos[l.name];
     const drawing = logo === undefined ? "none" : logoDrawing(logo, look, l.colorChosen === true);
     return drawing === "none" ? { logo: undefined, drawing: "tint" as const } : { logo, drawing };
   });

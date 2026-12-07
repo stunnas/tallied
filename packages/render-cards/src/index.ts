@@ -14,6 +14,7 @@ export {
   LANGUAGE_MARKS,
   type LanguageColorSource,
   type LanguageLogoRule,
+  type LanguageLogoTable,
   type LanguageMark,
   type Layout,
   type LayoutContext,
