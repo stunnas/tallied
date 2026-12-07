@@ -547,7 +547,7 @@ width. It's its own script, `studio.js`, which the page loads only when the stud
 are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
 (about 4.9 MB), and the studio fetches only the chosen preset's. The language logos aren't in the script: each is its
 own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
-so your site carries no logo your cards could never draw. The studio fetches those once. It checks every font and logo
+so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every font and logo
 against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's owner. A
 character no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) is drawn in the reader's own fonts
 there, so those lines can differ a little from the run's card, which downloads fonts for them.
