@@ -1,7 +1,8 @@
-// The browser tests' Pages site: the built dashboard from the Action's dist/dashboard/, beside a data file, cards and
-// a README snippet, as a run publishes them. Each first path part is a site of its own:
+// The browser tests' Pages site: the built dashboard from the Action's dist/dashboard/, beside a data file, cards,
+// every trophy's tile and a README snippet, as a run publishes them. Each first path part is a site of its own:
 //
-// - /full/: data from core's small year (publish-test-data.ts), every card, and the Split card's tab (its card is in the snippet).
+// - /full/: data from core's small year (publish-test-data.ts), every card, and the Split card's tab (its card is in
+//   the snippet).
 // - /no-split/: the same, but the snippet has no Split card, as before its first publish is approved.
 // - /no-snippet/: no cards/README.md, so no alt texts from the run (and no Split tab).
 // - /no-data/: no tallied.json yet.
@@ -9,7 +10,8 @@
 // - /broken/: a tallied.json that isn't JSON.
 //
 // The cards are the examples gallery's Signal cards, and the trophy tiles its tiles, so their figures don't match the
-// data; the tests check the page, not the cards. Run by Playwright's webServer (playwright.config.ts): bun e2e/pages-server.ts <port>. It listens on
+// data; the tests check the page, not the cards. Run by Playwright's webServer (playwright.config.ts):
+// bun e2e/pages-server.ts <port>. It listens on
 // 127.0.0.1 only.
 
 import { join } from "node:path";

@@ -1,6 +1,7 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
-// texts, the Split tab, the problem states, the layout at phone, tablet and desktop widths, light and dark, and no
-// console errors (security-policy violations included) once the page has loaded. The site is e2e/pages-server.ts;
+// texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
+// desktop widths, light and dark, and no console errors (security-policy violations included) once the page has
+// loaded. The site is e2e/pages-server.ts;
 // its data is core's small year (ten commits, five public).
 
 import { expect, type Page, test } from "@playwright/test";
@@ -156,60 +157,81 @@ test.describe("the stat deck", () => {
 });
 
 test.describe("the Trophies tab", () => {
-  const tiles = (page: Page) => page.getByRole("region", { name: "Trophies" }).getByRole("img");
-  const filter = (page: Page, name: RegExp | string) =>
-    page.getByRole("group", { name: "Filter trophies" }).getByRole("button", { name });
-  const shown = (page: Page) => page.getByRole("group", { name: "Filter trophies" }).getByText(/\d+ shown/);
-
-  test("shows every trophy's tile, earned or not, from the run's cards/trophies/", async ({ page }) => {
+  const grid = (page: Page) => page.getByRole("region", { name: "Trophy tiles" });
+  const tiles = (page: Page) => grid(page).getByRole("img");
+  const filter = (page: Page, group: "Earned or not" | "Card", name: RegExp | string) =>
+    page.getByRole("group", { name: group }).getByRole("button", { name });
+  const shown = (page: Page) => page.getByText(/^\d+ shown$/);
+  /** The Activity card's trophies, in core's order (examples/trophies/README.md lists them the same way). */
+  const ACTIVITY = ["full-tally", "every-month", "long-gate", "steady", "comeback", "weekends-off"];
+  const ids = (page: Page) =>
+    tiles(page).evaluateAll((imgs) => imgs.map((img) => img.getAttribute("src")?.match(/([\w-]+)\.svg$/)?.[1]));
+  const openTrophies = async (page: Page) => {
     await open(page, "full");
     await tab(page, "Trophies").click();
-    await expect(filter(page, "All 37")).toHaveAttribute("aria-pressed", "true");
     await expect(tiles(page)).toHaveCount(37);
+  };
+
+  test("shows every trophy's tile, earned or not, as the run published it, with no errors", async ({ page }) => {
+    const problems = watch(page);
+    await openTrophies(page);
+    await expect(filter(page, "Earned or not", "All 37")).toHaveAttribute("aria-pressed", "true");
     await expect(shown(page)).toHaveText("37 shown");
-    await expect(tiles(page).first()).toHaveAttribute("src", /\/cards\/trophies\/full-tally\.svg$/);
-    await expect(tiles(page).first()).toHaveAccessibleName(/^Full Tally, (Level \d of 5|Not yet|Needs a setting)$/);
+    await expect(shown(page)).toHaveAttribute("aria-live", "polite");
+    const first = tiles(page).first();
+    await expect(first).toHaveAttribute("src", /\/cards\/trophies\/full-tally\.svg$/);
+    // The alt says what the trophy is and how it's earned, as the tile does, then its level.
+    await expect(first).toHaveAccessibleName(
+      /^Full Tally, a trophy on the Activity card: .+; levels .+\. (Level \d of 5|Not yet|Needs a setting)\.$/,
+    );
+    await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await page.waitForLoadState("networkidle");
+    expect(problems).toEqual([]);
   });
 
-  test("Earned and Not yet split the tiles between them, faded only when not yet earned", async ({ page }) => {
-    await open(page, "full");
-    await tab(page, "Trophies").click();
-    const count = async (name: RegExp) => Number(((await filter(page, name).textContent()) ?? "").match(/\d+$/)?.[0]);
+  test("Earned and Not yet split the tiles between them; a tile not yet earned is drawn in gray", async ({ page }) => {
+    await openTrophies(page);
+    const count = async (name: RegExp) =>
+      Number(((await filter(page, "Earned or not", name).textContent()) ?? "").match(/\d+$/)?.[0]);
     const earned = await count(/^Earned \d+$/);
     const notYet = await count(/^Not yet \d+$/);
-    expect(earned + notYet).toBe(37);
-    expect(earned).toBeGreaterThan(0);
-    await filter(page, /^Earned \d+$/).click();
+    expect([earned + notYet, earned > 0, notYet > 0]).toEqual([37, true, true]);
+    await filter(page, "Earned or not", /^Earned \d+$/).click();
     await expect(tiles(page)).toHaveCount(earned);
     await expect(shown(page)).toHaveText(`${earned} shown`);
-    expect(await tiles(page).evaluateAll((imgs) => imgs.some((img) => img.classList.contains("unearned")))).toBe(false);
-    await filter(page, /^Not yet \d+$/).click();
+    await expect(tiles(page).first()).toHaveCSS("filter", "none");
+    await filter(page, "Earned or not", /^Not yet \d+$/).click();
     await expect(tiles(page)).toHaveCount(notYet);
-    expect(await tiles(page).evaluateAll((imgs) => imgs.every((img) => img.classList.contains("unearned")))).toBe(true);
+    await expect(tiles(page).first()).toHaveCSS("filter", /^grayscale\(0\.6\)$/);
+    // Not faded: the tile's text keeps the contrast it's drawn with.
+    await expect(tiles(page).first()).toHaveCSS("opacity", "1");
   });
 
-  test("a card's filter shows only its trophies, and the filters combine", async ({ page }) => {
-    await open(page, "full");
-    await tab(page, "Trophies").click();
-    await filter(page, "Activity").click();
-    await expect(filter(page, "Activity")).toHaveAttribute("aria-pressed", "true");
-    await expect(filter(page, "Every card")).toHaveAttribute("aria-pressed", "false");
-    await expect(tiles(page)).toHaveCount(6);
-    await expect(shown(page)).toHaveText("6 shown");
-    await filter(page, /^Earned \d+$/).click();
-    expect(await tiles(page).count()).toBeLessThanOrEqual(6);
-    await filter(page, "Every card").click();
-    await filter(page, /^All 37$/).click();
+  test("a card's filter shows exactly its trophies, and combines with Earned", async ({ page }) => {
+    await openTrophies(page);
+    await filter(page, "Card", "Activity").click();
+    await expect(filter(page, "Card", "Activity")).toHaveAttribute("aria-pressed", "true");
+    await expect(filter(page, "Card", "Every card")).toHaveAttribute("aria-pressed", "false");
+    await expect(tiles(page)).toHaveCount(ACTIVITY.length);
+    expect(await ids(page)).toEqual(ACTIVITY);
+    const earnedHere = await tiles(page).evaluateAll(
+      (imgs) => imgs.filter((img) => !img.classList.contains("unearned")).length,
+    );
+    await filter(page, "Earned or not", /^Earned \d+$/).click();
+    await expect(tiles(page)).toHaveCount(earnedHere);
+    expect((await ids(page)).every((id) => ACTIVITY.includes(id ?? ""))).toBe(true);
+    await filter(page, "Card", "Every card").click();
+    await filter(page, "Earned or not", "All 37").click();
     await expect(tiles(page)).toHaveCount(37);
   });
 
-  test("the grid is reachable by keyboard, and nothing runs past the window", async ({ page }) => {
-    for (const width of [390, 900, 1440]) {
+  test("Tab moves from the filters into the grid, and nothing runs past the window", async ({ page }) => {
+    for (const width of [320, 390, 900, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await open(page, "full");
-      await tab(page, "Trophies").click();
-      await page.getByRole("region", { name: "Trophies" }).focus();
-      await expect(page.getByRole("region", { name: "Trophies" })).toBeFocused();
+      await openTrophies(page);
+      await filter(page, "Card", "Projects").focus();
+      await page.keyboard.press("Tab");
+      await expect(grid(page)).toBeFocused();
       expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
     }
   });
