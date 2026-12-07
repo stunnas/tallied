@@ -96,9 +96,9 @@ The profile card shows up to three trophies you've earned, such as `night-owl`, 
 `merge-train`, `full-tally`, `shipper` or `test-minded`. [Every trophy](examples/trophies/README.md), with how it's
 earned and its levels, is in the examples, and the dashboard's Trophies tab shows yours, every one at the level you've
 earned. On the Trophies tab, a trophy that reads a setting you haven't turned on (such as `timezone`) says "Needs a
-setting" rather than "Not yet". A tile marks the level you've reached in its levels line: that number in the full text
-color, where the rest of the line is muted, underlined in the tally's color. By default the card picks your highest; to choose which of your earned ones show, in order (a picked
-trophy shows once you've earned it):
+setting" rather than "Not yet". A tile marks the level you've reached in its levels line: that level in the full text
+color, where the rest of the line is muted, underlined in the tally's color. By default the card picks your highest; to
+choose which of your earned ones show, in order (a picked trophy shows once you've earned it):
 
 ```yaml
 cards:
