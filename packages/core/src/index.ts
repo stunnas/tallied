@@ -159,6 +159,16 @@ export {
 } from "./schema/data-file.ts";
 export { GITHUB_LOGIN } from "./schema/fields.ts";
 export type { Issue, Parsed } from "./schema/issues.ts";
+export {
+  LOOK_FILE_PATH,
+  type LookFile,
+  type LookFileRead,
+  LookFileSchema,
+  lookFile,
+  lookFileText,
+  MAX_LOOK_FILE_BYTES,
+  readLookFile,
+} from "./schema/look-file.ts";
 export { MAX_CONFIG_BYTES, readConfig } from "./schema/read-config.ts";
 export { type DataFileRead, MAX_DATA_FILE_BYTES, readDataFile } from "./schema/read-data-file.ts";
 export { isCalendarDate } from "./schema/rules.ts";

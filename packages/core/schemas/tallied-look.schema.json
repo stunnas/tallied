@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Schema version 0.9.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "login",
+    "languages",
+    "cards"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+      "description": "The schema version this file was written for, as major.minor.patch."
+    },
+    "login": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$",
+      "description": "The account that owns the Tallied repo, as the profile card shows it."
+    },
+    "languages": {
+      "type": "object",
+      "required": [
+        "top",
+        "minShare"
+      ],
+      "properties": {
+        "top": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 8
+        },
+        "minShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        }
+      },
+      "additionalProperties": false
+    },
+    "cards": {
+      "type": "object",
+      "required": [
+        "layout",
+        "preset",
+        "mode",
+        "languageMarks",
+        "languageLogos",
+        "languageColorOverrides",
+        "trophies"
+      ],
+      "properties": {
+        "layout": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signal"
+            },
+            {
+              "type": "string",
+              "const": "instrument"
+            },
+            {
+              "type": "string",
+              "const": "ledger"
+            }
+          ]
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signal"
+            },
+            {
+              "type": "string",
+              "const": "instrument"
+            },
+            {
+              "type": "string",
+              "const": "ledger"
+            },
+            {
+              "type": "string",
+              "const": "monochrome"
+            },
+            {
+              "type": "string",
+              "const": "high-contrast"
+            },
+            {
+              "type": "string",
+              "const": "matrix"
+            },
+            {
+              "type": "string",
+              "const": "synthwave"
+            },
+            {
+              "type": "string",
+              "const": "sunrise"
+            },
+            {
+              "type": "string",
+              "const": "deep-sea"
+            },
+            {
+              "type": "string",
+              "const": "forest"
+            },
+            {
+              "type": "string",
+              "const": "bubblegum"
+            },
+            {
+              "type": "string",
+              "const": "ember"
+            }
+          ]
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "string",
+              "const": "light"
+            },
+            {
+              "type": "string",
+              "const": "dark"
+            }
+          ]
+        },
+        "languageColors": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "language"
+            },
+            {
+              "type": "string",
+              "const": "preset"
+            }
+          ]
+        },
+        "languageMarks": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "logo"
+            },
+            {
+              "type": "string",
+              "const": "square"
+            }
+          ]
+        },
+        "languageLogos": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "respect"
+            },
+            {
+              "type": "string",
+              "const": "recolor"
+            }
+          ]
+        },
+        "languageColorOverrides": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            }
+          },
+          "maxProperties": 100
+        },
+        "trophies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+(-[a-z]+)*$",
+            "maxLength": 40
+          },
+          "maxItems": 3
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "description": "The card settings a Tallied run drew its cards with (cards/look.json)."
+}
