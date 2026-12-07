@@ -109,7 +109,8 @@ repos out entirely. Public repos can't be left out yet, since every token can re
 3. If that all looks right, start a new run: **Run workflow** again (not **Re-run**), this time with **Approve waiting
    changes** ticked.
 
-That run publishes your data and cards. From then on, Tallied runs by itself every day.
+That run publishes your data and cards, and a dashboard of them at
+`https://<your-login>.github.io/<repo-name>/dashboard/`. From then on, Tallied runs by itself every day.
 
 Before you move on, consider the two settings in "Lock it down", below: they make your workflow and settings change
 only through a pull request you merge, and let runs use only pinned actions you allow.
@@ -242,7 +243,9 @@ level publish more (the Tallied README's "Private work" lists which versions did
 ## Keeping it safe
 
 - **The leak test.** Before anything is uploaded, the `read` job checks everything it would publish, job summary
-  included, and stops the run if a name or ID you haven't chosen to show would appear.
+  included, and stops the run if a name or ID you haven't chosen to show would appear. The dashboard's own files are
+  the exception: they're the same for everyone, hold none of your data, and are published only as exact copies of the
+  Action's build.
 - **The log.** On a public repo anyone can read your runs' logs. Private names and IDs Tallied learns, three characters
   or more, are masked there.
 - **Who can change things.** Approval is only as safe as your default branch and your Pages site: anyone who can change

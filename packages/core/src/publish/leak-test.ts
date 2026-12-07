@@ -1,7 +1,8 @@
 // The leak test: the text scan over every output file plus the shape check on the data file. It checks names and
 // identifiers, not figures (exposure.ts has the rule). It returns every violation it finds. The Action's
 // read command (packages/action/src/read-run.ts) calls it on everything it would publish before uploading anything,
-// and stops on any violation.
+// except files it has checked another way (the dashboard's exact copies of the Action's build), and stops on any
+// violation.
 import type { TSchema } from "typebox";
 import { isKnownLanguage, OTHER_LANGUAGE } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
@@ -19,7 +20,8 @@ export interface LeakInput {
   readonly collected: Collected;
   readonly config: ResolvedConfig;
   readonly dataFile: DataFile;
-  /** Every file that would be published, the data file's own text included. */
+  /** The files to scan: every file that would be published, the data file's own text included, except any the caller
+   * has checked another way (the Action leaves out the dashboard's exact copies of its build). */
   readonly files: readonly OutputFile[];
   /** The data file's path among `files`, where its own field names may appear as JSON keys. Default tallied.json. */
   readonly dataFilePath?: string;

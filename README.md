@@ -31,6 +31,9 @@ Pages site:
 
 - **Your own data file**, `tallied.json`: daily counts you can build your own pages and charts on.
 - **A ready-made snippet** to paste into your profile README.
+- **A dashboard** at `dashboard/` on your site: a read-only overview of your year, with each card and the figures
+  behind it. It's the same page for everyone and holds none of your data: it reads `tallied.json` and the cards when
+  someone opens it.
 
 ## Get started
 
@@ -186,7 +189,9 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   likely to pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
 - The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
-  published: before each publish, a leak test checks every file and stops the run if one would. Tallied never writes a
+  published: before each publish, a leak test checks every file and stops the run if one would. The one exception is
+  the dashboard's own files, which are the same for everyone and hold no data: each is published only as an exact copy
+  of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
 - On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
 - Private work still counts in full, in every total.
@@ -226,7 +231,7 @@ the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version
 | `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source              |
 | `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                           |
 | `bun run examples`                                         | Redraws the gallery in `examples/`; a test fails when it's out of date          |
-| `bun run build`                                            | Rebuilds the Action bundle and its license notices in `packages/action/dist/`   |
+| `bun run build`                                            | Rebuilds the Action bundle, the dashboard and their license notices in `dist/`  |
 | `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                   |
 | `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size    |
 | `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included             |
@@ -311,7 +316,8 @@ them in its `repos`. The rules are in the header of `packages/source-github/src/
 The rule lives in `packages/core/src/publish/exposure.ts`, and `publish()` (`publish.ts`) applies it. `leakTest()`
 (`leak-test.ts`) checks everything a run would publish without trusting `publish()`: a text scan for names, IDs,
 owners and emails, in escaped and encoded forms and as private names a card cut with "…" (`leak-text.ts`), and a shape check on the data file
-(`leak-shape.ts`). The Action's `read` command calls it on every file it would publish, and writes nothing if it
+(`leak-shape.ts`). The Action's `read` command calls it on every file it would publish but the dashboard's own files,
+which it publishes only as exact copies of its build (`packages/action/src/dashboard.ts`), and writes nothing if it
 finds a problem. The Linguist list is in `packages/core/src/languages/`, and `extract-linguist.ts` there says how to update it.
 
 **Contributions elsewhere.** Work in private repos no source can read (another org's, say) can still count, as a daily
@@ -498,11 +504,29 @@ check reads the card as published, and refuses a font from anywhere else. Fonts 
 when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
 run's own in the runner's temp folder, each checked against its size and SHA-256 (`packages/render-cards/fonts/README.md`).
 
+### The dashboard
+
+Each run also publishes the dashboard (`packages/dashboard/`) at `dashboard/`, beside `tallied.json` and `cards/`: a
+read-only page built with React and Tailwind, whose classes use only the token file's scales. It's the same for every
+user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
+takes each card's alt text from `cards/README.md`. It loads nothing from anywhere but the site itself: its fonts are
+embedded, and a Content-Security-Policy allows only the site's own files. Its files are built into
+`packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
+`packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`).
+
+A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
+the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those
+exact copies: their minified code holds thousands of ordinary words, any of which could match a short private repo
+name ("api", "web") and stop every run, and since they hold no data, there's nothing private in them to find. Any
+other file under `dashboard/`, or a changed copy, is scanned like every other file.
+
 The bundle is committed, with the license notices of the third-party code inside it
 (`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
-`dist/`; CI rebuilds both files and fails on any byte difference, then runs the bundle under Node. Dependabot can't
-rebuild, so its PRs for any package the bundle holds (`typebox`, `yaml`, and `harfbuzzjs`, whose wasm the bundle
-inlines, and whose pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts` must be updated too) fail CI until
+`dist/`; CI rebuilds `dist/` (the bundle, the dashboard and their notices) and the dashboard's hashes, fails on any
+byte difference, then runs the bundle under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the
+dashboard holds (`typebox`, `yaml`, `harfbuzzjs`, whose wasm the bundle inlines, and whose pinned hashes in
+`packages/render-cards/src/fonts/harfbuzz-wasm.ts` must be updated too, `react`, `react-dom`, `scheduler` and
+`tailwindcss`) fail CI until
 someone runs `bun run build` on the branch and commits. It
 uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
 rather than bundling the Actions toolkit and its HTTP client.
@@ -514,7 +538,7 @@ shared scales, the type styles, and twelve preset themes (Signal is the default)
 `tokens/` check, in every preset and mode, that text and muted text reach 4.5:1 on the page and the card, as do the
 accent and the pill text on its soft fill, and that the playful accent and the first four chart series reach 3:1 on
 the page and the card. Which background each text role
-belongs on is in the token file's `$description`. Spacing and sizes are in px, the unit SVG cards use; web outputs will convert them to rem.
+belongs on is in the token file's `$description`. Spacing and sizes are in px, the unit SVG cards use; the dashboard converts them to rem.
 
 ## Deploy
 
