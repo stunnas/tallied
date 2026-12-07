@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { type CollectedDay, type DataFile, publish, readDataFile } from "@tallied/core";
 // Core's own fixture for publish(): a small set of repos and days whose figures are easy to work out by hand.
-import { collected, config, day, smallYear } from "@tallied/core/test-data";
+import { collected, config, day, ID, smallYear } from "@tallied/core/test-data";
 import { deck, freshness, hero } from "./stats.ts";
 
-const PUB = "R_kgDOpublic";
-const REPOS = smallYear().repos;
-const DAYS = smallYear().days;
+const { repos: REPOS, days: DAYS } = smallYear();
 
 /** A data file as a run publishes it, read back through core's reader, as the dashboard reads it. */
 function file(days: readonly CollectedDay[] = DAYS): DataFile {
@@ -33,7 +31,7 @@ describe("hero", () => {
   });
 
   test("counts of 1,000 or more have a thousands separator", () => {
-    expect(hero(file([day("2026-11-30", PUB, 1200)])).commits).toBe("1,200");
+    expect(hero(file([day("2026-11-30", ID.pub, 1200)])).commits).toBe("1,200");
   });
 
   test("a year with nothing in it reads as zeros, not blanks", () => {
