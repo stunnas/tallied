@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SCHEMA_VERSION } from "@tallied/core";
-import { DASHBOARD_HASHES, dashboardFiles, isBuiltDashboardFile } from "./dashboard.ts";
+import { DASHBOARD_HASHES, dashboardFiles, isBuiltDashboardFile, publishedPath, SITE_INDEX } from "./dashboard.ts";
 import { readRun } from "./read-run.ts";
 
 const DIST = new URL("../dist/dashboard/", import.meta.url);
@@ -14,7 +14,16 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 describe("the built dashboard", () => {
   test("dist/dashboard/ holds every file dashboard-files.json lists, each matching its SHA-256", () => {
     expect(Object.keys(DASHBOARD_HASHES).sort()).toEqual(
-      ["THIRD-PARTY-LICENSES.txt", "app.css", "app.js", "fonts.css", "icon.svg", "index.html", "theme.css"].sort(),
+      [
+        "THIRD-PARTY-LICENSES.txt",
+        "app.css",
+        "app.js",
+        "fonts.css",
+        "icon.svg",
+        "index.html",
+        "site-index.html",
+        "theme.css",
+      ].sort(),
     );
     for (const [name, hash] of Object.entries(DASHBOARD_HASHES)) {
       expect([name, sha256(readFileSync(new URL(name, DIST), "utf8"))]).toEqual([name, hash]);
@@ -58,6 +67,26 @@ describe("the built dashboard", () => {
   });
 });
 
+describe("the site's root page", () => {
+  const page = readFileSync(new URL(SITE_INDEX.built, DIST), "utf8");
+
+  test("opens the dashboard at once, with a link for a browser that doesn't follow the refresh", () => {
+    expect(page).toContain('<meta http-equiv="refresh" content="0; url=dashboard/" />');
+    expect(page).toContain('<a href="dashboard/">Open the dashboard</a>');
+  });
+
+  test("runs no script and loads nothing but its icon from the site", () => {
+    expect(page).not.toContain("<script");
+    expect(page).toContain("default-src 'none'; img-src 'self'");
+  });
+
+  test("is published at the site's root, and every other file under dashboard/", () => {
+    expect(publishedPath(SITE_INDEX.built)).toBe("index.html");
+    expect(publishedPath("index.html")).toBe("dashboard/index.html");
+    expect(publishedPath("app.js")).toBe("dashboard/app.js");
+  });
+});
+
 describe("isBuiltDashboardFile", () => {
   const hashes = { "app.js": sha256("built") };
   test("only an exact copy, under dashboard/, matches", () => {
@@ -65,6 +94,24 @@ describe("isBuiltDashboardFile", () => {
     expect(isBuiltDashboardFile({ path: "dashboard/app.js", text: "built " }, hashes)).toBe(false);
     expect(isBuiltDashboardFile({ path: "cards/app.js", text: "built" }, hashes)).toBe(false);
     expect(isBuiltDashboardFile({ path: "dashboard/other.js", text: "built" }, hashes)).toBe(false);
+  });
+
+  test("the root page matches only at the site's root", () => {
+    const root = { [SITE_INDEX.built]: sha256("<p>") };
+    expect(isBuiltDashboardFile({ path: "index.html", text: "<p>" }, root)).toBe(true);
+    expect(isBuiltDashboardFile({ path: "index.html", text: "<p> " }, root)).toBe(false);
+    expect(isBuiltDashboardFile({ path: "dashboard/site-index.html", text: "<p>" }, root)).toBe(false);
+    expect(isBuiltDashboardFile({ path: "cards/index.html", text: "<p>" }, root)).toBe(false);
+    // No other root file is skipped, even one the hashes list.
+    expect(isBuiltDashboardFile({ path: "site-index.html", text: "<p>" }, root)).toBe(false);
+    expect(
+      isBuiltDashboardFile({ path: "tallied.json", text: "<p>" }, { ...root, "tallied.json": sha256("<p>") }),
+    ).toBe(false);
+    // A hash the list only inherits never matches, even one that would.
+    const inherited: Record<string, string> = Object.create({ "x.js": sha256("x") });
+    expect(isBuiltDashboardFile({ path: "dashboard/x.js", text: "x" }, inherited)).toBe(false);
+    // The dashboard's own page isn't the root page, though both are index.html where they're published.
+    expect(isBuiltDashboardFile({ path: "index.html", text: "built" }, { "index.html": sha256("built") })).toBe(false);
   });
 });
 
@@ -92,6 +139,18 @@ describe("dashboardFiles", () => {
     });
   });
 
+  test("returns the root page at the site's root", async () => {
+    const { dir, url } = folder();
+    writeFileSync(join(dir, "a.js"), "a");
+    writeFileSync(join(dir, SITE_INDEX.built), "<a>");
+    expect(await dashboardFiles(url, { "a.js": sha256("a"), [SITE_INDEX.built]: sha256("<a>") })).toEqual({
+      files: [
+        { path: "dashboard/a.js", text: "a" },
+        { path: "index.html", text: "<a>" },
+      ],
+    });
+  });
+
   test("a missing or changed file publishes no dashboard, with a warning naming it", async () => {
     const { dir, url } = folder();
     writeFileSync(join(dir, "a.js"), "a");
@@ -103,6 +162,15 @@ describe("dashboardFiles", () => {
     expect(await dashboardFiles(url, hashes)).toEqual({
       files: [],
       warning: "The dashboard wasn't published: dashboard/index.html differs from the Action's build.",
+    });
+  });
+
+  test("a changed root page publishes no dashboard, its warning naming it where it's published", async () => {
+    const { dir, url } = folder();
+    writeFileSync(join(dir, SITE_INDEX.built), "<a> changed");
+    expect(await dashboardFiles(url, { [SITE_INDEX.built]: sha256("<a>") })).toEqual({
+      files: [],
+      warning: "The dashboard wasn't published: index.html differs from the Action's build.",
     });
   });
 
@@ -119,11 +187,7 @@ describe("dashboardFiles", () => {
   test("the Action's own build reads in full", async () => {
     const read = await dashboardFiles(DIST);
     expect(read.warning).toBeUndefined();
-    expect(read.files.map((f) => f.path).sort()).toEqual(
-      Object.keys(DASHBOARD_HASHES)
-        .map((n) => `dashboard/${n}`)
-        .sort(),
-    );
+    expect(read.files.map((f) => f.path).sort()).toEqual(Object.keys(DASHBOARD_HASHES).map(publishedPath).sort());
   });
 });
 
@@ -162,5 +226,35 @@ describe("the leak test and the dashboard", () => {
   test("a changed copy is scanned like any other file, and the private name stops the run", async () => {
     const result = await run(`${built}\n`);
     expect(result.ok ? [] : result.problems).toContain("Leak test: private-repo-name in dashboard/app.js:1");
+  });
+
+  // The root page names dashboard/: a private repo named dashboard would match it, so it's skipped only as an exact copy.
+  const rootRun = (text: string) =>
+    readRun({
+      configText,
+      configName: "stats/tallied.yml",
+      now: new Date("2026-12-02T06:00:00Z"),
+      talliedOwner: "octo-cat",
+      approved: undefined,
+      approveWidening: true,
+      activity: {
+        repos: [{ id: "R_kgDOdashb01", name: "octo-cat/dashboard", private: true, groups: ["All"] }],
+        days: [],
+      },
+      dashboard: [{ path: "index.html", text }],
+    });
+  const rootPage = readFileSync(new URL(SITE_INDEX.built, DIST), "utf8");
+
+  test("the root page's exact copy is published, not scanned, though it names a private repo's name", async () => {
+    expect(/\bdashboard\b/i.test(rootPage)).toBe(true);
+    const result = await rootRun(rootPage);
+    expect(result.ok ? result.files.map((f) => f.path) : result.problems).toContain("index.html");
+  });
+
+  test("a changed root page is scanned, and the private name stops the run", async () => {
+    const result = await rootRun(`${rootPage}\n`);
+    expect(result.ok ? [] : result.problems).toContainEqual(
+      expect.stringMatching(/^Leak test: private-repo-name in index\.html:/),
+    );
   });
 });

@@ -107,6 +107,10 @@ try {
     existsSync(dashboard) && !waiting.output.includes("The dashboard wasn't published"),
     "the dashboard wasn't published beside the cards",
   );
+  check(
+    readFileSync(join(out, "index.html"), "utf8").includes('url=dashboard/"'),
+    "the site's root page, which opens the dashboard, wasn't published",
+  );
   check(readFileSync(summary, "utf8").includes("<img src="), "the summary doesn't end with the README snippet");
 
   // The box ticked on a scheduled run or a re-run does nothing; ticked by the owner on a new run by hand, it approves
@@ -142,7 +146,10 @@ try {
   const again = await step({ command: "write", "out-dir": out }, repo);
   check(again.ok && again.output.includes("Nothing changed"), `a repeat write committed: ${again.output}`);
   const tree = execFileSync("git", ["-C", remote, "ls-tree", "--name-only", "tallied"], { encoding: "utf8" });
-  check(tree.trim() === "cards\ndashboard\ntallied.json", `the tallied branch holds ${JSON.stringify(tree)}`);
+  check(
+    tree.trim() === "cards\ndashboard\nindex.html\ntallied.json",
+    `the tallied branch holds ${JSON.stringify(tree)}`,
+  );
 
   const noRepo = await step({ command: "write", "out-dir": out });
   check(!noRepo.ok && noRepo.output.includes("GITHUB_REPOSITORY isn't set"), "write ran without GITHUB_REPOSITORY");

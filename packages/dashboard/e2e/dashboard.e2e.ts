@@ -62,6 +62,15 @@ test.describe("the Overview", () => {
     expect(problems).toEqual([]);
   });
 
+  test("the site's own address opens the dashboard, with no console errors", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/full/");
+    await page.waitForURL("**/full/dashboard/");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("10 commits in the past year.");
+    expect(problems).toEqual([]);
+  });
+
   test("the tab icon is served from the site", async ({ page }) => {
     const response = await page.request.get("/full/dashboard/icon.svg");
     expect(response.status()).toBe(200);

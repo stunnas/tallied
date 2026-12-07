@@ -536,19 +536,22 @@ takes each card's alt text from `cards/README.md`. Its Trophies tab works out ea
 `trophies()` and shows the run's tile for it. It loads nothing from anywhere but the site itself: its fonts are
 embedded, and a Content-Security-Policy allows only the site's own files. Its files are built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
-`packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`).
+`packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`). One of
+them, `site-index.html`, is published at the site's root as `index.html` instead: it sends the site's own address to
+`dashboard/`, with a link for a browser that doesn't follow the redirect.
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
-Trophies tab's tiles and filters, alt
+Trophies tab's tiles and filters, the site's own address opening the dashboard, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
 the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those
 exact copies: their minified code holds thousands of ordinary words, any of which could match a short private repo
-name ("api", "web") and stop every run, and since they hold no data, there's nothing private in them to find. Any
-other file under `dashboard/`, or a changed copy, is scanned like every other file.
+name ("api", "web") and stop every run, and since they hold no data, there's nothing private in them to find. The root
+page names `dashboard/`, so a private repo named `dashboard` would stop every run too. Any other file under
+`dashboard/` or at the root, or a changed copy, is scanned like every other file.
 
 ## Design tokens
 

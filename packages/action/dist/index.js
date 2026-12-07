@@ -35132,6 +35132,7 @@ var dashboard_files_default = {
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
+  "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
   "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
   "THIRD-PARTY-LICENSES.txt": "9cb506f46d7abf2e345817811c5cb543bfbbd8a8150ef94b1e0fc3ad5563adbb"
 };
@@ -35143,13 +35144,24 @@ function errorKind(error) {
 
 // packages/action/src/dashboard.ts
 var DASHBOARD_DIR = "dashboard";
+var SITE_INDEX = { built: "site-index.html", published: "index.html" };
 var sha256 = (text) => createHash2("sha256").update(text).digest("hex");
+function publishedPath(name) {
+  return name === SITE_INDEX.built ? SITE_INDEX.published : `${DASHBOARD_DIR}/${name}`;
+}
+function builtName(path) {
+  if (path === SITE_INDEX.published)
+    return SITE_INDEX.built;
+  const prefix = `${DASHBOARD_DIR}/`;
+  if (!path.startsWith(prefix))
+    return;
+  const name = path.slice(prefix.length);
+  return name === SITE_INDEX.built ? undefined : name;
+}
 var DASHBOARD_HASHES = dashboard_files_default;
 function isBuiltDashboardFile(file, hashes = DASHBOARD_HASHES) {
-  const prefix = `${DASHBOARD_DIR}/`;
-  if (!file.path.startsWith(prefix))
-    return false;
-  const expected = hashes[file.path.slice(prefix.length)];
+  const name = builtName(file.path);
+  const expected = name !== undefined && Object.hasOwn(hashes, name) ? hashes[name] : undefined;
   return expected !== undefined && sha256(file.text) === expected;
 }
 async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
@@ -35162,14 +35174,14 @@ async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
       const missing = error?.code === "ENOENT";
       return {
         files: [],
-        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} ${missing ? "is missing from the Action" : `couldn't be read${errorKind(error)}`}.`
+        warning: `The dashboard wasn't published: ${publishedPath(name)} ${missing ? "is missing from the Action" : `couldn't be read${errorKind(error)}`}.`
       };
     }
-    const file = { path: `${DASHBOARD_DIR}/${name}`, text };
+    const file = { path: publishedPath(name), text };
     if (!isBuiltDashboardFile(file, hashes)) {
       return {
         files: [],
-        warning: `The dashboard wasn't published: ${DASHBOARD_DIR}/${name} differs from the Action's build.`
+        warning: `The dashboard wasn't published: ${publishedPath(name)} differs from the Action's build.`
       };
     }
     files.push(file);
