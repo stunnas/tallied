@@ -400,7 +400,7 @@ test.describe("the Card studio", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });
 
-  test("fetches only the logos of the data file's languages, checked, and draws with them", async ({ page }) => {
+  test("fetches only the logos of the data file's languages, each once", async ({ page }) => {
     const problems = watch(page);
     const logos: string[] = [];
     page.on("request", (request) => {
@@ -413,6 +413,20 @@ test.describe("the Card studio", () => {
     expect(logos).toEqual([`logos/${(LOGOS as Record<string, string>).TypeScript}.json`]);
     await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
+  });
+
+  test("tries a logo again on the next pick after its fetch failed", async ({ page }) => {
+    let failed = false;
+    await page.route(/\/dashboard\/logos\/[0-9a-f]{64}\.json$/, async (route) => {
+      if (failed) return route.fallback();
+      failed = true;
+      return route.fulfill({ status: 503, body: "" });
+    });
+    await page.goto("/full/dashboard/#studio");
+    await expect(page.getByText("This card couldn't be drawn here.")).toBeVisible({ timeout: 30_000 });
+    await picker(page, "Card").selectOption("languages");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/^Languages · /)).toBeVisible();
   });
 
   test("says so when a logo isn't the one Tallied ships", async ({ page }) => {

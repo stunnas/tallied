@@ -77,9 +77,11 @@ describe("logoSource", () => {
     );
   });
 
-  test("never fetches by a SHA-256 that isn't one", async () => {
+  test("refuses a recorded value that isn't a SHA-256, without fetching", async () => {
     const asked: string[] = [];
-    expect(await logoSource(PAGE, { Rust: "../../secret" }, fetcher(asked, {}))(["Rust"])).toEqual({});
+    await expect(logoSource(PAGE, { Rust: "../../secret" }, fetcher(asked, {}))(["Rust"])).rejects.toThrow(
+      "isn't a SHA-256",
+    );
     expect(asked).toEqual([]);
   });
 

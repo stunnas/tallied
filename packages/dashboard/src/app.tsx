@@ -84,7 +84,7 @@ const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : "overvie
 /** The page's title, for the tab and the history entry. */
 const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "Card studio · Tallied" };
 
-// The Card studio's code (the card renderer, HarfBuzz, the logos) is its own file, studio.js, loaded when it opens:
+// The Card studio's code (the card renderer and HarfBuzz) is its own file, studio.js, loaded when it opens:
 // fetched as soon as the page is the studio, beside its data, rather than once the data is in.
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);

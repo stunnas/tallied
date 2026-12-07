@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { dataFileLanguages, lookFile, lookFileText, publish } from "@tallied/core";
 import { config, smallYear } from "@tallied/core/test-data";
 import { escapeAttribute } from "@tallied/render-cards/escape";
-import LOGOS from "../../action/src/dashboard-logos.json" with { type: "json" };
+import { DASHBOARD_LOGOS, forLanguages } from "../../action/src/dashboard.ts";
 import { runAlt } from "./run-alt.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -36,11 +36,12 @@ if (!Number.isInteger(PORT) || PORT <= 0) throw new Error("Give the port: bun e2
 /** The data file a run would publish for core's small year: ten commits on three days, five public. */
 const FILE = publish(smallYear(), config());
 const DATA = JSON.stringify(FILE);
-/** The logo files a run publishes for that data: only its languages' (packages/action/src/dashboard.ts). */
+/** The logo files a run publishes for that data, by the run's own rule: only its languages' (forLanguages). */
 const PUBLISHED_LOGOS = new Set(
-  [...dataFileLanguages(FILE)].flatMap((language) =>
-    Object.hasOwn(LOGOS, language) ? [`logos/${(LOGOS as Record<string, string>)[language]}.json`] : [],
-  ),
+  forLanguages(
+    Object.values(DASHBOARD_LOGOS).map((hash) => ({ path: `dashboard/logos/${hash}.json`, text: "" })),
+    dataFileLanguages(FILE),
+  ).map((file) => file.path.slice("dashboard/".length)),
 );
 /** The card settings the run would publish beside the cards, for octo-cat (the snippet's account). */
 const LOOK = lookFileText(lookFile(config(), "octo-cat"));

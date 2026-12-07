@@ -44,7 +44,7 @@ describe("fontFiles", () => {
   test("refuses a SHA-256 that isn't one, without fetching", async () => {
     const asked: string[] = [];
     fakeFetch(asked, () => new Response(""));
-    await expect(fontFiles(PAGE)("x.ttf", "../../secret")).rejects.toThrow("has no SHA-256 to fetch it by");
+    await expect(fontFiles(PAGE)("x.ttf", "../../secret")).rejects.toThrow("isn't a SHA-256");
     expect(asked).toEqual([]);
   });
 
