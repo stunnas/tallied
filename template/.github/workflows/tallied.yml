@@ -2,7 +2,8 @@
 # Every action is pinned to a full commit SHA (its tag in the comment), and Dependabot keeps the pins current.
 #
 # Each job gets only what it needs. `read` holds the run App's key and the source tokens and can only read; it checks everything with the
-# leak test before uploading anything. `write` and `pages` publish what `read` checked and see no tokens.
+# leak test before uploading anything, except the dashboard's own files, published only as exact copies of the Action's build.
+# `write` and `pages` publish what `read` checked and see no tokens.
 name: Tallied
 
 on:

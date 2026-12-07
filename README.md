@@ -31,9 +31,9 @@ Pages site:
 
 - **Your own data file**, `tallied.json`: daily counts you can build your own pages and charts on.
 - **A ready-made snippet** to paste into your profile README.
-- **A dashboard** at `dashboard/` on your site: a read-only overview of your year, with each card and the figures
-  behind it. It's the same page for everyone and holds none of your data: it reads `tallied.json` and the cards when
-  someone opens it.
+- **A dashboard** at `dashboard/` on your site: a read-only overview of your year, with each stat card and a few of
+  its figures beside it. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the
+  cards and their snippet when someone opens it.
 
 ## Get started
 
@@ -221,21 +221,21 @@ Needs [Bun](https://bun.sh), at the version set by `BUN_VERSION` in `.github/wor
 which the tests run to build fixture repos (tested on Linux in CI and on macOS by hand, not yet on Windows); and, for
 the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there.
 
-| Command                                                    | What it does                                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off           |
-| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                        |
-| `bun run format`                                           | Fixes formatting and safe lint issues                                           |
-| `bun run typecheck`                                        | Type-checks everything in strict mode                                           |
-| `bun run test`                                             | Runs the tests                                                                  |
-| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source              |
-| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                           |
-| `bun run examples`                                         | Redraws the gallery in `examples/`; a test fails when it's out of date          |
-| `bun run build`                                            | Rebuilds the Action bundle, the dashboard and their license notices in `dist/`  |
-| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                   |
-| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size    |
-| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included             |
-| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with an App installation token on public repos only |
+| Command                                                    | What it does                                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off                  |
+| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                               |
+| `bun run format`                                           | Fixes formatting and safe lint issues                                                  |
+| `bun run typecheck`                                        | Type-checks everything in strict mode                                                  |
+| `bun run test`                                             | Runs the tests                                                                         |
+| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source                     |
+| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                                  |
+| `bun run examples`                                         | Redraws the gallery in `examples/`; a test fails when it's out of date                 |
+| `bun run build`                                            | Rebuilds the Action bundle, the dashboard and their notices in `packages/action/dist/` |
+| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                          |
+| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size           |
+| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included                    |
+| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with an App installation token on public repos only        |
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
@@ -504,10 +504,23 @@ check reads the card as published, and refuses a font from anywhere else. Fonts 
 when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
 run's own in the runner's temp folder, each checked against its size and SHA-256 (`packages/render-cards/fonts/README.md`).
 
+The bundle is committed, with the license notices of the third-party code inside it
+(`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
+`dist/`; CI rebuilds `dist/` (the bundle, the dashboard and their notices) and the dashboard's hashes, fails on any
+byte difference, then runs the bundle under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the
+dashboard holds (`typebox`, `yaml`, `harfbuzzjs`, whose wasm the bundle inlines, `react`, `react-dom`,
+`scheduler`, and `tailwindcss` with its `@tailwindcss/` build packages, which compile `app.css`) fail CI until
+someone runs `bun run build` on the branch and commits. A `harfbuzzjs` update also needs its pinned hashes in
+`packages/render-cards/src/fonts/harfbuzz-wasm.ts` updated. The bundle
+uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
+rather than bundling the Actions toolkit and its HTTP client.
+
 ### The dashboard
 
 Each run also publishes the dashboard (`packages/dashboard/`) at `dashboard/`, beside `tallied.json` and `cards/`: a
-read-only page built with React and Tailwind, whose classes use only the token file's scales. It's the same for every
+read-only page built with React and Tailwind. Its colors, spacing, radii, faces and type styles come only from the
+token file, and its own sizes (layout widths, control heights, breakpoints, the glow and glass amounts) from the
+token file's `dashboard` group. It's the same for every
 user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
 takes each card's alt text from `cards/README.md`. It loads nothing from anywhere but the site itself: its fonts are
 embedded, and a Content-Security-Policy allows only the site's own files. Its files are built into
@@ -520,17 +533,6 @@ exact copies: their minified code holds thousands of ordinary words, any of whic
 name ("api", "web") and stop every run, and since they hold no data, there's nothing private in them to find. Any
 other file under `dashboard/`, or a changed copy, is scanned like every other file.
 
-The bundle is committed, with the license notices of the third-party code inside it
-(`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
-`dist/`; CI rebuilds `dist/` (the bundle, the dashboard and their notices) and the dashboard's hashes, fails on any
-byte difference, then runs the bundle under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the
-dashboard holds (`typebox`, `yaml`, `harfbuzzjs`, whose wasm the bundle inlines, and whose pinned hashes in
-`packages/render-cards/src/fonts/harfbuzz-wasm.ts` must be updated too, `react`, `react-dom`, `scheduler` and
-`tailwindcss`) fail CI until
-someone runs `bun run build` on the branch and commits. It
-uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
-rather than bundling the Actions toolkit and its HTTP client.
-
 ## Design tokens
 
 `tokens/tallied.tokens.json` is the source for every output's colors, shadows, spacing, radius, type and motion: the
@@ -538,7 +540,10 @@ shared scales, the type styles, and twelve preset themes (Signal is the default)
 `tokens/` check, in every preset and mode, that text and muted text reach 4.5:1 on the page and the card, as do the
 accent and the pill text on its soft fill, and that the playful accent and the first four chart series reach 3:1 on
 the page and the card. Which background each text role
-belongs on is in the token file's `$description`. Spacing and sizes are in px, the unit SVG cards use; the dashboard converts them to rem.
+belongs on is in the token file's `$description`. Two parts have component groups of their own: `card` (widths,
+padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, glow and glass amounts, the hero total
+and the wordmark), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
+dashboard converts them to rem.
 
 ## Deploy
 
