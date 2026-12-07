@@ -30658,8 +30658,9 @@ function Line(props) {
     y: props.y,
     "text-anchor": props.anchor === undefined || props.anchor === "start" ? undefined : props.anchor,
     "unicode-bidi": "plaintext",
-    children: shown.map((part) => part.isolate === true ? /* @__PURE__ */ jsx("tspan", {
-      "unicode-bidi": "plaintext",
+    children: shown.map((part) => part.isolate === true || part.color !== undefined ? /* @__PURE__ */ jsx("tspan", {
+      ...part.isolate === true ? { "unicode-bidi": "plaintext" } : {},
+      ...part.color === undefined ? {} : { class: `fill-${slug(part.color)}` },
       children: part.fitted.text
     }, undefined, false, undefined, this) : part.fitted.text)
   }, undefined, false, undefined, this);
@@ -33478,6 +33479,28 @@ function tally2(level) {
 function levelsText(f) {
   return f.levels === undefined ? "One level" : `Levels ${f.levels}`;
 }
+function reachedPieces(f) {
+  if (f.levels === undefined || f.level === 0)
+    return;
+  const numbers = f.levels.split(" · ");
+  const i = Math.min(f.level, numbers.length) - 1;
+  const before = `Levels ${numbers.slice(0, i).join(" · ")}${i > 0 ? " · " : ""}`;
+  const after = `${i < numbers.length - 1 ? " · " : ""}${numbers.slice(i + 1).join(" · ")}`;
+  return [before, numbers[i] ?? "", after];
+}
+function reachedLevel(ctx, f) {
+  const pieces = reachedPieces(f);
+  if (pieces === undefined)
+    return;
+  const [head, reached, tail] = pieces.map((piece) => piece === "" ? { text: "", cut: false, width: 0 } : ctx.fit("label-mono", piece));
+  if (head === undefined || reached === undefined || tail === undefined)
+    return;
+  return {
+    parts: [{ fitted: head }, { fitted: reached, color: "text.default" }, { fitted: tail }],
+    x: head.width,
+    width: reached.width
+  };
+}
 function description9(f) {
   const earned = f.maxLevel === 1 ? f.level >= 1 ? "Earned." : "Not yet earned." : `Drawn at level ${f.level} of ${f.maxLevel}.`;
   return `${trophyAbout(f)}. ${earned}`;
@@ -33500,7 +33523,8 @@ function trophyTile(figures, look) {
       ...headerTexts(title(figures), wordmark),
       { style: "title", text: figures.name },
       { style: "body", text: figures.about },
-      { style: "label-mono", text: levelsText(figures) }
+      { style: "label-mono", text: levelsText(figures) },
+      ...(reachedPieces(figures) ?? []).filter((text) => text !== "").map((text) => ({ style: "label-mono", text }))
     ],
     layout: (ctx) => stack([header(ctx, title(figures), ctx.width, wordmark), body(ctx, figures)], SPACE[5])
   };
@@ -33517,13 +33541,38 @@ function body(ctx, f) {
   const drawn = lines.map((line) => {
     const top = y;
     y += lineHeight(line.style) + TILE.lines;
-    return /* @__PURE__ */ jsx(Line, {
-      style: line.style,
-      fitted: line.fitted,
-      x: textX,
-      y: baseline(line.style, top),
-      ...line.muted ? { color: "text.muted" } : {}
-    }, undefined, false, undefined, this);
+    const at = baseline(line.style, top);
+    const reached = line.style === "label-mono" && !line.fitted.cut ? reachedLevel(ctx, f) : undefined;
+    if (reached === undefined) {
+      return /* @__PURE__ */ jsx(Line, {
+        style: line.style,
+        fitted: line.fitted,
+        x: textX,
+        y: at,
+        ...line.muted ? { color: "text.muted" } : {}
+      }, undefined, false, undefined, this);
+    }
+    const markY = at + SPACE[1] + CARD.ruleHeavy / 2;
+    return /* @__PURE__ */ jsx(Fragment, {
+      children: [
+        /* @__PURE__ */ jsx(Line, {
+          style: line.style,
+          fitted: reached.parts,
+          x: textX,
+          y: at,
+          color: "text.muted"
+        }, undefined, false, undefined, this),
+        /* @__PURE__ */ jsx("line", {
+          class: "stroke-play",
+          x1: textX + reached.x,
+          y1: markY,
+          x2: textX + reached.x + reached.width,
+          y2: markY,
+          "stroke-width": CARD.ruleHeavy,
+          "stroke-linecap": "round"
+        }, undefined, false, undefined, this)
+      ]
+    }, undefined, true, undefined, this);
   });
   const badge = /* @__PURE__ */ jsx(Fragment, {
     children: [
