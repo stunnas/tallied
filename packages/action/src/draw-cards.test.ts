@@ -114,6 +114,8 @@ describe("the cards a run draws", () => {
     }
     expect(trophies(dataFile).some((t) => t.level > 0)).toBe(true);
     expect(trophies(dataFile).some((t) => t.level === 0)).toBe(true);
+    // The fixture sets no time zone, so some trophies are held back and drawn at level 0.
+    expect(trophies(dataFile).some((t) => t.withheld.length > 0)).toBe(true);
     expect(drawn.snippet).not.toContain("trophies/");
   });
 

@@ -55,7 +55,7 @@ import {
   splitCard,
   trophyTile,
 } from "@tallied/render-cards";
-import { trophyTileFigures } from "@tallied/render-cards/trophies";
+import { trophyTileFigures } from "@tallied/render-cards/trophy-figures";
 import { errorKind } from "./error-kind.ts";
 
 /** Where cards go, in out-dir and on the Pages site. */

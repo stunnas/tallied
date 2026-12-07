@@ -2,7 +2,7 @@
   "name": "@tallied/action",
   "private": true,
   "type": "module",
-  "description": "The GitHub Action: reads the config, publishes the data file, draws the cards and their README snippet, publishes the dashboard beside them, checks them, and commits them to the tallied branch.",
+  "description": "The GitHub Action: reads the config, publishes the data file, draws the cards, every trophy's tile and the cards' README snippet, publishes the dashboard beside them, checks them, and commits them to the tallied branch.",
   "exports": "./src/index.ts",
   "dependencies": {
     "@tallied/core": "workspace:*",
