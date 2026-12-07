@@ -1,5 +1,6 @@
 // The browser tests' Pages site: the built dashboard from the Action's dist/dashboard/, beside a data file, cards,
-// every trophy's tile and a README snippet, as a run publishes them. Each first path part is a site of its own:
+// every trophy's tile, a README snippet, and the root page at each site's own address, as a run publishes them. Each
+// first path part is a site of its own:
 //
 // - /full/: data from core's small year (publish-test-data.ts), every card, and the Split card's tab (its card is in
 //   the snippet).

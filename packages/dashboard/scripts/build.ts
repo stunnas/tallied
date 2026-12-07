@@ -1,5 +1,5 @@
 // Builds the dashboard for the browser: the files the Action ships in dist/dashboard/ and each run publishes at
-// /dashboard/. The Action's build (packages/action/scripts/build.ts) calls it, writes the files and their SHA-256s, and
+// /dashboard/ (site-index.html at the site's root). The Action's build (packages/action/scripts/build.ts) calls it, writes the files and their SHA-256s, and
 // collects the notices of the npm packages bundled into app.js.
 //
 // - index.html: the page, as written in packages/dashboard/index.html.
