@@ -543,9 +543,11 @@ takes each card's alt text from `cards/README.md`. Its Trophies tab works out ea
 
 Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
 `tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode and
-width. It's its own script, `studio.js`, which the page loads only when the studio opens (the renderer, HarfBuzz and
-the language logos are about 2.5 MB). Each run also publishes every font render-cards ships, at
-`dashboard/fonts/<sha256>.txt` in base64 (about 4.9 MB), and the studio fetches only the chosen preset's, checking each
+width. It's its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
+are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
+(about 4.9 MB), and the studio fetches only the chosen preset's. The language logos aren't in the script: each is its
+own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
+so your site carries no logo your cards could never draw. The studio fetches those once. It checks every font and logo
 against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's owner. A
 character no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) is drawn in the reader's own fonts
 there, so those lines can differ a little from the run's card, which downloads fonts for them.
@@ -561,8 +563,9 @@ them, `site-index.html`, is published at the site's root as `index.html` instead
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
-Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards and
-loading its script only when it opens, alt texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
+Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards,
+loading its script only when it opens, fetching only your languages' logos, and saying so when a card can't be drawn
+or its script can't load, the page's title and focus as it changes, alt texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
