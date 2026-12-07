@@ -1,5 +1,5 @@
-// cards/look.json: the card settings a run drew its cards with, published beside them for the dashboard's Card studio
-// (coming next), which will draw the same cards, and other looks, in the browser from the deployed tallied.json. It
+// cards/look.json: the card settings a run drew its cards with, published beside them for the dashboard's Card studio,
+// which draws the same cards, and other looks, in the browser from the deployed tallied.json. It
 // holds only what the cards themselves already show or follow: the login on the profile card, the languages setting,
 // the card look, and the profile card's trophy picks. It never holds cards.scoped, which can name a private repo by its
 // node ID.
@@ -93,7 +93,7 @@ export function lookFileText(look: LookFile): string {
 /** readLookFile's result. A file whose schema version this build can't read also says how it compares. */
 export type LookFileRead = FileRead<LookFile>;
 
-/** Reads cards/look.json, which anyone who can deploy the site could have changed, as untrusted input. */
+/** Reads cards/look.json as untrusted input: a file on the site, which may be stale, cut off or changed by hand. */
 export function readLookFile(text: string): LookFileRead {
   const read = readJsonFile(text, MAX_LOOK_FILE_BYTES, LookFileSchema);
   if (!read.ok) return read;

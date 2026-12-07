@@ -33,8 +33,9 @@ Pages site:
 - **A ready-made snippet** to paste into your profile README.
 - **A dashboard** at `dashboard/` on your site, which the site's own address opens: a read-only overview of your year,
   with each stat card and a few of its figures beside it, and a Trophies tab with every trophy's tile, earned or not,
-  filtered by whether you've earned it and by card. It's the same page for everyone and holds none of your data: it
-  reads `tallied.json`, the cards, their snippet and the trophy tiles when someone opens it.
+  filtered by whether you've earned it and by card, and a Card studio that draws your cards in any layout, preset, mode
+  and width. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
+  snippet, the trophy tiles and the card settings (`cards/look.json`) when someone opens it.
 - **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
 ## Get started
@@ -509,7 +510,7 @@ holds back is drawn at level 0), for the dashboard's Trophies tab; the snippet l
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
 card, loaded from the Pages site, with its alt text. `cards/look.json` holds the card settings the cards were drawn with
 (the look, the language settings, the profile card's trophy picks and login; never `cards.scoped`), for the dashboard's
-Card studio, coming next, which will draw the same cards in other looks; its schema is
+Card studio, which draws the same cards in other looks ("The dashboard" below); its schema is
 [`packages/core/schemas/tallied-look.schema.json`](packages/core/schemas/tallied-look.schema.json).
 Every card, trophy tile and the look file goes through the leak test, as the data file does, and every card and tile
 through the card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
