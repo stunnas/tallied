@@ -12,7 +12,7 @@
 import { type CardCheck, checkCard } from "../check/check-card.ts";
 import { bidiSafe } from "../escape.ts";
 import type { FontFiles } from "../fonts/faces.ts";
-import type { RemoteSource } from "../fonts/remote.ts";
+import type { RemoteSource } from "../fonts/remote-fonts.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { type CardText, prepareFonts } from "./fonts.ts";

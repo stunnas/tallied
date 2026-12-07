@@ -15,7 +15,7 @@
 import { bidiSafe } from "../escape.ts";
 import { type FaceRequest, type FontFiles, subsetFace } from "../fonts/faces.ts";
 import { fontFace } from "../fonts/font-face.ts";
-import { REMOTE_FONTS, type RemoteFont, type RemoteSource, remoteFor } from "../fonts/remote.ts";
+import { REMOTE_FONTS, type RemoteFont, type RemoteSource, remoteFor } from "../fonts/remote-fonts.ts";
 import { ELLIPSIS, type Fitted, fit, graphemes, neededCodePoints, runs } from "../text/measure.ts";
 import { loadShaper, type Shaper } from "../text/shape.ts";
 import { type FaceRole, faceFamilies, type Preset, STYLES, type TypeStyle } from "./theme.ts";
@@ -121,8 +121,14 @@ export async function prepareFonts(
     const text = [...face.candidates, ELLIPSIS].join("");
     face.shaper = await loadShaper((await subsetFace(face.request, text, fontFiles, remote)).bytes);
   };
+  /** Loads every face not loaded yet, at once (in the Card studio each is a fetch), and every load settles first. */
+  const loadAll = async () => {
+    const results = await Promise.allSettled([...faces.values()].filter((face) => face.shaper === undefined).map(load));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed !== undefined) throw failed.reason;
+  };
   try {
-    for (const face of faces.values()) await load(face);
+    await loadAll();
     if (remote !== undefined) {
       for (const [style, chain] of chains) {
         const styleTexts = allowed.get(style) ?? [];
@@ -133,7 +139,7 @@ export async function prepareFonts(
         for (const face of added) for (const text of styleTexts) face.candidates.add(text);
         chain.push(...added);
       }
-      for (const face of faces.values()) if (face.shaper === undefined) await load(face);
+      await loadAll();
     }
   } catch (error) {
     dispose();

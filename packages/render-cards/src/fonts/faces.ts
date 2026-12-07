@@ -5,7 +5,7 @@
 
 import { readFile } from "node:fs/promises";
 import manifest from "../../fonts/fonts.json";
-import { type Range, type RemoteFont, type RemoteSource, remoteFont } from "./remote.ts";
+import { type Range, type RemoteFont, type RemoteSource, remoteFont } from "./remote-fonts.ts";
 import { subsetFont } from "./subset.ts";
 
 interface ManifestFile {
@@ -98,11 +98,12 @@ export interface SubsetFace extends FaceChoice {
 
 /**
  * Where the fonts Tallied ships come from: the fonts folder (such as packages/render-cards/fonts in the repo, as a URL
- * ending in "/"), or a function that returns a file's bytes by its path in that folder, such as the dashboard fetching
- * them from its own site. A function's bytes are checked against the file's SHA-256 in fonts/fonts.json, since they may
- * come from somewhere the build doesn't control; the folder is the build's own.
+ * ending in "/"), or a function that returns a file's bytes by its path in that folder and its SHA-256 in
+ * fonts/fonts.json, such as the dashboard fetching them from its own site. A function's bytes are checked against that
+ * SHA-256 before use, so a stale, cut-off or mismatched file is refused rather than drawn with; it's a check on the
+ * files beside the script, not against whoever deploys both. The folder is the build's own.
  */
-export type FontFiles = URL | ((path: string) => Promise<Uint8Array>);
+export type FontFiles = URL | ((path: string, sha256: string) => Promise<Uint8Array>);
 
 /** A font file's bytes from `fonts`, checked against `sha256` when they come from a function. */
 export async function readFontFile(fonts: FontFiles, path: string, sha256: string | undefined): Promise<Uint8Array> {
@@ -111,7 +112,7 @@ export async function readFontFile(fonts: FontFiles, path: string, sha256: strin
     return new Uint8Array(await readFile(new URL(encodeURI(path), fonts)));
   }
   if (sha256 === undefined) throw new Error(`${path} has no recorded SHA-256`);
-  const bytes = await fonts(path);
+  const bytes = await fonts(path, sha256);
   // A copy, so the digest reads an ArrayBuffer whatever buffer the function's bytes sit in.
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
   const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");

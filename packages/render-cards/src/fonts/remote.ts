@@ -1,62 +1,23 @@
-// The fonts for other scripts (Arabic, Hebrew, Chinese, Japanese, Korean and emoji), which are too big to keep in the
-// repo, so a run downloads one only when a card's text has a character no preset face covers and that font does.
-// fonts/remote.json (scripts/remote-fonts.ts) lists them in fallback order with what each covers beyond the ones
-// before it, and pins each file's size and SHA-256 at a google/fonts commit. A download is used only when both match,
-// and a cached copy is checked again each time it's read.
+// Downloading the fonts for other scripts (Arabic, Hebrew, Chinese, Japanese, Korean and emoji), which are too big to
+// keep in the repo, so a run downloads one only when a card's text has a character no preset face covers and that font
+// does. Which fonts there are and what each covers is remote-fonts.ts's, which the browser can load too; this file is
+// the run's alone, on Node. Each file's size and SHA-256 are pinned at a google/fonts commit (fonts/remote.json); a
+// download is used only when both match, and a cached copy is checked again each time it's read.
 
 import { createHash, randomBytes } from "node:crypto";
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import manifest from "../../fonts/remote.json";
+import { REMOTE_COMMIT, type RemoteFont, type RemoteSource } from "./remote-fonts.ts";
 
-/** A variation axis's [min, default, max]. */
-export type Range = readonly [min: number, defaultValue: number, max: number];
-
-export interface RemoteFont {
-  readonly family: string;
-  readonly folder: string;
-  readonly file: string;
-  readonly size: number;
-  readonly sha256: string;
-  /** The ID google/fonts' tree gives the file, to compare a download with by hand; not checked at run time. */
-  readonly gitBlob: string;
-  readonly axes: Readonly<Record<string, Range>>;
-  /** The code points it covers that no font before it covers, as [first, last] ranges in order. */
-  readonly covers: readonly (readonly [number, number])[];
-}
-
-/** The google/fonts commit every remote font is pinned at. */
-export const REMOTE_COMMIT: string = manifest.source.commit;
-
-/** The remote fonts, in fallback order. */
-export const REMOTE_FONTS = manifest.fonts as unknown as readonly RemoteFont[];
-
-const BY_FAMILY = new Map(REMOTE_FONTS.map((font) => [font.family, font]));
-
-export function remoteFont(family: string): RemoteFont | undefined {
-  return BY_FAMILY.get(family);
-}
-
-/** The first remote font that covers `codePoint`, or undefined when none does. */
-export function remoteFor(codePoint: number): RemoteFont | undefined {
-  for (const font of REMOTE_FONTS) {
-    let low = 0;
-    let high = font.covers.length - 1;
-    while (low <= high) {
-      const mid = (low + high) >> 1;
-      const range = font.covers[mid];
-      if (range === undefined) break;
-      if (codePoint < range[0]) high = mid - 1;
-      else if (codePoint > range[1]) low = mid + 1;
-      else return font;
-    }
-  }
-  return undefined;
-}
-
-/** Where a run gets a remote font's bytes. Tests stand in their own. */
-export interface RemoteSource {
-  get(font: RemoteFont): Promise<Uint8Array>;
-}
+export {
+  type Range,
+  REMOTE_COMMIT,
+  REMOTE_FONTS,
+  type RemoteFont,
+  type RemoteSource,
+  remoteFont,
+  remoteFor,
+} from "./remote-fonts.ts";
 
 /** Why `bytes` aren't `font`'s pinned file, or undefined when they are. */
 export function remoteProblem(font: RemoteFont, bytes: Uint8Array): string | undefined {
