@@ -506,8 +506,12 @@ summary names it by its place in `cards.scoped`. Each trophy's tile goes to `car
 width tiles are drawn at, earned or not and at the level the data file earns (core's `trophies()`; a trophy a setting
 holds back is drawn at level 0), for the dashboard's Trophies tab; the snippet leaves them out.
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
-card, loaded from the Pages site, with its alt text. Every card and trophy tile goes through the leak test, as the data file does, and the
-card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
+card, loaded from the Pages site, with its alt text. `cards/look.json` holds the card settings the cards were drawn with
+(the look, the language settings, the profile card's trophy picks and login; never `cards.scoped`), so the dashboard can
+draw the same cards in other looks; its schema is
+[`packages/core/schemas/tallied-look.schema.json`](packages/core/schemas/tallied-look.schema.json).
+Every card, trophy tile and the look file goes through the leak test, as the data file does, and every card and tile
+through the card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
 base64 holds many short "words" by chance, any of which could match a short private name and stop every run. The card
 check reads the card as published, and refuses a font from anywhere else. Fonts for other scripts are downloaded only
 when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
