@@ -14,7 +14,7 @@
 // - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
 //   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script;
 // - cards/look.json: the card settings the cards were drawn with and the profile card's login (core's look-file.ts),
-//   for the dashboard's coming Card studio. Never cards.scoped.
+//   for the dashboard's Card studio. Never cards.scoped.
 //
 // Nothing here checks what it draws: read-run.ts runs the leak test on every file it returns, as on the data file, and
 // the card check on every card. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
@@ -43,7 +43,7 @@ import {
   renderCard,
   trophyTile,
 } from "@tallied/render-cards";
-import { cardSpecFor } from "@tallied/render-cards/spec";
+import { cardLookFor, cardSpecFor } from "@tallied/render-cards/spec";
 import { trophyTileFigures } from "@tallied/render-cards/trophy-figures";
 import { errorKind } from "./error-kind.ts";
 
@@ -92,15 +92,7 @@ interface Planned {
 
 export async function drawCards(input: DrawInput): Promise<DrawnCards> {
   const { config } = input;
-  const look = (width: CardWidth): CardLook => ({
-    layout: config.cards.layout,
-    preset: config.cards.preset,
-    mode: config.cards.mode,
-    width,
-    languageMarks: config.cards.languageMarks,
-    languageLogos: config.cards.languageLogos,
-    ...(config.cards.languageColors === undefined ? {} : { languageColors: config.cards.languageColors }),
-  });
+  const look = (width: CardWidth): CardLook => cardLookFor(config.cards, width);
   const problems: string[] = [];
   const planned: Planned[] = CARD_NAMES.map((card) => ({
     path: `${CARDS_DIR}/${card}`,

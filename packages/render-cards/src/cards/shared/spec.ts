@@ -1,6 +1,7 @@
-// Which card to draw, from which figures: the one place a card's name becomes its spec, shared by the run
-// (packages/action/src/draw-cards.ts) and the dashboard's Card studio, so a card in the studio is the card the run
-// publishes. Each card's figures come from core, over the data file's past year, for all groups or for one scope.
+// Which card to draw, in which look, from which figures: the one place a card's name and the card settings become its
+// spec, shared by the run (packages/action/src/draw-cards.ts) and the dashboard's Card studio, so a card in the studio
+// is the card the run publishes (apart from text in other scripts, which the studio draws in the reader's own fonts).
+// Each card's figures come from core, over the data file's past year, for all groups or for one scope.
 import {
   activityFigures,
   type CARD_NAMES,
@@ -15,7 +16,7 @@ import {
   rhythmFigures,
   splitFigures,
 } from "@tallied/core";
-import type { CardLook, CardSpec } from "../../card/render.tsx";
+import type { CardLook, CardSpec, CardWidth } from "../../card/render.tsx";
 import { activityCard } from "../activity.tsx";
 import { commitStyleCard } from "../commit-style.tsx";
 import { languagesCard } from "../languages.tsx";
@@ -35,6 +36,29 @@ export type DrawnCardName = (typeof CARD_NAMES)[number] | "split";
 export interface CardSettings {
   readonly languages: ResolvedConfig["languages"];
   readonly cards: Pick<ResolvedConfig["cards"], "trophies" | "languageColorOverrides">;
+}
+
+/** The card settings a look reads: tallied.yml's cards section, as the resolved config and the look file hold it. */
+export type CardLookSettings = Pick<
+  ResolvedConfig["cards"],
+  "layout" | "preset" | "mode" | "languageMarks" | "languageLogos"
+> & { readonly languageColors?: ResolvedConfig["cards"]["languageColors"] };
+
+/** The look of a card drawn at `width` with `cards`' settings, with `choice` in place of its layout, preset or mode. */
+export function cardLookFor(
+  cards: CardLookSettings,
+  width: CardWidth,
+  choice: Partial<Pick<CardLook, "layout" | "preset" | "mode">> = {},
+): CardLook {
+  return {
+    layout: choice.layout ?? cards.layout,
+    preset: choice.preset ?? cards.preset,
+    mode: choice.mode ?? cards.mode,
+    width,
+    languageMarks: cards.languageMarks,
+    languageLogos: cards.languageLogos,
+    ...(cards.languageColors === undefined ? {} : { languageColors: cards.languageColors }),
+  };
 }
 
 /** The spec of `card` in `look`, from `file`: over all groups, or over `scope` (never for the Split card). */
