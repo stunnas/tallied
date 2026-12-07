@@ -1,26 +1,20 @@
 // The fonts the Card studio draws cards with, fetched from the page's own site: each run publishes every font file
 // render-cards ships at dashboard/fonts/<sha256>.txt, in base64 (scripts/build.ts). The renderer asks for a file by its
-// path in render-cards' fonts folder; this finds the file's SHA-256 in fonts/fonts.json, fetches it by that name, and
-// the renderer checks the bytes against the same SHA-256 before using them (render-cards' readFontFile).
-import manifest from "../../render-cards/fonts/fonts.json";
+// path and the SHA-256 render-cards' fonts.json records for it; this fetches it by that name, and the renderer checks
+// the bytes against the same SHA-256 before using them (render-cards' readFontFile), so a stale or cut-off file beside
+// this script is refused rather than drawn with.
+import { fromBase64 } from "@tallied/render-cards";
 
-interface ManifestFamily {
-  readonly folder: string;
-  readonly files: readonly { readonly file: string; readonly sha256: string }[];
-}
+/** Far more than the largest font's base64 (about 1.4 MB), so a larger response is refused before it's decoded. */
+export const MAX_FONT_TEXT_LENGTH = 4 * 1024 * 1024;
 
-const SHA256_BY_PATH: ReadonlyMap<string, string> = new Map(
-  Object.values(manifest.families as unknown as Record<string, ManifestFamily>).flatMap((family) =>
-    family.files.map((file) => [`${family.folder}/${file.file}`, file.sha256] as const),
-  ),
-);
+const SHA256 = /^[0-9a-f]{64}$/;
 
-/** A font file's bytes by its path in render-cards' fonts folder, fetched once from `dashboard` (the page's folder). */
-export function fontFiles(dashboard: URL): (path: string) => Promise<Uint8Array> {
+/** A font file's bytes by its recorded SHA-256, fetched once from `dashboard` (the page's folder). */
+export function fontFiles(dashboard: URL): (path: string, sha256: string) => Promise<Uint8Array> {
   const fetched = new Map<string, Promise<Uint8Array>>();
-  return (path) => {
-    const sha256 = SHA256_BY_PATH.get(path);
-    if (sha256 === undefined) return Promise.reject(new Error(`${path} isn't a font Tallied ships`));
+  return (path, sha256) => {
+    if (!SHA256.test(sha256)) return Promise.reject(new Error(`${path} has no SHA-256 to fetch it by`));
     let bytes = fetched.get(sha256);
     if (bytes === undefined) {
       bytes = fetchFont(new URL(`fonts/${sha256}.txt`, dashboard));
@@ -35,5 +29,11 @@ export function fontFiles(dashboard: URL): (path: string) => Promise<Uint8Array>
 async function fetchFont(url: URL): Promise<Uint8Array> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`a font file couldn't be fetched (HTTP ${response.status})`);
-  return Uint8Array.from(atob((await response.text()).trim()), (c) => c.charCodeAt(0));
+  const text = (await response.text()).trim();
+  if (text.length > MAX_FONT_TEXT_LENGTH) throw new Error("a font file is larger than any font Tallied ships");
+  try {
+    return fromBase64(text);
+  } catch {
+    throw new Error("a font file isn't base64, as the build writes it");
+  }
 }

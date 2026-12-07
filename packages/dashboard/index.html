@@ -17,6 +17,8 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- app.js imports shared.js (React and core, which the Card studio's studio.js shares): fetch both at once. -->
+    <link rel="modulepreload" href="shared.js" />
     <script type="module" src="app.js"></script>
   </body>
 </html>

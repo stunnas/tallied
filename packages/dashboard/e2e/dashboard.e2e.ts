@@ -356,13 +356,47 @@ test.describe("the Card studio", () => {
     const problems = watch(page);
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const fonts: string[] = [];
+    page.on("request", (request) => {
+      if (/\/dashboard\/fonts\/[0-9a-f]{64}\.txt$/.test(request.url())) fonts.push(request.url());
+    });
     await picker(page, "Card").selectOption("activity");
     await picker(page, "Layout").selectOption("ledger");
     await picker(page, "Preset").selectOption("matrix");
     await picker(page, "Width").selectOption("narrow");
-    await expect(drawnCard(page)).toHaveAttribute("alt", /^Activity, past year: /, { timeout: 30_000 });
+    await expect(page.getByText("Activity · Ledger layout · Matrix · Auto · Narrow")).toBeVisible({ timeout: 30_000 });
+    await expect(drawnCard(page)).toHaveAttribute("alt", /^Activity, past year: /);
     await expect(drawnCard(page)).toHaveAttribute("width", "410");
+    // Matrix's faces aren't Signal's, so drawing in it fetched fonts the first drawing didn't need.
+    expect(fonts.length).toBeGreaterThan(0);
+    await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
+  });
+
+  test("says so when a card can't be drawn, as when a font isn't the one Tallied ships", async ({ page }) => {
+    const problems = watch(page);
+    // Every font the studio fetches comes back with its first character changed, so its SHA-256 no longer matches.
+    await page.route(/\/dashboard\/fonts\/[0-9a-f]{64}\.txt$/, async (route) => {
+      const body = await (await route.fetch()).text();
+      await route.fulfill({ body: (body.startsWith("A") ? "B" : "A") + body.slice(1), contentType: "text/plain" });
+    });
+    await page.goto("/full/dashboard/#studio");
+    await expect(page.getByText("This card couldn't be drawn here.")).toBeVisible({ timeout: 30_000 });
+    await expect(drawnCard(page)).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.every((problem) => problem.includes("isn't the font Tallied ships"))).toBe(true);
+  });
+
+  test("names the page in its title, and moves focus to the heading of the page the reader opens", async ({ page }) => {
+    await open(page, "full");
+    await expect(page).toHaveTitle("Tallied");
+    await page.getByRole("link", { name: "Card studio" }).click();
+    await expect(page).toHaveTitle("Card studio · Tallied");
+    await expect(page.getByRole("heading", { name: "Card studio" })).toBeFocused({ timeout: 30_000 });
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page).toHaveTitle("Tallied");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });
 
   test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {
@@ -378,7 +412,8 @@ test.describe("the Card studio", () => {
     await open(page, "full");
     expect(scripts.sort()).toEqual(["app.js", "shared.js"]);
     await page.getByRole("link", { name: "Card studio" }).click();
-    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    // The studio's own line under its pickers, shown once it has drawn a card (the Overview has card images too).
+    await expect(page.getByText(/ layout · .* · .* · (Wide|Narrow)$/)).toBeVisible({ timeout: 30_000 });
     expect(scripts).toContain("studio.js");
   });
 });

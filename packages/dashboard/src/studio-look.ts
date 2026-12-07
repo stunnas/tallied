@@ -1,7 +1,8 @@
 // Loads the card settings the run drew the cards with, cards/look.json, and checks it with core's own reader, as
-// load.ts does tallied.json. On a github.io site the file's login must be the site's owner: anyone who can deploy the
-// site could change the file, and the profile card shows that login. Every failure ends in a problem the studio shows
-// as text, never a value from the file.
+// load.ts does tallied.json. On a github.io site the file's login must be the site's owner, since the profile card shows
+// it: that catches a file left from another account's run or copied in by hand. It's a check on the files beside this
+// script, not against whoever deploys both. Every failure ends in a problem the studio shows as text, never a value
+// from the file.
 import { type LookFile, readLookFile } from "@tallied/core";
 import { siteOf } from "./site.ts";
 
@@ -39,19 +40,28 @@ export function readLook(text: string, page: URL): LookLoaded {
   return { ok: true, look: read.value };
 }
 
-/** Fetches and reads the look file at `url`, for the dashboard at `page`. */
-export async function loadLook(url: URL, page: URL): Promise<LookLoaded> {
+const OFFLINE: LookLoaded = {
+  ok: false,
+  problem: "cards/look.json couldn't be fetched.",
+  hint: "Check the connection and reload the page.",
+};
+
+/** Fetches and reads the look file at `url`, for the dashboard at `page`. Never rejects. */
+export async function loadLook(url: URL, page: URL, fetcher: typeof fetch = fetch): Promise<LookLoaded> {
   let response: Response;
   try {
-    response = await fetch(url, { cache: "no-cache" });
+    response = await fetcher(url, { cache: "no-cache" });
   } catch {
-    return {
-      ok: false,
-      problem: "cards/look.json couldn't be fetched.",
-      hint: "Check the connection and reload the page.",
-    };
+    return OFFLINE;
   }
   if (response.status === 404) return MISSING;
   if (!response.ok) return { ok: false, problem: "cards/look.json couldn't be fetched.", hint: "Reload the page." };
-  return readLook(await response.text(), page);
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    // The body broke off partway.
+    return OFFLINE;
+  }
+  return readLook(text, page);
 }

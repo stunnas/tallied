@@ -10,7 +10,18 @@
 // auto tracks, or arrange those values, as in the card columns' minmax().
 
 import type { DataFile } from "@tallied/core";
-import { type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Component,
+  type KeyboardEvent,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { LABEL, TOUCH } from "./classes.ts";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { pill } from "./pill.ts";
@@ -23,9 +34,6 @@ import { TrophyPanel } from "./trophy-panel.tsx";
 
 /** A figure's row: a hairline above, its label, then its value. */
 const ROW = "border-t border-border py-4";
-const LABEL = "type-label-mono text-muted uppercase";
-/** Links and controls are at least the touch height on phones; tighter beside a pointer. */
-const TOUCH = "inline-flex min-h-touch items-center wide:min-h-0";
 /** The deck's round previous and next buttons, beside the tabs where there's room; phones swipe the tabs instead. */
 const ROUND = "glass hidden size-round cursor-pointer items-center justify-center rounded-full text-text wide:flex";
 const CHEVRON = {
@@ -73,8 +81,37 @@ function Mark() {
 type Page = "overview" | "studio";
 const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : "overview");
 
-// The Card studio's code (the card renderer, HarfBuzz, the logos) is its own file, studio.js, loaded when it opens.
-const Studio = lazy(() => import("./studio.tsx"));
+/** The page's title, for the tab and the history entry. */
+const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "Card studio · Tallied" };
+
+// The Card studio's code (the card renderer, HarfBuzz, the logos) is its own file, studio.js, loaded when it opens:
+// fetched as soon as the page is the studio, beside its data, rather than once the data is in.
+const loadStudio = () => import("./studio.tsx");
+const Studio = lazy(loadStudio);
+
+/**
+ * Shows a problem in place of the studio when its script can't load or it throws while drawing the page, rather than
+ * leaving a blank page: a dropped connection, or a run that published a new dashboard while this page was open.
+ */
+class StudioBoundary extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch(error: unknown) {
+    console.error(error);
+  }
+  override render() {
+    return this.state.failed ? (
+      <Problem
+        problem="The Card studio couldn't be loaded."
+        hint="Reload the page: a run may have published a new dashboard since it opened."
+      />
+    ) : (
+      this.props.children
+    );
+  }
+}
 
 function Header({ page }: { readonly page: Page }) {
   return (
@@ -85,7 +122,7 @@ function Header({ page }: { readonly page: Page }) {
       </span>
       <nav aria-label="Dashboard" className="glass flex gap-2 rounded-full p-2">
         <a
-          href="./"
+          href="#overview"
           aria-current={page === "overview" ? "page" : undefined}
           className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:selected`}
         >
@@ -257,7 +294,20 @@ function CardPanel({ tab, alts }: { readonly tab: DeckTab; readonly alts: Readon
   );
 }
 
-function Overview({ file, alts }: { readonly file: DataFile; readonly alts: ReadonlyMap<string, string> }) {
+function Overview({
+  file,
+  alts,
+  focusHeading,
+}: {
+  readonly file: DataFile;
+  readonly alts: ReadonlyMap<string, string>;
+  /** Whether to move focus to the heading when the Overview opens, as it does when the reader comes from the studio. */
+  readonly focusHeading: boolean;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusHeading) heading.current?.focus();
+  }, [focusHeading]);
   const top = useMemo(() => hero(file), [file]);
   const tabs = useMemo(() => deck(file, alts.has("split")), [file, alts]);
   const trophies = useMemo(() => trophyEntries(file), [file]);
@@ -268,7 +318,7 @@ function Overview({ file, alts }: { readonly file: DataFile; readonly alts: Read
         <div>
           <span className={LABEL}>{login === undefined ? "The past year" : `@${login} · the past year`}</span>
           {/* The heading says what the number is, so it reads whole in a list of headings. */}
-          <h1>
+          <h1 ref={heading} tabIndex={-1}>
             <span className="type-total block">{top.commits}</span>{" "}
             <span className="mt-4 block type-title">commits in the past year.</span>
           </h1>
@@ -311,13 +361,30 @@ export function App() {
   const [alts, setAlts] = useState(NO_ALTS);
   const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
+  // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
+  const [moved, setMoved] = useState(false);
   useEffect(() => {
-    const follow = () => setPage(pageOf(window.location.hash));
+    const follow = () => {
+      setPage(pageOf(window.location.hash));
+      setMoved(true);
+    };
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, []);
   useEffect(() => {
-    if (page === "studio" && look === undefined) void loadLook(lookUrl(here()), here()).then(setLook);
+    document.title = TITLES[page];
+  }, [page]);
+  useEffect(() => {
+    if (page !== "studio" || look !== undefined) return;
+    // The boundary shows the failure when the studio renders; this only starts the download early.
+    loadStudio().catch(() => undefined);
+    // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
+    void loadLook(lookUrl(here()), here())
+      .catch((error: unknown): LookLoaded => {
+        console.error(error);
+        return { ok: false, problem: "cards/look.json couldn't be read.", hint: "Reload the page." };
+      })
+      .then(setLook);
   }, [page, look]);
   useEffect(() => {
     // load() turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
@@ -334,21 +401,26 @@ export function App() {
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8">
         <Header page={page} />
-        <main className="flex flex-col gap-5" aria-busy={loaded === undefined}>
+        <main
+          className="flex flex-col gap-5"
+          aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
+        >
           {loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
           ) : !loaded.ok ? (
             <Problem problem={loaded.problem} hint={loaded.hint} />
           ) : page === "overview" ? (
-            <Overview file={loaded.file} alts={alts} />
+            <Overview file={loaded.file} alts={alts} focusHeading={moved} />
           ) : look === undefined ? (
             <p className="type-label-mono text-muted">Reading cards/look.json</p>
           ) : !look.ok ? (
             <Problem problem={look.problem} hint={look.hint} />
           ) : (
-            <Suspense fallback={<p className="type-label-mono text-muted">Loading the Card studio</p>}>
-              <Studio file={loaded.file} look={look.look} />
-            </Suspense>
+            <StudioBoundary>
+              <Suspense fallback={<p className="type-label-mono text-muted">Loading the Card studio</p>}>
+                <Studio file={loaded.file} look={look.look} focusHeading={moved} />
+              </Suspense>
+            </StudioBoundary>
           )}
         </main>
       </div>
