@@ -26,5 +26,6 @@
     "packages/*/scripts/**/*.ts",
     "tokens/**/*.ts",
     "*.mts"
-  ]
+  ],
+  "exclude": ["packages/dashboard/src"]
 }
