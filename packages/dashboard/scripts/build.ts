@@ -18,14 +18,19 @@ import {
   CARD,
   COLOR_ROLES,
   type ColorRole,
+  colorRole,
   colors,
+  FAMILY_TOKEN,
   type FaceRole,
   faceFamilies,
+  faceRoleOf,
   type Mode,
   RADIUS,
   SPACE,
   STYLES,
   TYPE_STYLES,
+  tokenColor,
+  tokenExtensions,
   tokenPx,
   tokenValue,
 } from "@tallied/render-cards";
@@ -104,29 +109,17 @@ const STACK: Record<FaceRole, string> = {
   text: "system-ui, sans-serif",
   mono: "ui-monospace, monospace",
 };
-/** Each face role's Tailwind name, as the token file's font.family names it: font-display, font-sans, font-mono. */
-const FONT_NAME: Record<FaceRole, string> = { display: "display", text: "sans", mono: "mono" };
 
-type Json = Readonly<Record<string, unknown>>;
-/** A token group's $extensions, whose keys ("tallied.glass") hold dots, so they're read whole and indexed. */
-const extensions = (path: string): Json => {
-  const value = tokenValue(`${path}.$extensions`);
-  if (typeof value !== "object" || value === null) throw new Error(`${path} has no $extensions.`);
-  return value as Json;
-};
-const percents = <K extends string>(where: string, value: unknown, keys: readonly K[]): Record<K, number> =>
+/** A percent from a token group's $extensions, 0 to 100; `where` names it in the error. */
+export const percents = <K extends string>(where: string, value: unknown, keys: readonly K[]): Record<K, number> =>
   Object.fromEntries(
     keys.map((key) => {
-      const n = (value as Json | undefined)?.[key];
+      const n = (value as Readonly<Record<string, unknown>> | undefined)?.[key];
       if (typeof n !== "number" || n < 0 || n > 100) throw new Error(`${where}.${key} isn't a percent.`);
       return [key, n];
     }),
   ) as Record<K, number>;
-const hex = (where: string, value: unknown): string => {
-  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`${where} isn't a hex color.`);
-  return value;
-};
-const number = (where: string, value: unknown): number => {
+export const number = (where: string, value: unknown): number => {
   if (typeof value !== "number") throw new Error(`${where} isn't a number.`);
   return value;
 };
@@ -134,9 +127,9 @@ const number = (where: string, value: unknown): number => {
 /** The dashboard's component tokens (the token file's dashboard group), in px, percents and colors. */
 export function dashboardTokens() {
   const d = (name: string) => tokenPx(`dashboard.${name}`);
-  const ext = extensions("dashboard");
-  const total = extensions("dashboard.total");
-  const mark = ext["tallied.mark"] as Json | undefined;
+  const ext = tokenExtensions("dashboard");
+  const total = tokenExtensions("dashboard.total");
+  const status = ext["tallied.status"] as Readonly<Record<string, unknown>> | undefined;
   return {
     layout: {
       page: d("page-width"),
@@ -153,11 +146,17 @@ export function dashboardTokens() {
     glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
     selected: number("tallied.selected", ext["tallied.selected"]),
     mark: {
-      square: hex("tallied.mark.square", mark?.square),
-      stroke: hex("tallied.mark.stroke", mark?.stroke),
-      strike: hex("tallied.mark.strike", mark?.strike),
+      square: tokenColor("dashboard.mark-square"),
+      stroke: tokenColor("dashboard.mark-stroke"),
+      strike: tokenColor("dashboard.mark-strike"),
+    },
+    markSize: d("mark-size"),
+    status: {
+      fresh: colorRole("tallied.status.fresh", status?.fresh),
+      stale: colorRole("tallied.status.stale", status?.stale),
     },
     total: {
+      face: faceRoleOf("dashboard.total.font-family"),
       min: d("total.font-size-min"),
       max: d("total.font-size-max"),
       fluid: number("tallied.fluid", total["tallied.fluid"]),
@@ -167,6 +166,7 @@ export function dashboardTokens() {
       glow: d("total-glow-blur"),
     },
     wordmark: {
+      face: faceRoleOf("dashboard.wordmark.font-family"),
       size: d("wordmark.font-size"),
       lineHeight: d("wordmark.line-height"),
       weight: number("wordmark.font-weight", tokenValue("dashboard.wordmark.font-weight.$value")),
@@ -192,15 +192,17 @@ export function tailwindTheme(): string {
     ...COLOR_ROLES.map((role) => `  --color${variable(role).slice(1)}: var(${variable(role)});`),
     "  --color-transparent: transparent;",
     ...Object.entries(t.mark).map(([part, value]) => `  --color-mark-${part}: ${value};`),
+    ...Object.entries(t.status).map(([state, role]) => `  --color-status-${state}: var(${variable(role)});`),
     "  --spacing-0: 0;",
     ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),
     ...Object.entries(t.controls).map(([name, px]) => `  --spacing-${name}: ${rem(px)};`),
+    `  --spacing-mark: ${rem(t.markSize)};`,
     ...Object.entries(t.layout).map(
       ([name, px]) => `  --container-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${rem(px)};`,
     ),
     ...Object.entries(RADIUS).map(([name, px]) => `  --radius-${name}: ${name === "full" ? "9999px" : rem(px)};`),
     ...(Object.keys(STACK) as FaceRole[]).map(
-      (role) => `  --font-${FONT_NAME[role]}: "${families[role]}", ${STACK[role]};`,
+      (role) => `  --font-${FAMILY_TOKEN[role]}: "${families[role]}", ${STACK[role]};`,
     ),
     ...Object.entries(t.breakpoints).map(([name, px]) => `  --breakpoint-${name}: ${rem(px)};`),
     "}",
@@ -217,7 +219,7 @@ export function tailwindTheme(): string {
       const s = STYLES[style];
       return [
         `@utility type-${style} {`,
-        `  font-family: var(--font-${FONT_NAME[s.role]});`,
+        `  font-family: var(--font-${FAMILY_TOKEN[s.role]});`,
         `  font-size: ${rem(s.size)};`,
         `  line-height: ${rem(s.lineHeight)};`,
         `  font-weight: ${s.weight};`,
@@ -227,7 +229,7 @@ export function tailwindTheme(): string {
     }),
     [
       "@utility type-total {",
-      "  font-family: var(--font-display);",
+      `  font-family: var(--font-${FAMILY_TOKEN[t.total.face]});`,
       `  font-size: clamp(${rem(t.total.min)}, ${t.total.fluid}vw, ${rem(t.total.max)});`,
       `  font-weight: ${t.total.weight};`,
       `  line-height: ${t.total.leading};`,
@@ -237,7 +239,7 @@ export function tailwindTheme(): string {
     ].join("\n"),
     [
       "@utility type-wordmark {",
-      "  font-family: var(--font-display);",
+      `  font-family: var(--font-${FAMILY_TOKEN[t.wordmark.face]});`,
       `  font-size: ${rem(t.wordmark.size)};`,
       `  line-height: ${rem(t.wordmark.lineHeight)};`,
       `  font-weight: ${t.wordmark.weight};`,
@@ -258,7 +260,12 @@ async function styles(): Promise<string> {
     readFileSync(join(SOURCE, "app.css"), "utf8"),
   ].join("\n");
   const compiler = await compile(input, { base: SOURCE, onDependency: () => {} });
-  const scanner = new Scanner({ sources: [{ base: SOURCE, pattern: "**/*.{ts,tsx}", negated: false }] });
+  const scanner = new Scanner({
+    sources: [
+      { base: SOURCE, pattern: "**/*.{ts,tsx}", negated: false },
+      { base: SOURCE, pattern: "**/*.test.{ts,tsx}", negated: true },
+    ],
+  });
   return optimize(compiler.build(scanner.scan()), { minify: true }).code;
 }
 

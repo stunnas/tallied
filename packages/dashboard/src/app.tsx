@@ -5,8 +5,8 @@
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
 // columns) are the token file's dashboard group. Unprefixed classes are a phone's; wide: is a tablet's and up, and
-// roomy: is where the hero and the card panel sit side by side. Sizes in brackets are the page's own layout: widths,
-// columns and control heights, which the token file has no scale for.
+// roomy: is where the hero and the card panel sit side by side. Brackets only combine those values, as in the card
+// columns' minmax().
 
 import type { DataFile } from "@tallied/core";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +21,7 @@ const page = () => new URL(window.location.href);
 /** A figure's row: a hairline above, its label, then its value. */
 const ROW = "border-t border-border py-4";
 const LABEL = "type-label-mono text-muted uppercase";
-/** Links and controls are at least 44px tall on phones, for touch; tighter beside a pointer. */
+/** Links and controls are at least the touch height on phones; tighter beside a pointer. */
 const TOUCH = "inline-flex min-h-touch items-center wide:min-h-0";
 /** The deck's round previous and next buttons, beside the tabs where there's room; phones swipe the tabs instead. */
 const ROUND = "glass hidden size-round cursor-pointer items-center justify-center rounded-full text-text wide:flex";
@@ -36,7 +36,7 @@ const CHEVRON = {
 /** The Tallied mark, in its fixed colors in both modes (the token file's dashboard group). */
 function Mark() {
   return (
-    <svg width="28" height="28" viewBox="0 0 56 56" aria-hidden="true">
+    <svg className="size-mark" viewBox="0 0 56 56" aria-hidden="true">
       <rect x="2" y="2" width="52" height="52" rx="12" className="fill-mark-square" />
       <path
         d="M18 9v26a7 7 0 0 0 7 7h2"
@@ -92,12 +92,12 @@ function Status({ file }: { readonly file: DataFile }) {
       role="status"
     >
       <span
-        className={`size-3 shrink-0 rounded-full ${fresh.stale ? "bg-chart-4" : "bg-chart-3"}`}
+        className={`size-3 shrink-0 rounded-full ${fresh.stale ? "bg-status-stale" : "bg-status-fresh"}`}
         aria-hidden="true"
       />
       <span>{fresh.stale ? `${fresh.text}: the daily run may have stopped` : fresh.text}</span>
       {runs === undefined ? null : (
-        <a href={runs} className={`${TOUCH} ml-auto type-label underline underline-offset-4`}>
+        <a href={runs} className={`${TOUCH} ml-auto type-label underline underline-offset-(--spacing-2)`}>
           Runs on GitHub
         </a>
       )}
@@ -246,7 +246,7 @@ function Problem({ problem, hint }: { readonly problem: string; readonly hint: s
       <h1 className="mb-3 type-heading">{problem}</h1>
       <p className="mb-4 text-muted">{hint}</p>
       {runs === undefined ? null : (
-        <a href={runs} className={`${TOUCH} underline underline-offset-4`}>
+        <a href={runs} className={`${TOUCH} underline underline-offset-(--spacing-2)`}>
           Open the runs
         </a>
       )}

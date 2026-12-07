@@ -18,6 +18,7 @@ import {
 import {
   activityFigureList,
   commitStyleFigureList,
+  pickFigures,
   projectsFigureList,
   pullRequestsFigureList,
   rhythmFigureList,
@@ -45,15 +46,6 @@ export interface DeckTab {
   readonly facts: readonly Fact[];
 }
 
-/** The figures labelled `labels` in a card's list, in that order: the card's own label and value for each. */
-function pick(list: readonly Fact[], labels: readonly string[]): Fact[] {
-  return labels.map((label) => {
-    const fact = list.find((f) => f.label === label);
-    if (fact === undefined) throw new Error(`The card has no figure labelled ${label}.`);
-    return fact;
-  });
-}
-
 export function hero(file: DataFile): Hero {
   const prs = pullRequestsFigureList(pullRequestsFigures(file));
   const activity = activityFigureList(activityFigures(file));
@@ -61,8 +53,8 @@ export function hero(file: DataFile): Hero {
     commits: count(commitStyleFigures(file).commits),
     repos: reposText(allProjects(file).repos),
     facts: [
-      ...pick(prs, ["Pull requests merged", "Reviews given"]),
-      ...pick(activity, ["Current streak", "Active days"]),
+      ...pickFigures(prs, ["Pull requests merged", "Reviews given"]),
+      ...pickFigures(activity, ["Current streak", "Active days"]),
     ],
   };
 }
@@ -81,18 +73,22 @@ export function deck(file: DataFile, split: boolean): DeckTab[] {
     {
       card: "activity",
       name: "Activity",
-      facts: pick(activityFigureList(activityFigures(file)), ["Current streak", "Longest streak", "Active days"]),
+      facts: pickFigures(activityFigureList(activityFigures(file)), [
+        "Current streak",
+        "Longest streak",
+        "Active days",
+      ]),
     },
     {
       card: "rhythm",
       name: "Rhythm",
-      facts: pick(rhythmFigureList(rhythmFigures(file)), ["Busiest hour", "Busiest day", "Sessions"]),
+      facts: pickFigures(rhythmFigureList(rhythmFigures(file)), ["Busiest hour", "Busiest day", "Sessions"]),
     },
     { card: "languages", name: "Languages", facts: [] },
     {
       card: "pull-requests",
       name: "Pull requests",
-      facts: pick(pullRequestsFigureList(pullRequestsFigures(file)), [
+      facts: pickFigures(pullRequestsFigureList(pullRequestsFigures(file)), [
         "Pull requests merged",
         "Pull requests opened",
         "Median time to merge",
@@ -101,7 +97,7 @@ export function deck(file: DataFile, split: boolean): DeckTab[] {
     {
       card: "commit-style",
       name: "Commit style",
-      facts: pick(commitStyleFigureList(commitStyleFigures(file)), [
+      facts: pickFigures(commitStyleFigureList(commitStyleFigures(file)), [
         "Conventional messages",
         "Typical commit, lines",
         "Small commits",
@@ -110,7 +106,7 @@ export function deck(file: DataFile, split: boolean): DeckTab[] {
     {
       card: "projects",
       name: "Projects",
-      facts: pick(projectsFigureList(allProjects(file)), ["Repos with activity", "Stars", "Releases"]),
+      facts: pickFigures(projectsFigureList(allProjects(file)), ["Repos with activity", "Stars", "Releases"]),
     },
   ];
   if (split) tabs.push({ card: "split", name: "Public and private", facts: splitFigureList(splitFigures(file)) });

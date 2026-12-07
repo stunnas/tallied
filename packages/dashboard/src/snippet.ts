@@ -1,6 +1,6 @@
 // Reads the README snippet a run publishes at cards/README.md: one <img> per wide card, each with the alt text the run
 // wrote for it from the data file and tallied.yml. The dashboard uses it for two things the data file alone can't
-// give: each card's full alt text (the Languages card's needs tallied.yml, which isn't published), and
+// give: each card's full alt text (the Languages card's alt text needs tallied.yml, which isn't published), and
 // which cards the run drew (the Split card only once its first publish was approved). Scoped cards (<card>-<n>) aren't
 // read: the deck has no tabs for them.
 

@@ -31,8 +31,16 @@
 }
 
 /* The current page in the nav: a little of the text color over the glass. */
+/* Set only where color-mix works: elsewhere the fill falls back to none, never to a solid text-colored one under
+   text-colored text, which is what the build's optimizer would write as a fallback for a bare color-mix. */
+@supports (color: color-mix(in srgb, red, red)) {
+  :root {
+    --selected-fill: color-mix(in srgb, var(--text) var(--selected-mix), transparent);
+  }
+}
+
 @utility selected {
-  background: color-mix(in srgb, var(--text) var(--selected-mix), transparent);
+  background: var(--selected-fill, transparent);
   color: var(--text);
 }
 

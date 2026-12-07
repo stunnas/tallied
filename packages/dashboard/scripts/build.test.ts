@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { COLOR_ROLES, colors, RADIUS, SPACE, TYPE_STYLES } from "@tallied/render-cards";
-import { dashboardFonts, dashboardThemeCss, tailwindTheme } from "./build.ts";
+import { CARD, COLOR_ROLES, colors, RADIUS, SPACE, TYPE_STYLES, tokenColor, tokenPx } from "@tallied/render-cards";
+import { dashboardFonts, dashboardThemeCss, narrowMedia, number, percents, tailwindTheme } from "./build.ts";
 
 const BUILT = new URL("../../action/dist/dashboard/", import.meta.url);
 
@@ -33,12 +33,64 @@ describe("tailwindTheme", () => {
   test("a type-* utility for every type style", () => {
     for (const style of TYPE_STYLES) expect(theme).toContain(`@utility type-${style} {`);
   });
+
+  test("the dashboard group's sizes, breakpoints, colors and amounts, from the token file", () => {
+    const rem = (path: string) => `${tokenPx(path) / 16}rem`;
+    for (const line of [
+      `--breakpoint-wide: ${rem("dashboard.breakpoint-wide")};`,
+      `--breakpoint-roomy: ${rem("dashboard.breakpoint-roomy")};`,
+      `--container-page: ${rem("dashboard.page-width")};`,
+      `--container-card: ${CARD.widths.wide / 16}rem;`,
+      `--container-card-narrow: ${CARD.widths.narrow / 16}rem;`,
+      `--spacing-touch: ${rem("dashboard.touch")};`,
+      `--spacing-mark: ${rem("dashboard.mark-size")};`,
+      `--color-mark-square: ${tokenColor("dashboard.mark-square")};`,
+      "--color-status-fresh: var(--chart-3);",
+      "--glass-fill: 62%;",
+      "--selected-mix: 14%;",
+    ]) {
+      expect([line, theme.includes(line)]).toEqual([line, true]);
+    }
+  });
+
+  test("type-total and type-wordmark, in the face their tokens name", () => {
+    expect(theme).toMatch(
+      /@utility type-total \{\n {2}font-family: var\(--font-display\);\n {2}font-size: clamp\(4rem, 12vw, 10\.5rem\);/,
+    );
+    expect(theme).toMatch(/@utility type-wordmark \{\n {2}font-family: var\(--font-display\);/);
+  });
+
+  test("the narrow cards' media query is the wide breakpoint, and the bundle carries it", () => {
+    expect(narrowMedia()).toBe(`(width < ${tokenPx("dashboard.breakpoint-wide") / 16}rem)`);
+    expect(readFileSync(new URL("app.js", BUILT), "utf8")).toContain(narrowMedia());
+  });
 });
 
 describe("the built app.css", () => {
   const css = readFileSync(new URL("app.css", BUILT), "utf8");
   test("holds the token classes the page uses and none of Tailwind's default theme", () => {
-    expect(css).toContain(".type-label-mono{");
+    // Tailwind writes no rule, and no error, for a class it can't resolve: each token class the page uses is here.
+    for (const selector of [
+      ".type-label-mono{",
+      ".type-total{",
+      ".type-wordmark{",
+      ".max-w-page{",
+      ".max-w-problem{",
+      ".h-touch{",
+      ".size-round{",
+      ".size-mark{",
+      ".fill-mark-square{",
+      ".stroke-mark-strike{",
+      ".bg-status-fresh{",
+      ".bg-status-stale{",
+      ".glass{",
+      ".stage-glow{",
+      "\\:selected[aria-current=page]{",
+      "@media (min-width:54rem)",
+      "@media (min-width:72rem)",
+    ]) {
+      expect([selector, css.includes(selector)]).toEqual([selector, true]);
+    }
     expect(css).not.toMatch(/--color-(?:red|blue|gray|slate)-|oklch\(|--spacing:|--text-xs/);
   });
 });
@@ -51,5 +103,19 @@ describe("dashboardFonts", () => {
       expect(font.weights).toMatch(/^\d+ \d+$/);
       expect(font.license.endsWith("OFL.txt")).toBe(true);
     }
+  });
+});
+
+describe("the dashboard group's checks", () => {
+  test("a percent from 0 to 100 and a number pass; anything else names the token", () => {
+    expect(percents("tallied.glow", { accent: 34 }, ["accent"] as const)).toEqual({ accent: 34 });
+    expect(() => percents("tallied.glow", { accent: 140 }, ["accent"] as const)).toThrow(
+      "tallied.glow.accent isn't a percent.",
+    );
+    expect(() => percents("tallied.glass", undefined, ["fill"] as const)).toThrow(
+      "tallied.glass.fill isn't a percent.",
+    );
+    expect(number("tallied.fluid", 12)).toBe(12);
+    expect(() => number("tallied.fluid", "12vw")).toThrow("tallied.fluid isn't a number.");
   });
 });
