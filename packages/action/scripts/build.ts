@@ -2,10 +2,11 @@
 // dist/THIRD-PARTY-LICENSES.txt: each bundled npm package, each vendored file listed in VENDORED, and each inlined part
 // listed in INLINED. It first builds the dashboard (packages/dashboard/scripts/build.ts) into dist/dashboard/, with its
 // own THIRD-PARTY-LICENSES.txt (the npm packages and vendored files bundled into app.js, shared.js and studio.js, the
-// inlined HarfBuzz wasm, and the fonts in fonts.css and fonts/), and writes each dashboard file's SHA-256 to
-// src/dashboard-files.json, which the bundle carries: a run publishes the dashboard and skips the leak test only for
-// files that match it exactly (src/dashboard.ts). CI runs it and fails if any of these files differs from what's
-// committed.
+// inlined HarfBuzz wasm, the fonts in fonts.css and fonts/, and the credits of the language logos in logos/), and
+// writes each dashboard file's SHA-256 to src/dashboard-files.json, which the bundle carries: a run publishes the
+// dashboard and skips the leak test only for files that match it exactly (src/dashboard.ts). It also writes each
+// language's logo file to src/dashboard-logos.json, by which a run publishes only its data file's languages' logos. CI
+// runs it and fails if any of these files differs from what's committed.
 //
 // Usage: bun run build (from the repo root)
 

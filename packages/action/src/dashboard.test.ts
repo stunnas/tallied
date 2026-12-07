@@ -175,6 +175,57 @@ describe("forLanguages", () => {
     expect(paths([])).toEqual(["dashboard/app.js", "index.html"]);
   });
 
+  test("a run publishes the logos of the languages its data file names, and no others", async () => {
+    const logoFile = (language: string) => {
+      const hash = DASHBOARD_LOGOS[language];
+      if (hash === undefined) throw new Error(`the build wrote no ${language} logo`);
+      return { path: `dashboard/logos/${hash}.json`, text: readFileSync(new URL(`logos/${hash}.json`, DIST), "utf8") };
+    };
+    const typescript = logoFile("TypeScript");
+    const rust = logoFile("Rust");
+    const day = {
+      date: "2026-12-01",
+      repo: "R_kgDOpublic1",
+      commits: 2,
+      prsOpened: 0,
+      prsMerged: 0,
+      reviews: 0,
+      issuesOpened: 0,
+      linesAdded: 10,
+      linesRemoved: 1,
+      importedAdded: 0,
+      importedRemoved: 0,
+      languages: [{ name: "TypeScript", added: 10, removed: 1 }],
+      commitHours: { "9": 2 },
+      commitTypes: { feat: 2 },
+      commitSizes: [1, 0, 0, 0, 0, 0],
+      subjectLengths: [1, 0, 0, 0, 0],
+      commitTimes: [Date.parse("2026-12-01T09:00:00Z"), Date.parse("2026-12-01T09:20:00Z")],
+    };
+    const result = await readRun({
+      configText: [
+        `schemaVersion: ${SCHEMA_VERSION}`,
+        "sources:",
+        "  - label: s1",
+        "    kind: github",
+        "    secret: TALLIED_SOURCE_1",
+      ].join("\n"),
+      configName: "stats/tallied.yml",
+      now: new Date("2026-12-02T06:00:00Z"),
+      talliedOwner: "octo-cat",
+      approved: undefined,
+      approveWidening: true,
+      activity: {
+        repos: [{ id: "R_kgDOpublic1", name: "octo-cat/tool", private: false, groups: ["All"] }],
+        days: [day],
+      },
+      dashboard: [typescript, rust],
+    });
+    const published = result.ok ? result.files.map((f) => f.path) : result.problems;
+    expect(published).toContain(typescript.path);
+    expect(published).not.toContain(rust.path);
+  });
+
   test("a run publishes the dashboard without the logos of languages its data file doesn't name", async () => {
     const [language, hash] = Object.entries(DASHBOARD_LOGOS)[0] ?? [];
     if (hash === undefined) throw new Error("the build wrote no logos");

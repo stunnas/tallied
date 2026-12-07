@@ -5,7 +5,7 @@
 //
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
-//   studio's code (the card renderer, HarfBuzz and the language logos), which app.js loads only when the studio opens;
+//   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens;
 //   and shared.js, the code both use.
 // - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.
 // - logos/<sha256>.json: every language logo render-cards ships, one file each, for the Card studio; a run publishes
@@ -302,10 +302,11 @@ async function styles(): Promise<string> {
 }
 
 /**
- * Bundles src/main.tsx for the browser, as the page's script, split so the Card studio's code (the card renderer, HarfBuzz and the language logos, imported by
- * src/studio.tsx) loads only when the studio opens: app.js, studio.js (the chunk app.js imports on demand), and
- * shared.js (the code both use, such as React and core). Bun names chunks by their content, so every file's imports are
- * rewritten to these fixed names. `minify` false keeps Bun's module comments, which name each package.
+ * Bundles src/main.tsx for the browser, as the page's script, split so the Card studio's code (the card renderer and
+ * HarfBuzz, imported by src/studio.tsx; the logos are files of their own, WITHOUT_LOGO_TABLE) loads only when the studio
+ * opens: app.js, studio.js (the chunk app.js imports on demand), and shared.js (the code both use, such as React and
+ * core). Bun names chunks by their content, so every file's imports are rewritten to these fixed names. `minify` false
+ * keeps Bun's module comments, which name each package.
  */
 async function bundle(minify: boolean, logos: Readonly<Record<string, string>>): Promise<Map<string, string>> {
   const result = await Bun.build({
