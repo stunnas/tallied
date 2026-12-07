@@ -18,6 +18,7 @@ import {
   type ApprovedSettings,
   type Collected,
   DEFAULTS,
+  dataFileLanguages,
   describeChange,
   exposureOf,
   type Issue,
@@ -34,7 +35,7 @@ import {
   wideningChanges,
 } from "@tallied/core";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
-import { isBuiltDashboardFile } from "./dashboard.ts";
+import { forLanguages, isBuiltDashboardFile } from "./dashboard.ts";
 import { cardViolationProblem, drawCards } from "./draw-cards.ts";
 
 import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
@@ -71,7 +72,10 @@ export interface ReadRunInput {
   readonly maxDataFileBytes?: number;
   /** Where the cards' fonts come from and where they'll be served; without it, the run draws no cards. */
   readonly cards?: CardsInput;
-  /** The dashboard's files to publish beside the data file (dashboard.ts); without them, no dashboard. */
+  /**
+   * The dashboard's files to publish beside the data file (dashboard.ts), of which only the data file's languages'
+   * logos are published; without them, no dashboard.
+   */
   readonly dashboard?: readonly OutputFile[];
 }
 
@@ -155,7 +159,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
           fontsDir: input.cards.fontsDir,
           remote: input.cards.remote,
         });
-  files.push(...(drawn?.files ?? []), ...(input.dashboard ?? []));
+  files.push(...(drawn?.files ?? []), ...forLanguages(input.dashboard ?? [], dataFileLanguages(dataFile)));
   const baseline: BaselineState =
     input.baseline ??
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });

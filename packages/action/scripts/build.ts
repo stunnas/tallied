@@ -139,7 +139,7 @@ const studioFonts = shippedFontFamilies().map(
   ({ family, license }) =>
     // IBM Plex's license files have Windows line endings: as LF, the notices match byte for byte however git checks
     // them out (.gitattributes keeps dist/dashboard/ on LF), so their recorded SHA-256 holds.
-    `${family} (${relative(".", dirname(license))}/), in fonts/ as base64, unchanged, for the Card studio\n\n${readFileSync(license, "utf8").replaceAll("\r\n", "\n").trim()}\n`,
+    `${family} (${relative(".", dirname(license)).replaceAll("\\", "/")}/), in fonts/ as base64, unchanged, for the Card studio\n\n${readFileSync(license, "utf8").replaceAll("\r\n", "\n").trim()}\n`,
 );
 const dashboardFiles = new Map(dashboard.files);
 dashboardFiles.set(
@@ -161,6 +161,8 @@ for (const [name, text] of [...dashboardFiles].sort(([a], [b]) => a.localeCompar
   hashes[name] = createHash("sha256").update(text).digest("hex");
 }
 writeFileSync("packages/action/src/dashboard-files.json", `${JSON.stringify(hashes, null, 2)}\n`);
+// Each language's logo file in dist/dashboard/logos/, so a run publishes only its data file's languages' (dashboard.ts).
+writeFileSync("packages/action/src/dashboard-logos.json", `${JSON.stringify(dashboard.logos, null, 2)}\n`);
 
 const result = await Bun.build({
   entrypoints: ["packages/action/src/entry.ts"],

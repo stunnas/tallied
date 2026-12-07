@@ -5,8 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SCHEMA_VERSION } from "@tallied/core";
+import { LANGUAGE_LOGOS } from "@tallied/render-cards";
 import FONT_MANIFEST from "../../render-cards/fonts/fonts.json";
-import { DASHBOARD_HASHES, dashboardFiles, isBuiltDashboardFile, publishedPath, SITE_INDEX } from "./dashboard.ts";
+import type { LogoNode } from "../../render-cards/src/cards/language-logos.ts";
+import {
+  DASHBOARD_HASHES,
+  DASHBOARD_LOGOS,
+  dashboardFiles,
+  forLanguages,
+  isBuiltDashboardFile,
+  publishedPath,
+  SITE_INDEX,
+} from "./dashboard.ts";
 import { readRun } from "./read-run.ts";
 
 const DIST = new URL("../dist/dashboard/", import.meta.url);
@@ -15,7 +25,7 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 describe("the built dashboard", () => {
   test("dist/dashboard/ holds every file dashboard-files.json lists, each matching its SHA-256", () => {
     const names = Object.keys(DASHBOARD_HASHES);
-    expect(names.filter((name) => !name.startsWith("fonts/")).sort()).toEqual(
+    expect(names.filter((name) => !/^(fonts|logos)\//.test(name)).sort()).toEqual(
       [
         "THIRD-PARTY-LICENSES.txt",
         "app.css",
@@ -46,6 +56,36 @@ describe("the built dashboard", () => {
     }
   });
 
+  test("logos/ holds one file per logo dashboard-logos.json lists, each the JSON of a logo render-cards ships", () => {
+    const logos = Object.keys(DASHBOARD_HASHES).filter((name) => name.startsWith("logos/"));
+    expect(logos.sort()).toEqual([...new Set(Object.values(DASHBOARD_LOGOS).map((h) => `logos/${h}.json`))].sort());
+    expect(Object.keys(DASHBOARD_LOGOS).sort()).toEqual(Object.keys(LANGUAGE_LOGOS).sort());
+    for (const [language, hash] of Object.entries(DASHBOARD_LOGOS)) {
+      const text = readFileSync(new URL(`logos/${hash}.json`, DIST), "utf8");
+      expect([language, sha256(text)]).toEqual([language, hash]);
+      expect([language, JSON.parse(text)]).toEqual([language, LANGUAGE_LOGOS[language]]);
+    }
+  });
+
+  test("its scripts carry no logo: every logo's drawing stays in logos/", () => {
+    const scripts = ["app.js", "shared.js", "studio.js"].map((name) => readFileSync(new URL(name, DIST), "utf8"));
+    // Every path a logo draws, long enough not to turn up by chance.
+    const drawings = Object.values(LANGUAGE_LOGOS).flatMap((logo) => {
+      const found: string[] = [];
+      const walk = (nodes: readonly LogoNode[]) => {
+        for (const [, attributes, children] of nodes) {
+          if (attributes.d !== undefined) found.push(attributes.d);
+          walk(children);
+        }
+      };
+      if (logo.color === "own") walk(logo.art);
+      else found.push(logo.path);
+      return found.filter((d) => d.length >= 40);
+    });
+    expect(drawings.length).toBeGreaterThan(100);
+    for (const d of drawings) expect(scripts.some((script) => script.includes(d))).toBe(false);
+  });
+
   test("no file has a carriage return, so each matches its SHA-256 however git checks it out (on LF)", () => {
     for (const name of Object.keys(DASHBOARD_HASHES)) {
       expect([name, readFileSync(new URL(name, DIST), "utf8").includes("\r")]).toEqual([name, false]);
@@ -66,6 +106,7 @@ describe("the built dashboard", () => {
       "Geist Mono",
       ...Object.keys(FONT_MANIFEST.families),
       "HarfBuzz",
+      "Language logos from Simple Icons, devicon and dotnet/brand",
     ]) {
       expect([part, notices.includes(part)]).toEqual([part, true]);
     }
@@ -108,6 +149,58 @@ describe("the site's root page", () => {
     expect(publishedPath(SITE_INDEX.built)).toBe("index.html");
     expect(publishedPath("index.html")).toBe("dashboard/index.html");
     expect(publishedPath("app.js")).toBe("dashboard/app.js");
+  });
+});
+
+describe("forLanguages", () => {
+  const logos = { Rust: "a".repeat(64), "Rust (2)": "a".repeat(64), Go: "b".repeat(64) };
+  const files = [
+    { path: "dashboard/app.js", text: "" },
+    { path: `dashboard/logos/${"a".repeat(64)}.json`, text: "" },
+    { path: `dashboard/logos/${"b".repeat(64)}.json`, text: "" },
+    { path: "index.html", text: "" },
+  ];
+  const paths = (languages: string[]) => forLanguages(files, new Set(languages), logos).map((f) => f.path);
+
+  test("keeps every file but the logos, and only the logos of the languages named", () => {
+    expect(paths(["Rust", "TypeScript"])).toEqual([
+      "dashboard/app.js",
+      `dashboard/logos/${"a".repeat(64)}.json`,
+      "index.html",
+    ]);
+    expect(paths(["Go", "Rust (2)"])).toEqual(files.map((f) => f.path));
+  });
+
+  test("keeps no logo for a data file with no languages", () => {
+    expect(paths([])).toEqual(["dashboard/app.js", "index.html"]);
+  });
+
+  test("a run publishes the dashboard without the logos of languages its data file doesn't name", async () => {
+    const [language, hash] = Object.entries(DASHBOARD_LOGOS)[0] ?? [];
+    if (hash === undefined) throw new Error("the build wrote no logos");
+    const logo = {
+      path: `dashboard/logos/${hash}.json`,
+      text: readFileSync(new URL(`logos/${hash}.json`, DIST), "utf8"),
+    };
+    const result = await readRun({
+      configText: [
+        `schemaVersion: ${SCHEMA_VERSION}`,
+        "sources:",
+        "  - label: s1",
+        "    kind: github",
+        "    secret: TALLIED_SOURCE_1",
+      ].join("\n"),
+      configName: "stats/tallied.yml",
+      now: new Date("2026-12-02T06:00:00Z"),
+      talliedOwner: "octo-cat",
+      approved: undefined,
+      approveWidening: true,
+      activity: { repos: [], days: [] },
+      dashboard: [{ path: "dashboard/index.html", text: readFileSync(new URL("index.html", DIST), "utf8") }, logo],
+    });
+    const published = result.ok ? result.files.map((f) => f.path) : result.problems;
+    expect(published).toContain("dashboard/index.html");
+    expect([language, published.includes(logo.path)]).toEqual([language, false]);
   });
 });
 
