@@ -1,7 +1,7 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
-// Trophies tab with every trophy's tile (trophy-panel.tsx). Every page is public and read-only; the Card studio,
-// Settings and signing in are planned.
+// Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
+// when it opens. Every page is public and read-only; Settings and signing in are planned.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -10,13 +10,14 @@
 // auto tracks, or arrange those values, as in the card columns' minmax().
 
 import type { DataFile } from "@tallied/core";
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { pill } from "./pill.ts";
-import { cardUrl, dataUrl, here, runsUrl, siteOf, snippetUrl } from "./site.ts";
+import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
+import { type LookLoaded, loadLook } from "./studio-look.ts";
 import { tabFor } from "./tabs.ts";
 import { TrophyPanel } from "./trophy-panel.tsx";
 
@@ -68,7 +69,14 @@ function Mark() {
   );
 }
 
-function Header() {
+/** The page the dashboard shows: the Overview, or the Card studio at #studio (a static site routes by its hash). */
+type Page = "overview" | "studio";
+const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : "overview");
+
+// The Card studio's code (the card renderer, HarfBuzz, the logos) is its own file, studio.js, loaded when it opens.
+const Studio = lazy(() => import("./studio.tsx"));
+
+function Header({ page }: { readonly page: Page }) {
   return (
     <header className="grid grid-cols-[1fr_auto] items-center gap-5 wide:grid-cols-[1fr_auto_1fr]">
       <span className="flex items-center gap-3">
@@ -78,10 +86,17 @@ function Header() {
       <nav aria-label="Dashboard" className="glass flex gap-2 rounded-full p-2">
         <a
           href="./"
-          aria-current="page"
+          aria-current={page === "overview" ? "page" : undefined}
           className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:selected`}
         >
           Overview
+        </a>
+        <a
+          href="#studio"
+          aria-current={page === "studio" ? "page" : undefined}
+          className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:selected`}
+        >
+          Card studio
         </a>
       </nav>
       <span className="hidden wide:block" />
@@ -294,6 +309,16 @@ const NO_ALTS: ReadonlyMap<string, string> = new Map();
 export function App() {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   const [alts, setAlts] = useState(NO_ALTS);
+  const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
+  const [look, setLook] = useState<LookLoaded | undefined>(undefined);
+  useEffect(() => {
+    const follow = () => setPage(pageOf(window.location.hash));
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  useEffect(() => {
+    if (page === "studio" && look === undefined) void loadLook(lookUrl(here()), here()).then(setLook);
+  }, [page, look]);
   useEffect(() => {
     // load() turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void load(dataUrl(here()))
@@ -308,14 +333,22 @@ export function App() {
     <div className="relative min-h-screen overflow-x-clip">
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8">
-        <Header />
+        <Header page={page} />
         <main className="flex flex-col gap-5" aria-busy={loaded === undefined}>
           {loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
-          ) : loaded.ok ? (
-            <Overview file={loaded.file} alts={alts} />
-          ) : (
+          ) : !loaded.ok ? (
             <Problem problem={loaded.problem} hint={loaded.hint} />
+          ) : page === "overview" ? (
+            <Overview file={loaded.file} alts={alts} />
+          ) : look === undefined ? (
+            <p className="type-label-mono text-muted">Reading cards/look.json</p>
+          ) : !look.ok ? (
+            <Problem problem={look.problem} hint={look.hint} />
+          ) : (
+            <Suspense fallback={<p className="type-label-mono text-muted">Loading the Card studio</p>}>
+              <Studio file={loaded.file} look={look.look} />
+            </Suspense>
           )}
         </main>
       </div>

@@ -335,3 +335,50 @@ test.describe("light and dark", () => {
     });
   }
 });
+
+test.describe("the Card studio", () => {
+  const picker = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
+  const drawnCard = (page: Page) => page.getByRole("main").getByRole("img");
+
+  test("draws the profile card from the site's data and card settings, with no console errors", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/full/dashboard/#studio");
+    await expect(page.getByRole("link", { name: "Card studio" })).toHaveAttribute("aria-current", "page");
+    await expect(drawnCard(page)).toHaveAttribute("alt", /^@octo-cat, past year: /, { timeout: 30_000 });
+    // The look file's settings are where the pickers start.
+    await expect(picker(page, "Layout")).toHaveValue("signal");
+    await expect(picker(page, "Preset")).toHaveValue("signal");
+    await page.waitForLoadState("networkidle");
+    expect(problems).toEqual([]);
+  });
+
+  test("draws again in another card, layout, preset and width", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    await picker(page, "Card").selectOption("activity");
+    await picker(page, "Layout").selectOption("ledger");
+    await picker(page, "Preset").selectOption("matrix");
+    await picker(page, "Width").selectOption("narrow");
+    await expect(drawnCard(page)).toHaveAttribute("alt", /^Activity, past year: /, { timeout: 30_000 });
+    await expect(drawnCard(page)).toHaveAttribute("width", "410");
+    expect(problems).toEqual([]);
+  });
+
+  test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {
+    await page.goto("/no-snippet/dashboard/#studio");
+    await expect(page.getByRole("heading", { name: "The card settings aren't published yet." })).toBeVisible();
+  });
+
+  test("leaves the Overview's script without the card renderer until the studio opens", async ({ page }) => {
+    const scripts: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "script") scripts.push(new URL(request.url()).pathname.split("/").at(-1) ?? "");
+    });
+    await open(page, "full");
+    expect(scripts.sort()).toEqual(["app.js", "shared.js"]);
+    await page.getByRole("link", { name: "Card studio" }).click();
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    expect(scripts).toContain("studio.js");
+  });
+});

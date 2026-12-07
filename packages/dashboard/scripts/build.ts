@@ -3,7 +3,10 @@
 // collects the notices of the npm packages bundled into app.js.
 //
 // - index.html: the page, as written in packages/dashboard/index.html.
-// - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode.
+// - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
+//   studio's code (the card renderer, HarfBuzz and the language logos), which app.js loads only when the studio opens;
+//   and shared.js, the code both use.
+// - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.
 // - app.css: Tailwind, compiled from src/app.css with a theme made from the token file (tailwindTheme below), with
 //   only the classes src/ uses, minified.
 // - theme.css: Signal's colors as CSS variables, dark first, light under prefers-color-scheme: light.
@@ -13,6 +16,7 @@
 // - fonts.css: Signal's three faces, the files render-cards keeps (unchanged, under the SIL Open Font License),
 //   embedded as data: URLs, so the page loads nothing from anywhere but its own site.
 
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compile, optimize } from "@tailwindcss/node";
@@ -61,14 +65,23 @@ const variable = (role: ColorRole) => `--${SHORT[role] ?? role.replace(".", "-")
 interface ManifestFamily {
   readonly folder: string;
   readonly license: { readonly file: string };
-  readonly files: readonly { readonly file: string; readonly axes?: { readonly wght?: readonly number[] } }[];
+  readonly files: readonly {
+    readonly file: string;
+    readonly sha256: string;
+    readonly axes?: { readonly wght?: readonly number[] };
+  }[];
+}
+
+/** render-cards' font list, fonts/fonts.json: each family's folder, license and files, with each file's SHA-256. */
+function fontManifest(): Readonly<Record<string, ManifestFamily>> {
+  return (
+    JSON.parse(readFileSync(join(FONTS, "fonts.json"), "utf8")) as { readonly families: Record<string, ManifestFamily> }
+  ).families;
 }
 
 /** Each face Signal uses: its family, file, weight range and license, from render-cards' fonts/fonts.json. */
 export function dashboardFonts(): { family: string; file: string; weights: string; license: string }[] {
-  const manifest = JSON.parse(readFileSync(join(FONTS, "fonts.json"), "utf8")) as {
-    readonly families: Readonly<Record<string, ManifestFamily>>;
-  };
+  const manifest = { families: fontManifest() };
   const families = faceFamilies(PRESET);
   return [...new Set((["display", "text", "mono"] as const).map((role) => families[role]))].map((family) => {
     const entry = manifest.families[family];
@@ -285,7 +298,13 @@ async function styles(): Promise<string> {
 }
 
 /** Bundles src/main.tsx for the browser; `minify` false keeps Bun's module comments, which name each package. */
-async function bundle(minify: boolean): Promise<string> {
+/**
+ * The page's script, split so the Card studio's code (the card renderer, HarfBuzz and the language logos, imported by
+ * src/studio.tsx) loads only when the studio opens: app.js, studio.js (the chunk app.js imports on demand), and
+ * shared.js (the code both use, such as React and core). Bun names chunks by their content, so every file's imports are
+ * rewritten to these fixed names.
+ */
+async function bundle(minify: boolean): Promise<Map<string, string>> {
   const result = await Bun.build({
     entrypoints: [join(SOURCE, "main.tsx")],
     target: "browser",
@@ -293,14 +312,57 @@ async function bundle(minify: boolean): Promise<string> {
     minify,
     // The narrow cards' media query comes from the token file, as the layout's breakpoint does (src/env.d.ts).
     define: { "process.env.NODE_ENV": '"production"', NARROW_MEDIA: JSON.stringify(narrowMedia()) },
+    splitting: true,
+    naming: { entry: "app.js", chunk: "chunk-[hash].js" },
   });
   if (!result.success) {
     for (const log of result.logs) console.error(log);
     throw new Error("The dashboard didn't build.");
   }
-  const js = result.outputs.find((output) => output.path.endsWith(".js"));
-  if (js === undefined || result.outputs.length !== 1) throw new Error("The dashboard's build didn't make one app.js.");
-  return js.text();
+  const entry = result.outputs.find((output) => output.kind === "entry-point");
+  const chunks = result.outputs.filter((output) => output.kind === "chunk");
+  if (entry === undefined || chunks.length !== 2 || result.outputs.length !== 3) {
+    throw new Error("The dashboard's build didn't make app.js, a studio chunk and a shared chunk.");
+  }
+  const app = await entry.text();
+  const fileOf = (path: string) => path.split("/").at(-1) ?? "";
+  // The studio's chunk is the one app.js imports on demand; the other is the code they share.
+  const onDemand = chunks.filter((chunk) =>
+    new RegExp(`import\\(\\s*["']\\./${fileOf(chunk.path).replaceAll(".", "\\.")}["']`).test(app),
+  );
+  if (onDemand.length !== 1) throw new Error("app.js doesn't import exactly one chunk on demand.");
+  const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), chunk === onDemand[0] ? "studio.js" : "shared.js"]));
+  const rename = (text: string) => [...names].reduce((out, [built, fixed]) => out.replaceAll(built, fixed), text);
+  const files = new Map([["app.js", rename(app)]]);
+  for (const chunk of chunks) files.set(names.get(fileOf(chunk.path)) ?? "", rename(await chunk.text()));
+  return files;
+}
+
+/**
+ * Every font file render-cards ships, as text: its bytes in base64, at fonts/<sha256>.txt, so the Card studio can draw
+ * cards in any preset from the page's own site (src/studio-fonts.ts), and each file is checked against fonts/fonts.json
+ * here and again in the browser. Text, so the run publishes them as exact copies like every other dashboard file.
+ */
+export function shippedFonts(): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const family of Object.values(fontManifest())) {
+    for (const file of family.files) {
+      const bytes = readFileSync(join(FONTS, family.folder, file.file));
+      const hash = createHash("sha256").update(bytes).digest("hex");
+      if (hash !== file.sha256) throw new Error(`${family.folder}/${file.file} isn't the file fonts.json records`);
+      files.set(`fonts/${hash}.txt`, bytes.toString("base64"));
+    }
+  }
+  return files;
+}
+
+/** Every font family shippedFonts publishes, with its folder and license file, for the dashboard's notices. */
+export function shippedFontFamilies(): { family: string; folder: string; license: string }[] {
+  return Object.entries(fontManifest()).map(([family, entry]) => ({
+    family,
+    folder: entry.folder,
+    license: join(FONTS, entry.folder, entry.license.file),
+  }));
 }
 
 /** Tailwind's package folder: its reset and utility rules are compiled into app.css, so its notice ships too. */
@@ -325,7 +387,7 @@ export function iconSvg(): string {
 export interface DashboardBuild {
   /** Each file by its name in dist/dashboard/, as text. */
   readonly files: ReadonlyMap<string, string>;
-  /** The unminified bundle, whose module comments name each npm package bundled into app.js. */
+  /** The unminified bundles, app.js's and the studio's, whose module comments name each package bundled into them. */
   readonly unminified: string;
 }
 
@@ -333,12 +395,13 @@ export async function buildDashboard(): Promise<DashboardBuild> {
   const [shipped, readable, css] = await Promise.all([bundle(true), bundle(false), styles()]);
   const files = new Map<string, string>([
     ["index.html", readFileSync(join(PACKAGE, "index.html"), "utf8")],
-    ["app.js", shipped],
+    ...shipped,
     ["app.css", css],
     ["theme.css", dashboardThemeCss()],
     ["fonts.css", fontsCss()],
     ["icon.svg", iconSvg()],
     ["site-index.html", readFileSync(join(PACKAGE, "site-index.html"), "utf8")],
+    ...shippedFonts(),
   ]);
-  return { files, unminified: readable };
+  return { files, unminified: [...readable.values()].join("\n") };
 }
