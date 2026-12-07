@@ -541,8 +541,8 @@ shared scales, the type styles, and twelve preset themes (Signal is the default)
 accent and the pill text on its soft fill, and that the playful accent and the first four chart series reach 3:1 on
 the page and the card. Which background each text role
 belongs on is in the token file's `$description`. Two parts have component groups of their own: `card` (widths,
-padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, glow and glass amounts, the hero total,
-the wordmark, the mark's colors and the status dot's roles), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
+padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, glow, glass and selected-link amounts, the
+hero total, the wordmark, the mark's colors and size, and the status dot's roles), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
 dashboard converts them to rem.
 
 ## Deploy

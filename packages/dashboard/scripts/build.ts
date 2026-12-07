@@ -183,7 +183,7 @@ export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.w
  * variables (so they follow light and dark), spacing is the space scale (p-5 is space.5, 16px), rounded-* the radius
  * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
- * where its parts sit side by side), the mark's colors and size, the status dot's colors, the glass and glow amounts,
+ * where its parts sit side by side), the mark's colors and size, the status dot's colors, the glass, glow and selected-link amounts,
  * and type-total and type-wordmark.
  */
 export function tailwindTheme(): string {
