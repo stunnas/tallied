@@ -120,6 +120,8 @@ export interface RenderedCard {
   readonly height: number;
   /** The `data:` URLs of the font subsets the card embeds, which checkCard needs to check it again. */
   readonly embeddedFonts: readonly string[];
+  /** Whether some of its text has no face of its own and is drawn in the reader's fonts (card/fonts.ts). */
+  readonly readerFonts: boolean;
 }
 
 export class CardRefusedError extends Error {
@@ -194,5 +196,12 @@ export async function renderCard(spec: CardSpec, fontFiles: FontFiles, remote?: 
   );
   const checked = checkCard(svg, { embeddedFonts: embedded.urls });
   if (!checked.ok) throw new CardRefusedError(checked);
-  return { svg: checked.svg, alt: bidiSafe(spec.description), width: cardWidth, height, embeddedFonts: embedded.urls };
+  return {
+    svg: checked.svg,
+    alt: bidiSafe(spec.description),
+    width: cardWidth,
+    height,
+    embeddedFonts: embedded.urls,
+    readerFonts: embedded.readerFonts,
+  };
 }

@@ -272,8 +272,16 @@ describe("a card's fonts for other scripts", () => {
   test("without a remote source, those characters fall to the reader's fonts, and nothing more is embedded", async () => {
     const fonts = await prepareFonts("signal", [{ style: "body", text: SCRIPTS }], FONTS);
     fonts.fit("body", SCRIPTS, 10_000);
-    const { urls } = await fonts.embed();
+    const { urls, readerFonts } = await fonts.embed();
     expect(urls.length).toBe(1);
+    expect(readerFonts).toBe(true);
+  });
+
+  test("says when text falls to the reader's fonts, and not when every character has a face", async () => {
+    const plain = { layout: "signal", preset: "signal", mode: "auto", width: "narrow" } as const;
+    expect((await renderCard(sample(plain, "plain text, 12 · 34 × 5 — ok"), FONTS)).readerFonts).toBe(false);
+    expect((await renderCard(sample(plain, SCRIPTS), FONTS)).readerFonts).toBe(true);
+    expect((await renderCard(sample(plain, SCRIPTS), FONTS, fixtures)).readerFonts).toBe(false);
   });
 
   test("a card with them passes the card check", async () => {

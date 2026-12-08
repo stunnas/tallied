@@ -43,6 +43,11 @@ export interface EmbeddedFonts {
   readonly css: string;
   /** The data: URLs embedded, which the card check must be told about. */
   readonly urls: readonly string[];
+  /**
+   * Whether some drawn text has no face of its own, in the preset or among the remote fonts given, so the reader's own
+   * fonts draw it: what the dashboard's Card studio, which gives no remote fonts, says about such a card.
+   */
+  readonly readerFonts: boolean;
 }
 
 export interface CardFonts {
@@ -158,6 +163,7 @@ export async function prepareFonts(
   }
 
   let embedded = false;
+  let readerFonts = false;
   return {
     fit(style, given, maxWidth) {
       const text = bidiSafe(given);
@@ -170,6 +176,7 @@ export async function prepareFonts(
       const fitted = fit(text, shapers, metrics.size, maxWidth, metrics.letterSpacing);
       for (const run of runs(fitted.text, shapers)) {
         if (run.face !== undefined) chain[run.face]?.drawn.add(run.text);
+        else if (run.text.trim() !== "") readerFonts = true;
       }
       return fitted;
     },
@@ -204,7 +211,7 @@ export async function prepareFonts(
           `.t-${style}{font-family:${families.join(",")};font-size:${metrics.size}px;font-weight:${metrics.weight}${spacing}}`,
         );
       }
-      return { css: rules.join(""), urls };
+      return { css: rules.join(""), urls, readerFonts };
     },
     dispose() {
       if (!embedded) dispose();
