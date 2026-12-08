@@ -18,7 +18,7 @@ import { LABEL } from "./classes.ts";
 import { cardUrl, here } from "./site.ts";
 import { CopyButtons, LayoutWords, Toggles } from "./studio-controls.tsx";
 import { settingsFor, snippetFor } from "./studio-copy.ts";
-import { type Drawn, draw, useLanguages, useThumbnails } from "./studio-draw.ts";
+import { useLanguages, useStageCard, useThumbnails } from "./studio-draw.ts";
 import { Filmstrip } from "./studio-filmstrip.tsx";
 import { nameOf, presetRow } from "./studio-presets.ts";
 import { PresetColumn, PresetPicker } from "./studio-presets-column.tsx";
@@ -53,15 +53,14 @@ export default function Studio({
   const [languageMarks, setMarks] = useState(look.cards.languageMarks);
   // A phone starts at the narrow card, as the Overview shows it there.
   const [width, setWidth] = useState<CardWidth>(() => (matchMedia(NARROW_MEDIA).matches ? "narrow" : "wide"));
-  const [shown, setShown] = useState<Drawn | undefined>(undefined);
-  const [status, setStatus] = useState<"drawing" | "drawn" | "failed">("drawing");
   const [shownWidth, setShownWidth] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const scheme = useMedia("(prefers-color-scheme: light)") ? "light" : "dark";
   const roomy = useMedia(ROOMY_MEDIA);
   const languages = useLanguages(file);
   const choice = useMemo(() => ({ layout, preset, mode, languageMarks }), [layout, preset, mode, languageMarks]);
-  const thumbs = useThumbnails(cards, file, look, choice, status === "drawn");
+  const { shown, status } = useStageCard({ card, width, choice, file, look, languages });
+  const thumbs = useThumbnails(cards, file, look, choice, status !== "drawing");
 
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
@@ -78,31 +77,6 @@ export default function Studio({
       root.removeProperty("--stage-play");
     };
   }, [preset, scheme]);
-
-  useEffect(() => {
-    let current = true;
-    setStatus("drawing");
-    draw(card, file, look, width, choice, languages).then(
-      (next) => {
-        if (!current) return URL.revokeObjectURL(next.url);
-        setShown(next);
-        setStatus("drawn");
-      },
-      (error: unknown) => {
-        console.error(error);
-        if (current) {
-          setShown(undefined);
-          setStatus("failed");
-        }
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [card, width, choice, file, look, languages]);
-
-  // The previous drawing's image is let go once a new one replaces it.
-  useEffect(() => () => (shown === undefined ? undefined : URL.revokeObjectURL(shown.url)), [shown]);
 
   // How wide the card is shown, for the line above it: its own width, or the stage's where that's narrower.
   const measure = useCallback((img: HTMLImageElement | null) => {
@@ -171,7 +145,8 @@ export default function Studio({
               onChange={setMarks}
             />
           </div>
-          {shown === undefined ? null : (
+          {/* Only once the card shown is the one chosen, so the snippet's address and alt text are the same card's. */}
+          {shown === undefined || status !== "drawn" ? null : (
             <CopyButtons
               key={`${card} ${width} ${settings ?? ""}`}
               snippet={snippetFor(cardUrl(here(), card, width).href, shown.alt)}
@@ -192,7 +167,9 @@ export default function Studio({
           ? "Drawing the card"
           : status === "failed"
             ? "This card couldn't be drawn here."
-            : `${CARD_TITLES[card]} · ${nameOf(layout)} layout · ${nameOf(preset)} · ${nameOf(mode)} · ${nameOf(width)}`}
+            : `${CARD_TITLES[card]} · ${nameOf(layout)} layout · ${nameOf(preset)} · ${nameOf(mode)} · ${nameOf(width)} · ${
+                languageMarks === "logo" ? "Logos" : "Squares"
+              }`}
       </p>
     </section>
   );

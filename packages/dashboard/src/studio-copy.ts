@@ -1,6 +1,7 @@
-// What the Card studio's two Copy buttons give. Copy snippet: the <img> a run writes for the card into cards/README.md
-// (render-cards' cardImageTag), pointing at the card the site publishes, which is drawn in tallied.yml's look. Copy
-// settings: the lines of tallied.yml's cards section that the chosen look changes, so the next run publishes it.
+// What the Card studio's two Copy buttons give. Copy snippet: an <img> line like those a run writes into
+// cards/README.md (render-cards' cardImageTag), for the card at the chosen width as the site publishes it, drawn in
+// tallied.yml's look (the run's snippet lists only the wide cards; a narrow one is its -narrow.svg). Copy settings: the
+// lines of tallied.yml's cards section that the chosen look changes, so the next run publishes it.
 import type { LookFile } from "@tallied/core";
 import type { CardLookChoice } from "@tallied/render-cards/spec";
 

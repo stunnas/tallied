@@ -49,10 +49,76 @@ export async function draw(
 /** The languages the data file names, worked out once per file. */
 export const useLanguages = (file: DataFile) => useMemo(() => dataFileLanguages(file), [file]);
 
+type Status = "drawing" | "drawn" | "failed";
+
+interface StageRequest {
+  readonly card: DrawnCardName;
+  readonly width: CardWidth;
+  readonly choice: CardLookChoice;
+  readonly file: DataFile;
+  readonly look: LookFile;
+  readonly languages: ReadonlySet<string>;
+}
+
 /**
- * The filmstrip's cards, each drawn wide in the chosen look once `ready` (the stage's card is drawn), one at a time.
- * A new look or file starts again; each card keeps its last image until the new one is drawn, which is when the old
- * one is let go, and every image is let go when the studio closes.
+ * The stage's card, drawn one at a time: while a drawing runs, a new choice only replaces the one waiting, and when
+ * the drawing ends only the latest choice is drawn next, so stepping quickly through the presets draws (and fetches
+ * fonts for) where it stops, not every preset on the way. A drawing no longer wanted is let go; so is the shown one
+ * once a new one replaces it, or when the studio closes.
+ */
+export function useStageCard(request: StageRequest): { readonly shown: Drawn | undefined; readonly status: Status } {
+  const [shown, setShown] = useState<Drawn | undefined>(undefined);
+  const [status, setStatus] = useState<Status>("drawing");
+  const wanted = useRef<StageRequest>(request);
+  const busy = useRef(false);
+  const open = useRef(true);
+  useEffect(
+    () => () => {
+      open.current = false;
+    },
+    [],
+  );
+  const { card, width, choice, file, look, languages } = request;
+  useEffect(() => {
+    wanted.current = { card, width, choice, file, look, languages };
+    setStatus("drawing");
+    if (busy.current) return;
+    busy.current = true;
+    (async () => {
+      for (;;) {
+        const next = wanted.current;
+        let drawn: Drawn | undefined;
+        try {
+          drawn = await draw(next.card, next.file, next.look, next.width, next.choice, next.languages);
+        } catch (error) {
+          if (open.current && wanted.current === next) {
+            console.error(error);
+            setShown(undefined);
+            setStatus("failed");
+          }
+        }
+        if (!open.current || wanted.current !== next) {
+          if (drawn !== undefined) URL.revokeObjectURL(drawn.url);
+          if (open.current) continue;
+        } else if (drawn !== undefined) {
+          setShown(drawn);
+          setStatus("drawn");
+        }
+        break;
+      }
+      busy.current = false;
+    })();
+  }, [card, width, choice, file, look, languages]);
+  // The previous drawing's image is let go once a new one replaces it.
+  useEffect(() => () => (shown === undefined ? undefined : URL.revokeObjectURL(shown.url)), [shown]);
+  return { shown, status };
+}
+
+/**
+ * The filmstrip's cards, each drawn wide in the chosen look once `ready` (the stage isn't drawing), one at a time.
+ * Only cards not yet drawn in this look and file are drawn, so choosing another card or width redraws none; a new
+ * look starts again, and each card keeps its last image until the new one is shown, when the old one is let go. Every
+ * image is let go when the studio closes.
  */
 export function useThumbnails(
   cards: readonly DrawnCardName[],
@@ -63,22 +129,33 @@ export function useThumbnails(
 ): ReadonlyMap<DrawnCardName, string> {
   const languages = useLanguages(file);
   const [thumbs, setThumbs] = useState<ReadonlyMap<DrawnCardName, string>>(new Map());
-  const shown = useRef(new Map<DrawnCardName, string>());
+  const shown = useRef(new Map<DrawnCardName, { readonly url: string; readonly drawnIn: string }>());
+  const replaced = useRef<string[]>([]);
+  const source = useRef({ file, look });
   const { layout, preset, mode, languageMarks } = choice;
   const key = cards.join(",");
   useEffect(() => {
     if (!ready) return;
+    // A new data file or look file makes every image stale.
+    if (source.current.file !== file || source.current.look !== look) {
+      source.current = { file, look };
+      for (const entry of shown.current.values()) replaced.current.push(entry.url);
+      shown.current.clear();
+    }
+    const drawnIn = `${layout} ${preset} ${mode} ${languageMarks}`;
+    const stale = (key.split(",") as DrawnCardName[]).filter((card) => shown.current.get(card)?.drawnIn !== drawnIn);
+    if (stale.length === 0) return;
     let current = true;
     (async () => {
-      for (const card of key.split(",") as DrawnCardName[]) {
+      for (const card of stale) {
         if (!current) return;
         try {
           const drawn = await draw(card, file, look, "wide", { layout, preset, mode, languageMarks }, languages);
           if (!current) return URL.revokeObjectURL(drawn.url);
           const old = shown.current.get(card);
-          shown.current.set(card, drawn.url);
-          setThumbs(new Map(shown.current));
-          if (old !== undefined) URL.revokeObjectURL(old);
+          if (old !== undefined) replaced.current.push(old.url);
+          shown.current.set(card, { url: drawn.url, drawnIn });
+          setThumbs(new Map([...shown.current].map(([name, entry]) => [name, entry.url])));
         } catch (error) {
           // A card that can't be drawn keeps its last image or an empty frame; the stage says why when it's chosen.
           console.error(error);
@@ -89,9 +166,15 @@ export function useThumbnails(
       current = false;
     };
   }, [key, file, look, layout, preset, mode, languageMarks, languages, ready]);
+  // Replaced images are let go once the new ones are shown: after each commit of a new set of thumbnails.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: thumbs is when this runs, not something it reads
+  useEffect(() => {
+    for (const url of replaced.current.splice(0)) URL.revokeObjectURL(url);
+  }, [thumbs]);
   useEffect(
     () => () => {
-      for (const url of shown.current.values()) URL.revokeObjectURL(url);
+      for (const entry of shown.current.values()) URL.revokeObjectURL(entry.url);
+      for (const url of replaced.current.splice(0)) URL.revokeObjectURL(url);
     },
     [],
   );

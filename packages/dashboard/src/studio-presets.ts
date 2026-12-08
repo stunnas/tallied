@@ -3,7 +3,7 @@
 // the accent, the play color and the third chart color, in the page's color scheme), its dot's two colors and its
 // display and text faces.
 import { CARD_PRESETS, DEFAULTS } from "@tallied/core";
-import { colors, faceFamilies, type Preset } from "@tallied/render-cards";
+import { colors, faceFamilies, type Mode, type Preset } from "@tallied/render-cards";
 
 /** A preset or layout id as the studio shows it: deep-sea → Deep sea. */
 export const nameOf = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");
@@ -28,7 +28,7 @@ export interface PresetRow {
 }
 
 /** `preset`'s row, in the page's color scheme. */
-export function presetRow(preset: Preset, scheme: "light" | "dark"): PresetRow {
+export function presetRow(preset: Preset, scheme: Mode): PresetRow {
   const c = colors(preset, scheme);
   const families = faceFamilies(preset);
   return {
@@ -51,7 +51,7 @@ export function stepPreset(preset: Preset, step: number): Preset {
 }
 
 /** The rows whose name or faces hold `query`, whatever its case, in PRESET_ORDER. */
-export function matchingPresets(query: string, scheme: "light" | "dark"): PresetRow[] {
+export function matchingPresets(query: string, scheme: Mode): PresetRow[] {
   const q = query.trim().toLowerCase();
   return PRESET_ORDER.map((p) => presetRow(p, scheme)).filter(
     (row) => q === "" || row.name.toLowerCase().includes(q) || row.faces.toLowerCase().includes(q),

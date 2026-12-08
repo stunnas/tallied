@@ -33,13 +33,16 @@ const live = (page: Page) => page.locator("#deck-said");
  * sideways on phones by design (the strip itself is still measured), and screen-reader-only text, clipped on purpose.
  */
 function overflowing(): string[] {
-  return [...document.querySelectorAll("header *, main *")]
-    .filter((el) => !el.parentElement?.closest("[role=tablist]") && !el.closest(".sr-only"))
-    .filter((el) => {
-      const box = el.getBoundingClientRect();
-      return box.width > 0 && (box.right > window.innerWidth + 0.5 || box.left < -0.5);
-    })
-    .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`);
+  return (
+    [...document.querySelectorAll("header *, main *")]
+      // The deck's tabs and the studio's filmstrip scroll sideways on a phone, so their items may sit past the edge.
+      .filter((el) => !el.parentElement?.closest("[role=tablist], [data-scrolls-sideways]") && !el.closest(".sr-only"))
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && (box.right > window.innerWidth + 0.5 || box.left < -0.5);
+      })
+      .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`)
+  );
 }
 
 test.describe("the Overview", () => {
@@ -359,6 +362,13 @@ test.describe("the Card studio", () => {
     await expect(choice(page, "Language marks", "Logos")).toHaveAttribute("aria-pressed", "true");
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Signal");
     await expect(page.getByText("Preset · 1 / 12")).toBeVisible();
+    // The card at its real size, with its size beside it, and no note about the reader's fonts: it has no such text.
+    await expect(page.getByText(/^In a profile README · shown (1:1|at \d+)$/)).toBeVisible();
+    const size = await drawnCard(page).evaluate(
+      (img: HTMLImageElement) => `${img.getAttribute("width")} × ${img.getAttribute("height")}`,
+    );
+    await expect(page.getByText(size, { exact: true })).toBeVisible();
+    await expect(page.getByText("drawn in your browser's own fonts")).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
   });
@@ -375,7 +385,9 @@ test.describe("the Card studio", () => {
     await choice(page, "Layout", "Ledger").click();
     await presets(page).getByRole("option", { name: "Matrix" }).click();
     await choice(page, "Width", "Narrow").click();
-    await expect(page.getByText("Activity · Ledger layout · Matrix · Auto · Narrow")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Activity · Ledger layout · Matrix · Auto · Narrow · Logos")).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(drawnCard(page)).toHaveAttribute("alt", /^Activity, past year: /);
     await expect(drawnCard(page)).toHaveAttribute("width", "410");
     // Matrix's faces aren't Signal's, so drawing in it fetched fonts the first drawing didn't need.
@@ -418,7 +430,9 @@ test.describe("the Card studio", () => {
       if (name !== undefined) logos.push(name);
     });
     await page.goto("/full/dashboard/#studio");
-    await expect(page.getByText(/ layout · .* · .* · (Wide|Narrow)$/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/ layout · .* · .* · (Wide|Narrow) · (Logos|Squares)$/)).toBeVisible({
+      timeout: 30_000,
+    });
     // The small year's only language is TypeScript.
     expect(logos).toEqual([`logos/${(LOGOS as Record<string, string>).TypeScript}.json`]);
     await page.waitForLoadState("networkidle");
@@ -470,6 +484,7 @@ test.describe("the Card studio", () => {
     // A phone picks its preset from one button, which opens the same menu; the list is for roomy screens.
     await expect(page.getByRole("button", { name: "Preset: Signal" })).toBeVisible();
     await expect(presets(page)).toHaveCount(0);
+    await expect(page.getByText(/^Narrow card · shown at \d+$/)).toBeVisible();
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
   });
 
@@ -484,7 +499,7 @@ test.describe("the Card studio", () => {
     await page.getByRole("button", { name: "Next preset" }).click();
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Bubblegum");
     await expect(page.getByText("Preset · 2 / 12")).toBeVisible();
-    expect(await glow()).not.toBe(signalGlow);
+    await expect.poll(glow).not.toBe(signalGlow);
     await page.getByRole("button", { name: "Previous preset" }).click();
     await page.getByRole("button", { name: "Previous preset" }).click();
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Synthwave");
@@ -499,29 +514,58 @@ test.describe("the Card studio", () => {
     await expect.poll(glow).toBe("");
   });
 
-  test("finds a preset in All presets by name or face, picks it with Enter, and closes with Escape", async ({
-    page,
-  }) => {
+  test("finds a preset in All presets by name or face, picks it by keys or a click, and closes", async ({ page }) => {
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     const opener = page.getByRole("button", { name: "All presets" });
-    await opener.click();
     const menu = page.getByRole("dialog", { name: "All presets" });
     const search = menu.getByRole("combobox", { name: "Search presets" });
+    const chosen = () => presets(page).getByRole("option", { selected: true });
+    await opener.click();
     await expect(search).toBeFocused();
     await expect(menu.getByRole("option")).toHaveCount(12);
+    await expect(menu.getByRole("status")).toHaveText("12 presets");
+    // By name, then Enter: the menu closes and focus goes back to its button.
     await search.fill("deep");
     await expect(menu.getByRole("option")).toHaveCount(1);
     await page.keyboard.press("Enter");
     await expect(menu).toHaveCount(0);
     await expect(opener).toBeFocused();
-    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Deep sea");
+    await expect(chosen()).toHaveText("Deep sea");
+    // By a face only one preset uses, and the arrows: the second match from the top.
     await opener.click();
-    await menu.getByRole("combobox", { name: "Search presets" }).fill("no such preset");
-    await expect(menu.getByText("No preset matches.")).toBeVisible();
+    await search.fill("fredoka");
+    await expect(menu.getByRole("option")).toHaveCount(1);
+    await expect(menu.getByRole("option")).toContainText("Bubblegum");
+    await search.fill("");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(chosen()).toHaveText("Bubblegum");
+    // A click on a row picks it.
+    await opener.click();
+    await menu.getByRole("option", { name: /^Ember/ }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(chosen()).toHaveText("Ember");
+    // Nothing matching is said, outside the list; Escape closes.
+    await opener.click();
+    await search.fill("no such preset");
+    await expect(menu.getByRole("status")).toHaveText("No preset matches.");
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(opener).toBeFocused();
+    // A click outside closes it, and so does Tab out of it, so focus never sits behind it.
+    await opener.click();
+    await page.mouse.click(5, 5);
+    await expect(menu).toHaveCount(0);
+    await opener.click();
+    await expect(search).toBeFocused();
+    // The list scrolls, so Tab goes into it first; the next Tab leaves the menu, which closes behind it.
+    await page.keyboard.press("Tab");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Previous preset" })).toBeFocused();
   });
 
   test("copies the card's README line, and the settings once the look differs from the published one", async ({
@@ -539,24 +583,71 @@ test.describe("the Card studio", () => {
     expect(await clipboard()).toBe(
       `<img src="${new URL("/full/cards/profile.svg", page.url()).href}" alt="${alt}" dir="auto">`,
     );
+    // The narrow card's line is its own -narrow.svg, as the site publishes it.
+    await choice(page, "Width", "Narrow").click();
+    await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
+    await page.getByRole("button", { name: "Copy snippet" }).click();
+    await expect(page.getByText("Copied the snippet.")).toBeVisible();
+    expect(await clipboard()).toContain(`src="${new URL("/full/cards/profile-narrow.svg", page.url()).href}"`);
     await choice(page, "Layout", "Ledger").click();
+    await choice(page, "Mode", "Dark").click();
     await choice(page, "Language marks", "Squares").click();
     await page.getByRole("button", { name: "Copy settings" }).click();
     await expect(page.getByText("Copied the settings.")).toBeVisible();
-    expect(await clipboard()).toBe("cards:\n  layout: ledger\n  languageMarks: square\n");
+    expect(await clipboard()).toBe("cards:\n  layout: ledger\n  mode: dark\n  languageMarks: square\n");
   });
 
-  test("shows every card the run draws in the filmstrip, in the chosen look", async ({ page }) => {
+  test("says so when the browser doesn't allow copying", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: () => Promise.reject(new DOMException("Not allowed", "NotAllowedError")) },
+      });
+    });
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Copy snippet" }).click();
+    await expect(page.getByText("Your browser didn't allow copying.")).toBeVisible();
+  });
+
+  test("shows every card the run draws in the filmstrip, drawn again only when the look changes", async ({ page }) => {
+    const problems = watch(page);
     await page.goto("/full/dashboard/#studio");
     const strip = page.getByRole("group", { name: "Card", exact: true });
-    const buttons = strip.getByRole("button");
-    await expect(buttons).toHaveCount(8);
+    await expect(strip.getByRole("button")).toHaveCount(8);
     await expect(choice(page, "Card", "Profile")).toHaveAttribute("aria-pressed", "true");
     // Each card's picture arrives once the stage's card is drawn.
     await expect(strip.locator("img")).toHaveCount(8, { timeout: 30_000 });
+    const pictures = () => strip.locator("img").evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).src));
+    const first = await pictures();
+    // Another card on the stage, or another width, is the same look: the filmstrip isn't drawn again.
     await choice(page, "Card", "Rhythm").click();
     await expect(drawnCard(page)).toHaveAttribute("alt", /^Rhythm, past year: /, { timeout: 30_000 });
     await expect(choice(page, "Card", "Rhythm")).toHaveAttribute("aria-pressed", "true");
+    await choice(page, "Width", "Narrow").click();
+    await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
+    expect(await pictures()).toEqual(first);
+    // Another preset is another look: every picture is drawn again.
+    await page.getByRole("button", { name: "Next preset" }).click();
+    await expect
+      .poll(async () => (await pictures()).filter((src, i) => src !== first[i]).length, { timeout: 30_000 })
+      .toBe(8);
+    await page.waitForLoadState("networkidle");
+    expect(problems).toEqual([]);
+  });
+
+  test("nothing runs past the window, with the preset menu shut or open", async ({ page }) => {
+    for (const width of [320, 390, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/full/dashboard/#studio");
+      await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+      await page.getByRole("button", { name: /^(All presets|Preset: )/ }).click();
+      await expect(page.getByRole("dialog", { name: "All presets" })).toBeVisible();
+      expect([width, "menu", await page.evaluate(overflowing)]).toEqual([width, "menu", []]);
+      // The next width opens the same address, which isn't a new page, so the menu is shut here.
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: "All presets" })).toHaveCount(0);
+    }
   });
 
   test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {
@@ -573,7 +664,9 @@ test.describe("the Card studio", () => {
     expect(scripts.sort()).toEqual(["app.js", "shared.js"]);
     await page.getByRole("link", { name: "Card studio" }).click();
     // The studio's own line under its pickers, shown once it has drawn a card (the Overview has card images too).
-    await expect(page.getByText(/ layout · .* · .* · (Wide|Narrow)$/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/ layout · .* · .* · (Wide|Narrow) · (Logos|Squares)$/)).toBeVisible({
+      timeout: 30_000,
+    });
     expect(scripts).toContain("studio.js");
   });
 });

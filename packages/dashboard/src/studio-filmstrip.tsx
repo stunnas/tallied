@@ -17,7 +17,10 @@ export function Filmstrip({
   readonly onChange: (card: DrawnCardName) => void;
 }) {
   return (
-    <fieldset className="-mx-5 flex gap-5 overflow-x-auto border-t border-border px-5 pt-5 pb-2 wide:mx-0 wide:flex-wrap wide:overflow-visible wide:px-0">
+    <fieldset
+      data-scrolls-sideways
+      className="-mx-5 flex min-w-0 gap-5 overflow-x-auto border-t border-border px-5 pt-5 pb-3 wide:mx-0 wide:flex-wrap wide:overflow-visible wide:px-0"
+    >
       <legend className="sr-only">Card</legend>
       {cards.map((name) => {
         const chosen = name === card;
@@ -32,7 +35,7 @@ export function Filmstrip({
           >
             <span
               className={`block h-thumb-height w-thumb-width overflow-hidden rounded-md border border-border bg-card ${
-                chosen ? "outline-2 outline-offset-2 outline-accent" : "thumb-dimmed"
+                chosen ? "outline-2 outline-offset-(--spacing-1) outline-accent" : "thumb-dimmed"
               }`}
             >
               {thumb === undefined ? null : <img src={thumb} alt="" className="block h-auto w-full" />}

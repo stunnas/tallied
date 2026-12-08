@@ -7,7 +7,7 @@ import { useState } from "react";
 import { LABEL } from "./classes.ts";
 import { nameOf } from "./studio-presets.ts";
 
-/** The layouts, as the board shows them: the chosen one in the text color, the others dimmed. */
+/** The layouts as large words: the chosen one in the text color, the others dimmed. */
 export function LayoutWords({
   value,
   onChange,
@@ -16,7 +16,7 @@ export function LayoutWords({
   readonly onChange: (layout: CardLook["layout"]) => void;
 }) {
   return (
-    <fieldset className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+    <fieldset className="flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-2">
       <legend className="sr-only">Layout</legend>
       {CARD_LAYOUTS.map((layout) => (
         <button
@@ -52,7 +52,7 @@ export function Toggles<T extends string>({
   readonly labelOf?: (option: T) => string;
 }) {
   return (
-    <fieldset className="flex items-center gap-3">
+    <fieldset className="flex min-w-0 items-center gap-3">
       <legend className="sr-only">{name ?? label}</legend>
       <span className={LABEL} aria-hidden="true">
         {label}
@@ -76,7 +76,7 @@ export function Toggles<T extends string>({
   );
 }
 
-type Copied = "snippet" | "settings" | "failed" | undefined;
+type Copied = { readonly what: "snippet" | "settings" | "failed"; readonly count: number } | undefined;
 
 /**
  * Copy snippet, and Copy settings when the chosen look isn't the published one, with a line saying what each gives.
@@ -85,18 +85,24 @@ type Copied = "snippet" | "settings" | "failed" | undefined;
  */
 export function CopyButtons({ snippet, settings }: { readonly snippet: string; readonly settings?: string }) {
   const [copied, setCopied] = useState<Copied>(undefined);
+  // Each copy counts, so copying the same thing again is announced again.
+  const done = (what: "snippet" | "settings" | "failed") =>
+    setCopied((was) => ({ what, count: (was?.count ?? 0) + 1 }));
   const copy = (what: "snippet" | "settings", text: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => setCopied(what),
-      () => setCopied("failed"),
-    );
+    // Where the browser has no clipboard here (an insecure page, some embedded views), the call itself throws.
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(text))
+      .then(
+        () => done(what),
+        () => done("failed"),
+      );
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={() => void copy("snippet", snippet)}
-          className="h-touch w-full cursor-pointer rounded-full bg-mark-square px-6 type-label text-mark-stroke wide:w-auto"
+          className="h-touch w-full cursor-pointer rounded-full bg-action-fill px-6 type-label text-action-text wide:w-auto"
         >
           Copy snippet
         </button>
@@ -117,13 +123,15 @@ export function CopyButtons({ snippet, settings }: { readonly snippet: string; r
             "under cards, and the next run publishes this look."}
       </p>
       <p aria-live="polite" className="type-caption text-text">
-        {copied === "snippet"
-          ? "Copied the snippet."
-          : copied === "settings"
-            ? "Copied the settings."
-            : copied === "failed"
-              ? "Your browser didn't allow copying."
-              : ""}
+        {copied === undefined ? null : (
+          <span key={copied.count}>
+            {copied.what === "snippet"
+              ? "Copied the snippet."
+              : copied.what === "settings"
+                ? "Copied the settings."
+                : "Your browser didn't allow copying."}
+          </span>
+        )}
       </p>
     </div>
   );
