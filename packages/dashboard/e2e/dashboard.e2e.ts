@@ -338,17 +338,27 @@ test.describe("light and dark", () => {
 });
 
 test.describe("the Card studio", () => {
-  const picker = (page: Page, name: string) => page.getByRole("combobox", { name, exact: true });
+  /** A choice in one of the studio's groups (Layout, Mode, Width, Language marks, Card), as a button. */
+  const choice = (page: Page, group: string, name: string) =>
+    page.getByRole("group", { name: group, exact: true }).getByRole("button", { name, exact: true });
+  /** The stage's card: the filmstrip's pictures have no alt text of their own, so they aren't images to a reader. */
   const drawnCard = (page: Page) => page.getByRole("main").getByRole("img");
+  const presets = (page: Page) => page.getByRole("listbox", { name: "Presets" });
+  /** The stage's message for a card it can't draw (the status line announces a shorter one). */
+  const failure = (page: Page) =>
+    page.getByText("This card couldn't be drawn here. The card your run publishes isn't affected.");
 
   test("draws the profile card from the site's data and card settings, with no console errors", async ({ page }) => {
     const problems = watch(page);
     await page.goto("/full/dashboard/#studio");
     await expect(page.getByRole("link", { name: "Card studio" })).toHaveAttribute("aria-current", "page");
     await expect(drawnCard(page)).toHaveAttribute("alt", /^@octo-cat, past year: /, { timeout: 30_000 });
-    // The look file's settings are where the pickers start.
-    await expect(picker(page, "Layout")).toHaveValue("signal");
-    await expect(picker(page, "Preset")).toHaveValue("signal");
+    // The look file's settings are where the choices start.
+    await expect(choice(page, "Layout", "Signal")).toHaveAttribute("aria-pressed", "true");
+    await expect(choice(page, "Mode", "Auto")).toHaveAttribute("aria-pressed", "true");
+    await expect(choice(page, "Language marks", "Logos")).toHaveAttribute("aria-pressed", "true");
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Signal");
+    await expect(page.getByText("Preset · 1 / 12")).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
   });
@@ -361,10 +371,10 @@ test.describe("the Card studio", () => {
     page.on("request", (request) => {
       if (/\/dashboard\/fonts\/[0-9a-f]{64}\.txt$/.test(request.url())) fonts.push(request.url());
     });
-    await picker(page, "Card").selectOption("activity");
-    await picker(page, "Layout").selectOption("ledger");
-    await picker(page, "Preset").selectOption("matrix");
-    await picker(page, "Width").selectOption("narrow");
+    await choice(page, "Card", "Activity").click();
+    await choice(page, "Layout", "Ledger").click();
+    await presets(page).getByRole("option", { name: "Matrix" }).click();
+    await choice(page, "Width", "Narrow").click();
     await expect(page.getByText("Activity · Ledger layout · Matrix · Auto · Narrow")).toBeVisible({ timeout: 30_000 });
     await expect(drawnCard(page)).toHaveAttribute("alt", /^Activity, past year: /);
     await expect(drawnCard(page)).toHaveAttribute("width", "410");
@@ -382,7 +392,7 @@ test.describe("the Card studio", () => {
       await route.fulfill({ body: (body.startsWith("A") ? "B" : "A") + body.slice(1), contentType: "text/plain" });
     });
     await page.goto("/full/dashboard/#studio");
-    await expect(page.getByText("This card couldn't be drawn here.")).toBeVisible({ timeout: 30_000 });
+    await expect(failure(page)).toBeVisible({ timeout: 30_000 });
     await expect(drawnCard(page)).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     expect(problems.length).toBeGreaterThan(0);
@@ -423,8 +433,8 @@ test.describe("the Card studio", () => {
       return route.fulfill({ status: 503, body: "" });
     });
     await page.goto("/full/dashboard/#studio");
-    await expect(page.getByText("This card couldn't be drawn here.")).toBeVisible({ timeout: 30_000 });
-    await picker(page, "Card").selectOption("languages");
+    await expect(failure(page)).toBeVisible({ timeout: 30_000 });
+    await choice(page, "Card", "Languages").click();
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/^Languages · /)).toBeVisible();
   });
@@ -436,7 +446,7 @@ test.describe("the Card studio", () => {
       await route.fulfill({ body: body.replace("{", "{ "), contentType: "application/json" });
     });
     await page.goto("/full/dashboard/#studio");
-    await expect(page.getByText("This card couldn't be drawn here.")).toBeVisible({ timeout: 30_000 });
+    await expect(failure(page)).toBeVisible({ timeout: 30_000 });
     await page.waitForLoadState("networkidle");
     expect(problems.length).toBeGreaterThan(0);
     expect(problems.every((problem) => problem.includes("isn't the logo Tallied ships"))).toBe(true);
@@ -456,8 +466,97 @@ test.describe("the Card studio", () => {
   test("starts at the narrow card on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/full/dashboard/#studio");
-    await expect(picker(page, "Width")).toHaveValue("narrow");
+    await expect(choice(page, "Width", "Narrow")).toHaveAttribute("aria-pressed", "true");
+    // A phone picks its preset from one button, which opens the same menu; the list is for roomy screens.
+    await expect(page.getByRole("button", { name: "Preset: Signal" })).toBeVisible();
+    await expect(presets(page)).toHaveCount(0);
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
+  });
+
+  test("steps through the presets with the arrows and the keys, going round, and the glow follows", async ({
+    page,
+  }) => {
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const glow = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--stage-accent"));
+    const signalGlow = await glow();
+    expect(signalGlow).not.toBe("");
+    await page.getByRole("button", { name: "Next preset" }).click();
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Bubblegum");
+    await expect(page.getByText("Preset · 2 / 12")).toBeVisible();
+    expect(await glow()).not.toBe(signalGlow);
+    await page.getByRole("button", { name: "Previous preset" }).click();
+    await page.getByRole("button", { name: "Previous preset" }).click();
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Synthwave");
+    await presets(page).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Signal");
+    await page.keyboard.press("End");
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Synthwave");
+    await expect(page.getByText(/ · Synthwave · Auto · /)).toBeVisible({ timeout: 30_000 });
+    // Leaving the studio gives the page back its own glow.
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect.poll(glow).toBe("");
+  });
+
+  test("finds a preset in All presets by name or face, picks it with Enter, and closes with Escape", async ({
+    page,
+  }) => {
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const opener = page.getByRole("button", { name: "All presets" });
+    await opener.click();
+    const menu = page.getByRole("dialog", { name: "All presets" });
+    const search = menu.getByRole("combobox", { name: "Search presets" });
+    await expect(search).toBeFocused();
+    await expect(menu.getByRole("option")).toHaveCount(12);
+    await search.fill("deep");
+    await expect(menu.getByRole("option")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Deep sea");
+    await opener.click();
+    await menu.getByRole("combobox", { name: "Search presets" }).fill("no such preset");
+    await expect(menu.getByText("No preset matches.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
+  test("copies the card's README line, and the settings once the look differs from the published one", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect(page.getByRole("button", { name: "Copy settings" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Copy snippet" }).click();
+    await expect(page.getByText("Copied the snippet.")).toBeVisible();
+    const alt = await drawnCard(page).getAttribute("alt");
+    expect(await clipboard()).toBe(
+      `<img src="${new URL("/full/cards/profile.svg", page.url()).href}" alt="${alt}" dir="auto">`,
+    );
+    await choice(page, "Layout", "Ledger").click();
+    await choice(page, "Language marks", "Squares").click();
+    await page.getByRole("button", { name: "Copy settings" }).click();
+    await expect(page.getByText("Copied the settings.")).toBeVisible();
+    expect(await clipboard()).toBe("cards:\n  layout: ledger\n  languageMarks: square\n");
+  });
+
+  test("shows every card the run draws in the filmstrip, in the chosen look", async ({ page }) => {
+    await page.goto("/full/dashboard/#studio");
+    const strip = page.getByRole("group", { name: "Card", exact: true });
+    const buttons = strip.getByRole("button");
+    await expect(buttons).toHaveCount(8);
+    await expect(choice(page, "Card", "Profile")).toHaveAttribute("aria-pressed", "true");
+    // Each card's picture arrives once the stage's card is drawn.
+    await expect(strip.locator("img")).toHaveCount(8, { timeout: 30_000 });
+    await choice(page, "Card", "Rhythm").click();
+    await expect(drawnCard(page)).toHaveAttribute("alt", /^Rhythm, past year: /, { timeout: 30_000 });
+    await expect(choice(page, "Card", "Rhythm")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {
