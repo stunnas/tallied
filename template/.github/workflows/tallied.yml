@@ -8,7 +8,9 @@ name: Tallied
 
 on:
   schedule:
-    - cron: "23 5 * * *" # daily; change the minute so runs spread out
+    # Daily at 06:00 UTC. The top of the hour is GitHub's busiest time, so a run can start late or, rarely, be skipped;
+    # a few minutes past the hour avoids that. `timezone` in your settings sets how days count, not when this runs.
+    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       approve:
