@@ -500,6 +500,28 @@ test.describe("the Card studio", () => {
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
   });
 
+  test("nothing scrolls up and down inside the page, and on a wide screen nothing scrolls at all", async ({ page }) => {
+    const scrollers = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("body *")].flatMap((el) => {
+          const style = getComputedStyle(el);
+          const x = /auto|scroll/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 1;
+          const y = /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1;
+          return x || y ? [`${el.tagName.toLowerCase()} ${x ? "x" : ""}${y ? "y" : ""}`] : [];
+        }),
+      );
+    for (const [width, height, expected] of [
+      [1440, 900, []],
+      [320, 700, ["fieldset x", "fieldset x"]],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/full/dashboard/#studio");
+      await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+      // The 320 px phone: the layouts and the filmstrip scroll sideways, and only sideways.
+      await expect.poll(scrollers).toEqual([...expected]);
+    }
+  });
+
   test("keeps the layouts on one line on a narrow phone, and its card info inside the window", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto("/full/dashboard/#studio");

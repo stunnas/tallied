@@ -21,7 +21,10 @@ export function LayoutWords({
   return (
     <fieldset
       data-scrolls-sideways
-      className="-mx-5 flex min-w-0 items-baseline gap-6 overflow-x-auto whitespace-nowrap px-5 wide:mx-0 wide:px-0"
+      // Only ever sideways: the large words' descenders reach below their line, which would otherwise make it scroll
+      // up and down too, so they get room below and the other way is clipped. Where the screen is wide they fit, so it
+      // doesn't scroll at all.
+      className="-mx-5 flex min-w-0 items-baseline gap-6 overflow-x-auto overflow-y-hidden whitespace-nowrap px-5 pb-2 wide:mx-0 wide:overflow-visible wide:px-0"
     >
       <legend className="sr-only">Layout</legend>
       {CARD_LAYOUTS.map((layout) => (
