@@ -77,6 +77,7 @@ test("cardLookFor takes the settings' look at a width, with a chosen layout, pre
     width: "wide",
   });
   expect("languageColors" in cardLookFor(config().cards, "wide")).toBe(false);
+  expect(cardLookFor(config().cards, "wide", { languageMarks: "square" }).languageMarks).toBe("square");
 });
 
 test("the Split card is drawn over all groups only", () => {
