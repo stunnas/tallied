@@ -1,5 +1,7 @@
-// The ⓘ button beside the card's size, and what it opens: the card as your site publishes it. Its file, its alt text
-// and the README line Copy snippet gives, in a popover (ui/popover.tsx), for any card at either width.
+// The ⓘ button beside the card's size, and what it opens: the card as your site publishes it. Its look, its file, its
+// alt text and the README line Copy snippet gives, in a popover (ui/popover.tsx), for any card at either width. The
+// snippet points at the image the site publishes, which is drawn in tallied.yml's look; a look chosen here that isn't
+// it says so, and how it gets there.
 import { LABEL } from "./classes.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 
@@ -7,12 +9,30 @@ export function CardDetails({
   file,
   alt,
   snippet,
+  look,
+  published,
 }: {
   readonly file: string;
   readonly alt: string;
   readonly snippet: string;
+  /** The chosen look, in words. */
+  readonly look: string;
+  /** tallied.yml's look, in words, when the chosen one isn't it. */
+  readonly published?: string;
 }) {
   const rows = [
+    [
+      "Look",
+      <span key="look" className="flex flex-col gap-2">
+        <span className="type-body text-text">{look}</span>
+        <span className="type-caption text-muted">
+          {published === undefined
+            ? "Published: the snippet's image is drawn in this look, from tallied.yml."
+            : `Not published yet. The snippet's image is drawn in tallied.yml's look (${published}) until you paste ` +
+              "Copy settings into tallied.yml; the next run then redraws it, at the same address."}
+        </span>
+      </span>,
+    ],
     [
       "File",
       <span key="file" className="type-label-mono text-text normal-case">

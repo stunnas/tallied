@@ -102,6 +102,10 @@ export default function Studio({
       ? "shown 1:1"
       : `shown at ${Math.round((shownWidth / shown.width) * 100)}%`;
   const settings = settingsFor(look.cards, choice);
+  // A look in words, for the info popover: the chosen one, and tallied.yml's, which the published image is drawn in.
+  const lookOf = (l: Pick<CardLook, "layout" | "preset" | "mode" | "languageMarks">) =>
+    `${nameOf(l.layout)} layout · ${nameOf(l.preset)} · ${nameOf(l.mode)} · ${l.languageMarks === "logo" ? "Logos" : "Squares"}`;
+  const published = lookOf(look.cards);
   const presets = { preset, scheme, onChange: setPreset } as const;
   const address = cardUrl(here(), card, width);
   const snippet = shown === undefined ? "" : snippetFor(address.href, shown.alt);
@@ -118,11 +122,19 @@ export default function Studio({
             <div className={`flex items-center justify-between gap-4 ${LABEL}`}>
               <span>
                 {where} · {scale}
+                {/* The snippet's image is always tallied.yml's look: say so when this one isn't it. */}
+                {settings === undefined ? null : <span className="text-accent"> · not published yet</span>}
               </span>
               {shown === undefined ? null : (
                 <span className="flex items-center gap-3">
                   {shown.width} × {shown.height}
-                  <CardDetails file={address.pathname.split("/").at(-1) ?? ""} alt={shown.alt} snippet={snippet} />
+                  <CardDetails
+                    file={address.pathname.split("/").at(-1) ?? ""}
+                    alt={shown.alt}
+                    snippet={snippet}
+                    look={lookOf(choice)}
+                    {...(settings === undefined ? {} : { published })}
+                  />
                 </span>
               )}
             </div>
@@ -165,7 +177,7 @@ export default function Studio({
                 <CopyButtons
                   ready={shown !== undefined && status === "drawn"}
                   snippet={snippet}
-                  {...(settings === undefined ? {} : { settings })}
+                  {...(settings === undefined ? {} : { settings, published })}
                 />
               </div>
             </div>

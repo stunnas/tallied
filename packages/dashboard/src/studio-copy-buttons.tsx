@@ -30,12 +30,15 @@ export function CopyButtons({
   ready,
   snippet,
   settings,
+  published,
 }: {
   /** Whether the card shown is the one chosen; until then the button is there but disabled. */
   readonly ready: boolean;
   readonly snippet: string;
   /** The settings to copy, when the chosen look isn't tallied.yml's. */
   readonly settings?: string;
+  /** tallied.yml's look, in words, when the chosen one isn't it: the look the snippet's image is drawn in. */
+  readonly published?: string;
 }) {
   const [shown, setShown] = useState<Shown | undefined>(undefined);
   // The toast stays mounted once shown, so it can animate out when it closes.
@@ -121,7 +124,12 @@ export function CopyButtons({
             rows={shown.what === "snippet" ? 5 : Math.min(6, shown.text.split("\n").length + 1)}
             className="w-full resize-none rounded-md border border-border bg-page p-3 type-label-mono text-text"
           />
-          <p className="type-caption text-muted">{HINTS[shown.what]}</p>
+          <p className="type-caption text-muted">
+            {shown.what === "snippet" && published !== undefined
+              ? `Paste it into your profile README. Its image is your published look (${published}), not the one ` +
+                "chosen here, until Copy settings is in tallied.yml and the next run redraws it at the same address."
+              : HINTS[shown.what]}
+          </p>
         </Toast>
       )}
     </div>

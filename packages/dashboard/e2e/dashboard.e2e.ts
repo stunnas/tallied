@@ -515,16 +515,42 @@ test.describe("the Card studio", () => {
       await toggle(page, "Width", width).click();
       await expect(page.getByText(/· shown (1:1|at \d+%)$/)).toBeVisible();
       await about.click();
-      await expect(panel.getByRole("term")).toHaveText(["File", "Alt text", "Snippet"]);
+      await expect(panel.getByRole("term")).toHaveText(["Look", "File", "Alt text", "Snippet"]);
       const details = panel.getByRole("definition");
-      await expect(details.nth(0)).toHaveText(file);
-      await expect(details.nth(1)).toHaveText((await drawnCard(page).getAttribute("alt")) ?? "");
-      await expect(details.nth(2)).toContainText(`/${file}" alt="@octo-cat, past year: `);
+      await expect(details.nth(0)).toContainText("Signal layout · Signal · Auto · Logos");
+      await expect(details.nth(0)).toContainText("Published");
+      await expect(details.nth(1)).toHaveText(file);
+      await expect(details.nth(2)).toHaveText((await drawnCard(page).getAttribute("alt")) ?? "");
+      await expect(details.nth(3)).toContainText(`/${file}" alt="@octo-cat, past year: `);
       expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
       await page.keyboard.press("Escape");
       await expect(panel).toHaveCount(0);
       await expect(about).toBeFocused();
     }
+    // Another look isn't the one the snippet's image is drawn in: the stage and the popover say so.
+    await page.getByRole("button", { name: "Next preset" }).click();
+    await expect(page.getByText("· not published yet")).toBeVisible();
+    await about.click();
+    await expect(panel.getByRole("definition").nth(0)).toContainText(
+      "Not published yet. The snippet's image is drawn in tallied.yml's look (Signal layout · Signal · Auto · Logos)",
+    );
+  });
+
+  test("sets the chosen preset's name on the wheel in that preset's own display face", async ({ page }) => {
+    const problems = watch(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const chosen = () => presets(page).getByRole("option", { selected: true });
+    const family = () => chosen().evaluate((row) => getComputedStyle(row).fontFamily);
+    await expect.poll(family).toContain("tallied preset signal");
+    await page.getByRole("button", { name: "Next preset" }).click();
+    await expect.poll(family).toMatch(/^"tallied preset (?!signal)/);
+    // The others stay in the page's display face.
+    const other = presets(page).getByRole("option", { selected: false }).first();
+    expect(await other.evaluate((row) => getComputedStyle(row).fontFamily)).not.toContain("tallied preset");
+    await page.waitForLoadState("networkidle");
+    expect(problems).toEqual([]);
   });
 
   test("steps through the presets with the arrows and the keys, going round, and the glow follows", async ({
