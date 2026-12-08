@@ -1,4 +1,5 @@
-/* Signal's colors and shadows, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts. */
+/* Signal's colors and shadows, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts.
+   Dark, or light where the system asks for it, unless the header's Theme menu picked one (data-theme). */
 :root {
   color-scheme: dark;
   --page: #070918;
@@ -21,7 +22,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     color-scheme: light;
     --page: #f7f8fc;
     --card: #ffffff;
@@ -41,4 +42,25 @@
     --elevation-2: 0px 4px 12px 0px rgb(12 16 48 / 0.12);
     --elevation-3: 0px 12px 32px 0px rgb(12 16 48 / 0.18);
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f7f8fc;
+  --card: #ffffff;
+  --border: #dcdff0;
+  --text: #0c1030;
+  --muted: #4b5070;
+  --accent: #2f4fe0;
+  --accent-soft: #eef1ff;
+  --accent-ink: #1f35a8;
+  --play: #e0533d;
+  --chart-1: #2f4fe0;
+  --chart-2: #e0533d;
+  --chart-3: #1f9d8a;
+  --chart-4: #a38400;
+  --chart-5: #c3c7de;
+  --elevation-1: 0px 1px 2px 0px rgb(12 16 48 / 0.06);
+  --elevation-2: 0px 4px 12px 0px rgb(12 16 48 / 0.12);
+  --elevation-3: 0px 12px 32px 0px rgb(12 16 48 / 0.18);
 }
