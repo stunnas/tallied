@@ -519,16 +519,16 @@ check reads the card as published, and refuses a font from anywhere else. Fonts 
 when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
 run's own in the runner's temp folder, each checked against its size and SHA-256 (`packages/render-cards/fonts/README.md`).
 
-The bundle is committed, with the license notices of the third-party code inside it
-(`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
-`dist/`; CI rebuilds `dist/` (the bundle, the dashboard and their notices) and the dashboard's hashes, fails on any
-byte difference, then runs the bundle under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the
-dashboard holds (`typebox`, `yaml`, `harfbuzzjs`, whose wasm the bundle inlines, `react`, `react-dom`,
-`scheduler`, and `tailwindcss` with its `@tailwindcss/` build packages, which compile `app.css`) fail CI until
-someone runs `bun run build` on the branch and commits. A `harfbuzzjs` update also needs its pinned hashes in
-`packages/render-cards/src/fonts/harfbuzz-wasm.ts` updated. The bundle
-uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
-rather than bundling the Actions toolkit and its HTTP client.
+The bundle is committed, with the license notices of the third-party code inside it (`dist/THIRD-PARTY-LICENSES.txt`).
+Any PR that changes the Action or what it bundles runs `bun run build` and commits `dist/`; CI rebuilds `dist/` (the
+bundle, the dashboard and their notices) and the dashboard's hashes, fails on any byte difference, then runs the bundle
+under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the dashboard holds (`typebox`, `yaml`,
+`harfbuzzjs`, whose wasm the bundle inlines, `react`, `react-dom`, `scheduler`, `radix-ui` and `cmdk` with their own
+dependencies, and `tailwindcss` with its `@tailwindcss/` build packages, which compile `app.css`; each is named in the
+dashboard's or the bundle's `THIRD-PARTY-LICENSES.txt`) fail CI until someone runs `bun run build` on the branch and
+commits. A `harfbuzzjs` update also needs its pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts`
+updated. The bundle uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself
+(`packages/action/src/workflow.ts`) rather than bundling the Actions toolkit and its HTTP client.
 
 ### The dashboard
 
@@ -551,7 +551,7 @@ button's menu, gives the lines to put under its `cards:` line that would publish
 clipboard.
 
 The header's Background menu, on every page, puts a background behind the dashboard: the page's glow, or an animated one
-in the studio's chosen preset's colors (on the Overview, your published look's): Shape waves, Tallied's own, and CRT
+in the studio's chosen preset's colors (elsewhere, your published look's): Shape waves, Tallied's own, and CRT
 warp, Pixel blast and Faulty terminal from [React Bits](https://github.com/DavidHDev/react-bits), vendored unchanged
 below a header naming their source, under its MIT + Commons Clause license in
 `packages/dashboard/src/backgrounds/react-bits/`. None follows the pointer, and each keeps still with reduced motion.
