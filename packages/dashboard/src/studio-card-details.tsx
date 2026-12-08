@@ -59,9 +59,13 @@ export function CardDetails({
   return (
     <Popover>
       <PopoverTrigger
-        aria-label="About this card"
-        className="glass flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-text normal-case"
+        aria-label={published === undefined ? "About this card" : "About this card, not published yet"}
+        className="glass relative flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-text normal-case"
       >
+        {/* Not published yet: on a phone, where the line beside it has no room for the words, a dot in the accent. */}
+        {published === undefined ? null : (
+          <span aria-hidden="true" className="absolute top-0 right-0 size-3 rounded-full bg-accent wide:hidden" />
+        )}
         <svg
           viewBox="0 0 24 24"
           fill="none"

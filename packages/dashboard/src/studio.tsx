@@ -125,7 +125,10 @@ export default function Studio({
                 <span className="hidden wide:inline">{where} · </span>
                 {scale}
                 {/* The snippet's image is always tallied.yml's look: say so when this one isn't it. */}
-                {settings === undefined ? null : <span className="text-accent"> · not published yet</span>}
+                {/* On a phone there's no room on this line: the info button carries it as a dot instead. */}
+                {settings === undefined ? null : (
+                  <span className="hidden text-accent wide:inline"> · not published yet</span>
+                )}
               </span>
               {shown === undefined ? null : (
                 <span className="flex shrink-0 items-center gap-3 whitespace-nowrap">

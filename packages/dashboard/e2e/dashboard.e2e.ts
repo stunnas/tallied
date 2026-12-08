@@ -534,7 +534,17 @@ test.describe("the Card studio", () => {
     // Picking the last one brings it into view.
     await choice(page, "Layout", "Ledger").click();
     await expect(choice(page, "Layout", "Ledger")).toBeInViewport({ ratio: 1 });
-    await page.getByRole("button", { name: "About this card" }).click();
+    // Another look: on a phone the line keeps to one row, and the info button says it isn't published yet.
+    await page.getByRole("button", { name: "Preset: Signal" }).click();
+    await page
+      .getByRole("dialog", { name: "All presets" })
+      .getByRole("option", { name: /^Ember/ })
+      .click();
+    // Its text also holds the parts kept for wider screens, hidden here.
+    const line = page.getByText(/shown (1:1|at \d+%)/i).first();
+    await expect(line).toBeVisible();
+    expect((await line.boundingBox())?.height).toBeLessThan(24);
+    await page.getByRole("button", { name: "About this card, not published yet" }).click();
     const panel = page.getByRole("dialog", { name: "About this card" });
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
@@ -548,7 +558,7 @@ test.describe("the Card studio", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
-    const about = page.getByRole("button", { name: "About this card" });
+    const about = page.getByRole("button", { name: /^About this card/ });
     const panel = page.getByRole("dialog", { name: "About this card" });
     for (const [width, file] of [
       ["Wide", "profile.svg"],
@@ -572,6 +582,7 @@ test.describe("the Card studio", () => {
     // Another look isn't the one the snippet's image is drawn in: the stage and the popover say so.
     await page.getByRole("button", { name: "Next preset" }).click();
     await expect(page.getByText("· not published yet")).toBeVisible();
+    await expect(about).toHaveAccessibleName("About this card, not published yet");
     await about.click();
     await expect(panel.getByRole("definition").nth(0)).toContainText(
       "Not published yet. The snippet's image is drawn in tallied.yml's look (Signal layout · Signal · Auto · Logos)",
