@@ -1,12 +1,14 @@
 // How the Card studio picks a preset. On a roomy screen: a column with the count, the All presets button, and a list
-// that goes round on a drum, the chosen preset in a glass band in the middle in its own accent, the rest turning away
+// that goes round on an arc, the chosen preset in the middle, largest, in its own accent and display face, the rest
+// tilting away
 // with previous and next buttons. The list is one listbox: the arrow keys move the choice (it follows focus, as the
 // arrows do), Home and End go to the first and last, and a click picks a row; each row says its place in the presets'
 // order, not on screen. The faded ends are only a look: every name is at full contrast once it's chosen, and in the
 // All presets menu. On a smaller screen: one button with the chosen preset's swatch and name, which opens the menu.
-import type { Mode, Preset } from "@tallied/render-cards";
+import { type Mode, type Preset, STYLES } from "@tallied/render-cards";
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
+import { usePresetFace } from "./studio-preset-face.ts";
 import { PresetMenu, Swatch } from "./studio-preset-menu.tsx";
 import { PRESET_ORDER, presetRow, stepPreset } from "./studio-presets.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
@@ -103,6 +105,10 @@ function offsetOf(row: Preset, chosen: Preset): number {
 
 /** The rows shown on each side of the chosen one; the rest are hidden until the wheel turns them in. */
 const SHOWN = 4;
+/** Each row's size by its distance from the chosen one, as the type scale's heading, title, body and label sizes. */
+const SCALES = (["heading", "title", "body", "label"] as const).map(
+  (style) => STYLES[style].size / STYLES.heading.size,
+);
 /** The roomy screen's preset column: a wheel that goes round, turned by scrolling over it, by keys and by the arrows. */
 export function PresetColumn({
   preset,
@@ -114,6 +120,8 @@ export function PresetColumn({
   readonly onChange: (preset: Preset) => void;
 }) {
   const id = useId();
+  // The chosen name in its own preset's display face, once loaded.
+  const face = usePresetFace(preset);
   const n = PRESET_ORDER.length;
   const wheel = useRef<HTMLDivElement>(null);
   // Each row's offset at the last render, so a row going round from one end to the other moves at once.
@@ -187,11 +195,6 @@ export function PresetColumn({
         className="rounded-md studio-fit:min-h-0 studio-fit:flex-1"
       >
         <div className="preset-drum fade-ends relative h-preset-list overflow-hidden studio-fit:h-full">
-          {/* The lens the chosen preset turns into: a glass band across the drum's middle. */}
-          <div
-            aria-hidden="true"
-            className="glass pointer-events-none absolute inset-x-0 top-1/2 h-preset-row -translate-y-1/2 rounded-full"
-          />
           {PRESET_ORDER.map((p) => {
             const row = presetRow(p, scheme);
             const offset = offsets.get(p) ?? 0;
@@ -220,7 +223,10 @@ export function PresetColumn({
                 style={
                   {
                     "--offset": offset,
+                    "--d": distance,
+                    "--scale": SCALES[Math.min(distance, SCALES.length - 1)],
                     ...(chosen ? { color: row.accent } : {}),
+                    ...(chosen && face !== undefined ? { fontFamily: `"${face}", var(--font-display)` } : {}),
                   } as CSSProperties
                 }
               >

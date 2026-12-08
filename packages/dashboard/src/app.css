@@ -77,29 +77,30 @@
   color: color-mix(in srgb, var(--text) var(--dimmed), var(--page));
 }
 
-/* The Card studio's preset wheel is a drum seen side on: its rows sit round a cylinder, preset-angle apart, at the
-   radius that sets them a row's height apart where they face you, so the rows above and below the chosen one turn
-   away and shrink into the distance. preset-drum is the wheel's box, which gives the depth. */
+/* The Card studio's preset wheel: an arc of names that opens to the right, the chosen one furthest left, largest and
+   glowing in its own accent, tilting back like a drum's rows as they go up or down. preset-drum is the wheel's box,
+   which gives the tilt its depth, seen from the names' left edge so they don't lean. */
 @utility preset-drum {
-  --preset-radius: calc(var(--spacing-preset-row) / (2 * sin(var(--preset-angle) / 2)));
-  perspective: calc(var(--preset-radius) * 3);
-  transform-style: preserve-3d;
+  perspective: calc(var(--spacing-preset-row) * 10);
+  perspective-origin: left center;
 }
 
-/* A row of the wheel: --offset rows from the chosen preset (in the middle), turned that many steps round the drum. A
-   new choice rolls every row and pops the chosen one larger, with the token file's easing; with reduced motion they
-   move at once. A row that goes round from one end to the other moves at once too (preset-row-jump), unseen behind. */
+/* A row of the wheel: --offset rows from the chosen preset (in the middle), --d of them away, set right on the arc by
+   the square of that, tilted back by preset-angle a row, and scaled to its size (--scale). A new choice rolls every
+   row and pops the chosen one larger, with the token file's easing; with reduced motion they move at once. A row that
+   goes round from one end to the other moves at once too (preset-row-jump), rather than across the list. */
 @utility preset-row {
   position: absolute;
   top: 50%;
-  left: 50%;
+  left: 0;
   height: var(--spacing-preset-row);
   margin-top: calc(var(--spacing-preset-row) / -2);
-  transform-origin: center;
-  backface-visibility: hidden;
-  /* Centered on the drum, as wide as its name. */
-  transform: translateX(-50%) translateZ(calc(var(--preset-radius) * -1))
-    rotateX(calc(var(--offset) * var(--preset-angle) * -1)) translateZ(var(--preset-radius)) scale(var(--pop, 1));
+  transform-origin: left center;
+  transform: translate(
+      calc(var(--spacing-preset-arc) * var(--d) * var(--d)),
+      calc(var(--offset) * var(--spacing-preset-row))
+    )
+    rotateX(calc(var(--offset) * var(--preset-angle) * -1)) scale(calc(var(--scale) * var(--pop, 1)));
   transition:
     transform var(--duration-base) var(--ease-preset-pop),
     opacity var(--duration-base) var(--ease-standard),
@@ -117,6 +118,7 @@
    as it turns in. */
 @utility preset-row-chosen {
   --pop: var(--preset-chosen);
+  text-shadow: 0 0 var(--spacing-5) color-mix(in srgb, currentColor var(--glow-total), transparent);
 }
 
 /* A toast comes up from the bottom and leaves to the right (or the way it was swiped), as Radix's states mark it. */

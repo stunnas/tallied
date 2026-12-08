@@ -185,6 +185,7 @@ export function dashboardTokens() {
       trophyGrid: d("trophy-grid-height"),
       presetList: d("preset-list-height"),
       presetRow: d("preset-row"),
+      presetArc: d("preset-arc"),
       thumbWidth: d("thumb-width"),
       thumbHeight: d("thumb-height"),
     },
@@ -204,7 +205,7 @@ export function dashboardTokens() {
       if (n < 100 || n > 200) throw new Error("tallied.studio.preset-chosen isn't between 100 and 200.");
       return n;
     })(),
-    // The angle between the wheel's rows, round its drum, in degrees.
+    // How far each of the wheel's rows tilts back from the last, in degrees.
     presetAngle: (() => {
       const n = number(
         "tallied.studio.preset-angle",

@@ -11,7 +11,7 @@ import { here } from "./site.ts";
 import { fontFiles } from "./studio-fonts.ts";
 import { logoFiles, logoSource } from "./studio-logos.ts";
 
-const FONTS = fontFiles(here());
+export const FONTS = fontFiles(here());
 const LOGOS = logoSource(here(), logoFiles());
 
 /** A drawn card: its image, alt text and size in px. */
