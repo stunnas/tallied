@@ -144,6 +144,9 @@ describe("iconSvg", () => {
     expect(icon).toContain(`stroke="${tokenColor("dashboard.mark-stroke")}"`);
     expect(icon).toContain(`stroke="${tokenColor("dashboard.mark-strike")}"`);
     expect(icon.match(/<line /g)).toHaveLength(MARK.tallies.lines.length + 1);
+    expect(icon).toContain(
+      `<circle cx="${MARK.stop.cx}" cy="${MARK.stop.cy}" r="${MARK.stop.r}" fill="${tokenColor("dashboard.mark-strike")}"/>`,
+    );
   });
 
   test("is the file the build ships", () => {

@@ -37,7 +37,7 @@ const CHEVRON = {
 
 /** The Tallied mark (mark.ts), in its fixed colors in both modes (the token file's dashboard group). */
 function Mark() {
-  const { square, stroke, tallies, strike } = MARK;
+  const { square, stroke, tallies, strike, stop } = MARK;
   const [x1, y1, x2, y2] = strike.line;
   return (
     <svg className="size-mark" viewBox={MARK.viewBox} aria-hidden="true">
@@ -50,7 +50,7 @@ function Mark() {
         className="fill-mark-square"
       />
       <path d={stroke.d} fill="none" className="stroke-mark-stroke" strokeWidth={stroke.width} strokeLinecap="round" />
-      <g className="stroke-mark-square" strokeWidth={tallies.width}>
+      <g className="stroke-mark-stroke" strokeWidth={tallies.width} strokeLinecap="round">
         {tallies.lines.map(([a, b, c, d]) => (
           <line key={`${a},${b}`} x1={a} y1={b} x2={c} y2={d} />
         ))}
@@ -64,6 +64,7 @@ function Mark() {
         strokeWidth={strike.width}
         strokeLinecap="round"
       />
+      <circle cx={stop.cx} cy={stop.cy} r={stop.r} className="fill-mark-strike" />
     </svg>
   );
 }

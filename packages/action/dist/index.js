@@ -35194,10 +35194,10 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "92786b25d53c1f53a6c86cfc854515def845d1e8377a7a3db23e1d4079f6c4f1",
-  "app.js": "0dee23a269aa1c16a140430e45508276d37cbf8abb5b8f303e1aab3b1d0cdb61",
+  "app.css": "ca2288415f4c0089715d9f5c6d7e969ceac1be85db8870f718299ece4b864524",
+  "app.js": "ea5fd1aabc05101a4e634c302f2f4ae2bee0ccf9e87c81999b76381753952120",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
-  "icon.svg": "fe0500a4e599c253b65059e085cab518e56b8d262992c479d1b778202d8be116",
+  "icon.svg": "0d3858e7e6dc4fdc11d1735eb689b49d0c92eeec86f85018b6eec1857e967f87",
   "index.html": "379e6591aef72df7051523828f1b4fbb2732a3f47159f0f8d886ef98e1321a54",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
   "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
