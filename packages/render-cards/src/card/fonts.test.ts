@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { parse } from "opentype.js";
+import { LANGUAGE_LOGOS } from "../cards/language-logos.ts";
 import { chooseFace } from "../fonts/faces.ts";
 import { chainFor } from "./fonts.ts";
 import { PRESETS, TYPE_STYLES } from "./theme.ts";
@@ -17,10 +18,24 @@ const fontAt = (path: string) => {
   return font;
 };
 
-/** The signs Tallied's own card words use beyond ASCII: the middle dot between facts, the em dash, the ellipsis. */
-const SIGNS = ["·", "—", "…"];
+/**
+ * Every sign a card draws beyond ASCII: the middle dot between facts, the em dash, the ellipsis, and the marks some
+ * logos' owners ask for after a language's name (™, ®), taken from the logos themselves so the list can't drift.
+ * (Logo credits, which may hold ©, are only in a card's metadata, never drawn.)
+ */
+const SIGNS = [
+  "·",
+  "—",
+  "…",
+  ...new Set(
+    Object.values(LANGUAGE_LOGOS).flatMap((logo) =>
+      logo.color === "own" && logo.mark !== undefined ? [logo.mark] : [],
+    ),
+  ),
+];
 
-test("every preset's chain of faces draws ASCII and Tallied's signs, in every type style", () => {
+test("every preset's chain of faces draws ASCII and every sign a card draws, in every type style", () => {
+  expect(SIGNS).toEqual(expect.arrayContaining(["™", "®"]));
   // So a card holding only ASCII names (Linguist's languages, GitHub's repos and logins) and Tallied's own words needs
   // no font from elsewhere, which the dashboard's Card studio relies on: it gives the renderer none.
   const ascii = Array.from({ length: 0x7f - 0x20 }, (_, i) => String.fromCharCode(0x20 + i));
