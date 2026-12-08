@@ -644,6 +644,7 @@ would draw it in one color or tint it draws the three-dot mark instead.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 With `logo` marks, every other language keeps the three-dot mark.
+
 Three of the dashboard's animated backgrounds, CRT warp, Pixel blast and Faulty terminal, are
 [React Bits](https://github.com/DavidHDev/react-bits)' components by David Haz, kept in
 `packages/dashboard/src/backgrounds/react-bits/` under their MIT + Commons Clause license (`LICENSE.md` there; the source
