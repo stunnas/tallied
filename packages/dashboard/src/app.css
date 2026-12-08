@@ -85,8 +85,8 @@
   perspective-origin: left center;
 }
 
-/* A row of the wheel: --offset rows from the chosen preset (in the middle), --d of them away, set right on the arc by
-   the square of that, tilted back by preset-angle a row, and scaled to its size (--scale). A new choice rolls every
+/* A row of the wheel: --offset rows from the chosen preset (in the middle), set right on the arc by --reach (steeper
+   toward the ends), tilted back by preset-angle a row, and scaled to its size (--scale). A new choice rolls every
    row and pops the chosen one larger, with the token file's easing; with reduced motion they move at once. A row that
    goes round from one end to the other moves at once too (preset-row-jump), rather than across the list. */
 @utility preset-row {
@@ -96,10 +96,7 @@
   height: var(--spacing-preset-row);
   margin-top: calc(var(--spacing-preset-row) / -2);
   transform-origin: left center;
-  transform: translate(
-      calc(var(--spacing-preset-arc) * var(--d) * var(--d)),
-      calc(var(--offset) * var(--spacing-preset-row))
-    )
+  transform: translate(calc(var(--spacing-preset-arc) * var(--reach)), calc(var(--offset) * var(--spacing-preset-row)))
     rotateX(calc(var(--offset) * var(--preset-angle) * -1)) scale(calc(var(--scale) * var(--pop, 1)));
   transition:
     transform var(--duration-base) var(--ease-preset-pop),

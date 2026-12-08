@@ -500,6 +500,26 @@ test.describe("the Card studio", () => {
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
   });
 
+  test("keeps the layouts on one line on a narrow phone, and its card info inside the window", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const tops = await page
+      .getByRole("group", { name: "Layout", exact: true })
+      .getByRole("button")
+      .evaluateAll((words) => words.map((word) => Math.round(word.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    // Picking the last one brings it into view.
+    await choice(page, "Layout", "Ledger").click();
+    await expect(choice(page, "Layout", "Ledger")).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "About this card" }).click();
+    const panel = page.getByRole("dialog", { name: "About this card" });
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box !== null && box.x >= 0 && box.x + box.width <= 320).toBe(true);
+    expect(await page.evaluate(overflowing)).toEqual([]);
+  });
+
   test("shows the card's file, alt text and snippet from the button beside its size, at either width", async ({
     page,
   }) => {

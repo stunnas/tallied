@@ -44,7 +44,10 @@ export function PopoverContent({
         aria-label={label}
         collisionPadding={16}
         onKeyDown={tabOut}
-        className={`pop-motion z-20 w-screen ${size === "wide" ? "max-w-problem" : "max-w-preset-menu"} rounded-lg border border-border bg-card p-3 text-text shadow-2`}
+        // Never wider or taller than the room Radix finds for it beside the window's edges; past that it scrolls.
+        className={`pop-motion z-20 max-h-(--radix-popover-content-available-height) w-(--radix-popover-content-available-width) overflow-y-auto ${
+          size === "wide" ? "max-w-problem" : "max-w-preset-menu"
+        } rounded-lg border border-border bg-card p-3 text-text shadow-2`}
       >
         {children}
       </Primitive.Content>

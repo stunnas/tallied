@@ -121,12 +121,14 @@ export default function Studio({
             <LayoutWords value={layout} onChange={setLayout} />
             <div className={`flex items-center justify-between gap-4 ${LABEL}`}>
               <span>
-                {where} · {scale}
+                {/* On a phone the width is the toggle's, so the line starts at the scale. */}
+                <span className="hidden wide:inline">{where} · </span>
+                {scale}
                 {/* The snippet's image is always tallied.yml's look: say so when this one isn't it. */}
                 {settings === undefined ? null : <span className="text-accent"> · not published yet</span>}
               </span>
               {shown === undefined ? null : (
-                <span className="flex items-center gap-3">
+                <span className="flex shrink-0 items-center gap-3 whitespace-nowrap">
                   {shown.width} × {shown.height}
                   <CardDetails
                     file={address.pathname.split("/").at(-1) ?? ""}

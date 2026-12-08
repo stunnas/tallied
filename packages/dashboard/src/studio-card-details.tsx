@@ -55,11 +55,12 @@ export function CardDetails({
       </code>,
     ],
   ] as const;
+  // On a phone each label sits over its value, so the text has the panel's whole width.
   return (
     <Popover>
       <PopoverTrigger
         aria-label="About this card"
-        className="glass flex size-round cursor-pointer items-center justify-center rounded-full text-text normal-case"
+        className="glass flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-text normal-case"
       >
         <svg
           viewBox="0 0 24 24"
@@ -74,11 +75,11 @@ export function CardDetails({
         </svg>
       </PopoverTrigger>
       <PopoverContent label="About this card" size="wide">
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-4 p-2">
+        <dl className="grid grid-cols-1 gap-x-5 gap-y-2 p-2 wide:grid-cols-[auto_minmax(0,1fr)] wide:gap-y-4">
           {rows.map(([term, value]) => (
             <div key={term} className="contents">
               <dt className={`${LABEL} pt-1`}>{term}</dt>
-              <dd className="min-w-0">{value}</dd>
+              <dd className="mb-3 min-w-0 wide:mb-0">{value}</dd>
             </div>
           ))}
         </dl>

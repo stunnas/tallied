@@ -223,7 +223,10 @@ export function PresetColumn({
                 style={
                   {
                     "--offset": offset,
-                    "--d": distance,
+                    // How far right on the arc: the square of the distance, steepening toward the ends (by its cube), so
+                    // the rows near the chosen one stay close and the far ones swing out. A hidden row waits where the
+                    // last one shown is, so it comes in from there.
+                    "--reach": Math.min(distance, SHOWN) ** 2 * (1 + Math.min(distance, SHOWN) / 2),
                     "--scale": SCALES[Math.min(distance, SCALES.length - 1)],
                     ...(chosen ? { color: row.accent } : {}),
                     ...(chosen && face !== undefined ? { fontFamily: `"${face}", var(--font-display)` } : {}),

@@ -7,7 +7,10 @@ import { LABEL } from "./classes.ts";
 import { nameOf } from "./studio-presets.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
-/** The layouts as large words: the chosen one in the text color, the others dimmed. */
+/**
+ * The layouts as large words, on one line: the chosen one in the text color, the others dimmed. Where they don't fit (a
+ * phone), the line scrolls sideways on its own, and the chosen one is brought into view.
+ */
 export function LayoutWords({
   value,
   onChange,
@@ -16,14 +19,20 @@ export function LayoutWords({
   readonly onChange: (layout: CardLook["layout"]) => void;
 }) {
   return (
-    <fieldset className="flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-2">
+    <fieldset
+      data-scrolls-sideways
+      className="-mx-5 flex min-w-0 items-baseline gap-6 overflow-x-auto whitespace-nowrap px-5 wide:mx-0 wide:px-0"
+    >
       <legend className="sr-only">Layout</legend>
       {CARD_LAYOUTS.map((layout) => (
         <button
           key={layout}
           type="button"
           aria-pressed={layout === value}
-          onClick={() => onChange(layout)}
+          onClick={(event) => {
+            onChange(layout);
+            event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }}
           className={`cursor-pointer type-layout-word wide:type-hero-figure ${layout === value ? "text-text" : "dimmed"}`}
         >
           {nameOf(layout)}
