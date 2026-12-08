@@ -1,0 +1,19 @@
+{
+  "source": "https://github.com/DavidHDev/react-bits",
+  "commit": "c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3",
+  "license": "LICENSE.md",
+  "files": {
+    "CRTWarp.tsx": {
+      "from": "public/r/CRTWarp-TS-TW.json",
+      "bodySha256": "5d10afbbab872f825420a72be37a74e302e37ee2e27ceb52ff41594f1ad497b1"
+    },
+    "PixelBlast.tsx": {
+      "from": "public/r/PixelBlast-TS-TW.json",
+      "bodySha256": "ec7e20905318c5ad16e3a20031be980866064990523689f08d3953da41804342"
+    },
+    "FaultyTerminal.tsx": {
+      "from": "public/r/FaultyTerminal-TS-TW.json",
+      "bodySha256": "987a05c9c53fb015ce368832859db8965f26442256e4bb14b4a34da43ec46990"
+    }
+  }
+}
