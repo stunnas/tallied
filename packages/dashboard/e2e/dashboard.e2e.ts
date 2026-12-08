@@ -633,7 +633,7 @@ test.describe("the Card studio", () => {
     const strip = page.getByRole("group", { name: "Card", exact: true });
     await expect(strip.getByRole("button")).toHaveCount(8);
     await expect(choice(page, "Card", "Profile")).toHaveAttribute("aria-pressed", "true");
-    // Each card's picture arrives once the stage's card is drawn.
+    // Each card's picture arrives once the stage has settled.
     await expect(strip.locator("img")).toHaveCount(8, { timeout: 30_000 });
     const pictures = () => strip.locator("img").evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).src));
     const first = await pictures();

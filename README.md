@@ -554,8 +554,9 @@ are under 2 MB). Each run also publishes every font render-cards ships, at `dash
 own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
 so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every
 font and logo against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's
-owner. The studio doesn't download the fonts a run uses for other scripts: the cards it draws show only ASCII
-(Linguist's language names, GitHub's repo names and logins, and Tallied's own words).
+owner. The studio doesn't download the fonts a run uses for other scripts, and its cards need none: they show names
+in ASCII (Linguist's language names, GitHub's repo names and logins) and Tallied's own words and signs (such as · and
+—), which every preset's faces draw.
 
 The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and a
 Content-Security-Policy allows only the site's own files. It also allows `'wasm-unsafe-eval'`, so the studio can compile

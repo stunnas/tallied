@@ -6,9 +6,10 @@
 // toggles and the Copy buttons; on a roomy screen the preset column beside it, and elsewhere a preset button; below,
 // the filmstrip of every card. The glow behind the page takes the chosen preset's colors. A drawn card is shown as an
 // image from a blob: URL the page makes itself (studio-draw.ts), so its SVG never joins the page; the last one stays
-// shown while the next draws. The studio gives the renderer no downloaded fonts for other scripts; it doesn't need
-// them, since the cards it draws show only ASCII: Linguist's language names, GitHub's repo names and logins, and
-// Tallied's own words. (Group labels, which may be in any script, are on scoped cards only, which it doesn't draw.)
+// shown while the next draws. The studio gives the renderer no downloaded fonts for other scripts, and its cards need
+// none: they show names in ASCII (Linguist's language names, GitHub's repo names and logins) and Tallied's own words
+// and signs (such as · and —), which every preset's faces draw (render-cards' card/fonts.test.ts checks each). Group
+// labels, which may be in any script, are on scoped cards only, which the studio doesn't draw.
 import { CARD_MODES, CARD_NAMES, type DataFile, type LookFile } from "@tallied/core";
 import { CARD_WIDTHS, type CardLook, type CardWidth } from "@tallied/render-cards";
 import type { DrawnCardName } from "@tallied/render-cards/spec";
