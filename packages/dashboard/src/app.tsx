@@ -22,18 +22,19 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Backdrop, pageTint, saveBackdrop, savedBackdrop, type Tint } from "./backdrops.ts";
+import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type Tint } from "./backdrops.ts";
 import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
-import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { type LookLoaded, loadLook } from "./studio-look.ts";
 import { tabFor } from "./tabs.ts";
+import { useScheme } from "./theme.ts";
+import { ThemeMenu } from "./theme-menu.tsx";
 import { TrophyPanel } from "./trophy-panel.tsx";
 
 /** A figure's row: a hairline above, its label, then its value. */
@@ -176,8 +177,9 @@ function Header({
           Card studio
         </a>
       </nav>
-      <span className="flex justify-end wide:col-start-3 wide:row-start-1">
+      <span className="flex justify-end gap-3 wide:col-start-3 wide:row-start-1">
         <BackgroundMenu value={backdrop} onChange={onBackdrop} />
+        <ThemeMenu />
       </span>
     </header>
   );
@@ -408,7 +410,8 @@ export function App() {
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
   // The Card studio's chosen preset's colors while it's open; the page's otherwise.
   const [tint, setTint] = useState<Tint | undefined>(undefined);
-  const light = useMedia("(prefers-color-scheme: light)");
+  const scheme = useScheme();
+  const light = scheme === "light";
   const pickBackdrop = useCallback((next: Backdrop) => {
     setBackdrop(next);
     saveBackdrop(next);
@@ -425,9 +428,10 @@ export function App() {
     document.title = TITLES[page];
   }, [page]);
   useEffect(() => {
-    if (page !== "studio" || look !== undefined) return;
+    // The look is for the studio, and for an animated background, which takes its preset's colors on the Overview.
+    if ((page !== "studio" && backdrop === "glow") || look !== undefined) return;
     // The boundary shows the failure when the studio renders; this only starts the download early.
-    loadStudio().catch(() => undefined);
+    if (page === "studio") loadStudio().catch(() => undefined);
     // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void loadLook(lookUrl(here()), here())
       .catch((error: unknown): LookLoaded => {
@@ -435,7 +439,7 @@ export function App() {
         return { ok: false, problem: "cards/look.json couldn't be read.", hint: "Reload the page." };
       })
       .then(setLook);
-  }, [page, look]);
+  }, [page, look, backdrop]);
   useEffect(() => {
     // load() turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void load(dataUrl(here()))
@@ -455,7 +459,13 @@ export function App() {
         <Quietly>
           <Suspense fallback={null}>
             {/* The scheme is a key, so the page's colors are read again when it changes. */}
-            <BackdropLayer key={String(light)} backdrop={backdrop} tint={tint ?? pageTint()} light={light} />
+            <BackdropLayer
+              key={scheme}
+              backdrop={backdrop}
+              // The studio's chosen preset; elsewhere the published look's (tallied.yml's), as the Overview's cards are.
+              tint={tint ?? (look?.ok === true ? presetTint(look.look.cards.preset, scheme) : undefined) ?? pageTint()}
+              light={light}
+            />
           </Suspense>
         </Quietly>
       )}

@@ -44,7 +44,13 @@ export function saveBackdrop(backdrop: Backdrop): void {
   }
 }
 
-/** The page's own colors, from theme.css: what a background takes away from the Card studio. */
+/** The tint of a preset by name in a scheme, from the build's table (PRESET_TINTS), or undefined for an unknown one. */
+export function presetTint(preset: string, scheme: "light" | "dark"): Tint | undefined {
+  const tints = JSON.parse(PRESET_TINTS) as Readonly<Record<string, Readonly<Record<"light" | "dark", Tint>>>>;
+  return Object.hasOwn(tints, preset) ? tints[preset]?.[scheme] : undefined;
+}
+
+/** The page's own colors, from theme.css: what a background takes where there's no preset to take. */
 export function pageTint(): Tint {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(name).trim();

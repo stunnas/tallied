@@ -371,7 +371,7 @@ test.describe("the Card studio", () => {
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Signal");
     await expect(page.getByText("Preset · 1 / 12")).toBeVisible();
     // The card at its real size, with its size beside it.
-    await expect(page.getByText(/^In a profile README · shown (1:1|at \d+)$/)).toBeVisible();
+    await expect(page.getByText(/^In a profile README · shown (1:1|at \d+%)$/)).toBeVisible();
     const size = await drawnCard(page).evaluate(
       (img: HTMLImageElement) => `${img.getAttribute("width")} × ${img.getAttribute("height")}`,
     );
@@ -496,25 +496,35 @@ test.describe("the Card studio", () => {
     // A phone picks its preset from one button, which opens the same menu; the list is for roomy screens.
     await expect(page.getByRole("button", { name: "Preset: Signal" })).toBeVisible();
     await expect(presets(page)).toHaveCount(0);
-    await expect(page.getByText(/^Narrow card · shown at \d+$/)).toBeVisible();
+    await expect(page.getByText(/^Narrow card · shown at \d+%$/)).toBeVisible();
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
-    // A phone has no room beside the card for its details.
-    await expect(page.getByRole("term")).toHaveCount(0);
   });
 
-  test("shows the narrow card's file, alt text and snippet beside it where there's room", async ({ page }) => {
+  test("shows the card's file, alt text and snippet from the button beside its size, at either width", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("term")).toHaveCount(0);
-    await toggle(page, "Width", "Narrow").click();
-    await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
-    const details = page.getByRole("definition");
-    await expect(page.getByRole("term")).toHaveText(["File", "Alt text", "Snippet"]);
-    await expect(details.nth(0)).toHaveText("profile-narrow.svg");
-    await expect(details.nth(1)).toHaveText((await drawnCard(page).getAttribute("alt")) ?? "");
-    await expect(details.nth(2)).toContainText('-narrow.svg" alt="@octo-cat, past year: ');
-    expect(await page.evaluate(overflowing)).toEqual([]);
+    const about = page.getByRole("button", { name: "About this card" });
+    const panel = page.getByRole("dialog", { name: "About this card" });
+    for (const [width, file] of [
+      ["Wide", "profile.svg"],
+      ["Narrow", "profile-narrow.svg"],
+    ] as const) {
+      await toggle(page, "Width", width).click();
+      await expect(page.getByText(/· shown (1:1|at \d+%)$/)).toBeVisible();
+      await about.click();
+      await expect(panel.getByRole("term")).toHaveText(["File", "Alt text", "Snippet"]);
+      const details = panel.getByRole("definition");
+      await expect(details.nth(0)).toHaveText(file);
+      await expect(details.nth(1)).toHaveText((await drawnCard(page).getAttribute("alt")) ?? "");
+      await expect(details.nth(2)).toContainText(`/${file}" alt="@octo-cat, past year: `);
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(about).toBeFocused();
+    }
   });
 
   test("steps through the presets with the arrows and the keys, going round, and the glow follows", async ({
@@ -797,6 +807,36 @@ test.describe("the Card studio", () => {
     await expect.poll(glow).not.toBe("none");
     await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
+  });
+
+  test("the Theme menu puts the page in light or dark over the system's, keeps it, and gives it back", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/full/dashboard/");
+    const menu = page.getByRole("button", { name: /^Theme: / });
+    const pageColor = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await expect(menu).toHaveAccessibleName("Theme: System");
+    const dark = await pageColor();
+    await menu.click();
+    await page.getByRole("menuitemradio", { name: "Light" }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(menu).toHaveAccessibleName("Theme: Light");
+    await expect.poll(pageColor).not.toBe(dark);
+    const light = await pageColor();
+    await page.reload();
+    await expect(menu).toHaveAccessibleName("Theme: Light");
+    expect(await pageColor()).toBe(light);
+    // Dark wins over a light system too.
+    await page.emulateMedia({ colorScheme: "light" });
+    await menu.click();
+    await page.getByRole("menuitemradio", { name: "Dark" }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect.poll(pageColor).toBe(dark);
+    await menu.click();
+    await page.getByRole("menuitemradio", { name: "System" }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect.poll(pageColor).toBe(light);
   });
 
   test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {
