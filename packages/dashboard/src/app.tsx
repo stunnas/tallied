@@ -392,12 +392,16 @@ export function App() {
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
-  // The Card studio's chosen preset's colors while it's open; the page's otherwise.
+  // The Card studio's chosen preset's colors while it's open, else undefined (the background then falls back as
+  // backdrops.ts' Tint says).
   const [tint, setTint] = useState<Tint | undefined>(undefined);
   const scheme = useScheme();
   const light = scheme === "light";
   // Some backgrounds read the reduced-motion setting once, so a change mounts the background again.
   const still = useMedia("(prefers-reduced-motion: reduce)");
+  // The page's own colors, read again only when the scheme changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the scheme is when theme.css's colors change
+  const pageColors = useMemo(pageTint, [scheme]);
   const pickBackdrop = useCallback((next: Backdrop) => {
     setBackdrop(next);
     saveBackdrop(next);
@@ -449,7 +453,7 @@ export function App() {
               key={`${scheme} ${still}`}
               backdrop={backdrop}
               // The studio's chosen preset; elsewhere the published look's (tallied.yml's), as the Overview's cards are.
-              tint={tint ?? (look?.ok === true ? presetTint(look.look.cards.preset, scheme) : undefined) ?? pageTint()}
+              tint={tint ?? (look?.ok === true ? presetTint(look.look.cards.preset, scheme) : undefined) ?? pageColors}
               light={light}
             />
           </Suspense>

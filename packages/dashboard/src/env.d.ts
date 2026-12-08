@@ -9,7 +9,7 @@
 //   from preset to { light, dark }, each { accent, play, page };
 // - MENU_OFFSET, MENU_EDGE: how far a menu or popover sits from its button and keeps from the window's edges, in px
 //   (space.4 and space.5);
-// - BACKDROP_FPS: the frames a second an animated background draws at most;
+// - BACKDROP_FPS: the frames a second CRT warp and Shape waves draw at most (the other two draw every refresh);
 // - SHAPE_WAVES_CELL: Shape waves' grid cell, in px.
 declare const NARROW_MEDIA: string;
 declare const ROOMY_MEDIA: string;

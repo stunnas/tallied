@@ -43,6 +43,7 @@ export default function BackdropLayer({
           backgroundColor={tint.page}
           lightMode={light}
           changeOnClick={false}
+          mouseReact={false}
           intro={false}
           fps={BACKDROP_FPS}
           dpr={1}

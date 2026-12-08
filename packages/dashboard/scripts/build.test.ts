@@ -30,6 +30,15 @@ import {
 
 const BUILT = new URL("../../action/dist/dashboard/", import.meta.url);
 
+/** `a` laid over `b` at `t` (0 to 1), both #rrggbb. */
+const mix = (a: string, b: string, t: number) =>
+  `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(Number.parseInt(a.slice(i, i + 2), 16) * t + Number.parseInt(b.slice(i, i + 2), 16) * (1 - t)),
+    )
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")}`;
+
 describe("dashboardThemeCss", () => {
   test("sets every color role to Signal's color, dark first and light under prefers-color-scheme", () => {
     const css = dashboardThemeCss();
@@ -93,7 +102,7 @@ describe("tailwindTheme", () => {
       "--segment-fill: 8%;",
       "--dimmed: 60%;",
       "--thumb-dimmed: 0.55;",
-      "--backdrop-scrim: 80%;",
+      "--backdrop-scrim: 82%;",
       "--action-divider: 30%;",
       "--backdrop-glass-fill: 88%;",
       "--preset-chosen: 1.5;",
@@ -225,13 +234,6 @@ describe("iconSvg", () => {
 
 test("a layout not chosen keeps 3:1 for its large text over the page with any preset's glow behind it", () => {
   const share = dashboardTokens().studio.dimmed / 100;
-  const mix = (a: string, b: string, t: number) =>
-    `#${[1, 3, 5]
-      .map((i) =>
-        Math.round(Number.parseInt(a.slice(i, i + 2), 16) * t + Number.parseInt(b.slice(i, i + 2), 16) * (1 - t)),
-      )
-      .map((v) => v.toString(16).padStart(2, "0"))
-      .join("")}`;
   // The glow (app.css stage-glow) is the accent at the token's share at its centre, above the page's top left, fading
   // out by 70% of its radius. The layout names sit at least halfway out (about 3-8% at 390, 900 and 1440 px), so more
   // than 45% of the token's share never reaches them. If the token or the gradient's shape changes, measure again.
@@ -274,32 +276,20 @@ test("the primary action's text keeps the 6:1 the token file gives it on its fil
   ).toBeGreaterThanOrEqual(6);
 });
 
-test("over an animated background, the scrim keeps quiet text at 4.5:1 and a dimmed layout at 3:1, at worst", () => {
-  // The worst case: a background's pattern wholly behind a letter, in any preset's accent or play color, under the page
-  // color at the token's amount. (Text in the accent, and links, also have the page-colored halo there.)
+test("over an animated background, quiet text keeps 4.5:1 and a dimmed layout and the chosen name 3:1, even over white or black", () => {
+  // A background's brightest pixel can be any color, brighter than its preset's own (Faulty terminal's glow is), so the
+  // bound is white behind the light text of dark mode and black behind the dark text of light mode, wholly behind a
+  // letter, under the page color at the token's amount. The chosen preset's name is its accent, at a heading's size.
   const scrim = dashboardTokens().studio["backdrop-scrim"] / 100;
   const share = dashboardTokens().studio.dimmed / 100;
-  const mix = (a: string, b: string, t: number) =>
-    `#${[1, 3, 5]
-      .map((i) =>
-        Math.round(Number.parseInt(a.slice(i, i + 2), 16) * t + Number.parseInt(b.slice(i, i + 2), 16) * (1 - t)),
-      )
-      .map((v) => v.toString(16).padStart(2, "0"))
-      .join("")}`;
   for (const mode of ["dark", "light"] as const) {
     const page = colors("signal", mode);
+    const behind = mix(page["surface.page"], mode === "dark" ? "#ffffff" : "#000000", scrim);
     const dimmed = mix(page["text.default"], page["surface.page"], share);
+    expect([mode, contrastRatio(page["text.muted"], behind) >= 4.5]).toEqual([mode, true]);
+    expect([mode, contrastRatio(dimmed, behind) >= 3]).toEqual([mode, true]);
     for (const preset of PRESETS) {
-      for (const part of ["accent", "play"] as const) {
-        const behind = mix(page["surface.page"], colors(preset, mode)[part], scrim);
-        expect([mode, preset, part, contrastRatio(page["text.muted"], behind) >= 4.5]).toEqual([
-          mode,
-          preset,
-          part,
-          true,
-        ]);
-        expect([mode, preset, part, contrastRatio(dimmed, behind) >= 3]).toEqual([mode, preset, part, true]);
-      }
+      expect([mode, preset, contrastRatio(colors(preset, mode).accent, behind) >= 3]).toEqual([mode, preset, true]);
     }
   }
 });

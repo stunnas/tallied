@@ -122,7 +122,8 @@ export default function ShapeWaves({
     // At most BACKDROP_FPS frames a second: a frame comes round every refresh, and is drawn once enough time has passed.
     let last = Number.NEGATIVE_INFINITY;
     const loop = (now: number) => {
-      if (now - last >= 1000 / BACKDROP_FPS) {
+      // A millisecond's grace, so a refresh that comes a hair early still draws, rather than skipping to the next.
+      if (now - last >= 1000 / BACKDROP_FPS - 1) {
         last = now;
         draw(now);
       }
