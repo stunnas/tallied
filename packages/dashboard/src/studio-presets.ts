@@ -44,7 +44,7 @@ export function presetRow(preset: Preset, scheme: Mode): PresetRow {
     card: c["surface.card"],
     page: c["surface.page"],
     play: c.play,
-    faces: `${families.display} · ${families.text}`,
+    faces: families.display === families.text ? families.display : `${families.display} · ${families.text}`,
   };
 }
 

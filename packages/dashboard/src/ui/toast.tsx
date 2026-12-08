@@ -4,9 +4,12 @@
 import { Toast as Primitive } from "radix-ui";
 import type { ReactNode } from "react";
 
+/** How long a toast stays unless it says otherwise, in milliseconds: time to read a short message and a preview. */
+const TOAST_MS = 6000;
+
 export function ToastProvider({ children }: { readonly children: ReactNode }) {
   return (
-    <Primitive.Provider swipeDirection="right" duration={6000}>
+    <Primitive.Provider swipeDirection="right" duration={TOAST_MS}>
       {children}
       <Primitive.Viewport className="fixed right-0 bottom-0 z-30 flex w-screen max-w-preset-menu flex-col gap-3 p-5" />
     </Primitive.Provider>
@@ -20,7 +23,7 @@ export function Toast({
   children,
   duration,
 }: {
-  /** How long it stays, in milliseconds: the provider's 6 seconds unless given. */
+  /** How long it stays, in milliseconds: the provider's TOAST_MS unless given. */
   readonly duration?: number;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -38,7 +41,7 @@ export function Toast({
         <Primitive.Title className="type-label">{title}</Primitive.Title>
         <Primitive.Close
           aria-label="Close"
-          className="flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-muted"
+          className="flex size-touch shrink-0 cursor-pointer wide:size-round items-center justify-center rounded-full text-muted"
         >
           <svg
             viewBox="0 0 24 24"

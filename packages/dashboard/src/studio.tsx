@@ -181,7 +181,7 @@ export default function Studio({
               />
               <div className="ml-auto">
                 <CopyButtons
-                  ready={shown !== undefined && status === "drawn"}
+                  ready={shown !== undefined && settled && status === "drawn"}
                   snippet={snippet}
                   {...(settings === undefined ? {} : { settings, published })}
                 />

@@ -28,6 +28,10 @@ describe("the studio's presets", () => {
     const c = colors("synthwave", "light");
     expect(row.swatch).toEqual([c["surface.card"], c.accent, c.play, c["chart.3"]]);
     expect(row.faces).toBe(`${faceFamilies("synthwave").display} · ${faceFamilies("synthwave").text}`);
+    // A preset whose display and text faces are one family names it once.
+    const one = PRESET_ORDER.find((preset) => faceFamilies(preset).display === faceFamilies(preset).text);
+    expect(one).toBeDefined();
+    if (one !== undefined) expect(presetRow(one, "dark").faces).toBe(faceFamilies(one).display);
     expect(row.isDefault).toBe(false);
     expect(presetRow("signal", "dark").isDefault).toBe(true);
   });

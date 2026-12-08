@@ -71,6 +71,7 @@ export function Toggles<T extends string>({
       <ToggleGroup
         label={name ?? label}
         value={value}
+        options={options}
         onChange={onChange}
         className="segment-track flex gap-1 rounded-full p-1"
       >

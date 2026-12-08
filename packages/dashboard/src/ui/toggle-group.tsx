@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 export function ToggleGroup<T extends string>({
   label,
   value,
+  options,
   onChange,
   children,
   className = "",
@@ -14,6 +15,8 @@ export function ToggleGroup<T extends string>({
   /** The group's name for a screen reader. */
   readonly label: string;
   readonly value: T;
+  /** Every value a pill in it has, so a pick is checked rather than cast. */
+  readonly options: readonly T[];
   readonly onChange: (value: T) => void;
   readonly children: ReactNode;
   readonly className?: string;
@@ -25,7 +28,8 @@ export function ToggleGroup<T extends string>({
       value={value}
       // A pill already chosen stays chosen: there's always one.
       onValueChange={(next) => {
-        if (next !== "") onChange(next as T);
+        const picked = options.find((option) => option === next);
+        if (picked !== undefined) onChange(picked);
       }}
       className={className}
     >

@@ -60,7 +60,7 @@ export function CardDetails({
     <Popover>
       <PopoverTrigger
         aria-label={published === undefined ? "About this card" : "About this card, not published yet"}
-        className="glass relative flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-text normal-case"
+        className="glass relative flex size-touch shrink-0 wide:size-round cursor-pointer items-center justify-center rounded-full text-text normal-case"
       >
         {/* Not published yet: on a phone, where the line beside it has no room for the words, a dot in the accent. */}
         {published === undefined ? null : (

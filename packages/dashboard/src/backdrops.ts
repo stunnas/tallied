@@ -1,6 +1,7 @@
 // The dashboard's backgrounds, which the reader picks from the header's Background menu on any page: the page's own
 // glow, or an animated one (backdrop-layer.tsx, its own script, loaded only once one is picked). The choice is kept in
 // this browser, so it stays across visits and pages; nothing about it leaves the browser.
+import { storeChoice, storedChoice } from "./stored-choice.ts";
 
 /** The backgrounds: the page's glow first, the default. */
 export const BACKDROPS = ["glow", "shape-waves", "crt-warp", "pixel-blast", "faulty-terminal"] as const;
@@ -28,24 +29,11 @@ const KEY = "tallied.backdrop";
 
 export const isBackdrop = (value: unknown): value is Backdrop => BACKDROPS.some((backdrop) => backdrop === value);
 
-/** The background this browser last picked, or the glow. Storage that can't be read (blocked, or private) means the glow. */
-export function savedBackdrop(): Backdrop {
-  try {
-    const value = localStorage.getItem(KEY);
-    return isBackdrop(value) ? value : "glow";
-  } catch {
-    return "glow";
-  }
-}
+/** The background this browser last picked, or the glow. */
+export const savedBackdrop = (): Backdrop => storedChoice(KEY, BACKDROPS, "glow");
 
 /** Keeps the pick for the next visit, where the browser allows it; where it doesn't, it lasts until the page closes. */
-export function saveBackdrop(backdrop: Backdrop): void {
-  try {
-    localStorage.setItem(KEY, backdrop);
-  } catch {
-    // Not kept: the pick still holds for this page.
-  }
-}
+export const saveBackdrop = (backdrop: Backdrop): void => storeChoice(KEY, backdrop);
 
 /** The tint of a preset by name in a scheme, from the build's table (PRESET_TINTS), or undefined for an unknown one. */
 export function presetTint(preset: string, scheme: "light" | "dark"): Tint | undefined {
