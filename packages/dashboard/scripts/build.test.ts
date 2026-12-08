@@ -216,8 +216,10 @@ test("a layout not chosen keeps 3:1 for its large text over the page with any pr
   const glow = dashboardTokens().glow.accent;
   expect(glow).toBe(34);
   const shape = readFileSync(new URL("../src/app.css", import.meta.url), "utf8");
-  expect(shape).toContain("60rem 46rem at -10% -20%");
-  expect(shape).toContain("transparent 70%");
+  // The accent's gradient whole, from its shape to its own fade-out stop.
+  expect(shape).toMatch(
+    /60rem 46rem at -10% -20%,\s*color-mix\(in srgb, var\(--stage-accent, var\(--accent\)\) var\(--glow-accent\), transparent\),\s*transparent 70%/,
+  );
   const GLOW = (glow / 100) * 0.45;
   for (const mode of ["dark", "light"] as const) {
     const c = colors("signal", mode);
