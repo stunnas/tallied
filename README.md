@@ -553,9 +553,10 @@ clipboard.
 The header's Background menu, on every page, puts a background behind the dashboard: the page's glow, or an animated one
 in the studio's chosen preset's colors (on the Overview, your published look's): Shape waves, Tallied's own, and CRT
 warp, Pixel blast and Faulty terminal from [React Bits](https://github.com/DavidHDev/react-bits), vendored unchanged
-under its MIT + Commons Clause license in `packages/dashboard/src/backgrounds/react-bits/`. Each keeps still with
-reduced motion. Beside it, the Theme menu shows the page in the system's scheme, or always light or dark. The browser
-remembers both picks. The animated backgrounds are their own script, `backdrop.js`, loaded once one is picked.
+below a header naming their source, under its MIT + Commons Clause license in
+`packages/dashboard/src/backgrounds/react-bits/`. None follows the pointer, and each keeps still with reduced motion.
+Beside it, the Theme menu shows the page in the system's scheme, or always light or dark. The browser remembers both
+picks. The animated backgrounds are their own script, `backdrop.js`, loaded once one is picked.
 
 The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
 are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
@@ -578,11 +579,13 @@ them, `site-index.html`, is published at the site's root as `index.html` instead
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
-Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards,
-stepping and searching its presets, copying a card's line and its settings, its filmstrip, loading its script only
-when it opens, fetching only your languages' logos, and saying so when a card can't be drawn or its script can't load,
-the page's title and focus as it changes, alt texts, the problem states, the layout from 320 to 1440 px, light and
-dark, and no console errors (security-policy violations included). CI runs them on every PR.
+Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards, stepping
+and searching its presets (drawing only where a quick run of steps stops), copying a card's line and its settings, its
+filmstrip (and a picture that can't be drawn), fitting a desktop window, the Background and Theme menus (and every
+background holding still with reduced motion), loading its script only when it opens, fetching only your languages'
+logos, and saying so when a card can't be drawn or its script can't load, the page's title and focus as it changes, alt
+texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
+violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
 the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those
@@ -599,9 +602,7 @@ shared scales, the type styles, and twelve preset themes (Signal is the default)
 accent and the pill text on its soft fill, and that the playful accent and the first four chart series reach 3:1 on
 the page and the card. Which background each text role
 belongs on is in the token file's `$description`. Two parts have component groups of their own: `card` (widths,
-padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, the Trophies tab's tile and grid sizes, glow, glass, selected-link and
-unearned-trophy amounts, the
-hero total, the wordmark, the mark's colors and size, and the status dot's roles), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
+padding, radii, borders) and `dashboard` (the dashboard page's sizes, breakpoints, amounts and colors), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
 dashboard converts them to rem.
 
 ## Deploy
@@ -643,3 +644,9 @@ would draw it in one color or tint it draws the three-dot mark instead.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 With `logo` marks, every other language keeps the three-dot mark.
+Three of the dashboard's animated backgrounds, CRT warp, Pixel blast and Faulty terminal, are
+[React Bits](https://github.com/DavidHDev/react-bits)' components by David Haz, kept in
+`packages/dashboard/src/backgrounds/react-bits/` under their MIT + Commons Clause license (`LICENSE.md` there; the source
+and commit are in `vendored.json`). That license isn't Apache-2.0: it allows them only as part of an application,
+website or product, which is how the dashboard uses them, and doesn't allow selling or passing on the components
+themselves, alone or in a bundle. Taking those three files elsewhere means taking that license with them.
