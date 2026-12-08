@@ -1,7 +1,7 @@
 // Builds the Action bundle, dist/index.js, and the license notices of the third-party code inside it,
 // dist/THIRD-PARTY-LICENSES.txt: each bundled npm package, each vendored file listed in VENDORED, and each inlined part
 // listed in INLINED. It first builds the dashboard (packages/dashboard/scripts/build.ts) into dist/dashboard/, with its
-// own THIRD-PARTY-LICENSES.txt (the npm packages and vendored files bundled into app.js, shared.js and studio.js, the
+// own THIRD-PARTY-LICENSES.txt (the npm packages and vendored files bundled into app.js, shared.js, studio.js and backdrop.js, the
 // inlined HarfBuzz wasm, the fonts in fonts.css and fonts/, and the credits of the language logos in logos/), and
 // writes each dashboard file's SHA-256 to src/dashboard-files.json, which the bundle carries: a run publishes the
 // dashboard and skips the leak test only for files that match it exactly (src/dashboard.ts). It also writes each
@@ -71,6 +71,14 @@ const INLINED = [
 
 const RULE = `\n${"-".repeat(80)}\n\n`;
 
+/**
+ * License files for npm packages that publish none, kept in this repo from each package's own repository, by package
+ * name: react-remove-scroll-bar (MIT, which Radix's menus and popover bundle) has its LICENSE on GitHub only.
+ */
+const MISSING_LICENSES: Readonly<Record<string, string>> = {
+  "react-remove-scroll-bar": "packages/action/licenses/react-remove-scroll-bar-LICENSE",
+};
+
 /** An npm package's notice from its folder: name, version and license, then its license file, with `note` if given. */
 function packageNotice(folder: string, note?: string): string {
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as {
@@ -79,8 +87,14 @@ function packageNotice(folder: string, note?: string): string {
     license?: string;
   };
   const licenseFile = readdirSync(folder).find((name) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(name));
-  if (licenseFile === undefined) throw new Error(`${manifest.name} has no license file to copy into the notices.`);
-  const text = readFileSync(join(folder, licenseFile), "utf8").trim();
+  const kept = MISSING_LICENSES[manifest.name];
+  if (licenseFile === undefined && kept === undefined) {
+    throw new Error(`${manifest.name} has no license file to copy into the notices.`);
+  }
+  // Some ship with Windows line endings (tslib's): every published file has LF only, so its SHA-256 holds.
+  const text = readFileSync(licenseFile === undefined ? (kept ?? "") : join(folder, licenseFile), "utf8")
+    .replaceAll("\r\n", "\n")
+    .trim();
   return `${manifest.name} ${manifest.version} (${manifest.license ?? "see below"})${note === undefined ? "" : `, ${note}`}\n\n${text}\n`;
 }
 
