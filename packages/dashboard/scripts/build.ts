@@ -23,6 +23,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
+import { CARD_PRESETS } from "@tallied/core";
 import {
   CARD,
   COLOR_ROLES,
@@ -108,9 +109,11 @@ function variables(mode: Mode, indent: string): string {
 
 export function dashboardThemeCss(): string {
   return (
-    "/* Signal's colors and shadows, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts. */\n" +
+    "/* Signal's colors and shadows, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts.\n" +
+    "   Dark, or light where the system asks for it, unless the header's Theme menu picked one (data-theme). */\n" +
     `:root {\n  color-scheme: dark;\n${variables("dark", "  ")}\n}\n\n` +
-    `@media (prefers-color-scheme: light) {\n  :root {\n    color-scheme: light;\n${variables("light", "    ")}\n  }\n}\n`
+    `@media (prefers-color-scheme: light) {\n  :root:not([data-theme="dark"]) {\n    color-scheme: light;\n${variables("light", "    ")}\n  }\n}\n\n` +
+    `:root[data-theme="light"] {\n  color-scheme: light;\n${variables("light", "  ")}\n}\n`
   );
 }
 
@@ -182,7 +185,6 @@ export function dashboardTokens() {
       trophyGrid: d("trophy-grid-height"),
       presetList: d("preset-list-height"),
       presetRow: d("preset-row"),
-      presetArc: d("preset-arc"),
       thumbWidth: d("thumb-width"),
       thumbHeight: d("thumb-height"),
     },
@@ -200,6 +202,15 @@ export function dashboardTokens() {
         (ext["tallied.studio"] as Record<string, unknown>)["preset-chosen"],
       );
       if (n < 100 || n > 200) throw new Error("tallied.studio.preset-chosen isn't between 100 and 200.");
+      return n;
+    })(),
+    // The angle between the wheel's rows, round its drum, in degrees.
+    presetAngle: (() => {
+      const n = number(
+        "tallied.studio.preset-angle",
+        (ext["tallied.studio"] as Record<string, unknown>)["preset-angle"],
+      );
+      if (n < 5 || n > 30) throw new Error("tallied.studio.preset-angle isn't between 5 and 30 degrees.");
       return n;
     })(),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
@@ -249,7 +260,19 @@ export function pageConstants(logos: Readonly<Record<string, string>>): Record<s
     ROOMY_MEDIA: roomyMedia(),
     LOGO_FILES: JSON.stringify(logos),
     PRESET_WHEEL_STEP: dashboardTokens().presetWheelStep,
+    PRESET_TINTS: JSON.stringify(presetTints()),
   };
+}
+
+/** Each preset's accent, play and page colors in each scheme, which an animated background takes on the Overview. */
+export function presetTints(): Record<string, Record<Mode, { accent: string; play: string; page: string }>> {
+  const tint = (preset: (typeof CARD_PRESETS)[number], mode: Mode) => {
+    const c = colors(preset, mode);
+    return { accent: c.accent, play: c.play, page: c["surface.page"] };
+  };
+  return Object.fromEntries(
+    CARD_PRESETS.map((preset) => [preset, { light: tint(preset, "light"), dark: tint(preset, "dark") }]),
+  );
 }
 
 /** The motion steps the page uses: the token file's durations and easings. */
@@ -322,6 +345,7 @@ export function tailwindTheme(): string {
     `  --thumb-dimmed: ${t.studio["thumb-dimmed"] / 100};`,
     `  --backdrop-scrim: ${t.studio["backdrop-scrim"]}%;`,
     `  --preset-chosen: ${t.presetChosen / 100};`,
+    `  --preset-angle: ${t.presetAngle}deg;`,
     ...MOTION_DURATIONS.map((step) => `  --duration-${step}: ${milliseconds(`duration.${step}`)}ms;`),
     ...MOTION_EASES.map((name) => `  --ease-${name}: cubic-bezier(${cubicBezier(`ease.${name}`).join(", ")});`),
     `  --ease-preset-pop: cubic-bezier(${t.presetPop.join(", ")});`,

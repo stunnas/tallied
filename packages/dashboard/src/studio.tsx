@@ -28,6 +28,7 @@ import { useLanguages, useStageCard, useThumbnails } from "./studio-draw.ts";
 import { Filmstrip } from "./studio-filmstrip.tsx";
 import { nameOf, presetRow } from "./studio-presets.ts";
 import { PresetColumn, PresetPicker } from "./studio-presets-column.tsx";
+import { useScheme } from "./theme.ts";
 import { ToastProvider } from "./ui/toast.tsx";
 
 export default function Studio({
@@ -51,11 +52,11 @@ export default function Studio({
   const [languageMarks, setMarks] = useState(look.cards.languageMarks);
   // A phone starts at the narrow card, as the Overview shows it there.
   const [width, setWidth] = useState<CardWidth>(() => (matchMedia(NARROW_MEDIA).matches ? "narrow" : "wide"));
-  const [shownWidth, setShownWidth] = useState(0);
+  // The card's box on the stage, which it's drawn in at its own shape.
+  const [box, setBox] = useState({ width: 0, height: 0 });
   const heading = useRef<HTMLHeadingElement>(null);
-  const scheme = useMedia("(prefers-color-scheme: light)") ? "light" : "dark";
+  const scheme = useScheme();
   const roomy = useMedia(ROOMY_MEDIA);
-  const phone = useMedia(NARROW_MEDIA);
   const languages = useLanguages(file);
   const choice = useMemo(() => ({ layout, preset, mode, languageMarks }), [layout, preset, mode, languageMarks]);
   const { shown, status, settled } = useStageCard({ card, width, choice, file, look, languages });
@@ -79,17 +80,27 @@ export default function Studio({
     };
   }, [preset, scheme, onTint]);
 
-  // How wide the card is shown, for the line above it: its own width, or the stage's where that's narrower.
+  // The card's box, for the line above it. Where the studio fits the window the card fills the stage's box, keeping its
+  // shape (object-contain), so it's drawn as wide as the box or as its height allows; the box stays put from card to
+  // card, so how wide each is drawn is worked out from its own shape below.
   const measure = useCallback((img: HTMLImageElement | null) => {
     if (img === null) return;
-    const observer = new ResizeObserver(() => setShownWidth(Math.round(img.getBoundingClientRect().width)));
+    const observer = new ResizeObserver(() => {
+      const { width, height } = img.getBoundingClientRect();
+      setBox({ width, height });
+    });
     observer.observe(img);
     return () => observer.disconnect();
   }, []);
 
   const where = width === "wide" ? "In a profile README" : "Narrow card";
+  const shownWidth =
+    shown === undefined ? 0 : Math.round(Math.min(box.width, (box.height * shown.width) / shown.height));
+  // Its scale: 1:1, or the percent it's drawn at, larger where the stage has room and smaller where it hasn't.
   const scale =
-    shown === undefined || shownWidth === 0 || shownWidth >= shown.width ? "shown 1:1" : `shown at ${shownWidth}`;
+    shown === undefined || shownWidth === 0 || Math.abs(shownWidth - shown.width) <= 1
+      ? "shown 1:1"
+      : `shown at ${Math.round((shownWidth / shown.width) * 100)}%`;
   const settings = settingsFor(look.cards, choice);
   const presets = { preset, scheme, onChange: setPreset } as const;
   const address = cardUrl(here(), card, width);
@@ -104,13 +115,14 @@ export default function Studio({
         <div className="flex flex-col gap-7 roomy:flex-row studio-fit:min-h-0 studio-fit:flex-1">
           <div className="flex min-w-0 flex-1 flex-col gap-5 studio-fit:min-h-0">
             <LayoutWords value={layout} onChange={setLayout} />
-            <div className={`flex justify-between gap-4 ${LABEL}`}>
+            <div className={`flex items-center justify-between gap-4 ${LABEL}`}>
               <span>
                 {where} · {scale}
               </span>
               {shown === undefined ? null : (
-                <span>
+                <span className="flex items-center gap-3">
                   {shown.width} × {shown.height}
+                  <CardDetails file={address.pathname.split("/").at(-1) ?? ""} alt={shown.alt} snippet={snippet} />
                 </span>
               )}
             </div>
@@ -121,21 +133,17 @@ export default function Studio({
             ) : shown === undefined ? (
               <p className="min-h-touch type-label-mono text-muted">Drawing the card</p>
             ) : (
-              // Where the studio fits the window, the card has the height the rest leaves, so the controls below stay put
-              // whatever the card; it shrinks only if that's too little.
-              // Beside the narrow card, where there's room, what it is as your site publishes it.
-              <div className="flex gap-7 studio-fit:min-h-0 studio-fit:flex-1">
+              // Where the studio fits the window, the card fills the space the rest leaves, keeping its shape, so the
+              // controls below stay put whatever the card and the stage has no empty space to spare.
+              <div className="flex studio-fit:min-h-0 studio-fit:flex-1">
                 <img
                   ref={measure}
                   src={shown.url}
                   alt={shown.alt}
                   width={shown.width}
                   height={shown.height}
-                  className="h-auto max-w-full self-start studio-fit:max-h-full studio-fit:w-auto"
+                  className="h-auto max-w-full self-start studio-fit:h-full studio-fit:w-full studio-fit:object-contain studio-fit:object-left-top"
                 />
-                {width === "narrow" && !phone ? (
-                  <CardDetails file={address.pathname.split("/").at(-1) ?? ""} alt={shown.alt} snippet={snippet} />
-                ) : null}
               </div>
             )}
             {roomy ? null : <PresetPicker {...presets} />}

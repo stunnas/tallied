@@ -43,6 +43,15 @@ describe("dashboardThemeCss", () => {
     expect(css).toContain("--page:");
     expect(css).toContain("--chart-3:");
   });
+
+  test("the Theme menu's pick wins over the system's: dark keeps light out, and light has its own block", () => {
+    const css = dashboardThemeCss();
+    expect(css).toContain('@media (prefers-color-scheme: light) {\n  :root:not([data-theme="dark"]) {');
+    const picked = css.slice(css.indexOf(':root[data-theme="light"] {'));
+    const values = colors("signal", "light");
+    expect(picked).toContain("color-scheme: light;");
+    for (const role of COLOR_ROLES) expect([role, picked.includes(`: ${values[role]};`)]).toEqual([role, true]);
+  });
 });
 
 describe("tailwindTheme", () => {
@@ -83,12 +92,12 @@ describe("tailwindTheme", () => {
       "--dimmed: 60%;",
       "--thumb-dimmed: 0.55;",
       "--backdrop-scrim: 65%;",
-      "--preset-chosen: 1.4;",
+      "--preset-chosen: 1.25;",
+      "--preset-angle: 15deg;",
       "--duration-base: 200ms;",
       "--ease-standard: cubic-bezier(0.2, 0, 0, 1);",
       "--ease-preset-pop: cubic-bezier(0.34, 1.4, 0.64, 1);",
       `--spacing-preset-row: ${rem("dashboard.preset-row")};`,
-      `--spacing-preset-arc: ${rem("dashboard.preset-arc")};`,
       `@media (width >= ${rem("dashboard.breakpoint-roomy")}) and (height >= ${rem("dashboard.studio-min-height")})`,
       `--color-action-fill: ${tokenColor("dashboard.action-fill")};`,
       `--color-action-text: ${tokenColor("dashboard.action-text")};`,
