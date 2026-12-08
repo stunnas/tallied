@@ -22,6 +22,7 @@ export interface PresetRow {
   readonly swatch: readonly string[];
   readonly accent: string;
   readonly card: string;
+  readonly page: string;
   readonly play: string;
   /** Its display and text faces, "Bricolage Grotesque · Geist", or one name where they're the same. */
   readonly faces: string;
@@ -38,6 +39,7 @@ export function presetRow(preset: Preset, scheme: Mode): PresetRow {
     swatch: [c["surface.card"], c.accent, c.play, c["chart.3"]],
     accent: c.accent,
     card: c["surface.card"],
+    page: c["surface.page"],
     play: c.play,
     faces: `${families.display} · ${families.text}`,
   };

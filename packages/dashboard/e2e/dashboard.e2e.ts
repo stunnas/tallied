@@ -709,6 +709,25 @@ test.describe("the Card studio", () => {
     }
   });
 
+  test("draws each background behind the studio in place of the glow, and gives the glow back", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const background = page.getByRole("combobox", { name: "Background" });
+    const glow = () => page.evaluate(() => getComputedStyle(document.querySelector(".stage-glow") as Element).display);
+    await expect(background).toHaveValue("glow");
+    for (const option of ["shape-waves", "crt-warp", "pixel-blast", "faulty-terminal"]) {
+      await background.selectOption(option);
+      await expect(page.locator("canvas")).toHaveCount(1);
+      await expect.poll(glow).toBe("none");
+    }
+    await background.selectOption("glow");
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect.poll(glow).not.toBe("none");
+    await page.waitForLoadState("networkidle");
+    expect(problems).toEqual([]);
+  });
+
   test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {
     await page.goto("/no-snippet/dashboard/#studio");
     await expect(page.getByRole("heading", { name: "The card settings aren't published yet." })).toBeVisible();

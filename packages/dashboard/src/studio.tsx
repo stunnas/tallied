@@ -18,6 +18,7 @@ import { CARD_TITLES } from "@tallied/render-cards/titles";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
 import { cardUrl, here } from "./site.ts";
+import { BACKDROP_NAMES, BACKDROPS, type Backdrop, StudioBackdrop } from "./studio-backdrop.tsx";
 import { LayoutWords, Toggles } from "./studio-controls.tsx";
 import { settingsFor, snippetFor } from "./studio-copy.ts";
 import { CopyButtons } from "./studio-copy-buttons.tsx";
@@ -54,6 +55,7 @@ export default function Studio({
   const [preset, setPreset] = useState<CardLook["preset"]>(look.cards.preset);
   const [mode, setMode] = useState<CardLook["mode"]>(look.cards.mode);
   const [languageMarks, setMarks] = useState(look.cards.languageMarks);
+  const [backdrop, setBackdrop] = useState<Backdrop>("glow");
   // A phone starts at the narrow card, as the Overview shows it there.
   const [width, setWidth] = useState<CardWidth>(() => (matchMedia(NARROW_MEDIA).matches ? "narrow" : "wide"));
   const [shownWidth, setShownWidth] = useState(0);
@@ -150,16 +152,32 @@ export default function Studio({
                 onChange={setMarks}
               />
             </div>
-            {shown === undefined ? (
-              <div className="h-touch" />
-            ) : (
-              <CopyButtons
-                key={`${card} ${width} ${settings ?? ""}`}
-                ready={status === "drawn"}
-                snippet={snippetFor(cardUrl(here(), card, width).href, shown.alt)}
-                {...(settings === undefined ? {} : { settings })}
-              />
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <label className={`flex items-center gap-3 ${LABEL}`}>
+                Background
+                <select
+                  value={backdrop}
+                  onChange={(event) => setBackdrop(event.target.value as Backdrop)}
+                  className="glass h-touch cursor-pointer rounded-full px-4 type-label normal-case text-text wide:h-tab"
+                >
+                  {BACKDROPS.map((option) => (
+                    <option key={option} value={option}>
+                      {BACKDROP_NAMES[option]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {shown === undefined ? (
+                <div className="h-touch" />
+              ) : (
+                <CopyButtons
+                  key={`${card} ${width} ${settings ?? ""}`}
+                  ready={status === "drawn"}
+                  snippet={snippetFor(cardUrl(here(), card, width).href, shown.alt)}
+                  {...(settings === undefined ? {} : { settings })}
+                />
+              )}
+            </div>
           </div>
         </div>
         {roomy ? (
@@ -169,6 +187,7 @@ export default function Studio({
         ) : null}
       </div>
       <Filmstrip cards={cards} card={card} thumbs={thumbs} onChange={setCard} />
+      <StudioBackdrop backdrop={backdrop} preset={preset} scheme={scheme} />
       {/* Only this short status is announced; the card's own alt text is read from the image. */}
       <p aria-live="polite" className="sr-only">
         {status === "drawing"
