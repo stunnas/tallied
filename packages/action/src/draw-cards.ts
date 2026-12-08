@@ -38,11 +38,11 @@ import {
   type CardSpec,
   type CardViolation,
   type CardWidth,
-  escapeAttribute,
   type RemoteSource,
   renderCard,
   trophyTile,
 } from "@tallied/render-cards";
+import { cardImageTag } from "@tallied/render-cards/snippet";
 import { cardLookFor, cardSpecFor } from "@tallied/render-cards/spec";
 import { trophyTileFigures } from "@tallied/render-cards/trophy-figures";
 import { errorKind } from "./error-kind.ts";
@@ -139,9 +139,7 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
         files.push({ path, text: drawn.svg });
         fonts.set(path, drawn.embeddedFonts);
         if (width === "wide") {
-          images.push(
-            `<img src="${escapeAttribute(input.site + path)}" alt="${escapeAttribute(drawn.alt)}" dir="auto">`,
-          );
+          images.push(cardImageTag(input.site + path, drawn.alt));
         }
       } catch (error) {
         problems.push(...drawProblems(path, error));
