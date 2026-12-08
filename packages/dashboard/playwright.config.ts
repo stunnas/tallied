@@ -19,7 +19,7 @@ export default defineConfig({
     channel: "chrome",
     headless: true,
     // Each test starts with the glow picked, rather than the default animated background, so a test about something
-    // else doesn't draw WebGL (which CI's runners do slowly, without a graphics chip). The background test clears it.
+    // else doesn't draw WebGL (which CI's runners do slowly, without a graphics chip). The background tests clear it.
     storageState: {
       cookies: [],
       origins: [{ origin: `http://127.0.0.1:${PORT}`, localStorage: [{ name: "tallied.backdrop", value: "glow" }] }],

@@ -107,6 +107,7 @@ const Studio = lazy(loadStudio);
 // and never with the glow picked from the start. It's fetched as the page starts, beside app.js's own work, rather
 // than once React first renders it.
 const loadBackdrop = () => import("./backdrop-layer.tsx");
+// The boundary shows nothing if it fails, and the glow stays; this only starts the download early.
 if (savedBackdrop() !== "glow") loadBackdrop().catch(() => undefined);
 const BackdropLayer = lazy(loadBackdrop);
 
