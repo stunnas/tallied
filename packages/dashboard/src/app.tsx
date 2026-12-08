@@ -16,14 +16,18 @@ import {
   lazy,
   type ReactNode,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { type Backdrop, pageTint, saveBackdrop, savedBackdrop, type Tint } from "./backdrops.ts";
+import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
+import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
@@ -96,6 +100,23 @@ const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "C
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
+// An animated background is its own file too, backdrop.js, loaded only once the reader picks one.
+const BackdropLayer = lazy(() => import("./backdrop-layer.tsx"));
+
+/** Shows nothing in place of a background that can't load or throws: the page's glow stays, and the page works. */
+class Quietly extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch(error: unknown) {
+    console.error(error);
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 /**
  * Shows a problem in place of the studio when its script can't load or it throws while drawing the page, rather than
  * leaving a blank page: a dropped connection, or a run that published a new dashboard while this page was open.
@@ -120,14 +141,26 @@ class StudioBoundary extends Component<{ readonly children: ReactNode }, { reado
   }
 }
 
-function Header({ page }: { readonly page: Page }) {
+function Header({
+  page,
+  backdrop,
+  onBackdrop,
+}: {
+  readonly page: Page;
+  readonly backdrop: Backdrop;
+  readonly onBackdrop: (backdrop: Backdrop) => void;
+}) {
   return (
+    // On a phone the pages' tabs take a row of their own under the wordmark and the Background menu.
     <header className="grid grid-cols-[1fr_auto] items-center gap-5 wide:grid-cols-[1fr_auto_1fr]">
       <span className="flex items-center gap-3">
         <Mark />
         <span className="type-wordmark">tallied</span>
       </span>
-      <nav aria-label="Dashboard" className="glass flex gap-2 rounded-full p-2">
+      <nav
+        aria-label="Dashboard"
+        className="glass col-span-2 row-start-2 flex gap-2 justify-self-center rounded-full p-2 wide:col-span-1 wide:col-start-2 wide:row-start-1"
+      >
         <a
           href="#overview"
           aria-current={page === "overview" ? "page" : undefined}
@@ -143,7 +176,9 @@ function Header({ page }: { readonly page: Page }) {
           Card studio
         </a>
       </nav>
-      <span className="hidden wide:block" />
+      <span className="flex justify-end wide:col-start-3 wide:row-start-1">
+        <BackgroundMenu value={backdrop} onChange={onBackdrop} />
+      </span>
     </header>
   );
 }
@@ -370,6 +405,14 @@ export function App() {
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
+  const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
+  // The Card studio's chosen preset's colors while it's open; the page's otherwise.
+  const [tint, setTint] = useState<Tint | undefined>(undefined);
+  const light = useMedia("(prefers-color-scheme: light)");
+  const pickBackdrop = useCallback((next: Backdrop) => {
+    setBackdrop(next);
+    saveBackdrop(next);
+  }, []);
   useEffect(() => {
     const follow = () => {
       setPage(pageOf(window.location.hash));
@@ -408,12 +451,20 @@ export function App() {
     // page is the window's height and the studio fills what the header leaves.
     <div className={`relative min-h-screen overflow-x-clip ${page === "studio" ? FITS.page : ""}`}>
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
+      {backdrop === "glow" ? null : (
+        <Quietly>
+          <Suspense fallback={null}>
+            {/* The scheme is a key, so the page's colors are read again when it changes. */}
+            <BackdropLayer key={String(light)} backdrop={backdrop} tint={tint ?? pageTint()} light={light} />
+          </Suspense>
+        </Quietly>
+      )}
       <div
         className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8 ${
           page === "studio" ? FITS.frame : ""
         }`}
       >
-        <Header page={page} />
+        <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
           className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
           aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
@@ -431,7 +482,7 @@ export function App() {
           ) : (
             <StudioBoundary>
               <Suspense fallback={<p className="type-label-mono text-muted">Loading the Card studio</p>}>
-                <Studio file={loaded.file} look={look.look} focusHeading={moved} />
+                <Studio file={loaded.file} look={look.look} focusHeading={moved} onTint={setTint} />
               </Suspense>
             </StudioBoundary>
           )}

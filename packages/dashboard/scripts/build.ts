@@ -1,12 +1,12 @@
 // Builds the dashboard for the browser: the files the Action ships in dist/dashboard/ and each run publishes at
 // /dashboard/ (site-index.html at the site's root). The Action's build (packages/action/scripts/build.ts) calls it,
-// writes the files and their SHA-256s, and collects the notices of the npm packages bundled into app.js, shared.js and
-// studio.js.
+// writes the files and their SHA-256s, and collects the notices of the npm packages bundled into app.js, shared.js,
+// studio.js and backdrop.js.
 //
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
-//   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens;
-//   and shared.js, the code both use.
+//   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens; backdrop.js, the
+//   animated backgrounds, loaded once the reader picks one; and shared.js, the code they share.
 // - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.
 // - logos/<sha256>.json: every language logo render-cards ships, one file each, for the Card studio; a run publishes
 //   only those of its data file's languages. The page's scripts carry none of them.
@@ -409,7 +409,7 @@ export function iconSvg(): string {
 export interface DashboardBuild {
   /** Each file by its name in dist/dashboard/, as text. */
   readonly files: ReadonlyMap<string, string>;
-  /** The unminified app.js, shared.js and studio.js, joined, whose module comments name each package bundled into them. */
+  /** The unminified scripts, joined, whose module comments name each package bundled into them. */
   readonly unminified: string;
   /** Each language's logo file in logos/, by its SHA-256, by language name (shippedLogos). */
   readonly logos: Readonly<Record<string, string>>;

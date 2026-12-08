@@ -77,8 +77,9 @@
   color: color-mix(in srgb, var(--text) var(--dimmed), var(--page));
 }
 
-/* A row of the Card studio's preset wheel: --offset rows from the chosen preset (in the middle), set right on an arc
-   by the square of its distance (--d), and scaled to its size (--scale), so the chosen one is largest. A new choice
+/* A row of the Card studio's preset wheel: --offset rows from the chosen preset (in the middle), set on an arc that
+   opens toward the card (--reach, the square of how far the row is from the wheel's ends), and scaled to its size
+   (--scale): the chosen one is largest and furthest right, its neighbors curving back to the left. A new choice
    moves every row and pops the chosen one forward, with the token file's easing; with reduced motion they move at once.
    A row that goes round from one end to the other moves at once too (preset-row-jump), rather than across the list. */
 @utility preset-row {
@@ -88,10 +89,7 @@
   height: var(--spacing-preset-row);
   margin-top: calc(var(--spacing-preset-row) / -2);
   transform-origin: left center;
-  transform: translate(
-      calc(var(--spacing-preset-arc) * var(--d) * var(--d)),
-      calc(var(--offset) * var(--spacing-preset-row))
-    )
+  transform: translate(calc(var(--spacing-preset-arc) * var(--reach)), calc(var(--offset) * var(--spacing-preset-row)))
     scale(var(--scale));
   transition:
     transform var(--duration-base) var(--ease-preset-pop),
@@ -106,7 +104,7 @@
   transition: none;
 }
 
-/* An animated background behind the Card studio (studio-backdrop.tsx): the page color lies over it by the token file's
+/* An animated background behind the dashboard (backdrop-layer.tsx): the page color lies over it by the token file's
    amount, so the text over it keeps its contrast, and the page's own glow steps aside while it's there. */
 @utility backdrop-scrim {
   background: color-mix(in srgb, var(--page) var(--backdrop-scrim), transparent);

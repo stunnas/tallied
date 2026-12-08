@@ -1,5 +1,5 @@
 // The dashboard's scripts and the files its Card studio fetches, for scripts/build.ts: the page's script split into
-// app.js, shared.js and studio.js (bundle), every font render-cards ships as fonts/<sha256>.txt (shippedFonts), and every
+// app.js, shared.js, studio.js and backdrop.js (bundle), every font render-cards ships as fonts/<sha256>.txt (shippedFonts), and every
 // language logo as logos/<sha256>.json (shippedLogos), which the scripts leave out (WITHOUT_LOGO_TABLE).
 
 import { createHash } from "node:crypto";
@@ -30,11 +30,13 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
 }
 
 /**
- * Bundles src/main.tsx for the browser, as the page's script, split so the Card studio's code (the card renderer and
- * HarfBuzz, imported by src/studio.tsx; the logos are files of their own, WITHOUT_LOGO_TABLE) loads only when the studio
- * opens: app.js, studio.js (the chunk app.js imports on demand), and shared.js (the code both use, such as React and
- * core). Bun names chunks by their content, so every file's imports are rewritten to these fixed names. `minify` false
- * keeps Bun's module comments, which name each package.
+ * Bundles src/main.tsx for the browser, as the page's script, split so code a page may not need loads only when it's
+ * wanted: app.js; studio.js, the Card studio (the card renderer and HarfBuzz, imported by src/studio.tsx; the logos are
+ * files of their own, WITHOUT_LOGO_TABLE), loaded when the studio opens; backdrop.js, the animated backgrounds
+ * (src/backdrop-layer.tsx), loaded once one is picked; and shared.js, the code they share, such as React and core. Bun
+ * names chunks by their content, so every file's imports are rewritten to these fixed names; the two app.js imports on
+ * demand are told apart by the name backdrop-layer.tsx exports (CHUNK). `minify` false keeps Bun's module comments,
+ * which name each package.
  */
 export async function bundle(
   minify: boolean,
@@ -60,23 +62,29 @@ export async function bundle(
   }
   const entry = result.outputs.find((output) => output.kind === "entry-point");
   const chunks = result.outputs.filter((output) => output.kind === "chunk");
-  if (entry === undefined || chunks.length !== 2 || result.outputs.length !== 3) {
-    throw new Error("The dashboard's build didn't make app.js, a studio chunk and a shared chunk.");
+  if (entry === undefined || chunks.length !== 3 || result.outputs.length !== 4) {
+    throw new Error("The dashboard's build didn't make app.js, a studio chunk, a backdrop chunk and a shared chunk.");
   }
   const app = await entry.text();
   const fileOf = (path: string) => path.split("/").at(-1) ?? "";
-  // The studio's chunk is the one app.js imports on demand; the other is the code they share.
+  // The studio's and the backdrop's chunks are the ones app.js imports on demand; the other is the code they share.
+  const texts = new Map(await Promise.all(chunks.map(async (chunk) => [chunk, await chunk.text()] as const)));
   const onDemand = chunks.filter((chunk) =>
     new RegExp(`import\\(\\s*["']\\./${fileOf(chunk.path).replaceAll(".", "\\.")}["']`).test(app),
   );
-  if (onDemand.length !== 1) throw new Error("app.js doesn't import exactly one chunk on demand.");
-  const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), chunk === onDemand[0] ? "studio.js" : "shared.js"]));
+  const backdrop = onDemand.filter((chunk) => texts.get(chunk)?.includes('"tallied:backdrop"'));
+  if (onDemand.length !== 2 || backdrop.length !== 1) {
+    throw new Error("app.js doesn't import the studio's and the backdrop's chunks on demand.");
+  }
+  const nameOf = (chunk: Bun.BuildArtifact) =>
+    chunk === backdrop[0] ? "backdrop.js" : onDemand.includes(chunk) ? "studio.js" : "shared.js";
+  const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), nameOf(chunk)]));
   const rename = (text: string) => [...names].reduce((out, [built, fixed]) => out.replaceAll(built, fixed), text);
   const files = new Map([["app.js", rename(app)]]);
   for (const chunk of chunks) {
     const name = names.get(fileOf(chunk.path));
     if (name === undefined) throw new Error(`The dashboard's build lost the name of ${chunk.path}.`);
-    files.set(name, rename(await chunk.text()));
+    files.set(name, rename(texts.get(chunk) ?? ""));
   }
   return files;
 }
