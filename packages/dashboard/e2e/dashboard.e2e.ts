@@ -624,7 +624,12 @@ test.describe("the Card studio", () => {
     await choice(page, "Language marks", "Squares").click();
     await page.getByRole("button", { name: "Copy settings" }).click();
     await expect(page.getByText("Copied the settings.")).toBeVisible();
-    expect(await clipboard()).toBe("cards:\n  layout: ledger\n  mode: dark\n  languageMarks: square\n");
+    // Only the lines, to go under tallied.yml's cards: line, and the panel shows exactly what was copied.
+    expect(await clipboard()).toBe("  layout: ledger\n  mode: dark\n  languageMarks: square");
+    const panel = page.getByRole("region", { name: "Copied the settings" });
+    await expect(panel.getByRole("textbox", { name: "The settings" })).toHaveValue(await clipboard());
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
   });
 
   test("says so when the browser has no clipboard here at all", async ({ page }) => {

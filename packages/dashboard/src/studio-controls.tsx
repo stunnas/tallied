@@ -1,9 +1,9 @@
-// The Card studio's stage controls: the layouts as large words, the pill toggles for mode, width and language marks,
-// and the two Copy buttons. Each choice is a button with aria-pressed in a labelled group, so a screen reader hears
-// which is chosen; the toggles are at least the touch height on phones and the tab height beside a pointer.
+// The Card studio's stage controls: the layouts as large words, and the pill toggles for mode, width and language
+// marks (the Copy buttons are studio-copy-buttons.tsx). Each choice is a button with aria-pressed in a labelled group,
+// so a screen reader hears which is chosen; the toggles are at least the touch height on phones and the tab height
+// beside a pointer.
 import { CARD_LAYOUTS } from "@tallied/core";
 import type { CardLook } from "@tallied/render-cards";
-import { useState } from "react";
 import { LABEL } from "./classes.ts";
 import { nameOf } from "./studio-presets.ts";
 
@@ -73,77 +73,5 @@ export function Toggles<T extends string>({
         ))}
       </div>
     </fieldset>
-  );
-}
-
-type Copied = { readonly what: "snippet" | "settings" | "failed"; readonly count: number } | undefined;
-
-/**
- * Copy snippet, and Copy settings when the chosen look isn't the published one, with a line saying what each gives.
- * What was copied, or that the browser didn't allow it, is announced. The studio gives it a key of what it copies, so
- * a new card or look starts it afresh, without the last "Copied".
- */
-export function CopyButtons({
-  ready,
-  snippet,
-  settings,
-}: {
-  /** Whether the card shown is the one chosen; until then the buttons are there but disabled. */
-  readonly ready: boolean;
-  readonly snippet: string;
-  readonly settings?: string;
-}) {
-  const [copied, setCopied] = useState<Copied>(undefined);
-  // Each copy counts, so copying the same thing again is announced again.
-  const done = (what: "snippet" | "settings" | "failed") =>
-    setCopied((was) => ({ what, count: (was?.count ?? 0) + 1 }));
-  const copy = (what: "snippet" | "settings", text: string) =>
-    // Where the browser has no clipboard here (an insecure page, some embedded views), the call itself throws.
-    Promise.resolve()
-      .then(() => navigator.clipboard.writeText(text))
-      .then(
-        () => done(what),
-        () => done("failed"),
-      );
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={!ready}
-          onClick={() => void copy("snippet", snippet)}
-          className="h-touch w-full cursor-pointer rounded-full bg-action-fill px-6 type-label text-action-text disabled:cursor-wait wide:w-auto"
-        >
-          Copy snippet
-        </button>
-        {settings === undefined ? null : (
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => void copy("settings", settings)}
-            className="glass h-touch cursor-pointer rounded-full px-6 type-label text-text disabled:cursor-wait"
-          >
-            Copy settings
-          </button>
-        )}
-      </div>
-      <p className="type-caption text-muted">
-        {settings === undefined
-          ? "The snippet shows this card from your site, drawn in this look."
-          : "The snippet shows this card from your site, in tallied.yml's look. Paste the settings into tallied.yml, " +
-            "under cards, and the next run publishes this look."}
-      </p>
-      <p aria-live="polite" className="type-caption text-text">
-        {copied === undefined ? null : (
-          <span key={copied.count}>
-            {copied.what === "snippet"
-              ? "Copied the snippet."
-              : copied.what === "settings"
-                ? "Copied the settings."
-                : "Your browser didn't allow copying."}
-          </span>
-        )}
-      </p>
-    </div>
   );
 }

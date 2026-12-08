@@ -18,8 +18,9 @@ import { CARD_TITLES } from "@tallied/render-cards/titles";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
 import { cardUrl, here } from "./site.ts";
-import { CopyButtons, LayoutWords, Toggles } from "./studio-controls.tsx";
+import { LayoutWords, Toggles } from "./studio-controls.tsx";
 import { settingsFor, snippetFor } from "./studio-copy.ts";
+import { CopyButtons } from "./studio-copy-buttons.tsx";
 import { useLanguages, useStageCard, useThumbnails } from "./studio-draw.ts";
 import { Filmstrip } from "./studio-filmstrip.tsx";
 import { nameOf, presetRow } from "./studio-presets.ts";
@@ -119,8 +120,9 @@ export default function Studio({
           ) : shown === undefined ? (
             <p className="min-h-touch type-label-mono text-muted">Drawing the card</p>
           ) : (
-            // Where the studio fits the window, the card shrinks only if the rest leaves it too little height.
-            <div className="flex studio-fit:min-h-0">
+            // Where the studio fits the window, the card has the height the rest leaves, so the controls below stay put
+            // whatever the card; it shrinks only if that's too little.
+            <div className="flex studio-fit:min-h-0 studio-fit:flex-1">
               <img
                 ref={measure}
                 src={shown.url}
@@ -132,28 +134,33 @@ export default function Studio({
             </div>
           )}
           {roomy ? null : <PresetPicker {...presets} />}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-            <Toggles label="Mode" value={mode} options={CARD_MODES} onChange={setMode} />
-            <Toggles label="Width" value={width} options={CARD_WIDTHS} onChange={setWidth} />
-            <Toggles
-              label="Languages"
-              name="Language marks"
-              value={languageMarks}
-              options={["logo", "square"] as const}
-              labelOf={(mark) => (mark === "logo" ? "Logos" : "Squares")}
-              onChange={setMarks}
-            />
+          {/* Under the card, in the same place for every card: the toggles, then the Copy buttons at the right, Copy
+              snippet last so it never moves. Copy is usable only once the card shown is the one chosen, so the snippet's
+              address and alt text are the same card's; it's shown meanwhile, so nothing moves while a card draws. */}
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+              <Toggles label="Mode" value={mode} options={CARD_MODES} onChange={setMode} />
+              <Toggles label="Width" value={width} options={CARD_WIDTHS} onChange={setWidth} />
+              <Toggles
+                label="Languages"
+                name="Language marks"
+                value={languageMarks}
+                options={["logo", "square"] as const}
+                labelOf={(mark) => (mark === "logo" ? "Logos" : "Squares")}
+                onChange={setMarks}
+              />
+            </div>
+            {shown === undefined ? (
+              <div className="h-touch" />
+            ) : (
+              <CopyButtons
+                key={`${card} ${width} ${settings ?? ""}`}
+                ready={status === "drawn"}
+                snippet={snippetFor(cardUrl(here(), card, width).href, shown.alt)}
+                {...(settings === undefined ? {} : { settings })}
+              />
+            )}
           </div>
-          {/* Usable only once the card shown is the one chosen, so the snippet's address and alt text are the same card's;
-              shown meanwhile, so nothing moves while a card draws. */}
-          {shown === undefined ? null : (
-            <CopyButtons
-              key={`${card} ${width} ${settings ?? ""}`}
-              ready={status === "drawn"}
-              snippet={snippetFor(cardUrl(here(), card, width).href, shown.alt)}
-              {...(settings === undefined ? {} : { settings })}
-            />
-          )}
         </div>
         {roomy ? (
           <div className="shrink-0 roomy:w-presets studio-fit:min-h-0">
