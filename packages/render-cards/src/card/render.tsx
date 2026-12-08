@@ -194,5 +194,11 @@ export async function renderCard(spec: CardSpec, fontFiles: FontFiles, remote?: 
   );
   const checked = checkCard(svg, { embeddedFonts: embedded.urls });
   if (!checked.ok) throw new CardRefusedError(checked);
-  return { svg: checked.svg, alt: bidiSafe(spec.description), width: cardWidth, height, embeddedFonts: embedded.urls };
+  return {
+    svg: checked.svg,
+    alt: bidiSafe(spec.description),
+    width: cardWidth,
+    height,
+    embeddedFonts: embedded.urls,
+  };
 }

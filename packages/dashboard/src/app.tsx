@@ -16,20 +16,26 @@ import {
   lazy,
   type ReactNode,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type Tint } from "./backdrops.ts";
+import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
+import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { type LookLoaded, loadLook } from "./studio-look.ts";
 import { tabFor } from "./tabs.ts";
+import { useScheme } from "./theme.ts";
+import { ThemeMenu } from "./theme-menu.tsx";
 import { TrophyPanel } from "./trophy-panel.tsx";
 
 /** A figure's row: a hairline above, its label, then its value. */
@@ -82,6 +88,13 @@ function Mark() {
 type Page = "overview" | "studio";
 const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : "overview");
 
+/** The classes that make the studio's page the window's height, with nothing to scroll, where it fits. */
+const FITS = {
+  page: "studio-fit:h-dvh",
+  frame: "studio-fit:h-full",
+  main: "studio-fit:min-h-0 studio-fit:flex-1",
+} as const;
+
 /** The page's title, for the tab and the history entry. */
 const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "Card studio · Tallied" };
 
@@ -90,11 +103,18 @@ const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "C
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
+// An animated background is its own file too, backdrop.js, loaded only once the reader picks one.
+const BackdropLayer = lazy(() => import("./backdrop-layer.tsx"));
+
 /**
- * Shows a problem in place of the studio when its script can't load or it throws while drawing the page, rather than
- * leaving a blank page: a dropped connection, or a run that published a new dashboard while this page was open.
+ * Shows `fallback` in place of its children when their script can't load or they throw while drawing, rather than
+ * leaving a blank page: for the studio, a dropped connection or a run that published a new dashboard while this page
+ * was open; for a background, nothing (the glow stays). Keyed by what it holds, a new pick tries again.
  */
-class StudioBoundary extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
+class Boundary extends Component<
+  { readonly children: ReactNode; readonly fallback: ReactNode },
+  { readonly failed: boolean }
+> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -103,25 +123,30 @@ class StudioBoundary extends Component<{ readonly children: ReactNode }, { reado
     console.error(error);
   }
   override render() {
-    return this.state.failed ? (
-      <Problem
-        problem="The Card studio couldn't be loaded."
-        hint="Reload the page: a run may have published a new dashboard since it opened."
-      />
-    ) : (
-      this.props.children
-    );
+    return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
 
-function Header({ page }: { readonly page: Page }) {
+function Header({
+  page,
+  backdrop,
+  onBackdrop,
+}: {
+  readonly page: Page;
+  readonly backdrop: Backdrop;
+  readonly onBackdrop: (backdrop: Backdrop) => void;
+}) {
   return (
+    // On a phone the pages' tabs take a row of their own under the wordmark and the Background menu.
     <header className="grid grid-cols-[1fr_auto] items-center gap-5 wide:grid-cols-[1fr_auto_1fr]">
       <span className="flex items-center gap-3">
         <Mark />
         <span className="type-wordmark">tallied</span>
       </span>
-      <nav aria-label="Dashboard" className="glass flex gap-2 rounded-full p-2">
+      <nav
+        aria-label="Dashboard"
+        className="glass col-span-2 row-start-2 flex gap-2 justify-self-center rounded-full p-2 wide:col-span-1 wide:col-start-2 wide:row-start-1"
+      >
         <a
           href="#overview"
           aria-current={page === "overview" ? "page" : undefined}
@@ -137,7 +162,10 @@ function Header({ page }: { readonly page: Page }) {
           Card studio
         </a>
       </nav>
-      <span className="hidden wide:block" />
+      <span className="flex justify-end gap-3 wide:col-start-3 wide:row-start-1">
+        <BackgroundMenu value={backdrop} onChange={onBackdrop} />
+        <ThemeMenu />
+      </span>
     </header>
   );
 }
@@ -364,6 +392,21 @@ export function App() {
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
+  const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
+  // The Card studio's chosen preset's colors while it's open, else undefined (the background then falls back as
+  // backdrops.ts' Tint says).
+  const [tint, setTint] = useState<Tint | undefined>(undefined);
+  const scheme = useScheme();
+  const light = scheme === "light";
+  // Some backgrounds read the reduced-motion setting once, so a change mounts the background again.
+  const still = useMedia("(prefers-reduced-motion: reduce)");
+  // The page's own colors, read again only when the scheme changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the scheme is when theme.css's colors change
+  const pageColors = useMemo(pageTint, [scheme]);
+  const pickBackdrop = useCallback((next: Backdrop) => {
+    setBackdrop(next);
+    saveBackdrop(next);
+  }, []);
   useEffect(() => {
     const follow = () => {
       setPage(pageOf(window.location.hash));
@@ -376,9 +419,10 @@ export function App() {
     document.title = TITLES[page];
   }, [page]);
   useEffect(() => {
-    if (page !== "studio" || look !== undefined) return;
+    // The look is for the studio, and for an animated background, which takes its preset's colors on the Overview.
+    if ((page !== "studio" && backdrop === "glow") || look !== undefined) return;
     // The boundary shows the failure when the studio renders; this only starts the download early.
-    loadStudio().catch(() => undefined);
+    if (page === "studio") loadStudio().catch(() => undefined);
     // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void loadLook(lookUrl(here()), here())
       .catch((error: unknown): LookLoaded => {
@@ -386,7 +430,7 @@ export function App() {
         return { ok: false, problem: "cards/look.json couldn't be read.", hint: "Reload the page." };
       })
       .then(setLook);
-  }, [page, look]);
+  }, [page, look, backdrop]);
   useEffect(() => {
     // load() turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void load(dataUrl(here()))
@@ -398,12 +442,32 @@ export function App() {
     void loadAlts(snippetUrl(here())).then(setAlts);
   }, []);
   return (
-    <div className="relative min-h-screen overflow-x-clip">
+    // The Card studio fits the window where it's wide and tall enough (studio-fit), so the page doesn't scroll: the
+    // page is the window's height and the studio fills what the header leaves.
+    <div className={`relative min-h-screen overflow-x-clip ${page === "studio" ? FITS.page : ""}`}>
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div className="relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8">
-        <Header page={page} />
+      {backdrop === "glow" ? null : (
+        <Boundary key={backdrop} fallback={null}>
+          <Suspense fallback={null}>
+            {/* Mounted again when reduced motion changes, which some backgrounds read only once. */}
+            <BackdropLayer
+              key={String(still)}
+              backdrop={backdrop}
+              // The studio's chosen preset; elsewhere the published look's (tallied.yml's), as the Overview's cards are.
+              tint={tint ?? (look?.ok === true ? presetTint(look.look.cards.preset, scheme) : undefined) ?? pageColors}
+              light={light}
+            />
+          </Suspense>
+        </Boundary>
+      )}
+      <div
+        className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-7 wide:pt-6 wide:pb-8 ${
+          page === "studio" ? FITS.frame : ""
+        }`}
+      >
+        <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
-          className="flex flex-col gap-5"
+          className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
           aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
         >
           {loaded === undefined ? (
@@ -417,11 +481,18 @@ export function App() {
           ) : !look.ok ? (
             <Problem problem={look.problem} hint={look.hint} />
           ) : (
-            <StudioBoundary>
+            <Boundary
+              fallback={
+                <Problem
+                  problem="The Card studio couldn't be loaded."
+                  hint="Reload the page: a run may have published a new dashboard since it opened."
+                />
+              }
+            >
               <Suspense fallback={<p className="type-label-mono text-muted">Loading the Card studio</p>}>
-                <Studio file={loaded.file} look={look.look} focusHeading={moved} />
+                <Studio file={loaded.file} look={look.look} focusHeading={moved} onTint={setTint} />
               </Suspense>
-            </StudioBoundary>
+            </Boundary>
           )}
         </main>
       </div>

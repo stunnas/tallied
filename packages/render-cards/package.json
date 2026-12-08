@@ -12,7 +12,8 @@
     "./figures": "./src/cards/shared/figures.ts",
     "./titles": "./src/cards/shared/titles.ts",
     "./trophy-figures": "./src/cards/shared/trophy-figures.ts",
-    "./spec": "./src/cards/shared/spec.ts"
+    "./spec": "./src/cards/shared/spec.ts",
+    "./snippet": "./src/cards/shared/snippet.ts"
   },
   "sideEffects": false,
   "dependencies": {

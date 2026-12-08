@@ -2,7 +2,7 @@
 // covers and where a card's text gets them from. fonts/remote.json (scripts/remote-fonts.ts) lists them in fallback
 // order with what each covers beyond the ones before it, pinned at a google/fonts commit. Downloading them is the run's
 // alone (remote.ts); this file uses nothing from Node, so the renderer it feeds also runs in a browser (the Card
-// studio), which draws those characters in the reader's own fonts.
+// studio), which gives it no remote fonts: the cards it draws need none.
 
 import manifest from "../../fonts/remote.json";
 

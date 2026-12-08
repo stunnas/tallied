@@ -12,6 +12,7 @@
       "!packages/render-cards/fonts/fonts.json",
       "!packages/render-cards/fonts/remote.json",
       "!packages/render-cards/src/cards/language-logos.ts",
+      "!packages/dashboard/src/backgrounds/react-bits/*.tsx",
       "!examples"
     ]
   },

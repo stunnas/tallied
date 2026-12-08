@@ -1,29 +1,30 @@
 // Builds the dashboard for the browser: the files the Action ships in dist/dashboard/ and each run publishes at
 // /dashboard/ (site-index.html at the site's root). The Action's build (packages/action/scripts/build.ts) calls it,
-// writes the files and their SHA-256s, and collects the notices of the npm packages bundled into app.js, shared.js and
-// studio.js.
+// writes the files and their SHA-256s, and collects the notices of the npm packages bundled into app.js, shared.js,
+// studio.js and backdrop.js.
 //
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
-//   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens;
-//   and shared.js, the code both use.
+//   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens; backdrop.js, the
+//   animated backgrounds, loaded once the reader picks one; and shared.js, the code they share.
 // - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.
 // - logos/<sha256>.json: every language logo render-cards ships, one file each, for the Card studio; a run publishes
 //   only those of its data file's languages. The page's scripts carry none of them.
 // - app.css: Tailwind, compiled from src/app.css with a theme made from the token file (tailwindTheme below), with
 //   only the classes src/ uses, minified.
-// - theme.css: Signal's colors as CSS variables, dark first, light under prefers-color-scheme: light.
+// - theme.css: Signal's colors and shadow steps as CSS variables, dark first, light under prefers-color-scheme: light,
+//   and the Theme menu's pick (data-theme) over either.
 // - icon.svg: the browser tab's icon, the Tallied mark in the token file's mark colors.
 // - site-index.html: the page a run publishes at the site's root, index.html there, which opens the dashboard, so the
 //   site's own address leads somewhere.
 // - fonts.css: Signal's three faces, the files render-cards keeps (unchanged, under the SIL Open Font License),
 //   embedded as data: URLs, so the page loads nothing from anywhere but its own site.
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
+import { CARD_PRESETS } from "@tallied/core";
 import {
   CARD,
   COLOR_ROLES,
@@ -34,7 +35,6 @@ import {
   type FaceRole,
   faceFamilies,
   faceRoleOf,
-  LANGUAGE_LOGOS,
   type Mode,
   RADIUS,
   SPACE,
@@ -46,11 +46,11 @@ import {
   tokenValue,
 } from "@tallied/render-cards";
 import { MARK } from "../src/mark.ts";
+import { bundle, FONTS, fontManifest, shippedFonts, shippedLogos } from "./bundle.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const PACKAGE = join(ROOT, "packages", "dashboard");
 const SOURCE = join(PACKAGE, "src");
-const FONTS = join(ROOT, "packages", "render-cards", "fonts");
 
 /** The dashboard's look: the Signal preset. */
 const PRESET = "signal";
@@ -65,23 +65,6 @@ const SHORT: Partial<Record<ColorRole, string>> = {
 };
 /** A role's CSS variable, as the page and Tailwind's colors use it: "surface.page" → --page, "chart.3" → --chart-3. */
 const variable = (role: ColorRole) => `--${SHORT[role] ?? role.replace(".", "-")}`;
-
-interface ManifestFamily {
-  readonly folder: string;
-  readonly license: { readonly file: string };
-  readonly files: readonly {
-    readonly file: string;
-    readonly sha256: string;
-    readonly axes?: { readonly wght?: readonly number[] };
-  }[];
-}
-
-/** render-cards' font list, fonts/fonts.json: each family's folder, license and files, with each file's SHA-256. */
-function fontManifest(): Readonly<Record<string, ManifestFamily>> {
-  return (
-    JSON.parse(readFileSync(join(FONTS, "fonts.json"), "utf8")) as { readonly families: Record<string, ManifestFamily> }
-  ).families;
-}
 
 /** Each face Signal uses: its family, file, weight range and license, from render-cards' fonts/fonts.json. */
 export function dashboardFonts(): { family: string; file: string; weights: string; license: string }[] {
@@ -103,16 +86,35 @@ export function dashboardFonts(): { family: string; file: string; weights: strin
   });
 }
 
+/** The shadow steps the dashboard uses: resting, raised (menus, popovers) and floating (dialogs). */
+const SHADOWS = ["1", "2", "3"] as const;
+
+/** Signal's shadow step `step` in `mode`, as CSS: its offsets, blur, spread and color with its alpha. */
+export function shadowCss(mode: Mode, step: (typeof SHADOWS)[number]): string {
+  const at = `theme.${PRESET}.${mode}.shadow.${step}.$value`;
+  const px = (part: string) => `${number(`${at}.${part}`, tokenValue(`${at}.${part}.value`))}px`;
+  const hex = tokenValue(`${at}.color.hex`);
+  const alpha = number(`${at}.color.alpha`, tokenValue(`${at}.color.alpha`) ?? 1);
+  if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`${at}.color.hex isn't a color.`);
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  return `${px("offsetX")} ${px("offsetY")} ${px("blur")} ${px("spread")} rgb(${r} ${g} ${b} / ${alpha})`;
+}
+
 function variables(mode: Mode, indent: string): string {
   const values = colors(PRESET, mode);
-  return COLOR_ROLES.map((role) => `${indent}${variable(role)}: ${values[role]};`).join("\n");
+  return [
+    ...COLOR_ROLES.map((role) => `${indent}${variable(role)}: ${values[role]};`),
+    ...SHADOWS.map((step) => `${indent}--elevation-${step}: ${shadowCss(mode, step)};`),
+  ].join("\n");
 }
 
 export function dashboardThemeCss(): string {
   return (
-    "/* Signal's colors, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts. */\n" +
+    "/* Signal's colors and shadows, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts.\n" +
+    "   Dark, or light where the system asks for it, unless the header's Theme menu picked one (data-theme). */\n" +
     `:root {\n  color-scheme: dark;\n${variables("dark", "  ")}\n}\n\n` +
-    `@media (prefers-color-scheme: light) {\n  :root {\n    color-scheme: light;\n${variables("light", "    ")}\n  }\n}\n`
+    `@media (prefers-color-scheme: light) {\n  :root:not([data-theme="dark"]) {\n    color-scheme: light;\n${variables("light", "    ")}\n  }\n}\n\n` +
+    `:root[data-theme="light"] {\n  color-scheme: light;\n${variables("light", "  ")}\n}\n`
   );
 }
 
@@ -142,10 +144,26 @@ export const percents = <K extends string>(where: string, value: unknown, keys: 
       return [key, n];
     }),
   ) as Record<K, number>;
+/** A number from the token file that must lie from `min` to `max`; `where` names it in the error. */
+export const ranged = (where: string, value: unknown, min: number, max: number): number => {
+  const n = number(where, value);
+  if (n < min || n > max) throw new Error(`${where} isn't from ${min} to ${max}.`);
+  return n;
+};
 export const number = (where: string, value: unknown): number => {
   if (typeof value !== "number") throw new Error(`${where} isn't a number.`);
   return value;
 };
+
+/** A dashboard text style that isn't one of the type scale's: its face role, size, line height and weight. */
+function textStyle(name: string) {
+  return {
+    face: faceRoleOf(`dashboard.${name}.font-family`),
+    size: tokenPx(`dashboard.${name}.font-size`),
+    lineHeight: tokenPx(`dashboard.${name}.line-height`),
+    weight: number(`${name}.font-weight`, tokenValue(`dashboard.${name}.font-weight.$value`)),
+  };
+}
 
 /** The dashboard's component tokens (the token file's dashboard group): px, percents, colors, color roles and face
  * roles. */
@@ -154,6 +172,7 @@ export function dashboardTokens() {
   const ext = tokenExtensions("dashboard");
   const total = tokenExtensions("dashboard.total");
   const status = ext["tallied.status"] as Readonly<Record<string, unknown>> | undefined;
+  const studioExt = (ext["tallied.studio"] ?? {}) as Readonly<Record<string, unknown>>;
   return {
     layout: {
       page: d("page-width"),
@@ -164,15 +183,42 @@ export function dashboardTokens() {
       card: CARD.widths.wide,
       cardNarrow: CARD.widths.narrow,
       trophyTile: d("trophy-tile-width"),
+      presets: d("presets-width"),
+      presetMenu: d("preset-menu-width"),
+      menu: d("menu-width"),
     },
     controls: {
       touch: d("touch"),
       tab: d("tab-height"),
       round: d("round-button"),
       trophyGrid: d("trophy-grid-height"),
+      presetList: d("preset-list-height"),
+      presetRow: d("preset-row"),
+      presetArc: d("preset-arc"),
+      thumbWidth: d("thumb-width"),
+      thumbHeight: d("thumb-height"),
+      shapeWavesCell: d("shape-waves-cell"),
     },
     trophies: percents("tallied.trophies", ext["tallied.trophies"], ["unearned-grayscale"] as const),
+    studio: percents("tallied.studio", ext["tallied.studio"], [
+      "segment-fill",
+      "dimmed",
+      "thumb-dimmed",
+      "backdrop-scrim",
+      "action-divider",
+      "backdrop-glass-fill",
+    ] as const),
+    // The chosen preset's size on the wheel, a percent of the heading style's: larger, so it's past 100.
+    presetChosen: ranged("tallied.studio.preset-chosen", studioExt["preset-chosen"], 100, 200),
+    // How far each of the wheel's rows tilts back from the last, in degrees.
+    presetAngle: ranged("tallied.studio.preset-angle", studioExt["preset-angle"], 5, 30),
+    // The frames a second CRT warp and Shape waves draw at most (the other two draw every refresh).
+    backdropFps: ranged("tallied.studio.backdrop-fps", studioExt["backdrop-fps"], 15, 60),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
+    studioMinHeight: d("studio-min-height"),
+    studioMinHeightWide: d("studio-min-height-wide"),
+    presetWheelStep: d("preset-wheel-step"),
+    presetPop: cubicBezier("dashboard.preset-pop"),
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
     glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
     selected: number("tallied.selected", ext["tallied.selected"]),
@@ -182,6 +228,10 @@ export function dashboardTokens() {
       strike: tokenColor("dashboard.mark-strike"),
     },
     markSize: d("mark-size"),
+    action: {
+      fill: tokenColor("dashboard.action-fill"),
+      text: tokenColor("dashboard.action-text"),
+    },
     status: {
       fresh: colorRole("tallied.status.fresh", status?.fresh),
       stale: colorRole("tallied.status.stale", status?.stale),
@@ -196,12 +246,8 @@ export function dashboardTokens() {
       tracking: number("tallied.letter-spacing-em", total["tallied.letter-spacing-em"]),
       glow: d("total-glow-blur"),
     },
-    wordmark: {
-      face: faceRoleOf("dashboard.wordmark.font-family"),
-      size: d("wordmark.font-size"),
-      lineHeight: d("wordmark.line-height"),
-      weight: number("wordmark.font-weight", tokenValue("dashboard.wordmark.font-weight.$value")),
-    },
+    wordmark: textStyle("wordmark"),
+    layoutWord: textStyle("layout-word"),
   };
 }
 
@@ -209,13 +255,70 @@ export function dashboardTokens() {
 export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.wide)})`;
 
 /**
+ * What the page's script gets from the build (src/env.d.ts): the media queries, the logos' list, the wheel's step,
+ * each preset's tint, the menus' offsets from the space scale, and the animated backgrounds' frame rate and Shape
+ * waves' cell.
+ */
+export function pageConstants(logos: Readonly<Record<string, string>>): Record<string, string | number> {
+  return {
+    NARROW_MEDIA: narrowMedia(),
+    ROOMY_MEDIA: roomyMedia(),
+    LOGO_FILES: JSON.stringify(logos),
+    PRESET_WHEEL_STEP: dashboardTokens().presetWheelStep,
+    PRESET_TINTS: JSON.stringify(presetTints()),
+    MENU_OFFSET: SPACE[4],
+    MENU_EDGE: SPACE[5],
+    BACKDROP_FPS: dashboardTokens().backdropFps,
+    SHAPE_WAVES_CELL: dashboardTokens().controls.shapeWavesCell,
+  };
+}
+
+/** Each preset's accent, play and page colors in each scheme, which an animated background takes on the Overview. */
+export function presetTints(): Record<string, Record<Mode, { accent: string; play: string; page: string }>> {
+  const tint = (preset: (typeof CARD_PRESETS)[number], mode: Mode) => {
+    const c = colors(preset, mode);
+    return { accent: c.accent, play: c.play, page: c["surface.page"] };
+  };
+  return Object.fromEntries(
+    CARD_PRESETS.map((preset) => [preset, { light: tint(preset, "light"), dark: tint(preset, "dark") }]),
+  );
+}
+
+/** The motion steps the page uses: the token file's durations and easings. */
+const MOTION_DURATIONS = ["fast", "base", "slow"] as const;
+const MOTION_EASES = ["standard", "enter", "exit"] as const;
+
+/** A duration token's milliseconds. */
+function milliseconds(path: string): number {
+  const value = tokenValue(`${path}.$value`) as { value?: unknown; unit?: unknown } | undefined;
+  if (typeof value?.value !== "number" || value.unit !== "ms") throw new Error(`${path} isn't a duration in ms.`);
+  return value.value;
+}
+
+/** A cubicBezier token's four numbers. */
+function cubicBezier(path: string): readonly number[] {
+  const value = tokenValue(`${path}.$value`);
+  if (!Array.isArray(value) || value.length !== 4 || !value.every((n) => typeof n === "number")) {
+    throw new Error(`${path} isn't a cubic Bézier.`);
+  }
+  return value;
+}
+
+/** The media query from the roomy breakpoint, where the Card studio shows its preset column. */
+export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.roomy)})`;
+
+/**
  * Tailwind's theme, made from the token file, with Tailwind's own default theme left out: colors are the theme.css
  * variables (so they follow light and dark), spacing is the space scale (p-5 is space.5, 16px), rounded-* the radius
  * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
  * where its parts sit side by side), the mark's colors and size, the status dot's colors, the Trophies tab's tile
- * width and grid height, the glass, glow, selected-link and unearned-trophy amounts,
- * and type-total and type-wordmark.
+ * width and grid height, the Card studio's sizes (w-presets, max-w-preset-menu, min-w-menu, h-preset-list,
+ * w-thumb-width, h-thumb-height, and the wheel's --spacing-preset-row and --spacing-preset-arc), the primary action's
+ * colors (bg-action-fill, text-action-text), the glass, glow, selected-link, unearned-trophy, studio and background
+ * amounts, the motion tokens' durations and easings (--duration-*, --ease-*, and the wheel's --ease-preset-pop), and
+ * type-total, type-wordmark and type-layout-word; shadow-1 to shadow-3 are Signal's shadow steps, as theme.css
+ * variables that follow light and dark; and the studio-fit variant applies where the Card studio fits the window.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);
@@ -225,6 +328,8 @@ export function tailwindTheme(): string {
     ...COLOR_ROLES.map((role) => `  --color${variable(role).slice(1)}: var(${variable(role)});`),
     "  --color-transparent: transparent;",
     ...Object.entries(t.mark).map(([part, value]) => `  --color-mark-${part}: ${value};`),
+    ...Object.entries(t.action).map(([part, value]) => `  --color-action-${part}: ${value};`),
+    ...SHADOWS.map((step) => `  --shadow-${step}: var(--elevation-${step});`),
     ...Object.entries(t.status).map(([state, role]) => `  --color-status-${state}: var(${variable(role)});`),
     "  --spacing-0: 0;",
     ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),
@@ -246,6 +351,27 @@ export function tailwindTheme(): string {
     `  --glow-total: ${t.glow.total}%;`,
     `  --selected-mix: ${t.selected}%;`,
     `  --unearned-grayscale: ${t.trophies["unearned-grayscale"] / 100};`,
+    `  --segment-fill: ${t.studio["segment-fill"]}%;`,
+    `  --dimmed: ${t.studio.dimmed}%;`,
+    `  --thumb-dimmed: ${t.studio["thumb-dimmed"] / 100};`,
+    `  --backdrop-scrim: ${t.studio["backdrop-scrim"]}%;`,
+    `  --preset-chosen: ${t.presetChosen / 100};`,
+    `  --preset-angle: ${t.presetAngle}deg;`,
+    `  --action-divider: ${t.studio["action-divider"]}%;`,
+    `  --backdrop-glass-fill: ${t.studio["backdrop-glass-fill"]}%;`,
+    ...MOTION_DURATIONS.map((step) => `  --duration-${step}: ${milliseconds(`duration.${step}`)}ms;`),
+    ...MOTION_EASES.map((name) => `  --ease-${name}: cubic-bezier(${cubicBezier(`ease.${name}`).join(", ")});`),
+    `  --ease-preset-pop: cubic-bezier(${t.presetPop.join(", ")});`,
+    "}",
+    // The studio fits the window, with no page scroll, where the window is past the wide breakpoint and tall enough:
+    // taller below the roomy breakpoint, where the preset button and the toggles take more height.
+    "@custom-variant studio-fit {",
+    `  @media (width >= ${rem(t.breakpoints.roomy)}) and (height >= ${rem(t.studioMinHeight)}) {`,
+    "    @slot;",
+    "  }",
+    `  @media (width >= ${rem(t.breakpoints.wide)}) and (width < ${rem(t.breakpoints.roomy)}) and (height >= ${rem(t.studioMinHeightWide)}) {`,
+    "    @slot;",
+    "  }",
     "}",
     ...TYPE_STYLES.map((style) => {
       const s = STYLES[style];
@@ -269,14 +395,21 @@ export function tailwindTheme(): string {
       `  text-shadow: 0 0 ${rem(t.total.glow)} color-mix(in srgb, var(--accent) var(--glow-total), transparent);`,
       "}",
     ].join("\n"),
-    [
-      "@utility type-wordmark {",
-      `  font-family: var(--font-${FAMILY_TOKEN[t.wordmark.face]});`,
-      `  font-size: ${rem(t.wordmark.size)};`,
-      `  line-height: ${rem(t.wordmark.lineHeight)};`,
-      `  font-weight: ${t.wordmark.weight};`,
-      "}",
-    ].join("\n"),
+    ...(
+      [
+        ["wordmark", t.wordmark],
+        ["layout-word", t.layoutWord],
+      ] as const
+    ).map(([name, style]) =>
+      [
+        `@utility type-${name} {`,
+        `  font-family: var(--font-${FAMILY_TOKEN[style.face]});`,
+        `  font-size: ${rem(style.size)};`,
+        `  line-height: ${rem(style.lineHeight)};`,
+        `  font-weight: ${style.weight};`,
+        "}",
+      ].join("\n"),
+    ),
   ];
   return lines.join("\n");
 }
@@ -299,116 +432,6 @@ async function styles(): Promise<string> {
     ],
   });
   return optimize(compiler.build(scanner.scan()), { minify: true }).code;
-}
-
-/**
- * Bundles src/main.tsx for the browser, as the page's script, split so the Card studio's code (the card renderer and
- * HarfBuzz, imported by src/studio.tsx; the logos are files of their own, WITHOUT_LOGO_TABLE) loads only when the studio
- * opens: app.js, studio.js (the chunk app.js imports on demand), and shared.js (the code both use, such as React and
- * core). Bun names chunks by their content, so every file's imports are rewritten to these fixed names. `minify` false
- * keeps Bun's module comments, which name each package.
- */
-async function bundle(minify: boolean, logos: Readonly<Record<string, string>>): Promise<Map<string, string>> {
-  const result = await Bun.build({
-    entrypoints: [join(SOURCE, "main.tsx")],
-    target: "browser",
-    format: "esm",
-    minify,
-    // The narrow cards' media query comes from the token file, as the layout's breakpoint does (src/env.d.ts).
-    // The studio's list of which languages have a logo, and each one's file (shippedLogos), as JSON text.
-    define: {
-      "process.env.NODE_ENV": '"production"',
-      NARROW_MEDIA: JSON.stringify(narrowMedia()),
-      LOGO_FILES: JSON.stringify(JSON.stringify(logos)),
-    },
-    plugins: [WITHOUT_LOGO_TABLE],
-    splitting: true,
-    naming: { entry: "app.js", chunk: "chunk-[hash].js" },
-  });
-  if (!result.success) {
-    for (const log of result.logs) console.error(log);
-    throw new Error("The dashboard didn't build.");
-  }
-  const entry = result.outputs.find((output) => output.kind === "entry-point");
-  const chunks = result.outputs.filter((output) => output.kind === "chunk");
-  if (entry === undefined || chunks.length !== 2 || result.outputs.length !== 3) {
-    throw new Error("The dashboard's build didn't make app.js, a studio chunk and a shared chunk.");
-  }
-  const app = await entry.text();
-  const fileOf = (path: string) => path.split("/").at(-1) ?? "";
-  // The studio's chunk is the one app.js imports on demand; the other is the code they share.
-  const onDemand = chunks.filter((chunk) =>
-    new RegExp(`import\\(\\s*["']\\./${fileOf(chunk.path).replaceAll(".", "\\.")}["']`).test(app),
-  );
-  if (onDemand.length !== 1) throw new Error("app.js doesn't import exactly one chunk on demand.");
-  const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), chunk === onDemand[0] ? "studio.js" : "shared.js"]));
-  const rename = (text: string) => [...names].reduce((out, [built, fixed]) => out.replaceAll(built, fixed), text);
-  const files = new Map([["app.js", rename(app)]]);
-  for (const chunk of chunks) {
-    const name = names.get(fileOf(chunk.path));
-    if (name === undefined) throw new Error(`The dashboard's build lost the name of ${chunk.path}.`);
-    files.set(name, rename(await chunk.text()));
-  }
-  return files;
-}
-
-/**
- * The browser's copy of render-cards' cards/language-logos.ts: an empty table. Every logo Tallied ships stays out of
- * the page's scripts; the studio fetches only the logos of the data file's languages (shippedLogos) and gives them to
- * the renderer in the card's look, so a site publishes no logo its owner's languages don't draw.
- */
-const WITHOUT_LOGO_TABLE: Bun.BunPlugin = {
-  name: "without-logo-table",
-  setup(build) {
-    build.onLoad({ filter: /[\\/]render-cards[\\/]src[\\/]cards[\\/]language-logos\.ts$/ }, () => ({
-      contents: "export const LANGUAGE_LOGOS = {};\n",
-      loader: "js",
-    }));
-  },
-};
-
-/**
- * Every language logo render-cards ships (cards/language-logos.ts), each as JSON at logos/<sha256>.json, and each
- * language's file by its SHA-256. The run publishes only the files of the languages its data file names
- * (packages/action/src/dashboard.ts), and the studio fetches those, checking each against its SHA-256.
- */
-export function shippedLogos(): { files: Map<string, string>; byLanguage: Record<string, string> } {
-  const files = new Map<string, string>();
-  const byLanguage: Record<string, string> = {};
-  for (const [language, logo] of Object.entries(LANGUAGE_LOGOS).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    const text = `${JSON.stringify(logo)}\n`;
-    const hash = createHash("sha256").update(text).digest("hex");
-    files.set(`logos/${hash}.json`, text);
-    byLanguage[language] = hash;
-  }
-  return { files, byLanguage };
-}
-
-/**
- * Every font file render-cards ships, as text: its bytes in base64, at fonts/<sha256>.txt, so the Card studio can draw
- * cards in any preset from the page's own site (src/studio-fonts.ts), and each file is checked against fonts/fonts.json
- * here and again in the browser. Text, so the run publishes them as exact copies like every other dashboard file.
- */
-export function shippedFonts(): Map<string, string> {
-  const files = new Map<string, string>();
-  for (const family of Object.values(fontManifest())) {
-    for (const file of family.files) {
-      const bytes = readFileSync(join(FONTS, family.folder, file.file));
-      const hash = createHash("sha256").update(bytes).digest("hex");
-      if (hash !== file.sha256) throw new Error(`${family.folder}/${file.file} isn't the file fonts.json records`);
-      files.set(`fonts/${hash}.txt`, bytes.toString("base64"));
-    }
-  }
-  return files;
-}
-
-/** Every font family shippedFonts publishes, with its folder and license file, for the dashboard's notices. */
-export function shippedFontFamilies(): { family: string; folder: string; license: string }[] {
-  return Object.entries(fontManifest()).map(([family, entry]) => ({
-    family,
-    folder: entry.folder,
-    license: join(FONTS, entry.folder, entry.license.file),
-  }));
 }
 
 /** Tailwind's package folder: its reset and utility rules are compiled into app.css, so its notice ships too. */
@@ -434,7 +457,7 @@ export function iconSvg(): string {
 export interface DashboardBuild {
   /** Each file by its name in dist/dashboard/, as text. */
   readonly files: ReadonlyMap<string, string>;
-  /** The unminified app.js, shared.js and studio.js, joined, whose module comments name each package bundled into them. */
+  /** The unminified scripts, joined, whose module comments name each package bundled into them. */
   readonly unminified: string;
   /** Each language's logo file in logos/, by its SHA-256, by language name (shippedLogos). */
   readonly logos: Readonly<Record<string, string>>;
@@ -443,8 +466,8 @@ export interface DashboardBuild {
 export async function buildDashboard(): Promise<DashboardBuild> {
   const logos = shippedLogos();
   const [shipped, readable, css] = await Promise.all([
-    bundle(true, logos.byLanguage),
-    bundle(false, logos.byLanguage),
+    bundle(true, pageConstants(logos.byLanguage)),
+    bundle(false, pageConstants(logos.byLanguage)),
     styles(),
   ]);
   const files = new Map<string, string>([

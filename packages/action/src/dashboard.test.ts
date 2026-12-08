@@ -30,6 +30,7 @@ describe("the built dashboard", () => {
         "THIRD-PARTY-LICENSES.txt",
         "app.css",
         "app.js",
+        "backdrop.js",
         "fonts.css",
         "icon.svg",
         "index.html",
@@ -68,7 +69,9 @@ describe("the built dashboard", () => {
   });
 
   test("its scripts carry no logo: every logo's drawing stays in logos/", () => {
-    const scripts = ["app.js", "shared.js", "studio.js"].map((name) => readFileSync(new URL(name, DIST), "utf8"));
+    const scripts = ["app.js", "shared.js", "studio.js", "backdrop.js"].map((name) =>
+      readFileSync(new URL(name, DIST), "utf8"),
+    );
     // Every path a logo draws, long enough not to turn up by chance.
     const drawings = Object.values(LANGUAGE_LOGOS).flatMap((logo) => {
       const found: string[] = [];
@@ -92,6 +95,15 @@ describe("the built dashboard", () => {
     }
   });
 
+  test("its notices carry the license kept for a package that publishes none (react-remove-scroll-bar's)", () => {
+    const notices = readFileSync(new URL("THIRD-PARTY-LICENSES.txt", DIST), "utf8");
+    const kept = readFileSync(new URL("../licenses/react-remove-scroll-bar-LICENSE", import.meta.url), "utf8").trim();
+    expect(kept).toStartWith("MIT License");
+    const at = notices.indexOf("react-remove-scroll-bar ");
+    expect(at).toBeGreaterThan(-1);
+    expect(notices.slice(at)).toContain(kept);
+  });
+
   test("its notices name every package bundled into its scripts, every font and HarfBuzz", () => {
     const notices = readFileSync(new URL("THIRD-PARTY-LICENSES.txt", DIST), "utf8");
     for (const part of [
@@ -107,6 +119,14 @@ describe("the built dashboard", () => {
       ...Object.keys(FONT_MANIFEST.families),
       "HarfBuzz",
       "Language logos from Simple Icons, devicon and dotnet/brand",
+      "cmdk ",
+      "@radix-ui/react-dropdown-menu ",
+      "react-remove-scroll ",
+      "react-remove-scroll-bar ",
+      "React Bits' CRTWarp",
+      "React Bits' PixelBlast",
+      "React Bits' FaultyTerminal",
+      "MIT + Commons Clause License Condition v1.0",
     ]) {
       expect([part, notices.includes(part)]).toEqual([part, true]);
     }

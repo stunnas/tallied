@@ -1,6 +1,6 @@
 // Which card to draw, in which look, from which figures: the one place a card's name and the card settings become its
 // spec, shared by the run (packages/action/src/draw-cards.ts) and the dashboard's Card studio, so a card in the studio
-// is the card the run publishes (apart from text in other scripts, which the studio draws in the reader's own fonts).
+// is the card the run publishes.
 // Each card's figures come from core, over the data file's past year, for all groups or for one scope.
 import {
   activityFigures,
@@ -44,18 +44,20 @@ export type CardLookSettings = Pick<
   "layout" | "preset" | "mode" | "languageMarks" | "languageLogos"
 > & { readonly languageColors?: ResolvedConfig["cards"]["languageColors"] };
 
-/** The look of a card drawn at `width` with `cards`' settings, with `choice` in place of its layout, preset or mode. */
-export function cardLookFor(
-  cards: CardLookSettings,
-  width: CardWidth,
-  choice: Partial<Pick<CardLook, "layout" | "preset" | "mode">> = {},
-): CardLook {
+/** What the Card studio lets a reader choose in place of the card settings. */
+export type CardLookChoice = Partial<Pick<CardLook, "layout" | "preset" | "mode" | "languageMarks">>;
+
+/**
+ * The look of a card drawn at `width` with `cards`' settings, with `choice` in place of its layout, preset, mode or
+ * language marks.
+ */
+export function cardLookFor(cards: CardLookSettings, width: CardWidth, choice: CardLookChoice = {}): CardLook {
   return {
     layout: choice.layout ?? cards.layout,
     preset: choice.preset ?? cards.preset,
     mode: choice.mode ?? cards.mode,
     width,
-    languageMarks: cards.languageMarks,
+    languageMarks: choice.languageMarks ?? cards.languageMarks,
     languageLogos: cards.languageLogos,
     ...(cards.languageColors === undefined ? {} : { languageColors: cards.languageColors }),
   };

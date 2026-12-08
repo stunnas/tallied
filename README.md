@@ -519,38 +519,53 @@ check reads the card as published, and refuses a font from anywhere else. Fonts 
 when a card's text needs them, from `raw.githubusercontent.com` at a pinned google/fonts commit, into a folder of the
 run's own in the runner's temp folder, each checked against its size and SHA-256 (`packages/render-cards/fonts/README.md`).
 
-The bundle is committed, with the license notices of the third-party code inside it
-(`dist/THIRD-PARTY-LICENSES.txt`). Any PR that changes the Action or what it bundles runs `bun run build` and commits
-`dist/`; CI rebuilds `dist/` (the bundle, the dashboard and their notices) and the dashboard's hashes, fails on any
-byte difference, then runs the bundle under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the
-dashboard holds (`typebox`, `yaml`, `harfbuzzjs`, whose wasm the bundle inlines, `react`, `react-dom`,
-`scheduler`, and `tailwindcss` with its `@tailwindcss/` build packages, which compile `app.css`) fail CI until
-someone runs `bun run build` on the branch and commits. A `harfbuzzjs` update also needs its pinned hashes in
-`packages/render-cards/src/fonts/harfbuzz-wasm.ts` updated. The bundle
-uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself (`packages/action/src/workflow.ts`)
-rather than bundling the Actions toolkit and its HTTP client.
+The bundle is committed, with the license notices of the third-party code inside it (`dist/THIRD-PARTY-LICENSES.txt`).
+Any PR that changes the Action or what it bundles runs `bun run build` and commits `dist/`; CI rebuilds `dist/` (the
+bundle, the dashboard and their notices) and the dashboard's hashes, fails on any byte difference, then runs the bundle
+under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the dashboard holds (each named in their
+`THIRD-PARTY-LICENSES.txt`, `radix-ui` as its `@radix-ui/` packages), and for `tailwindcss` and its `@tailwindcss/`
+build packages, which compile `app.css`, fail CI until someone runs `bun run build` on the branch and commits. A
+`harfbuzzjs` update also needs its pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts` updated. The
+bundle uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself
+(`packages/action/src/workflow.ts`) rather than bundling the Actions toolkit and its HTTP client.
 
 ### The dashboard
 
 Each run also publishes the dashboard (`packages/dashboard/`) at `dashboard/`, beside `tallied.json` and `cards/`: a
 read-only page built with React and Tailwind. Its colors, spacing, radii, faces and type styles come only from the
-token file, and its own sizes and amounts (layout widths, control heights, breakpoints, the Trophies tab's tile and
-grid sizes, the glow, glass and unearned-trophy amounts) from the
-token file's `dashboard` group. It's the same for every
+token file, and its own sizes and amounts from the token file's `dashboard` group, whose description lists each. It's the same for every
 user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
 takes each card's alt text from `cards/README.md`. Its Trophies tab works out each trophy's level with core's own
 `trophies()` and shows the run's tile for it.
 
 Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
-`tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode and
-width. It's its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
+`tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode, width and
+language marks. The card fills the stage at its own shape, with its scale and size above it (and a note when the look
+chosen isn't published yet) and an ⓘ button for its look, file, alt text and snippet; the presets turn on an arc that
+goes round, the chosen one in its own colors and display face (on a smaller screen, from a button that opens the All
+presets menu), and All presets searches them by name or face; a filmstrip below shows every card in the chosen look.
+Copy snippet gives an `<img>` line like those in your `cards/README.md`, for the card at the chosen width as your site
+publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tallied.yml`'s, Copy settings, in the same
+button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
+clipboard.
+
+The header's Background menu, on every page, puts a background behind the dashboard: the page's glow, or an animated one
+in the studio's chosen preset's colors (elsewhere, your published look's): Shape waves, Tallied's own, and CRT
+warp, Pixel blast and Faulty terminal from [React Bits](https://github.com/DavidHDev/react-bits), vendored unchanged
+below a header naming their source, under its MIT + Commons Clause license in
+`packages/dashboard/src/backgrounds/react-bits/`. None follows the pointer, and each keeps still with reduced motion.
+Beside it, the Theme menu shows the page in the system's scheme, or always light or dark. The browser remembers both
+picks. The animated backgrounds are their own script, `backdrop.js`, loaded once one is picked.
+
+The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
 are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
 (about 4.9 MB), and the studio fetches only the chosen preset's. The language logos aren't in the script: each is its
 own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
-so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every font and logo
-against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's owner. A
-character no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) is drawn in the reader's own fonts
-there, so those lines can differ a little from the run's card, which downloads fonts for them.
+so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every
+font and logo against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's
+owner. The studio doesn't download the fonts a run uses for other scripts, and its cards need none: they show names
+in ASCII (Linguist's language names, GitHub's repo names and logins) and Tallied's own words and signs (such as ·, —
+and the ™ some logos ask for), which every preset's faces draw.
 
 The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and a
 Content-Security-Policy allows only the site's own files. It also allows `'wasm-unsafe-eval'`, so the studio can compile
@@ -563,9 +578,12 @@ them, `site-index.html`, is published at the site's root as `index.html` instead
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
-Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards,
-loading its script only when it opens, fetching only your languages' logos, and saying so when a card can't be drawn
-or its script can't load, the page's title and focus as it changes, alt texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
+Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards, stepping
+and searching its presets (drawing only where a quick run of steps stops), copying a card's line and its settings, its
+filmstrip (and a picture that can't be drawn), fitting a desktop window, the Background and Theme menus (and every
+background holding still with reduced motion), loading its script only when it opens, fetching only your languages'
+logos, and saying so when a card can't be drawn or its script can't load, the page's title and focus as it changes, alt
+texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
@@ -583,9 +601,7 @@ shared scales, the type styles, and twelve preset themes (Signal is the default)
 accent and the pill text on its soft fill, and that the playful accent and the first four chart series reach 3:1 on
 the page and the card. Which background each text role
 belongs on is in the token file's `$description`. Two parts have component groups of their own: `card` (widths,
-padding, radii, borders) and `dashboard` (the page's layout sizes, breakpoints, the Trophies tab's tile and grid sizes, glow, glass, selected-link and
-unearned-trophy amounts, the
-hero total, the wordmark, the mark's colors and size, and the status dot's roles), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
+padding, radii, borders) and `dashboard` (the dashboard page's sizes, breakpoints, amounts and colors), each with a `$description` of what it sets. Spacing and sizes are in px, the unit SVG cards use; the
 dashboard converts them to rem.
 
 ## Deploy
@@ -627,3 +643,10 @@ would draw it in one color or tint it draws the three-dot mark instead.
 `packages/render-cards/logos/language-logos.json` lists each logo with what was found, and `LOGO-CREDITS.txt` beside
 it holds the credits and licence texts; `packages/render-cards/scripts/language-logos.ts` says how to update them.
 With `logo` marks, every other language keeps the three-dot mark.
+
+Three of the dashboard's animated backgrounds, CRT warp, Pixel blast and Faulty terminal, are
+[React Bits](https://github.com/DavidHDev/react-bits)' components by David Haz, kept in
+`packages/dashboard/src/backgrounds/react-bits/` under their MIT + Commons Clause license (`LICENSE.md` there; the source
+and commit are in `vendored.json`). That license isn't Apache-2.0: it allows them only as part of an application,
+website or product, which is how the dashboard uses them, and doesn't allow selling or passing on the components
+themselves, alone or in a bundle. Taking those three files elsewhere means taking that license with them.

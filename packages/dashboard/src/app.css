@@ -3,11 +3,15 @@
    faces and type styles come only from the token file: bg-page or text-muted is a color role (following light and
    dark through theme.css), p-5 is space.5 (16px), rounded-lg is radius.lg, and type-label-mono is that type style
    whole. The page's own sizes come from the token file's dashboard group: max-w-page, h-touch, the wide and roomy
-   breakpoints, the mark's colors and size, the status dot's colors, the Trophies tab's sizes, type-total and type-wordmark,
-   and the glass, glow, selected-link and unearned-trophy amounts these rules use.
+   breakpoints, and the rest the token file's dashboard group describes (tailwindTheme in scripts/build.ts lists what
+   it makes of each).
 
-   Glass is on the nav, the tab chips and the round buttons; the glow sits behind the content. Nothing moves yet,
-   and each animated piece will bring its own still version for reduced motion. */
+   Glass is on the nav, the tab chips, the round buttons, the header's Background and Theme buttons and the Card
+   studio's preset button (and, over an animated background, the toggle tracks). Behind the content is the glow, or an
+   animated background (backdrop-layer.tsx); menus, popovers and toasts float on the raised shadow (shadow-2). What
+   moves: the preset wheel's rows, toasts, menus and popovers, and the animated backgrounds, each with the token file's
+   timing and each still with reduced motion. Some values below are shapes, not scales, as the glow's gradients are:
+   the menus' starting scale and the wheel's fade stops. */
 
 @layer base {
   body {
@@ -49,19 +53,192 @@
 }
 
 /* The page's glow: the accent from the top left, a little of the play color from the right. The gradients' sizes and
-   places are the glow's shape, set here; how strong each is comes from the token file. */
+   places are the glow's shape, set here; how strong each is comes from the token file. In the Card studio the glow
+   takes the chosen preset's accent and play color (--stage-accent and --stage-play, which the studio sets). */
 @utility stage-glow {
   background:
     radial-gradient(
       60rem 46rem at -10% -20%,
-      color-mix(in srgb, var(--accent) var(--glow-accent), transparent),
+      color-mix(in srgb, var(--stage-accent, var(--accent)) var(--glow-accent), transparent),
       transparent 70%
     ),
     radial-gradient(
       48rem 40rem at 110% 30%,
-      color-mix(in srgb, var(--play) var(--glow-play), transparent),
+      color-mix(in srgb, var(--stage-play, var(--play)) var(--glow-play), transparent),
       transparent 70%
     );
+}
+
+/* The Card studio's toggles sit on a track: a little of the text color over the page, so it shows in both modes. */
+@utility segment-track {
+  background: color-mix(in srgb, var(--text) var(--segment-fill), transparent);
+}
+
+/* A layout not chosen: the text color mixed into the page, by the token file's amount, which keeps 3:1 for its large
+   text with the preset's glow behind it. */
+@utility dimmed {
+  color: color-mix(in srgb, var(--text) var(--dimmed), var(--page));
+}
+
+/* The Card studio's preset wheel: an arc of names that opens to the right, the chosen one furthest left, largest and
+   glowing in its own accent, tilting back like a drum's rows as they go up or down. preset-drum is the wheel's box,
+   which gives the tilt its depth, seen from the names' left edge so they don't lean. */
+@utility preset-drum {
+  perspective: calc(var(--spacing-preset-row) * 10);
+  perspective-origin: left center;
+}
+
+/* A row of the wheel: --offset rows from the chosen preset (in the middle), set right on the arc by --reach (steeper
+   toward the ends), tilted back by preset-angle a row, and scaled to its size (--scale). A new choice rolls every
+   row and pops the chosen one larger, with the token file's easing; with reduced motion they move at once. A row that
+   goes round from one end to the other moves at once too (preset-row-jump), rather than across the list. */
+@utility preset-row {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: var(--spacing-preset-row);
+  margin-top: calc(var(--spacing-preset-row) / -2);
+  transform-origin: left center;
+  transform: translate(calc(var(--spacing-preset-arc) * var(--reach)), calc(var(--offset) * var(--spacing-preset-row)))
+    rotateX(calc(var(--offset) * var(--preset-angle) * -1)) scale(calc(var(--scale) * var(--pop, 1)));
+  transition:
+    transform var(--duration-base) var(--ease-preset-pop),
+    opacity var(--duration-base) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility preset-row-jump {
+  transition: none;
+}
+
+/* The chosen preset on the wheel: larger than the heading style it's drawn in, by the token file's amount, so it pops
+   as it turns in. */
+@utility preset-row-chosen {
+  --pop: var(--preset-chosen);
+  text-shadow: 0 0 var(--spacing-5) color-mix(in srgb, currentColor var(--glow-total), transparent);
+}
+
+/* A toast comes up from the bottom and leaves to the right (or the way it was swiped), as Radix's states mark it. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--radix-toast-swipe-end-x, 100%));
+  }
+}
+
+@utility toast-motion {
+  &[data-state="open"] {
+    animation: toast-in var(--duration-slow) var(--ease-enter);
+  }
+  &[data-state="closed"] {
+    animation: toast-out var(--duration-base) var(--ease-exit) forwards;
+  }
+  &[data-swipe="move"] {
+    transform: translateX(var(--radix-toast-swipe-move-x));
+  }
+  &[data-swipe="cancel"] {
+    transform: translateX(0);
+    transition: transform var(--duration-base) var(--ease-standard);
+  }
+  /* As specific as the states above, and after them, so it wins. */
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state],
+    &[data-swipe] {
+      animation: none;
+      transition: none;
+    }
+  }
+}
+
+/* A menu or popover grows in from its button and fades out, from the side Radix places it on. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@utility pop-motion {
+  transform-origin: var(
+    --radix-popover-content-transform-origin,
+    var(--radix-dropdown-menu-content-transform-origin, top)
+  );
+  &[data-state="open"] {
+    animation: pop-in var(--duration-base) var(--ease-enter);
+  }
+  &[data-state="closed"] {
+    animation: pop-out var(--duration-fast) var(--ease-exit) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state] {
+      animation: none;
+    }
+  }
+}
+
+/* An animated background behind the dashboard (backdrop-layer.tsx): the page color lies over it by the token file's
+   amount, so the text over it keeps its contrast, and the page's own glow steps aside while it's there. */
+@utility backdrop-scrim {
+  background: color-mix(in srgb, var(--page) var(--backdrop-scrim), transparent);
+}
+
+/* Over an animated background, the quieter text (labels, the layouts not chosen, the presets beside the chosen one),
+   accent text and links, and the chosen preset's name
+   has a halo of the page color, so the pattern behind doesn't break it up. */
+:root[data-backdrop] :is(.text-muted, .dimmed, .text-accent, a, .preset-row-chosen) {
+  text-shadow:
+    0 0 var(--spacing-2) var(--page),
+    0 0 var(--spacing-3) var(--page);
+}
+
+/* Over an animated background, glass isn't blurred (the background would have to be blurred again every frame) but
+   filled more, by the token file's amount, and a toggle track is glass, as the buttons beside it are, so its choices
+   stay readable. */
+:root[data-backdrop] .glass {
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--card) var(--backdrop-glass-fill), transparent);
+}
+
+:root[data-backdrop] .segment-track {
+  background: color-mix(in srgb, var(--card) var(--backdrop-glass-fill), transparent);
+}
+
+/* The Copy button's divider: the action text color, by the token file's amount. */
+@utility action-divider {
+  border-color: color-mix(in srgb, var(--color-action-text) var(--action-divider), transparent);
+}
+
+:root[data-backdrop] .stage-glow {
+  display: none;
+}
+
+/* The preset list's ends fade out, so the list reads as going round. */
+@utility fade-ends {
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+}
+
+/* A card in the filmstrip not shown on the stage: gray and faded, by the token file's amount. Its name keeps full
+   contrast below it. */
+@utility thumb-dimmed {
+  filter: grayscale(1);
+  opacity: var(--thumb-dimmed);
 }
 
 /* A trophy not yet earned: its tile drawn mostly in gray, by the token file's amount. Not faded, so its text keeps the

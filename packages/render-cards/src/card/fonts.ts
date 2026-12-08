@@ -54,7 +54,11 @@ export interface CardFonts {
   dispose(): void;
 }
 
-function chainFor(preset: Preset, style: TypeStyle): FaceRequest[] {
+/**
+ * The faces a style's text is drawn in, in order: the style's own, then the preset's display, text and mono faces, so
+ * a character one lacks (Orbitron has no "·") falls to the next. Exported for its test.
+ */
+export function chainFor(preset: Preset, style: TypeStyle): FaceRequest[] {
   const metrics = STYLES[style];
   const families = faceFamilies(preset);
   const order = [families[metrics.role], families.display, families.text, families.mono];

@@ -173,3 +173,11 @@ describe("languageColor", () => {
     }
   });
 });
+
+test("every language name a card can show is printable ASCII, as the dashboard's Card studio relies on", () => {
+  // The studio draws cards with no downloaded fonts for other scripts (README, "The dashboard"), since the only text
+  // its cards show is these names, repo names and logins (ASCII by schema) and Tallied's own words. A Linguist update
+  // bringing in a name in another script must change that first.
+  const outside = [...linguist.names, OTHER_LANGUAGE].filter((name) => !/^[\x20-\x7e]+$/.test(name));
+  expect(outside).toEqual([]);
+});
