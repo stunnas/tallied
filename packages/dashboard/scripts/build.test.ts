@@ -1,8 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { CARD, COLOR_ROLES, colors, RADIUS, SPACE, TYPE_STYLES, tokenColor, tokenPx } from "@tallied/render-cards";
+import { contrastRatio } from "../../../tokens/contrast.ts";
 import { MARK } from "../src/mark.ts";
-import { dashboardFonts, dashboardThemeCss, iconSvg, narrowMedia, number, percents, tailwindTheme } from "./build.ts";
+import {
+  dashboardFonts,
+  dashboardThemeCss,
+  dashboardTokens,
+  iconSvg,
+  narrowMedia,
+  number,
+  percents,
+  tailwindTheme,
+} from "./build.ts";
 
 const BUILT = new URL("../../action/dist/dashboard/", import.meta.url);
 
@@ -52,16 +62,27 @@ describe("tailwindTheme", () => {
       "--unearned-grayscale: 0.6;",
       "--glass-fill: 62%;",
       "--selected-mix: 14%;",
+      `--container-presets: ${rem("dashboard.presets-width")};`,
+      `--container-preset-menu: ${rem("dashboard.preset-menu-width")};`,
+      `--spacing-preset-list: ${rem("dashboard.preset-list-height")};`,
+      `--spacing-thumb-width: ${rem("dashboard.thumb-width")};`,
+      `--spacing-thumb-height: ${rem("dashboard.thumb-height")};`,
+      "--segment-fill: 45%;",
+      "--dimmed: 50%;",
+      "--thumb-dimmed: 0.55;",
     ]) {
       expect([line, theme.includes(line)]).toEqual([line, true]);
     }
   });
 
-  test("type-total and type-wordmark, in the face their tokens name", () => {
+  test("type-total, type-wordmark and type-layout-word, in the face and size their tokens give", () => {
     expect(theme).toMatch(
       /@utility type-total \{\n {2}font-family: var\(--font-display\);\n {2}font-size: clamp\(4rem, 12vw, 10\.5rem\);/,
     );
     expect(theme).toMatch(/@utility type-wordmark \{\n {2}font-family: var\(--font-display\);/);
+    expect(theme).toMatch(
+      /@utility type-layout-word \{\n {2}font-family: var\(--font-display\);\n {2}font-size: 1\.625rem;\n {2}line-height: 2rem;\n {2}font-weight: 700;/,
+    );
   });
 
   test("the narrow cards' media query is the wide breakpoint, and the bundle carries it", () => {
@@ -149,4 +170,24 @@ describe("iconSvg", () => {
   test("is the file the build ships", () => {
     expect(readFileSync(new URL("icon.svg", BUILT), "utf8")).toBe(iconSvg());
   });
+});
+
+test("a layout not chosen, the text color mixed into the page by the dimmed amount, keeps 3:1 for its large text", () => {
+  const share = dashboardTokens().studio.dimmed / 100;
+  const mix = (a: string, b: string) =>
+    `#${[1, 3, 5]
+      .map((i) =>
+        Math.round(
+          Number.parseInt(a.slice(i, i + 2), 16) * share + Number.parseInt(b.slice(i, i + 2), 16) * (1 - share),
+        ),
+      )
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")}`;
+  for (const mode of ["dark", "light"] as const) {
+    const c = colors("signal", mode);
+    expect([mode, contrastRatio(mix(c["text.default"], c["surface.page"]), c["surface.page"]) >= 3]).toEqual([
+      mode,
+      true,
+    ]);
+  }
 });

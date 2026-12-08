@@ -128,6 +128,16 @@ export const number = (where: string, value: unknown): number => {
   return value;
 };
 
+/** A dashboard text style that isn't one of the type scale's: its face role, size, line height and weight. */
+function textStyle(name: string) {
+  return {
+    face: faceRoleOf(`dashboard.${name}.font-family`),
+    size: tokenPx(`dashboard.${name}.font-size`),
+    lineHeight: tokenPx(`dashboard.${name}.line-height`),
+    weight: number(`${name}.font-weight`, tokenValue(`dashboard.${name}.font-weight.$value`)),
+  };
+}
+
 /** The dashboard's component tokens (the token file's dashboard group): px, percents, colors, color roles and face
  * roles. */
 export function dashboardTokens() {
@@ -145,14 +155,20 @@ export function dashboardTokens() {
       card: CARD.widths.wide,
       cardNarrow: CARD.widths.narrow,
       trophyTile: d("trophy-tile-width"),
+      presets: d("presets-width"),
+      presetMenu: d("preset-menu-width"),
     },
     controls: {
       touch: d("touch"),
       tab: d("tab-height"),
       round: d("round-button"),
       trophyGrid: d("trophy-grid-height"),
+      presetList: d("preset-list-height"),
+      thumbWidth: d("thumb-width"),
+      thumbHeight: d("thumb-height"),
     },
     trophies: percents("tallied.trophies", ext["tallied.trophies"], ["unearned-grayscale"] as const),
+    studio: percents("tallied.studio", ext["tallied.studio"], ["segment-fill", "dimmed", "thumb-dimmed"] as const),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
     glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
@@ -177,17 +193,16 @@ export function dashboardTokens() {
       tracking: number("tallied.letter-spacing-em", total["tallied.letter-spacing-em"]),
       glow: d("total-glow-blur"),
     },
-    wordmark: {
-      face: faceRoleOf("dashboard.wordmark.font-family"),
-      size: d("wordmark.font-size"),
-      lineHeight: d("wordmark.line-height"),
-      weight: number("wordmark.font-weight", tokenValue("dashboard.wordmark.font-weight.$value")),
-    },
+    wordmark: textStyle("wordmark"),
+    layoutWord: textStyle("layout-word"),
   };
 }
 
 /** The media query below the wide breakpoint, where the page is a phone's and shows the narrow cards. */
 export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.wide)})`;
+
+/** The media query from the roomy breakpoint, where the Card studio shows its preset column. */
+export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.roomy)})`;
 
 /**
  * Tailwind's theme, made from the token file, with Tailwind's own default theme left out: colors are the theme.css
@@ -195,8 +210,9 @@ export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.w
  * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
  * where its parts sit side by side), the mark's colors and size, the status dot's colors, the Trophies tab's tile
- * width and grid height, the glass, glow, selected-link and unearned-trophy amounts,
- * and type-total and type-wordmark.
+ * width and grid height, the Card studio's sizes (max-w-presets, max-w-preset-menu, h-preset-list, w-thumb-width and
+ * h-thumb-height), the glass, glow, selected-link, unearned-trophy and studio amounts, and type-total,
+ * type-wordmark and type-layout-word.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);
@@ -227,6 +243,9 @@ export function tailwindTheme(): string {
     `  --glow-total: ${t.glow.total}%;`,
     `  --selected-mix: ${t.selected}%;`,
     `  --unearned-grayscale: ${t.trophies["unearned-grayscale"] / 100};`,
+    `  --segment-fill: ${t.studio["segment-fill"]}%;`,
+    `  --dimmed: ${t.studio.dimmed}%;`,
+    `  --thumb-dimmed: ${t.studio["thumb-dimmed"] / 100};`,
     "}",
     ...TYPE_STYLES.map((style) => {
       const s = STYLES[style];
@@ -250,14 +269,21 @@ export function tailwindTheme(): string {
       `  text-shadow: 0 0 ${rem(t.total.glow)} color-mix(in srgb, var(--accent) var(--glow-total), transparent);`,
       "}",
     ].join("\n"),
-    [
-      "@utility type-wordmark {",
-      `  font-family: var(--font-${FAMILY_TOKEN[t.wordmark.face]});`,
-      `  font-size: ${rem(t.wordmark.size)};`,
-      `  line-height: ${rem(t.wordmark.lineHeight)};`,
-      `  font-weight: ${t.wordmark.weight};`,
-      "}",
-    ].join("\n"),
+    ...(
+      [
+        ["wordmark", t.wordmark],
+        ["layout-word", t.layoutWord],
+      ] as const
+    ).map(([name, style]) =>
+      [
+        `@utility type-${name} {`,
+        `  font-family: var(--font-${FAMILY_TOKEN[style.face]});`,
+        `  font-size: ${rem(style.size)};`,
+        `  line-height: ${rem(style.lineHeight)};`,
+        `  font-weight: ${style.weight};`,
+        "}",
+      ].join("\n"),
+    ),
   ];
   return lines.join("\n");
 }
@@ -313,8 +339,8 @@ export interface DashboardBuild {
 export async function buildDashboard(): Promise<DashboardBuild> {
   const logos = shippedLogos();
   const [shipped, readable, css] = await Promise.all([
-    bundle(true, logos.byLanguage, narrowMedia()),
-    bundle(false, logos.byLanguage, narrowMedia()),
+    bundle(true, logos.byLanguage, narrowMedia(), roomyMedia()),
+    bundle(false, logos.byLanguage, narrowMedia(), roomyMedia()),
     styles(),
   ]);
   const files = new Map<string, string>([

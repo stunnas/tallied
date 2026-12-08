@@ -40,6 +40,7 @@ export async function bundle(
   minify: boolean,
   logos: Readonly<Record<string, string>>,
   narrowMedia: string,
+  roomyMedia: string,
 ): Promise<Map<string, string>> {
   const result = await Bun.build({
     entrypoints: [join(SOURCE, "main.tsx")],
@@ -51,6 +52,7 @@ export async function bundle(
     define: {
       "process.env.NODE_ENV": '"production"',
       NARROW_MEDIA: JSON.stringify(narrowMedia),
+      ROOMY_MEDIA: JSON.stringify(roomyMedia),
       LOGO_FILES: JSON.stringify(JSON.stringify(logos)),
     },
     plugins: [WITHOUT_LOGO_TABLE],
