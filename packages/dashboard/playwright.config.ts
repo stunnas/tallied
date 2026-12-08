@@ -14,7 +14,17 @@ export default defineConfig({
   workers: 2,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
-  use: { baseURL: `http://127.0.0.1:${PORT}`, channel: "chrome", headless: true },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    channel: "chrome",
+    headless: true,
+    // Each test starts with the glow picked, rather than the default animated background, so a test about something
+    // else doesn't draw WebGL (which CI's runners do slowly, without a graphics chip). The background test clears it.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://127.0.0.1:${PORT}`, localStorage: [{ name: "tallied.backdrop", value: "glow" }] }],
+    },
+  },
   webServer: {
     command: `bun e2e/pages-server.ts ${PORT}`,
     url: `http://127.0.0.1:${PORT}/full/dashboard/`,

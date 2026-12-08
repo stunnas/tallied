@@ -103,7 +103,8 @@ const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "C
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
-// An animated background is its own file too, backdrop.js, loaded only once the reader picks one.
+// An animated background is its own file too, backdrop.js, loaded whenever one is shown (CRT warp, by default); with
+// the glow picked, it isn't loaded at all.
 const BackdropLayer = lazy(() => import("./backdrop-layer.tsx"));
 
 /**

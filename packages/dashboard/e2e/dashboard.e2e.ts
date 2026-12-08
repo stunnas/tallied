@@ -932,7 +932,7 @@ test.describe("the Card studio", () => {
     }
   });
 
-  test("draws each background from the header's menu, on either page, keeps the pick, and gives the glow back", async ({
+  test("starts on CRT warp, draws each background from the header's menu on either page, keeps the pick, and gives the glow back", async ({
     page,
   }) => {
     // CI draws WebGL without a graphics chip, slowly: a smaller window, and more time.
@@ -943,8 +943,14 @@ test.describe("the Card studio", () => {
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     const menu = page.getByRole("button", { name: /^Background: / });
     const glow = () => page.evaluate(() => getComputedStyle(document.querySelector(".stage-glow") as Element).display);
+    // The tests start with the glow picked (playwright.config.ts); a browser with no pick gets CRT warp.
     await expect(menu).toHaveAccessibleName("Background: Glow");
     await expect(page.locator("canvas")).toHaveCount(0);
+    await page.evaluate(() => localStorage.removeItem("tallied.backdrop"));
+    await page.reload();
+    await expect(menu).toHaveAccessibleName("Background: CRT warp");
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect.poll(glow).toBe("none");
     for (const name of ["Shape waves", "CRT warp", "Pixel blast", "Faulty terminal"]) {
       await menu.click();
       await page.getByRole("menuitemradio", { name }).click();

@@ -1,6 +1,6 @@
 // An animated background behind the whole dashboard, filling the window, in the colors it's given (backdrops.ts' Tint:
-// the Card studio's chosen preset's, else the published look's, else the page's) and the page's color scheme. app.tsx loads this file, backdrop.js, only once the
-// reader picks one, so the Overview's script stays as it was. Shape waves is Tallied's own (backgrounds/shape-waves.tsx);
+// the Card studio's chosen preset's, else the published look's, else the page's) and the page's color scheme. app.tsx loads this file, backdrop.js, only while one is
+// shown (CRT warp is the default; with the glow picked it isn't loaded), so app.js stays as it was. Shape waves is Tallied's own (backgrounds/shape-waves.tsx);
 // CRT warp, Pixel blast and Faulty terminal are React Bits' (backgrounds/react-bits/, under its license, used here as
 // part of the dashboard). None reacts to clicks or follows the pointer, which belong to the page's controls; each
 // draws only while the tab is visible, and each keeps still with reduced motion (app.tsx mounts it again when that

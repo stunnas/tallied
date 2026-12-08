@@ -33,7 +33,7 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
  * Bundles src/main.tsx for the browser, as the page's script, split so code a page may not need loads only when it's
  * wanted: app.js; studio.js, the Card studio (the card renderer and HarfBuzz, imported by src/studio.tsx; the logos are
  * files of their own, WITHOUT_LOGO_TABLE), loaded when the studio opens; backdrop.js, the animated backgrounds
- * (src/backdrop-layer.tsx), loaded once one is picked; and shared.js, the code they share, such as React and core. Bun
+ * (src/backdrop-layer.tsx), loaded whenever one is shown (by default); and shared.js, the code they share, such as React and core. Bun
  * names chunks by their content, so every file's imports are rewritten to these fixed names; the two app.js imports on
  * demand are told apart by the name backdrop-layer.tsx exports (CHUNK), whose text, "tallied:backdrop", this file
  * looks for and must match. `minify` false keeps Bun's module comments,
