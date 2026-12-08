@@ -138,8 +138,8 @@ describe("the dashboard group's checks", () => {
 });
 
 describe("iconSvg", () => {
-  test("the header draws the small cut, which is for sizes under 32px (mark.ts)", () => {
-    expect(tokenPx("dashboard.mark-size")).toBeLessThan(32);
+  test("the header draws the full cut, which is for 24px and up (mark.ts)", () => {
+    expect(tokenPx("dashboard.mark-size")).toBeGreaterThanOrEqual(24);
   });
 
   test("draws the shared mark in the token file's mark colors", () => {
