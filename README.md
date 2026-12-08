@@ -534,9 +534,7 @@ rather than bundling the Actions toolkit and its HTTP client.
 
 Each run also publishes the dashboard (`packages/dashboard/`) at `dashboard/`, beside `tallied.json` and `cards/`: a
 read-only page built with React and Tailwind. Its colors, spacing, radii, faces and type styles come only from the
-token file, and its own sizes and amounts (layout widths, control heights, breakpoints, the Trophies tab's tile and
-grid sizes, the glow, glass and unearned-trophy amounts) from the
-token file's `dashboard` group. It's the same for every
+token file, and its own sizes and amounts from the token file's `dashboard` group, whose description lists each. It's the same for every
 user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
 takes each card's alt text from `cards/README.md`. Its Trophies tab works out each trophy's level with core's own
 `trophies()` and shows the run's tile for it.
@@ -544,10 +542,11 @@ takes each card's alt text from `cards/README.md`. Its Trophies tab works out ea
 Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
 `tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode, width
 and language marks. The card is shown at its real size where the screen allows, with its size beside it; the presets
-go round in a list with their colors (on a phone, from a button), and All presets searches them by name or face; a
-filmstrip below shows every card in the chosen look. Copy snippet gives the card's line from your `cards/README.md`,
-which shows the card your site publishes; when the chosen look isn't `tallied.yml`'s, Copy settings gives the lines of
-its `cards` section that would publish it.
+go round in a list with their colors (on a smaller screen, from a button that opens the same menu), and All presets
+searches them by name or face; a filmstrip below shows every card in the chosen look. Copy snippet gives an `<img>`
+line like those in your `cards/README.md`, for the card at the chosen width as your site publishes it (the narrow one
+is `-narrow.svg`); when the chosen look isn't `tallied.yml`'s, Copy settings gives the lines of its `cards` section
+that would publish it.
 
 The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
 are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
