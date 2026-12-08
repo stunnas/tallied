@@ -542,7 +542,7 @@ takes each card's alt text from `cards/README.md`. Its Trophies tab works out ea
 Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
 `tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode, width
 and language marks. The card is shown at its real size where the screen allows, with its size beside it; the presets
-go round in a list with their colors (on a smaller screen, from a button that opens the same menu), and All presets
+go round in a list with their colors (on a smaller screen, from a button that opens the All presets menu), and All presets
 searches them by name or face; a filmstrip below shows every card in the chosen look. Copy snippet gives an `<img>`
 line like those in your `cards/README.md`, for the card at the chosen width as your site publishes it (the narrow one
 is `-narrow.svg`); when the chosen look isn't `tallied.yml`'s, Copy settings gives the lines of its `cards` section
@@ -554,9 +554,8 @@ are under 2 MB). Each run also publishes every font render-cards ships, at `dash
 own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
 so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every
 font and logo against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's
-owner. A character no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) is drawn in the reader's
-own fonts there, so those lines can differ a little from the run's card, which downloads fonts for them; the studio
-says so under such a card.
+owner. The studio doesn't download the fonts a run uses for other scripts: the cards it draws show only ASCII
+(Linguist's language names, GitHub's repo names and logins, and Tallied's own words).
 
 The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and a
 Content-Security-Policy allows only the site's own files. It also allows `'wasm-unsafe-eval'`, so the studio can compile

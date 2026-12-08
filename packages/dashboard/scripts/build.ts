@@ -12,7 +12,7 @@
 //   only those of its data file's languages. The page's scripts carry none of them.
 // - app.css: Tailwind, compiled from src/app.css with a theme made from the token file (tailwindTheme below), with
 //   only the classes src/ uses, minified.
-// - theme.css: Signal's colors as CSS variables, dark first, light under prefers-color-scheme: light.
+// - theme.css: Signal's colors and shadow steps as CSS variables, dark first, light under prefers-color-scheme: light.
 // - icon.svg: the browser tab's icon, the Tallied mark in the token file's mark colors.
 // - site-index.html: the page a run publishes at the site's root, index.html there, which opens the dashboard, so the
 //   site's own address leads somewhere.
@@ -232,8 +232,9 @@ export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.r
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
  * where its parts sit side by side), the mark's colors and size, the status dot's colors, the Trophies tab's tile
  * width and grid height, the Card studio's sizes (w-presets, max-w-preset-menu, h-preset-list, w-thumb-width and
- * h-thumb-height), the glass, glow, selected-link, unearned-trophy and studio amounts, and type-total,
- * type-wordmark and type-layout-word.
+ * h-thumb-height), the primary action's colors (bg-action-fill, text-action-text), the glass, glow, selected-link,
+ * unearned-trophy and studio amounts, and type-total, type-wordmark and type-layout-word; and shadow-1 to shadow-3
+ * are Signal's shadow steps, as theme.css variables that follow light and dark.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);
