@@ -540,13 +540,16 @@ takes each card's alt text from `cards/README.md`. Its Trophies tab works out ea
 `trophies()` and shows the run's tile for it.
 
 Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
-`tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode, width
-and language marks. The card is shown at its real size where the screen allows, with its size beside it; the presets
-go round in a list with their colors (on a smaller screen, from a button that opens the All presets menu), and All presets
-searches them by name or face; a filmstrip below shows every card in the chosen look. Copy snippet gives an `<img>`
-line like those in your `cards/README.md`, for the card at the chosen width as your site publishes it (the narrow one
-is `-narrow.svg`); when the chosen look isn't `tallied.yml`'s, Copy settings gives the lines of its `cards` section
-that would publish it.
+`tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode, width and
+language marks. The card is shown at its real size where the screen allows, with its size beside it; the presets turn on
+a wheel that goes round, with their colors (on a smaller screen, from a button that opens the All presets menu), and All
+presets searches them by name or face; a filmstrip below shows every card in the chosen look. Copy snippet gives an
+`<img>` line like those in your `cards/README.md`, for the card at the chosen width as your site publishes it (the
+narrow one is `-narrow.svg`); when the chosen look isn't `tallied.yml`'s, Copy settings gives the lines to put under its
+`cards:` line that would publish it; each Copy shows what it put on the clipboard. Behind the studio there's a choice of
+background, in the chosen preset's colors: the page's glow, or an animated one (Shape waves, Tallied's own; CRT warp,
+Pixel blast and Faulty terminal from [React Bits](https://github.com/DavidHDev/react-bits), vendored unchanged under its
+MIT + Commons Clause license in `packages/dashboard/src/backgrounds/react-bits/`), each still with reduced motion.
 
 The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
 are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
