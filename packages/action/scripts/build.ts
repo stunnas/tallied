@@ -46,7 +46,7 @@ const VENDORED: readonly {
   },
   ...(["CRTWarp", "PixelBlast", "FaultyTerminal"] as const).map((component) => ({
     file: `packages/dashboard/src/backgrounds/react-bits/${component}.tsx`,
-    name: `React Bits' ${component}, by David Haz, used as part of the Card studio's backgrounds`,
+    name: `React Bits' ${component}, by David Haz, used as part of the dashboard's backgrounds`,
     license: "packages/dashboard/src/backgrounds/react-bits/LICENSE.md",
     dashboard: true as const,
   })),
@@ -73,7 +73,9 @@ const RULE = `\n${"-".repeat(80)}\n\n`;
 
 /**
  * License files for npm packages that publish none, kept in this repo from each package's own repository, by package
- * name: react-remove-scroll-bar (MIT, which Radix's menus and popover bundle) has its LICENSE on GitHub only.
+ * name: react-remove-scroll-bar (MIT, which Radix's menus and popover bundle) has its LICENSE on GitHub only, kept
+ * from github.com/theKashey/react-remove-scroll-bar at commit 7301c160fda44cb8cf2b9fdfde61efad35736196 (the latest to
+ * change it).
  */
 const MISSING_LICENSES: Readonly<Record<string, string>> = {
   "react-remove-scroll-bar": "packages/action/licenses/react-remove-scroll-bar-LICENSE",
