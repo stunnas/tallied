@@ -38,23 +38,17 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
  */
 export async function bundle(
   minify: boolean,
-  logos: Readonly<Record<string, string>>,
-  narrowMedia: string,
-  roomyMedia: string,
+  constants: Readonly<Record<string, string | number>>,
 ): Promise<Map<string, string>> {
   const result = await Bun.build({
     entrypoints: [join(SOURCE, "main.tsx")],
     target: "browser",
     format: "esm",
     minify,
-    // The narrow cards' media query, and the roomy one where the studio shows its preset column, come from the token
-    // file, as the layout's breakpoints do (src/env.d.ts).
-    // The studio's list of which languages have a logo, and each one's file (shippedLogos), as JSON text.
+    // The values scripts/build.ts works out from the token file and the build's own files (src/env.d.ts lists each).
     define: {
       "process.env.NODE_ENV": '"production"',
-      NARROW_MEDIA: JSON.stringify(narrowMedia),
-      ROOMY_MEDIA: JSON.stringify(roomyMedia),
-      LOGO_FILES: JSON.stringify(JSON.stringify(logos)),
+      ...Object.fromEntries(Object.entries(constants).map(([name, value]) => [name, JSON.stringify(value)])),
     },
     plugins: [WITHOUT_LOGO_TABLE],
     splitting: true,

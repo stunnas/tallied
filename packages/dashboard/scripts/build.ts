@@ -181,12 +181,18 @@ export function dashboardTokens() {
       round: d("round-button"),
       trophyGrid: d("trophy-grid-height"),
       presetList: d("preset-list-height"),
+      presetRow: d("preset-row"),
+      presetArc: d("preset-arc"),
       thumbWidth: d("thumb-width"),
       thumbHeight: d("thumb-height"),
     },
     trophies: percents("tallied.trophies", ext["tallied.trophies"], ["unearned-grayscale"] as const),
     studio: percents("tallied.studio", ext["tallied.studio"], ["segment-fill", "dimmed", "thumb-dimmed"] as const),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
+    studioMinHeight: d("studio-min-height"),
+    studioMinHeightWide: d("studio-min-height-wide"),
+    presetWheelStep: d("preset-wheel-step"),
+    presetPop: cubicBezier("dashboard.preset-pop"),
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
     glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
     selected: number("tallied.selected", ext["tallied.selected"]),
@@ -221,6 +227,36 @@ export function dashboardTokens() {
 
 /** The media query below the wide breakpoint, where the page is a phone's and shows the narrow cards. */
 export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.wide)})`;
+
+/** What the page's script gets from the build (src/env.d.ts): the media queries, the logos' list and the wheel's step. */
+export function pageConstants(logos: Readonly<Record<string, string>>): Record<string, string | number> {
+  return {
+    NARROW_MEDIA: narrowMedia(),
+    ROOMY_MEDIA: roomyMedia(),
+    LOGO_FILES: JSON.stringify(logos),
+    PRESET_WHEEL_STEP: dashboardTokens().presetWheelStep,
+  };
+}
+
+/** The motion steps the page uses: the token file's durations and easings. */
+const MOTION_DURATIONS = ["fast", "base", "slow"] as const;
+const MOTION_EASES = ["standard", "enter", "exit"] as const;
+
+/** A duration token's milliseconds. */
+function milliseconds(path: string): number {
+  const value = tokenValue(`${path}.$value`) as { value?: unknown; unit?: unknown } | undefined;
+  if (typeof value?.value !== "number" || value.unit !== "ms") throw new Error(`${path} isn't a duration in ms.`);
+  return value.value;
+}
+
+/** A cubicBezier token's four numbers. */
+function cubicBezier(path: string): readonly number[] {
+  const value = tokenValue(`${path}.$value`);
+  if (!Array.isArray(value) || value.length !== 4 || !value.every((n) => typeof n === "number")) {
+    throw new Error(`${path} isn't a cubic Bézier.`);
+  }
+  return value;
+}
 
 /** The media query from the roomy breakpoint, where the Card studio shows its preset column. */
 export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.roomy)})`;
@@ -270,6 +306,19 @@ export function tailwindTheme(): string {
     `  --segment-fill: ${t.studio["segment-fill"]}%;`,
     `  --dimmed: ${t.studio.dimmed}%;`,
     `  --thumb-dimmed: ${t.studio["thumb-dimmed"] / 100};`,
+    ...MOTION_DURATIONS.map((step) => `  --duration-${step}: ${milliseconds(`duration.${step}`)}ms;`),
+    ...MOTION_EASES.map((name) => `  --ease-${name}: cubic-bezier(${cubicBezier(`ease.${name}`).join(", ")});`),
+    `  --ease-preset-pop: cubic-bezier(${t.presetPop.join(", ")});`,
+    "}",
+    // The studio fits the window, with no page scroll, where the window is past the wide breakpoint and tall enough:
+    // taller below the roomy breakpoint, where the preset button and the toggles take more height.
+    "@custom-variant studio-fit {",
+    `  @media (width >= ${rem(t.breakpoints.roomy)}) and (height >= ${rem(t.studioMinHeight)}) {`,
+    "    @slot;",
+    "  }",
+    `  @media (width >= ${rem(t.breakpoints.wide)}) and (width < ${rem(t.breakpoints.roomy)}) and (height >= ${rem(t.studioMinHeightWide)}) {`,
+    "    @slot;",
+    "  }",
     "}",
     ...TYPE_STYLES.map((style) => {
       const s = STYLES[style];
@@ -363,8 +412,8 @@ export interface DashboardBuild {
 export async function buildDashboard(): Promise<DashboardBuild> {
   const logos = shippedLogos();
   const [shipped, readable, css] = await Promise.all([
-    bundle(true, logos.byLanguage, narrowMedia(), roomyMedia()),
-    bundle(false, logos.byLanguage, narrowMedia(), roomyMedia()),
+    bundle(true, pageConstants(logos.byLanguage)),
+    bundle(false, pageConstants(logos.byLanguage)),
     styles(),
   ]);
   const files = new Map<string, string>([
