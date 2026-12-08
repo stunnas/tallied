@@ -1,0 +1,1029 @@
+import{n,c,t,e,a}from"./shared.js";var zt="relative h-full w-full overflow-hidden",Xt="absolute inset-0 block h-full w-full",Vt={none:0,aperture:1,shadow:2,slot:3},Wt=0.56,lt=1.6,Et=0.8,At=Math.PI*2,Ht=`#version 300 es
+in vec2 aPosition;
+void main() {
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}`,Yt=`#version 300 es
+precision highp float;
+uniform vec2 uGrid;
+uniform float uTime;
+uniform float uAmplitude;
+uniform float uFrequency;
+uniform float uLevels;
+uniform float uDecay;
+uniform float uReveal;
+uniform float uRise;
+uniform vec4 uSeed;
+uniform sampler2D uPrevious;
+out vec4 outColor;
+
+float field(vec2 uv, float t) {
+  uv = (uv - 0.5) * uFrequency + 0.5;
+  float f = 0.0;
+  f += 0.7 * sin(0.5 * uv.x + t / 5.0 + uSeed.x);
+  f += 3.0 * sin(1.6 * uv.y + t / 5.0 + uSeed.y);
+  f += sin(10.0 * (uv.y * sin(t / 2.0 + uSeed.z) + uv.x * cos(t / 5.0)) + t / 2.0);
+  float cx = uv.x + 0.5 * sin(t / 2.0 + uSeed.w);
+  float cy = uv.y + 0.5 * cos(t / 4.0 + uSeed.x * 0.7);
+  f += 0.4 * sin(sqrt(100.0 * cx * cx + 100.0 * cy * cy + 1.0) + t);
+  f += 0.9 * sin(sqrt(75.0 * cx * cx + 25.0 * cy * cy + 1.0) + t);
+  f -= 1.4 * sin(sqrt(256.0 * cx * cx + 25.0 * cy * cy + 1.0) + t);
+  f += 0.3 * sin(0.5 * uv.y + uv.x + sin(t));
+  return f;
+}
+
+void main() {
+  vec2 cell = floor(gl_FragCoord.xy);
+  vec2 uv = (cell + 0.5) / uGrid;
+  float s = (0.5 + 0.499 * sin(field(uv, uTime) * uAmplitude)) * mix(1.0 / uLevels, 1.0, uReveal);
+  float level = floor(s * uLevels) / max(uLevels - 1.0, 1.0);
+  float previous = texelFetch(uPrevious, ivec2(cell), 0).r;
+  float lifted = min(level, previous + uRise);
+  outColor = vec4(max(lifted, previous * uDecay - 0.004), level, 0.0, 1.0);
+}`,$t=`#version 300 es
+precision highp float;
+uniform sampler2D uContent;
+uniform vec2 uSize;
+out vec4 outColor;
+
+void main() {
+  float v = texture(uContent, gl_FragCoord.xy / uSize).r;
+  outColor = vec4(v * v, 0.0, 0.0, 1.0);
+}`,Kt=`#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+uniform vec2 uSize;
+uniform vec2 uDirection;
+uniform float uSigma;
+out vec4 outColor;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  float stride = max(uSigma * 0.55, 0.5);
+  float total = 0.0;
+  float sum = 0.0;
+  for (int i = -7; i <= 7; i++) {
+    float x = float(i) * stride;
+    float w = exp(-0.5 * x * x / (uSigma * uSigma));
+    sum += texture(uSource, uv + uDirection * x / uSize).r * w;
+    total += w;
+  }
+  outColor = vec4(sum / total, 0.0, 0.0, 1.0);
+}`,jt=`#version 300 es
+precision highp float;
+uniform sampler2D uContent;
+uniform sampler2D uGlow;
+uniform vec2 uGrid;
+uniform vec2 uResolution;
+uniform float uPixel;
+uniform float uTime;
+uniform vec3 uColor;
+uniform vec3 uBackground;
+uniform float uOpaque;
+uniform float uLight;
+uniform float uLines;
+uniform float uScanline;
+uniform float uCurve;
+uniform float uCorners;
+uniform int uMaskType;
+uniform float uMask;
+uniform float uBloom;
+uniform float uBrightness;
+uniform float uNoise;
+uniform float uFlicker;
+uniform float uInterference;
+uniform float uVignette;
+uniform float uShift;
+uniform float uWarm;
+uniform float uFocus;
+uniform float uStatic;
+uniform float uRoll;
+uniform float uTear;
+uniform float uGain;
+uniform vec4 uMagnet;
+uniform float uPurity;
+out vec4 outColor;
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+vec2 curve(vec2 uv) {
+  if (uCurve <= 0.0) return uv;
+  vec2 p = (uv - 0.5) * 2.0;
+  float corner = uCurve / sqrt(max(uCurve * uCurve - 2.0, 0.001));
+  p = uCurve * p / sqrt(max(uCurve * uCurve - dot(p, p), 0.001));
+  p /= corner;
+  return p * 0.5 + 0.5;
+}
+
+float lineValue(float x, float y) {
+  if (x < 0.0 || x > 1.0 || y < 0.0 || y > 1.0) return 0.0;
+  float cx = x * uGrid.x - 0.5;
+  float c0 = floor(cx);
+  int row = int(clamp(floor(y * uGrid.y), 0.0, uGrid.y - 1.0));
+  float a = texelFetch(uContent, ivec2(int(clamp(c0, 0.0, uGrid.x - 1.0)), row), 0).r;
+  float b = texelFetch(uContent, ivec2(int(clamp(c0 + 1.0, 0.0, uGrid.x - 1.0)), row), 0).r;
+  float soft = mix(0.5, 0.14, uFocus);
+  return pow(mix(a, b, smoothstep(0.5 - soft, 0.5 + soft, cx - c0)), 1.25);
+}
+
+float beam(vec2 uv) {
+  float ly = uv.y * uLines - 0.5;
+  float r0 = floor(ly);
+  float f = ly - r0;
+  float a = lineValue(uv.x, (r0 + 0.5) / uLines);
+  float b = lineValue(uv.x, (r0 + 1.5) / uLines);
+  float nearest = f < 0.5 ? a : b;
+  float sa = mix(0.16, 0.34, sqrt(a));
+  float sb = mix(0.16, 0.34, sqrt(b));
+  float lit = a * exp(-0.5 * f * f / (sa * sa)) + b * exp(-0.5 * (1.0 - f) * (1.0 - f) / (sb * sb));
+  return mix(nearest, lit * 1.18, uScanline * mix(0.3, 1.0, uFocus));
+}
+
+vec3 maskAt(vec2 px) {
+  if (uMaskType == 0 || uMask <= 0.0) return vec3(1.0);
+  float size = max(1.0, floor(uPixel + 0.5));
+  vec2 q = floor(px / size);
+  float low = 1.0 - uMask;
+  vec3 m = vec3(low);
+  float column = q.x;
+  if (uMaskType == 2) column += mod(floor(q.y / 2.0), 2.0) * 1.5;
+  int stripe = int(mod(floor(column), 3.0));
+  if (stripe == 0) m.r = 1.0;
+  else if (stripe == 1) m.g = 1.0;
+  else m.b = 1.0;
+  if (uMaskType == 2 && mod(q.y, 2.0) > 0.5) m *= mix(1.0, 0.72, uMask);
+  if (uMaskType == 3) {
+    float slot = mod(q.y + mod(floor(q.x / 3.0), 2.0) * 2.0, 4.0);
+    if (slot < 1.0) m *= mix(1.0, 0.45, uMask);
+  }
+  return m / sqrt((1.0 + 2.0 * low) / 3.0);
+}
+
+vec3 phosphor(vec3 cov) {
+  float peak = max(max(uColor.r, uColor.g), max(uColor.b, 0.001));
+  vec3 weight = 1.0 - uColor / peak;
+  return uColor * cov * pow(max(cov, vec3(0.0001)), 0.7 * weight);
+}
+
+void main() {
+  vec2 frag = gl_FragCoord.xy / uResolution;
+  float aspect = uResolution.x / uResolution.y;
+  vec2 uv = curve(frag);
+  float shape = 1.0;
+  if (uCorners > 0.0) {
+    float margin = uCorners * 0.035;
+    float radius = uCorners * 0.1;
+    vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+    vec2 box = (0.5 - margin) * vec2(aspect, 1.0);
+    vec2 q = abs(p) - box + radius;
+    float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    float aa = max(fwidth(sd), 0.0005);
+    shape = (1.0 - smoothstep(-aa, aa, sd)) * mix(1.0, smoothstep(0.0, 0.06, -sd), 0.35);
+    uv = (uv - 0.5) / (1.0 - 2.0 * margin) + 0.5;
+  }
+  float rolling = step(0.0001, abs(uRoll));
+  uv.y += uRoll;
+  float wrapped = fract(uv.y);
+  uv.y = mix(uv.y, wrapped, rolling);
+  float offset = fract(uRoll);
+  float reach = smoothstep(0.0, 0.08, min(offset, 1.0 - offset));
+  float blank = mix(1.0, smoothstep(0.0, 0.05, wrapped) * smoothstep(1.0, 0.95, wrapped), rolling * reach);
+
+  float line = floor(uv.y * uLines);
+  float tick = floor(uTime * 30.0);
+  uv.x += uTear * (sin(uv.y * 21.0 + uTime * 37.0) * 0.6 + hash(vec2(line, tick)) - 0.5) * 0.05;
+  uv.x += uInterference * 0.003 * (hash(vec2(line * 0.37, floor(uTime * 24.0))) - 0.5);
+
+  vec2 dp = (frag - uMagnet.xy) * vec2(aspect, 1.0);
+  float fall = exp(-dot(dp, dp) / max(uMagnet.w * uMagnet.w, 0.0001));
+  vec2 swirl = vec2(-dp.y, dp.x) / vec2(aspect, 1.0) * fall * uMagnet.z * 0.5;
+  vec3 spread = mix(vec3(0.85), vec3(1.0, 0.6, 0.2), uPurity);
+
+  vec3 level = vec3(
+    beam(uv + swirl * spread.r + vec2(uShift, 0.0)),
+    beam(uv + swirl * spread.g),
+    beam(uv + swirl * spread.b - vec2(uShift, 0.0))
+  );
+
+  float turn = uTime * 0.35;
+  vec2 axis = vec2(cos(turn), sin(turn));
+  float lobe = dot(dp, axis) / max(uMagnet.w, 0.0001);
+  float side = dot(dp, vec2(-axis.y, axis.x)) / max(uMagnet.w, 0.0001);
+  vec3 purity = vec3(lobe, -0.35 * lobe + 0.6 * side, -lobe);
+  level *= 1.0 + uPurity * fall * uMagnet.z * 0.9 * purity;
+
+  float glow = texture(uGlow, uv).r * uBloom;
+  float hum = 1.0 - uInterference * 0.24 * smoothstep(0.2, 1.0, 0.5 + 0.5 * sin((frag.y - uTime * 0.09) * 6.2831853));
+  float flick = 1.0 + uFlicker * 0.1 * (hash(vec2(floor(uTime * 60.0), 7.3)) - 0.5);
+  float grain = hash(gl_FragCoord.xy + fract(uTime) * 173.0) - 0.5;
+  vec2 v = frag - 0.5;
+  float vignette = mix(1.0, smoothstep(0.0, 1.0, clamp(1.0 - dot(v, v) * 2.0, 0.0, 1.0)), uVignette);
+  float gain = uBrightness * hum * flick * vignette * blank * uGain * uWarm;
+
+  float noise = hash(floor(gl_FragCoord.xy / (uPixel * 1.5)) + fract(uTime * 13.7) * 91.0);
+  level = mix(level, vec3(noise * noise * 1.15), uStatic);
+  level *= gain * (1.0 + grain * uNoise * 2.0);
+  level *= maskAt(gl_FragCoord.xy);
+  glow *= gain * shape * (1.0 + 0.6 * (1.0 - uFocus));
+  level *= shape;
+
+  vec3 color;
+  float alpha;
+  if (uLight < 0.5) {
+    vec3 cov = clamp(level, 0.0, 1.0);
+    vec3 light = phosphor(cov) + uColor * glow * 0.5 * (1.0 - cov);
+    vec3 excess = max(level - 1.1, 0.0);
+    light += (1.0 - light) * (1.0 - exp(-excess * 0.6));
+    light = clamp(light, 0.0, 1.0);
+    color = uBackground + light * (1.0 - uBackground);
+    alpha = max(max(light.r, light.g), light.b);
+    if (uOpaque < 0.5) color = light;
+  } else {
+    vec3 cov = clamp(level * 0.86, 0.0, 0.88);
+    cov += clamp(glow * 0.12, 0.0, 0.2) * (1.0 - cov);
+    color = mix(uBackground, uColor, cov);
+    alpha = max(max(cov.r, cov.g), cov.b);
+    if (uOpaque < 0.5) color = uColor * cov;
+  }
+  outColor = uOpaque > 0.5 ? vec4(color, 1.0) : vec4(color, alpha);
+}`,ue=(r,u,f)=>Math.min(f,Math.max(u,r)),ht=(r)=>r*r*(3-2*r),Jt=(r)=>r<0.5?4*r*r*r:1-(-2*r+2)**3/2,$e=null,wt=(r,u)=>{if(r==="transparent")return null;if(typeof document>"u")return u;if(!$e)$e=document.createElement("canvas").getContext("2d");if(!$e)return u;$e.fillStyle="#000000",$e.fillStyle=r;let f=$e.fillStyle;if(f.startsWith("#")){let p=parseInt(f.slice(1),16);return[(p>>16&255)/255,(p>>8&255)/255,(p&255)/255]}let s=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(f);if(!s)return u;if(s[4]!==void 0&&Number(s[4])===0)return null;return[Number(s[1])/255,Number(s[2])/255,Number(s[3])/255]},Qt=(r)=>{let u=Math.sin(r*12.9898+1.7)*43758.5453,f=Math.sin(r*78.233+4.1)*24634.6345,s=Math.sin(r*37.719+2.9)*17431.7731,p=Math.sin(r*91.113+0.3)*31337.1337,R=(S)=>(S-Math.floor(S))*At;return r===0?[0,0,0,0]:[R(u),R(f),R(s),R(p)]},Zt=(r)=>{if(r>=lt)return[1,1,1];let u=ht(ue(r/lt,0,1)),f=ht(ue(r/0.6,0,1)),s=ht(ue((r-0.15)/(lt-0.15),0,1));return[u,f,s]},Mt=(r,u,f)=>{let s=r.createShader(u);if(!s)return null;if(r.shaderSource(s,f),r.compileShader(s),!r.getShaderParameter(s,r.COMPILE_STATUS))return r.deleteShader(s),null;return s},nt=(r,u,f)=>{let s=Mt(r,r.VERTEX_SHADER,Ht),p=Mt(r,r.FRAGMENT_SHADER,u);if(!s||!p)return null;let R=r.createProgram();if(!R)return null;if(r.attachShader(R,s),r.attachShader(R,p),r.bindAttribLocation(R,0,"aPosition"),r.linkProgram(R),r.deleteShader(s),r.deleteShader(p),!r.getProgramParameter(R,r.LINK_STATUS))return r.deleteProgram(R),null;let S={};return f.forEach((h)=>{S[h]=r.getUniformLocation(R,h)}),{program:R,uniforms:S}},it=(r,u,f)=>{let s=r.createTexture();r.bindTexture(r.TEXTURE_2D,s),r.texImage2D(r.TEXTURE_2D,0,r.RGBA8,u,f,0,r.RGBA,r.UNSIGNED_BYTE,null),r.texParameteri(r.TEXTURE_2D,r.TEXTURE_MIN_FILTER,r.LINEAR),r.texParameteri(r.TEXTURE_2D,r.TEXTURE_MAG_FILTER,r.LINEAR),r.texParameteri(r.TEXTURE_2D,r.TEXTURE_WRAP_S,r.CLAMP_TO_EDGE),r.texParameteri(r.TEXTURE_2D,r.TEXTURE_WRAP_T,r.CLAMP_TO_EDGE);let p=r.createFramebuffer();return r.bindFramebuffer(r.FRAMEBUFFER,p),r.framebufferTexture2D(r.FRAMEBUFFER,r.COLOR_ATTACHMENT0,r.TEXTURE_2D,s,0),r.clearColor(0,0,0,1),r.clear(r.COLOR_BUFFER_BIT),{texture:s,framebuffer:p,width:u,height:f}},at=(r,u)=>{if(!u)return;r.deleteTexture(u.texture),r.deleteFramebuffer(u.framebuffer)},St=()=>typeof window<"u"&&(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches??!1);function vt({color:r="#c755f7",backgroundColor:u="#120f17",lightMode:f=!1,speed:s=0.5,variation:p=0,waveAmplitude:R=0.3,waveFrequency:S=2.5,levels:h=3,columns:G=80,persistence:O=0.4,curvature:oe=0.25,corners:Ee=0,scanlineStrength:we=0.6,scanlineFrequency:K=200,mask:ze="aperture",maskStrength:Xe=0.3,bloom:Fe=1.5,bloomRadius:Me=1,rgbShift:Ge=0.003,noise:De=0.1,flicker:Se=0.15,interference:Pe=0.2,vignette:Ie=0.3,brightness:se=1,intro:Ne=!0,mouseReact:Be=!0,mouseStrength:ce=0.5,changeOnClick:Je=!0,dpr:Qe=2,fps:Ze=60,paused:He=!1,className:Ye="",style:Ve}){let Ue=t(null),fe=c(()=>wt(r,[0.78,0.33,0.97])??[0.78,0.33,0.97],[r]),he=c(()=>wt(u,[0.07,0.06,0.09]),[u]),j={ink:fe,paper:he,lightMode:f,speed:s,variation:p,amplitude:Math.max(0,R)/0.28,frequency:Math.max(0.01,S)/2.2,levels:ue(Math.round(h),2,12),columns:ue(Math.round(G),8,400),persistence:ue(O,0,0.98),curve:oe>0.001?1.1+0.42/oe:0,corners:ue(Ee,0,1),scanline:ue(we,0,1),lines:ue(K,20,1200),mask:Vt[ze]??0,maskStrength:ue(Xe,0,1),bloom:Math.max(0,Fe),bloomRadius:Math.max(0.05,Me),rgbShift:Ge,noise:Math.max(0,De),flicker:Math.max(0,Se),interference:Math.max(0,Pe),vignette:ue(Ie,0,1),brightness:Math.max(0,se),intro:Ne,mouseReact:Be,mouseStrength:Math.max(0,ce),changeOnClick:Je,dpr:Math.max(0.5,Qe),fps:Math.max(1,Ze),paused:He},i=t(j);return i.current=j,n(()=>{let z=Ue.current;if(!z)return;let w=document.createElement("canvas");w.className=Xt,z.appendChild(w);let o=w.getContext("webgl2",{alpha:!0,antialias:!1,depth:!1,stencil:!1,premultipliedAlpha:!0,powerPreference:"high-performance"});if(!o){w.remove();return}let T=nt(o,Yt,["uGrid","uTime","uAmplitude","uFrequency","uLevels","uDecay","uReveal","uRise","uSeed","uPrevious"]),ne=nt(o,$t,["uContent","uSize"]),C=nt(o,Kt,["uSource","uSize","uDirection","uSigma"]),k=nt(o,jt,["uContent","uGlow","uGrid","uResolution","uPixel","uTime","uColor","uBackground","uOpaque","uLight","uLines","uScanline","uCurve","uCorners","uMaskType","uMask","uBloom","uBrightness","uNoise","uFlicker","uInterference","uVignette","uShift","uWarm","uFocus","uStatic","uRoll","uTear","uGain","uMagnet","uPurity"]);if(!T||!ne||!C||!k){w.remove();return}let me=o.createVertexArray();o.bindVertexArray(me);let Y=o.createBuffer();o.bindBuffer(o.ARRAY_BUFFER,Y),o.bufferData(o.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),o.STATIC_DRAW),o.enableVertexAttribArray(0),o.vertexAttribPointer(0,2,o.FLOAT,!1,0,0);let l={width:1,height:1,pixel:1,grid:[0,0],cells:[null,null],glows:[null,null],flip:0,time:0,clock:0,last:0,frame:0,raf:0,visible:!1,introAt:-1,flipAt:-1,flipped:!0,channel:0,pointer:[0.5,0.5],magnet:[0.5,0.5,0,0,0],magnetGoal:0,lost:!1,quiet:0,seen:null},B=()=>{let v=i.current.columns,x=ue(Math.round(v*Wt*l.height/Math.max(l.width,1)),4,300);if(v!==l.grid[0]||x!==l.grid[1])l.cells.forEach((Q)=>at(o,Q)),l.cells=[it(o,v,x),it(o,v,x)],l.grid=[v,x];let D=Math.max(1,Math.round(l.width/4)),V=Math.max(1,Math.round(l.height/4)),F=l.glows[0];if(!F||F.width!==D||F.height!==V)l.glows.forEach((Q)=>at(o,Q)),l.glows=[it(o,D,V),it(o,D,V)]},E=()=>{let y=i.current,v=Math.min(window.devicePixelRatio||1,y.dpr),x=Math.max(1,Math.round(z.clientWidth*v)),D=Math.max(1,Math.round(z.clientHeight*v));if(l.pixel=v,x===l.width&&D===l.height)return;l.quiet=0,l.width=x,l.height=D,w.width=x,w.height=D},P=(y,v,x)=>{o.bindFramebuffer(o.FRAMEBUFFER,y?y.framebuffer:null),o.viewport(0,0,v,x),o.drawArrays(o.TRIANGLES,0,3)},q=(y,v,x)=>{o.activeTexture(o.TEXTURE0+y),o.bindTexture(o.TEXTURE_2D,v),o.uniform1i(x,y)},X=(y,v)=>{let x=i.current;B();let[D,V]=l.grid,F=Qt(x.variation+l.channel),Q=l.introAt<0?0:l.clock-l.introAt,[ae,Z,ye]=x.intro&&!v?Zt(Q):[1,1,1],ve=l.cells[l.flip],W=l.cells[1-l.flip],[U,le]=l.glows;if(!ve||!W||!U||!le)return;o.useProgram(T.program),o.uniform2f(T.uniforms.uGrid,D,V),o.uniform1f(T.uniforms.uTime,l.time),o.uniform1f(T.uniforms.uAmplitude,x.amplitude),o.uniform1f(T.uniforms.uFrequency,x.frequency),o.uniform1f(T.uniforms.uLevels,x.levels),o.uniform1f(T.uniforms.uDecay,v?0:x.persistence**(y*60)),o.uniform1f(T.uniforms.uReveal,ae),o.uniform1f(T.uniforms.uRise,ae<1?y/0.22:1),o.uniform4f(T.uniforms.uSeed,F[0],F[1],F[2],F[3]),q(0,ve.texture,T.uniforms.uPrevious),P(W,D,V),l.flip=1-l.flip,o.useProgram(ne.program),o.uniform2f(ne.uniforms.uSize,U.width,U.height),q(0,W.texture,ne.uniforms.uContent),P(U,U.width,U.height);let We=Math.max(0.6,U.height/48*x.bloomRadius);o.useProgram(C.program),o.uniform2f(C.uniforms.uSize,U.width,U.height),o.uniform1f(C.uniforms.uSigma,We),o.uniform2f(C.uniforms.uDirection,1,0),q(0,U.texture,C.uniforms.uSource),P(le,le.width,le.height),o.uniform2f(C.uniforms.uDirection,0,1),q(0,le.texture,C.uniforms.uSource),P(U,U.width,U.height);let Oe=0,m=0,A=0,L=1;if(l.flipAt>=0){let H=l.clock-l.flipAt;if(!l.flipped&&H>=0.22)l.flipped=!0,l.channel+=1;if(H>=Et)l.flipAt=-1;else{let Te=H/Et;Oe=Jt(Te),m=Math.sin(Math.PI*ue(H/0.5,0,1))*0.6,A=Math.sin(Math.PI*ue(H/0.55,0,1))*0.75,L=1-0.3*Math.sin(Math.PI*Te)}}o.useProgram(k.program);let b=k.uniforms;q(0,W.texture,b.uContent),q(1,U.texture,b.uGlow),o.uniform2f(b.uGrid,D,V),o.uniform2f(b.uResolution,l.width,l.height),o.uniform1f(b.uPixel,l.pixel),o.uniform1f(b.uTime,v?0:l.clock),o.uniform3f(b.uColor,x.ink[0],x.ink[1],x.ink[2]);let N=x.paper??[0,0,0];o.uniform3f(b.uBackground,N[0],N[1],N[2]),o.uniform1f(b.uOpaque,x.paper?1:0),o.uniform1f(b.uLight,x.lightMode?1:0),o.uniform1f(b.uLines,x.lines),o.uniform1f(b.uScanline,x.scanline),o.uniform1f(b.uCurve,x.curve),o.uniform1f(b.uCorners,x.corners),o.uniform1i(b.uMaskType,x.mask),o.uniform1f(b.uMask,x.maskStrength),o.uniform1f(b.uBloom,x.bloom),o.uniform1f(b.uBrightness,x.brightness),o.uniform1f(b.uNoise,x.noise),o.uniform1f(b.uFlicker,v?0:x.flicker),o.uniform1f(b.uInterference,x.interference),o.uniform1f(b.uVignette,x.vignette),o.uniform1f(b.uShift,x.rgbShift),o.uniform1f(b.uWarm,Z),o.uniform1f(b.uFocus,ye),o.uniform1f(b.uStatic,A),o.uniform1f(b.uRoll,Oe),o.uniform1f(b.uTear,m),o.uniform1f(b.uGain,L),o.uniform4f(b.uMagnet,l.magnet[0],1-l.magnet[1],l.magnet[4]*x.mouseStrength*2,0.24),o.uniform1f(b.uPurity,x.mask>0?1:0),P(null,l.width,l.height)},ie=(y)=>{if(l.raf=requestAnimationFrame(ie),!l.visible||document.hidden||l.lost){l.last=y;return}let v=i.current,x=1000/v.fps;if(l.last&&y-l.last<x-1)return;let D=l.last?Math.min((y-l.last)/1000,0.1):0.016666666666666666;l.last=y;let V=St();if(l.clock+=D,l.introAt<0)l.introAt=l.clock;if(!v.paused&&!V)l.time+=D*v.speed;let F=l.magnet,Q=At/0.3;for(let W=0;W<2;W++){let U=-Q*Q*(F[W]-l.pointer[W])-2*Q*F[2+W];F[2+W]+=U*D,F[W]+=F[2+W]*D}let ae=v.mouseReact&&!V?l.magnetGoal:0;F[4]+=(ae-F[4])*(1-Math.exp(-D/0.18));let Z=v.paused||V,ye=Math.abs(F[4]-ae)>0.002||F[4]>0.002&&(Math.abs(F[2])+Math.abs(F[3])>0.0005||Math.abs(F[0]-l.pointer[0])>0.0005),ve=l.flipAt>=0||v.intro&&!V&&l.clock-l.introAt<lt||ye;if(l.seen!==v||ve||!Z)l.quiet=0;else l.quiet+=1;if(l.seen=v,l.quiet>90)return;E(),X(D,V)},ge=(y)=>{let v=z.getBoundingClientRect();return{x:(y.clientX-v.left)/Math.max(v.width,1),y:(y.clientY-v.top)/Math.max(v.height,1),inside:y.clientX>=v.left&&y.clientX<=v.right&&y.clientY>=v.top&&y.clientY<=v.bottom}},Ae=(y)=>{let v=ge(y);if(v.inside){if(l.magnetGoal===0&&l.magnet[4]<0.02)l.magnet[0]=v.x,l.magnet[1]=v.y,l.magnet[2]=0,l.magnet[3]=0;l.pointer=[v.x,v.y]}l.magnetGoal=v.inside?1:0},xe=()=>{l.magnetGoal=0},Le=(y)=>{if(!i.current.changeOnClick||y.button!==0)return;if(y.target instanceof Element&&y.target.closest('a, button, input, textarea, select, label, [role="button"]'))return;if(!ge(y).inside)return;if(St()){l.channel+=1;return}if(l.flipAt>=0)return;l.flipAt=l.clock,l.flipped=!1},Ce=(y)=>{y.preventDefault(),l.lost=!0},be=new IntersectionObserver((y)=>{l.visible=y.some((v)=>v.isIntersecting)});be.observe(z);let ke=new ResizeObserver(()=>{l.quiet=0});return ke.observe(z),E(),window.addEventListener("pointermove",Ae,{passive:!0}),window.addEventListener("pointerdown",Le),document.documentElement.addEventListener("pointerleave",xe),w.addEventListener("webglcontextlost",Ce),l.raf=requestAnimationFrame(ie),()=>{cancelAnimationFrame(l.raf),be.disconnect(),ke.disconnect(),window.removeEventListener("pointermove",Ae),window.removeEventListener("pointerdown",Le),document.documentElement.removeEventListener("pointerleave",xe),w.removeEventListener("webglcontextlost",Ce),l.cells.forEach((y)=>at(o,y)),l.glows.forEach((y)=>at(o,y)),[T,ne,C,k].forEach((y)=>o.deleteProgram(y.program)),o.deleteBuffer(Y),o.deleteVertexArray(me),o.getExtension("WEBGL_lose_context")?.loseContext(),w.remove()}},[]),e("div",{ref:Ue,className:[zt,Ye].filter(Boolean).join(" "),style:Ve})}var eo=2,je=4,to={glitch:0.7,degauss:1.6},oo={blocks:0,dots:1,characters:2},ro={none:0,glitch:1,degauss:2},no=[[".###.","#..##","#.#.#","##..#",".###."],["..#..",".##..","..#..","..#..",".###."],["####.","....#",".###.","#....","#####"],["####.","....#",".###.","....#","####."],["#..#.","#..#.","#####","...#.","...#."],["#####","#....","####.","....#","####."],[".###.","#....","####.","#...#",".###."],["#####","....#","...#.","..#..","..#.."],[".###.","#...#",".###.","#...#",".###."],[".###.","#...#",".####","....#",".###."],[".###.","#...#","#####","#...#","#...#"],["####.","#...#","####.","#...#","####."],[".####","#....","#....","#....",".####"],["####.","#...#","#...#","#...#","####."],["#####","#....","####.","#....","#####"],["#####","#....","####.","#....","#...."],[".....","..#..",".###.","..#..","....."],[".....",".....",".###.",".....","....."],[".#...","..#..","...#.","..#..",".#..."],["....#","...#.","..#..",".#...","#...."],[".....","#.#.#",".###.","#.#.#","....."],[".....","#####",".....","#####","....."],[".....",".....",".....",".....","#####"]],gt=no.map((r)=>r.reduce((u,f,s)=>{let p=u;for(let R=0;R<5;R++)if(f[R]==="#")p+=2**(s*5+R);return p},0)),io=`#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`,ao=`
+float time;
+
+float noise(vec2 p) {
+  return sin(p.x * 10.0) * sin(p.y * (3.0 + sin(time * 0.090909))) + 0.2;
+}
+
+mat2 rotate(float angle) {
+  float c = cos(angle);
+  float s = sin(angle);
+  return mat2(c, -s, s, c);
+}
+
+float fbm(vec2 p) {
+  p *= 1.1;
+  float f = 0.0;
+  float amp = 0.5 * uNoiseAmp;
+  mat2 modify0 = rotate(time * 0.02);
+  f += amp * noise(p);
+  p = modify0 * p * 2.0;
+  amp *= 0.454545;
+  mat2 modify1 = rotate(time * 0.02);
+  f += amp * noise(p);
+  p = modify1 * p * 2.0;
+  amp *= 0.454545;
+  f += amp * noise(p);
+  return f;
+}
+
+float pattern(vec2 p) {
+  vec2 offset1 = vec2(1.0);
+  vec2 offset0 = vec2(0.0);
+  mat2 rot01 = rotate(0.1 * time);
+  mat2 rot1 = rotate(0.1);
+  vec2 q = vec2(fbm(p + offset1), fbm(rot01 * p + offset1));
+  vec2 r = vec2(fbm(rot1 * q + offset0), fbm(q + offset0));
+  return fbm(p + r);
+}
+`,lo=`#version 300 es
+precision highp float;
+precision highp int;
+
+uniform float iTime;
+uniform vec2 uGridMul;
+uniform float uNoiseAmp;
+uniform float uScale;
+uniform vec2 uMouse;
+uniform float uMouseStrength;
+uniform float uUseMouse;
+uniform float uPageLoadProgress;
+uniform float uUsePageLoadAnimation;
+uniform ivec2 uOrigin;
+uniform sampler2D uPrev0;
+uniform sampler2D uPrev1;
+uniform float uDecay;
+uniform float uFresh;
+uniform float uHover;
+
+layout(location = 0) out vec4 outRings;
+layout(location = 1) out vec4 outExtra;
+${ao}
+void main() {
+  time = iTime * 0.333333;
+  ivec2 texel = ivec2(gl_FragCoord.xy);
+  vec2 grid = uGridMul * 15.0;
+  vec2 s = vec2(texel + uOrigin) / grid;
+  float intensity = pattern(s * 0.1) * 1.3 - 0.03;
+  float lift = 0.0;
+  float strike = 0.0;
+
+  if (uUseMouse > 0.5) {
+    vec2 mouseWorld = uMouse * uScale;
+    float distToMouse = distance(s, mouseWorld);
+    float mouseInfluence = exp(-distToMouse * 8.0) * uMouseStrength * 10.0;
+    intensity += mouseInfluence;
+    float ripple = sin(distToMouse * 20.0 - iTime * 5.0) * 0.1 * mouseInfluence;
+    intensity += ripple;
+    lift = mouseInfluence;
+  }
+
+  if (uUsePageLoadAnimation > 0.5) {
+    float cellRandom = fract(sin(dot(s, vec2(12.9898, 78.233))) * 43758.5453);
+    float cellDelay = cellRandom * 0.8;
+    float cellProgress = clamp((uPageLoadProgress - cellDelay) / 0.2, 0.0, 1.0);
+    float fadeAlpha = smoothstep(0.0, 1.0, cellProgress);
+    intensity *= fadeAlpha;
+    strike = sin(3.14159265 * cellProgress) * step(0.1, intensity);
+  }
+
+  vec4 on0 = step(vec4(0.1), intensity - vec4(0.0, 1.0, 2.0, 4.0) * 0.0625);
+  vec2 on1 = step(vec2(0.1), intensity - vec2(5.0, 8.0) * 0.0625);
+  float level = clamp((intensity - 0.1) / 0.6, 0.0, 1.0);
+  float heat = max(clamp(lift / 3.0, 0.0, 1.0) * uHover, strike);
+
+  vec4 prev0 = texelFetch(uPrev0, texel, 0) * (1.0 - uFresh);
+  vec4 prev1 = texelFetch(uPrev1, texel, 0) * (1.0 - uFresh);
+  vec4 fade0 = max(prev0 * uDecay - 1.0 / 255.0, 0.0);
+  vec4 fade1 = max(prev1 * uDecay - 1.0 / 255.0, 0.0);
+
+  outRings = max(on0, fade0);
+  outExtra = vec4(max(on1, fade1.xy), max(level, fade1.z), max(heat, fade1.w));
+}`,uo=`const uint FONT[${gt.length}] = uint[${gt.length}](${gt.map((r)=>`${r}u`).join(", ")});`,so=`#version 300 es
+precision highp float;
+precision highp int;
+
+uniform float iTime;
+uniform vec3 iResolution;
+uniform float uScale;
+uniform vec2 uGridMul;
+uniform float uDigitSize;
+uniform float uScanlineIntensity;
+uniform float uGlitchAmount;
+uniform float uFlickerAmount;
+uniform float uChromaticAberration;
+uniform float uDither;
+uniform float uCurvature;
+uniform vec3 uTint;
+uniform float uBrightness;
+uniform float uLightMode;
+uniform sampler2D uRings0;
+uniform sampler2D uRings1;
+uniform ivec2 uOrigin;
+uniform ivec2 uCellCount;
+uniform int uGlyphs;
+uniform float uGlow;
+uniform float uScramble;
+uniform float uMouseGlow;
+uniform float uVignette;
+uniform vec4 uClicks[${je}];
+uniform int uClickMode;
+uniform float uClickSeconds;
+uniform float uClock;
+
+out vec4 outColor;
+
+${uo}
+
+float time;
+float clickTear;
+float clickSplit;
+float pixelHeat;
+
+float hash21(vec2 p) {
+  p = fract(p * 234.56);
+  p += dot(p, p + 34.56);
+  return fract(p.x * p.y);
+}
+
+float hashCell(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+ivec2 cellTexel(vec2 cell) {
+  return clamp(ivec2(cell) - uOrigin, ivec2(0), uCellCount - 1);
+}
+
+float ringValue(float n, vec4 r0, vec4 r1) {
+  if (n < 0.5) return r0.x;
+  if (n < 1.5) return r0.y;
+  if (n < 2.5) return r0.z;
+  if (n < 4.5) return r0.w;
+  if (n < 5.5) return r1.x;
+  return r1.y;
+}
+
+float digit(vec2 p) {
+  vec2 grid = uGridMul * 15.0;
+  vec2 cell = floor(p * grid);
+  ivec2 texel = cellTexel(cell);
+  vec4 r0 = texelFetch(uRings0, texel, 0);
+  vec4 r1 = texelFetch(uRings1, texel, 0);
+  float boost = 1.0 + r1.w * uMouseGlow * 1.3;
+  pixelHeat = max(pixelHeat, r1.w);
+  p = fract(p * grid);
+  p *= uDigitSize;
+
+  float px5 = p.x * 5.0;
+  float py5 = (1.0 - p.y) * 5.0;
+  float x = fract(px5);
+  float y = fract(py5);
+  float i = floor(py5) - 2.0;
+  float j = floor(px5) - 2.0;
+  float inside = step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
+
+  if (uGlyphs == 2) {
+    float rate = 1.2 + r1.w * uScramble * 18.0;
+    float phase = hashCell(cell * 1.37 + 4.1);
+    float epoch = floor(iTime * rate + phase * 7.0);
+    float pick = hashCell(cell + vec2(epoch * 0.731, epoch * 1.913));
+    uint glyph = FONT[int(min(pick * float(FONT.length()), float(FONT.length()) - 1.0))];
+    int bit = int(i + 2.0) * 5 + int(j + 2.0);
+    float lit = float((glyph >> uint(clamp(bit, 0, 24))) & 1u);
+    float glow = max(r0.x, r1.z);
+    float shade = 0.35 + 0.65 * r1.z;
+    return inside * lit * glow * shade * boost * (0.2 + y * 0.8) * (0.75 + x * 0.25);
+  }
+
+  float n = i * i + j * j;
+  float on = ringValue(n, r0, r1);
+  if (uGlyphs == 1) {
+    vec2 d = vec2(x, y) - 0.5;
+    float radius = 0.36 + 0.06 * on;
+    float edge = fwidth(px5) * 0.75;
+    float dot = 1.0 - smoothstep(radius - edge, radius + edge, length(d));
+    return inside * on * dot * boost * (0.55 + 0.45 * (1.0 - length(d) / 0.5));
+  }
+  float brightness = on * (0.2 + y * 0.8) * (0.75 + x * 0.25);
+  return inside * brightness * boost;
+}
+
+float onOff(float a, float b, float c) {
+  return step(c, sin(iTime + a * cos(iTime * b))) * uFlickerAmount;
+}
+
+float displace(vec2 look) {
+  float y = look.y - mod(iTime * 0.25, 1.0);
+  float window = 1.0 / (1.0 + 50.0 * y * y);
+  return sin(look.y * 20.0 + iTime) * 0.0125 * onOff(4.0, 2.0, 0.8) * (1.0 + cos(iTime * 60.0)) * window;
+}
+
+vec2 getLight(vec2 p) {
+  float bar = step(mod(p.y + time * 20.0, 1.0), 0.2) * 0.4 + 1.0;
+  bar *= uScanlineIntensity;
+
+  float displacement = displace(p);
+  p.x += displacement;
+
+  if (uGlitchAmount != 1.0) {
+    float extra = displacement * (uGlitchAmount - 1.0);
+    p.x += extra;
+  }
+
+  p.x += clickTear;
+
+  float middle = digit(p);
+
+  const float off = 0.002;
+  float sum = digit(p + vec2(-off, -off)) + digit(p + vec2(0.0, -off)) + digit(p + vec2(off, -off)) +
+              digit(p + vec2(-off, 0.0)) + digit(p + vec2(0.0, 0.0)) + digit(p + vec2(off, 0.0)) +
+              digit(p + vec2(-off, off)) + digit(p + vec2(0.0, off)) + digit(p + vec2(off, off));
+
+  return vec2(0.9 * middle, sum * 0.1 * bar);
+}
+
+float glowAt(vec2 p) {
+  vec2 grid = uGridMul * 15.0;
+  vec2 cell = floor(p * grid);
+  vec2 cellPx = iResolution.xy / (uScale * grid);
+  float sigma = 0.5 * min(cellPx.x, cellPx.y);
+  float center = 0.5 * min(1.0, 1.0 / max(uDigitSize, 0.001));
+  float total = 0.0;
+  for (int oy = -1; oy <= 1; oy++) {
+    for (int ox = -1; ox <= 1; ox++) {
+      vec2 c = cell + vec2(float(ox), float(oy));
+      ivec2 texel = cellTexel(c);
+      vec4 r0 = texelFetch(uRings0, texel, 0);
+      vec4 r1 = texelFetch(uRings1, texel, 0);
+      float emission = uGlyphs == 2
+        ? max(r0.x, r1.z) * (0.35 + 0.65 * r1.z) * 0.45
+        : (r0.x + 4.0 * (r0.y + r0.z + r0.w + r1.y) + 8.0 * r1.x) / 25.0;
+      emission *= 1.0 + r1.w * uMouseGlow * 1.6;
+      vec2 d = (p - (c + center) / grid) * iResolution.xy / uScale;
+      total += emission * exp(-dot(d, d) / (2.0 * sigma * sigma));
+    }
+  }
+  return total;
+}
+
+vec2 barrel(vec2 uv) {
+  vec2 c = uv * 2.0 - 1.0;
+  float r2 = dot(c, c);
+  c *= 1.0 + uCurvature * r2;
+  return c * 0.5 + 0.5;
+}
+
+void main() {
+  time = iTime * 0.333333;
+  vec2 uv = gl_FragCoord.xy / iResolution.xy;
+
+  if (uCurvature != 0.0) {
+    uv = barrel(uv);
+  }
+
+  clickTear = 0.0;
+  clickSplit = 0.0;
+  if (uClickMode > 0) {
+    for (int k = 0; k < ${je}; k++) {
+      vec4 click = uClicks[k];
+      if (click.w <= 0.0) continue;
+      float age = uClock - click.z;
+      if (age < 0.0 || age > uClickSeconds) continue;
+      float life = age / uClickSeconds;
+      float envelope = (1.0 - life) * (1.0 - life);
+      if (uClickMode == 1) {
+        float tick = floor(age * 30.0);
+        float bands = 14.0 + 26.0 * hashCell(vec2(click.z, tick * 0.37));
+        float row = floor(uv.y * bands);
+        float pickRow = hashCell(vec2(row + tick * 7.0, click.z * 17.0));
+        float torn = step(0.42, pickRow);
+        float reach = exp(-abs(uv.y - click.y) * 2.5);
+        float shift = (hashCell(vec2(row * 1.7 + tick, click.z)) - 0.5) * 0.22;
+        clickTear += shift * torn * envelope * reach;
+        clickSplit = max(clickSplit, envelope * reach * (0.4 + 0.6 * torn));
+      } else {
+        vec2 aspect = vec2(iResolution.x / iResolution.y, 1.0);
+        vec2 delta = (uv - click.xy) * aspect;
+        float dist = length(delta);
+        float front = age * 1.6;
+        float band = exp(-pow((dist - front) / 0.18, 2.0));
+        float wave = sin((dist - front) * 40.0) * band;
+        uv += delta / aspect * wave * 0.05 * envelope;
+        clickSplit = max(clickSplit, envelope * band);
+      }
+    }
+  }
+
+  vec2 p = uv * uScale;
+  pixelHeat = 0.0;
+  vec2 lightG = getLight(p);
+  float heat = pixelHeat;
+  vec2 lightR = lightG;
+  vec2 lightB = lightG;
+
+  float split = uChromaticAberration + clickSplit * 6.0;
+  if (split != 0.0) {
+    vec2 ca = vec2(split) / iResolution.xy;
+    lightR = getLight(p + ca);
+    lightB = getLight(p - ca);
+  }
+
+  if (uGlow > 0.0) {
+    float bloom = uGlow * 0.2 * glowAt(p);
+    lightR.y += bloom;
+    lightG.y += bloom;
+    lightB.y += bloom;
+  }
+
+  vec3 core = vec3(lightR.x, lightG.x, lightB.x);
+  vec3 halo = vec3(lightR.y, lightG.y, lightB.y);
+  vec3 raw = core + halo;
+
+  vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+  float peak = max(uTint.r, max(uTint.g, uTint.b));
+  float phosphor = clamp(uGlow, 0.0, 1.0);
+  vec3 vividTint = clamp(mix(vec3(dot(uTint, luma)), uTint, 1.0 + 0.8 * phosphor), 0.0, 1.0);
+  vec3 coreTint = mix(uTint, vec3(peak), phosphor * 0.45 * smoothstep(0.45, 0.9, core));
+  vec3 col = core * coreTint + halo * vividTint;
+  col += (vec3(1.0) - uTint) * min(raw, vec3(1.0)) * heat * uMouseGlow * 0.6;
+  col *= uBrightness;
+
+  if (uVignette > 0.0) {
+    float edge = 0.04 + 0.22 * uVignette;
+    vec2 fade = smoothstep(vec2(0.0), vec2(edge), uv) * smoothstep(vec2(0.0), vec2(edge), 1.0 - uv);
+    float mask = fade.x * fade.y;
+    mask = mask * mask * (3.0 - 2.0 * mask);
+    float keep = mix(1.0, mask, clamp(uVignette * 1.5, 0.0, 1.0));
+    col *= keep;
+    core *= keep;
+    halo *= keep;
+  }
+
+  if (uLightMode > 0.5) {
+    vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    float lum = dot(uTint, luma);
+    float peak = max(uTint.r, max(uTint.g, uTint.b));
+    vec3 hue = uTint / max(peak, 0.0001);
+    vec3 vivid = clamp(mix(vec3(dot(hue, luma)), hue, 1.6), 0.0, 1.0);
+    vivid = clamp(vivid * (0.3 / max(dot(vivid, luma), 0.0001)), 0.0, 1.0);
+    vec3 ink = mix(uTint, vivid, smoothstep(0.3, 0.6, lum));
+    vec3 cover = (core * 1.15 + halo * 0.4) * uBrightness * (1.0 + heat * uMouseGlow * 0.4);
+    if (uDither > 0.0) cover += (hash21(gl_FragCoord.xy) - 0.5) * (uDither * 0.003922);
+    cover = clamp(cover, 0.0, 0.94);
+    float alpha = max(cover.r, max(cover.g, cover.b));
+    outColor = vec4(alpha - cover * (1.0 - ink), alpha);
+    return;
+  }
+
+  if (uDither > 0.0) {
+    float rnd = hash21(gl_FragCoord.xy);
+    col += (rnd - 0.5) * (uDither * 0.003922);
+  }
+
+  col = clamp(col, 0.0, 1.0);
+  outColor = vec4(col, max(col.r, max(col.g, col.b)));
+}`,Ke=(r,u,f)=>Math.min(f,Math.max(u,r)),Ct=(r,u,f)=>{let s=r.createShader(u);if(!s)return null;if(r.shaderSource(s,f),r.compileShader(s),r.getShaderParameter(s,r.COMPILE_STATUS))return s;return r.deleteShader(s),null},kt=(r,u)=>{let f=Ct(r,r.VERTEX_SHADER,io),s=Ct(r,r.FRAGMENT_SHADER,u),p=r.createProgram();if(!f||!s||!p)return null;if(r.attachShader(p,f),r.attachShader(p,s),r.linkProgram(p),r.deleteShader(f),r.deleteShader(s),!r.getProgramParameter(p,r.LINK_STATUS))return r.deleteProgram(p),null;let R={},S=r.getProgramParameter(p,r.ACTIVE_UNIFORMS);for(let h=0;h<S;h++){let G=r.getActiveUniform(p,h);if(!G)continue;let O=G.name.replace(/\[0\]$/,"");R[O]=r.getUniformLocation(p,O)}return{program:p,uniforms:R}},co=(r)=>{let u=String(r||"#ffffff").replace("#","").trim();if(u.length===3||u.length===4)u=u.slice(0,3).split("").map((s)=>s+s).join("");let f=parseInt(u.slice(0,6),16);if(Number.isNaN(f))return[1,1,1];return[(f>>16&255)/255,(f>>8&255)/255,(f&255)/255]};function xt({scale:r=1,gridMul:u=[2,1],digitSize:f=1.5,timeScale:s=0.3,pause:p=!1,scanlineIntensity:R=0.3,glitchAmount:S=1,flickerAmount:h=1,noiseAmp:G=1,chromaticAberration:O=0,dither:oe=0,curvature:Ee=0.2,tint:we="#ffffff",mouseReact:K=!0,mouseStrength:ze=0.2,pageLoadAnimation:Xe=!0,brightness:Fe=1,glyphs:Me="blocks",glow:Ge=0.5,persistence:De=0.5,scramble:Se=0.5,mouseGlow:Pe=0.6,vignette:Ie=0.25,clickEffect:se="glitch",variation:Ne,lightMode:Be=!1,dpr:ce,className:Je="",style:Qe,...Ze}){let He=t(null),Ye=t(null),Ve=t(null),Ue={scale:Math.max(0.05,r),gridX:Math.max(0.1,(u?.[0]??2)*15),gridY:Math.max(0.1,(u?.[1]??1)*15),digitSize:f,timeScale:s,pause:p,scanlineIntensity:R,glitchAmount:S,flickerAmount:h,noiseAmp:G,chromaticAberration:O,dither:typeof oe==="boolean"?oe?1:0:oe,curvature:Ee,tint:we,mouseReact:K,mouseStrength:ze,pageLoadAnimation:Xe,brightness:Fe,glyphs:oo[Me]??0,glow:Ke(Ge,0,3),persistence:Ke(De,0,1),scramble:Ke(Se,0,1),mouseGlow:Ke(Pe,0,1),vignette:Ke(Ie,0,1),clickEffect:ro[se]??0,clickSeconds:to[se]??1,variation:Ne,lightMode:Be,dpr:ce},fe=t(Ue);return fe.current=Ue,n(()=>{let he=He.current,j=Ye.current,i=j?.getContext("webgl2",{alpha:!0,premultipliedAlpha:!0,antialias:!1,depth:!1,stencil:!1});if(!he||!j||!i)return;let z=kt(i,lo),w=kt(i,so);if(!z||!w)return;let o=z.uniforms,T=w.uniforms,ne=i.createVertexArray(),C=()=>{let m=i.createTexture();return i.bindTexture(i.TEXTURE_2D,m),i.texParameteri(i.TEXTURE_2D,i.TEXTURE_MIN_FILTER,i.NEAREST),i.texParameteri(i.TEXTURE_2D,i.TEXTURE_MAG_FILTER,i.NEAREST),i.texParameteri(i.TEXTURE_2D,i.TEXTURE_WRAP_S,i.CLAMP_TO_EDGE),i.texParameteri(i.TEXTURE_2D,i.TEXTURE_WRAP_T,i.CLAMP_TO_EDGE),i.texImage2D(i.TEXTURE_2D,0,i.RGBA8,1,1,0,i.RGBA,i.UNSIGNED_BYTE,null),m},k=[0,1].map(()=>{let m=C(),A=C(),L=i.createFramebuffer();return i.bindFramebuffer(i.FRAMEBUFFER,L),i.framebufferTexture2D(i.FRAMEBUFFER,i.COLOR_ATTACHMENT0,i.TEXTURE_2D,m,0),i.framebufferTexture2D(i.FRAMEBUFFER,i.COLOR_ATTACHMENT1,i.TEXTURE_2D,A,0),{rings:m,extra:A,framebuffer:L}});i.bindFramebuffer(i.FRAMEBUFFER,null);let me=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches??!1,Y={width:1,height:1,ratio:1,columns:1},l={x:0,y:0,w:1,h:1,key:""},B={x:0.5,y:0.5,inside:!1},E={x:0.5,y:0.5},P=new Float32Array(je*4),q=0,X=0,ie=0,ge=0,Ae=!0,xe=fe.current.variation,Ce=(typeof xe==="number"?xe*10:Math.random()*100)*fe.current.timeScale,be=fe.current.pageLoadAnimation&&!me?0:1,ke=0,y=0,v=!0,x=0,D=(m)=>{let A=1+Math.max(0,m.curvature)*2,L=0.5-0.5*A,b=0.5+0.5*A,N=0.06*Math.max(1,Math.abs(m.glitchAmount))*Math.max(1,Math.abs(m.flickerAmount))+0.2,H=m.gridX*Y.columns,Te=Math.floor((L*m.scale-N)*H)-2,de=Math.floor((b*m.scale+N)*H)+2,ee=Math.floor((L*m.scale-N)*m.gridY)-2,et=Math.floor((b*m.scale+N)*m.gridY)+2,tt=`${Te}:${de}:${ee}:${et}`;if(tt===l.key)return;l.key=tt,l.x=Te,l.y=ee,l.w=Math.max(1,Math.min(4096,de-Te+1)),l.h=Math.max(1,Math.min(4096,et-ee+1));for(let ot of k)for(let rt of[ot.rings,ot.extra])i.bindTexture(i.TEXTURE_2D,rt),i.texImage2D(i.TEXTURE_2D,0,i.RGBA8,l.w,l.h,0,i.RGBA,i.UNSIGNED_BYTE,null);Ae=!0},V=(m,A)=>{let L=k[ge],b=k[1-ge];i.bindFramebuffer(i.FRAMEBUFFER,b.framebuffer),i.drawBuffers([i.COLOR_ATTACHMENT0,i.COLOR_ATTACHMENT1]),i.viewport(0,0,l.w,l.h),i.disable(i.BLEND),i.useProgram(z.program),i.activeTexture(i.TEXTURE0),i.bindTexture(i.TEXTURE_2D,L.rings),i.activeTexture(i.TEXTURE1),i.bindTexture(i.TEXTURE_2D,L.extra),i.uniform1i(o.uPrev0,0),i.uniform1i(o.uPrev1,1),i.uniform1f(o.iTime,Ce),i.uniform2f(o.uGridMul,m.gridX*Y.columns/15,m.gridY/15),i.uniform1f(o.uNoiseAmp,m.noiseAmp),i.uniform1f(o.uScale,m.scale),i.uniform2f(o.uMouse,E.x,E.y),i.uniform1f(o.uMouseStrength,m.mouseStrength),i.uniform1f(o.uUseMouse,m.mouseReact?1:0),i.uniform1f(o.uPageLoadProgress,be),i.uniform1f(o.uUsePageLoadAnimation,m.pageLoadAnimation?1:0),i.uniform2i(o.uOrigin,l.x,l.y),i.uniform1f(o.uDecay,A),i.uniform1f(o.uFresh,Ae?1:0),i.uniform1f(o.uHover,ie),i.bindVertexArray(ne),i.drawArrays(i.TRIANGLES,0,3),i.bindFramebuffer(i.FRAMEBUFFER,null),ge=1-ge,Ae=!1},F=()=>{let m=fe.current,A=k[ge];i.viewport(0,0,j.width,j.height),i.clearColor(0,0,0,0),i.clear(i.COLOR_BUFFER_BIT),i.useProgram(w.program),i.activeTexture(i.TEXTURE0),i.bindTexture(i.TEXTURE_2D,A.rings),i.activeTexture(i.TEXTURE1),i.bindTexture(i.TEXTURE_2D,A.extra),i.uniform1i(T.uRings0,0),i.uniform1i(T.uRings1,1),i.uniform1f(T.iTime,Ce),i.uniform3f(T.iResolution,j.width,j.height,j.width/j.height),i.uniform1f(T.uScale,m.scale),i.uniform2f(T.uGridMul,m.gridX*Y.columns/15,m.gridY/15),i.uniform1f(T.uDigitSize,m.digitSize),i.uniform1f(T.uScanlineIntensity,m.scanlineIntensity),i.uniform1f(T.uGlitchAmount,me?0:m.glitchAmount),i.uniform1f(T.uFlickerAmount,me?0:m.flickerAmount),i.uniform1f(T.uChromaticAberration,m.chromaticAberration),i.uniform1f(T.uDither,m.dither),i.uniform1f(T.uCurvature,m.curvature),i.uniform3fv(T.uTint,co(m.tint)),i.uniform1f(T.uBrightness,m.brightness),i.uniform1f(T.uLightMode,m.lightMode?1:0),i.uniform2i(T.uOrigin,l.x,l.y),i.uniform2i(T.uCellCount,l.w,l.h),i.uniform1i(T.uGlyphs,m.glyphs),i.uniform1f(T.uGlow,m.glow),i.uniform1f(T.uScramble,m.scramble),i.uniform1f(T.uMouseGlow,m.mouseGlow),i.uniform1f(T.uVignette,m.vignette),i.uniform4fv(T.uClicks,P),i.uniform1i(T.uClickMode,m.clickEffect),i.uniform1f(T.uClickSeconds,m.clickSeconds),i.uniform1f(T.uClock,X),i.bindVertexArray(ne),i.drawArrays(i.TRIANGLES,0,3),i.bindVertexArray(null)},Q=()=>{let m=fe.current;Y.width=Math.max(1,he.clientWidth),Y.height=Math.max(1,he.clientHeight),Y.ratio=Math.min(m.dpr||window.devicePixelRatio||1,2),Y.columns=Math.min(1,Y.width/Y.height/1.5),j.width=Math.max(1,Math.round(Y.width*Y.ratio)),j.height=Math.max(1,Math.round(Y.height*Y.ratio)),D(m),V(m,0),F(),Z()},ae=(m)=>{if(ke=0,!v||document.hidden)return;let A=fe.current,L=y?Ke((m-y)/1000,0.001,0.05):0.016666666666666666;if(y=m,X+=L,!A.pause&&!me)Ce+=L*A.timeScale;let b=B.inside?B.x:0.5,N=B.inside?B.y:0.5,H=1-Math.exp(-L/(B.inside?0.19988:0.6));E.x+=(b-E.x)*H,E.y+=(N-E.y)*H,ie+=((B.inside?1:0)-ie)*(1-Math.exp(-L/0.35));for(let ee=0;ee<je;ee++)if(P[ee*4+3]>0&&X-P[ee*4+2]>A.clickSeconds)P[ee*4+3]=0;D(A);let Te=A.persistence>0?Math.exp(-L/(0.08+A.persistence*1.4)):0;if(V(A,Te),F(),be<1)be=Math.min(1,be+L/eo);let de=!(A.pause||me)||be<1;de=de||Math.abs(b-E.x)+Math.abs(N-E.y)>0.0001,de=de||Math.abs((B.inside?1:0)-ie)>0.001;for(let ee=0;ee<je;ee++)de=de||P[ee*4+3]>0;if(x=de?0:x+L,x<2.5)ke=requestAnimationFrame(ae)};function Z(){if(x=0,!ke&&v&&!document.hidden)y=0,ke=requestAnimationFrame(ae)}let ye=(m)=>{let A=he.getBoundingClientRect(),L=(m.clientX-A.left)/Math.max(A.width,1),b=1-(m.clientY-A.top)/Math.max(A.height,1);return{x:L,y:b,inside:L>=0&&L<=1&&b>=0&&b<=1}},ve=(m)=>{let{x:A,y:L,inside:b}=ye(m),N=B.inside;if(B.inside=b,b)B.x=A,B.y=L;if(b||N)Z()},W=(m)=>{let A=fe.current,{x:L,y:b,inside:N}=ye(m);if(!N||me||!A.clickEffect)return;let H=q*4;P[H]=L,P[H+1]=b,P[H+2]=X,P[H+3]=1,q=(q+1)%je,Z()},U=()=>{B.inside=!1,Z()},le=()=>Z(),We=new ResizeObserver(Q);We.observe(he);let Oe=new IntersectionObserver((m)=>{if(v=m.some((A)=>A.isIntersecting),v)Z()});return Oe.observe(he),window.addEventListener("pointermove",ve,{passive:!0}),window.addEventListener("pointerdown",W,{passive:!0}),document.documentElement.addEventListener("pointerleave",U),document.addEventListener("visibilitychange",le),Q(),Ve.current=Z,()=>{cancelAnimationFrame(ke),Ve.current=null,We.disconnect(),Oe.disconnect(),window.removeEventListener("pointermove",ve),window.removeEventListener("pointerdown",W),document.documentElement.removeEventListener("pointerleave",U),document.removeEventListener("visibilitychange",le);for(let m of k)i.deleteTexture(m.rings),i.deleteTexture(m.extra),i.deleteFramebuffer(m.framebuffer);if(i.deleteVertexArray(ne),i.deleteProgram(z.program),i.deleteProgram(w.program),!j.isConnected)i.getExtension("WEBGL_lose_context")?.loseContext()}},[]),n(()=>{Ve.current?.()}),e("div",{ref:He,className:["relative h-full w-full overflow-hidden",Je].filter(Boolean).join(" "),style:Qe,...Ze,children:e("canvas",{ref:Ye,className:"absolute inset-0 block h-full w-full","aria-hidden":"true"})})}var Re=10,fo=1.8,mo={square:0,circle:1,triangle:2,diamond:3,cross:4,ring:5},po={none:0,grow:1,reveal:2},bt=(r,u)=>(Math.floor(r)/2+Math.floor(u)*Math.floor(u)*0.75)%1,ho=(r,u)=>(bt(r/4,u/4)*0.25+bt(r/2,u/2))*0.25+bt(r,u),vo=Array.from({length:64},(r,u)=>ho(u%8,Math.floor(u/8)).toFixed(6)).join(", "),go=-6,xo=10,bo=`#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`,Gt=`
+const float RANGE_MIN = ${go.toFixed(1)};
+const float RANGE_MAX = ${xo.toFixed(1)};
+
+vec2 pack16(float value) {
+  float x = floor(clamp((value - RANGE_MIN) / (RANGE_MAX - RANGE_MIN), 0.0, 1.0) * 65535.0 + 0.5);
+  float hi = floor(x / 256.0);
+  return vec2(hi, x - hi * 256.0) / 255.0;
+}
+
+float unpack16(vec2 c) {
+  float x = floor(c.x * 255.0 + 0.5) * 256.0 + floor(c.y * 255.0 + 0.5);
+  return RANGE_MIN + x / 65535.0 * (RANGE_MAX - RANGE_MIN);
+}
+`,yo=`#version 300 es
+precision highp float;
+precision highp int;
+
+uniform vec2 uResolution;
+uniform float uTime;
+uniform float uPixelSize;
+uniform float uScale;
+uniform float uDensity;
+uniform int uEnableRipples;
+uniform float uRippleSpeed;
+uniform float uRippleThickness;
+uniform float uRippleIntensity;
+uniform vec2 uClickPos[${Re}];
+uniform float uClickAge[${Re}];
+uniform ivec2 uOrigin;
+uniform vec2 uDrift;
+uniform int uHover;
+uniform vec2 uMouse;
+uniform float uMouseRadius;
+uniform float uMousePresence;
+uniform float uIntro;
+uniform sampler2D uPrev;
+uniform float uDecay;
+uniform float uFresh;
+
+out vec4 outCell;
+${Gt}
+float hash11(float n) { return fract(sin(n) * 43758.5453); }
+
+float vnoise(vec3 p) {
+  vec3 ip = floor(p);
+  vec3 fp = fract(p);
+  float n000 = hash11(dot(ip + vec3(0.0, 0.0, 0.0), vec3(1.0, 57.0, 113.0)));
+  float n100 = hash11(dot(ip + vec3(1.0, 0.0, 0.0), vec3(1.0, 57.0, 113.0)));
+  float n010 = hash11(dot(ip + vec3(0.0, 1.0, 0.0), vec3(1.0, 57.0, 113.0)));
+  float n110 = hash11(dot(ip + vec3(1.0, 1.0, 0.0), vec3(1.0, 57.0, 113.0)));
+  float n001 = hash11(dot(ip + vec3(0.0, 0.0, 1.0), vec3(1.0, 57.0, 113.0)));
+  float n101 = hash11(dot(ip + vec3(1.0, 0.0, 1.0), vec3(1.0, 57.0, 113.0)));
+  float n011 = hash11(dot(ip + vec3(0.0, 1.0, 1.0), vec3(1.0, 57.0, 113.0)));
+  float n111 = hash11(dot(ip + vec3(1.0, 1.0, 1.0), vec3(1.0, 57.0, 113.0)));
+  vec3 w = fp * fp * fp * (fp * (fp * 6.0 - 15.0) + 10.0);
+  float x00 = mix(n000, n100, w.x);
+  float x10 = mix(n010, n110, w.x);
+  float x01 = mix(n001, n101, w.x);
+  float x11 = mix(n011, n111, w.x);
+  float y0 = mix(x00, x10, w.y);
+  float y1 = mix(x01, x11, w.y);
+  return mix(y0, y1, w.z) * 2.0 - 1.0;
+}
+
+float fbm2(vec2 uv, float t) {
+  vec3 p = vec3(uv * uScale, t);
+  float amp = 1.0;
+  float freq = 1.0;
+  float sum = 1.0;
+  for (int i = 0; i < 5; ++i) {
+    sum += amp * vnoise(p * freq);
+    freq *= 1.25;
+    amp *= 1.0;
+  }
+  return sum * 0.5 + 0.5;
+}
+
+void main() {
+  ivec2 texel = ivec2(gl_FragCoord.xy);
+  float aspectRatio = uResolution.x / uResolution.y;
+  float cellPixelSize = 8.0 * uPixelSize;
+  vec2 cellId = vec2(texel + uOrigin);
+  vec2 cellCoord = cellId * cellPixelSize;
+  vec2 uv = cellCoord / uResolution * vec2(aspectRatio, 1.0);
+
+  float base = fbm2(uv + uDrift, uTime * 0.05);
+  base = base * 0.5 - 0.65;
+  float feed = base + (uDensity - 0.5) * 0.3;
+  if (uEnableRipples == 1) {
+    for (int i = 0; i < ${Re}; ++i) {
+      vec2 pos = uClickPos[i];
+      if (pos.x < 0.0) continue;
+      vec2 cuv = (((pos - uResolution * 0.5 - cellPixelSize * 0.5) / uResolution)) * vec2(aspectRatio, 1.0);
+      float t = max(uClickAge[i], 0.0);
+      float r = distance(uv, cuv);
+      float waveR = uRippleSpeed * t;
+      float ring = exp(-pow((r - waveR) / uRippleThickness, 2.0));
+      float atten = exp(-1.0 * t) * exp(-10.0 * r);
+      feed = max(feed, ring * atten * uRippleIntensity);
+    }
+  }
+
+  if (uIntro < 1.0) {
+    vec2 center = (-cellPixelSize * 0.5 / uResolution) * vec2(aspectRatio, 1.0);
+    float reach = length(vec2(aspectRatio, 1.0)) * 0.5 + 0.2;
+    float eased = 1.0 - pow(1.0 - uIntro, 2.4);
+    float front = eased * reach;
+    float r = distance(uv, center);
+    float shown = smoothstep(front + 0.04, front - 0.06, r);
+    float ring = exp(-pow((r - front) / 0.07, 2.0)) * (1.0 - uIntro);
+    feed = mix(-1.0, feed, shown);
+    feed = max(feed, ring * 1.4);
+  }
+
+  float brush = 0.0;
+  if (uHover > 0) {
+    vec2 d = (cellCoord + cellPixelSize * 0.5 + uResolution * 0.5 - uMouse) / max(uMouseRadius, 1.0);
+    brush = exp(-dot(d, d)) * uMousePresence;
+  }
+  vec4 prev = texelFetch(uPrev, texel, 0) * (1.0 - uFresh);
+  float trail = max(brush, max(prev.a * uDecay - 1.0 / 255.0, 0.0));
+  if (uHover == 2) feed += trail * 0.9;
+
+  outCell = vec4(pack16(feed), clamp((feed + 0.5) * 0.5, 0.0, 1.0), trail);
+}`,To=`#version 300 es
+precision highp float;
+precision highp int;
+
+uniform vec3 uColor;
+uniform vec3 uAccent;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform float uClock;
+uniform float uPixelSize;
+uniform float uPixelJitter;
+uniform float uEdgeFade;
+uniform int uShapeType;
+uniform sampler2D uCells;
+uniform ivec2 uOrigin;
+uniform ivec2 uCellCount;
+uniform float uSoftness;
+uniform float uSmoothing;
+uniform float uGlow;
+uniform float uTwinkle;
+uniform float uLightMode;
+uniform float uTransparent;
+uniform float uNoise;
+uniform int uHover;
+uniform mat3 uPlane;
+uniform float uTilted;
+
+out vec4 fragColor;
+${Gt}
+const float BAYER[64] = float[64](${vo});
+
+vec2 gDx;
+vec2 gDy;
+
+float aaFrom(vec2 grad) {
+  return abs(dot(grad, gDx)) + abs(dot(grad, gDy));
+}
+
+float maskSquare(vec2 p, float cov, float soft) {
+  if (soft <= 0.0) return cov;
+  float side = 0.5 * sqrt(clamp(cov, 0.0, 1.0));
+  vec2 c = p - 0.5;
+  vec2 q = abs(c) - side;
+  float d = max(q.x, q.y);
+  vec2 grad = q.x > q.y ? vec2(sign(c.x), 0.0) : vec2(0.0, sign(c.y));
+  float aa = max(aaFrom(grad), 1e-4);
+  return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+}
+
+float maskCircle(vec2 p, float cov) {
+  float r = sqrt(cov) * 0.25;
+  vec2 c = p - 0.5;
+  float len = length(c);
+  float d = len - r;
+  float aa = 0.5 * aaFrom(c / max(len, 1e-5));
+  return cov * (1.0 - smoothstep(-aa, aa, d * 2.0));
+}
+
+float maskTriangle(vec2 p, vec2 id, float cov) {
+  bool flip = mod(id.x + id.y, 2.0) > 0.5;
+  if (flip) p.x = 1.0 - p.x;
+  float r = sqrt(cov);
+  float d = p.y - r * (1.0 - p.x);
+  float aa = max(aaFrom(vec2(flip ? -r : r, 1.0)), 1e-4);
+  return cov * clamp(0.5 - d / aa, 0.0, 1.0);
+}
+
+float maskDiamond(vec2 p, float cov) {
+  float r = sqrt(cov) * 0.564;
+  return step(abs(p.x - 0.49) + abs(p.y - 0.49), r);
+}
+
+float maskCross(vec2 p, float cov) {
+  float s = sqrt(clamp(cov, 0.0, 1.0));
+  vec2 c = p - 0.5;
+  vec2 q = abs(c);
+  float arm = 0.42 * s;
+  float bar = 0.13 * s + 0.02;
+  float a1 = max(q.x - arm, q.y - bar);
+  float a2 = max(q.x - bar, q.y - arm);
+  float d = min(a1, a2);
+  bool horizontal = a1 < a2 ? q.x - arm > q.y - bar : q.x - bar > q.y - arm;
+  vec2 grad = horizontal ? vec2(sign(c.x), 0.0) : vec2(0.0, sign(c.y));
+  float aa = max(aaFrom(grad), 1e-4);
+  return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+}
+
+float maskRing(vec2 p, float cov) {
+  float s = sqrt(clamp(cov, 0.0, 1.0));
+  vec2 c = p - 0.5;
+  float len = length(c);
+  float d = abs(len - 0.3 * s) - 0.09 * s;
+  vec2 grad = sign(len - 0.3 * s) * c / max(len, 1e-5);
+  float aa = max(aaFrom(grad), 1e-4);
+  return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+}
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void main() {
+  float pixelSize = uPixelSize;
+  vec2 screen = gl_FragCoord.xy;
+  vec4 empty = uTransparent < 0.5 ? vec4(vec3(uLightMode > 0.5 ? 1.0 : 0.0), 1.0) : vec4(0.0);
+
+  float lod = 0.0;
+  float depthFade = 1.0;
+  if (uTilted > 0.5) {
+    vec3 plane = uPlane * vec3(screen.x, uResolution.y - screen.y, 1.0);
+    screen = vec2(plane.x, uResolution.y * plane.z - plane.y) / max(plane.z, 1e-4);
+    float footprint = length(fwidth(screen));
+    lod = smoothstep(0.3, 0.85, footprint / pixelSize);
+    depthFade = (1.0 - smoothstep(0.45, 1.0, footprint / (8.0 * pixelSize))) * step(0.0, plane.z);
+  }
+
+  vec2 fragCoord = screen - uResolution * 0.5;
+  gDx = dFdx(fragCoord) / pixelSize;
+  gDy = dFdy(fragCoord) / pixelSize;
+  if (depthFade <= 0.0) {
+    fragColor = empty;
+    return;
+  }
+
+  float cellPixelSize = 8.0 * pixelSize;
+  vec2 cellId = floor(fragCoord / cellPixelSize);
+  ivec2 texel = clamp(ivec2(cellId) - uOrigin, ivec2(0), uCellCount - 1);
+  vec2 smoothAt = (fragCoord / cellPixelSize - vec2(uOrigin)) / vec2(uCellCount);
+  vec4 blended = texture(uCells, smoothAt);
+  float smoothFeed = blended.b * 2.0 - 0.5;
+  float feed = smoothFeed;
+  float trail = uHover == 1 ? blended.a : 0.0;
+  if (uSmoothing < 1.0) {
+    vec4 cell = texelFetch(uCells, texel, 0);
+    feed = mix(unpack16(cell.rg), smoothFeed, uSmoothing);
+    if (uHover == 1) trail = mix(cell.a, blended.a, uSmoothing);
+  }
+
+  if (feed < -0.12 * uSoftness && smoothFeed < 0.2 && (lod <= 0.0 || smoothFeed <= 0.0)) {
+    fragColor = empty;
+    return;
+  }
+
+  vec2 pixelId = floor(fragCoord / pixelSize);
+  vec2 pixelUV = fragCoord / pixelSize - pixelId;
+  ivec2 cellBits = ivec2(mod(pixelId, 8.0));
+  float bayer = BAYER[cellBits.y * 8 + cellBits.x] - 0.5;
+  float margin = feed + bayer - 0.5;
+  float bw = uSoftness > 0.0 ? smoothstep(-0.12 * uSoftness, 0.12 * uSoftness, margin) : step(0.0, margin);
+
+  float h = uPixelJitter > 0.0 || uTwinkle > 0.0 ? fract(sin(dot(pixelId, vec2(127.1, 311.7))) * 43758.5453) : 0.5;
+  float jitterScale = 1.0 + (h - 0.5) * uPixelJitter;
+  float heat = max(trail, clamp((feed - 1.0) * 2.5, 0.0, 1.0) * min(uGlow * 2.0, 1.0));
+  float coverage = bw * jitterScale * (1.0 + heat * 0.35);
+  float M;
+  float area;
+  if (uShapeType == 1) {
+    M = maskCircle(pixelUV, coverage);
+    area = 0.196;
+  } else if (uShapeType == 2) {
+    M = maskTriangle(pixelUV, pixelId, coverage);
+    area = 0.5;
+  } else if (uShapeType == 3) {
+    M = maskDiamond(pixelUV, coverage);
+    area = 0.62;
+  } else if (uShapeType == 4) {
+    M = maskCross(pixelUV, coverage);
+    area = 0.41;
+  } else if (uShapeType == 5) {
+    M = maskRing(pixelUV, coverage);
+    area = 0.41;
+  } else {
+    M = maskSquare(pixelUV, coverage, uSoftness);
+    area = 1.0;
+  }
+  if (lod > 0.0) {
+    float average = clamp(smoothFeed, 0.0, 1.0) * area * (1.0 + heat * 0.35);
+    M = mix(M, average, lod);
+  }
+
+  if (uTwinkle > 0.0) {
+    float rate = 1.5 + 3.0 * fract(h * 7.31);
+    float wave = 0.5 + 0.5 * sin(uClock * rate + h * 37.0);
+    M *= 1.0 - uTwinkle * 0.55 * wave * wave;
+  }
+
+  float density = clamp(smoothFeed, 0.0, 1.0);
+  float glow = 0.0;
+  if (uGlow > 0.0) {
+    float bloom = smoothstep(0.2, 1.0, density);
+    glow = bloom * bloom * uGlow * (uLightMode > 0.5 ? 0.12 : 0.22) * depthFade;
+  }
+
+  float fade = depthFade;
+  if (uEdgeFade > 0.0) {
+    vec2 norm = gl_FragCoord.xy / uResolution;
+    vec2 edgeA = clamp(norm / uEdgeFade, 0.0, 1.0);
+    vec2 edgeB = clamp((1.0 - norm) / uEdgeFade, 0.0, 1.0);
+    vec2 sa = edgeA * edgeA * edgeA * (edgeA * (edgeA * 6.0 - 15.0) + 10.0);
+    vec2 sb = edgeB * edgeB * edgeB * (edgeB * (edgeB * 6.0 - 15.0) + 10.0);
+    fade *= sa.x * sa.y * sb.x * sb.y;
+  }
+  M = clamp(M, 0.0, 1.0) * fade;
+  glow *= fade;
+
+  float hot = clamp(heat, 0.0, 1.0);
+  float tone = smoothstep(0.3, 1.0, density) * 0.85;
+  vec3 color = mix(uColor, uAccent, max(tone, hot));
+  vec3 lit = uLightMode > 0.5 ? color * (1.0 - 0.35 * hot) : mix(color, vec3(1.0), 0.45 * hot);
+  if (uNoise > 0.0) {
+    float n = hash(floor(gl_FragCoord.xy) + floor(uTime * 60.0));
+    lit = clamp(lit + (n - 0.5) * uNoise, 0.0, 1.0);
+  }
+
+  vec3 haze = uLightMode > 0.5 ? mix(color, vec3(1.0), 0.35) : color;
+  float alpha = M + glow * (1.0 - M);
+  vec3 premul = lit * M + haze * glow * (1.0 - M);
+  if (uTransparent < 0.5) {
+    vec3 paper = vec3(uLightMode > 0.5 ? 1.0 : 0.0);
+    fragColor = vec4(premul + paper * (1.0 - alpha), 1.0);
+    return;
+  }
+  fragColor = vec4(premul, alpha);
+}`,qe=(r,u,f)=>Math.min(f,Math.max(u,r)),Ft=(r,u,f)=>{let s=r.createShader(u);if(!s)return null;if(r.shaderSource(s,f),r.compileShader(s),r.getShaderParameter(s,r.COMPILE_STATUS))return s;return r.deleteShader(s),null},Pt=(r,u)=>{let f=Ft(r,r.VERTEX_SHADER,bo),s=Ft(r,r.FRAGMENT_SHADER,u),p=r.createProgram();if(!f||!s||!p)return null;if(r.attachShader(p,f),r.attachShader(p,s),r.linkProgram(p),r.deleteShader(f),r.deleteShader(s),!r.getProgramParameter(p,r.LINK_STATUS))return r.deleteProgram(p),null;let R={},S=r.getProgramParameter(p,r.ACTIVE_UNIFORMS);for(let h=0;h<S;h++){let G=r.getActiveUniform(p,h);if(!G)continue;let O=G.name.replace(/\[0\]$/,"");R[O]=r.getUniformLocation(p,O)}return{program:p,uniforms:R}},ut=new Map,Lt=(r)=>{let u=String(r),f=ut.get(u);if(f)return f;let s=Ro(r);if(ut.size>64)ut.clear();return ut.set(u,s),s},Ro=(r)=>{let u=String(r||"#ffffff").replace("#","").trim();if(u.length===3||u.length===4)u=u.slice(0,3).split("").map((s)=>s+s).join("");let f=parseInt(u.slice(0,6),16);if(Number.isNaN(f))return[1,1,1];return[(f>>16&255)/255,(f>>8&255)/255,(f&255)/255]},Eo=()=>{if(typeof window<"u"&&window.crypto?.getRandomValues){let r=new Uint32Array(1);return window.crypto.getRandomValues(r),r[0]/4294967295}return Math.random()},wo=(r)=>{let[u,f,s,p,R,S,h,G,O]=r,oe=R*O-S*G,Ee=-(p*O-S*h),we=p*G-R*h,K=u*oe+f*Ee+s*we||1;return[oe/K,-(f*O-s*G)/K,(f*S-s*R)/K,Ee/K,(u*O-s*h)/K,-(u*S-s*p)/K,we/K,-(u*G-f*h)/K,(u*R-f*p)/K]},_t=(r,u)=>{let f=[,,,,,,,,,];for(let s=0;s<3;s++)for(let p=0;p<3;p++)f[s*3+p]=r[s*3]*u[p]+r[s*3+1]*u[3+p]+r[s*3+2]*u[6+p];return f},Mo=(r,u,f,s)=>{let p=r*Math.PI/180,R=u*Math.PI/180,S=Math.max(f,s)*1.25,h=f/2,G=s/2,O=[Math.cos(R),0,0,Math.sin(p)*Math.sin(R),Math.cos(p),0,Math.sin(R)*Math.cos(p)/S,-Math.sin(p)/S,1],oe=_t(_t([1,0,h,0,1,G,0,0,1],O),[1,0,-h,0,1,-G,0,0,1]);return wo(oe)},So=({variant:r="square",pixelSize:u=3,color:f="#B497CF",accentColor:s,className:p,style:R,patternScale:S=2,patternDensity:h=1,pixelSizeJitter:G=0,enableRipples:O=!0,rippleIntensityScale:oe=1,rippleThickness:Ee=0.1,rippleSpeed:we=0.3,autoPauseOffscreen:K=!0,speed:ze=0.5,transparent:Xe=!0,edgeFade:Fe=0.5,noiseAmount:Me=0,softness:Ge=0.6,smoothing:De=1,glow:Se=0.4,twinkle:Pe=0.25,drift:Ie=0.2,driftAngle:se=30,hoverEffect:Ne="reveal",hoverRadius:Be=140,autoRipple:ce=0,tiltX:Je=0,tiltY:Qe=0,intro:Ze=!0,variation:He,lightMode:Ye=!1,dpr:Ve})=>{let Ue=t(null),fe=t(null),he=t(null),j={variant:mo[r]??0,pixelSize:Math.max(0.5,u),color:f,accentColor:s||f,patternScale:S,patternDensity:h,pixelSizeJitter:G,enableRipples:O,rippleIntensityScale:oe,rippleThickness:Math.max(0.001,Ee),rippleSpeed:we,autoPauseOffscreen:K,speed:ze,transparent:Xe,edgeFade:qe(Fe,0,1),noiseAmount:Me,softness:qe(Ge,0,1),smoothing:qe(De,0,1),glow:qe(Se,0,2),twinkle:qe(Pe,0,1),drift:Ie,driftAngle:se,hoverEffect:po[Ne]??0,hoverRadius:Math.max(10,Be),autoRipple:Math.max(0,ce),tiltX:qe(Je,-70,70),tiltY:qe(Qe,-70,70),intro:Ze,variation:He,lightMode:Ye,dpr:Ve},i=t(j);return i.current=j,n(()=>{let z=Ue.current,w=fe.current,o=w?.getContext("webgl2",{alpha:!0,premultipliedAlpha:!0,antialias:!1,depth:!1,stencil:!1});if(!z||!w||!o)return;let T=Pt(o,yo),ne=Pt(o,To);if(!T||!ne)return;let C=T.uniforms,k=ne.uniforms,me=o.createVertexArray(),Y=(d)=>{let g=o.createTexture();return o.bindTexture(o.TEXTURE_2D,g),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_MIN_FILTER,d),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_MAG_FILTER,d),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_WRAP_S,o.CLAMP_TO_EDGE),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_WRAP_T,o.CLAMP_TO_EDGE),o.texImage2D(o.TEXTURE_2D,0,o.RGBA8,1,1,0,o.RGBA,o.UNSIGNED_BYTE,null),g},l=[0,1].map(()=>{let d=Y(o.LINEAR),g=o.createFramebuffer();return o.bindFramebuffer(o.FRAMEBUFFER,g),o.framebufferTexture2D(o.FRAMEBUFFER,o.COLOR_ATTACHMENT0,o.TEXTURE_2D,d,0),{texture:d,framebuffer:g}});o.bindFramebuffer(o.FRAMEBUFFER,null);let B=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches??!1,E={width:1,height:1,ratio:1,plane:null,tiltKey:""},P={x:0,y:0,w:1,h:1,key:""},q={x:0,y:0,inside:!1},X={x:0,y:0,ready:!1},ie=new Float32Array(Re*2).fill(-1),ge=new Float32Array(Re),Ae=new Float32Array(Re),xe=0,Le=0,Ce=!0,be=i.current.variation,ke=typeof be==="number"?be*37:Eo()*1000,y=0,v=0,x=0,D=0,V=0,F=i.current.intro&&!B?0:1,Q=1.2,ae=0,Z=0,ye=!0,ve=0,W=(d)=>ke+y*d.speed,U=(d)=>{let M=8*(d.pixelSize*E.ratio),{width:_,height:I}=w,re=-_/2,te=_/2,_e=-I/2,pe=I/2;if(E.plane){let dt=[[0,0],[_,0],[0,I],[_,I],[_/2,0],[_/2,I],[0,I/2],[_,I/2]];re=1/0,te=-1/0,_e=1/0,pe=-1/0;for(let[Ot,qt]of dt){let[pt,Rt]=m(Ot,qt);if(pt<-1e5)continue;re=Math.min(re,pt-_/2),te=Math.max(te,pt-_/2),_e=Math.min(_e,Rt-I/2),pe=Math.max(pe,Rt-I/2)}if(!Number.isFinite(re))re=-_/2,te=_/2,_e=-I/2,pe=I/2}let J=M,st=Math.floor((re-J)/M),Bt=Math.floor((te+J)/M),ct=Math.floor((_e-J)/M),Ut=Math.floor((pe+J)/M),ft=Math.max(1,Math.min(2048,Bt-st+1)),mt=Math.max(1,Math.min(2048,Ut-ct+1)),Tt=`${st}:${ct}:${ft}:${mt}`;if(Tt===P.key)return;P.key=Tt,P.x=st,P.y=ct,P.w=ft,P.h=mt;for(let dt of l)o.bindTexture(o.TEXTURE_2D,dt.texture),o.texImage2D(o.TEXTURE_2D,0,o.RGBA8,ft,mt,0,o.RGBA,o.UNSIGNED_BYTE,null);Ce=!0},le=new Float32Array(Re*2),We=(d,g)=>{for(let te=0;te<Re;te++){if(ie[te*2]<0){le[te*2]=-1,le[te*2+1]=-1;continue}let[_e,pe]=m(ie[te*2],ie[te*2+1]);le[te*2]=Math.max(_e,0),le[te*2+1]=pe}let[M,_]=m(X.x,X.y),I=l[Le],re=l[1-Le];o.bindFramebuffer(o.FRAMEBUFFER,re.framebuffer),o.viewport(0,0,P.w,P.h),o.disable(o.BLEND),o.useProgram(T.program),o.activeTexture(o.TEXTURE0),o.bindTexture(o.TEXTURE_2D,I.texture),o.uniform1i(C.uPrev,0),o.uniform2f(C.uResolution,w.width,w.height),o.uniform1f(C.uTime,W(d)),o.uniform1f(C.uPixelSize,d.pixelSize*E.ratio),o.uniform1f(C.uScale,d.patternScale),o.uniform1f(C.uDensity,d.patternDensity),o.uniform1i(C.uEnableRipples,d.enableRipples?1:0),o.uniform1f(C.uRippleSpeed,d.rippleSpeed),o.uniform1f(C.uRippleThickness,d.rippleThickness),o.uniform1f(C.uRippleIntensity,d.rippleIntensityScale),o.uniform2fv(C.uClickPos,le),o.uniform1fv(C.uClickAge,Ae),o.uniform2i(C.uOrigin,P.x,P.y),o.uniform2f(C.uDrift,D,V),o.uniform1i(C.uHover,d.hoverEffect),o.uniform2f(C.uMouse,M,_),o.uniform1f(C.uMouseRadius,d.hoverRadius*E.ratio),o.uniform1f(C.uMousePresence,x),o.uniform1f(C.uIntro,F),o.uniform1f(C.uDecay,g),o.uniform1f(C.uFresh,Ce?1:0),o.bindVertexArray(me),o.drawArrays(o.TRIANGLES,0,3),o.bindFramebuffer(o.FRAMEBUFFER,null),Le=1-Le,Ce=!1},Oe=()=>{let d=i.current;if(o.viewport(0,0,w.width,w.height),o.clearColor(0,0,0,0),o.clear(o.COLOR_BUFFER_BIT),o.useProgram(ne.program),o.activeTexture(o.TEXTURE0),o.bindTexture(o.TEXTURE_2D,l[Le].texture),o.uniform1i(k.uCells,0),o.uniform3fv(k.uColor,Lt(d.color)),o.uniform3fv(k.uAccent,Lt(d.accentColor)),o.uniform2f(k.uResolution,w.width,w.height),o.uniform1f(k.uTime,W(d)),o.uniform1f(k.uClock,v),o.uniform1f(k.uPixelSize,d.pixelSize*E.ratio),o.uniform1f(k.uPixelJitter,d.pixelSizeJitter),o.uniform1f(k.uEdgeFade,d.edgeFade),o.uniform1i(k.uShapeType,d.variant),o.uniform2i(k.uOrigin,P.x,P.y),o.uniform2i(k.uCellCount,P.w,P.h),o.uniform1f(k.uSoftness,d.softness),o.uniform1f(k.uSmoothing,d.smoothing),o.uniform1f(k.uGlow,d.glow),o.uniform1f(k.uTwinkle,B?0:d.twinkle),o.uniform1f(k.uLightMode,d.lightMode?1:0),o.uniform1f(k.uTransparent,d.transparent?1:0),o.uniform1f(k.uNoise,d.noiseAmount),o.uniform1i(k.uHover,d.hoverEffect),o.uniform1f(k.uTilted,E.plane?1:0),E.plane){let g=E.plane;o.uniformMatrix3fv(k.uPlane,!1,[g[0],g[3],g[6],g[1],g[4],g[7],g[2],g[5],g[8]])}o.bindVertexArray(me),o.drawArrays(o.TRIANGLES,0,3),o.bindVertexArray(null)},m=(d,g)=>{let M=E.plane;if(!M)return[d,g];let _=w.height,I=_-g,re=M[6]*d+M[7]*I+M[8];if(re<=0.0001)return[-1e6,-1e6];return[(M[0]*d+M[1]*I+M[2])/re,_-(M[3]*d+M[4]*I+M[5])/re]},A=(d)=>{E.plane=d.tiltX||d.tiltY?Mo(d.tiltX,d.tiltY,w.width,w.height):null,E.tiltKey=`${d.tiltX}:${d.tiltY}:${w.width}:${w.height}`},L=()=>{let d=i.current;if(E.width=Math.max(1,z.clientWidth),E.height=Math.max(1,z.clientHeight),E.ratio=Math.min(d.dpr||window.devicePixelRatio||1,2),w.width=Math.max(1,Math.round(E.width*E.ratio)),w.height=Math.max(1,Math.round(E.height*E.ratio)),!X.ready)X.ready=!0,X.x=w.width/2,X.y=w.height/2;A(d),U(d),We(d,0),Oe(),N()},b=(d)=>{ae=0;let g=i.current;if(!ye&&g.autoPauseOffscreen)return;if(document.hidden)return;let M=Z?qe((d-Z)/1000,0,0.05):0;if(Z=d,!B)y+=M;if(v+=M,!B&&g.drift){let J=g.driftAngle*Math.PI/180;D+=Math.cos(J)*g.drift*M*0.05,V+=Math.sin(J)*g.drift*M*0.05}if(!B&&g.enableRipples&&g.autoRipple>0&&F>=1){if(Q-=M,Q<=0)Q=g.autoRipple*(0.7+Math.random()*0.6),de((0.15+Math.random()*0.7)*E.width,(0.15+Math.random()*0.7)*E.height)}for(let J=0;J<Re;J++)Ae[J]=(v-ge[J])*0.5;let _=q.x*E.ratio,I=(E.height-q.y)*E.ratio,re=1-Math.exp(-M/0.08);if(q.inside)X.x+=(_-X.x)*re,X.y+=(I-X.y)*re;if(x+=((q.inside?1:0)-x)*(1-Math.exp(-M/0.25)),`${g.tiltX}:${g.tiltY}:${w.width}:${w.height}`!==E.tiltKey)A(g);U(g);let _e=g.hoverEffect?Math.exp(-M/0.45):0;if(We(g,_e),Oe(),F<1)F=Math.min(1,F+M/fo);let pe=!B&&(g.speed!==0||g.drift!==0||g.twinkle>0||g.autoRipple>0&&g.enableRipples);pe=pe||F<1||x>0.001;for(let J=0;J<Re;J++)pe=pe||ie[J*2]>=0&&Ae[J]<8;if(ve=pe?0:ve+M,ve<1.5)ae=requestAnimationFrame(b)};function N(){if(ve=0,!ae&&(ye||!i.current.autoPauseOffscreen)&&!document.hidden)Z=0,ae=requestAnimationFrame(b)}let H=(d)=>{let g=z.getBoundingClientRect(),M=d.clientX-g.left,_=d.clientY-g.top;return{x:M,y:_,inside:M>=0&&_>=0&&M<=g.width&&_<=g.height}},Te=(d)=>{let{x:g,y:M,inside:_}=H(d),I=q.inside;if(q.inside=_,_){if(q.x=g,q.y=M,!I)X.x=g*E.ratio,X.y=(E.height-M)*E.ratio}if(_||I)N()};function de(d,g){ie[xe*2]=d*E.ratio,ie[xe*2+1]=(E.height-g)*E.ratio,ge[xe]=v,xe=(xe+1)%Re,N()}let ee=(d)=>{let g=i.current,{x:M,y:_,inside:I}=H(d);if(!I||B||!g.enableRipples)return;de(M,_)},et=()=>{q.inside=!1,N()},tt=()=>N(),ot=new ResizeObserver(L);ot.observe(z);let rt=new IntersectionObserver((d)=>{if(ye=d.some((g)=>g.isIntersecting),ye)N()});return rt.observe(z),window.addEventListener("pointermove",Te,{passive:!0}),window.addEventListener("pointerdown",ee,{passive:!0}),document.documentElement.addEventListener("pointerleave",et),document.addEventListener("visibilitychange",tt),L(),he.current=N,()=>{cancelAnimationFrame(ae),he.current=null,ot.disconnect(),rt.disconnect(),window.removeEventListener("pointermove",Te),window.removeEventListener("pointerdown",ee),document.documentElement.removeEventListener("pointerleave",et),document.removeEventListener("visibilitychange",tt);for(let d of l)o.deleteTexture(d.texture),o.deleteFramebuffer(d.framebuffer);if(o.deleteVertexArray(me),o.deleteProgram(T.program),o.deleteProgram(ne.program),!w.isConnected)o.getExtension("WEBGL_lose_context")?.loseContext()}},[]),n(()=>{he.current?.()}),e("div",{ref:Ue,className:["relative h-full w-full overflow-hidden",p].filter(Boolean).join(" "),style:R,"aria-label":"PixelBlast interactive background",children:e("canvas",{ref:fe,className:"absolute inset-0 block h-full w-full","aria-hidden":"true"})})},Dt=So;var Ao=`#version 300 es
+in vec2 corner;
+void main() { gl_Position = vec4(corner, 0.0, 1.0); }`,Co=`#version 300 es
+precision highp float;
+uniform vec2 size;
+uniform float time;
+uniform float cell;
+uniform vec3 colorA;
+uniform vec3 colorB;
+out vec4 color;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// Distance to a shape of radius r, centred at the origin: 0 a circle, 1 a square, 2 a triangle.
+float shape(vec2 p, float r, float kind) {
+  if (kind < 1.0) return length(p) - r;
+  if (kind < 2.0) { vec2 d = abs(p) - vec2(r * 0.85); return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+  vec2 q = vec2(abs(p.x), p.y + r * 0.3);
+  return max(q.x * 0.866 + q.y * 0.5, -q.y) - r * 0.5;
+}
+
+void main() {
+  vec2 at = gl_FragCoord.xy / cell;
+  vec2 id = floor(at);
+  vec2 local = fract(at) - 0.5;
+  float n = hash(id);
+  // Two waves rolling across the grid at different angles and speeds; where they meet, shapes swell most.
+  float wave = 0.5 + 0.5 * sin(id.x * 0.32 + id.y * 0.18 - time * 0.9);
+  wave *= 0.6 + 0.4 * sin(id.x * 0.11 - id.y * 0.27 + time * 0.55 + n * 1.5);
+  float r = mix(0.06, 0.36, wave);
+  float d = shape(local, r, floor(n * 3.0));
+  float edge = 1.5 / cell;
+  float alpha = (1.0 - smoothstep(0.0, edge, d)) * mix(0.12, 0.85, wave);
+  vec3 tone = mix(colorA, colorB, smoothstep(0.55, 0.95, fract(n * 7.0)) * wave);
+  color = vec4(tone * alpha, alpha);
+}`,It=(r)=>[Number.parseInt(r.slice(1,3),16)/255,Number.parseInt(r.slice(3,5),16)/255,Number.parseInt(r.slice(5,7),16)/255];function Nt(r,u,f){let s=r.createShader(u);if(s===null)throw Error("a WebGL shader couldn't be made");if(r.shaderSource(s,f),r.compileShader(s),!r.getShaderParameter(s,r.COMPILE_STATUS))throw Error(r.getShaderInfoLog(s)??"shader");return s}function yt({color:r,accent:u,cell:f=28}){let s=t(null),p=t({color:r,accent:u});p.current={color:r,accent:u};let R=t(()=>{});return n(()=>{let S=s.current,h=S?.getContext("webgl2",{premultipliedAlpha:!0,antialias:!1});if(S===null||S===void 0||h===null||h===void 0)return;let G=h.createProgram();h.attachShader(G,Nt(h,h.VERTEX_SHADER,Ao)),h.attachShader(G,Nt(h,h.FRAGMENT_SHADER,Co)),h.linkProgram(G),h.useProgram(G),h.bindBuffer(h.ARRAY_BUFFER,h.createBuffer()),h.bufferData(h.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),h.STATIC_DRAW);let O=h.getAttribLocation(G,"corner");h.enableVertexAttribArray(O),h.vertexAttribPointer(O,2,h.FLOAT,!1,0,0);let oe=(ce)=>h.getUniformLocation(G,ce),[Ee,we,K,ze,Xe]=["size","time","cell","colorA","colorB"].map(oe),Fe=matchMedia("(prefers-reduced-motion: reduce)").matches,Me=1,Ge=()=>{Me=Math.min(devicePixelRatio||1,1.5),S.width=Math.round(S.clientWidth*Me),S.height=Math.round(S.clientHeight*Me),h.viewport(0,0,S.width,S.height)},De=(ce)=>{h.uniform2f(Ee??null,S.width,S.height),h.uniform1f(we??null,Fe?12:ce/1000),h.uniform1f(K??null,f*Me),h.uniform3f(ze??null,...It(p.current.color)),h.uniform3f(Xe??null,...It(p.current.accent)),h.clearColor(0,0,0,0),h.clear(h.COLOR_BUFFER_BIT),h.drawArrays(h.TRIANGLES,0,3)},Se=0,Pe=!0,Ie=(ce)=>{De(ce),Se=Fe||!Pe||document.hidden?0:requestAnimationFrame(Ie)},se=()=>{if(Se===0)Se=requestAnimationFrame(Ie)},Ne=new ResizeObserver(()=>{Ge(),se()}),Be=new IntersectionObserver(([ce])=>{if(Pe=ce?.isIntersecting??!0,Pe)se()});return R.current=()=>Fe?De(0):se(),Ne.observe(S),Be.observe(S),document.addEventListener("visibilitychange",se),Ge(),se(),()=>{cancelAnimationFrame(Se),Ne.disconnect(),Be.disconnect(),document.removeEventListener("visibilitychange",se),h.getExtension("WEBGL_lose_context")?.loseContext()}},[f]),n(()=>R.current(),[r,u]),e("canvas",{ref:s,className:"block h-full w-full"})}var Yo="tallied:backdrop";function ko({backdrop:r,tint:u,light:f}){return n(()=>(document.documentElement.dataset.backdrop=r,()=>{delete document.documentElement.dataset.backdrop}),[r]),a("div",{"aria-hidden":"true",className:"pointer-events-none fixed inset-0 -z-10",children:[r==="shape-waves"?e(yt,{color:u.accent,accent:u.play}):r==="crt-warp"?e(vt,{color:u.accent,backgroundColor:u.page,lightMode:f,changeOnClick:!1,intro:!1,fps:30,dpr:1}):r==="pixel-blast"?e(Dt,{color:u.accent,accentColor:u.play,lightMode:f,enableRipples:!1,intro:!1,dpr:1}):e(xt,{tint:u.accent,lightMode:f,clickEffect:"none",pageLoadAnimation:!1,dpr:1}),e("div",{className:"backdrop-scrim absolute inset-0"})]})}export{Yo as CHUNK,ko as default};
