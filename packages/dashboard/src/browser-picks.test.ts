@@ -24,17 +24,19 @@ beforeAll(() => {
 });
 
 describe("the background pick", () => {
-  test("is the glow unless a known background is stored, and the glow when storage throws", async () => {
+  test("is CRT warp unless a known background is stored, and CRT warp when storage throws", async () => {
     const { savedBackdrop, saveBackdrop } = await import("./backdrops.ts");
     storage = "works";
     stored.clear();
-    expect(savedBackdrop()).toBe("glow");
+    expect(savedBackdrop()).toBe("crt-warp");
     stored.set("tallied.backdrop", "no-such-background");
+    expect(savedBackdrop()).toBe("crt-warp");
+    saveBackdrop("glow");
     expect(savedBackdrop()).toBe("glow");
     saveBackdrop("pixel-blast");
     expect(savedBackdrop()).toBe("pixel-blast");
     storage = "throws";
-    expect(savedBackdrop()).toBe("glow");
+    expect(savedBackdrop()).toBe("crt-warp");
     expect(() => saveBackdrop("crt-warp")).not.toThrow();
   });
 

@@ -1,14 +1,16 @@
 // The dashboard's backgrounds, which the reader picks from the header's Background menu on any page: the page's own
-// glow, or an animated one (backdrop-layer.tsx, its own script, loaded only once one is picked). The choice is kept in
-// this browser, so it stays across visits and pages; nothing about it leaves the browser.
+// glow, or an animated one (backdrop-layer.tsx, its own script, fetched the first time one is shown). CRT warp is the
+// default on a first visit. The choice is kept in this browser, so it stays across visits and pages; nothing about it leaves
+// the browser.
 import { storeChoice, storedChoice } from "./stored-choice.ts";
 
-/** The backgrounds: the page's glow first, the default. */
+/** The backgrounds, as the menu lists them: the page's glow first. */
 export const BACKDROPS = ["glow", "shape-waves", "crt-warp", "pixel-blast", "faulty-terminal"] as const;
 export type Backdrop = (typeof BACKDROPS)[number];
 
 export const BACKDROP_NAMES: Readonly<Record<Backdrop, string>> = {
-  glow: "Glow",
+  // The one that doesn't move, said so, since an animated one is the default: it's how to stop the motion.
+  glow: "Glow (still)",
   "shape-waves": "Shape waves",
   "crt-warp": "CRT warp",
   "pixel-blast": "Pixel blast",
@@ -29,8 +31,15 @@ const KEY = "tallied.backdrop";
 
 export const isBackdrop = (value: unknown): value is Backdrop => BACKDROPS.some((backdrop) => backdrop === value);
 
-/** The background this browser last picked, or the glow. */
-export const savedBackdrop = (): Backdrop => storedChoice(KEY, BACKDROPS, "glow");
+/**
+ * The background on a first visit, or where the browser's storage can't be read: the owner's choice, and capped at
+ * BACKDROP_FPS frames a second, unlike Pixel blast and Faulty terminal. (React Bits' CRT warp asks the browser for its
+ * high-performance GPU, as its code does unchanged.)
+ */
+export const DEFAULT_BACKDROP: Backdrop = "crt-warp";
+
+/** The background this browser last picked, or the default. */
+export const savedBackdrop = (): Backdrop => storedChoice(KEY, BACKDROPS, DEFAULT_BACKDROP);
 
 /** Keeps the pick for the next visit, where the browser allows it; where it doesn't, it lasts until the page closes. */
 export const saveBackdrop = (backdrop: Backdrop): void => storeChoice(KEY, backdrop);

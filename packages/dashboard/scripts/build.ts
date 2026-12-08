@@ -6,7 +6,7 @@
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
 //   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens; backdrop.js, the
-//   animated backgrounds, loaded once the reader picks one; and shared.js, the code they share.
+//   animated backgrounds, fetched the first time one is shown (CRT warp, by default); and shared.js, the code they share.
 // - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.
 // - logos/<sha256>.json: every language logo render-cards ships, one file each, for the Card studio; a run publishes
 //   only those of its data file's languages. The page's scripts carry none of them.

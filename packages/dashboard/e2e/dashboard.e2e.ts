@@ -932,7 +932,7 @@ test.describe("the Card studio", () => {
     }
   });
 
-  test("draws each background from the header's menu, on either page, keeps the pick, and gives the glow back", async ({
+  test("starts on CRT warp, draws each background from the header's menu on either page, keeps the pick, and gives the glow back", async ({
     page,
   }) => {
     // CI draws WebGL without a graphics chip, slowly: a smaller window, and more time.
@@ -943,8 +943,14 @@ test.describe("the Card studio", () => {
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     const menu = page.getByRole("button", { name: /^Background: / });
     const glow = () => page.evaluate(() => getComputedStyle(document.querySelector(".stage-glow") as Element).display);
-    await expect(menu).toHaveAccessibleName("Background: Glow");
+    // The tests start with the glow picked (playwright.config.ts); a browser with no pick gets CRT warp.
+    await expect(menu).toHaveAccessibleName("Background: Glow (still)");
     await expect(page.locator("canvas")).toHaveCount(0);
+    await page.evaluate(() => localStorage.removeItem("tallied.backdrop"));
+    await page.reload();
+    await expect(menu).toHaveAccessibleName("Background: CRT warp");
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect.poll(glow).toBe("none");
     for (const name of ["Shape waves", "CRT warp", "Pixel blast", "Faulty terminal"]) {
       await menu.click();
       await page.getByRole("menuitemradio", { name }).click();
@@ -960,16 +966,42 @@ test.describe("the Card studio", () => {
     await page.reload();
     await expect(menu).toHaveAccessibleName("Background: Faulty terminal");
     await expect(page.locator("canvas")).toHaveCount(1);
-    // The menu works by keys: Escape shuts it, and the glow comes back.
+    // The menu works by keys alone: Escape shuts it, and the still glow comes back by Enter, the arrows and Enter.
     await menu.click();
     await expect(page.getByRole("menuitemradio", { name: "Faulty terminal" })).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
-    await menu.click();
-    await page.getByRole("menuitemradio", { name: "Glow" }).click();
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Home");
+    await expect(page.getByRole("menuitemradio", { name: "Glow (still)" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveAccessibleName("Background: Glow (still)");
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect.poll(glow).not.toBe("none");
     await page.waitForLoadState("networkidle");
+    expect(problems).toEqual([]);
+  });
+
+  test("where the browser can't draw WebGL2, the default background leaves the glow in place", async ({ page }) => {
+    const problems = watch(page);
+    await page.addInitScript(() => {
+      localStorage.removeItem("tallied.backdrop");
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return kind === "webgl2" ? null : (get as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+      } as typeof get;
+    });
+    await page.goto("/full/dashboard/");
+    await expect(page.getByRole("button", { name: /^Background: / })).toHaveAccessibleName("Background: CRT warp");
+    // The layer would load by now; it draws nothing and hides nothing.
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.dataset.backdrop)).toBeUndefined();
+    expect(
+      await page.evaluate(() => getComputedStyle(document.querySelector(".stage-glow") as Element).display),
+    ).not.toBe("none");
     expect(problems).toEqual([]);
   });
 
