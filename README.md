@@ -550,13 +550,14 @@ button's menu, gives the lines to put under its `cards:` line that would publish
 clipboard.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
-are Shape waves, Tallied's own, Pixel blast and Faulty terminal, and the page's glow, which is still and costs nothing.
-The animated ones take the studio's chosen preset's colors (elsewhere, your published look's). CRT warp, Pixel blast and
-Faulty terminal come from [React Bits](https://github.com/DavidHDev/react-bits), vendored unchanged below a header
-naming their source, under its MIT + Commons Clause license in `packages/dashboard/src/backgrounds/react-bits/`. None
-follows the pointer, and each keeps still with reduced motion. Beside it, the Theme menu shows the page in the system's
-scheme, or always light or dark. The browser remembers both picks. The animated backgrounds are their own script,
-`backdrop.js`, loaded only while one is shown.
+are Shape waves (Tallied's own), Pixel blast, Faulty terminal and the page's glow, which is still and costs nothing (the
+menu says so, as the way to stop the motion). The animated ones take the studio's chosen preset's colors (elsewhere,
+your published look's). CRT warp, Pixel blast and Faulty terminal come from [React
+Bits](https://github.com/DavidHDev/react-bits), vendored unchanged below a header naming their source, under its MIT +
+Commons Clause license in `packages/dashboard/src/backgrounds/react-bits/`. None follows the pointer, and each keeps
+still with reduced motion. Beside it, the Theme menu shows the page in the system's scheme, or always light or dark. The
+browser remembers both picks. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
+is shown, so never with the glow picked from the start.
 
 The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
 are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
