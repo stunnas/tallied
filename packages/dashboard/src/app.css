@@ -3,11 +3,12 @@
    faces and type styles come only from the token file: bg-page or text-muted is a color role (following light and
    dark through theme.css), p-5 is space.5 (16px), rounded-lg is radius.lg, and type-label-mono is that type style
    whole. The page's own sizes come from the token file's dashboard group: max-w-page, h-touch, the wide and roomy
-   breakpoints, the mark's colors and size, the status dot's colors, the Trophies tab's sizes, type-total and type-wordmark,
-   and the glass, glow, selected-link and unearned-trophy amounts these rules use.
+   breakpoints, and the rest the token file's dashboard group describes (tailwindTheme in scripts/build.ts lists what
+   it makes of each).
 
-   Glass is on the nav, the tab chips, the round buttons and the Card studio's preset menu; the glow sits behind the
-   content. Nothing moves yet, and each animated piece will bring its own still version for reduced motion. */
+   Glass is on the nav, the tab chips, the round buttons and the Card studio's preset button and Copy settings; the
+   glow sits behind the content, and the preset menu floats on the raised shadow (shadow-2). Nothing moves yet, and
+   each animated piece will bring its own still version for reduced motion. */
 
 @layer base {
   body {
@@ -65,13 +66,13 @@
     );
 }
 
-/* The Card studio's toggles sit on a track: a little of the page color, darker or lighter than the glass. */
+/* The Card studio's toggles sit on a track: a little of the text color over the page, so it shows in both modes. */
 @utility segment-track {
-  background: color-mix(in srgb, var(--page) var(--segment-fill), transparent);
+  background: color-mix(in srgb, var(--text) var(--segment-fill), transparent);
 }
 
 /* A layout not chosen: the text color mixed into the page, by the token file's amount, which keeps 3:1 for its large
-   text. */
+   text with the preset's glow behind it. */
 @utility dimmed {
   color: color-mix(in srgb, var(--text) var(--dimmed), var(--page));
 }

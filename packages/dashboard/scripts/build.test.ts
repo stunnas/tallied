@@ -1,6 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { CARD, COLOR_ROLES, colors, RADIUS, SPACE, TYPE_STYLES, tokenColor, tokenPx } from "@tallied/render-cards";
+import {
+  CARD,
+  COLOR_ROLES,
+  colors,
+  PRESETS,
+  RADIUS,
+  SPACE,
+  TYPE_STYLES,
+  tokenColor,
+  tokenPx,
+} from "@tallied/render-cards";
 import { contrastRatio } from "../../../tokens/contrast.ts";
 import { MARK } from "../src/mark.ts";
 import {
@@ -11,6 +21,8 @@ import {
   narrowMedia,
   number,
   percents,
+  roomyMedia,
+  shadowCss,
   tailwindTheme,
 } from "./build.ts";
 
@@ -67,9 +79,12 @@ describe("tailwindTheme", () => {
       `--spacing-preset-list: ${rem("dashboard.preset-list-height")};`,
       `--spacing-thumb-width: ${rem("dashboard.thumb-width")};`,
       `--spacing-thumb-height: ${rem("dashboard.thumb-height")};`,
-      "--segment-fill: 45%;",
-      "--dimmed: 50%;",
+      "--segment-fill: 8%;",
+      "--dimmed: 60%;",
       "--thumb-dimmed: 0.55;",
+      `--color-action-fill: ${tokenColor("dashboard.action-fill")};`,
+      `--color-action-text: ${tokenColor("dashboard.action-text")};`,
+      "--shadow-2: var(--elevation-2);",
     ]) {
       expect([line, theme.includes(line)]).toEqual([line, true]);
     }
@@ -111,6 +126,20 @@ describe("the built app.css", () => {
       ".glass{",
       ".stage-glow{",
       ".unearned{",
+      ".type-layout-word{",
+      ".dimmed{",
+      ".segment-track{",
+      ".thumb-dimmed{",
+      ".fade-ends{",
+      ".shadow-2{",
+      ".bg-action-fill{",
+      ".text-action-text{",
+      "\\:w-presets{",
+      "\\:max-w-preset-menu{",
+      ".h-preset-list{",
+      ".max-h-preset-list{",
+      ".w-thumb-width{",
+      ".h-thumb-height{",
       "wide\\:max-h-trophy-grid{",
       "wide\\:basis-auto{",
       "\\:selected[aria-current=page]{",
@@ -172,22 +201,38 @@ describe("iconSvg", () => {
   });
 });
 
-test("a layout not chosen, the text color mixed into the page by the dimmed amount, keeps 3:1 for its large text", () => {
+test("a layout not chosen keeps 3:1 for its large text over the page with any preset's glow behind it", () => {
   const share = dashboardTokens().studio.dimmed / 100;
-  const mix = (a: string, b: string) =>
+  const mix = (a: string, b: string, t: number) =>
     `#${[1, 3, 5]
       .map((i) =>
-        Math.round(
-          Number.parseInt(a.slice(i, i + 2), 16) * share + Number.parseInt(b.slice(i, i + 2), 16) * (1 - share),
-        ),
+        Math.round(Number.parseInt(a.slice(i, i + 2), 16) * t + Number.parseInt(b.slice(i, i + 2), 16) * (1 - t)),
       )
       .map((v) => v.toString(16).padStart(2, "0"))
       .join("")}`;
+  // The glow fades out by 70% of its radius from above the page's top left; behind the layout names it's a few
+  // percent, so 15% of the preset's accent over the page is more than ever reaches there.
+  const GLOW = 0.15;
   for (const mode of ["dark", "light"] as const) {
     const c = colors("signal", mode);
-    expect([mode, contrastRatio(mix(c["text.default"], c["surface.page"]), c["surface.page"]) >= 3]).toEqual([
-      mode,
-      true,
-    ]);
+    const dimmed = mix(c["text.default"], c["surface.page"], share);
+    for (const preset of PRESETS) {
+      const behind = mix(colors(preset, mode).accent, c["surface.page"], GLOW);
+      expect([mode, preset, contrastRatio(dimmed, behind) >= 3]).toEqual([mode, preset, true]);
+    }
   }
+});
+
+test("the roomy media query is the roomy breakpoint, and the studio's script carries it", () => {
+  expect(roomyMedia()).toBe(`(width >= ${tokenPx("dashboard.breakpoint-roomy") / 16}rem)`);
+  expect(readFileSync(new URL("studio.js", BUILT), "utf8")).toContain(roomyMedia());
+});
+
+test("theme.css has Signal's shadow steps for each mode, from the token file", () => {
+  const css = dashboardThemeCss();
+  for (const mode of ["dark", "light"] as const) {
+    for (const step of ["1", "2", "3"] as const)
+      expect(css).toContain(`--elevation-${step}: ${shadowCss(mode, step)};`);
+  }
+  expect(shadowCss("dark", "2")).toBe("0px 4px 12px 0px rgb(0 0 0 / 0.5)");
 });

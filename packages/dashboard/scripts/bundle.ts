@@ -47,7 +47,8 @@ export async function bundle(
     target: "browser",
     format: "esm",
     minify,
-    // The narrow cards' media query comes from the token file, as the layout's breakpoint does (src/env.d.ts).
+    // The narrow cards' media query, and the roomy one where the studio shows its preset column, come from the token
+    // file, as the layout's breakpoints do (src/env.d.ts).
     // The studio's list of which languages have a logo, and each one's file (shippedLogos), as JSON text.
     define: {
       "process.env.NODE_ENV": '"production"',

@@ -84,14 +84,31 @@ export function dashboardFonts(): { family: string; file: string; weights: strin
   });
 }
 
+/** The shadow steps the dashboard uses: resting, raised (menus, popovers) and floating (dialogs). */
+const SHADOWS = ["1", "2", "3"] as const;
+
+/** Signal's shadow step `step` in `mode`, as CSS: its offsets, blur, spread and color with its alpha. */
+export function shadowCss(mode: Mode, step: (typeof SHADOWS)[number]): string {
+  const at = `theme.${PRESET}.${mode}.shadow.${step}.$value`;
+  const px = (part: string) => `${number(`${at}.${part}`, tokenValue(`${at}.${part}.value`))}px`;
+  const hex = tokenValue(`${at}.color.hex`);
+  const alpha = number(`${at}.color.alpha`, tokenValue(`${at}.color.alpha`) ?? 1);
+  if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`${at}.color.hex isn't a color.`);
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  return `${px("offsetX")} ${px("offsetY")} ${px("blur")} ${px("spread")} rgb(${r} ${g} ${b} / ${alpha})`;
+}
+
 function variables(mode: Mode, indent: string): string {
   const values = colors(PRESET, mode);
-  return COLOR_ROLES.map((role) => `${indent}${variable(role)}: ${values[role]};`).join("\n");
+  return [
+    ...COLOR_ROLES.map((role) => `${indent}${variable(role)}: ${values[role]};`),
+    ...SHADOWS.map((step) => `${indent}--elevation-${step}: ${shadowCss(mode, step)};`),
+  ].join("\n");
 }
 
 export function dashboardThemeCss(): string {
   return (
-    "/* Signal's colors, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts. */\n" +
+    "/* Signal's colors and shadows, from tokens/tallied.tokens.json. Written by packages/dashboard/scripts/build.ts. */\n" +
     `:root {\n  color-scheme: dark;\n${variables("dark", "  ")}\n}\n\n` +
     `@media (prefers-color-scheme: light) {\n  :root {\n    color-scheme: light;\n${variables("light", "    ")}\n  }\n}\n`
   );
@@ -179,6 +196,10 @@ export function dashboardTokens() {
       strike: tokenColor("dashboard.mark-strike"),
     },
     markSize: d("mark-size"),
+    action: {
+      fill: tokenColor("dashboard.action-fill"),
+      text: tokenColor("dashboard.action-text"),
+    },
     status: {
       fresh: colorRole("tallied.status.fresh", status?.fresh),
       stale: colorRole("tallied.status.stale", status?.stale),
@@ -210,7 +231,7 @@ export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.r
  * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
  * where its parts sit side by side), the mark's colors and size, the status dot's colors, the Trophies tab's tile
- * width and grid height, the Card studio's sizes (max-w-presets, max-w-preset-menu, h-preset-list, w-thumb-width and
+ * width and grid height, the Card studio's sizes (w-presets, max-w-preset-menu, h-preset-list, w-thumb-width and
  * h-thumb-height), the glass, glow, selected-link, unearned-trophy and studio amounts, and type-total,
  * type-wordmark and type-layout-word.
  */
@@ -222,6 +243,8 @@ export function tailwindTheme(): string {
     ...COLOR_ROLES.map((role) => `  --color${variable(role).slice(1)}: var(${variable(role)});`),
     "  --color-transparent: transparent;",
     ...Object.entries(t.mark).map(([part, value]) => `  --color-mark-${part}: ${value};`),
+    ...Object.entries(t.action).map(([part, value]) => `  --color-action-${part}: ${value};`),
+    ...SHADOWS.map((step) => `  --shadow-${step}: var(--elevation-${step});`),
     ...Object.entries(t.status).map(([state, role]) => `  --color-status-${state}: var(${variable(role)});`),
     "  --spacing-0: 0;",
     ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),

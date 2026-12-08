@@ -1,9 +1,9 @@
-// Set by scripts/build.ts from the token file: the media query below the wide breakpoint, where the page shows the
-// narrow cards.
+// Values the build puts into the page's script (scripts/bundle.ts' define), each worked out from the token file or the
+// build's own files by scripts/build.ts:
+// - NARROW_MEDIA: the media query below the wide breakpoint, where the page shows the narrow cards;
+// - ROOMY_MEDIA: the media query from the roomy breakpoint, where the Card studio shows its preset column;
+// - LOGO_FILES: which languages have a logo, and each one's file in logos/ by its SHA-256, as JSON text of an object
+//   from language name to SHA-256 (shippedLogos).
 declare const NARROW_MEDIA: string;
-// Set by scripts/build.ts from the token file: the media query from the roomy breakpoint, where the Card studio shows
-// its preset column.
 declare const ROOMY_MEDIA: string;
-// Set by scripts/build.ts: which languages have a logo, and each one's file in logos/ by its SHA-256, as JSON text of
-// an object from language name to SHA-256 (shippedLogos).
 declare const LOGO_FILES: string;
