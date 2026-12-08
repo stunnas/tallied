@@ -541,13 +541,14 @@ takes each card's alt text from `cards/README.md`. Its Trophies tab works out ea
 
 Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
 `tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode, width and
-language marks. The card fills the stage at its own shape, with its scale and size above it and an ⓘ button for its
-file, alt text and snippet; the presets turn on a drum that goes round, with their colors (on a smaller screen, from a
-button that opens the All presets menu), and All presets searches them by name or face; a filmstrip below shows every
-card in the chosen look. Copy snippet gives an `<img>` line like those in your `cards/README.md`, for the card at the
-chosen width as your site publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tallied.yml`'s,
-Copy settings, in the same button's menu, gives the lines to put under its `cards:` line that would publish it; each
-copy shows what it put on the clipboard.
+language marks. The card fills the stage at its own shape, with its scale and size above it (and a note when the look
+chosen isn't published yet) and an ⓘ button for its look, file, alt text and snippet; the presets turn on an arc that
+goes round, the chosen one in its own colors and display face (on a smaller screen, from a button that opens the All
+presets menu), and All presets searches them by name or face; a filmstrip below shows every card in the chosen look.
+Copy snippet gives an `<img>` line like those in your `cards/README.md`, for the card at the chosen width as your site
+publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tallied.yml`'s, Copy settings, in the same
+button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
+clipboard.
 
 The header's Background menu, on every page, puts a background behind the dashboard: the page's glow, or an animated one
 in the studio's chosen preset's colors (on the Overview, your published look's): Shape waves, Tallied's own, and CRT
