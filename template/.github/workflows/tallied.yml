@@ -8,7 +8,7 @@ name: Tallied
 
 on:
   schedule:
-    - cron: "23 5 * * *" # daily; change the minute so runs spread out
+    - cron: "0 6 * * *" # daily at 06:00 UTC (GitHub may start it a little late); `timezone` in your settings sets how days count, not this
   workflow_dispatch:
     inputs:
       approve:

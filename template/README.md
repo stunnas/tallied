@@ -24,7 +24,7 @@ Settings tab unless it says otherwise.
 
 | File                            | What it does                                                                                |
 | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `.github/workflows/tallied.yml` | Runs every day and whenever you start it: reads and checks your activity, then publishes it |
+| `.github/workflows/tallied.yml` | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it |
 | `tallied.yml`                   | Your settings: where to read from, how the cards look, and what private work shows          |
 | `.github/dependabot.yml`        | Keeps the pinned actions up to date each week, waiting 14 days after each release           |
 
