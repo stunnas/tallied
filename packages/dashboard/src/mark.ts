@@ -1,8 +1,9 @@
 // The Tallied mark's drawing in a 64 by 64 view box: the square, two tally strokes and a t, the coral strike across
-// them and the coral full stop after the t. This is the mark's small cut, which reads at the tab's and the header's
-// sizes (under 32px); the three-stroke cut for larger sizes is the brand book's. The page's header draws it (app.tsx)
-// and the build writes it as the tab icon (scripts/build.ts), both from here, so the two can't drift. Its colors are
-// the token file's dashboard mark colors: the strokes and the t in mark-stroke, the strike and the stop in mark-strike.
+// them and the coral full stop after the t. This is the mark's small cut, for sizes under 32px: the header draws it at
+// the token file's dashboard.mark-size, which build.test.ts keeps under 32px, and the tab icon is smaller still. The
+// header (app.tsx) and the tab icon (scripts/build.ts) share this geometry, so their shapes can't drift; each paints
+// it itself in the dashboard mark colors: the strokes and the t in mark-stroke, the strike and the stop in
+// mark-strike. build.test.ts checks the icon's paint and that the header's color classes are built.
 
 export const MARK = {
   viewBox: "0 0 64 64",

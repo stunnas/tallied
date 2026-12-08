@@ -84,7 +84,9 @@ describe("the built app.css", () => {
       ".size-round{",
       ".size-mark{",
       ".fill-mark-square{",
+      ".stroke-mark-stroke{",
       ".stroke-mark-strike{",
+      ".fill-mark-strike{",
       ".bg-status-fresh{",
       ".bg-status-stale{",
       ".glass{",
@@ -136,6 +138,10 @@ describe("the dashboard group's checks", () => {
 });
 
 describe("iconSvg", () => {
+  test("the header draws the small cut, which is for sizes under 32px (mark.ts)", () => {
+    expect(tokenPx("dashboard.mark-size")).toBeLessThan(32);
+  });
+
   test("draws the shared mark in the token file's mark colors", () => {
     const icon = iconSvg();
     expect(icon).toContain(`viewBox="${MARK.viewBox}"`);
@@ -144,6 +150,11 @@ describe("iconSvg", () => {
     expect(icon).toContain(`stroke="${tokenColor("dashboard.mark-stroke")}"`);
     expect(icon).toContain(`stroke="${tokenColor("dashboard.mark-strike")}"`);
     expect(icon.match(/<line /g)).toHaveLength(MARK.tallies.lines.length + 1);
+    // The tallies are drawn in the stroke color: in the square's color they'd vanish into it.
+    expect(icon).toContain(
+      `<g stroke="${tokenColor("dashboard.mark-stroke")}" stroke-width="${MARK.tallies.width}" stroke-linecap="round">`,
+    );
+    expect(icon).not.toContain(`stroke="${tokenColor("dashboard.mark-square")}"`);
     expect(icon).toContain(
       `<circle cx="${MARK.stop.cx}" cy="${MARK.stop.cy}" r="${MARK.stop.r}" fill="${tokenColor("dashboard.mark-strike")}"/>`,
     );
