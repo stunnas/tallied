@@ -422,6 +422,10 @@ test.describe("the Card studio", () => {
     await page.waitForLoadState("networkidle");
     expect(problems.length).toBeGreaterThan(0);
     expect(problems.every((problem) => problem.includes("isn't the font Tallied ships"))).toBe(true);
+    // The chosen name on the wheel, which takes its preset's face, stays in the page's face without it.
+    const row = page.getByRole("listbox", { name: "Presets", exact: true }).getByRole("option", { selected: true });
+    await expect(row).toHaveCount(1);
+    expect(await row.evaluate((element) => getComputedStyle(element).fontFamily)).not.toContain("tallied preset");
   });
 
   test("names the page in its title, and moves focus to the heading of the page the reader opens", async ({ page }) => {
@@ -963,9 +967,26 @@ test.describe("the Card studio", () => {
       await expect(page.getByRole("menu")).toHaveCount(0);
       const canvas = page.locator("canvas");
       await expect(canvas).toHaveCount(1);
-      // Give it time to draw its still frame, then move the pointer across it and wait again.
-      await page.waitForTimeout(800);
-      const first = await canvas.screenshot();
+      // What the window shows with the canvas hidden: its still frame must differ from that, so the test checks a drawing.
+      const shot = () => page.screenshot();
+      await canvas.evaluate((element: HTMLElement) => {
+        element.style.visibility = "hidden";
+      });
+      const bare = await shot();
+      await canvas.evaluate((element: HTMLElement) => {
+        element.style.visibility = "";
+      });
+      // Wait until it has drawn: two shots in a row the same, and not the bare window.
+      let first = await shot();
+      await expect
+        .poll(async () => {
+          const next = await shot();
+          const drawn = next.equals(first) && !next.equals(bare);
+          first = next;
+          return drawn;
+        })
+        .toBe(true);
+      // Then move the pointer across it, and give it the time it would take to move.
       for (const [x, y] of [
         [200, 300],
         [600, 500],
@@ -973,7 +994,7 @@ test.describe("the Card studio", () => {
       ] as const)
         await page.mouse.move(x, y, { steps: 5 });
       await page.waitForTimeout(800);
-      expect([name, (await canvas.screenshot()).equals(first)]).toEqual([name, true]);
+      expect([name, (await shot()).equals(first)]).toEqual([name, true]);
     }
   });
 
