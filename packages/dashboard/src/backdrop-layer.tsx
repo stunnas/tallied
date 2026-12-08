@@ -66,7 +66,9 @@ export default function BackdropLayer({
           mouseReact={false}
           mouseGlow={0}
           pageLoadAnimation={false}
-          dpr={1}
+          // Half resolution: its shader is the heaviest, and under the scrim the softer pattern looks the same, while a
+          // computer drawing without a graphics chip keeps a usable page.
+          dpr={0.5}
         />
       )}
       <div className="backdrop-scrim absolute inset-0" />

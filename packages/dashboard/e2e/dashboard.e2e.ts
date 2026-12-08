@@ -935,6 +935,9 @@ test.describe("the Card studio", () => {
   test("draws each background from the header's menu, on either page, keeps the pick, and gives the glow back", async ({
     page,
   }) => {
+    // CI draws WebGL without a graphics chip, slowly: a smaller window, and more time.
+    test.slow();
+    await page.setViewportSize({ width: 800, height: 600 });
     const problems = watch(page);
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
@@ -971,8 +974,10 @@ test.describe("the Card studio", () => {
   });
 
   test("with reduced motion, every background holds still, even under a moving pointer", async ({ page }) => {
+    // CI draws WebGL without a graphics chip, slowly: a smaller window, and more time.
+    test.slow();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.setViewportSize({ width: 800, height: 600 });
     await page.goto("/full/dashboard/");
     const menu = page.getByRole("button", { name: /^Background: / });
     for (const name of ["Shape waves", "CRT warp", "Pixel blast", "Faulty terminal"]) {
@@ -1004,7 +1009,7 @@ test.describe("the Card studio", () => {
       for (const [x, y] of [
         [200, 300],
         [600, 500],
-        [900, 200],
+        [700, 150],
       ] as const)
         await page.mouse.move(x, y, { steps: 5 });
       await page.waitForTimeout(800);
