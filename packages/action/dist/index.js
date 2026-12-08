@@ -32912,8 +32912,8 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "b1d616b9feeb267394eb55963d7770809e8c9a791af41246945417102b31f784",
-  "app.js": "15ce9dfcf5a576ed1e5b4b08a637b5389c1bea83163bfa75ff10ac4c780c3069",
-  "backdrop.js": "45b5e6a9d543eb4b36d1da2afc2ba51ec0cd8cc97f8e18aa7964b019f485da2e",
+  "app.js": "a1eb5f9a298b00900e712c54e5d9974cd6ef4199f1063646a8d34db40df32b9a",
+  "backdrop.js": "1ea299dbef1bbef647fe19f9f29b3919ca15c9acf37109eb415551a4d6a68b82",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
