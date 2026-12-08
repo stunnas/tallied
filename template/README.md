@@ -137,8 +137,9 @@ set in `tallied.yml`. The Tallied README's ["Make it yours"](https://github.com/
 each one with an example, and the Tallied repo's [examples](https://github.com/stunnas/tallied/tree/main/examples) show
 every card in each layout, every preset in light and dark, and every trophy. Commit a change to `tallied.yml` and the
 next run draws the new look. To try looks on your own cards first, open your dashboard's Card studio
-(`https://<your-login>.github.io/<repo-name>/dashboard/#studio`): pick a layout, preset, mode, width and language marks,
-then **Copy settings** gives the lines to put under `cards:` in `tallied.yml`.
+(`https://<your-login>.github.io/<repo-name>/dashboard/#studio`): pick a layout, preset, mode and language marks (and a
+width to preview), then **Copy settings**, in the menu beside **Copy snippet**, gives the lines that change, to put
+under `cards:` in `tallied.yml`.
 
 Your numbers won't match GitHub's contribution count exactly, because the two count different things. The Tallied
 README's ["Why your numbers differ from GitHub's"](https://github.com/stunnas/tallied#why-your-numbers-differ-from-githubs)
