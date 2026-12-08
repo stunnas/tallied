@@ -135,6 +135,8 @@ export function PresetMenu({
         id={`${id}-list`}
         role="listbox"
         aria-label="Presets"
+        // Not a Tab stop of its own, though it scrolls: the search field drives it.
+        tabIndex={-1}
         className="flex max-h-preset-list flex-col gap-1 overflow-y-auto"
       >
         {rows.map((row) => (

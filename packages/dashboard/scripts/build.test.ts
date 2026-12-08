@@ -210,9 +210,15 @@ test("a layout not chosen keeps 3:1 for its large text over the page with any pr
       )
       .map((v) => v.toString(16).padStart(2, "0"))
       .join("")}`;
-  // The glow fades out by 70% of its radius from above the page's top left; behind the layout names it's a few
-  // percent, so 15% of the preset's accent over the page is more than ever reaches there.
-  const GLOW = 0.15;
+  // The glow (app.css stage-glow) is the accent at the token's share at its centre, above the page's top left, fading
+  // out by 70% of its radius. The layout names sit at least halfway out (about 3-8% at 390, 900 and 1440 px), so more
+  // than 45% of the token's share never reaches them. If the token or the gradient's shape changes, measure again.
+  const glow = dashboardTokens().glow.accent;
+  expect(glow).toBe(34);
+  const shape = readFileSync(new URL("../src/app.css", import.meta.url), "utf8");
+  expect(shape).toContain("60rem 46rem at -10% -20%");
+  expect(shape).toContain("transparent 70%");
+  const GLOW = (glow / 100) * 0.45;
   for (const mode of ["dark", "light"] as const) {
     const c = colors("signal", mode);
     const dimmed = mix(c["text.default"], c["surface.page"], share);

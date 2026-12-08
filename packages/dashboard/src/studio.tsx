@@ -6,9 +6,9 @@
 // toggles and the Copy buttons; on a roomy screen the preset column beside it, and elsewhere a preset button; below,
 // the filmstrip of every card. The glow behind the page takes the chosen preset's colors. A drawn card is shown as an
 // image from a blob: URL the page makes itself (studio-draw.ts), so its SVG never joins the page; the last one stays
-// shown while the next draws. Characters no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) are
-// drawn in the reader's own fonts, so those lines can differ a little from the published card's; the stage says so
-// when the renderer reports any.
+// shown while the next draws. The studio gives the renderer no downloaded fonts for other scripts; it doesn't need
+// them, since the cards it draws show only ASCII: Linguist's language names, GitHub's repo names and logins, and
+// Tallied's own words. (Group labels, which may be in any script, are on scoped cards only, which it doesn't draw.)
 import { CARD_MODES, CARD_NAMES, type DataFile, type LookFile } from "@tallied/core";
 import { CARD_WIDTHS, type CardLook, type CardWidth } from "@tallied/render-cards";
 import type { DrawnCardName } from "@tallied/render-cards/spec";
@@ -59,8 +59,8 @@ export default function Studio({
   const roomy = useMedia(ROOMY_MEDIA);
   const languages = useLanguages(file);
   const choice = useMemo(() => ({ layout, preset, mode, languageMarks }), [layout, preset, mode, languageMarks]);
-  const { shown, status } = useStageCard({ card, width, choice, file, look, languages });
-  const thumbs = useThumbnails(cards, file, look, choice, status !== "drawing");
+  const { shown, status, settled } = useStageCard({ card, width, choice, file, look, languages });
+  const thumbs = useThumbnails(cards, file, look, choice, settled);
 
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
@@ -126,12 +126,6 @@ export default function Studio({
               className="h-auto max-w-full self-start"
             />
           )}
-          {shown?.readerFonts === true ? (
-            <p className="type-caption text-muted">
-              Some characters on this card are drawn in your browser's own fonts here. Your published card draws them in
-              Noto.
-            </p>
-          ) : null}
           {roomy ? null : <PresetPicker {...presets} />}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
             <Toggles label="Mode" value={mode} options={CARD_MODES} onChange={setMode} />

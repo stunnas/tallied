@@ -362,13 +362,12 @@ test.describe("the Card studio", () => {
     await expect(choice(page, "Language marks", "Logos")).toHaveAttribute("aria-pressed", "true");
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Signal");
     await expect(page.getByText("Preset · 1 / 12")).toBeVisible();
-    // The card at its real size, with its size beside it, and no note about the reader's fonts: it has no such text.
+    // The card at its real size, with its size beside it.
     await expect(page.getByText(/^In a profile README · shown (1:1|at \d+)$/)).toBeVisible();
     const size = await drawnCard(page).evaluate(
       (img: HTMLImageElement) => `${img.getAttribute("width")} × ${img.getAttribute("height")}`,
     );
     await expect(page.getByText(size, { exact: true })).toBeVisible();
-    await expect(page.getByText("drawn in your browser's own fonts")).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
   });
@@ -560,9 +559,7 @@ test.describe("the Card studio", () => {
     await expect(menu).toHaveCount(0);
     await opener.click();
     await expect(search).toBeFocused();
-    // The list scrolls, so Tab goes into it first; the next Tab leaves the menu, which closes behind it.
-    await page.keyboard.press("Tab");
-    await expect(menu).toBeVisible();
+    // The search field drives the list, so Tab leaves the menu, which closes behind it.
     await page.keyboard.press("Tab");
     await expect(menu).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Previous preset" })).toBeFocused();
@@ -597,6 +594,16 @@ test.describe("the Card studio", () => {
     expect(await clipboard()).toBe("cards:\n  layout: ledger\n  mode: dark\n  languageMarks: square\n");
   });
 
+  test("says so when the browser has no clipboard here at all", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+    });
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Copy snippet" }).click();
+    await expect(page.getByText("Your browser didn't allow copying.")).toBeVisible();
+  });
+
   test("says so when the browser doesn't allow copying", async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {
@@ -611,6 +618,17 @@ test.describe("the Card studio", () => {
 
   test("shows every card the run draws in the filmstrip, drawn again only when the look changes", async ({ page }) => {
     const problems = watch(page);
+    // Every card the studio draws becomes one image URL, so counting them counts drawings, a cancelled one included.
+    await page.addInitScript(() => {
+      const make = URL.createObjectURL.bind(URL);
+      (window as unknown as { drawings: number }).drawings = 0;
+      URL.createObjectURL = (blob: Blob | MediaSource) => {
+        if (blob instanceof Blob && blob.type === "image/svg+xml")
+          (window as unknown as { drawings: number }).drawings++;
+        return make(blob);
+      };
+    });
+    const drawings = () => page.evaluate(() => (window as unknown as { drawings: number }).drawings);
     await page.goto("/full/dashboard/#studio");
     const strip = page.getByRole("group", { name: "Card", exact: true });
     await expect(strip.getByRole("button")).toHaveCount(8);
@@ -632,6 +650,9 @@ test.describe("the Card studio", () => {
       .poll(async () => (await pictures()).filter((src, i) => src !== first[i]).length, { timeout: 30_000 })
       .toBe(8);
     await page.waitForLoadState("networkidle");
+    // The stage and 8 pictures, the stage twice more (Rhythm, then narrow), then the stage and 8 for the new preset:
+    // no picture was drawn for the card or the width.
+    expect(await drawings()).toBe(1 + 8 + 1 + 1 + 1 + 8);
     expect(problems).toEqual([]);
   });
 

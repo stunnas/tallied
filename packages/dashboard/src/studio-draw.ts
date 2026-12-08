@@ -1,7 +1,8 @@
 // How the Card studio draws: each card by render-cards, from the data file, the look file's settings and the chosen
 // look, with the fonts and logos fetched from the site (studio-fonts.ts, studio-logos.ts), into an image the page makes
-// itself from a blob: URL, so its SVG never joins the page. The stage's card is drawn on every change; the filmstrip's
-// cards follow, one at a time and only once the stage's card is drawn, and a change drops any not drawn yet.
+// itself from a blob: URL, so its SVG never joins the page. The stage's card is drawn one at a time, the latest choice
+// next (useStageCard); the filmstrip's cards follow, one at a time, once the stage has settled on the current choice,
+// and only those not yet drawn in this look (useThumbnails).
 import { type DataFile, dataFileLanguages, type LookFile } from "@tallied/core";
 import { type CardLook, type CardWidth, renderCard } from "@tallied/render-cards";
 import { type CardLookChoice, cardLookFor, cardSpecFor, type DrawnCardName } from "@tallied/render-cards/spec";
@@ -13,13 +14,12 @@ import { logoFiles, logoSource } from "./studio-logos.ts";
 const FONTS = fontFiles(here());
 const LOGOS = logoSource(here(), logoFiles());
 
-/** A drawn card: its image, alt text, size in px, and whether some of its text is in the reader's own fonts. */
+/** A drawn card: its image, alt text and size in px. */
 export interface Drawn {
   readonly url: string;
   readonly alt: string;
   readonly width: number;
   readonly height: number;
-  readonly readerFonts: boolean;
 }
 
 /** The look a card is drawn in: the look file's settings with the studio's choices, at `width`, with the logos given. */
@@ -43,7 +43,7 @@ export async function draw(
   const logos = await LOGOS(languages);
   const drawn = await renderCard(cardSpecFor(card, file, look, look.login, lookOf(look, width, choice, logos)), FONTS);
   const url = URL.createObjectURL(new Blob([drawn.svg], { type: "image/svg+xml" }));
-  return { url, alt: drawn.alt, width: drawn.width, height: drawn.height, readerFonts: drawn.readerFonts };
+  return { url, alt: drawn.alt, width: drawn.width, height: drawn.height };
 }
 
 /** The languages the data file names, worked out once per file. */
@@ -66,18 +66,26 @@ interface StageRequest {
  * fonts for) where it stops, not every preset on the way. A drawing no longer wanted is let go; so is the shown one
  * once a new one replaces it, or when the studio closes.
  */
-export function useStageCard(request: StageRequest): { readonly shown: Drawn | undefined; readonly status: Status } {
+export function useStageCard(request: StageRequest): {
+  readonly shown: Drawn | undefined;
+  readonly status: Status;
+  /** Whether the stage has finished with the current choice, drawn or failed: worked out in the render itself. */
+  readonly settled: boolean;
+} {
   const [shown, setShown] = useState<Drawn | undefined>(undefined);
   const [status, setStatus] = useState<Status>("drawing");
+  // The choice the last finished drawing was for, drawn or failed.
+  const [doneFor, setDoneFor] = useState<StageRequest | undefined>(undefined);
   const wanted = useRef<StageRequest>(request);
   const busy = useRef(false);
   const open = useRef(true);
-  useEffect(
-    () => () => {
+  // Open again on a remount (as React's StrictMode does in development), closed when the studio closes.
+  useEffect(() => {
+    open.current = true;
+    return () => {
       open.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const { card, width, choice, file, look, languages } = request;
   useEffect(() => {
     wanted.current = { card, width, choice, file, look, languages };
@@ -91,10 +99,12 @@ export function useStageCard(request: StageRequest): { readonly shown: Drawn | u
         try {
           drawn = await draw(next.card, next.file, next.look, next.width, next.choice, next.languages);
         } catch (error) {
+          // A failed drawing already passed over isn't reported: the newer choice is drawn next.
           if (open.current && wanted.current === next) {
             console.error(error);
             setShown(undefined);
             setStatus("failed");
+            setDoneFor(next);
           }
         }
         if (!open.current || wanted.current !== next) {
@@ -103,6 +113,7 @@ export function useStageCard(request: StageRequest): { readonly shown: Drawn | u
         } else if (drawn !== undefined) {
           setShown(drawn);
           setStatus("drawn");
+          setDoneFor(next);
         }
         break;
       }
@@ -111,11 +122,24 @@ export function useStageCard(request: StageRequest): { readonly shown: Drawn | u
   }, [card, width, choice, file, look, languages]);
   // The previous drawing's image is let go once a new one replaces it.
   useEffect(() => () => (shown === undefined ? undefined : URL.revokeObjectURL(shown.url)), [shown]);
-  return { shown, status };
+  // Settled only for the very choice this render asks for, so a new choice reads as unsettled at once, before the
+  // effect above has marked it drawing.
+  const settled =
+    doneFor !== undefined &&
+    doneFor.card === card &&
+    doneFor.width === width &&
+    doneFor.file === file &&
+    doneFor.look === look &&
+    doneFor.languages === languages &&
+    doneFor.choice.layout === choice.layout &&
+    doneFor.choice.preset === choice.preset &&
+    doneFor.choice.mode === choice.mode &&
+    doneFor.choice.languageMarks === choice.languageMarks;
+  return { shown, status, settled };
 }
 
 /**
- * The filmstrip's cards, each drawn wide in the chosen look once `ready` (the stage isn't drawing), one at a time.
+ * The filmstrip's cards, each drawn wide in the chosen look once `ready` (the stage has settled), one at a time.
  * Only cards not yet drawn in this look and file are drawn, so choosing another card or width redraws none; a new
  * look starts again, and each card keeps its last image until the new one is shown, when the old one is let go. Every
  * image is let go when the studio closes.
@@ -175,6 +199,9 @@ export function useThumbnails(
     () => () => {
       for (const entry of shown.current.values()) URL.revokeObjectURL(entry.url);
       for (const url of replaced.current.splice(0)) URL.revokeObjectURL(url);
+      // A remount draws every card again, rather than showing images already let go.
+      shown.current.clear();
+      setThumbs(new Map());
     },
     [],
   );
