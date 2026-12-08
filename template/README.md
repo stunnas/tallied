@@ -22,11 +22,11 @@ Settings tab unless it says otherwise.
 
 ### What's in this folder
 
-| File                            | What it does                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------------- |
+| File                            | What it does                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `.github/workflows/tallied.yml` | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it |
-| `tallied.yml`                   | Your settings: where to read from, how the cards look, and what private work shows          |
-| `.github/dependabot.yml`        | Keeps the pinned actions up to date each week, waiting 14 days after each release           |
+| `tallied.yml`                   | Your settings: where to read from, how the cards look, and what private work shows                       |
+| `.github/dependabot.yml`        | Keeps the pinned actions up to date each week, waiting 14 days after each release                        |
 
 ## Step 1: Make your repo
 
