@@ -4,15 +4,13 @@
 // arrows do), Home and End go to the first and last, and a click picks a row; each row says its place in the presets'
 // order, not on screen. The faded ends are only a look: every name is at full contrast once it's chosen, and in the
 // All presets menu. On a smaller screen: one button with the chosen preset's swatch and name, which opens the menu.
-import type { Mode, Preset } from "@tallied/render-cards";
-import { type KeyboardEvent, useCallback, useId, useRef, useState } from "react";
+import { type Mode, type Preset, STYLES } from "@tallied/render-cards";
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
 import { PresetMenu, Swatch } from "./studio-preset-menu.tsx";
 import { PRESET_ORDER, presetRow, stepPreset } from "./studio-presets.ts";
 
 const ROUND = "glass flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-text";
-/** How far from the chosen preset each row sits, and so its size: the chosen one largest. */
-const SIZE = ["type-heading", "type-title font-display", "type-title font-display", "type-label font-display"];
 
 const Chevron = ({ up }: { readonly up: boolean }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-5">
@@ -93,7 +91,21 @@ export function PresetPicker(props: {
   );
 }
 
-/** The roomy screen's preset column. */
+/** How far a row sits from the chosen one, going round: the chosen one is 0, then 1, -1, 2, -2 and so on. */
+function offsetOf(row: Preset, chosen: Preset): number {
+  const n = PRESET_ORDER.length;
+  const step = (((PRESET_ORDER.indexOf(row) - PRESET_ORDER.indexOf(chosen)) % n) + n) % n;
+  return step > n / 2 ? step - n : step;
+}
+
+/** The rows shown on each side of the chosen one; the rest are hidden until the wheel turns them in. */
+const SHOWN = 4;
+/** Each row's size by its distance from the chosen one, as the type scale's heading, title, body and label sizes. */
+const SCALES = (["heading", "title", "body", "label"] as const).map(
+  (style) => STYLES[style].size / STYLES.heading.size,
+);
+
+/** The roomy screen's preset column: a wheel that goes round, turned by scrolling over it, by keys and by the arrows. */
 export function PresetColumn({
   preset,
   scheme,
@@ -105,9 +117,34 @@ export function PresetColumn({
 }) {
   const id = useId();
   const n = PRESET_ORDER.length;
-  // Every preset, turned round so the chosen one is in the middle.
-  const middle = Math.floor((n - 1) / 2);
-  const rows = Array.from({ length: n }, (_, i) => presetRow(stepPreset(preset, i - middle), scheme));
+  const wheel = useRef<HTMLDivElement>(null);
+  // Each row's offset at the last render, so a row going round from one end to the other moves at once.
+  const lastOffsets = useRef(new Map<Preset, number>());
+  const offsets = new Map(PRESET_ORDER.map((p) => [p, offsetOf(p, preset)]));
+  useEffect(() => {
+    lastOffsets.current = offsets;
+  });
+  // Scrolling over the wheel turns it a preset for each step's worth of scroll, either way, round and round. The
+  // listener isn't passive, so the page doesn't scroll while the wheel turns.
+  const turn = useRef({ preset, onChange, scrolled: 0 });
+  turn.current.preset = preset;
+  turn.current.onChange = onChange;
+  useEffect(() => {
+    const element = wheel.current;
+    if (element === null) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const state = turn.current;
+      state.scrolled += event.deltaY;
+      const steps = Math.trunc(state.scrolled / PRESET_WHEEL_STEP);
+      if (steps === 0) return;
+      state.scrolled -= steps * PRESET_WHEEL_STEP;
+      state.preset = stepPreset(state.preset, steps);
+      state.onChange(state.preset);
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, []);
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const to =
       event.key === "ArrowDown"
@@ -124,7 +161,7 @@ export function PresetColumn({
     onChange(to);
   };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 studio-fit:h-full">
       <div className="flex items-center justify-between gap-3">
         <span className={LABEL}>
           Preset · {PRESET_ORDER.indexOf(preset) + 1} / {n}
@@ -142,40 +179,53 @@ export function PresetColumn({
         </button>
       </div>
       <div
+        ref={wheel}
         role="listbox"
         tabIndex={0}
         aria-label="Presets"
         aria-activedescendant={`${id}-${preset}`}
         onKeyDown={onKey}
         // The focus ring is drawn on this box; the fade is on the rows inside, so it never hides the ring.
-        className="rounded-md"
+        className="rounded-md studio-fit:min-h-0 studio-fit:flex-1"
       >
-        <div className="fade-ends flex h-preset-list flex-col justify-center gap-2 overflow-hidden">
-          {rows.map((row, i) => {
-            const distance = Math.abs(i - middle);
+        <div className="fade-ends relative h-preset-list overflow-hidden studio-fit:h-full">
+          {PRESET_ORDER.map((p) => {
+            const row = presetRow(p, scheme);
+            const offset = offsets.get(p) ?? 0;
+            const distance = Math.abs(offset);
             const chosen = distance === 0;
+            const last = lastOffsets.current.get(p);
+            const jumps = last !== undefined && Math.abs(last - offset) > n / 2;
             return (
-              // Picked by pointer here; by keyboard from the listbox, which keeps focus.
-              // The listbox keeps focus and points at the chosen row (aria-activedescendant), so rows aren't focusable.
+              // Picked by pointer here; by keyboard from the listbox, which keeps focus and points at the chosen row
+              // (aria-activedescendant), so rows aren't focusable.
               // biome-ignore lint/a11y/useKeyWithClickEvents: the listbox handles the keys for every row
               // biome-ignore lint/a11y/useFocusableInteractive: the listbox holds focus for every row
               <div
-                key={row.preset}
-                id={`${id}-${row.preset}`}
+                key={p}
+                id={`${id}-${p}`}
                 role="option"
                 aria-selected={chosen}
-                aria-posinset={PRESET_ORDER.indexOf(row.preset) + 1}
+                aria-posinset={PRESET_ORDER.indexOf(p) + 1}
                 aria-setsize={n}
-                onClick={() => onChange(row.preset)}
-                className={`flex min-h-touch cursor-pointer items-center gap-3 ${SIZE[Math.min(distance, SIZE.length - 1)]} ${
-                  chosen ? "" : "text-muted"
-                }`}
-                // Token colors, which no class can name: the chosen preset's accent, and its dot.
-                style={chosen ? { color: row.accent } : undefined}
+                onClick={() => onChange(p)}
+                className={`preset-row flex cursor-pointer items-center gap-3 whitespace-nowrap type-heading ${
+                  jumps ? "preset-row-jump" : ""
+                } ${chosen ? "" : "text-muted"} ${distance > SHOWN ? "pointer-events-none opacity-0" : ""}`}
+                // Its place on the wheel, worked out here; and token colors, which no class can name: the chosen
+                // preset's accent, and its dot.
+                style={
+                  {
+                    "--offset": offset,
+                    "--d": distance,
+                    "--scale": SCALES[Math.min(distance, SCALES.length - 1)],
+                    ...(chosen ? { color: row.accent } : {}),
+                  } as CSSProperties
+                }
               >
                 <span
                   aria-hidden="true"
-                  className={`shrink-0 rounded-full ${chosen ? "size-4" : "size-3"}`}
+                  className="size-4 shrink-0 rounded-full"
                   // The gradient's stops are the dot's shape, as the glow's are in app.css; its colors are the preset's.
                   style={{ background: `radial-gradient(circle at 35% 30%, ${row.accent}, ${row.card} 80%)` }}
                 />

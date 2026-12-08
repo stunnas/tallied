@@ -95,12 +95,12 @@ export default function Studio({
   const presets = { preset, scheme, onChange: setPreset } as const;
 
   return (
-    <section aria-labelledby="studio-heading" className="flex flex-col gap-6">
+    <section aria-labelledby="studio-heading" className="flex flex-col gap-6 studio-fit:min-h-0 studio-fit:flex-1">
       <h1 id="studio-heading" ref={heading} tabIndex={-1} className="sr-only">
         Card studio
       </h1>
-      <div className="flex flex-col gap-7 roomy:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
+      <div className="flex flex-col gap-7 roomy:flex-row studio-fit:min-h-0 studio-fit:flex-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-5 studio-fit:min-h-0">
           <LayoutWords value={layout} onChange={setLayout} />
           <div className={`flex justify-between gap-4 ${LABEL}`}>
             <span>
@@ -119,14 +119,17 @@ export default function Studio({
           ) : shown === undefined ? (
             <p className="min-h-touch type-label-mono text-muted">Drawing the card</p>
           ) : (
-            <img
-              ref={measure}
-              src={shown.url}
-              alt={shown.alt}
-              width={shown.width}
-              height={shown.height}
-              className="h-auto max-w-full self-start"
-            />
+            // Where the studio fits the window, the card shrinks only if the rest leaves it too little height.
+            <div className="flex studio-fit:min-h-0">
+              <img
+                ref={measure}
+                src={shown.url}
+                alt={shown.alt}
+                width={shown.width}
+                height={shown.height}
+                className="h-auto max-w-full self-start studio-fit:max-h-full studio-fit:w-auto"
+              />
+            </div>
           )}
           {roomy ? null : <PresetPicker {...presets} />}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
@@ -141,17 +144,19 @@ export default function Studio({
               onChange={setMarks}
             />
           </div>
-          {/* Only once the card shown is the one chosen, so the snippet's address and alt text are the same card's. */}
-          {shown === undefined || status !== "drawn" ? null : (
+          {/* Usable only once the card shown is the one chosen, so the snippet's address and alt text are the same card's;
+              shown meanwhile, so nothing moves while a card draws. */}
+          {shown === undefined ? null : (
             <CopyButtons
               key={`${card} ${width} ${settings ?? ""}`}
+              ready={status === "drawn"}
               snippet={snippetFor(cardUrl(here(), card, width).href, shown.alt)}
               {...(settings === undefined ? {} : { settings })}
             />
           )}
         </div>
         {roomy ? (
-          <div className="shrink-0 roomy:w-presets">
+          <div className="shrink-0 roomy:w-presets studio-fit:min-h-0">
             <PresetColumn {...presets} />
           </div>
         ) : null}

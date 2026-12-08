@@ -83,7 +83,16 @@ type Copied = { readonly what: "snippet" | "settings" | "failed"; readonly count
  * What was copied, or that the browser didn't allow it, is announced. The studio gives it a key of what it copies, so
  * a new card or look starts it afresh, without the last "Copied".
  */
-export function CopyButtons({ snippet, settings }: { readonly snippet: string; readonly settings?: string }) {
+export function CopyButtons({
+  ready,
+  snippet,
+  settings,
+}: {
+  /** Whether the card shown is the one chosen; until then the buttons are there but disabled. */
+  readonly ready: boolean;
+  readonly snippet: string;
+  readonly settings?: string;
+}) {
   const [copied, setCopied] = useState<Copied>(undefined);
   // Each copy counts, so copying the same thing again is announced again.
   const done = (what: "snippet" | "settings" | "failed") =>
@@ -101,16 +110,18 @@ export function CopyButtons({ snippet, settings }: { readonly snippet: string; r
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
+          disabled={!ready}
           onClick={() => void copy("snippet", snippet)}
-          className="h-touch w-full cursor-pointer rounded-full bg-action-fill px-6 type-label text-action-text wide:w-auto"
+          className="h-touch w-full cursor-pointer rounded-full bg-action-fill px-6 type-label text-action-text disabled:cursor-wait wide:w-auto"
         >
           Copy snippet
         </button>
         {settings === undefined ? null : (
           <button
             type="button"
+            disabled={!ready}
             onClick={() => void copy("settings", settings)}
-            className="glass h-touch cursor-pointer rounded-full px-6 type-label text-text"
+            className="glass h-touch cursor-pointer rounded-full px-6 type-label text-text disabled:cursor-wait"
           >
             Copy settings
           </button>

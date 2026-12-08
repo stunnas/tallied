@@ -81,6 +81,13 @@ function Mark() {
 type Page = "overview" | "studio";
 const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : "overview");
 
+/** The classes that make the studio's page the window's height, with nothing to scroll, where it fits. */
+const FITS = {
+  page: "studio-fit:h-dvh",
+  frame: "studio-fit:h-full",
+  main: "studio-fit:min-h-0 studio-fit:flex-1",
+} as const;
+
 /** The page's title, for the tab and the history entry. */
 const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "Card studio · Tallied" };
 
@@ -397,12 +404,18 @@ export function App() {
     void loadAlts(snippetUrl(here())).then(setAlts);
   }, []);
   return (
-    <div className="relative min-h-screen overflow-x-clip">
+    // The Card studio fits the window where it's wide and tall enough (studio-fit), so the page doesn't scroll: the
+    // page is the window's height and the studio fills what the header leaves.
+    <div className={`relative min-h-screen overflow-x-clip ${page === "studio" ? FITS.page : ""}`}>
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div className="relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8">
+      <div
+        className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8 ${
+          page === "studio" ? FITS.frame : ""
+        }`}
+      >
         <Header page={page} />
         <main
-          className="flex flex-col gap-5"
+          className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
           aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
         >
           {loaded === undefined ? (

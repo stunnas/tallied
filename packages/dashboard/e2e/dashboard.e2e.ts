@@ -382,7 +382,12 @@ test.describe("the Card studio", () => {
     });
     await choice(page, "Card", "Activity").click();
     await choice(page, "Layout", "Ledger").click();
-    await presets(page).getByRole("option", { name: "Matrix" }).click();
+    // The wheel shows as many rows as fit, so a preset far from the chosen one is picked from All presets.
+    await page.getByRole("button", { name: "All presets" }).click();
+    await page
+      .getByRole("dialog", { name: "All presets" })
+      .getByRole("option", { name: /^Matrix/ })
+      .click();
     await choice(page, "Width", "Narrow").click();
     await expect(page.getByText("Activity · Ledger layout · Matrix · Auto · Narrow · Logos")).toBeVisible({
       timeout: 30_000,
@@ -511,6 +516,34 @@ test.describe("the Card studio", () => {
     // Leaving the studio gives the page back its own glow.
     await page.getByRole("link", { name: "Overview" }).click();
     await expect.poll(glow).toBe("");
+  });
+
+  test("turns the preset wheel by scrolling over it, a preset per step, going round, without scrolling the page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    await presets(page).hover();
+    // Two steps' worth down from Signal, then three up, going round past it to Synthwave.
+    await page.mouse.wheel(0, 80);
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Deep sea");
+    await page.mouse.wheel(0, -120);
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Synthwave");
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("fits a desktop window with no page scroll, even for the tallest card", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#studio");
+    for (const name of ["Profile", "Public and private", "Activity"]) {
+      await choice(page, "Card", name).click();
+      await expect(page.getByText(new RegExp(`^${name} · `))).toHaveCount(1, { timeout: 30_000 });
+      expect([name, await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)]).toEqual([
+        name,
+        0,
+      ]);
+    }
   });
 
   test("finds a preset in All presets by name or face, picks it by keys or a click, and closes", async ({ page }) => {
