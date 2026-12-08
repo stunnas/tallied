@@ -21,9 +21,14 @@ const DIST = "packages/action/dist";
 
 /**
  * Third-party files kept in this repo rather than installed, each with the license file that covers it. Each must be in
- * the bundle, so its notice is never left out.
+ * the bundle it's for (the Action's, unless `dashboard` says the dashboard's), so its notice is never left out.
  */
-const VENDORED = [
+const VENDORED: readonly {
+  readonly file: string;
+  readonly name: string;
+  readonly license: string;
+  readonly dashboard?: true;
+}[] = [
   {
     file: "packages/core/src/languages/linguist-languages.json",
     name: "GitHub Linguist language data and vendored-path patterns",
@@ -39,6 +44,12 @@ const VENDORED = [
     name: "Language logos from Simple Icons, devicon and dotnet/brand, each its owner's trademark",
     license: "packages/render-cards/logos/LOGO-CREDITS.txt",
   },
+  ...(["CRTWarp", "PixelBlast", "FaultyTerminal"] as const).map((component) => ({
+    file: `packages/dashboard/src/backgrounds/react-bits/${component}.tsx`,
+    name: `React Bits' ${component}, by David Haz, used as part of the Card studio's backgrounds`,
+    license: "packages/dashboard/src/backgrounds/react-bits/LICENSE.md",
+    dashboard: true as const,
+  })),
 ];
 
 /**
@@ -75,10 +86,13 @@ function packageNotice(folder: string, note?: string): string {
 
 /**
  * The notices for a bundle's text: each npm package Bun marks with a `// <path>` module comment, each VENDORED file and
- * each INLINED module found in it. With `allVendored`, a VENDORED file missing from the bundle stops the build, so a
- * stale list is caught; the dashboard's bundle holds only some of them.
+ * each INLINED module found in it. A VENDORED file meant for this bundle (`which`) but missing from it stops the build,
+ * so a stale list is caught; the dashboard's bundle may also hold some of the Action's.
  */
-function noticesOf(bundle: string, allVendored: boolean): { readonly parts: string[]; readonly packages: number } {
+function noticesOf(
+  bundle: string,
+  which: "action" | "dashboard",
+): { readonly parts: string[]; readonly packages: number } {
   // Bun marks each bundled module with a `// <path>` comment; a package's path starts with its folder in node_modules.
   const PACKAGE = /^\/\/ (node_modules\/\.bun\/[^/]+\/node_modules\/(?:@[^/]+\/)?[^/]+)\//gm;
   const folders = [...new Set([...bundle.matchAll(PACKAGE)].map((m) => m[1] ?? ""))].sort();
@@ -105,7 +119,7 @@ function noticesOf(bundle: string, allVendored: boolean): { readonly parts: stri
   // A vendored file shows up in the bundle as its own `// <path>` module comment.
   const vendored = VENDORED.filter((v) => {
     const found = bundle.includes(`\n// ${v.file}\n`);
-    if (!found && allVendored) {
+    if (!found && (v.dashboard === true) === (which === "dashboard")) {
       console.error(`${v.file} isn't in the bundle: remove it from VENDORED, or check Bun's module comments.`);
       process.exit(1);
     }
@@ -132,7 +146,7 @@ function noticesOf(bundle: string, allVendored: boolean): { readonly parts: stri
 // The dashboard first, since the bundle carries its files' SHA-256s.
 const DASHBOARD = join(DIST, "dashboard");
 const dashboard = await buildDashboard();
-const dashboardNotices = noticesOf(dashboard.unminified, false);
+const dashboardNotices = noticesOf(dashboard.unminified, "dashboard");
 const fonts = dashboardFonts().map(
   ({ family, file, license }) =>
     `${family} (${relative(".", file).replaceAll("\\", "/")}), embedded unchanged in fonts.css\n\n${readFileSync(license, "utf8").trim()}\n`,
@@ -180,7 +194,7 @@ if (!result.success) {
 }
 
 const bundle = readFileSync(join(DIST, "index.js"), "utf8");
-const indexNotices = noticesOf(bundle, true);
+const indexNotices = noticesOf(bundle, "action");
 const header = "Third-party code bundled into dist/index.js, with each part's license.\n";
 writeFileSync(join(DIST, "THIRD-PARTY-LICENSES.txt"), [header, ...indexNotices.parts].join(RULE));
 console.log(

@@ -107,6 +107,10 @@ describe("the built dashboard", () => {
       ...Object.keys(FONT_MANIFEST.families),
       "HarfBuzz",
       "Language logos from Simple Icons, devicon and dotnet/brand",
+      "React Bits' CRTWarp",
+      "React Bits' PixelBlast",
+      "React Bits' FaultyTerminal",
+      "MIT + Commons Clause License Condition v1.0",
     ]) {
       expect([part, notices.includes(part)]).toEqual([part, true]);
     }
