@@ -21,6 +21,8 @@ import {
   narrowMedia,
   number,
   percents,
+  presetTints,
+  ranged,
   roomyMedia,
   shadowCss,
   tailwindTheme,
@@ -91,7 +93,9 @@ describe("tailwindTheme", () => {
       "--segment-fill: 8%;",
       "--dimmed: 60%;",
       "--thumb-dimmed: 0.55;",
-      "--backdrop-scrim: 65%;",
+      "--backdrop-scrim: 80%;",
+      "--action-divider: 30%;",
+      "--backdrop-glass-fill: 88%;",
       "--preset-chosen: 1.5;",
       "--preset-angle: 10deg;",
       `--spacing-preset-arc: ${rem("dashboard.preset-arc")};`,
@@ -247,6 +251,63 @@ test("a layout not chosen keeps 3:1 for its large text over the page with any pr
       expect([mode, preset, contrastRatio(dimmed, behind) >= 3]).toEqual([mode, preset, true]);
     }
   }
+});
+
+test("each preset's tint is its colors' accent, play and page, in both schemes", () => {
+  const tints = presetTints();
+  expect(Object.keys(tints).sort()).toEqual([...PRESETS].sort());
+  for (const preset of PRESETS) {
+    for (const mode of ["dark", "light"] as const) {
+      const c = colors(preset, mode);
+      expect([preset, mode, tints[preset]?.[mode]]).toEqual([
+        preset,
+        mode,
+        { accent: c.accent, play: c.play, page: c["surface.page"] },
+      ]);
+    }
+  }
+});
+
+test("the primary action's text keeps the 6:1 the token file gives it on its fill", () => {
+  expect(
+    contrastRatio(tokenColor("dashboard.action-text"), tokenColor("dashboard.action-fill")),
+  ).toBeGreaterThanOrEqual(6);
+});
+
+test("over an animated background, the scrim keeps quiet text at 4.5:1 and a dimmed layout at 3:1, at worst", () => {
+  // The worst case: a background's pattern wholly behind a letter, in any preset's accent or play color, under the page
+  // color at the token's amount. (Text in the accent, and links, also have the page-colored halo there.)
+  const scrim = dashboardTokens().studio["backdrop-scrim"] / 100;
+  const share = dashboardTokens().studio.dimmed / 100;
+  const mix = (a: string, b: string, t: number) =>
+    `#${[1, 3, 5]
+      .map((i) =>
+        Math.round(Number.parseInt(a.slice(i, i + 2), 16) * t + Number.parseInt(b.slice(i, i + 2), 16) * (1 - t)),
+      )
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")}`;
+  for (const mode of ["dark", "light"] as const) {
+    const page = colors("signal", mode);
+    const dimmed = mix(page["text.default"], page["surface.page"], share);
+    for (const preset of PRESETS) {
+      for (const part of ["accent", "play"] as const) {
+        const behind = mix(page["surface.page"], colors(preset, mode)[part], scrim);
+        expect([mode, preset, part, contrastRatio(page["text.muted"], behind) >= 4.5]).toEqual([
+          mode,
+          preset,
+          part,
+          true,
+        ]);
+        expect([mode, preset, part, contrastRatio(dimmed, behind) >= 3]).toEqual([mode, preset, part, true]);
+      }
+    }
+  }
+});
+
+test("a ranged token outside its range stops the build", () => {
+  expect(ranged("x", 150, 100, 200)).toBe(150);
+  expect(() => ranged("x", 99, 100, 200)).toThrow("x isn't from 100 to 200.");
+  expect(() => ranged("x", "150", 100, 200)).toThrow("x isn't a number.");
 });
 
 test("the roomy media query is the roomy breakpoint, and the studio's script carries it", () => {

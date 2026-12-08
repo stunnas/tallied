@@ -6,9 +6,12 @@
    breakpoints, and the rest the token file's dashboard group describes (tailwindTheme in scripts/build.ts lists what
    it makes of each).
 
-   Glass is on the nav, the tab chips, the round buttons and the Card studio's preset button and Copy settings; the
-   glow sits behind the content, and the preset menu floats on the raised shadow (shadow-2). Nothing moves yet, and
-   each animated piece will bring its own still version for reduced motion. */
+   Glass is on the nav, the tab chips, the round buttons, the header's Background and Theme buttons and the Card
+   studio's preset button (and, over an animated background, the toggle tracks). Behind the content is the glow, or an
+   animated background (backdrop-layer.tsx); menus, popovers and toasts float on the raised shadow (shadow-2). What
+   moves: the preset wheel's rows, toasts, menus and popovers, and the animated backgrounds, each with the token file's
+   timing and each still with reduced motion. Some values below are shapes, not scales, as the glow's gradients are:
+   the menus' starting scale and the wheel's fade stops. */
 
 @layer base {
   body {
@@ -198,16 +201,27 @@
 
 /* Over an animated background, the quieter text (labels, the layouts not chosen, the presets beside the chosen one)
    has a halo of the page color, so the pattern behind doesn't break it up. */
-:root[data-backdrop] :is(.text-muted, .dimmed) {
+:root[data-backdrop] :is(.text-muted, .dimmed, .text-accent, a) {
   text-shadow:
     0 0 var(--spacing-2) var(--page),
     0 0 var(--spacing-3) var(--page);
 }
 
-/* Over an animated background, a toggle track is glass, as the buttons beside it are, so its choices stay readable. */
+/* Over an animated background, glass isn't blurred (the background would have to be blurred again every frame) but
+   filled more, by the token file's amount, and a toggle track is glass, as the buttons beside it are, so its choices
+   stay readable. */
+:root[data-backdrop] .glass {
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--card) var(--backdrop-glass-fill), transparent);
+}
+
 :root[data-backdrop] .segment-track {
-  background: color-mix(in srgb, var(--card) var(--glass-fill), transparent);
-  backdrop-filter: blur(var(--glass-blur));
+  background: color-mix(in srgb, var(--card) var(--backdrop-glass-fill), transparent);
+}
+
+/* The Copy button's divider: the action text color, by the token file's amount. */
+@utility action-divider {
+  border-color: color-mix(in srgb, var(--color-action-text) var(--action-divider), transparent);
 }
 
 :root[data-backdrop] .stage-glow {

@@ -1,7 +1,7 @@
 // The header's Background menu, on every page: the page's glow or an animated background (backdrops.ts). A button
 // with the chosen one's name beside a pointer, its icon alone on a phone, opening a menu of the choices with a check
 // on the chosen one; the arrow keys, typing a name, Enter and Escape work in it (Radix's dropdown menu).
-import { BACKDROP_NAMES, BACKDROPS, type Backdrop } from "./backdrops.ts";
+import { BACKDROP_NAMES, BACKDROPS, type Backdrop, isBackdrop } from "./backdrops.ts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +39,12 @@ export function BackgroundMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent label="Background">
         <DropdownMenuLabel>Background</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as Backdrop)}>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next) => {
+            if (isBackdrop(next)) onChange(next);
+          }}
+        >
           {BACKDROPS.map((backdrop) => (
             <DropdownMenuRadioItem key={backdrop} value={backdrop}>
               {BACKDROP_NAMES[backdrop]}

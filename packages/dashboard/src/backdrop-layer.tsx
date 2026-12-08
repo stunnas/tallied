@@ -1,9 +1,11 @@
-// An animated background behind the whole dashboard, filling the window, in the colors it's given (the Card studio's
-// chosen preset's, or the page's) and the page's color scheme. app.tsx loads this file, backdrop.js, only once the
+// An animated background behind the whole dashboard, filling the window, in the colors it's given (backdrops.ts' Tint:
+// the Card studio's chosen preset's, else the published look's, else the page's) and the page's color scheme. app.tsx loads this file, backdrop.js, only once the
 // reader picks one, so the Overview's script stays as it was. Shape waves is Tallied's own (backgrounds/shape-waves.tsx);
 // CRT warp, Pixel blast and Faulty terminal are React Bits' (backgrounds/react-bits/, under its license, used here as
-// part of the dashboard). None reacts to clicks, which belong to the page's controls; each draws only while on screen
-// and the tab is visible, and each keeps still with reduced motion. The page color lies over them (backdrop-scrim in
+// part of the dashboard). None reacts to clicks or follows the pointer, which belong to the page's controls; each
+// draws only while the tab is visible, and each keeps still with reduced motion (app.tsx mounts it again when that
+// setting changes, since some read it once). CRT warp and Shape waves draw at most BACKDROP_FPS frames a second; Pixel
+// blast and Faulty terminal have no such setting and draw every refresh. The page color lies over them (backdrop-scrim in
 // app.css), so text keeps its contrast; the page's glow steps aside meanwhile.
 import { useEffect } from "react";
 import type { Backdrop, Tint } from "./backdrops.ts";
@@ -42,7 +44,7 @@ export default function BackdropLayer({
           lightMode={light}
           changeOnClick={false}
           intro={false}
-          fps={30}
+          fps={BACKDROP_FPS}
           dpr={1}
         />
       ) : backdrop === "pixel-blast" ? (
@@ -51,11 +53,20 @@ export default function BackdropLayer({
           accentColor={tint.play}
           lightMode={light}
           enableRipples={false}
+          hoverEffect="none"
           intro={false}
           dpr={1}
         />
       ) : (
-        <FaultyTerminal tint={tint.accent} lightMode={light} clickEffect="none" pageLoadAnimation={false} dpr={1} />
+        <FaultyTerminal
+          tint={tint.accent}
+          lightMode={light}
+          clickEffect="none"
+          mouseReact={false}
+          mouseGlow={0}
+          pageLoadAnimation={false}
+          dpr={1}
+        />
       )}
       <div className="backdrop-scrim absolute inset-0" />
     </div>

@@ -12,7 +12,8 @@
 //   only those of its data file's languages. The page's scripts carry none of them.
 // - app.css: Tailwind, compiled from src/app.css with a theme made from the token file (tailwindTheme below), with
 //   only the classes src/ uses, minified.
-// - theme.css: Signal's colors and shadow steps as CSS variables, dark first, light under prefers-color-scheme: light.
+// - theme.css: Signal's colors and shadow steps as CSS variables, dark first, light under prefers-color-scheme: light,
+//   and the Theme menu's pick (data-theme) over either.
 // - icon.svg: the browser tab's icon, the Tallied mark in the token file's mark colors.
 // - site-index.html: the page a run publishes at the site's root, index.html there, which opens the dashboard, so the
 //   site's own address leads somewhere.
@@ -143,6 +144,12 @@ export const percents = <K extends string>(where: string, value: unknown, keys: 
       return [key, n];
     }),
   ) as Record<K, number>;
+/** A number from the token file that must lie from `min` to `max`; `where` names it in the error. */
+export const ranged = (where: string, value: unknown, min: number, max: number): number => {
+  const n = number(where, value);
+  if (n < min || n > max) throw new Error(`${where} isn't from ${min} to ${max}.`);
+  return n;
+};
 export const number = (where: string, value: unknown): number => {
   if (typeof value !== "number") throw new Error(`${where} isn't a number.`);
   return value;
@@ -165,6 +172,7 @@ export function dashboardTokens() {
   const ext = tokenExtensions("dashboard");
   const total = tokenExtensions("dashboard.total");
   const status = ext["tallied.status"] as Readonly<Record<string, unknown>> | undefined;
+  const studioExt = (ext["tallied.studio"] ?? {}) as Readonly<Record<string, unknown>>;
   return {
     layout: {
       page: d("page-width"),
@@ -177,6 +185,7 @@ export function dashboardTokens() {
       trophyTile: d("trophy-tile-width"),
       presets: d("presets-width"),
       presetMenu: d("preset-menu-width"),
+      menu: d("menu-width"),
     },
     controls: {
       touch: d("touch"),
@@ -188,6 +197,7 @@ export function dashboardTokens() {
       presetArc: d("preset-arc"),
       thumbWidth: d("thumb-width"),
       thumbHeight: d("thumb-height"),
+      shapeWavesCell: d("shape-waves-cell"),
     },
     trophies: percents("tallied.trophies", ext["tallied.trophies"], ["unearned-grayscale"] as const),
     studio: percents("tallied.studio", ext["tallied.studio"], [
@@ -195,25 +205,15 @@ export function dashboardTokens() {
       "dimmed",
       "thumb-dimmed",
       "backdrop-scrim",
+      "action-divider",
+      "backdrop-glass-fill",
     ] as const),
     // The chosen preset's size on the wheel, a percent of the heading style's: larger, so it's past 100.
-    presetChosen: (() => {
-      const n = number(
-        "tallied.studio.preset-chosen",
-        (ext["tallied.studio"] as Record<string, unknown>)["preset-chosen"],
-      );
-      if (n < 100 || n > 200) throw new Error("tallied.studio.preset-chosen isn't between 100 and 200.");
-      return n;
-    })(),
+    presetChosen: ranged("tallied.studio.preset-chosen", studioExt["preset-chosen"], 100, 200),
     // How far each of the wheel's rows tilts back from the last, in degrees.
-    presetAngle: (() => {
-      const n = number(
-        "tallied.studio.preset-angle",
-        (ext["tallied.studio"] as Record<string, unknown>)["preset-angle"],
-      );
-      if (n < 5 || n > 30) throw new Error("tallied.studio.preset-angle isn't between 5 and 30 degrees.");
-      return n;
-    })(),
+    presetAngle: ranged("tallied.studio.preset-angle", studioExt["preset-angle"], 5, 30),
+    // The frames a second an animated background draws at most.
+    backdropFps: ranged("tallied.studio.backdrop-fps", studioExt["backdrop-fps"], 15, 60),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
     studioMinHeight: d("studio-min-height"),
     studioMinHeightWide: d("studio-min-height-wide"),
@@ -254,7 +254,11 @@ export function dashboardTokens() {
 /** The media query below the wide breakpoint, where the page is a phone's and shows the narrow cards. */
 export const narrowMedia = () => `(width < ${rem(dashboardTokens().breakpoints.wide)})`;
 
-/** What the page's script gets from the build (src/env.d.ts): the media queries, the logos' list and the wheel's step. */
+/**
+ * What the page's script gets from the build (src/env.d.ts): the media queries, the logos' list, the wheel's step,
+ * each preset's tint, the menus' offsets from the space scale, and the animated backgrounds' frame rate and Shape
+ * waves' cell.
+ */
 export function pageConstants(logos: Readonly<Record<string, string>>): Record<string, string | number> {
   return {
     NARROW_MEDIA: narrowMedia(),
@@ -262,6 +266,10 @@ export function pageConstants(logos: Readonly<Record<string, string>>): Record<s
     LOGO_FILES: JSON.stringify(logos),
     PRESET_WHEEL_STEP: dashboardTokens().presetWheelStep,
     PRESET_TINTS: JSON.stringify(presetTints()),
+    MENU_OFFSET: SPACE[4],
+    MENU_EDGE: SPACE[5],
+    BACKDROP_FPS: dashboardTokens().backdropFps,
+    SHAPE_WAVES_CELL: dashboardTokens().controls.shapeWavesCell,
   };
 }
 
@@ -305,10 +313,12 @@ export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.r
  * scale, font-* the preset's three faces, and type-* each type style whole. The dashboard group adds the page's
  * layout sizes (max-w-page, h-touch), its two breakpoints (wide, where the page stops being a phone's, and roomy,
  * where its parts sit side by side), the mark's colors and size, the status dot's colors, the Trophies tab's tile
- * width and grid height, the Card studio's sizes (w-presets, max-w-preset-menu, h-preset-list, w-thumb-width and
- * h-thumb-height), the primary action's colors (bg-action-fill, text-action-text), the glass, glow, selected-link,
- * unearned-trophy and studio amounts, and type-total, type-wordmark and type-layout-word; and shadow-1 to shadow-3
- * are Signal's shadow steps, as theme.css variables that follow light and dark.
+ * width and grid height, the Card studio's sizes (w-presets, max-w-preset-menu, min-w-menu, h-preset-list,
+ * w-thumb-width, h-thumb-height, and the wheel's --spacing-preset-row and --spacing-preset-arc), the primary action's
+ * colors (bg-action-fill, text-action-text), the glass, glow, selected-link, unearned-trophy, studio and background
+ * amounts, the motion tokens' durations and easings (--duration-*, --ease-*, and the wheel's --ease-preset-pop), and
+ * type-total, type-wordmark and type-layout-word; shadow-1 to shadow-3 are Signal's shadow steps, as theme.css
+ * variables that follow light and dark; and the studio-fit variant applies where the Card studio fits the window.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);
@@ -347,6 +357,8 @@ export function tailwindTheme(): string {
     `  --backdrop-scrim: ${t.studio["backdrop-scrim"]}%;`,
     `  --preset-chosen: ${t.presetChosen / 100};`,
     `  --preset-angle: ${t.presetAngle}deg;`,
+    `  --action-divider: ${t.studio["action-divider"]}%;`,
+    `  --backdrop-glass-fill: ${t.studio["backdrop-glass-fill"]}%;`,
     ...MOTION_DURATIONS.map((step) => `  --duration-${step}: ${milliseconds(`duration.${step}`)}ms;`),
     ...MOTION_EASES.map((name) => `  --ease-${name}: cubic-bezier(${cubicBezier(`ease.${name}`).join(", ")});`),
     `  --ease-preset-pop: cubic-bezier(${t.presetPop.join(", ")});`,

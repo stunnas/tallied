@@ -27,6 +27,7 @@ import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
+import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
@@ -104,25 +105,15 @@ const Studio = lazy(loadStudio);
 // An animated background is its own file too, backdrop.js, loaded only once the reader picks one.
 const BackdropLayer = lazy(() => import("./backdrop-layer.tsx"));
 
-/** Shows nothing in place of a background that can't load or throws: the page's glow stays, and the page works. */
-class Quietly extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  override componentDidCatch(error: unknown) {
-    console.error(error);
-  }
-  override render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
-
 /**
- * Shows a problem in place of the studio when its script can't load or it throws while drawing the page, rather than
- * leaving a blank page: a dropped connection, or a run that published a new dashboard while this page was open.
+ * Shows `fallback` in place of its children when their script can't load or they throw while drawing, rather than
+ * leaving a blank page: for the studio, a dropped connection or a run that published a new dashboard while this page
+ * was open; for a background, nothing (the glow stays). Keyed by what it holds, a new pick tries again.
  */
-class StudioBoundary extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
+class Boundary extends Component<
+  { readonly children: ReactNode; readonly fallback: ReactNode },
+  { readonly failed: boolean }
+> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -131,14 +122,7 @@ class StudioBoundary extends Component<{ readonly children: ReactNode }, { reado
     console.error(error);
   }
   override render() {
-    return this.state.failed ? (
-      <Problem
-        problem="The Card studio couldn't be loaded."
-        hint="Reload the page: a run may have published a new dashboard since it opened."
-      />
-    ) : (
-      this.props.children
-    );
+    return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
 
@@ -412,6 +396,8 @@ export function App() {
   const [tint, setTint] = useState<Tint | undefined>(undefined);
   const scheme = useScheme();
   const light = scheme === "light";
+  // Some backgrounds read the reduced-motion setting once, so a change mounts the background again.
+  const still = useMedia("(prefers-reduced-motion: reduce)");
   const pickBackdrop = useCallback((next: Backdrop) => {
     setBackdrop(next);
     saveBackdrop(next);
@@ -456,18 +442,18 @@ export function App() {
     <div className={`relative min-h-screen overflow-x-clip ${page === "studio" ? FITS.page : ""}`}>
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
       {backdrop === "glow" ? null : (
-        <Quietly>
+        <Boundary key={backdrop} fallback={null}>
           <Suspense fallback={null}>
             {/* The scheme is a key, so the page's colors are read again when it changes. */}
             <BackdropLayer
-              key={scheme}
+              key={`${scheme} ${still}`}
               backdrop={backdrop}
               // The studio's chosen preset; elsewhere the published look's (tallied.yml's), as the Overview's cards are.
               tint={tint ?? (look?.ok === true ? presetTint(look.look.cards.preset, scheme) : undefined) ?? pageTint()}
               light={light}
             />
           </Suspense>
-        </Quietly>
+        </Boundary>
       )}
       <div
         className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-7 wide:pt-6 wide:pb-8 ${
@@ -490,11 +476,18 @@ export function App() {
           ) : !look.ok ? (
             <Problem problem={look.problem} hint={look.hint} />
           ) : (
-            <StudioBoundary>
+            <Boundary
+              fallback={
+                <Problem
+                  problem="The Card studio couldn't be loaded."
+                  hint="Reload the page: a run may have published a new dashboard since it opened."
+                />
+              }
+            >
               <Suspense fallback={<p className="type-label-mono text-muted">Loading the Card studio</p>}>
                 <Studio file={loaded.file} look={look.look} focusHeading={moved} onTint={setTint} />
               </Suspense>
-            </StudioBoundary>
+            </Boundary>
           )}
         </main>
       </div>

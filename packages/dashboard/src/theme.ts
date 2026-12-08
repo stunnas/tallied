@@ -44,9 +44,11 @@ export function pickTheme(next: Theme): void {
   }
 }
 
+/** The system's scheme, asked once. */
+const system = matchMedia(LIGHT);
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  const system = matchMedia(LIGHT);
   system.addEventListener("change", listener);
   return () => {
     listeners.delete(listener);
@@ -59,4 +61,4 @@ export const useTheme = (): Theme => useSyncExternalStore(subscribe, () => theme
 
 /** The scheme the page is in: the theme picked, or the system's. */
 export const useScheme = (): "light" | "dark" =>
-  useSyncExternalStore(subscribe, () => (theme === "system" ? (matchMedia(LIGHT).matches ? "light" : "dark") : theme));
+  useSyncExternalStore(subscribe, () => (theme === "system" ? (system.matches ? "light" : "dark") : theme));

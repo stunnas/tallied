@@ -38,7 +38,13 @@ export function ThemeMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent label="Theme">
         <DropdownMenuLabel>Theme</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={theme} onValueChange={(next) => pickTheme(next as Theme)}>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(next) => {
+            const picked = THEMES.find((option) => option === next);
+            if (picked !== undefined) pickTheme(picked);
+          }}
+        >
           {THEMES.map((option) => (
             <DropdownMenuRadioItem key={option} value={option}>
               {THEME_NAMES[option]}

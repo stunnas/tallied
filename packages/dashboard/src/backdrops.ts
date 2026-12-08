@@ -14,7 +14,10 @@ export const BACKDROP_NAMES: Readonly<Record<Backdrop, string>> = {
   "faulty-terminal": "Faulty terminal",
 };
 
-/** The colors an animated background takes, each #rrggbb: the Card studio's chosen preset's, or else the page's. */
+/**
+ * The colors an animated background takes, each #rrggbb: the Card studio's chosen preset's while it's open; elsewhere
+ * the published look's preset (cards/look.json); and the page's own where that can't be read.
+ */
 export interface Tint {
   readonly accent: string;
   readonly play: string;
@@ -23,7 +26,7 @@ export interface Tint {
 
 const KEY = "tallied.backdrop";
 
-const isBackdrop = (value: unknown): value is Backdrop => BACKDROPS.some((backdrop) => backdrop === value);
+export const isBackdrop = (value: unknown): value is Backdrop => BACKDROPS.some((backdrop) => backdrop === value);
 
 /** The background this browser last picked, or the glow. Storage that can't be read (blocked, or private) means the glow. */
 export function savedBackdrop(): Backdrop {
@@ -46,9 +49,11 @@ export function saveBackdrop(backdrop: Backdrop): void {
 
 /** The tint of a preset by name in a scheme, from the build's table (PRESET_TINTS), or undefined for an unknown one. */
 export function presetTint(preset: string, scheme: "light" | "dark"): Tint | undefined {
-  const tints = JSON.parse(PRESET_TINTS) as Readonly<Record<string, Readonly<Record<"light" | "dark", Tint>>>>;
-  return Object.hasOwn(tints, preset) ? tints[preset]?.[scheme] : undefined;
+  return Object.hasOwn(TINTS, preset) ? TINTS[preset]?.[scheme] : undefined;
 }
+
+/** The build's table of every preset's tint, read once. */
+const TINTS = JSON.parse(PRESET_TINTS) as Readonly<Record<string, Readonly<Record<"light" | "dark", Tint>>>>;
 
 /** The page's own colors, from theme.css: what a background takes where there's no preset to take. */
 export function pageTint(): Tint {

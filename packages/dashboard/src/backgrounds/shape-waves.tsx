@@ -1,7 +1,8 @@
-// Shape waves, Tallied's own background for the Card studio: a grid of small circles, squares and triangles that swell
-// and brighten as two slow waves roll across them, in the chosen preset's accent and play colors. Plain WebGL2, one
-// fragment shader over the whole canvas. It draws only while on screen and the tab is visible, and with reduced motion
-// it draws one still frame. Written for Tallied; the idea of a shape field on waves is React Bits' Shape Waves, whose
+// Shape waves, Tallied's own background behind the dashboard: a grid of small circles, squares and triangles that swell
+// and brighten as two slow waves roll across them, in the colors it's given (the studio's chosen preset's, or the
+// published look's). Plain WebGL2, one fragment shader over the whole canvas, at most BACKDROP_FPS frames a second and
+// one device pixel per CSS pixel. It draws only while the tab is visible, and with reduced motion it draws one still
+// frame. The waves' speeds and the shapes' sizes in the shader are its shape, not the page's timing. Written for Tallied; the idea of a shape field on waves is React Bits' Shape Waves, whose
 // code it doesn't use.
 import { useEffect, useRef } from "react";
 
@@ -63,7 +64,7 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
 export default function ShapeWaves({
   color,
   accent,
-  cell = 28,
+  cell = SHAPE_WAVES_CELL,
 }: {
   /** The shapes' main color, as #rrggbb. */
   readonly color: string;
@@ -86,6 +87,7 @@ export default function ShapeWaves({
     gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
     gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
     gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "program");
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL's useProgram, not a React hook
     gl.useProgram(program);
     // One triangle that covers the canvas.
@@ -98,17 +100,16 @@ export default function ShapeWaves({
     const [size, time, cellAt, colorA, colorB] = ["size", "time", "cell", "colorA", "colorB"].map(at);
 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let ratio = 1;
+    // One device pixel per CSS pixel, as the other backgrounds draw: soft shapes don't need more.
     const resize = () => {
-      ratio = Math.min(devicePixelRatio || 1, 1.5);
-      element.width = Math.round(element.clientWidth * ratio);
-      element.height = Math.round(element.clientHeight * ratio);
+      element.width = element.clientWidth;
+      element.height = element.clientHeight;
       gl.viewport(0, 0, element.width, element.height);
     };
     const draw = (now: number) => {
       gl.uniform2f(size ?? null, element.width, element.height);
       gl.uniform1f(time ?? null, still ? 12 : now / 1000);
-      gl.uniform1f(cellAt ?? null, cell * ratio);
+      gl.uniform1f(cellAt ?? null, cell);
       gl.uniform3f(colorA ?? null, ...channels(colors.current.color));
       gl.uniform3f(colorB ?? null, ...channels(colors.current.accent));
       gl.clearColor(0, 0, 0, 0);
@@ -118,8 +119,13 @@ export default function ShapeWaves({
 
     let frame = 0;
     let onScreen = true;
+    // At most BACKDROP_FPS frames a second: a frame comes round every refresh, and is drawn once enough time has passed.
+    let last = Number.NEGATIVE_INFINITY;
     const loop = (now: number) => {
-      draw(now);
+      if (now - last >= 1000 / BACKDROP_FPS) {
+        last = now;
+        draw(now);
+      }
       frame = still || !onScreen || document.hidden ? 0 : requestAnimationFrame(loop);
     };
     const wake = () => {
@@ -150,6 +156,6 @@ export default function ShapeWaves({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the colors are when this runs; draw reads them from a ref
   useEffect(() => redraw.current(), [color, accent]);
 
-  // Pictures only: the studio's backdrop, which holds it, is aria-hidden.
+  // Pictures only: BackdropLayer's wrapper (backdrop-layer.tsx), which holds it, is aria-hidden.
   return <canvas ref={canvas} className="block h-full w-full" />;
 }
