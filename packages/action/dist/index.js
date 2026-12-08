@@ -24653,7 +24653,7 @@ var tallied_tokens_default = {
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
   },
   dashboard: {
-    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, the Card studio's preset column (presets-width), its All presets menu (preset-menu-width), its preset list's height on a roomy screen, and the most the All presets menu's list grows to (preset-list-height) and its filmstrip's card thumbnails (thumb-width, thumb-height), and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast), and the Card studio's amounts (tallied.studio, percents): its toggles' track (segment-fill, of the text color over the page, so it shows in both modes), the layouts not chosen (dimmed, the text color's share over the page, which keeps 3:1 for their large text in both modes and every preset, with more of the preset's glow behind them than reaches there) and the filmstrip's cards not chosen (thumb-dimmed, their opacity). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The page's primary action (the Card studio's Copy snippet) is action-text on action-fill, the same in both modes: Signal's light accent and white, at 6:1. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, the Card studio's preset column (presets-width), its All presets menu (preset-menu-width), its preset list's height on a roomy screen and the most the All presets menu's list grows to (preset-list-height), its filmstrip's card thumbnails (thumb-width, thumb-height), and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast), and the Card studio's amounts (tallied.studio, percents): its toggles' track (segment-fill, of the text color over the page, so it shows in both modes), the layouts not chosen (dimmed, the text color's share over the page, which keeps 3:1 for their large text in both modes and every preset, with more of the preset's glow behind them than reaches there) and the filmstrip's cards not chosen (thumb-dimmed, their opacity). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The page's primary action (the Card studio's Copy snippet) is action-text on action-fill, the same in both modes: Signal's light accent and white, at 6:1. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
     $extensions: {
       "tallied.glass": {
         fill: 62,
@@ -30587,7 +30587,6 @@ async function prepareFonts(preset, texts, fontFiles, remote) {
     }));
   }
   let embedded = false;
-  let readerFonts = false;
   return {
     fit(style, given, maxWidth) {
       const text = bidiSafe(given);
@@ -30602,8 +30601,6 @@ async function prepareFonts(preset, texts, fontFiles, remote) {
       for (const run of runs(fitted.text, shapers)) {
         if (run.face !== undefined)
           chain[run.face]?.drawn.add(run.text);
-        else if (run.text.trim() !== "")
-          readerFonts = true;
       }
       return fitted;
     },
@@ -30633,7 +30630,7 @@ async function prepareFonts(preset, texts, fontFiles, remote) {
         const spacing = metrics.letterSpacing === 0 ? "" : `;letter-spacing:${metrics.letterSpacing}px`;
         rules.push(`.t-${style}{font-family:${families.join(",")};font-size:${metrics.size}px;font-weight:${metrics.weight}${spacing}}`);
       }
-      return { css: rules.join(""), urls, readerFonts };
+      return { css: rules.join(""), urls };
     },
     dispose() {
       if (!embedded)
@@ -30744,8 +30741,7 @@ async function renderCard(spec, fontFiles, remote) {
     alt: bidiSafe(spec.description),
     width: cardWidth,
     height,
-    embeddedFonts: embedded.urls,
-    readerFonts: embedded.readerFonts
+    embeddedFonts: embedded.urls
   };
 }
 // packages/render-cards/src/card/components.tsx
@@ -32861,7 +32857,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "d8e2c788be7b614d6ec9750472c0d4d013f86e6f0ae97c9102ea11a3dad188c0",
-  "app.js": "10acc4259f1c9507e528ee48f7f78ca2527294a72919f5576661a4ad55014694",
+  "app.js": "9ffc34f5ddca36b4b6dd3e3ec04282aa7ae5ee5a7565895c121140a24c9834d4",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -32988,7 +32984,7 @@ var dashboard_files_default = {
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
   "shared.js": "e10c05c1b862855efe85a4ea490b65e9536c2558774cd96ebed2bf94df0e1a70",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "ba42fd5e61515cd634063d16ca4b797dab6c2621868032155e335f9dc43e36b7",
+  "studio.js": "b6ca39518725d0c8279515414ed84d4a4d42a54ed938322cc3cc13e565beb980",
   "theme.css": "5ec10f44b75af5f863db212d4fbdcc8973728e12dd415a86dbcf43edad419273",
   "THIRD-PARTY-LICENSES.txt": "61df7b43c38cf60edc9f9d3ca480f9e2fb963297b38a75cde0c5bfff2c31c880"
 };
