@@ -20,6 +20,7 @@ import type { Tint } from "./backdrops.ts";
 import { LABEL } from "./classes.ts";
 import { useMedia } from "./media.ts";
 import { cardUrl, here } from "./site.ts";
+import { CardDetails } from "./studio-card-details.tsx";
 import { LayoutWords, Toggles } from "./studio-controls.tsx";
 import { settingsFor, snippetFor } from "./studio-copy.ts";
 import { CopyButtons } from "./studio-copy-buttons.tsx";
@@ -54,6 +55,7 @@ export default function Studio({
   const heading = useRef<HTMLHeadingElement>(null);
   const scheme = useMedia("(prefers-color-scheme: light)") ? "light" : "dark";
   const roomy = useMedia(ROOMY_MEDIA);
+  const phone = useMedia(NARROW_MEDIA);
   const languages = useLanguages(file);
   const choice = useMemo(() => ({ layout, preset, mode, languageMarks }), [layout, preset, mode, languageMarks]);
   const { shown, status, settled } = useStageCard({ card, width, choice, file, look, languages });
@@ -90,6 +92,8 @@ export default function Studio({
     shown === undefined || shownWidth === 0 || shownWidth >= shown.width ? "shown 1:1" : `shown at ${shownWidth}`;
   const settings = settingsFor(look.cards, choice);
   const presets = { preset, scheme, onChange: setPreset } as const;
+  const address = cardUrl(here(), card, width);
+  const snippet = shown === undefined ? "" : snippetFor(address.href, shown.alt);
 
   return (
     <ToastProvider>
@@ -119,7 +123,8 @@ export default function Studio({
             ) : (
               // Where the studio fits the window, the card has the height the rest leaves, so the controls below stay put
               // whatever the card; it shrinks only if that's too little.
-              <div className="flex studio-fit:min-h-0 studio-fit:flex-1">
+              // Beside the narrow card, where there's room, what it is as your site publishes it.
+              <div className="flex gap-7 studio-fit:min-h-0 studio-fit:flex-1">
                 <img
                   ref={measure}
                   src={shown.url}
@@ -128,6 +133,9 @@ export default function Studio({
                   height={shown.height}
                   className="h-auto max-w-full self-start studio-fit:max-h-full studio-fit:w-auto"
                 />
+                {width === "narrow" && !phone ? (
+                  <CardDetails file={address.pathname.split("/").at(-1) ?? ""} alt={shown.alt} snippet={snippet} />
+                ) : null}
               </div>
             )}
             {roomy ? null : <PresetPicker {...presets} />}
@@ -148,7 +156,7 @@ export default function Studio({
               <div className="ml-auto">
                 <CopyButtons
                   ready={shown !== undefined && status === "drawn"}
-                  snippet={shown === undefined ? "" : snippetFor(cardUrl(here(), card, width).href, shown.alt)}
+                  snippet={snippet}
                   {...(settings === undefined ? {} : { settings })}
                 />
               </div>

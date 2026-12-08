@@ -354,7 +354,7 @@ test.describe("the Card studio", () => {
   };
   /** The stage's card: the filmstrip's pictures have no alt text of their own, so they aren't images to a reader. */
   const drawnCard = (page: Page) => page.getByRole("main").getByRole("img");
-  const presets = (page: Page) => page.getByRole("listbox", { name: "Presets" });
+  const presets = (page: Page) => page.getByRole("listbox", { name: "Presets", exact: true });
   /** The stage's message for a card it can't draw (the status line announces a shorter one). */
   const failure = (page: Page) =>
     page.getByText("This card couldn't be drawn here. The card your run publishes isn't affected.");
@@ -498,6 +498,23 @@ test.describe("the Card studio", () => {
     await expect(presets(page)).toHaveCount(0);
     await expect(page.getByText(/^Narrow card · shown at \d+$/)).toBeVisible();
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
+    // A phone has no room beside the card for its details.
+    await expect(page.getByRole("term")).toHaveCount(0);
+  });
+
+  test("shows the narrow card's file, alt text and snippet beside it where there's room", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("term")).toHaveCount(0);
+    await toggle(page, "Width", "Narrow").click();
+    await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
+    const details = page.getByRole("definition");
+    await expect(page.getByRole("term")).toHaveText(["File", "Alt text", "Snippet"]);
+    await expect(details.nth(0)).toHaveText("profile-narrow.svg");
+    await expect(details.nth(1)).toHaveText((await drawnCard(page).getAttribute("alt")) ?? "");
+    await expect(details.nth(2)).toContainText('-narrow.svg" alt="@octo-cat, past year: ');
+    expect(await page.evaluate(overflowing)).toEqual([]);
   });
 
   test("steps through the presets with the arrows and the keys, going round, and the glow follows", async ({
@@ -642,7 +659,9 @@ test.describe("the Card studio", () => {
     expect(await clipboard()).toBe("  layout: ledger\n  mode: dark\n  languageMarks: square");
     const shown = page.getByRole("textbox", { name: "The settings" });
     await expect(shown).toHaveValue(await clipboard());
-    // The toast closes by its own button.
+    // The toast comes in with motion, and closes by its own button.
+    const toast = page.getByRole("region", { name: /^Notifications/ }).getByRole("listitem");
+    expect(await toast.evaluate((element) => getComputedStyle(element).animationName)).toBe("toast-in");
     await page.getByRole("button", { name: "Close" }).click();
     await expect(shown).toHaveCount(0);
   });
@@ -755,6 +774,8 @@ test.describe("the Card studio", () => {
     for (const name of ["Shape waves", "CRT warp", "Pixel blast", "Faulty terminal"]) {
       await menu.click();
       await page.getByRole("menuitemradio", { name }).click();
+      // The menu fades out before it's gone.
+      await expect(page.getByRole("menu")).toHaveCount(0);
       await expect(menu).toHaveAccessibleName(`Background: ${name}`);
       await expect(page.locator("canvas")).toHaveCount(1);
       await expect.poll(glow).toBe("none");
