@@ -542,15 +542,22 @@ takes each card's alt text from `cards/README.md`. Its Trophies tab works out ea
 `trophies()` and shows the run's tile for it.
 
 Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
-`tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode and
-width. It's its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
+`tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode, width
+and language marks. The card is shown at its real size where the screen allows, with its size beside it; the presets
+go round in a list with their colors (on a phone, from a button), and All presets searches them by name or face; a
+filmstrip below shows every card in the chosen look. Copy snippet gives the card's line from your `cards/README.md`,
+which shows the card your site publishes; when the chosen look isn't `tallied.yml`'s, Copy settings gives the lines of
+its `cards` section that would publish it.
+
+The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
 are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
 (about 4.9 MB), and the studio fetches only the chosen preset's. The language logos aren't in the script: each is its
 own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
-so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every font and logo
-against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's owner. A
-character no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) is drawn in the reader's own fonts
-there, so those lines can differ a little from the run's card, which downloads fonts for them.
+so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every
+font and logo against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's
+owner. A character no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) is drawn in the reader's
+own fonts there, so those lines can differ a little from the run's card, which downloads fonts for them; the studio
+says so under such a card.
 
 The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and a
 Content-Security-Policy allows only the site's own files. It also allows `'wasm-unsafe-eval'`, so the studio can compile
@@ -564,9 +571,10 @@ them, `site-index.html`, is published at the site's root as `index.html` instead
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
 Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards,
-loading its script only when it opens, fetching only your languages' logos, and saying so when a card can't be drawn
-or its script can't load, the page's title and focus as it changes, alt texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
-violations included). CI runs them on every PR.
+stepping and searching its presets, copying a card's line and its settings, its filmstrip, loading its script only
+when it opens, fetching only your languages' logos, and saying so when a card can't be drawn or its script can't load,
+the page's title and focus as it changes, alt texts, the problem states, the layout from 320 to 1440 px, light and
+dark, and no console errors (security-policy violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
 the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those
