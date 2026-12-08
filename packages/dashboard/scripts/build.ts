@@ -440,14 +440,15 @@ export const TAILWIND = join(PACKAGE, "node_modules", "tailwindcss");
 /** The browser tab's icon: the Tallied mark from src/mark.ts, which the header draws too, in the mark colors. */
 export function iconSvg(): string {
   const { mark } = dashboardTokens();
-  const { square, stroke, tallies, strike } = MARK;
+  const { square, stroke, tallies, strike, stop } = MARK;
   const line = ([x1, y1, x2, y2]: readonly number[]) => `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK.viewBox}">`,
     `<rect x="${square.x}" y="${square.y}" width="${square.size}" height="${square.size}" rx="${square.radius}" fill="${mark.square}"/>`,
     `<path d="${stroke.d}" fill="none" stroke="${mark.stroke}" stroke-width="${stroke.width}" stroke-linecap="round"/>`,
-    `<g stroke="${mark.square}" stroke-width="${tallies.width}">${tallies.lines.map((l) => `<line ${line(l)}/>`).join("")}</g>`,
+    `<g stroke="${mark.stroke}" stroke-width="${tallies.width}" stroke-linecap="round">${tallies.lines.map((l) => `<line ${line(l)}/>`).join("")}</g>`,
     `<line ${line(strike.line)} stroke="${mark.strike}" stroke-width="${strike.width}" stroke-linecap="round"/>`,
+    `<circle cx="${stop.cx}" cy="${stop.cy}" r="${stop.r}" fill="${mark.strike}"/>`,
     "</svg>",
     "",
   ].join("\n");
