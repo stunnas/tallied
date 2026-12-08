@@ -14,7 +14,8 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { buildDashboard, dashboardFonts, shippedFontFamilies, TAILWIND } from "../../dashboard/scripts/build.ts";
+import { buildDashboard, dashboardFonts, TAILWIND } from "../../dashboard/scripts/build.ts";
+import { shippedFontFamilies } from "../../dashboard/scripts/bundle.ts";
 
 const DIST = "packages/action/dist";
 
