@@ -103,9 +103,12 @@ const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "C
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
-// An animated background is its own file too, backdrop.js, loaded whenever one is shown (CRT warp, by default); with
-// the glow picked, it isn't loaded at all.
-const BackdropLayer = lazy(() => import("./backdrop-layer.tsx"));
+// An animated background is its own file too, backdrop.js, fetched the first time one is shown (CRT warp, by default)
+// and never with the glow picked from the start. It's fetched as the page starts, beside app.js's own work, rather
+// than once React first renders it.
+const loadBackdrop = () => import("./backdrop-layer.tsx");
+if (savedBackdrop() !== "glow") loadBackdrop().catch(() => undefined);
+const BackdropLayer = lazy(loadBackdrop);
 
 /**
  * Shows `fallback` in place of its children when their script can't load or they throw while drawing, rather than
