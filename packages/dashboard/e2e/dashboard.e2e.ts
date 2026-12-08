@@ -720,6 +720,11 @@ test.describe("the Card studio", () => {
     await page.keyboard.press("Tab");
     await expect(menu).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Previous preset" })).toBeFocused();
+    // Shift+Tab from the search field goes back to the button that opened it.
+    await opener.click();
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(opener).toBeFocused();
   });
 
   test("copies the card's README line, and the settings once the look differs from the published one", async ({

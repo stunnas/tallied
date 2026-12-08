@@ -212,7 +212,7 @@ export function dashboardTokens() {
     presetChosen: ranged("tallied.studio.preset-chosen", studioExt["preset-chosen"], 100, 200),
     // How far each of the wheel's rows tilts back from the last, in degrees.
     presetAngle: ranged("tallied.studio.preset-angle", studioExt["preset-angle"], 5, 30),
-    // The frames a second an animated background draws at most.
+    // The frames a second CRT warp and Shape waves draw at most (the other two draw every refresh).
     backdropFps: ranged("tallied.studio.backdrop-fps", studioExt["backdrop-fps"], 15, 60),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
     studioMinHeight: d("studio-min-height"),

@@ -448,9 +448,9 @@ export function App() {
       {backdrop === "glow" ? null : (
         <Boundary key={backdrop} fallback={null}>
           <Suspense fallback={null}>
-            {/* The scheme is a key, so the page's colors are read again when it changes. */}
+            {/* Mounted again when reduced motion changes, which some backgrounds read only once. */}
             <BackdropLayer
-              key={`${scheme} ${still}`}
+              key={String(still)}
               backdrop={backdrop}
               // The studio's chosen preset; elsewhere the published look's (tallied.yml's), as the Overview's cards are.
               tint={tint ?? (look?.ok === true ? presetTint(look.look.cards.preset, scheme) : undefined) ?? pageColors}

@@ -12,7 +12,7 @@
 // and signs (such as ·, — and the ™ some logos ask for), which every preset's faces draw (render-cards'
 // card/fonts.test.ts checks each). Group labels, which may be in any script, are on scoped cards only, which the
 // studio doesn't draw.
-import { CARD_MODES, CARD_NAMES, type DataFile, type LookFile } from "@tallied/core";
+import { CARD_LANGUAGE_MARKS, CARD_MODES, CARD_NAMES, type DataFile, type LookFile } from "@tallied/core";
 import { CARD_WIDTHS, type CardLook, type CardWidth } from "@tallied/render-cards";
 import type { DrawnCardName } from "@tallied/render-cards/spec";
 import { CARD_TITLES } from "@tallied/render-cards/titles";
@@ -175,7 +175,7 @@ export default function Studio({
                 label="Languages"
                 name="Language marks"
                 value={languageMarks}
-                options={["logo", "square"] as const}
+                options={CARD_LANGUAGE_MARKS}
                 labelOf={marksName}
                 onChange={setMarks}
               />

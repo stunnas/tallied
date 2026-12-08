@@ -1,5 +1,5 @@
 // The Card studio's All presets menu, in a popover (ui/popover.tsx): a search field over every preset, each row with its
-// swatch, its name (and "default" for the default) and its two faces, a check on the chosen one, and a status line
+// swatch, its name (and "default" for the default) and its display and text faces (one name where they're the same), a check on the chosen one, and a status line
 // saying how many match. It's cmdk's command menu: the field keeps focus while the arrow keys move through the rows,
 // and Enter or a click picks one. Escape, a pick, a click outside or focus leaving it closes it (Radix's popover), and
 // focus goes back to the button that opened it.

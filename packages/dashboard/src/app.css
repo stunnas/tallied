@@ -199,7 +199,8 @@
   background: color-mix(in srgb, var(--page) var(--backdrop-scrim), transparent);
 }
 
-/* Over an animated background, the quieter text (labels, the layouts not chosen, the presets beside the chosen one)
+/* Over an animated background, the quieter text (labels, the layouts not chosen, the presets beside the chosen one),
+   accent text and links, and the chosen preset's name
    has a halo of the page color, so the pattern behind doesn't break it up. */
 :root[data-backdrop] :is(.text-muted, .dimmed, .text-accent, a, .preset-row-chosen) {
   text-shadow:

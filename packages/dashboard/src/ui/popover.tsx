@@ -1,6 +1,7 @@
 // A panel that opens from a button: shadcn's popover, on Radix's, which handles focus going in and back, Escape, a
 // click outside and focus leaving it. It's drawn at the page's end, so nothing around its button clips it; Tab from it
-// goes on to the control after its button (closing it), as it would were the panel there. Floats on the raised shadow,
+// goes on to the control after its button (closing it), and Shift+Tab back to its button, as they would were the
+// panel there. Floats on the raised shadow,
 // styled with the dashboard's tokens.
 import { Popover as Primitive } from "radix-ui";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -11,14 +12,27 @@ export const PopoverTrigger = Primitive.Trigger;
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
-/** Tab from the panel: focus the control after the button that opened it, which closes the panel. */
+/**
+ * Tab from the panel: focus the control after the button that opened it, which closes the panel. Shift+Tab from its
+ * first stop (or the panel itself): back to that button. The panel is drawn at the page's end, so either way the
+ * browser's own order would leave it for the wrong place.
+ */
 function tabOut(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "Tab" || event.shiftKey || event.defaultPrevented) return;
-  const opener = document.querySelector(`[aria-controls="${CSS.escape(event.currentTarget.id)}"]`);
+  if (event.key !== "Tab" || event.defaultPrevented) return;
+  const panel = event.currentTarget;
+  const opener = document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(panel.id)}"]`);
+  if (opener === null) return;
+  if (event.shiftKey) {
+    const first = [...panel.querySelectorAll<HTMLElement>(TABBABLE)].find((element) => element.checkVisibility());
+    if (document.activeElement !== panel && document.activeElement !== first) return;
+    event.preventDefault();
+    opener.focus();
+    return;
+  }
   const order = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
-    (element) => !event.currentTarget.contains(element) && element.checkVisibility(),
+    (element) => !panel.contains(element) && element.checkVisibility(),
   );
-  const next = opener === null ? undefined : order[order.indexOf(opener as HTMLElement) + 1];
+  const next = order[order.indexOf(opener) + 1];
   if (next === undefined) return;
   event.preventDefault();
   next.focus();
