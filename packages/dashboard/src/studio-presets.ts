@@ -2,11 +2,12 @@
 // show them, each with what its row shows, all from the token file through render-cards: its swatch (the card color,
 // the accent, the play color and the third chart color, in the page's color scheme), its dot's two colors and its
 // display and text faces.
-import { CARD_PRESETS, DEFAULTS } from "@tallied/core";
+import { type CARD_LANGUAGE_MARKS, CARD_PRESETS, DEFAULTS } from "@tallied/core";
 import { colors, faceFamilies, type Mode, type Preset } from "@tallied/render-cards";
 
-/** The language marks as the studio names them; left out, they're the default, logos (core's DEFAULTS). */
-export const marksName = (marks: "logo" | "square" | undefined) => (marks === "square" ? "Squares" : "Logos");
+/** The language marks as the studio names them; left out, they're core's default. */
+export const marksName = (marks: (typeof CARD_LANGUAGE_MARKS)[number] | undefined) =>
+  (marks ?? DEFAULTS.cardLanguageMarks) === "square" ? "Squares" : "Logos";
 
 /** A preset or layout id as the studio shows it: deep-sea → Deep sea. */
 export const nameOf = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");

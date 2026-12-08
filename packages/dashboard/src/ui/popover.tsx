@@ -12,6 +12,12 @@ export const PopoverTrigger = Primitive.Trigger;
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** The elements Tab stops at, in order: focusable, shown, and not taken out of the order (a roving group's other items). */
+const tabStops = (root: ParentNode): HTMLElement[] =>
+  [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (element) => element.tabIndex >= 0 && element.checkVisibility(),
+  );
+
 /**
  * Tab from the panel: focus the control after the button that opened it, which closes the panel. Shift+Tab from its
  * first stop (or the panel itself): back to that button. The panel is drawn at the page's end, so either way the
@@ -23,15 +29,13 @@ function tabOut(event: KeyboardEvent<HTMLDivElement>) {
   const opener = document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(panel.id)}"]`);
   if (opener === null) return;
   if (event.shiftKey) {
-    const first = [...panel.querySelectorAll<HTMLElement>(TABBABLE)].find((element) => element.checkVisibility());
+    const first = tabStops(panel)[0];
     if (document.activeElement !== panel && document.activeElement !== first) return;
     event.preventDefault();
     opener.focus();
     return;
   }
-  const order = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
-    (element) => !panel.contains(element) && element.checkVisibility(),
-  );
+  const order = tabStops(document).filter((element) => !panel.contains(element));
   const next = order[order.indexOf(opener) + 1];
   if (next === undefined) return;
   event.preventDefault();

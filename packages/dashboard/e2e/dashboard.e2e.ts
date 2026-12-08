@@ -584,6 +584,15 @@ test.describe("the Card studio", () => {
       await expect(panel).toHaveCount(0);
       await expect(about).toBeFocused();
     }
+    // Tab from it goes on to the next control in the page's order, past the toggles' pills that aren't tab stops:
+    // with Dark chosen, Mode's one stop is Dark.
+    await toggle(page, "Mode", "Dark").click();
+    await about.click();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(toggle(page, "Mode", "Dark")).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await toggle(page, "Mode", "Auto").click();
     // Another look isn't the one the snippet's image is drawn in: the stage and the popover say so.
     await page.getByRole("button", { name: "Next preset" }).click();
     await expect(page.getByText("· not published yet")).toBeVisible();
