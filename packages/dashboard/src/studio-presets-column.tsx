@@ -5,10 +5,11 @@
 // order, not on screen. The faded ends are only a look: every name is at full contrast once it's chosen, and in the
 // All presets menu. On a smaller screen: one button with the chosen preset's swatch and name, which opens the menu.
 import { type Mode, type Preset, STYLES } from "@tallied/render-cards";
-import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
 import { PresetMenu, Swatch } from "./studio-preset-menu.tsx";
 import { PRESET_ORDER, presetRow, stepPreset } from "./studio-presets.ts";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 
 const ROUND = "glass flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-text";
 
@@ -18,7 +19,7 @@ const Chevron = ({ up }: { readonly up: boolean }) => (
   </svg>
 );
 
-/** The All presets button, and the menu while it's open. */
+/** The All presets button, and its menu in a popover. */
 function MenuButton({
   preset,
   scheme,
@@ -32,19 +33,12 @@ function MenuButton({
   readonly showChosen: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const close = useCallback(() => setOpen(false), []);
   const row = presetRow(preset, scheme);
   return (
-    <div className={showChosen ? "relative" : "relative shrink-0"}>
-      <button
-        ref={opener}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
         aria-label={showChosen ? `Preset: ${row.name}` : undefined}
-        onClick={() => setOpen((was) => !was)}
-        className={`glass flex h-touch cursor-pointer items-center gap-3 rounded-full px-5 type-label text-text ${
+        className={`glass flex h-touch shrink-0 cursor-pointer items-center gap-3 rounded-full px-5 type-label text-text ${
           showChosen ? "w-full" : "wide:h-tab"
         }`}
       >
@@ -69,9 +63,18 @@ function MenuButton({
             All presets
           </>
         )}
-      </button>
-      {open ? <PresetMenu preset={preset} scheme={scheme} onPick={onChange} onClose={close} opener={opener} /> : null}
-    </div>
+      </PopoverTrigger>
+      <PopoverContent label="All presets" align={showChosen ? "start" : "end"}>
+        <PresetMenu
+          preset={preset}
+          scheme={scheme}
+          onPick={(picked) => {
+            onChange(picked);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -217,7 +220,8 @@ export function PresetColumn({
                 style={
                   {
                     "--offset": offset,
-                    "--d": distance,
+                    // How far right on the arc: the ends at the left, the chosen one furthest right.
+                    "--reach": Math.max(0, SHOWN * SHOWN - distance * distance),
                     "--scale": SCALES[Math.min(distance, SCALES.length - 1)],
                     ...(chosen ? { color: row.accent } : {}),
                   } as CSSProperties

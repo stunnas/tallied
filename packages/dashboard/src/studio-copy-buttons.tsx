@@ -1,10 +1,11 @@
-// The Card studio's Copy buttons, and the panel that shows what was copied. Copy snippet, always at the end so it never
-// moves, gives the card's <img> line; Copy settings, before it and there only when the chosen look isn't tallied.yml's,
-// gives the lines of its cards section to change.
-// After a copy the panel shows exactly what went to the clipboard and where to paste it, until it's closed (its button,
-// Escape or a click outside) or the next copy. Where the browser doesn't allow copying, the panel shows the text
-// selected, so it can be copied by hand. Its heading is announced.
+// The Card studio's Copy button: Copy snippet, which gives the card's <img> line, and beside it a menu with Copy
+// settings, the lines of tallied.yml's cards section that would publish the chosen look (there only when it isn't
+// tallied.yml's; the item says so otherwise). One control, the same width for every card, so nothing beside it moves.
+// Each copy shows a toast (ui/toast.tsx) with exactly what went to the clipboard and where to paste it. Where the browser
+// doesn't allow copying, the toast stays until closed and shows the text selected, so it can be copied by hand.
 import { useEffect, useRef, useState } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu.tsx";
+import { Toast } from "./ui/toast.tsx";
 
 type Copy = "snippet" | "settings";
 
@@ -12,7 +13,7 @@ interface Shown {
   readonly what: Copy;
   readonly text: string;
   readonly copied: boolean;
-  /** Each copy counts, so copying the same thing again is announced again. */
+  /** Each copy counts, so copying again shows a new toast. */
   readonly count: number;
 }
 
@@ -23,18 +24,20 @@ const HINTS: Readonly<Record<Copy, string>> = {
     "The next run publishes this look.",
 };
 
+const FILL = "h-touch cursor-pointer bg-action-fill type-label text-action-text disabled:cursor-wait wide:h-tab";
+
 export function CopyButtons({
   ready,
   snippet,
   settings,
 }: {
-  /** Whether the card shown is the one chosen; until then the buttons are there but disabled. */
+  /** Whether the card shown is the one chosen; until then the button is there but disabled. */
   readonly ready: boolean;
   readonly snippet: string;
+  /** The settings to copy, when the chosen look isn't tallied.yml's. */
   readonly settings?: string;
 }) {
   const [shown, setShown] = useState<Shown | undefined>(undefined);
-  const panel = useRef<HTMLElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
 
   const copy = (what: Copy, value: string) =>
@@ -51,79 +54,61 @@ export function CopyButtons({
   useEffect(() => {
     if (shown !== undefined && !shown.copied) text.current?.select();
   }, [shown]);
-  useEffect(() => {
-    if (shown === undefined) return;
-    const close = (event: PointerEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.current?.contains(event.target as Node)) {
-        setShown(undefined);
-      }
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [shown]);
 
   return (
-    <div className="relative flex flex-wrap items-center justify-end gap-3">
-      {settings === undefined ? null : (
-        <button
-          type="button"
-          disabled={!ready}
-          onClick={() => void copy("settings", settings)}
-          className="glass h-touch cursor-pointer rounded-full px-6 type-label text-text disabled:cursor-wait"
-        >
-          Copy settings
-        </button>
-      )}
+    <div className="flex shrink-0">
       <button
         type="button"
         disabled={!ready}
         onClick={() => void copy("snippet", snippet)}
-        className="h-touch cursor-pointer rounded-full bg-action-fill px-6 type-label text-action-text disabled:cursor-wait"
+        className={`${FILL} rounded-l-full pr-4 pl-6`}
       >
         Copy snippet
       </button>
-      {/* The heading is announced; the text and hint are there to read. */}
-      <div aria-live="polite" className="sr-only">
-        {shown === undefined ? null : (
-          <span key={shown.count}>
-            {shown.copied
-              ? `Copied the ${shown.what}.`
-              : `Your browser didn't allow copying. The ${shown.what} is selected to copy.`}
-          </span>
-        )}
-      </div>
-      {shown === undefined ? null : (
-        <section
-          ref={panel}
-          aria-label={shown.copied ? `Copied the ${shown.what}` : `The ${shown.what} to copy`}
-          className="absolute right-0 bottom-full z-10 mb-3 flex w-screen max-w-preset-menu flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-2"
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger
+          disabled={!ready}
+          aria-label="More to copy"
+          className={`${FILL} flex items-center rounded-r-full border-action-text/30 border-l pr-4 pl-3`}
         >
-          <div className="flex items-center justify-between gap-3">
-            <span className="type-label text-text">
-              {shown.copied ? `Copied the ${shown.what}` : "Your browser didn't allow copying: copy it from here"}
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+            className="size-5"
+          >
+            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            disabled={settings === undefined}
+            onSelect={() => {
+              if (settings !== undefined) void copy("settings", settings);
+            }}
+          >
+            <span className="flex flex-col">
+              Copy settings
+              <span className="type-caption text-muted">
+                {settings === undefined ? "This look is tallied.yml's already" : "The lines for tallied.yml"}
+              </span>
             </span>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => setShown(undefined)}
-              className="flex size-round shrink-0 cursor-pointer items-center justify-center rounded-full text-muted"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-                className="size-5"
-              >
-                <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
-              </svg>
-            </button>
-          </div>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {shown === undefined ? null : (
+        <Toast
+          key={shown.count}
+          open
+          onOpenChange={(open) => {
+            if (!open) setShown(undefined);
+          }}
+          // Not copied: it stays until closed, so there's time to copy by hand.
+          duration={shown.copied ? 6000 : Number.POSITIVE_INFINITY}
+          title={shown.copied ? `Copied the ${shown.what}` : "Your browser didn't allow copying: copy it from here"}
+        >
           <textarea
             ref={text}
             readOnly
@@ -134,7 +119,7 @@ export function CopyButtons({
             className="w-full resize-none rounded-md border border-border bg-page p-3 type-label-mono text-text"
           />
           <p className="type-caption text-muted">{HINTS[shown.what]}</p>
-        </section>
+        </Toast>
       )}
     </div>
   );

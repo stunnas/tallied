@@ -341,9 +341,17 @@ test.describe("light and dark", () => {
 });
 
 test.describe("the Card studio", () => {
-  /** A choice in one of the studio's groups (Layout, Mode, Width, Language marks, Card), as a button. */
+  /** A choice in one of the studio's button groups (Layout, Card), as a button. */
   const choice = (page: Page, group: string, name: string) =>
     page.getByRole("group", { name: group, exact: true }).getByRole("button", { name, exact: true });
+  /** A choice in one of the studio's toggle rows (Mode, Width, Language marks), a radio group. */
+  const toggle = (page: Page, group: string, name: string) =>
+    page.getByRole("radiogroup", { name: group, exact: true }).getByRole("radio", { name, exact: true });
+  /** The Copy control's menu item, which copies the settings. */
+  const copySettings = async (page: Page) => {
+    await page.getByRole("button", { name: "More to copy" }).click();
+    return page.getByRole("menuitem", { name: /^Copy settings/ });
+  };
   /** The stage's card: the filmstrip's pictures have no alt text of their own, so they aren't images to a reader. */
   const drawnCard = (page: Page) => page.getByRole("main").getByRole("img");
   const presets = (page: Page) => page.getByRole("listbox", { name: "Presets" });
@@ -358,8 +366,8 @@ test.describe("the Card studio", () => {
     await expect(drawnCard(page)).toHaveAttribute("alt", /^@octo-cat, past year: /, { timeout: 30_000 });
     // The look file's settings are where the choices start.
     await expect(choice(page, "Layout", "Signal")).toHaveAttribute("aria-pressed", "true");
-    await expect(choice(page, "Mode", "Auto")).toHaveAttribute("aria-pressed", "true");
-    await expect(choice(page, "Language marks", "Logos")).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle(page, "Mode", "Auto")).toBeChecked();
+    await expect(toggle(page, "Language marks", "Logos")).toBeChecked();
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Signal");
     await expect(page.getByText("Preset · 1 / 12")).toBeVisible();
     // The card at its real size, with its size beside it.
@@ -388,7 +396,7 @@ test.describe("the Card studio", () => {
       .getByRole("dialog", { name: "All presets" })
       .getByRole("option", { name: /^Matrix/ })
       .click();
-    await choice(page, "Width", "Narrow").click();
+    await toggle(page, "Width", "Narrow").click();
     await expect(page.getByText("Activity · Ledger layout · Matrix · Auto · Narrow · Logos")).toBeVisible({
       timeout: 30_000,
     });
@@ -484,7 +492,7 @@ test.describe("the Card studio", () => {
   test("starts at the narrow card on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/full/dashboard/#studio");
-    await expect(choice(page, "Width", "Narrow")).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle(page, "Width", "Narrow")).toBeChecked();
     // A phone picks its preset from one button, which opens the same menu; the list is for roomy screens.
     await expect(page.getByRole("button", { name: "Preset: Signal" })).toBeVisible();
     await expect(presets(page)).toHaveCount(0);
@@ -588,8 +596,12 @@ test.describe("the Card studio", () => {
     await expect(opener).toBeFocused();
     // A click outside closes it, and so does Tab out of it, so focus never sits behind it.
     await opener.click();
-    await page.mouse.click(5, 5);
-    await expect(menu).toHaveCount(0);
+    await expect(search).toBeFocused();
+    // Radix starts listening for a click outside a moment after the menu opens, sooner than a person could click.
+    await expect(async () => {
+      await page.mouse.click(5, 5);
+      await expect(menu).toHaveCount(0, { timeout: 500 });
+    }).toPass();
     await opener.click();
     await expect(search).toBeFocused();
     // The search field drives the list, so Tab leaves the menu, which closes behind it.
@@ -606,30 +618,33 @@ test.describe("the Card studio", () => {
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
-    await expect(page.getByRole("button", { name: "Copy settings" })).toHaveCount(0);
+    // The look is tallied.yml's, so there are no settings to copy yet.
+    await expect(await copySettings(page)).toBeDisabled();
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Copy snippet" }).click();
-    await expect(page.getByText("Copied the snippet.")).toBeVisible();
+    await expect(page.getByText("Copied the snippet", { exact: true })).toBeVisible();
     const alt = await drawnCard(page).getAttribute("alt");
     expect(await clipboard()).toBe(
       `<img src="${new URL("/full/cards/profile.svg", page.url()).href}" alt="${alt}" dir="auto">`,
     );
     // The narrow card's line is its own -narrow.svg, as the site publishes it.
-    await choice(page, "Width", "Narrow").click();
+    await toggle(page, "Width", "Narrow").click();
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
     await page.getByRole("button", { name: "Copy snippet" }).click();
-    await expect(page.getByText("Copied the snippet.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "The snippet" })).toHaveValue(/-narrow\.svg/);
     expect(await clipboard()).toContain(`src="${new URL("/full/cards/profile-narrow.svg", page.url()).href}"`);
     await choice(page, "Layout", "Ledger").click();
-    await choice(page, "Mode", "Dark").click();
-    await choice(page, "Language marks", "Squares").click();
-    await page.getByRole("button", { name: "Copy settings" }).click();
-    await expect(page.getByText("Copied the settings.")).toBeVisible();
-    // Only the lines, to go under tallied.yml's cards: line, and the panel shows exactly what was copied.
+    await toggle(page, "Mode", "Dark").click();
+    await toggle(page, "Language marks", "Squares").click();
+    await (await copySettings(page)).click();
+    await expect(page.getByText("Copied the settings", { exact: true })).toBeVisible();
+    // Only the lines, to go under tallied.yml's cards: line, and the toast shows exactly what was copied.
     expect(await clipboard()).toBe("  layout: ledger\n  mode: dark\n  languageMarks: square");
-    const panel = page.getByRole("region", { name: "Copied the settings" });
-    await expect(panel.getByRole("textbox", { name: "The settings" })).toHaveValue(await clipboard());
-    await page.keyboard.press("Escape");
-    await expect(panel).toHaveCount(0);
+    const shown = page.getByRole("textbox", { name: "The settings" });
+    await expect(shown).toHaveValue(await clipboard());
+    // The toast closes by its own button.
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(shown).toHaveCount(0);
   });
 
   test("says so when the browser has no clipboard here at all", async ({ page }) => {
@@ -639,7 +654,16 @@ test.describe("the Card studio", () => {
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Copy snippet" }).click();
-    await expect(page.getByText("Your browser didn't allow copying.")).toBeVisible();
+    // In the toast (Radix also writes it, for a moment, where a screen reader announces it).
+    await expect(
+      page
+        .getByRole("region", { name: /^Notifications/ })
+        .getByText("Your browser didn't allow copying: copy it from here"),
+    ).toBeVisible();
+    // The text is selected, ready to copy by hand.
+    const text = page.getByRole("textbox", { name: "The snippet" });
+    await expect(text).toBeFocused();
+    expect(await text.evaluate((t: HTMLTextAreaElement) => t.selectionEnd - t.selectionStart)).toBeGreaterThan(0);
   });
 
   test("says so when the browser doesn't allow copying", async ({ page }) => {
@@ -651,7 +675,16 @@ test.describe("the Card studio", () => {
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Copy snippet" }).click();
-    await expect(page.getByText("Your browser didn't allow copying.")).toBeVisible();
+    // In the toast (Radix also writes it, for a moment, where a screen reader announces it).
+    await expect(
+      page
+        .getByRole("region", { name: /^Notifications/ })
+        .getByText("Your browser didn't allow copying: copy it from here"),
+    ).toBeVisible();
+    // The text is selected, ready to copy by hand.
+    const text = page.getByRole("textbox", { name: "The snippet" });
+    await expect(text).toBeFocused();
+    expect(await text.evaluate((t: HTMLTextAreaElement) => t.selectionEnd - t.selectionStart)).toBeGreaterThan(0);
   });
 
   test("shows every card the run draws in the filmstrip, drawn again only when the look changes", async ({ page }) => {
@@ -679,7 +712,7 @@ test.describe("the Card studio", () => {
     await choice(page, "Card", "Rhythm").click();
     await expect(drawnCard(page)).toHaveAttribute("alt", /^Rhythm, past year: /, { timeout: 30_000 });
     await expect(choice(page, "Card", "Rhythm")).toHaveAttribute("aria-pressed", "true");
-    await choice(page, "Width", "Narrow").click();
+    await toggle(page, "Width", "Narrow").click();
     await expect(drawnCard(page)).toHaveAttribute("width", "410", { timeout: 30_000 });
     expect(await pictures()).toEqual(first);
     // Another preset is another look: every picture is drawn again.
@@ -709,19 +742,36 @@ test.describe("the Card studio", () => {
     }
   });
 
-  test("draws each background behind the studio in place of the glow, and gives the glow back", async ({ page }) => {
+  test("draws each background from the header's menu, on either page, keeps the pick, and gives the glow back", async ({
+    page,
+  }) => {
     const problems = watch(page);
     await page.goto("/full/dashboard/#studio");
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
-    const background = page.getByRole("combobox", { name: "Background" });
+    const menu = page.getByRole("button", { name: /^Background: / });
     const glow = () => page.evaluate(() => getComputedStyle(document.querySelector(".stage-glow") as Element).display);
-    await expect(background).toHaveValue("glow");
-    for (const option of ["shape-waves", "crt-warp", "pixel-blast", "faulty-terminal"]) {
-      await background.selectOption(option);
+    await expect(menu).toHaveAccessibleName("Background: Glow");
+    await expect(page.locator("canvas")).toHaveCount(0);
+    for (const name of ["Shape waves", "CRT warp", "Pixel blast", "Faulty terminal"]) {
+      await menu.click();
+      await page.getByRole("menuitemradio", { name }).click();
+      await expect(menu).toHaveAccessibleName(`Background: ${name}`);
       await expect(page.locator("canvas")).toHaveCount(1);
       await expect.poll(glow).toBe("none");
     }
-    await background.selectOption("glow");
+    // The Overview has it too, and a new visit keeps it.
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await page.reload();
+    await expect(menu).toHaveAccessibleName("Background: Faulty terminal");
+    await expect(page.locator("canvas")).toHaveCount(1);
+    // The menu works by keys: Escape shuts it, and the glow comes back.
+    await menu.click();
+    await expect(page.getByRole("menuitemradio", { name: "Faulty terminal" })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await menu.click();
+    await page.getByRole("menuitemradio", { name: "Glow" }).click();
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect.poll(glow).not.toBe("none");
     await page.waitForLoadState("networkidle");
