@@ -24653,7 +24653,7 @@ var tallied_tokens_default = {
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
   },
   dashboard: {
-    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), and how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width, the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, the Card studio's preset column (presets-width), its All presets menu (preset-menu-width), its snapping preset list's height beside a pointer (preset-list-height) and its filmstrip's card thumbnails (thumb-width, thumb-height), and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast), and the Card studio's amounts (tallied.studio, percents): its toggles' track (segment-fill, of the page color), the layouts not chosen (dimmed, the text color's share over the page, the least that keeps 3:1 for their large text in both modes) and the filmstrip's cards not chosen (thumb-dimmed, their opacity). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark. The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The status line's dot takes the color role tallied.status names, by how fresh the data is.",
     $extensions: {
       "tallied.glass": {
         fill: 62,
@@ -24671,6 +24671,11 @@ var tallied_tokens_default = {
       },
       "tallied.trophies": {
         "unearned-grayscale": 60
+      },
+      "tallied.studio": {
+        "segment-fill": 45,
+        dimmed: 50,
+        "thumb-dimmed": 55
       }
     },
     "page-width": {
@@ -24740,6 +24745,41 @@ var tallied_tokens_default = {
       $type: "dimension",
       $value: {
         value: 330,
+        unit: "px"
+      }
+    },
+    "presets-width": {
+      $type: "dimension",
+      $value: {
+        value: 300,
+        unit: "px"
+      }
+    },
+    "preset-menu-width": {
+      $type: "dimension",
+      $value: {
+        value: 380,
+        unit: "px"
+      }
+    },
+    "preset-list-height": {
+      $type: "dimension",
+      $value: {
+        value: 470,
+        unit: "px"
+      }
+    },
+    "thumb-width": {
+      $type: "dimension",
+      $value: {
+        value: 136,
+        unit: "px"
+      }
+    },
+    "thumb-height": {
+      $type: "dimension",
+      $value: {
+        value: 52,
         unit: "px"
       }
     },
@@ -24837,6 +24877,31 @@ var tallied_tokens_default = {
       "line-height": {
         $type: "dimension",
         $value: "{type.title.line-height}"
+      },
+      "font-weight": {
+        $type: "fontWeight",
+        $value: 700
+      }
+    },
+    "layout-word": {
+      $description: "The Card studio's layout names on a phone, all three on one line: the display face, bold, between the title and heading styles. Beside a pointer they're the hero-figure style.",
+      "font-family": {
+        $type: "fontFamily",
+        $value: "{font.family.display}"
+      },
+      "font-size": {
+        $type: "dimension",
+        $value: {
+          value: 26,
+          unit: "px"
+        }
+      },
+      "line-height": {
+        $type: "dimension",
+        $value: {
+          value: 32,
+          unit: "px"
+        }
       },
       "font-weight": {
         $type: "fontWeight",
@@ -30510,6 +30575,7 @@ async function prepareFonts(preset, texts, fontFiles, remote) {
     }));
   }
   let embedded = false;
+  let readerFonts = false;
   return {
     fit(style, given, maxWidth) {
       const text = bidiSafe(given);
@@ -30524,6 +30590,8 @@ async function prepareFonts(preset, texts, fontFiles, remote) {
       for (const run of runs(fitted.text, shapers)) {
         if (run.face !== undefined)
           chain[run.face]?.drawn.add(run.text);
+        else if (run.text.trim() !== "")
+          readerFonts = true;
       }
       return fitted;
     },
@@ -30553,7 +30621,7 @@ async function prepareFonts(preset, texts, fontFiles, remote) {
         const spacing = metrics.letterSpacing === 0 ? "" : `;letter-spacing:${metrics.letterSpacing}px`;
         rules.push(`.t-${style}{font-family:${families.join(",")};font-size:${metrics.size}px;font-weight:${metrics.weight}${spacing}}`);
       }
-      return { css: rules.join(""), urls };
+      return { css: rules.join(""), urls, readerFonts };
     },
     dispose() {
       if (!embedded)
@@ -30659,7 +30727,14 @@ async function renderCard(spec, fontFiles, remote) {
   const checked = checkCard(svg, { embeddedFonts: embedded.urls });
   if (!checked.ok)
     throw new CardRefusedError(checked);
-  return { svg: checked.svg, alt: bidiSafe(spec.description), width: cardWidth, height, embeddedFonts: embedded.urls };
+  return {
+    svg: checked.svg,
+    alt: bidiSafe(spec.description),
+    width: cardWidth,
+    height,
+    embeddedFonts: embedded.urls,
+    readerFonts: embedded.readerFonts
+  };
 }
 // packages/render-cards/src/card/components.tsx
 function Line(props) {
@@ -32773,8 +32848,8 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "7cfd4fcabeb4f9e67ecd7f6a5de7d81e6517aeba36396860bfe5a3b265134792",
-  "app.js": "27de4e8c8a1dac2ade8e1d0b5a647c1ed6b759f442d905f8355e61ba63c0d9d8",
+  "app.css": "febdc72a6a5d660411a39aa3dae5e3c5413b9e960238b54826a3a9dee0ef6f04",
+  "app.js": "c7c07f4bd0c0adbb339680b162ee03727d1e6db087cfbe0f13b1100ef8bf7bb0",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -32899,9 +32974,9 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "shared.js": "acf92e1fd51eaff9a874cb06ddab02e87c3d7555d2ac30ce32dcb13d044002c1",
+  "shared.js": "f008fec42af26328cf46f1541c8258f567d0cc8735383e6fdc9ff512eb04cb05",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "c6900da428a629ab4a63132306c4248591d5bd59d90df0de28697d3a2920d168",
+  "studio.js": "08cefbbdf3fe48f0ada49800e939686ad900e4d81a5828f213ad503d66444189",
   "theme.css": "890e9e04284957e1057ecb469aa361ac3c63d34981eb9d0a3b6eb444417b36a3",
   "THIRD-PARTY-LICENSES.txt": "61df7b43c38cf60edc9f9d3ca480f9e2fb963297b38a75cde0c5bfff2c31c880"
 };
@@ -33098,6 +33173,11 @@ function maskAll(terms, setSecret) {
   for (const term of new Set(terms))
     if (term.length >= MIN_MASKED_LENGTH)
       setSecret(term);
+}
+
+// packages/render-cards/src/cards/shared/snippet.ts
+function cardImageTag(src, alt) {
+  return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" dir="auto">`;
 }
 
 // packages/render-cards/src/cards/shared/words.ts
@@ -35586,7 +35666,7 @@ function cardLookFor(cards, width, choice = {}) {
     preset: choice.preset ?? cards.preset,
     mode: choice.mode ?? cards.mode,
     width,
-    languageMarks: cards.languageMarks,
+    languageMarks: choice.languageMarks ?? cards.languageMarks,
     languageLogos: cards.languageLogos,
     ...cards.languageColors === undefined ? {} : { languageColors: cards.languageColors }
   };
@@ -35663,7 +35743,7 @@ async function drawCards(input) {
         files.push({ path, text: drawn.svg });
         fonts.set(path, drawn.embeddedFonts);
         if (width === "wide") {
-          images.push(`<img src="${escapeAttribute(input.site + path)}" alt="${escapeAttribute(drawn.alt)}" dir="auto">`);
+          images.push(cardImageTag(input.site + path, drawn.alt));
         }
       } catch (error) {
         problems.push(...drawProblems(path, error));
