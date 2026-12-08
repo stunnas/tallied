@@ -522,12 +522,11 @@ run's own in the runner's temp folder, each checked against its size and SHA-256
 The bundle is committed, with the license notices of the third-party code inside it (`dist/THIRD-PARTY-LICENSES.txt`).
 Any PR that changes the Action or what it bundles runs `bun run build` and commits `dist/`; CI rebuilds `dist/` (the
 bundle, the dashboard and their notices) and the dashboard's hashes, fails on any byte difference, then runs the bundle
-under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the dashboard holds (`typebox`, `yaml`,
-`harfbuzzjs`, whose wasm the bundle inlines, `react`, `react-dom`, `scheduler`, `radix-ui` and `cmdk` with their own
-dependencies, and `tailwindcss` with its `@tailwindcss/` build packages, which compile `app.css`; each is named in the
-dashboard's or the bundle's `THIRD-PARTY-LICENSES.txt`) fail CI until someone runs `bun run build` on the branch and
-commits. A `harfbuzzjs` update also needs its pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts`
-updated. The bundle uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself
+under Node. Dependabot can't rebuild, so its PRs for any package the bundle or the dashboard holds (each named in their
+`THIRD-PARTY-LICENSES.txt`, `radix-ui` as its `@radix-ui/` packages), and for `tailwindcss` and its `@tailwindcss/`
+build packages, which compile `app.css`, fail CI until someone runs `bun run build` on the branch and commits. A
+`harfbuzzjs` update also needs its pinned hashes in `packages/render-cards/src/fonts/harfbuzz-wasm.ts` updated. The
+bundle uses Node's built-in modules only, no Bun APIs, and writes workflow commands itself
 (`packages/action/src/workflow.ts`) rather than bundling the Actions toolkit and its HTTP client.
 
 ### The dashboard
