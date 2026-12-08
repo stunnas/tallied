@@ -2,9 +2,10 @@
 // card settings the run drew with (cards/look.json), in any layout, preset, mode, width and language marks. app.tsx
 // loads this file only when the studio opens, so the renderer and HarfBuzz stay out of the Overview's script.
 //
-// The stage: the layouts as large words, the card at its real size (smaller only where the screen is), its size, the
-// toggles and the Copy buttons; on a roomy screen the preset column beside it, and elsewhere a preset button; below,
-// the filmstrip of every card. The glow behind the page takes the chosen preset's colors. A drawn card is shown as an
+// The stage: the layouts as large words, the card filling the stage at its own shape (larger or smaller than 1:1, with
+// its scale and size above it and an info button), the toggles and the Copy button; on a roomy screen the preset
+// column beside it, and elsewhere a preset button; below, the filmstrip of every card. The glow, or an animated
+// background, takes the chosen preset's colors. A drawn card is shown as an
 // image from a blob: URL the page makes itself (studio-draw.ts), so its SVG never joins the page; the last one stays
 // shown while the next draws. The studio gives the renderer no downloaded fonts for other scripts, and its cards need
 // none: they show names in ASCII (Linguist's language names, GitHub's repo names and logins) and Tallied's own words
@@ -26,7 +27,7 @@ import { settingsFor, snippetFor } from "./studio-copy.ts";
 import { CopyButtons } from "./studio-copy-buttons.tsx";
 import { useLanguages, useStageCard, useThumbnails } from "./studio-draw.ts";
 import { Filmstrip } from "./studio-filmstrip.tsx";
-import { nameOf, presetRow } from "./studio-presets.ts";
+import { marksName, nameOf, presetRow } from "./studio-presets.ts";
 import { PresetColumn, PresetPicker } from "./studio-presets-column.tsx";
 import { useScheme } from "./theme.ts";
 import { ToastProvider } from "./ui/toast.tsx";
@@ -104,7 +105,7 @@ export default function Studio({
   const settings = settingsFor(look.cards, choice);
   // A look in words, for the info popover: the chosen one, and tallied.yml's, which the published image is drawn in.
   const lookOf = (l: Pick<CardLook, "layout" | "preset" | "mode" | "languageMarks">) =>
-    `${nameOf(l.layout)} layout · ${nameOf(l.preset)} · ${nameOf(l.mode)} · ${l.languageMarks === "logo" ? "Logos" : "Squares"}`;
+    `${nameOf(l.layout)} layout · ${nameOf(l.preset)} · ${nameOf(l.mode)} · ${marksName(l.languageMarks)}`;
   const published = lookOf(look.cards);
   const presets = { preset, scheme, onChange: setPreset } as const;
   const address = cardUrl(here(), card, width);
@@ -127,7 +128,7 @@ export default function Studio({
                 {/* The snippet's image is always tallied.yml's look: say so when this one isn't it. */}
                 {/* On a phone there's no room on this line: the info button carries it as a dot instead. */}
                 {settings === undefined ? null : (
-                  <span className="hidden text-accent wide:inline"> · not published yet</span>
+                  <span className="hidden text-text wide:inline"> · not published yet</span>
                 )}
               </span>
               {shown === undefined ? null : (
@@ -175,7 +176,7 @@ export default function Studio({
                 name="Language marks"
                 value={languageMarks}
                 options={["logo", "square"] as const}
-                labelOf={(mark) => (mark === "logo" ? "Logos" : "Squares")}
+                labelOf={marksName}
                 onChange={setMarks}
               />
               <div className="ml-auto">
@@ -189,7 +190,7 @@ export default function Studio({
           </div>
           {roomy ? (
             <div className="shrink-0 roomy:w-presets studio-fit:min-h-0">
-              <PresetColumn {...presets} />
+              <PresetColumn {...presets} settled={settled} />
             </div>
           ) : null}
         </div>
@@ -200,9 +201,7 @@ export default function Studio({
             ? "Drawing the card"
             : status === "failed"
               ? "This card couldn't be drawn here."
-              : `${CARD_TITLES[card]} · ${nameOf(layout)} layout · ${nameOf(preset)} · ${nameOf(mode)} · ${nameOf(width)} · ${
-                  languageMarks === "logo" ? "Logos" : "Squares"
-                }`}
+              : `${CARD_TITLES[card]} · ${nameOf(layout)} layout · ${nameOf(preset)} · ${nameOf(mode)} · ${nameOf(width)} · ${marksName(languageMarks)}`}
         </p>
       </section>
     </ToastProvider>

@@ -8,7 +8,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
   return (
     <Primitive.Provider swipeDirection="right" duration={6000}>
       {children}
-      <Primitive.Viewport className="fixed right-0 bottom-0 z-30 flex w-screen max-w-preset-menu flex-col gap-3 p-5 outline-none" />
+      <Primitive.Viewport className="fixed right-0 bottom-0 z-30 flex w-screen max-w-preset-menu flex-col gap-3 p-5" />
     </Primitive.Provider>
   );
 }

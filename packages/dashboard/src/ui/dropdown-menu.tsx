@@ -20,9 +20,10 @@ export function DropdownMenuContent({
     <Primitive.Portal>
       <Primitive.Content
         align={align}
-        sideOffset={8}
+        sideOffset={MENU_OFFSET}
+        collisionPadding={MENU_EDGE}
         aria-label={label}
-        className="pop-motion z-20 flex min-w-48 flex-col gap-1 rounded-lg border border-border bg-card p-2 text-text shadow-2"
+        className="pop-motion z-20 flex min-w-menu flex-col gap-1 rounded-lg border border-border bg-card p-2 text-text shadow-2"
       >
         {children}
       </Primitive.Content>
@@ -31,7 +32,7 @@ export function DropdownMenuContent({
 }
 
 const ITEM =
-  "flex min-h-touch cursor-pointer select-none items-center gap-3 rounded-md px-3 type-body outline-none data-[disabled]:cursor-default data-[highlighted]:bg-accent-soft data-[disabled]:text-muted wide:min-h-tab";
+  "flex min-h-touch cursor-pointer select-none items-center gap-3 rounded-md px-3 type-body outline-none data-[disabled]:cursor-default data-[highlighted]:bg-accent-soft data-[highlighted]:outline-2 data-[highlighted]:outline-accent data-[highlighted]:outline-offset-[calc(var(--spacing-1)*-1)] data-[disabled]:text-muted wide:min-h-tab";
 
 /** A choice in a menu's radio group, with a check on the chosen one. */
 export function DropdownMenuRadioItem({ value, children }: { readonly value: string; readonly children: ReactNode }) {

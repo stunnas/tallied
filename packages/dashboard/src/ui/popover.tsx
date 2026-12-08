@@ -40,9 +40,9 @@ export function PopoverContent({
     <Primitive.Portal>
       <Primitive.Content
         align={align}
-        sideOffset={8}
+        sideOffset={MENU_OFFSET}
         aria-label={label}
-        collisionPadding={16}
+        collisionPadding={MENU_EDGE}
         onKeyDown={tabOut}
         // Never wider or taller than the room Radix finds for it beside the window's edges; past that it scrolls.
         className={`pop-motion z-20 max-h-(--radix-popover-content-available-height) w-(--radix-popover-content-available-width) overflow-y-auto ${

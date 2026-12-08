@@ -1,4 +1,4 @@
-// What the Card studio's two Copy buttons give. Copy snippet: an <img> line like those a run writes into
+// What the Card studio's Copy button and its menu give. Copy snippet: an <img> line like those a run writes into
 // cards/README.md (render-cards' cardImageTag), for the card at the chosen width as the site publishes it, drawn in
 // tallied.yml's look (the run's snippet lists only the wide cards; a narrow one is its -narrow.svg). Copy settings: the
 // lines of tallied.yml's cards section that the chosen look changes, to go under its cards: line, so the next run

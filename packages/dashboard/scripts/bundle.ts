@@ -35,7 +35,8 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
  * files of their own, WITHOUT_LOGO_TABLE), loaded when the studio opens; backdrop.js, the animated backgrounds
  * (src/backdrop-layer.tsx), loaded once one is picked; and shared.js, the code they share, such as React and core. Bun
  * names chunks by their content, so every file's imports are rewritten to these fixed names; the two app.js imports on
- * demand are told apart by the name backdrop-layer.tsx exports (CHUNK). `minify` false keeps Bun's module comments,
+ * demand are told apart by the name backdrop-layer.tsx exports (CHUNK), whose text, "tallied:backdrop", this file
+ * looks for and must match. `minify` false keeps Bun's module comments,
  * which name each package.
  */
 export async function bundle(

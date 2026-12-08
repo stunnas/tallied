@@ -79,7 +79,7 @@ export function PresetMenu({
               key={row.preset}
               value={row.preset}
               onSelect={() => onPick(row.preset)}
-              className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-md px-4 py-3 data-[selected=true]:bg-accent-soft"
+              className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-md px-4 py-3 data-[selected=true]:bg-accent-soft data-[selected=true]:outline-2 data-[selected=true]:outline-accent data-[selected=true]:outline-offset-[calc(var(--spacing-1)*-1)]"
             >
               <Swatch row={row} tall />
               <span className="flex min-w-0 flex-col gap-1">

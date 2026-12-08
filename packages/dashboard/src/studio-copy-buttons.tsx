@@ -77,7 +77,7 @@ export function CopyButtons({
         <DropdownMenuTrigger
           disabled={!ready}
           aria-label="More to copy"
-          className={`${FILL} flex items-center rounded-r-full border-action-text/30 border-l pr-4 pl-3`}
+          className={`${FILL} flex items-center action-divider rounded-r-full border-l pr-4 pl-3`}
         >
           <svg
             viewBox="0 0 24 24"
@@ -111,8 +111,8 @@ export function CopyButtons({
           key={shown.count}
           open={open}
           onOpenChange={setOpen}
-          // Not copied: it stays until closed, so there's time to copy by hand.
-          duration={shown.copied ? 6000 : Number.POSITIVE_INFINITY}
+          // Not copied: it stays until closed, so there's time to copy by hand; copied, the provider's time.
+          {...(shown.copied ? {} : { duration: Number.POSITIVE_INFINITY })}
           title={shown.copied ? `Copied the ${shown.what}` : "Your browser didn't allow copying: copy it from here"}
         >
           <textarea

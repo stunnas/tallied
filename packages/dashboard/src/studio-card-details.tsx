@@ -49,7 +49,7 @@ export function CardDetails({
       "Snippet",
       <code
         key="snippet"
-        className="block max-h-preset-menu overflow-y-auto break-all rounded-md border border-border bg-page p-3 type-label-mono text-text normal-case"
+        className="block max-h-preset-list overflow-y-auto break-all rounded-md border border-border bg-page p-3 type-label-mono text-text normal-case"
       >
         {snippet}
       </code>,

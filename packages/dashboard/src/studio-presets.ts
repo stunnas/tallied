@@ -5,6 +5,9 @@
 import { CARD_PRESETS, DEFAULTS } from "@tallied/core";
 import { colors, faceFamilies, type Mode, type Preset } from "@tallied/render-cards";
 
+/** The language marks as the studio names them; left out, they're the default, logos (core's DEFAULTS). */
+export const marksName = (marks: "logo" | "square" | undefined) => (marks === "square" ? "Squares" : "Logos");
+
 /** A preset or layout id as the studio shows it: deep-sea → Deep sea. */
 export const nameOf = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");
 

@@ -1,10 +1,10 @@
 // How the Card studio picks a preset. On a roomy screen: a column with the count, the All presets button, and a list
-// that goes round on an arc, the chosen preset in the middle, largest, in its own accent and display face, the rest
-// tilting away
-// with previous and next buttons. The list is one listbox: the arrow keys move the choice (it follows focus, as the
-// arrows do), Home and End go to the first and last, and a click picks a row; each row says its place in the presets'
-// order, not on screen. The faded ends are only a look: every name is at full contrast once it's chosen, and in the
-// All presets menu. On a smaller screen: one button with the chosen preset's swatch and name, which opens the menu.
+// that goes round on an arc, with previous and next buttons. The chosen preset sits in the middle, largest, in its own
+// accent and display face; the rest tilt away. The list is one listbox that keeps focus: the arrow keys move the choice
+// itself (not just a highlight), Home and End go to the first and last, and a click picks a row; each row says its place
+// in the presets' order, not on screen. The faded ends are only a look: every name is at full contrast once it's
+// chosen, and in the All presets menu. On a smaller screen: one button with the chosen preset's swatch and name, which
+// opens the menu.
 import { type Mode, type Preset, STYLES } from "@tallied/render-cards";
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
@@ -104,7 +104,7 @@ function offsetOf(row: Preset, chosen: Preset): number {
 }
 
 /** The rows shown on each side of the chosen one; the rest are hidden until the wheel turns them in. */
-const SHOWN = 4;
+const SHOWN = 3;
 /** Each row's size by its distance from the chosen one, as the type scale's heading, title, body and label sizes. */
 const SCALES = (["heading", "title", "body", "label"] as const).map(
   (style) => STYLES[style].size / STYLES.heading.size,
@@ -114,14 +114,17 @@ export function PresetColumn({
   preset,
   scheme,
   onChange,
+  settled,
 }: {
   readonly preset: Preset;
   readonly scheme: Mode;
   readonly onChange: (preset: Preset) => void;
+  /** Whether the stage has drawn the chosen look: the chosen name's face is fetched only then, as the card's are. */
+  readonly settled: boolean;
 }) {
   const id = useId();
-  // The chosen name in its own preset's display face, once loaded.
-  const face = usePresetFace(preset);
+  // The chosen name in its own preset's display face, once the choice has settled and the face is loaded.
+  const face = usePresetFace(preset, settled);
   const n = PRESET_ORDER.length;
   const wheel = useRef<HTMLDivElement>(null);
   // Each row's offset at the last render, so a row going round from one end to the other moves at once.
@@ -139,6 +142,8 @@ export function PresetColumn({
     const element = wheel.current;
     if (element === null) return;
     const onWheel = (event: WheelEvent) => {
+      // Where the page scrolls (the studio doesn't fit the window), a scroll over the wheel scrolls the page.
+      if (document.documentElement.scrollHeight > window.innerHeight) return;
       event.preventDefault();
       const state = turn.current;
       state.scrolled += event.deltaY;
