@@ -1,0 +1,50 @@
+// A panel that opens from a button: shadcn's popover, on Radix's, which handles focus going in and back, Escape, a
+// click outside and focus leaving it. It's drawn at the page's end, so nothing around its button clips it; Tab from it
+// goes on to the control after its button (closing it), as it would were the panel there. Floats on the raised shadow,
+// styled with the dashboard's tokens.
+import { Popover as Primitive } from "radix-ui";
+import type { KeyboardEvent, ReactNode } from "react";
+
+export const Popover = Primitive.Root;
+export const PopoverTrigger = Primitive.Trigger;
+
+const TABBABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** Tab from the panel: focus the control after the button that opened it, which closes the panel. */
+function tabOut(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || event.shiftKey || event.defaultPrevented) return;
+  const opener = document.querySelector(`[aria-controls="${CSS.escape(event.currentTarget.id)}"]`);
+  const order = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (element) => !event.currentTarget.contains(element) && element.checkVisibility(),
+  );
+  const next = opener === null ? undefined : order[order.indexOf(opener as HTMLElement) + 1];
+  if (next === undefined) return;
+  event.preventDefault();
+  next.focus();
+}
+
+export function PopoverContent({
+  children,
+  label,
+  align = "end",
+}: {
+  readonly children: ReactNode;
+  readonly label: string;
+  readonly align?: "start" | "center" | "end";
+}) {
+  return (
+    <Primitive.Portal>
+      <Primitive.Content
+        align={align}
+        sideOffset={8}
+        aria-label={label}
+        collisionPadding={16}
+        onKeyDown={tabOut}
+        className="z-20 w-screen max-w-preset-menu rounded-lg border border-border bg-card p-3 text-text shadow-2"
+      >
+        {children}
+      </Primitive.Content>
+    </Primitive.Portal>
+  );
+}
