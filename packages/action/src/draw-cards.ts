@@ -11,8 +11,8 @@
 // - cards/trophies/<id>.svg: every trophy's tile, earned or not, drawn at the level the data file earns (a trophy a
 //   setting withholds at level 0), at the narrow width tiles are drawn at, for the dashboard's Trophies tab; not in the
 //   snippet;
-// - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
-//   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script;
+// - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text
+//   (render-cards' cardImageTag), which the job summary shows too;
 // - cards/look.json: the card settings the cards were drawn with and the profile card's login (core's look-file.ts),
 //   for the dashboard's Card studio. Never cards.scoped.
 //

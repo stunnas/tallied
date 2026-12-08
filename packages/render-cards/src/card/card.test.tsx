@@ -282,6 +282,8 @@ describe("a card's fonts for other scripts", () => {
     expect((await renderCard(sample(plain, "plain text, 12 · 34 × 5 — ok"), FONTS)).readerFonts).toBe(false);
     expect((await renderCard(sample(plain, SCRIPTS), FONTS)).readerFonts).toBe(true);
     expect((await renderCard(sample(plain, SCRIPTS), FONTS, fixtures)).readerFonts).toBe(false);
+    // A space no face has, such as an ideographic space between Latin words, draws nothing, so it doesn't count.
+    expect((await renderCard(sample(plain, "plain\u3000text"), FONTS)).readerFonts).toBe(false);
   });
 
   test("a card with them passes the card check", async () => {
