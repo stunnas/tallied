@@ -32912,7 +32912,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "b1d616b9feeb267394eb55963d7770809e8c9a791af41246945417102b31f784",
-  "app.js": "b880fb109ba4836e4f16e172df4dcb0d56ab597a35965cb91562ed2145c9cc49",
+  "app.js": "15ce9dfcf5a576ed1e5b4b08a637b5389c1bea83163bfa75ff10ac4c780c3069",
   "backdrop.js": "45b5e6a9d543eb4b36d1da2afc2ba51ec0cd8cc97f8e18aa7964b019f485da2e",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
