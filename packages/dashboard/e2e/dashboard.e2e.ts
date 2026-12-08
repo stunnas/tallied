@@ -5,6 +5,7 @@
 // its data is core's small year (ten commits, five public).
 
 import { expect, type Page, test } from "@playwright/test";
+import TOKENS from "../../../tokens/tallied.tokens.json" with { type: "json" };
 import LOGOS from "../../action/src/dashboard-logos.json" with { type: "json" };
 import { runAlt } from "./run-alt.ts";
 
@@ -640,9 +641,10 @@ test.describe("the Card studio", () => {
     await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
     await presets(page).hover();
     // Two steps' worth down from Signal, then three up, going round past it to Synthwave.
-    await page.mouse.wheel(0, 80);
+    const step = TOKENS.dashboard["preset-wheel-step"].$value.value;
+    await page.mouse.wheel(0, 2 * step);
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Deep sea");
-    await page.mouse.wheel(0, -120);
+    await page.mouse.wheel(0, -3 * step);
     await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Synthwave");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
@@ -795,6 +797,68 @@ test.describe("the Card studio", () => {
     expect(await text.evaluate((t: HTMLTextAreaElement) => t.selectionEnd - t.selectionStart)).toBeGreaterThan(0);
   });
 
+  test("stepping quickly through the presets draws only where it stops, and Copy waits for that card", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await page.addInitScript(() => {
+      const make = URL.createObjectURL.bind(URL);
+      (window as unknown as { drawings: number }).drawings = 0;
+      URL.createObjectURL = (blob: Blob | MediaSource) => {
+        if (blob instanceof Blob && blob.type === "image/svg+xml")
+          (window as unknown as { drawings: number }).drawings++;
+        return make(blob);
+      };
+    });
+    const drawings = () => page.evaluate(() => (window as unknown as { drawings: number }).drawings);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#studio");
+    const strip = page.getByRole("group", { name: "Card", exact: true });
+    await expect(strip.locator("img")).toHaveCount(8, { timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    const before = await drawings();
+    // Fonts arrive slowly, so the stage is still drawing while the choices come.
+    await page.route(/\/dashboard\/fonts\/[0-9a-f]{64}\.txt$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await route.continue();
+    });
+    const next = page.getByRole("button", { name: "Next preset" });
+    for (let i = 0; i < 4; i++) await next.click();
+    await expect(page.getByRole("button", { name: "Copy snippet" })).toBeDisabled();
+    await expect(presets(page).getByRole("option", { selected: true })).toHaveText("Forest");
+    await expect(page.getByText(/^Profile · Signal layout · Forest · /)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Copy snippet" })).toBeEnabled();
+    await expect(strip.locator("img")).toHaveCount(8, { timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    // The stage drew the first choice it had started on and the last, not the two between; then the 8 pictures.
+    expect(await drawings()).toBeLessThanOrEqual(before + 2 + 8);
+    expect(problems).toEqual([]);
+  });
+
+  test("a filmstrip picture that can't be drawn leaves its frame empty, and the rest are drawn", async ({ page }) => {
+    const problems = watch(page);
+    // The third drawing, a filmstrip picture (the stage's card is the first), fails.
+    await page.addInitScript(() => {
+      const make = URL.createObjectURL.bind(URL);
+      let count = 0;
+      URL.createObjectURL = (blob: Blob | MediaSource) => {
+        if (blob instanceof Blob && blob.type === "image/svg+xml" && ++count === 3) throw new Error("test: no picture");
+        return make(blob);
+      };
+    });
+    await page.goto("/full/dashboard/#studio");
+    await expect(drawnCard(page)).toBeVisible({ timeout: 30_000 });
+    const strip = page.getByRole("group", { name: "Card", exact: true });
+    await expect(strip.getByRole("button")).toHaveCount(8);
+    await expect(strip.locator("img")).toHaveCount(7, { timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    // Only the failure itself is logged, and the page keeps working.
+    expect(problems.length).toBe(1);
+    expect(problems[0]).toContain("test: no picture");
+    await choice(page, "Card", "Rhythm").click();
+    await expect(drawnCard(page)).toHaveAttribute("alt", /^Rhythm, past year: /, { timeout: 30_000 });
+  });
+
   test("shows every card the run draws in the filmstrip, drawn again only when the look changes", async ({ page }) => {
     const problems = watch(page);
     // Every card the studio draws becomes one image URL, so counting them counts drawings, a cancelled one included.
@@ -886,6 +950,31 @@ test.describe("the Card studio", () => {
     await expect.poll(glow).not.toBe("none");
     await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
+  });
+
+  test("with reduced motion, every background holds still, even under a moving pointer", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/full/dashboard/");
+    const menu = page.getByRole("button", { name: /^Background: / });
+    for (const name of ["Shape waves", "CRT warp", "Pixel blast", "Faulty terminal"]) {
+      await menu.click();
+      await page.getByRole("menuitemradio", { name }).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      const canvas = page.locator("canvas");
+      await expect(canvas).toHaveCount(1);
+      // Give it time to draw its still frame, then move the pointer across it and wait again.
+      await page.waitForTimeout(800);
+      const first = await canvas.screenshot();
+      for (const [x, y] of [
+        [200, 300],
+        [600, 500],
+        [900, 200],
+      ] as const)
+        await page.mouse.move(x, y, { steps: 5 });
+      await page.waitForTimeout(800);
+      expect([name, (await canvas.screenshot()).equals(first)]).toEqual([name, true]);
+    }
   });
 
   test("the Theme menu puts the page in light or dark over the system's, keeps it, and gives it back", async ({
