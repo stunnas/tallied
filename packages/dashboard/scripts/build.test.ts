@@ -100,6 +100,8 @@ describe("the built app.css", () => {
     ]) {
       expect([selector, css.includes(selector)]).toEqual([selector, true]);
     }
+    // Only the header's mark uses mark classes: its tallies take the stroke color, never the square's, where they'd vanish.
+    expect(css).not.toContain(".stroke-mark-square{");
     // The selected nav link's fill is set only where color-mix works, with no solid text-colored fallback.
     expect(css).toContain("background:var(--selected-fill,transparent)");
     // Likewise glass's edge, which falls back to the border color rather than the full accent.
@@ -138,8 +140,8 @@ describe("the dashboard group's checks", () => {
 });
 
 describe("iconSvg", () => {
-  test("the header draws the full cut, which is for 24px and up (mark.ts)", () => {
-    expect(tokenPx("dashboard.mark-size")).toBeGreaterThanOrEqual(24);
+  test("the header draws the full cut, so it's larger than the small cut's 24px (mark.ts)", () => {
+    expect(tokenPx("dashboard.mark-size")).toBeGreaterThan(24);
   });
 
   test("draws the shared mark in the token file's mark colors", () => {

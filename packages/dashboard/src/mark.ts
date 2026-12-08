@@ -1,6 +1,7 @@
-// The Tallied mark's drawing in a 64 by 64 view box: the square, three tally strokes and a t, the coral strike across
-// them and the coral full stop after the t. This is the mark's full cut, for 24px and up: the header draws it at the
-// token file's dashboard.mark-size, which build.test.ts keeps at 24px or more, and the tab icon is this file too.
+// The Tallied mark's drawing in a 64 by 64 view box: the square, three tally strokes and a t, the strike across them
+// and the full stop after the t. This is the mark's full cut: the design draws it from 32px up, a heavier
+// two-stroke cut at 24px and under, and either between. The header draws it at the token file's dashboard.mark-size,
+// which build.test.ts keeps above 24px; the tab icon is this cut too, as the design's icon.svg is.
 // The header (app.tsx) and the tab icon (scripts/build.ts) share this geometry, so their shapes can't drift; each
 // paints it itself in the dashboard mark colors: the strokes and the t in mark-stroke, the strike and the stop in
 // mark-strike. build.test.ts checks the icon's paint and that the header's color classes are built.
