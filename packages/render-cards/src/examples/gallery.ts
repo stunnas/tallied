@@ -113,8 +113,11 @@ export function displayName(value: string): string {
     .join(" ");
 }
 
-/** The look keys tallied.yml sets under `cards`, in the order the settings show them. */
-const LOOK_KEY_ORDER: Record<Exclude<keyof CardLook, "width">, number> = {
+/**
+ * The look keys tallied.yml sets under `cards`, in the order the settings show them; width and the logo table (which
+ * the studio passes) aren't settings.
+ */
+const LOOK_KEY_ORDER: Record<Exclude<keyof CardLook, "width" | "logos">, number> = {
   layout: 0,
   preset: 1,
   mode: 2,
@@ -122,7 +125,7 @@ const LOOK_KEY_ORDER: Record<Exclude<keyof CardLook, "width">, number> = {
   languageMarks: 4,
   languageLogos: 5,
 };
-/** Every look key but width, in order; a key CardLook gains fails the type check above until it's listed. */
+/** Every look key but width and logos, in order; a key CardLook gains fails the type check above until it's listed. */
 const LOOK_KEYS = (Object.keys(LOOK_KEY_ORDER) as (keyof typeof LOOK_KEY_ORDER)[]).sort(
   (a, b) => LOOK_KEY_ORDER[a] - LOOK_KEY_ORDER[b],
 );

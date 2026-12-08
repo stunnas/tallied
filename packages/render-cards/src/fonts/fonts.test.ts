@@ -10,7 +10,8 @@ import manifest from "../../fonts/fonts.json";
 import { gitBlobId } from "../../scripts/font-manifest.ts";
 import { MAX_FONT_URL_CHARS } from "../check/allow.ts";
 import { checkCard } from "../check/check-card.ts";
-import { chooseFace, FONT_FAMILIES, subsetFace } from "./faces.ts";
+import { fromBase64, toBase64 } from "./base64.ts";
+import { chooseFace, FONT_FAMILIES, readFontFile, subsetFace } from "./faces.ts";
 import { fontFace } from "./font-face.ts";
 import { HARFBUZZ_SHA256, wasmProblem } from "./harfbuzz-wasm.ts";
 import { remoteFont } from "./remote.ts";
@@ -90,6 +91,7 @@ describe("choosing a face", () => {
   test("a variable font is pinned at the weight, clamped to its range, with other axes at their defaults", () => {
     expect(chooseFace({ family: "Geist", weight: 600 })).toEqual({
       path: "geist/Geist[wght].ttf",
+      sha256: "73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659",
       weight: 600,
       axes: { wght: 600 },
     });
@@ -108,6 +110,7 @@ describe("choosing a face", () => {
   test("static files give the nearest weight: the heavier on a tie above 500, the lighter up to it", () => {
     expect(chooseFace({ family: "IBM Plex Mono", weight: 500 })).toEqual({
       path: "ibmplexmono/IBMPlexMono-Medium.ttf",
+      sha256: "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755",
       weight: 500,
       axes: {},
     });
@@ -140,6 +143,44 @@ describe("choosing a face", () => {
     await expect(
       subsetFace({ family: "Geist", weight: 400 }, "a", new URL("../../fonts", import.meta.url)),
     ).rejects.toThrow('must end in "/"');
+  });
+});
+
+describe("fonts from a function, as the dashboard fetches them", () => {
+  const fromFolder = async (path: string) =>
+    new Uint8Array(await Bun.file(new URL(encodeURI(path), FONTS)).arrayBuffer());
+
+  test("give the same subset as the fonts folder, asked for by the file's path in it", async () => {
+    const asked: string[] = [];
+    const fetched = await subsetFace({ family: "Geist", weight: 400 }, "Tallied", async (path) => {
+      asked.push(path);
+      return fromFolder(path);
+    });
+    const folder = await subsetFace({ family: "Geist", weight: 400 }, "Tallied", FONTS);
+    expect(asked).toEqual([chooseFace({ family: "Geist", weight: 400 }).path]);
+    expect(fetched.bytes).toEqual(folder.bytes);
+  });
+
+  test("are refused when their bytes aren't the file Tallied ships", async () => {
+    const tampered = async (path: string) => {
+      const bytes = await fromFolder(path);
+      bytes[100] = (bytes[100] ?? 0) ^ 1;
+      return bytes;
+    };
+    await expect(subsetFace({ family: "Geist", weight: 400 }, "a", tampered)).rejects.toThrow(
+      "isn't the font Tallied ships (its SHA-256 differs)",
+    );
+  });
+
+  test("need the file's recorded hash, which every font Tallied ships has", async () => {
+    await expect(readFontFile(async () => new Uint8Array(1), "x.ttf", undefined)).rejects.toThrow(
+      "has no recorded SHA-256",
+    );
+    for (const family of FONT_FAMILIES)
+      expect([family, chooseFace({ family, weight: 400 }).sha256]).toEqual([
+        family,
+        expect.stringMatching(/^[0-9a-f]{64}$/),
+      ]);
   });
 });
 
@@ -260,4 +301,25 @@ console.log(Buffer.from(face.bytes).toString("base64"));`,
       rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe("toBase64 and fromBase64", () => {
+  test("toBase64 writes what Node's Buffer writes, for a whole font, an empty array, odd lengths and long inputs", () => {
+    const font = readFileSync(new URL("geist/Geist[wght].ttf", FONTS));
+    for (const bytes of [
+      new Uint8Array(font),
+      new Uint8Array(0),
+      new Uint8Array([0, 255, 1]),
+      new Uint8Array(font.subarray(0, 0x8000 + 1)),
+    ]) {
+      expect(toBase64(bytes)).toBe(Buffer.from(bytes).toString("base64"));
+    }
+  });
+
+  test("fromBase64 reads back what toBase64 writes, and refuses text that isn't base64", () => {
+    const font = new Uint8Array(readFileSync(new URL("geist/Geist[wght].ttf", FONTS)));
+    expect(fromBase64(toBase64(font))).toEqual(font);
+    expect(fromBase64("")).toEqual(new Uint8Array(0));
+    expect(() => fromBase64("<html>")).toThrow();
+  });
 });

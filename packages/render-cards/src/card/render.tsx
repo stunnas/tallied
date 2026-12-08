@@ -9,9 +9,11 @@
 //   with the safe area's top-left corner at 0,0.
 // - What's returned is the card check's output, never the markup as built: a card the check refuses throws.
 
+import type { LanguageLogo } from "../cards/language-logos.ts";
 import { type CardCheck, checkCard } from "../check/check-card.ts";
 import { bidiSafe } from "../escape.ts";
-import type { RemoteSource } from "../fonts/remote.ts";
+import type { FontFiles } from "../fonts/faces.ts";
+import type { RemoteSource } from "../fonts/remote-fonts.ts";
 import { type Child, css, renderSvg } from "../jsx/render.ts";
 import type { Fitted } from "../text/measure.ts";
 import { type CardText, prepareFonts } from "./fonts.ts";
@@ -47,6 +49,9 @@ export type LanguageMark = (typeof LANGUAGE_MARKS)[number];
 export const LANGUAGE_LOGO_RULES = ["respect", "recolor"] as const;
 export type LanguageLogoRule = (typeof LANGUAGE_LOGO_RULES)[number];
 
+/** Language logos by language name, as cards/language-logos.ts holds every one Tallied ships. */
+export type LanguageLogoTable = Readonly<Record<string, LanguageLogo>>;
+
 export interface CardLook {
   readonly layout: CardLayout;
   /**
@@ -61,6 +66,13 @@ export interface CardLook {
    * cards/shared/languages.tsx's logoDrawing says.
    */
   readonly languageLogos?: LanguageLogoRule;
+  /**
+   * The logos a card may draw, by language: left out, every logo Tallied ships (cards/language-logos.ts), as a run
+   * draws. The dashboard's Card studio passes the ones it fetched for the data file's languages, since its script
+   * carries none (its build swaps the logo table for an empty one, so a studio look without logos draws only squares);
+   * a language with no logo here gets its square.
+   */
+  readonly logos?: LanguageLogoTable;
   readonly preset: Preset;
   readonly mode: CardMode;
   readonly width: CardWidth;
@@ -119,10 +131,11 @@ export class CardRefusedError extends Error {
 }
 
 /**
- * Renders `spec` with the preset fonts in `fontsDir` and, when a card's text needs them, the remote fonts `remote` gives
- * (remote.ts); without it, characters no preset face covers fall to the reader's own fonts.
+ * Renders `spec` with the preset fonts from `fontFiles` (the fonts folder, or a function the dashboard fetches them
+ * with) and, when a card's text needs them, the remote fonts `remote` gives (remote.ts); without it, characters no
+ * preset face covers fall to the reader's own fonts.
  */
-export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteSource): Promise<RenderedCard> {
+export async function renderCard(spec: CardSpec, fontFiles: FontFiles, remote?: RemoteSource): Promise<RenderedCard> {
   const { look } = spec;
   if (!Object.hasOwn(CARD.widths, look.width)) throw new Error(`"${look.width}" isn't a card width`);
   if (!Object.hasOwn(FRAME_RADIUS, look.layout)) throw new Error(`"${look.layout}" isn't a card layout`);
@@ -130,7 +143,7 @@ export async function renderCard(spec: CardSpec, fontsDir: URL, remote?: RemoteS
   const cardWidth = CARD.widths[look.width];
   const pad = CARD.padding;
   const inner = cardWidth - pad * 2;
-  const fonts = await prepareFonts(look.preset, spec.texts, fontsDir, remote);
+  const fonts = await prepareFonts(look.preset, spec.texts, fontFiles, remote);
   let layout: Layout;
   let embedded: Awaited<ReturnType<typeof fonts.embed>>;
   try {

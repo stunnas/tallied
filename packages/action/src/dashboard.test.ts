@@ -5,7 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SCHEMA_VERSION } from "@tallied/core";
-import { DASHBOARD_HASHES, dashboardFiles, isBuiltDashboardFile, publishedPath, SITE_INDEX } from "./dashboard.ts";
+import { LANGUAGE_LOGOS } from "@tallied/render-cards";
+import FONT_MANIFEST from "../../render-cards/fonts/fonts.json";
+import type { LogoNode } from "../../render-cards/src/cards/language-logos.ts";
+import {
+  DASHBOARD_HASHES,
+  DASHBOARD_LOGOS,
+  dashboardFiles,
+  forLanguages,
+  isBuiltDashboardFile,
+  publishedPath,
+  SITE_INDEX,
+} from "./dashboard.ts";
 import { readRun } from "./read-run.ts";
 
 const DIST = new URL("../dist/dashboard/", import.meta.url);
@@ -13,7 +24,8 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 
 describe("the built dashboard", () => {
   test("dist/dashboard/ holds every file dashboard-files.json lists, each matching its SHA-256", () => {
-    expect(Object.keys(DASHBOARD_HASHES).sort()).toEqual(
+    const names = Object.keys(DASHBOARD_HASHES);
+    expect(names.filter((name) => !/^(fonts|logos)\//.test(name)).sort()).toEqual(
       [
         "THIRD-PARTY-LICENSES.txt",
         "app.css",
@@ -21,16 +33,66 @@ describe("the built dashboard", () => {
         "fonts.css",
         "icon.svg",
         "index.html",
+        "shared.js",
         "site-index.html",
+        "studio.js",
         "theme.css",
       ].sort(),
     );
+    // The Card studio's fonts: every file render-cards ships, by its SHA-256.
+    const fonts = names.filter((name) => name.startsWith("fonts/"));
+    // Exactly the SHA-256s fonts.json records, which the studio fetches them by.
+    const recorded = Object.values(FONT_MANIFEST.families).flatMap((family) =>
+      family.files.map((file: { readonly sha256: string }) => `fonts/${file.sha256}.txt`),
+    );
+    expect(fonts.sort()).toEqual([...new Set(recorded)].sort());
+    // Each decodes to exactly the file its name says.
+    for (const name of fonts) {
+      const bytes = Buffer.from(readFileSync(new URL(name, DIST), "utf8"), "base64");
+      expect([name, createHash("sha256").update(bytes).digest("hex")]).toEqual([name, name.slice(6, -4)]);
+    }
     for (const [name, hash] of Object.entries(DASHBOARD_HASHES)) {
       expect([name, sha256(readFileSync(new URL(name, DIST), "utf8"))]).toEqual([name, hash]);
     }
   });
 
-  test("its notices name every package bundled into app.js and every embedded font", () => {
+  test("logos/ holds one file per logo dashboard-logos.json lists, each the JSON of a logo render-cards ships", () => {
+    const logos = Object.keys(DASHBOARD_HASHES).filter((name) => name.startsWith("logos/"));
+    expect(logos.sort()).toEqual([...new Set(Object.values(DASHBOARD_LOGOS).map((h) => `logos/${h}.json`))].sort());
+    expect(Object.keys(DASHBOARD_LOGOS).sort()).toEqual(Object.keys(LANGUAGE_LOGOS).sort());
+    for (const [language, hash] of Object.entries(DASHBOARD_LOGOS)) {
+      const text = readFileSync(new URL(`logos/${hash}.json`, DIST), "utf8");
+      expect([language, sha256(text)]).toEqual([language, hash]);
+      expect([language, JSON.parse(text)]).toEqual([language, LANGUAGE_LOGOS[language]]);
+    }
+  });
+
+  test("its scripts carry no logo: every logo's drawing stays in logos/", () => {
+    const scripts = ["app.js", "shared.js", "studio.js"].map((name) => readFileSync(new URL(name, DIST), "utf8"));
+    // Every path a logo draws, long enough not to turn up by chance.
+    const drawings = Object.values(LANGUAGE_LOGOS).flatMap((logo) => {
+      const found: string[] = [];
+      const walk = (nodes: readonly LogoNode[]) => {
+        for (const [, attributes, children] of nodes) {
+          if (attributes.d !== undefined) found.push(attributes.d);
+          walk(children);
+        }
+      };
+      if (logo.color === "own") walk(logo.art);
+      else found.push(logo.path);
+      return found.filter((d) => d.length >= 40);
+    });
+    expect(drawings.length).toBeGreaterThan(100);
+    for (const d of drawings) expect(scripts.some((script) => script.includes(d))).toBe(false);
+  });
+
+  test("no file has a carriage return, so each matches its SHA-256 however git checks it out (on LF)", () => {
+    for (const name of Object.keys(DASHBOARD_HASHES)) {
+      expect([name, readFileSync(new URL(name, DIST), "utf8").includes("\r")]).toEqual([name, false]);
+    }
+  });
+
+  test("its notices name every package bundled into its scripts, every font and HarfBuzz", () => {
     const notices = readFileSync(new URL("THIRD-PARTY-LICENSES.txt", DIST), "utf8");
     for (const part of [
       "react ",
@@ -42,6 +104,9 @@ describe("the built dashboard", () => {
       "Bricolage Grotesque",
       "Geist (",
       "Geist Mono",
+      ...Object.keys(FONT_MANIFEST.families),
+      "HarfBuzz",
+      "Language logos from Simple Icons, devicon and dotnet/brand",
     ]) {
       expect([part, notices.includes(part)]).toEqual([part, true]);
     }
@@ -53,7 +118,7 @@ describe("the built dashboard", () => {
     const html = readFileSync(new URL("index.html", DIST), "utf8");
     const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)?.[1];
     expect(policy).toBe(
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'",
     );
     expect(/\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html)).toBe(false);
     // Every url() in the styles is a data: URL, and none imports another stylesheet. (app.css starts with Tailwind's
@@ -84,6 +149,109 @@ describe("the site's root page", () => {
     expect(publishedPath(SITE_INDEX.built)).toBe("index.html");
     expect(publishedPath("index.html")).toBe("dashboard/index.html");
     expect(publishedPath("app.js")).toBe("dashboard/app.js");
+  });
+});
+
+describe("forLanguages", () => {
+  const logos = { Rust: "a".repeat(64), "Rust (2)": "a".repeat(64), Go: "b".repeat(64) };
+  const files = [
+    { path: "dashboard/app.js", text: "" },
+    { path: `dashboard/logos/${"a".repeat(64)}.json`, text: "" },
+    { path: `dashboard/logos/${"b".repeat(64)}.json`, text: "" },
+    { path: "index.html", text: "" },
+  ];
+  const paths = (languages: string[]) => forLanguages(files, new Set(languages), logos).map((f) => f.path);
+
+  test("keeps every file but the logos, and only the logos of the languages named", () => {
+    expect(paths(["Rust", "TypeScript"])).toEqual([
+      "dashboard/app.js",
+      `dashboard/logos/${"a".repeat(64)}.json`,
+      "index.html",
+    ]);
+    expect(paths(["Go", "Rust (2)"])).toEqual(files.map((f) => f.path));
+  });
+
+  test("keeps no logo for a data file with no languages", () => {
+    expect(paths([])).toEqual(["dashboard/app.js", "index.html"]);
+  });
+
+  test("a run publishes the logos of the languages its data file names, and no others", async () => {
+    const logoFile = (language: string) => {
+      const hash = DASHBOARD_LOGOS[language];
+      if (hash === undefined) throw new Error(`the build wrote no ${language} logo`);
+      return { path: `dashboard/logos/${hash}.json`, text: readFileSync(new URL(`logos/${hash}.json`, DIST), "utf8") };
+    };
+    const typescript = logoFile("TypeScript");
+    const rust = logoFile("Rust");
+    const day = {
+      date: "2026-12-01",
+      repo: "R_kgDOpublic1",
+      commits: 2,
+      prsOpened: 0,
+      prsMerged: 0,
+      reviews: 0,
+      issuesOpened: 0,
+      linesAdded: 10,
+      linesRemoved: 1,
+      importedAdded: 0,
+      importedRemoved: 0,
+      languages: [{ name: "TypeScript", added: 10, removed: 1 }],
+      commitHours: { "9": 2 },
+      commitTypes: { feat: 2 },
+      commitSizes: [1, 0, 0, 0, 0, 0],
+      subjectLengths: [1, 0, 0, 0, 0],
+      commitTimes: [Date.parse("2026-12-01T09:00:00Z"), Date.parse("2026-12-01T09:20:00Z")],
+    };
+    const result = await readRun({
+      configText: [
+        `schemaVersion: ${SCHEMA_VERSION}`,
+        "sources:",
+        "  - label: s1",
+        "    kind: github",
+        "    secret: TALLIED_SOURCE_1",
+      ].join("\n"),
+      configName: "stats/tallied.yml",
+      now: new Date("2026-12-02T06:00:00Z"),
+      talliedOwner: "octo-cat",
+      approved: undefined,
+      approveWidening: true,
+      activity: {
+        repos: [{ id: "R_kgDOpublic1", name: "octo-cat/tool", private: false, groups: ["All"] }],
+        days: [day],
+      },
+      dashboard: [typescript, rust],
+    });
+    const published = result.ok ? result.files.map((f) => f.path) : result.problems;
+    expect(published).toContain(typescript.path);
+    expect(published).not.toContain(rust.path);
+  });
+
+  test("a run publishes the dashboard without the logos of languages its data file doesn't name", async () => {
+    const [language, hash] = Object.entries(DASHBOARD_LOGOS)[0] ?? [];
+    if (hash === undefined) throw new Error("the build wrote no logos");
+    const logo = {
+      path: `dashboard/logos/${hash}.json`,
+      text: readFileSync(new URL(`logos/${hash}.json`, DIST), "utf8"),
+    };
+    const result = await readRun({
+      configText: [
+        `schemaVersion: ${SCHEMA_VERSION}`,
+        "sources:",
+        "  - label: s1",
+        "    kind: github",
+        "    secret: TALLIED_SOURCE_1",
+      ].join("\n"),
+      configName: "stats/tallied.yml",
+      now: new Date("2026-12-02T06:00:00Z"),
+      talliedOwner: "octo-cat",
+      approved: undefined,
+      approveWidening: true,
+      activity: { repos: [], days: [] },
+      dashboard: [{ path: "dashboard/index.html", text: readFileSync(new URL("index.html", DIST), "utf8") }, logo],
+    });
+    const published = result.ok ? result.files.map((f) => f.path) : result.problems;
+    expect(published).toContain("dashboard/index.html");
+    expect([language, published.includes(logo.path)]).toEqual([language, false]);
   });
 });
 
@@ -192,7 +360,7 @@ describe("dashboardFiles", () => {
 });
 
 describe("the leak test and the dashboard", () => {
-  // "react" is a word in the built bundle: a private repo named react would match it, so the exact copy is skipped
+  // "react" is a word in the built bundle (React itself is in shared.js): a private repo named react would match it, so the exact copy is skipped
   // and a changed copy is scanned.
   const configText = [
     `schemaVersion: ${SCHEMA_VERSION}`,
@@ -210,9 +378,9 @@ describe("the leak test and the dashboard", () => {
       approved: undefined,
       approveWidening: true,
       activity: { repos: [{ id: "R_kgDOreact01", name: "octo-cat/react", private: true, groups: ["All"] }], days: [] },
-      dashboard: [{ path: "dashboard/app.js", text }],
+      dashboard: [{ path: "dashboard/shared.js", text }],
     });
-  const built = readFileSync(new URL("app.js", DIST), "utf8");
+  const built = readFileSync(new URL("shared.js", DIST), "utf8");
 
   test("the built bundle holds the word, so the check below means something", () => {
     expect(/\breact\b/i.test(built)).toBe(true);
@@ -220,12 +388,12 @@ describe("the leak test and the dashboard", () => {
 
   test("an exact copy of the built dashboard is published, not scanned", async () => {
     const result = await run(built);
-    expect(result.ok ? result.files.map((f) => f.path) : result.problems).toContain("dashboard/app.js");
+    expect(result.ok ? result.files.map((f) => f.path) : result.problems).toContain("dashboard/shared.js");
   });
 
   test("a changed copy is scanned like any other file, and the private name stops the run", async () => {
     const result = await run(`${built}\n`);
-    expect(result.ok ? [] : result.problems).toContain("Leak test: private-repo-name in dashboard/app.js:1");
+    expect(result.ok ? [] : result.problems).toContain("Leak test: private-repo-name in dashboard/shared.js:1");
   });
 
   // The root page names dashboard/: a private repo named dashboard would match it, so it's skipped only as an exact copy.

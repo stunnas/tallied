@@ -3,7 +3,8 @@
 // one weight, no variations, and no names but its copyright and license notices and its style and axis labels, so a
 // card names the face only by its neutral @font-face name (font-face.ts), never as a modified copy of a named font.
 
-import { createFace, fromBase64, HarfBuzzError, type HarfBuzzFace, isTrap, loader } from "./harfbuzz-instance.ts";
+import { fromBase64 } from "./base64.ts";
+import { createFace, HarfBuzzError, type HarfBuzzFace, isTrap, loader } from "./harfbuzz-instance.ts";
 import { harfbuzzWasm } from "./harfbuzz-wasm.ts" with { type: "macro" };
 
 /** The C functions this file calls, as the wasm exports them. Pointers and handles are numbers. */

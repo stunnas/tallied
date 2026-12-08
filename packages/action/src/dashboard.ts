@@ -13,11 +13,15 @@
 //
 // A missing or changed file isn't published, and the run says so as a warning: the dashboard is optional, so a broken
 // Action checkout never stops a run.
+//
+// Of the language logos in logos/ (one file each, for the Card studio), a run publishes only those of the languages its
+// data file names (forLanguages), so a site carries no logo its owner's cards could never draw.
 
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { OutputFile } from "@tallied/core";
 import HASHES from "./dashboard-files.json" with { type: "json" };
+import LOGOS from "./dashboard-logos.json" with { type: "json" };
 import { errorKind } from "./error-kind.ts";
 
 /** Where the dashboard goes, in out-dir and on the Pages site. */
@@ -41,6 +45,29 @@ function builtName(path: string): string | undefined {
   const name = path.slice(prefix.length);
   // The root page is published only at the root.
   return name === SITE_INDEX.built ? undefined : name;
+}
+
+/** Each language's logo file in logos/, by its SHA-256, by language name, as the build recorded them. */
+export const DASHBOARD_LOGOS: Readonly<Record<string, string>> = LOGOS;
+
+/** The logo files in logos/ for a data file that names `languages`, as paths a run publishes them at. */
+function logoPaths(languages: ReadonlySet<string>, logos: Readonly<Record<string, string>>): Set<string> {
+  const paths = new Set<string>();
+  for (const language of languages) {
+    const hash = Object.hasOwn(logos, language) ? logos[language] : undefined;
+    if (hash !== undefined) paths.add(publishedPath(`logos/${hash}.json`));
+  }
+  return paths;
+}
+
+/** `files` without the logos of languages a data file naming `languages` doesn't name. */
+export function forLanguages(
+  files: readonly OutputFile[],
+  languages: ReadonlySet<string>,
+  logos: Readonly<Record<string, string>> = DASHBOARD_LOGOS,
+): OutputFile[] {
+  const kept = logoPaths(languages, logos);
+  return files.filter((file) => !file.path.startsWith(`${DASHBOARD_DIR}/logos/`) || kept.has(file.path));
 }
 
 /** The dashboard's files as the build recorded them, by name in dist/dashboard/. */

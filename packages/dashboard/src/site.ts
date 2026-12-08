@@ -39,6 +39,9 @@ export const trophyUrl = (page: URL, id: string) => new URL(`../cards/trophies/$
 /** The README snippet the run publishes beside the cards, with each card's alt text (snippet.ts). */
 export const snippetUrl = (page: URL) => new URL("../cards/README.md", page);
 
+/** The card settings the run drew the cards with (core's look-file.ts), beside them. */
+export const lookUrl = (page: URL) => new URL("../cards/look.json", page);
+
 /** The repo's Actions page, where the runs are; undefined when the repo is unknown. */
 export const runsUrl = (site: Site) =>
   site.owner === undefined || site.repo === undefined

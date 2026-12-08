@@ -62,11 +62,6 @@ export function loader<T extends object>(load: () => Promise<T>): Loader<T> {
   };
 }
 
-/** The bytes of a base64 string, such as the one the macro in harfbuzz-wasm.ts returns. */
-export function fromBase64(base64: string): Uint8Array {
-  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-}
-
 /** The C functions both wasm files export for reading a font. */
 export interface HarfBuzzFace {
   readonly memory: WebAssembly.Memory;

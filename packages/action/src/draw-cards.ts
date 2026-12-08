@@ -14,52 +14,36 @@
 // - cards/README.md: the snippet to paste into a README, every wide card as an <img> with its alt text, which the job
 //   summary shows too. Each <img> has dir="auto", since its alt text may hold names in a right-to-left script;
 // - cards/look.json: the card settings the cards were drawn with and the profile card's login (core's look-file.ts),
-//   for the dashboard's coming Card studio. Never cards.scoped.
+//   for the dashboard's Card studio. Never cards.scoped.
 //
 // Nothing here checks what it draws: read-run.ts runs the leak test on every file it returns, as on the data file, and
 // the card check on every card. A card the renderer itself refuses, or a scoped card that names nothing in the data file, is a problem that
 // stops the run, named by its path or its place in the config, never by a value.
 
 import {
-  activityFigures,
   CARD_NAMES,
-  type CardScope,
-  commitStyleFigures,
   type DataFile,
   LOOK_FILE_PATH,
-  languagesFigures,
   lookFile,
   lookFileText,
   type OutputFile,
-  profileFigures,
-  projectsFigures,
-  pullRequestsFigures,
   type ResolvedConfig,
   resolveCardScope,
-  rhythmFigures,
-  splitFigures,
   TROPHY_GUIDE,
   trophies,
 } from "@tallied/core";
 import {
-  activityCard,
   type CardLook,
   CardRefusedError,
   type CardSpec,
   type CardViolation,
   type CardWidth,
-  commitStyleCard,
   escapeAttribute,
-  languagesCard,
-  profileCard,
-  projectsCard,
-  pullRequestsCard,
   type RemoteSource,
   renderCard,
-  rhythmCard,
-  splitCard,
   trophyTile,
 } from "@tallied/render-cards";
+import { cardLookFor, cardSpecFor } from "@tallied/render-cards/spec";
 import { trophyTileFigures } from "@tallied/render-cards/trophy-figures";
 import { errorKind } from "./error-kind.ts";
 
@@ -69,8 +53,6 @@ export const CARDS_DIR = "cards";
 export const SNIPPET_PATH = `${CARDS_DIR}/README.md`;
 /** Where the trophy tiles go: cards/trophies/<id>.svg. */
 export const TROPHIES_DIR = `${CARDS_DIR}/trophies`;
-
-type CardName = (typeof CARD_NAMES)[number];
 
 export interface DrawInput {
   readonly dataFile: DataFile;
@@ -110,19 +92,11 @@ interface Planned {
 
 export async function drawCards(input: DrawInput): Promise<DrawnCards> {
   const { config } = input;
-  const look = (width: CardWidth): CardLook => ({
-    layout: config.cards.layout,
-    preset: config.cards.preset,
-    mode: config.cards.mode,
-    width,
-    languageMarks: config.cards.languageMarks,
-    languageLogos: config.cards.languageLogos,
-    ...(config.cards.languageColors === undefined ? {} : { languageColors: config.cards.languageColors }),
-  });
+  const look = (width: CardWidth): CardLook => cardLookFor(config.cards, width);
   const problems: string[] = [];
   const planned: Planned[] = CARD_NAMES.map((card) => ({
     path: `${CARDS_DIR}/${card}`,
-    spec: (width) => cardSpec(card, input, undefined, look(width)),
+    spec: (width) => cardSpecFor(card, input.dataFile, input.config, input.login, look(width)),
   }));
   // The same card for the same group or repo is drawn once, under its first place in the list: a repo given once as
   // owner/name and once by node ID resolves to the same key, which the config's own check can't see.
@@ -143,14 +117,14 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
     seen.add(key);
     planned.push({
       path: `${CARDS_DIR}/${entry.card}-${i + 1}`,
-      spec: (width) => cardSpec(entry.card, input, scope, look(width)),
+      spec: (width) => cardSpecFor(entry.card, input.dataFile, input.config, input.login, look(width), scope),
     });
   });
   // The Split card only once its first publish is approved (widening.ts): until then the published config has it off.
   if (config.splitCard) {
     planned.push({
       path: `${CARDS_DIR}/split`,
-      spec: (width) => splitCard(splitFigures(input.dataFile), look(width)),
+      spec: (width) => cardSpecFor("split", input.dataFile, input.config, input.login, look(width)),
     });
   }
 
@@ -197,26 +171,6 @@ export async function drawCards(input: DrawInput): Promise<DrawnCards> {
   files.push({ path: SNIPPET_PATH, text: snippet });
   files.push({ path: LOOK_FILE_PATH, text: lookFileText(lookFile(config, input.login)) });
   return { files, snippet, fonts, repeats, problems };
-}
-
-function cardSpec(card: CardName, input: DrawInput, scope: CardScope | undefined, look: CardLook): CardSpec {
-  const file = input.dataFile;
-  switch (card) {
-    case "profile":
-      return profileCard(profileFigures(file, input.config, input.login, scope), look);
-    case "languages":
-      return languagesCard(languagesFigures(file, input.config, scope), look);
-    case "activity":
-      return activityCard(activityFigures(file, scope), look);
-    case "rhythm":
-      return rhythmCard(rhythmFigures(file, scope), look);
-    case "pull-requests":
-      return pullRequestsCard(pullRequestsFigures(file, scope), look);
-    case "commit-style":
-      return commitStyleCard(commitStyleFigures(file, scope), look);
-    case "projects":
-      return projectsCard(projectsFigures(file, scope), look);
-  }
 }
 
 /** The README snippet: one <img> per wide card, each with its alt text, already escaped for HTML. */

@@ -5,9 +5,9 @@
 //
 // A Shaper reads one face's bytes: the same pinned subset a card embeds, so the widths are the embedded font's.
 
+import { fromBase64 } from "../fonts/base64.ts";
 import {
   createFace,
-  fromBase64,
   HarfBuzzAbort,
   HarfBuzzError,
   type HarfBuzzFace,

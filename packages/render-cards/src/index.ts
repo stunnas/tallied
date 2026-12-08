@@ -14,6 +14,7 @@ export {
   LANGUAGE_MARKS,
   type LanguageColorSource,
   type LanguageLogoRule,
+  type LanguageLogoTable,
   type LanguageMark,
   type Layout,
   type LayoutContext,
@@ -68,11 +69,15 @@ export {
 export { type CardCheck, type CheckOptions, checkCard, checkUserCss } from "./check/check-card.ts";
 export type { CardRule, CardViolation } from "./check/violations.ts";
 export { escapeAttribute, escapeText, unescapeAttribute } from "./escape.ts";
+export { fromBase64, toBase64 } from "./fonts/base64.ts";
+export { sha256Hex } from "./fonts/digest.ts";
 export {
   chooseFace,
   type FaceChoice,
   type FaceRequest,
   FONT_FAMILIES,
+  type FontFiles,
+  readFontFile,
   type SubsetFace,
   subsetFace,
 } from "./fonts/faces.ts";

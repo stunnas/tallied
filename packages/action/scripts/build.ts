@@ -1,17 +1,20 @@
 // Builds the Action bundle, dist/index.js, and the license notices of the third-party code inside it,
 // dist/THIRD-PARTY-LICENSES.txt: each bundled npm package, each vendored file listed in VENDORED, and each inlined part
 // listed in INLINED. It first builds the dashboard (packages/dashboard/scripts/build.ts) into dist/dashboard/, with its
-// own THIRD-PARTY-LICENSES.txt (the npm packages and vendored files bundled into app.js, and the fonts), and writes each
-// dashboard file's SHA-256 to src/dashboard-files.json, which the bundle carries: a run publishes the dashboard and
-// skips the leak test only for files that match it exactly (src/dashboard.ts). CI runs it and fails if any of these
-// files differs from what's committed.
+// own THIRD-PARTY-LICENSES.txt (the npm packages and vendored files bundled into app.js, shared.js and studio.js, the
+// inlined HarfBuzz wasm, the fonts in fonts.css and fonts/, and the credits of the language logos in logos/), and
+// writes each dashboard file's SHA-256 to src/dashboard-files.json, which the bundle carries: a run publishes the
+// dashboard and skips the leak test only for files that match it exactly (src/dashboard.ts). It also writes each
+// language's logo file to src/dashboard-logos.json, by which a run publishes only its data file's languages' logos. CI
+// runs it and fails if dist/ or src/dashboard-files.json differs from what's committed; a stale
+// src/dashboard-logos.json fails dashboard.test.ts instead.
 //
 // Usage: bun run build (from the repo root)
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { buildDashboard, dashboardFonts, TAILWIND } from "../../dashboard/scripts/build.ts";
+import { dirname, join, relative } from "node:path";
+import { buildDashboard, dashboardFonts, shippedFontFamilies, TAILWIND } from "../../dashboard/scripts/build.ts";
 
 const DIST = "packages/action/dist";
 
@@ -87,6 +90,16 @@ function noticesOf(bundle: string, allVendored: boolean): { readonly parts: stri
     console.error(`${moduleComments - packageComments} bundled module(s) under node_modules don't name a package.`);
     process.exit(1);
   }
+  // Every other module must be the repo's own (packages/ or tokens/): anything else, such as a polyfill Bun bundles for a
+  // Node built-in (its comment is `// node:crypto`), has no notice here, so it fails the build rather than ship
+  // uncredited, and a browser bundle that reaches Node-only code is caught.
+  const foreign = [...bundle.matchAll(/^\/\/ (\S+)$/gm)]
+    .map((m) => m[1] ?? "")
+    .filter((path) => !/^(node_modules|packages|tokens)\//.test(path));
+  if (foreign.length > 0) {
+    console.error(`Bundled module(s) with no notice, neither a package nor the repo's own: ${[...new Set(foreign)]}`);
+    process.exit(1);
+  }
   const notices = folders.map((folder) => packageNotice(folder));
   // A vendored file shows up in the bundle as its own `// <path>` module comment.
   const vendored = VENDORED.filter((v) => {
@@ -123,6 +136,13 @@ const fonts = dashboardFonts().map(
   ({ family, file, license }) =>
     `${family} (${relative(".", file).replaceAll("\\", "/")}), embedded unchanged in fonts.css\n\n${readFileSync(license, "utf8").trim()}\n`,
 );
+// The Card studio's fonts (fonts/<sha256>.txt): every family render-cards ships, unchanged, each with its license.
+const studioFonts = shippedFontFamilies().map(
+  ({ family, license }) =>
+    // IBM Plex's license files have Windows line endings: as LF, the notices match byte for byte however git checks
+    // them out (.gitattributes keeps dist/dashboard/ on LF), so their recorded SHA-256 holds.
+    `${family} (${relative(".", dirname(license)).replaceAll("\\", "/")}/), in fonts/ as base64, unchanged, for the Card studio\n\n${readFileSync(license, "utf8").replaceAll("\r\n", "\n").trim()}\n`,
+);
 const dashboardFiles = new Map(dashboard.files);
 dashboardFiles.set(
   "THIRD-PARTY-LICENSES.txt",
@@ -131,16 +151,20 @@ dashboardFiles.set(
     ...dashboardNotices.parts,
     packageNotice(TAILWIND, "its reset and utility rules compiled into app.css"),
     ...fonts,
+    ...studioFonts,
   ].join(RULE),
 );
 rmSync(DASHBOARD, { recursive: true, force: true });
 mkdirSync(DASHBOARD, { recursive: true });
 const hashes: Record<string, string> = {};
 for (const [name, text] of [...dashboardFiles].sort(([a], [b]) => a.localeCompare(b))) {
+  mkdirSync(dirname(join(DASHBOARD, name)), { recursive: true });
   writeFileSync(join(DASHBOARD, name), text);
   hashes[name] = createHash("sha256").update(text).digest("hex");
 }
 writeFileSync("packages/action/src/dashboard-files.json", `${JSON.stringify(hashes, null, 2)}\n`);
+// Each language's logo file in dist/dashboard/logos/, so a run publishes only its data file's languages' (dashboard.ts).
+writeFileSync("packages/action/src/dashboard-logos.json", `${JSON.stringify(dashboard.logos, null, 2)}\n`);
 
 const result = await Bun.build({
   entrypoints: ["packages/action/src/entry.ts"],

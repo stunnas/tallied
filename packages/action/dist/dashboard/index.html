@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <title>Tallied</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -17,6 +17,8 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- app.js imports shared.js (React and core, which the Card studio's studio.js shares): fetch both at once. -->
+    <link rel="modulepreload" href="shared.js" />
     <script type="module" src="app.js"></script>
   </body>
 </html>

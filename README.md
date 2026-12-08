@@ -33,8 +33,9 @@ Pages site:
 - **A ready-made snippet** to paste into your profile README.
 - **A dashboard** at `dashboard/` on your site, which the site's own address opens: a read-only overview of your year,
   with each stat card and a few of its figures beside it, and a Trophies tab with every trophy's tile, earned or not,
-  filtered by whether you've earned it and by card. It's the same page for everyone and holds none of your data: it
-  reads `tallied.json`, the cards, their snippet and the trophy tiles when someone opens it.
+  filtered by whether you've earned it and by card, and a Card studio that draws your cards in any layout, preset, mode
+  and width. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
+  snippet, the trophy tiles and the card settings (`cards/look.json`) when someone opens it.
 - **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
 ## Get started
@@ -509,7 +510,7 @@ holds back is drawn at level 0), for the dashboard's Trophies tab; the snippet l
 `cards/README.md`, also at the end of the job summary, is the snippet to paste into a README: an `<img>` of every wide
 card, loaded from the Pages site, with its alt text. `cards/look.json` holds the card settings the cards were drawn with
 (the look, the language settings, the profile card's trophy picks and login; never `cards.scoped`), for the dashboard's
-Card studio, coming next, which will draw the same cards in other looks; its schema is
+Card studio, which draws the same cards in other looks ("The dashboard" below); its schema is
 [`packages/core/schemas/tallied-look.schema.json`](packages/core/schemas/tallied-look.schema.json).
 Every card, trophy tile and the look file goes through the leak test, as the data file does, and every card and tile
 through the card check. The leak test reads each card without the fonts its renderer embedded (only those exact `data:` URLs, inside `url("…")`): their
@@ -538,8 +539,23 @@ grid sizes, the glow, glass and unearned-trophy amounts) from the
 token file's `dashboard` group. It's the same for every
 user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
 takes each card's alt text from `cards/README.md`. Its Trophies tab works out each trophy's level with core's own
-`trophies()` and shows the run's tile for it. It loads nothing from anywhere but the site itself: its fonts are
-embedded, and a Content-Security-Policy allows only the site's own files. Its files are built into
+`trophies()` and shows the run's tile for it.
+
+Its Card studio, at `dashboard/#studio`, draws your cards in the browser with Tallied's own renderer, from
+`tallied.json` and the card settings the run drew with (`cards/look.json`), in any card, layout, preset, mode and
+width. It's its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
+are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
+(about 4.9 MB), and the studio fetches only the chosen preset's. The language logos aren't in the script: each is its
+own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
+so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every font and logo
+against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's owner. A
+character no preset face covers (Chinese, Japanese, Korean, Arabic, Hebrew, emoji) is drawn in the reader's own fonts
+there, so those lines can differ a little from the run's card, which downloads fonts for them.
+
+The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and a
+Content-Security-Policy allows only the site's own files. It also allows `'wasm-unsafe-eval'`, so the studio can compile
+HarfBuzz's WebAssembly, which ships inside `studio.js`, and `blob:` images, the cards the studio draws. Its files are
+built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
 `packages/action/src/dashboard-files.json`, which the bundle carries (`packages/action/src/dashboard.ts`). One of
 them, `site-index.html`, is published at the site's root as `index.html` instead: it sends the site's own address to
@@ -547,8 +563,9 @@ them, `site-index.html`, is published at the site's root as `index.html` instead
 
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
-Trophies tab's tiles and filters, the site's own address opening the dashboard, alt
-texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
+Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards,
+loading its script only when it opens, fetching only your languages' logos, and saying so when a card can't be drawn
+or its script can't load, the page's title and focus as it changes, alt texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
