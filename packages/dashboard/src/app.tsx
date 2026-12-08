@@ -460,7 +460,7 @@ export function App() {
         </Quietly>
       )}
       <div
-        className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-9 wide:pt-6 wide:pb-8 ${
+        className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-7 wide:pt-6 wide:pb-8 ${
           page === "studio" ? FITS.frame : ""
         }`}
       >

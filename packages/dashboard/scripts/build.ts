@@ -193,6 +193,15 @@ export function dashboardTokens() {
       "thumb-dimmed",
       "backdrop-scrim",
     ] as const),
+    // The chosen preset's size on the wheel, a percent of the heading style's: larger, so it's past 100.
+    presetChosen: (() => {
+      const n = number(
+        "tallied.studio.preset-chosen",
+        (ext["tallied.studio"] as Record<string, unknown>)["preset-chosen"],
+      );
+      if (n < 100 || n > 200) throw new Error("tallied.studio.preset-chosen isn't between 100 and 200.");
+      return n;
+    })(),
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
     studioMinHeight: d("studio-min-height"),
     studioMinHeightWide: d("studio-min-height-wide"),
@@ -312,6 +321,7 @@ export function tailwindTheme(): string {
     `  --dimmed: ${t.studio.dimmed}%;`,
     `  --thumb-dimmed: ${t.studio["thumb-dimmed"] / 100};`,
     `  --backdrop-scrim: ${t.studio["backdrop-scrim"]}%;`,
+    `  --preset-chosen: ${t.presetChosen / 100};`,
     ...MOTION_DURATIONS.map((step) => `  --duration-${step}: ${milliseconds(`duration.${step}`)}ms;`),
     ...MOTION_EASES.map((name) => `  --ease-${name}: cubic-bezier(${cubicBezier(`ease.${name}`).join(", ")});`),
     `  --ease-preset-pop: cubic-bezier(${t.presetPop.join(", ")});`,

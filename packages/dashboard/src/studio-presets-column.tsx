@@ -214,7 +214,7 @@ export function PresetColumn({
                 onClick={() => onChange(p)}
                 className={`preset-row flex cursor-pointer items-center gap-3 whitespace-nowrap type-heading ${
                   jumps ? "preset-row-jump" : ""
-                } ${chosen ? "" : "text-muted"} ${distance > SHOWN ? "pointer-events-none opacity-0" : ""}`}
+                } ${chosen ? "preset-row-chosen" : "text-muted"} ${distance > SHOWN ? "pointer-events-none opacity-0" : ""}`}
                 // Its place on the wheel, worked out here; and token colors, which no class can name: the chosen
                 // preset's accent, and its dot.
                 style={

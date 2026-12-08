@@ -82,6 +82,8 @@ describe("tailwindTheme", () => {
       "--segment-fill: 8%;",
       "--dimmed: 60%;",
       "--thumb-dimmed: 0.55;",
+      "--backdrop-scrim: 65%;",
+      "--preset-chosen: 1.4;",
       "--duration-base: 200ms;",
       "--ease-standard: cubic-bezier(0.2, 0, 0, 1);",
       "--ease-preset-pop: cubic-bezier(0.34, 1.4, 0.64, 1);",

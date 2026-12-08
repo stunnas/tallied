@@ -90,7 +90,7 @@
   margin-top: calc(var(--spacing-preset-row) / -2);
   transform-origin: left center;
   transform: translate(calc(var(--spacing-preset-arc) * var(--reach)), calc(var(--offset) * var(--spacing-preset-row)))
-    scale(var(--scale));
+    scale(calc(var(--scale) * var(--pop, 1)));
   transition:
     transform var(--duration-base) var(--ease-preset-pop),
     opacity var(--duration-base) var(--ease-standard),
@@ -104,10 +104,102 @@
   transition: none;
 }
 
+/* The chosen preset on the wheel: larger than the heading style it's drawn in, by the token file's amount, so it pops
+   as it turns in. */
+@utility preset-row-chosen {
+  --pop: var(--preset-chosen);
+}
+
+/* A toast comes up from the bottom and leaves to the right (or the way it was swiped), as Radix's states mark it. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--radix-toast-swipe-end-x, 100%));
+  }
+}
+
+@utility toast-motion {
+  &[data-state="open"] {
+    animation: toast-in var(--duration-slow) var(--ease-enter);
+  }
+  &[data-state="closed"] {
+    animation: toast-out var(--duration-base) var(--ease-exit) forwards;
+  }
+  &[data-swipe="move"] {
+    transform: translateX(var(--radix-toast-swipe-move-x));
+  }
+  &[data-swipe="cancel"] {
+    transform: translateX(0);
+    transition: transform var(--duration-base) var(--ease-standard);
+  }
+  /* As specific as the states above, and after them, so it wins. */
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state],
+    &[data-swipe] {
+      animation: none;
+      transition: none;
+    }
+  }
+}
+
+/* A menu or popover grows in from its button and fades out, from the side Radix places it on. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@utility pop-motion {
+  transform-origin: var(
+    --radix-popover-content-transform-origin,
+    var(--radix-dropdown-menu-content-transform-origin, top)
+  );
+  &[data-state="open"] {
+    animation: pop-in var(--duration-base) var(--ease-enter);
+  }
+  &[data-state="closed"] {
+    animation: pop-out var(--duration-fast) var(--ease-exit) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state] {
+      animation: none;
+    }
+  }
+}
+
 /* An animated background behind the dashboard (backdrop-layer.tsx): the page color lies over it by the token file's
    amount, so the text over it keeps its contrast, and the page's own glow steps aside while it's there. */
 @utility backdrop-scrim {
   background: color-mix(in srgb, var(--page) var(--backdrop-scrim), transparent);
+}
+
+/* Over an animated background, the quieter text (labels, the layouts not chosen, the presets beside the chosen one)
+   has a halo of the page color, so the pattern behind doesn't break it up. */
+:root[data-backdrop] :is(.text-muted, .dimmed) {
+  text-shadow:
+    0 0 var(--spacing-2) var(--page),
+    0 0 var(--spacing-3) var(--page);
+}
+
+/* Over an animated background, a toggle track is glass, as the buttons beside it are, so its choices stay readable. */
+:root[data-backdrop] .segment-track {
+  background: color-mix(in srgb, var(--card) var(--glass-fill), transparent);
+  backdrop-filter: blur(var(--glass-blur));
 }
 
 :root[data-backdrop] .stage-glow {

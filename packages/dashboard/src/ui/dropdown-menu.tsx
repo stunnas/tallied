@@ -22,7 +22,7 @@ export function DropdownMenuContent({
         align={align}
         sideOffset={8}
         aria-label={label}
-        className="z-20 flex min-w-48 flex-col gap-1 rounded-lg border border-border bg-card p-2 text-text shadow-2"
+        className="pop-motion z-20 flex min-w-48 flex-col gap-1 rounded-lg border border-border bg-card p-2 text-text shadow-2"
       >
         {children}
       </Primitive.Content>

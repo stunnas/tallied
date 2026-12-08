@@ -41,7 +41,7 @@ export function PopoverContent({
         aria-label={label}
         collisionPadding={16}
         onKeyDown={tabOut}
-        className="z-20 w-screen max-w-preset-menu rounded-lg border border-border bg-card p-3 text-text shadow-2"
+        className="pop-motion z-20 w-screen max-w-preset-menu rounded-lg border border-border bg-card p-3 text-text shadow-2"
       >
         {children}
       </Primitive.Content>

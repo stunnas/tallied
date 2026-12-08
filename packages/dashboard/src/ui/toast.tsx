@@ -32,7 +32,7 @@ export function Toast({
       open={open}
       onOpenChange={onOpenChange}
       {...(duration === undefined ? {} : { duration })}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-text shadow-2"
+      className="toast-motion flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-text shadow-2"
     >
       <div className="flex items-start justify-between gap-3">
         <Primitive.Title className="type-label">{title}</Primitive.Title>

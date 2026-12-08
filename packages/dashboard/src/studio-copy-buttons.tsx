@@ -38,6 +38,8 @@ export function CopyButtons({
   readonly settings?: string;
 }) {
   const [shown, setShown] = useState<Shown | undefined>(undefined);
+  // The toast stays mounted once shown, so it can animate out when it closes.
+  const [open, setOpen] = useState(false);
   const text = useRef<HTMLTextAreaElement>(null);
 
   const copy = (what: Copy, value: string) =>
@@ -48,7 +50,10 @@ export function CopyButtons({
         () => true,
         () => false,
       )
-      .then((copied) => setShown((was) => ({ what, text: value, copied, count: (was?.count ?? 0) + 1 })));
+      .then((copied) => {
+        setShown((was) => ({ what, text: value, copied, count: (was?.count ?? 0) + 1 }));
+        setOpen(true);
+      });
 
   // Not copied: the text is selected, ready for the reader's own copy.
   useEffect(() => {
@@ -101,10 +106,8 @@ export function CopyButtons({
       {shown === undefined ? null : (
         <Toast
           key={shown.count}
-          open
-          onOpenChange={(open) => {
-            if (!open) setShown(undefined);
-          }}
+          open={open}
+          onOpenChange={setOpen}
           // Not copied: it stays until closed, so there's time to copy by hand.
           duration={shown.copied ? 6000 : Number.POSITIVE_INFINITY}
           title={shown.copied ? `Copied the ${shown.what}` : "Your browser didn't allow copying: copy it from here"}
