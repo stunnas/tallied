@@ -2750,7 +2750,7 @@ Apache License
 
 --------------------------------------------------------------------------------
 
-React Bits' CRTWarp, by David Haz, used as part of the Card studio's backgrounds (packages/dashboard/src/backgrounds/react-bits/CRTWarp.tsx)
+React Bits' CRTWarp, by David Haz, used as part of the dashboard's backgrounds (packages/dashboard/src/backgrounds/react-bits/CRTWarp.tsx)
 
 MIT + Commons Clause License Condition v1.0
 
@@ -2784,7 +2784,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-React Bits' PixelBlast, by David Haz, used as part of the Card studio's backgrounds (packages/dashboard/src/backgrounds/react-bits/PixelBlast.tsx)
+React Bits' PixelBlast, by David Haz, used as part of the dashboard's backgrounds (packages/dashboard/src/backgrounds/react-bits/PixelBlast.tsx)
 
 MIT + Commons Clause License Condition v1.0
 
@@ -2818,7 +2818,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-React Bits' FaultyTerminal, by David Haz, used as part of the Card studio's backgrounds (packages/dashboard/src/backgrounds/react-bits/FaultyTerminal.tsx)
+React Bits' FaultyTerminal, by David Haz, used as part of the dashboard's backgrounds (packages/dashboard/src/backgrounds/react-bits/FaultyTerminal.tsx)
 
 MIT + Commons Clause License Condition v1.0
 
