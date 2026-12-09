@@ -551,10 +551,10 @@ clipboard.
 
 Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far),
 read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in shared commits,
-excluded paths) marked so. Nothing a visitor brings can change it. Editing comes with signing in, which reads your
-real `tallied.yml` from GitHub; its parts already here are core's `editConfig`, which changes a field and keeps the
-rest of the file's comments, key order, quoting, indentation and line endings, and the draft each edit is checked into
-by `readConfig`, the reader the run uses. Settings is its own script, `settings.js`, with the YAML library, loaded only
+excluded paths) marked so. Nothing a visitor brings can change it. Editing isn't here yet: it's planned with signing
+in, which will read your real `tallied.yml` from GitHub. Its parts already built are core's `editConfig`, which changes
+a field and keeps the rest of the file's comments, key order, quoting, indentation and line endings, and `readConfig`,
+the reader the run uses, which will check each edit. Settings is its own script, `settings.js`, with the YAML library, loaded only
 when it opens, and `controls.js` holds the menus and popovers it shares with the Card studio.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others

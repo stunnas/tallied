@@ -17,7 +17,7 @@ import {
   publishedShown,
   type Shown,
 } from "./settings-draft.ts";
-import { Advanced, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
 
 /** Names this file's chunk for the dashboard's build (scripts/bundle.ts), which gives it a fixed name. */
 export const CHUNK = "tallied:settings";
@@ -37,7 +37,7 @@ function summary(section: Section, shown: Shown): string {
       return shown.timezone ?? "UTC";
     case "advanced":
       return shown.exclude === undefined
-        ? "Not published"
+        ? NOT_PUBLISHED
         : shown.exclude.length === 1
           ? "1 excluded path"
           : `${shown.exclude.length} excluded paths`;

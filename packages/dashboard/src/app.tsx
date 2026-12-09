@@ -1,8 +1,8 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only:
-// Settings edits a draft only in the browser, and signing in is planned.
+// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only;
+// editing Settings as a draft is planned, after signing in.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -416,7 +416,7 @@ export function App() {
   const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
   // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
-  // memory holds it.
+  // memory holds it. Nothing opens one yet: it stays undefined until signing in, planned next, sets it.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);

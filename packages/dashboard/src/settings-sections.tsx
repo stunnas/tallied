@@ -1,7 +1,8 @@
 // Settings' sections, each a list of rows: a setting's name, what it does, where it is in tallied.yml, and its control.
 // On published settings a value the site publishes shows as text, and one it doesn't says "Not published"; the
 // controls take `disabled` for read-only values to come, which keeps them announced. Every change is a ConfigEdit for
-// the draft (settings-draft.ts), which keeps the rest of the file as written.
+// the draft (settings-draft.ts), which keeps the rest of the file as written; the draft opens after signing in,
+// planned next, so for now the controls show only on a draft.
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import { Command } from "cmdk";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
 export type OnEdit = (edits: readonly ConfigEdit[]) => void;
 
-const NOT_PUBLISHED = "Not published";
+export const NOT_PUBLISHED = "Not published";
 
 /** A text field: on the card's fill with a border, the touch height on phones and the tab height beside a pointer. */
 const FIELD =
