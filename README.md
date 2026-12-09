@@ -33,8 +33,9 @@ Pages site:
 - **A ready-made snippet** to paste into your profile README.
 - **A dashboard** at `dashboard/` on your site, which the site's own address opens: a read-only overview of your year,
   with each stat card and a few of its figures beside it, and a Trophies tab with every trophy's tile, earned or not,
-  filtered by whether you've earned it and by card, and a Card studio that draws your cards in any layout, preset, mode
-  and width. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
+  filtered by whether you've earned it and by card, a Card studio that draws your cards in any layout, preset, mode
+  and width, and Settings, which shows your published settings and lets you try changes to your `tallied.yml` as a
+  draft. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
   snippet, the trophy tiles and the card settings (`cards/look.json`) when someone opens it.
 - **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
@@ -549,6 +550,15 @@ publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tall
 button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
 clipboard.
 
+Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far).
+Anyone sees what your site publishes, which can't change there; what it doesn't publish (a group's repos, repos you
+don't own, lines in shared commits, excluded paths) says so. Open or paste your `tallied.yml` and it becomes a draft
+in that browser tab: each change goes through core's `editConfig`, which keeps the rest of the file as you wrote it,
+comments included, and is checked by `readConfig`, the same reader the run uses, so a problem shows where it is as you
+type. A file the run would refuse doesn't open. The draft is never stored or sent: closing the tab or Discard drops
+it, and nothing saves it yet. Settings is its own script, `settings.js`, with the YAML library, loaded only when it
+opens.
+
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
 are Shape waves (Tallied's own), Pixel blast, Faulty terminal and the page's glow, which is still and costs nothing (the
 menu says so, as the way to stop the motion). The animated ones take the studio's chosen preset's colors (elsewhere,
@@ -584,7 +594,8 @@ Trophies tab's tiles and filters, the site's own address opening the dashboard, 
 and searching its presets (drawing only where a quick run of steps stops), copying a card's line and its settings, its
 filmstrip (and a picture that can't be drawn), fitting a desktop window, the Background and Theme menus (and every
 background holding still with reduced motion), loading its script only when it opens, fetching only your languages'
-logos, and saying so when a card can't be drawn or its script can't load, the page's title and focus as it changes, alt
+logos, and saying so when a card can't be drawn or its script can't load, Settings' published settings and its draft
+(opening a pasted file, each edit checked, a problem named where it is, Discard, and its script loaded only there), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 

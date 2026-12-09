@@ -174,7 +174,9 @@ export {
   MAX_LOOK_FILE_BYTES,
   readLookFile,
 } from "./schema/look-file.ts";
-export { MAX_CONFIG_BYTES, readConfig } from "./schema/read-config.ts";
+// tallied.yml's reader and editor have entry points of their own (@tallied/core/read-config and
+// @tallied/core/edit-config), not this index: a browser script that imports the index then never carries the YAML
+// library unless it reads tallied.yml itself.
 export { type DataFileRead, MAX_DATA_FILE_BYTES, readDataFile } from "./schema/read-data-file.ts";
 export { isCalendarDate } from "./schema/rules.ts";
 export { checkVersion, fileVersion, SCHEMA_VERSION, type VersionCheck } from "./schema/version.ts";

@@ -3,6 +3,7 @@
 import { isAlias, parseDocument, visit } from "yaml";
 import { cardPickIssues } from "./card-rules.ts";
 import { type Config, ConfigSchema, groupLabels, type ResolvedConfig, resolveConfig } from "./config.ts";
+import { CONFIG_YAML } from "./edit-config.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
 import { isTimeZone, publishingIssues, repoKey } from "./rules.ts";
 import { fileVersion, versionIssue } from "./version.ts";
@@ -15,7 +16,7 @@ export function readConfig(text: string): Parsed<ResolvedConfig> {
     return fail("", `is larger than ${MAX_CONFIG_BYTES} bytes`);
   }
   // YAML 1.2 core schema only (no custom tags), duplicate keys rejected.
-  const document = parseDocument(text, { version: "1.2", schema: "core", uniqueKeys: true, merge: false });
+  const document = parseDocument(text, CONFIG_YAML);
   // Warnings count too: an unknown tag, for example, would otherwise quietly become a plain string.
   const problems = [...document.errors, ...document.warnings];
   if (problems.length > 0) {

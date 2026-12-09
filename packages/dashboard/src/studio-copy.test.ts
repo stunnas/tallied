@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { lookFile, readConfig, SCHEMA_VERSION } from "@tallied/core";
+import { lookFile, SCHEMA_VERSION } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
 import { config } from "@tallied/core/test-data";
 import { settingsFor, snippetFor } from "./studio-copy.ts";
 

@@ -1,7 +1,8 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens. Every page is public and read-only; Settings and signing in are planned.
+// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only:
+// Settings edits a draft only in the browser, and signing in is planned.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -84,9 +85,12 @@ function Mark() {
   );
 }
 
-/** The page the dashboard shows: the Overview, or the Card studio at #studio (a static site routes by its hash). */
-type Page = "overview" | "studio";
-const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : "overview");
+/**
+ * The page the dashboard shows: the Overview, the Card studio at #studio, or Settings at #settings (a static site
+ * routes by its hash).
+ */
+type Page = "overview" | "studio" | "settings";
+const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : hash === "#settings" ? "settings" : "overview");
 
 /** The classes that make the studio's page the window's height, with nothing to scroll, where it fits. */
 const FITS = {
@@ -96,12 +100,20 @@ const FITS = {
 } as const;
 
 /** The page's title, for the tab and the history entry. */
-const TITLES: Readonly<Record<Page, string>> = { overview: "Tallied", studio: "Card studio · Tallied" };
+const TITLES: Readonly<Record<Page, string>> = {
+  overview: "Tallied",
+  studio: "Card studio · Tallied",
+  settings: "Settings · Tallied",
+};
 
 // The Card studio's code (the card renderer and HarfBuzz) is its own file, studio.js, loaded when it opens:
 // fetched as soon as the page is the studio, beside its data, rather than once the data is in.
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
+
+// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens.
+const loadSettings = () => import("./settings.tsx");
+const Settings = lazy(loadSettings);
 
 // An animated background is its own file too, backdrop.js, fetched the first time one is shown (CRT warp, by default)
 // and never with the glow picked from the start. It's fetched as the page starts, beside app.js's own work, rather
@@ -165,6 +177,13 @@ function Header({
           className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:selected`}
         >
           Card studio
+        </a>
+        <a
+          href="#settings"
+          aria-current={page === "settings" ? "page" : undefined}
+          className={`${TOUCH} rounded-full px-5 py-3 type-label text-muted no-underline aria-[current=page]:selected`}
+        >
+          Settings
         </a>
       </nav>
       <span className="flex justify-end gap-3 wide:col-start-3 wide:row-start-1">
@@ -424,10 +443,12 @@ export function App() {
     document.title = TITLES[page];
   }, [page]);
   useEffect(() => {
-    // The look is for the studio, and for an animated background, which takes its preset's colors on the Overview.
-    if ((page !== "studio" && backdrop === "glow") || look !== undefined) return;
-    // The boundary shows the failure when the studio renders; this only starts the download early.
+    // The boundaries show a failure when the page renders; this only starts the download early.
     if (page === "studio") loadStudio().catch(() => undefined);
+    if (page === "settings") loadSettings().catch(() => undefined);
+    // The look is for the studio and Settings, and for an animated background, which takes its preset's colors on the
+    // Overview.
+    if ((page === "overview" && backdrop === "glow") || look !== undefined) return;
     // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void loadLook(lookUrl(here()), here())
       .catch((error: unknown): LookLoaded => {
@@ -473,7 +494,7 @@ export function App() {
         <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
           className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
-          aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
+          aria-busy={loaded === undefined || (page !== "overview" && look === undefined)}
         >
           {loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
@@ -485,6 +506,19 @@ export function App() {
             <p className="type-label-mono text-muted">Reading cards/look.json</p>
           ) : !look.ok ? (
             <Problem problem={look.problem} hint={look.hint} />
+          ) : page === "settings" ? (
+            <Boundary
+              fallback={
+                <Problem
+                  problem="Settings couldn't be loaded."
+                  hint="Reload the page: a run may have published a new dashboard since it opened."
+                />
+              }
+            >
+              <Suspense fallback={<p className="type-label-mono text-muted">Loading Settings</p>}>
+                <Settings file={loaded.file} look={look.look} focusHeading={moved} />
+              </Suspense>
+            </Boundary>
           ) : (
             <Boundary
               fallback={

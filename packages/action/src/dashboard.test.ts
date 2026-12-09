@@ -31,9 +31,11 @@ describe("the built dashboard", () => {
         "app.css",
         "app.js",
         "backdrop.js",
+        "controls.js",
         "fonts.css",
         "icon.svg",
         "index.html",
+        "settings.js",
         "shared.js",
         "site-index.html",
         "studio.js",
@@ -69,7 +71,7 @@ describe("the built dashboard", () => {
   });
 
   test("its scripts carry no logo: every logo's drawing stays in logos/", () => {
-    const scripts = ["app.js", "shared.js", "studio.js", "backdrop.js"].map((name) =>
+    const scripts = ["app.js", "shared.js", "studio.js", "settings.js", "controls.js", "backdrop.js"].map((name) =>
       readFileSync(new URL(name, DIST), "utf8"),
     );
     // Every path a logo draws, long enough not to turn up by chance.

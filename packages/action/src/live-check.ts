@@ -16,7 +16,8 @@
 // fixed, past span must match KNOWN exactly. Those days can't change, so a mismatch means GitHub, or Tallied's reading
 // of it, changed.
 
-import { readConfig, readDataFile } from "@tallied/core";
+import { readDataFile } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
 import {
   type Client,
   type CollectInput,
