@@ -1,9 +1,9 @@
-// Settings' draft of tallied.yml. Until the owner opens their tallied.yml, Settings shows what the site publishes and
-// nothing can change: the approved settings in tallied.json, which leave out repos you don't own, lines in shared
-// commits and excluded paths. Once a file is opened, the page edits a draft of it in this browser: each edit goes
-// through core's editConfig, so the rest of the file keeps its comments, order and indentation, and each result is
-// checked by core's readConfig, the reader the run uses. The draft lives in the page's memory only, across its pages:
-// nothing is stored or sent, and Discard, a reload or closing the tab drops it.
+// Settings' draft of tallied.yml. Signed out, Settings shows what the site publishes and nothing can change: the
+// approved settings in tallied.json, which leave out repos you don't own, lines in shared commits and excluded paths.
+// Signed in (planned next), the owner's tallied.yml, read from GitHub, opens as a draft here: each edit goes through
+// core's editConfig, so the rest of the file stays as written, and each result is checked by core's readConfig, the
+// reader the run uses. The draft lives in the page's memory only, across its pages: Discard, a reload or closing the
+// tab drops it.
 import type { DataFile, Issue, ResolvedConfig } from "@tallied/core";
 // Straight from their files, not core's index, so tallied.yml's reader and the YAML library it brings go in
 // settings.js only: through the index, the build would put them in the script every page loads.

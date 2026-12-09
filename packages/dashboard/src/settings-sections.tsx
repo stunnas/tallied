@@ -13,7 +13,7 @@ import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
 export type OnEdit = (edits: readonly ConfigEdit[]) => void;
 
-const NOT_PUBLISHED = "Not published: open your tallied.yml to see it.";
+const NOT_PUBLISHED = "Not published";
 
 /** A text field: on the card's fill with a border, the touch height on phones and the tab height beside a pointer. */
 const FIELD =

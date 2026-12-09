@@ -1,10 +1,10 @@
-// Settings: tallied.yml as a form, one section at a time. Anyone can read what the site publishes here; the owner opens
-// their tallied.yml (from a file or pasted) to make a draft, which every edit checks with the run's own reader
-// (settings-draft.ts). Nothing is saved or sent from here: Copy YAML and saving come later, so for now Discard is the
-// only control that ends a draft. The draft itself is app.tsx's, so it stays while the reader visits the other pages.
-// app.tsx loads this file only when Settings opens, so tallied.yml's reader stays out of the other pages' scripts.
+// Settings: tallied.yml as a form, one section at a time. Signed out, it's read-only: it shows what the site publishes
+// (tallied.json), and nothing a visitor brings can change it. Signing in, planned next, reads the owner's real
+// tallied.yml from GitHub into a draft that every edit checks with the run's own reader (settings-draft.ts), and the
+// draft's controls here (Discard, its problems, the sections' edits) are for that. The draft is app.tsx's, so it stays
+// while the reader visits the other pages. app.tsx loads this file only when Settings opens, so tallied.yml's reader
+// stays out of the other pages' scripts.
 import type { DataFile, Issue } from "@tallied/core";
-import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
 import {
@@ -13,13 +13,11 @@ import {
   draftShown,
   editDraft,
   messageOf,
-  openDraft,
   placeOf,
   publishedShown,
   type Shown,
 } from "./settings-draft.ts";
 import { Advanced, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 
 /** Names this file's chunk for the dashboard's build (scripts/bundle.ts), which gives it a fixed name. */
 export const CHUNK = "tallied:settings";
@@ -56,7 +54,7 @@ export default function Settings({
   focusHeading,
 }: {
   readonly file: DataFile;
-  /** The draft, kept by app.tsx across pages, or undefined while Settings shows what's published. */
+  /** The signed-in owner's draft, kept by app.tsx across pages, or undefined while Settings shows what's published. */
   readonly draft: Draft | undefined;
   readonly onDraft: (update: (now: Draft | undefined) => Draft | undefined) => void;
   /** Whether to move focus to the heading when Settings opens, as it does when the reader comes from another page. */
@@ -67,8 +65,8 @@ export default function Settings({
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
   }, [focusHeading]);
-  // Opening a draft or discarding one replaces the button that did it, so focus goes to the heading, from where the
-  // status line and the next control follow, rather than to the page's start.
+  // Discarding a draft takes away the button that did it, as opening one will take away the sign-in button, so focus
+  // goes to the heading, from where the status line and the next control follow, rather than to the page's start.
   const hadDraft = useRef(draft !== undefined);
   useEffect(() => {
     if (hadDraft.current !== (draft !== undefined)) heading.current?.focus();
@@ -86,9 +84,7 @@ export default function Settings({
           </h1>
           <DraftStatus draft={draft} />
         </div>
-        {draft === undefined ? (
-          <OpenFile onOpen={(opened) => onDraft(() => opened)} />
-        ) : (
+        {draft === undefined ? null : (
           <button type="button" className={BUTTON} onClick={() => onDraft(() => undefined)}>
             Discard
           </button>
@@ -142,7 +138,7 @@ function DraftStatus({ draft }: { readonly draft: Draft | undefined }) {
   const dirty = useMemo(() => draft !== undefined && changed(draft), [draft]);
   const text =
     draft === undefined
-      ? "Published settings · open your tallied.yml to change them"
+      ? "Published settings · read-only"
       : draft.issues.length > 0
         ? `Draft · ${draft.issues.length === 1 ? "1 problem" : `${draft.issues.length} problems`}`
         : `Draft · ${dirty ? "Changed" : "No changes"} · checked as the run checks it, as you type`;
@@ -150,89 +146,6 @@ function DraftStatus({ draft }: { readonly draft: Draft | undefined }) {
     <p role="status" className="type-label-mono text-muted">
       {text}
     </p>
-  );
-}
-
-/**
- * Open the owner's tallied.yml, from a file or pasted, as a draft. A file the run would refuse says why instead: under
- * the buttons for a picked file, and inside the paste panel for a pasted one, so the panel doesn't cover it.
- */
-function OpenFile({ onOpen }: { readonly onOpen: (draft: Draft) => void }) {
-  const [refused, setRefused] = useState<{ readonly from: "file" | "paste"; readonly issues: readonly Issue[] }>();
-  const [pasted, setPasted] = useState("");
-  const [pasting, setPasting] = useState(false);
-  const tryOpen = (text: string, from: "file" | "paste") => {
-    const opened = openDraft(text);
-    if (opened.ok) {
-      setRefused(undefined);
-      setPasting(false);
-      onOpen(opened.draft);
-    } else setRefused({ from, issues: opened.issues });
-  };
-  const lead = "That file doesn't pass the checks the run makes, so it can't open:";
-  return (
-    <div className="flex flex-col gap-3 wide:items-end">
-      <div className="flex flex-wrap gap-3">
-        <label className={`${BUTTON} has-focus-visible:outline-2 has-focus-visible:outline-accent`}>
-          Open tallied.yml
-          <input
-            type="file"
-            accept=".yml,.yaml"
-            className="sr-only"
-            onChange={(event) => {
-              const picked = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (picked === undefined) return;
-              // readConfig refuses a larger file anyway; this saves reading one into memory first.
-              if (picked.size > MAX_CONFIG_BYTES) {
-                setRefused({
-                  from: "file",
-                  issues: [{ path: "", message: `is larger than ${MAX_CONFIG_BYTES} bytes` }],
-                });
-                return;
-              }
-              void picked.text().then(
-                (text) => tryOpen(text, "file"),
-                () => setRefused({ from: "file", issues: [{ path: "", message: "couldn't be read" }] }),
-              );
-            }}
-          />
-        </label>
-        <Popover open={pasting} onOpenChange={setPasting}>
-          <PopoverTrigger className={BUTTON}>Paste tallied.yml</PopoverTrigger>
-          <PopoverContent label="Paste tallied.yml" size="wide">
-            <form
-              className="flex flex-col gap-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                tryOpen(pasted, "paste");
-              }}
-            >
-              <label htmlFor="settings-paste" className="type-label">
-                Your tallied.yml
-              </label>
-              <textarea
-                id="settings-paste"
-                value={pasted}
-                onChange={(event) => setPasted(event.currentTarget.value)}
-                rows={12}
-                spellCheck={false}
-                className="w-full resize-y rounded-md border border-border bg-page p-3 type-label-mono text-text"
-              />
-              <p className="type-caption text-muted">It stays in this browser tab: nothing is saved or sent.</p>
-              {refused?.from === "paste" ? <Issues lead={lead} issues={refused.issues} /> : null}
-              <button
-                type="submit"
-                className={`${TOUCH} cursor-pointer justify-center rounded-full bg-action-fill px-5 type-label text-action-text wide:h-tab`}
-              >
-                Open the draft
-              </button>
-            </form>
-          </PopoverContent>
-        </Popover>
-      </div>
-      {refused?.from === "file" ? <Issues lead={lead} issues={refused.issues} /> : null}
-    </div>
   );
 }
 
