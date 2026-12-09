@@ -1,17 +1,17 @@
 // Settings' sections, each a list of rows: a setting's name, what it does, where it is in tallied.yml, and its control.
-// On published settings the controls show their values, disabled, so a screen reader still hears them; a setting the
-// site doesn't publish says so. Every change is a ConfigEdit for the draft (settings-draft.ts), which keeps the rest
-// of the file as written.
+// On published settings a value the site publishes shows as text, and one it doesn't says "Not published"; the
+// controls take `disabled` for read-only values to come, which keeps them announced. Every change is a ConfigEdit for
+// the draft (settings-draft.ts), which keeps the rest of the file as written.
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import { Command } from "cmdk";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
 import type { Shown } from "./settings-draft.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 import { Switch } from "./ui/switch.tsx";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
-type OnEdit = (edits: readonly ConfigEdit[]) => void;
+export type OnEdit = (edits: readonly ConfigEdit[]) => void;
 
 const NOT_PUBLISHED = "Not published: open your tallied.yml to see it.";
 
@@ -114,8 +114,15 @@ export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onE
   );
 }
 
-/** Every time zone this browser knows, for the picker: UTC first, as it's the default. */
-const ZONES: readonly string[] = ["UTC", ...Intl.supportedValuesOf("timeZone").filter((zone) => zone !== "UTC")];
+/**
+ * Every time zone this browser knows, for the picker: UTC first, as it's the default. A browser that can't list them
+ * offers UTC and the file's own zone, so Settings still opens there.
+ */
+function zones(current: string | undefined): readonly string[] {
+  const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  const rest = [...known, ...(current === undefined ? [] : [current])].filter((zone) => zone !== "UTC");
+  return ["UTC", ...new Set(rest)];
+}
 
 export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly onEdit: OnEdit }) {
   const [open, setOpen] = useState(false);
@@ -130,6 +137,7 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
     return () => cancelAnimationFrame(frame);
   }, [open]);
   const zone = shown.timezone;
+  const list = useMemo(() => zones(zone), [zone]);
   const shownZone = zone ?? "UTC (not set)";
   const pick = (edit: ConfigEdit) => {
     setOpen(false);
@@ -171,7 +179,7 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
                   {zone === undefined ? null : (
                     <ZoneItem value="not set" label="Not set (UTC)" onPick={() => pick({ path: ["timezone"] })} />
                   )}
-                  {ZONES.map((name) => (
+                  {list.map((name) => (
                     <ZoneItem
                       key={name}
                       value={name}
@@ -312,7 +320,7 @@ function AddPath({
   field,
   onAdd,
 }: {
-  readonly field: React.RefObject<HTMLInputElement | null>;
+  readonly field: RefObject<HTMLInputElement | null>;
   readonly onAdd: (glob: string) => void;
 }) {
   const [glob, setGlob] = useState("");

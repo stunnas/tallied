@@ -222,6 +222,11 @@
   background: color-mix(in srgb, var(--card) var(--backdrop-glass-fill), transparent);
 }
 
+/* A switch that's on keeps its accent track over an animated background too: the track's fill is how it shows on. */
+:root[data-backdrop] .segment-track[data-state="checked"] {
+  background: var(--accent);
+}
+
 /* The Copy button's divider: the action text color, by the token file's amount. */
 @utility action-divider {
   border-color: color-mix(in srgb, var(--color-action-text) var(--action-divider), transparent);

@@ -1,5 +1,6 @@
 // The config's `exclude` globs, matched against a changed file's path, implementing the syntax `exclude`'s description
-// in core's schema/config.ts gives users; keep the two in step. A glob with a slash is matched against the whole path
+// in core's schema/config.ts gives users; keep the two in step, and the summary of it in the dashboard's Settings
+// (packages/dashboard/src/settings-sections.tsx, Advanced). A glob with a slash is matched against the whole path
 // from the repo's root; one without is matched against the file name in any folder, so `*.snap` excludes every
 // snapshot. A `**` segment matches any number of folders, none included (`docs/**/x.md` matches `docs/x.md`); within a
 // segment, `*` matches any run of characters and `?` one character, never a slash (a `**` inside a segment acts as `*`).

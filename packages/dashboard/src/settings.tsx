@@ -1,7 +1,7 @@
 // Settings: tallied.yml as a form, one section at a time. Anyone can read what the site publishes here; the owner opens
 // their tallied.yml (from a file or pasted) to make a draft, which every edit checks with the run's own reader
 // (settings-draft.ts). Nothing is saved or sent from here: Copy YAML and saving come later, so for now Discard is the
-// only way out of a draft. The draft itself is app.tsx's, so it stays while the reader visits the other pages.
+// only control that ends a draft. The draft itself is app.tsx's, so it stays while the reader visits the other pages.
 // app.tsx loads this file only when Settings opens, so tallied.yml's reader stays out of the other pages' scripts.
 import type { DataFile, Issue } from "@tallied/core";
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
@@ -18,7 +18,7 @@ import {
   publishedShown,
   type Shown,
 } from "./settings-draft.ts";
-import { Advanced, Schedule, Sources } from "./settings-sections.tsx";
+import { Advanced, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 
 /** Names this file's chunk for the dashboard's build (scripts/bundle.ts), which gives it a fixed name. */
@@ -75,8 +75,7 @@ export default function Settings({
     hadDraft.current = draft !== undefined;
   }, [draft]);
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
-  const edit = (edits: Parameters<typeof editDraft>[1]) =>
-    onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
+  const edit: OnEdit = (edits) => onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   const titleId = "settings-section";
   return (
     <>

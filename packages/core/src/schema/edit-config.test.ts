@@ -103,4 +103,20 @@ describe("editConfig", () => {
     expect(valueAt(FILE, ["exclude"])).toBeUndefined();
     expect(valueAt("a: [1, 2", ["a"])).toBeUndefined();
   });
+
+  test("a list the file doesn't have yet is made by its first item, and no other index", () => {
+    const added = editConfig(FILE, [{ path: ["exclude", 0], value: "docs/**" }]);
+    expect(added).toBe(`${FILE}exclude:\n  - docs/**\n`);
+    expect(readConfig(added ?? "").ok).toBe(true);
+    for (const index of [1, 3, -1, 1.5]) {
+      expect([index, editConfig(FILE, [{ path: ["exclude", index], value: "docs/**" }])]).toEqual([index, undefined]);
+    }
+  });
+
+  test("a file written with CRLF line endings keeps them", () => {
+    const crlf = FILE.replaceAll("\n", "\r\n");
+    expect(editConfig(crlf, [{ path: ["cards", "preset"], value: "ember" }])).toBe(
+      crlf.replace("preset: signal", "preset: ember"),
+    );
+  });
 });

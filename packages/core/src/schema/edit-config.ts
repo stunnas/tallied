@@ -1,6 +1,7 @@
 // Changes tallied.yml's text the way a person would: the fields edited change, and the rest keeps its comments, key
-// order, quoting, flow lists and indentation (the file's own indent, and lists under a key indented or not, as the
-// file writes them), so an edit shows up as just that edit. A file with no edits comes back exactly as it went in.
+// order, quoting, flow lists, line endings and indentation (the file's own indent, and lists under a key indented or
+// not, as the file writes them), so an edit shows up as just that edit. A file with no edits, if it parses, comes back
+// exactly as it went in.
 // The dashboard's Settings draft edits through this. It checks only that each edit has a place in the text: whether
 // the result is a valid config, within readConfig's size and alias limits, is readConfig's job, so every caller reads
 // the result with readConfig before using it.
@@ -13,8 +14,8 @@ export type ConfigKey = string | number;
 /**
  * One change: the value at `path` set to `value` (any JSON value), or, with `value` undefined, removed. A list item is
  * set by its index, or added at the list's end by an index one past its last. A removal that leaves a map or list
- * empty removes that too, up to the top, so no `private: {}` is left behind; removing what isn't there changes
- * nothing.
+ * empty removes that too, up to the top, so no `private: {}` is left behind. Removing a map key that isn't there
+ * changes nothing; a list index past the end, or a path through a plain value, is refused, as editConfig says.
  */
 export interface ConfigEdit {
   readonly path: readonly ConfigKey[];
@@ -56,18 +57,21 @@ export function editConfig(text: string, edits: readonly ConfigEdit[]): string |
     }
     document.setIn(edit.path, node);
   }
-  return document.toString(writtenLike(text));
+  const written = document.toString(writtenLike(text));
+  // The library writes \n; a file written with \r\n line endings keeps them.
+  return text.includes("\r\n") ? written.replace(/\r?\n/g, "\r\n") : written;
 }
 
 /**
  * Whether every key on the path fits where it goes: a whole number in a list, within it (or just past its end, for
- * the last key of an edit that adds), and a name in a map. A part that isn't there yet fits anything, and is made as
- * a map or a list by the key that goes in it.
+ * the last key of an edit that adds), and a name in a map. A part that isn't there yet is made as a map or a list
+ * by the key that goes in it, and a new list's only place is its first, 0.
  */
 function fits(contents: unknown, path: readonly ConfigKey[], adding: boolean): boolean {
   let node = contents;
   for (const [i, key] of path.entries()) {
-    if (node === null || node === undefined) return true;
+    // Not there yet: what's made for the rest of the path starts empty, so a list's only place is its first.
+    if (node === null || node === undefined) return path.slice(i).every((k) => typeof k === "string" || k === 0);
     if (isSeq(node)) {
       const last = i === path.length - 1 && adding ? node.items.length : node.items.length - 1;
       if (typeof key !== "number" || !Number.isInteger(key) || key < 0 || key > last) return false;

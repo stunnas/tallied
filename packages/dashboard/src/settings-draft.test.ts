@@ -86,6 +86,18 @@ describe("the excluded paths, while the draft has problems", () => {
     expect([draft.issues, draftShown(draft).exclude]).toEqual([[], ["dist/**"]]);
   });
 
+  test("are the last valid ones when the text's list isn't a list of paths", () => {
+    const draft = editDraft(opened(), [{ path: ["exclude", 0], value: 7 }]);
+    expect(draft.issues.length).toBe(1);
+    expect(draftShown(draft).exclude).toEqual(["docs/**", "*.snap"]);
+  });
+
+  test("start with the first path when the file lists none", () => {
+    const none = editDraft(opened(), [{ path: ["exclude"] }]);
+    const first = editDraft(none, [{ path: ["exclude", 0], value: "dist/**" }]);
+    expect([first.issues, draftShown(first).exclude]).toEqual([[], ["dist/**"]]);
+  });
+
   test("are none when the file lists none", () => {
     const draft = editDraft(opened(), [{ path: ["exclude"] }]);
     expect(draftShown(draft).exclude).toEqual([]);

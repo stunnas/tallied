@@ -553,9 +553,10 @@ clipboard.
 Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far).
 Anyone sees what your site publishes, which can't change there; what it doesn't publish (repos you don't own, lines
 in shared commits, excluded paths) says so. Open or paste your `tallied.yml` and it becomes a draft: each change goes
-through core's `editConfig`, which keeps the rest of the file's comments, key order, quoting and indentation, and is
-checked by `readConfig`, the reader the run uses, so a problem shows where it is as you type. A file the run would
-refuse doesn't open. The draft is never stored or sent: it stays while you visit the dashboard's other pages, and
+through core's `editConfig`, which keeps the rest of the file's comments, key order, quoting, indentation and line
+endings, and is checked by `readConfig`, the reader the run uses, so a problem shows where it is as you type. A file
+the run would refuse doesn't open, but for a time zone: that's checked against the browser's list of zones, which
+can differ a little from the run's. The draft is never stored or sent: it stays while you visit the dashboard's other pages, and
 Discard, a reload or closing the tab drops it; nothing saves it yet. Settings is its own script, `settings.js`, with
 the YAML library, loaded only when it opens, and `controls.js` holds the menus and popovers it shares with the Card
 studio.

@@ -1166,6 +1166,28 @@ test.describe("Settings", () => {
     expect(problems).toEqual([]);
   });
 
+  test("draws a switch that's on with the accent track, over an animated background too", async ({ page }) => {
+    await pasteDraft(page);
+    const others = page.getByRole("switch", { name: "Count repos you don't own" });
+    await expect(others).toBeChecked();
+    const fills = () =>
+      page.evaluate(() => {
+        const track = document.querySelector('[role="switch"]');
+        const probe = document.createElement("span");
+        probe.style.color = "var(--accent)";
+        document.body.append(probe);
+        const accent = getComputedStyle(probe).color;
+        probe.remove();
+        return { track: track === null ? "" : getComputedStyle(track).backgroundColor, accent };
+      });
+    const still = await fills();
+    expect(still.track).toBe(still.accent);
+    // The attribute an animated background puts on the page, which turns the other tracks to glass.
+    await page.evaluate(() => document.documentElement.setAttribute("data-backdrop", "crt-warp"));
+    const animated = await fills();
+    expect(animated.track).toBe(animated.accent);
+  });
+
   test("keeps the draft while the reader visits the other pages", async ({ page }) => {
     await pasteDraft(page);
     await page.getByRole("radio", { name: "Full" }).click();
@@ -1247,6 +1269,7 @@ test.describe("Settings", () => {
       expect([width, panel !== null && panel.x >= 0 && panel.x + panel.width <= width + 0.5]).toEqual([width, true]);
       await page.getByLabel("Your tallied.yml").fill(TALLIED_YML);
       await page.getByRole("button", { name: "Open the draft" }).click();
+      await expect(draftStatus(page)).toHaveText(/No changes/);
       for (const name of ["Sources", "Schedule", "Advanced"]) {
         await section(page, name).click();
         expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
