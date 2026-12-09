@@ -30,6 +30,7 @@ import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
+import type { Draft } from "./settings-draft.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
@@ -414,6 +415,9 @@ export function App() {
   const [alts, setAlts] = useState(NO_ALTS);
   const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
+  // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
+  // memory holds it.
+  const [draft, setDraft] = useState<Draft | undefined>(undefined);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -446,9 +450,8 @@ export function App() {
     // The boundaries show a failure when the page renders; this only starts the download early.
     if (page === "studio") loadStudio().catch(() => undefined);
     if (page === "settings") loadSettings().catch(() => undefined);
-    // The look is for the studio and Settings, and for an animated background, which takes its preset's colors on the
-    // Overview.
-    if ((page === "overview" && backdrop === "glow") || look !== undefined) return;
+    // The look is for the studio, and for an animated background, which takes its preset's colors elsewhere.
+    if ((page !== "studio" && backdrop === "glow") || look !== undefined) return;
     // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void loadLook(lookUrl(here()), here())
       .catch((error: unknown): LookLoaded => {
@@ -494,7 +497,7 @@ export function App() {
         <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
           className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
-          aria-busy={loaded === undefined || (page !== "overview" && look === undefined)}
+          aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
         >
           {loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
@@ -502,10 +505,6 @@ export function App() {
             <Problem problem={loaded.problem} hint={loaded.hint} />
           ) : page === "overview" ? (
             <Overview file={loaded.file} alts={alts} focusHeading={moved} />
-          ) : look === undefined ? (
-            <p className="type-label-mono text-muted">Reading cards/look.json</p>
-          ) : !look.ok ? (
-            <Problem problem={look.problem} hint={look.hint} />
           ) : page === "settings" ? (
             <Boundary
               fallback={
@@ -516,9 +515,13 @@ export function App() {
               }
             >
               <Suspense fallback={<p className="type-label-mono text-muted">Loading Settings</p>}>
-                <Settings file={loaded.file} look={look.look} focusHeading={moved} />
+                <Settings file={loaded.file} draft={draft} onDraft={setDraft} focusHeading={moved} />
               </Suspense>
             </Boundary>
+          ) : look === undefined ? (
+            <p className="type-label-mono text-muted">Reading cards/look.json</p>
+          ) : !look.ok ? (
+            <Problem problem={look.problem} hint={look.hint} />
           ) : (
             <Boundary
               fallback={

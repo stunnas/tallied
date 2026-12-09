@@ -3,7 +3,7 @@
 import { isAlias, parseDocument, visit } from "yaml";
 import { cardPickIssues } from "./card-rules.ts";
 import { type Config, ConfigSchema, groupLabels, type ResolvedConfig, resolveConfig } from "./config.ts";
-import { CONFIG_YAML } from "./edit-config.ts";
+import { CONFIG_YAML } from "./config-yaml.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
 import { isTimeZone, publishingIssues, repoKey } from "./rules.ts";
 import { fileVersion, versionIssue } from "./version.ts";

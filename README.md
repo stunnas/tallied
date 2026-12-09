@@ -551,13 +551,14 @@ button's menu, gives the lines to put under its `cards:` line that would publish
 clipboard.
 
 Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far).
-Anyone sees what your site publishes, which can't change there; what it doesn't publish (a group's repos, repos you
-don't own, lines in shared commits, excluded paths) says so. Open or paste your `tallied.yml` and it becomes a draft
-in that browser tab: each change goes through core's `editConfig`, which keeps the rest of the file as you wrote it,
-comments included, and is checked by `readConfig`, the same reader the run uses, so a problem shows where it is as you
-type. A file the run would refuse doesn't open. The draft is never stored or sent: closing the tab or Discard drops
-it, and nothing saves it yet. Settings is its own script, `settings.js`, with the YAML library, loaded only when it
-opens.
+Anyone sees what your site publishes, which can't change there; what it doesn't publish (repos you don't own, lines
+in shared commits, excluded paths) says so. Open or paste your `tallied.yml` and it becomes a draft: each change goes
+through core's `editConfig`, which keeps the rest of the file's comments, key order, quoting and indentation, and is
+checked by `readConfig`, the reader the run uses, so a problem shows where it is as you type. A file the run would
+refuse doesn't open. The draft is never stored or sent: it stays while you visit the dashboard's other pages, and
+Discard, a reload or closing the tab drops it; nothing saves it yet. Settings is its own script, `settings.js`, with
+the YAML library, loaded only when it opens, and `controls.js` holds the menus and popovers it shares with the Card
+studio.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
 are Shape waves (Tallied's own), Pixel blast, Faulty terminal and the page's glow, which is still and costs nothing (the

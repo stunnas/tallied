@@ -1,9 +1,10 @@
 // Settings' sections, each a list of rows: a setting's name, what it does, where it is in tallied.yml, and its control.
-// On published settings the controls show their values and can't change; a setting the site doesn't publish says so.
-// Every change is a ConfigEdit for the draft (settings-draft.ts), which keeps the rest of the file as written.
+// On published settings the controls show their values, disabled, so a screen reader still hears them; a setting the
+// site doesn't publish says so. Every change is a ConfigEdit for the draft (settings-draft.ts), which keeps the rest
+// of the file as written.
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import { Command } from "cmdk";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
 import type { Shown } from "./settings-draft.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
@@ -13,6 +14,10 @@ import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 type OnEdit = (edits: readonly ConfigEdit[]) => void;
 
 const NOT_PUBLISHED = "Not published: open your tallied.yml to see it.";
+
+/** A text field: on the card's fill with a border, the touch height on phones and the tab height beside a pointer. */
+const FIELD =
+  "h-touch min-w-0 flex-1 rounded-md border border-border bg-card px-4 type-label-mono text-text placeholder:text-muted wide:h-tab";
 
 /** One setting: its name, what it does and where it is in tallied.yml, with its control at the end. */
 function Row({
@@ -91,31 +96,22 @@ export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onE
         {coAuthored === undefined ? (
           <Unknown />
         ) : (
-          <Locked locked={!shown.editable}>
-            <ToggleGroup
-              label="Lines in shared commits"
-              value={coAuthored}
-              options={["none", "split", "full"] as const}
-              onChange={(value) => onEdit([{ path: ["coAuthoredLines"], value }])}
-              className="segment-track inline-flex gap-1 rounded-full p-1"
-            >
-              <TogglePill value="none">None</TogglePill>
-              <TogglePill value="split">Split</TogglePill>
-              <TogglePill value="full">Full</TogglePill>
-            </ToggleGroup>
-          </Locked>
+          <ToggleGroup
+            label="Lines in shared commits"
+            value={coAuthored}
+            options={["none", "split", "full"] as const}
+            disabled={!shown.editable}
+            onChange={(value) => onEdit([{ path: ["coAuthoredLines"], value }])}
+            className="segment-track inline-flex gap-1 justify-self-start rounded-full p-1"
+          >
+            <TogglePill value="none">None</TogglePill>
+            <TogglePill value="split">Split</TogglePill>
+            <TogglePill value="full">Full</TogglePill>
+          </ToggleGroup>
         )}
       </Row>
     </>
   );
-}
-
-/**
- * Its control as it stands, unable to change: on published settings, which only a draft can change. `inert` takes it
- * out of the Tab order and away from clicks, and the reader still sees its value.
- */
-function Locked({ locked, children }: { readonly locked: boolean; readonly children: ReactNode }) {
-  return <div inert={locked}>{children}</div>;
 }
 
 /** Every time zone this browser knows, for the picker: UTC first, as it's the default. */
@@ -125,7 +121,20 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
   const [open, setOpen] = useState(false);
   // The search starts empty each time the list opens.
   const [query, setQuery] = useState("");
+  // The list opens to its search, so typing and the arrow keys work at once: on each opening, even one while the last
+  // closing still plays, when the list is still there and no autofocus would run again.
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => search.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
   const zone = shown.timezone;
+  const shownZone = zone ?? "UTC (not set)";
+  const pick = (edit: ConfigEdit) => {
+    setOpen(false);
+    onEdit([edit]);
+  };
   return (
     <>
       <Lead>The time zone your days count in. The daily run's time is set in your workflow file.</Lead>
@@ -143,29 +152,24 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
             }}
           >
             <PopoverTrigger
-              className={`${TOUCH} glass cursor-pointer justify-between gap-3 rounded-md px-4 type-label wide:h-tab`}
+              aria-label={`Time zone: ${shownZone}`}
+              className={`${TOUCH} glass cursor-pointer justify-between gap-3 justify-self-start rounded-md px-4 type-label wide:h-tab`}
             >
-              {zone ?? "UTC (not set)"}
+              {shownZone}
             </PopoverTrigger>
             <PopoverContent label="Time zones">
               <Command label="Search time zones" loop className="flex flex-col gap-3">
                 <Command.Input
+                  ref={search}
                   value={query}
                   onValueChange={setQuery}
                   placeholder="Search time zones"
-                  className="h-touch rounded-md border border-border bg-page px-4 type-label text-text"
+                  className="h-touch rounded-md border border-border bg-page px-4 type-label text-text placeholder:text-muted wide:h-tab"
                 />
-                <Command.List label="Time zones" className="max-h-preset-list overflow-y-auto">
+                <Command.List label="Time zones" className="max-h-preset-list overflow-y-auto p-1">
                   <Command.Empty className="p-3 type-caption text-muted">No time zone matches.</Command.Empty>
                   {zone === undefined ? null : (
-                    <ZoneItem
-                      value="not set"
-                      label="Not set (UTC)"
-                      onPick={() => {
-                        setOpen(false);
-                        onEdit([{ path: ["timezone"] }]);
-                      }}
-                    />
+                    <ZoneItem value="not set" label="Not set (UTC)" onPick={() => pick({ path: ["timezone"] })} />
                   )}
                   {ZONES.map((name) => (
                     <ZoneItem
@@ -173,10 +177,7 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
                       value={name}
                       label={name}
                       chosen={name === zone}
-                      onPick={() => {
-                        setOpen(false);
-                        onEdit([{ path: ["timezone"], value: name }]);
-                      }}
+                      onPick={() => pick({ path: ["timezone"], value: name })}
                     />
                   ))}
                 </Command.List>
@@ -184,7 +185,7 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
             </PopoverContent>
           </Popover>
         ) : (
-          <span className="type-label">{zone ?? "UTC (not set)"}</span>
+          <span className="type-label">{shownZone}</span>
         )}
       </Row>
       <Row
@@ -208,10 +209,12 @@ function ZoneItem({
   readonly onPick: () => void;
 }) {
   return (
+    // The row the arrow keys are on is drawn as the Card studio's preset menu draws it: filled, with the accent's
+    // outline, so it stands out on the popover's card.
     <Command.Item
       value={value}
       onSelect={onPick}
-      className="flex min-h-touch cursor-pointer items-center justify-between gap-3 rounded-md px-3 type-label data-[selected=true]:bg-page wide:min-h-tab"
+      className="flex min-h-touch cursor-pointer items-center justify-between gap-3 rounded-md px-3 type-label data-[selected=true]:bg-accent-soft data-[selected=true]:outline-2 data-[selected=true]:outline-accent data-[selected=true]:outline-offset-[calc(var(--spacing-1)*-1)] wide:min-h-tab"
     >
       {label}
       {chosen ? <span className="type-label-mono text-muted">Chosen</span> : null}
@@ -221,6 +224,7 @@ function ZoneItem({
 
 export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly onEdit: OnEdit }) {
   const exclude = shown.exclude;
+  const adder = useRef<HTMLInputElement>(null);
   return (
     <>
       <Lead>Paths whose lines don't count, in any repo.</Lead>
@@ -246,7 +250,11 @@ export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly on
                 <button
                   type="button"
                   aria-label={`Remove excluded path ${i + 1}`}
-                  onClick={() => onEdit([{ path: ["exclude", i] }])}
+                  onClick={() => {
+                    // The last row's button goes with its row, so focus moves on to the field for a new path.
+                    if (i === exclude.length - 1) adder.current?.focus();
+                    onEdit([{ path: ["exclude", i] }]);
+                  }}
                   className={`${TOUCH} cursor-pointer px-3 type-label text-muted underline underline-offset-(--spacing-2)`}
                 >
                   Remove
@@ -255,7 +263,7 @@ export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly on
             </li>
           ))}
           {shown.editable ? (
-            <AddPath onAdd={(glob) => onEdit([{ path: ["exclude", exclude.length], value: glob }])} />
+            <AddPath field={adder} onAdd={(glob) => onEdit([{ path: ["exclude", exclude.length], value: glob }])} />
           ) : null}
         </ul>
       )}
@@ -263,12 +271,9 @@ export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly on
   );
 }
 
-const FIELD =
-  "h-touch min-w-0 flex-1 rounded-md border border-border bg-page px-4 type-label-mono text-text wide:h-tab";
-
 /**
  * A path as typed. It keeps what the reader types even while the draft refuses it (an empty path, say, which the
- * banner then names), and takes the draft's value again when that changes, such as on Discard.
+ * banner then names), and takes the draft's value again when that changes, such as on a removal above it.
  */
 function PathInput({
   label,
@@ -303,7 +308,13 @@ function PathInput({
 }
 
 /** A new path, added to the list when it isn't blank. */
-function AddPath({ onAdd }: { readonly onAdd: (glob: string) => void }) {
+function AddPath({
+  field,
+  onAdd,
+}: {
+  readonly field: React.RefObject<HTMLInputElement | null>;
+  readonly onAdd: (glob: string) => void;
+}) {
   const [glob, setGlob] = useState("");
   return (
     <li>
@@ -317,6 +328,7 @@ function AddPath({ onAdd }: { readonly onAdd: (glob: string) => void }) {
         }}
       >
         <input
+          ref={field}
           aria-label="A path to exclude"
           placeholder="docs/**"
           value={glob}

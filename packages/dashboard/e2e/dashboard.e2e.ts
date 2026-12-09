@@ -1120,6 +1120,11 @@ async function pasteDraft(page: Page, text = TALLIED_YML): Promise<void> {
   await page.getByRole("button", { name: "Open the draft" }).click();
 }
 
+const draftStatus = (page: Page) => page.getByRole("status").filter({ hasText: "Draft" });
+const publishedStatus = (page: Page) => page.getByRole("status").filter({ hasText: "Published settings" });
+const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+const zoneButton = (page: Page, zone: string) => page.getByRole("button", { name: `Time zone: ${zone}` });
+
 test.describe("Settings", () => {
   test("shows what the site publishes, which can't change, and says what it doesn't publish", async ({ page }) => {
     const problems = watch(page);
@@ -1127,73 +1132,139 @@ test.describe("Settings", () => {
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(page).toHaveTitle("Settings · Tallied");
     await expect(page.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("status").filter({ hasText: "Published settings" })).toBeVisible();
+    await expect(publishedStatus(page)).toBeVisible();
     await expect(page.getByText("secret: TALLIED_SOURCE_1")).toBeVisible();
-    // A group's repos, repos you don't own and lines in shared commits aren't in tallied.json or cards/look.json.
+    // Repos you don't own and lines in shared commits aren't in tallied.json.
     await expect(page.getByText("Not published: open your tallied.yml to see it.")).toHaveCount(2);
     await expect(page.getByRole("switch")).toHaveCount(0);
-    await page.getByRole("button", { name: /^Schedule/ }).click();
+    await section(page, "Schedule").click();
     await expect(page.getByText("UTC (not set)")).toBeVisible();
+    await section(page, "Advanced").click();
+    await expect(page.getByText("Not published: open your tallied.yml to see it.")).toHaveCount(1);
     expect(problems).toEqual([]);
   });
 
   test("opens a pasted tallied.yml as a draft, checks each edit, and Discard goes back", async ({ page }) => {
     const problems = watch(page);
     await pasteDraft(page);
-    const status = page.getByRole("status").filter({ hasText: "Draft" });
-    await expect(status).toHaveText(/No changes/);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    // The button that opened it has gone, so focus is on the heading rather than the page's start.
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
     const others = page.getByRole("switch", { name: "Count repos you don't own" });
     await expect(others).toBeChecked();
     await others.click();
     await expect(others).not.toBeChecked();
-    await expect(status).toHaveText(/Changed/);
+    await expect(draftStatus(page)).toHaveText(/Changed/);
     // Back on, it's no change, though the file now spells out the default.
     await others.click();
-    await expect(status).toHaveText(/No changes/);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
     await page.getByRole("radio", { name: "Split" }).click();
-    await expect(status).toHaveText(/Changed/);
+    await expect(draftStatus(page)).toHaveText(/Changed/);
     await page.getByRole("button", { name: "Discard" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Published settings" })).toBeVisible();
+    await expect(publishedStatus(page)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
     expect(problems).toEqual([]);
   });
 
-  test("picks a time zone from a searchable list, and can unset it", async ({ page }) => {
+  test("keeps the draft while the reader visits the other pages", async ({ page }) => {
     await pasteDraft(page);
-    await page.getByRole("button", { name: /^Schedule/ }).click();
-    await page.getByRole("button", { name: "America/New_York", exact: true }).click();
-    await page.getByPlaceholder("Search time zones").fill("berlin");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Europe/Berlin", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Schedule/ })).toContainText("Europe/Berlin");
-    await page.getByRole("button", { name: "Europe/Berlin", exact: true }).click();
-    await page.getByRole("option", { name: "Not set (UTC)" }).click();
-    await expect(page.getByRole("button", { name: "UTC (not set)" })).toBeVisible();
+    await page.getByRole("radio", { name: "Full" }).click();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    await expect(page.getByRole("radio", { name: "Full" })).toBeChecked();
   });
 
-  test("keeps a path being typed that the run would refuse, and names where it's wrong", async ({ page }) => {
+  test("picks a time zone from a searchable list by keyboard, and can unset it", async ({ page }) => {
     await pasteDraft(page);
-    await page.getByRole("button", { name: /^Advanced/ }).click();
+    await section(page, "Schedule").click();
+    await zoneButton(page, "America/New_York").click();
+    await page.getByPlaceholder("Search time zones").fill("berlin");
+    await page.keyboard.press("Enter");
+    await expect(zoneButton(page, "Europe/Berlin")).toBeVisible();
+    await expect(section(page, "Schedule")).toContainText("Europe/Berlin");
+    // The search starts empty again, so the first row, Not set, is the one Enter picks.
+    await zoneButton(page, "Europe/Berlin").click();
+    await expect(page.getByPlaceholder("Search time zones")).toHaveValue("");
+    await expect(page.getByPlaceholder("Search time zones")).toBeFocused();
+    await expect(page.getByRole("option", { name: "Not set (UTC)" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(zoneButton(page, "UTC (not set)")).toBeVisible();
+  });
+
+  test("keeps a path being typed that the run would refuse, names where it's wrong, and still edits the list", async ({
+    page,
+  }) => {
+    await pasteDraft(page);
+    await section(page, "Advanced").click();
     const first = page.getByLabel("Excluded path 1", { exact: true });
     await first.fill("");
     await expect(page.getByRole("alert")).toContainText("exclude › item 1: isn't in a form this setting takes");
-    await expect(page.getByRole("status").filter({ hasText: "Draft" })).toHaveText(/1 problem/);
+    await expect(draftStatus(page)).toHaveText(/1 problem/);
     await expect(first).toHaveValue("");
-    await first.fill("vendor/**");
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    // While the draft has the problem, a removal and an add still go by the file's own list.
+    await page.getByRole("button", { name: "Remove excluded path 2" }).click();
+    await expect(page.getByLabel("Excluded path 2", { exact: true })).toHaveCount(0);
     await page.getByLabel("A path to exclude").fill("dist/**");
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByLabel("Excluded path 3", { exact: true })).toHaveValue("dist/**");
-    await page.getByRole("button", { name: "Remove excluded path 2" }).click();
     await expect(page.getByLabel("Excluded path 2", { exact: true })).toHaveValue("dist/**");
+    await first.fill("vendor/**");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    // Removing the last path moves focus to the field for a new one, not to the page's start.
+    await page.getByRole("button", { name: "Remove excluded path 2" }).click();
+    await expect(page.getByLabel("A path to exclude")).toBeFocused();
   });
 
-  test("won't open a file the run would refuse, and says where it's wrong", async ({ page }) => {
+  test("won't open a pasted file the run would refuse, and says why inside the paste panel", async ({ page }) => {
     await pasteDraft(page, TALLIED_YML.replace("timezone: America/New_York", "timezone: Mars/Olympus_Mons"));
-    await expect(page.getByRole("alert")).toContainText("timezone: is not a time zone this runtime knows");
-    await expect(page.getByRole("status").filter({ hasText: "Published settings" })).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+      "timezone: is not a time zone this runtime knows",
+    );
+    await expect(publishedStatus(page)).toBeVisible();
   });
 
-  test("leaves tallied.yml's reader out of every other page's scripts until Settings opens", async ({ page }) => {
+  test("opens a picked file, and refuses one too large or one the run would refuse", async ({ page }) => {
+    await page.goto("/full/dashboard/#settings");
+    const picker = page.getByLabel("Open tallied.yml");
+    await picker.setInputFiles({ name: "big.yml", mimeType: "text/yaml", buffer: Buffer.alloc(256 * 1024 + 1, 35) });
+    await expect(page.getByRole("alert")).toContainText("The file: is larger than 262144 bytes");
+    const refused = TALLIED_YML.replace("secret: TALLIED_SOURCE_1", "secret: [nope]");
+    await picker.setInputFiles({ name: "tallied.yml", mimeType: "text/yaml", buffer: Buffer.from(refused) });
+    await expect(page.getByRole("alert")).toContainText("sources › item 1 › secret");
+    await picker.setInputFiles({ name: "tallied.yml", mimeType: "text/yaml", buffer: Buffer.from(TALLIED_YML) });
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+  });
+
+  test("fits every width from a phone to a desktop, with a draft open and the paste panel open", async ({ page }) => {
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      // From a blank page, so each width starts without the last one's draft.
+      await page.goto("about:blank");
+      await page.goto("/full/dashboard/#settings");
+      await page.getByRole("button", { name: "Paste tallied.yml" }).click();
+      const panel = await page.getByRole("dialog").boundingBox();
+      expect([width, panel !== null && panel.x >= 0 && panel.x + panel.width <= width + 0.5]).toEqual([width, true]);
+      await page.getByLabel("Your tallied.yml").fill(TALLIED_YML);
+      await page.getByRole("button", { name: "Open the draft" }).click();
+      for (const name of ["Sources", "Schedule", "Advanced"]) {
+        await section(page, name).click();
+        expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
+      }
+    }
+  });
+
+  test("says so, rather than leaving a blank page, when Settings' script can't load", async ({ page }) => {
+    await page.route(/\/dashboard\/(settings|controls)\.js$/, (route) =>
+      route.fulfill({ status: 404, body: "Not found" }),
+    );
+    await page.goto("/full/dashboard/#settings");
+    await expect(page.getByRole("heading", { name: "Settings couldn't be loaded." })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+  });
+
+  test("doesn't fetch Settings' script until Settings opens", async ({ page }) => {
     const scripts: string[] = [];
     page.on("request", (request) => {
       if (request.resourceType() === "script") scripts.push(new URL(request.url()).pathname.split("/").at(-1) ?? "");

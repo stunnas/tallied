@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { editConfig } from "./edit-config.ts";
+import { editConfig, valueAt } from "./edit-config.ts";
 import { readConfig } from "./read-config.ts";
 
 // A tallied.yml written the way people write one: comments, a flow list, quotes, and a line longer than YAML's usual
@@ -71,5 +71,36 @@ describe("editConfig", () => {
 
   test("an empty file becomes a map", () => {
     expect(editConfig("", [{ path: ["timezone"], value: "UTC" }])).toBe("timezone: UTC\n");
+  });
+
+  test("an edit keeps the file's own indent and its lists flush with their key", () => {
+    const four =
+      "sources:\n    - label: s1\n      kind: github\n      secret: TALLIED_SOURCE_1\ncards:\n    preset: signal\n";
+    expect(editConfig(four, [{ path: ["cards", "preset"], value: "ember" }])).toBe(four.replace("signal", "ember"));
+    const flush = "sources:\n- label: s1\n  kind: github\n  secret: TALLIED_SOURCE_1\ncards:\n  preset: signal\n";
+    expect(editConfig(flush, [{ path: ["cards", "preset"], value: "ember" }])).toBe(flush.replace("signal", "ember"));
+  });
+
+  test("a list item goes on at the list's end, and a key that doesn't fit its list or map is refused", () => {
+    const added = editConfig(FILE, [{ path: ["named", "owners", 2], value: "octo-cat" }]);
+    expect(added).toBe(FILE.replace("[acme-studio, octo-org]", "[acme-studio, octo-org, octo-cat]"));
+    for (const path of [
+      ["named", "owners", "x"],
+      ["named", "owners", -1],
+      ["named", "owners", 3],
+      ["named", "owners", 1.5],
+      ["named", 0],
+    ]) {
+      expect([path, editConfig(FILE, [{ path, value: "octo-cat" }])]).toEqual([path, undefined]);
+    }
+    // Removing past the end is refused too: there's nothing there to remove, and no safe meaning for the index.
+    expect(editConfig(FILE, [{ path: ["named", "owners", 2] }])).toBeUndefined();
+  });
+
+  test("valueAt reads a value or a list from the text, and nothing from text that doesn't parse", () => {
+    expect(valueAt(FILE, ["named", "owners"])).toEqual(["acme-studio", "octo-org"]);
+    expect(valueAt(FILE, ["cards", "preset"])).toBe("signal");
+    expect(valueAt(FILE, ["exclude"])).toBeUndefined();
+    expect(valueAt("a: [1, 2", ["a"])).toBeUndefined();
   });
 });
