@@ -6,8 +6,9 @@
    breakpoints, and the rest the token file's dashboard group describes (tailwindTheme in scripts/build.ts lists what
    it makes of each).
 
-   Glass is on the nav, the tab chips, the round buttons, the header's Background and Theme buttons and the Card
-   studio's preset button (and, over an animated background, the toggle tracks). Behind the content is the glow, or an
+   Glass is on the nav, the tab chips, the round buttons, the header's Background and Theme buttons, the Card
+   studio's preset button and Settings' buttons and time zone button (and, over an animated background, the toggle
+   tracks). Behind the content is the glow, or an
    animated background (backdrop-layer.tsx); menus, popovers and toasts float on the raised shadow (shadow-2). What
    moves: the preset wheel's rows, toasts, menus and popovers, and the animated backgrounds, each with the token file's
    timing and each still with reduced motion. Some values below are shapes, not scales, as the glow's gradients are:
@@ -69,7 +70,8 @@
     );
 }
 
-/* The Card studio's toggles sit on a track: a little of the text color over the page, so it shows in both modes. */
+/* The Card studio's and Settings' toggles and switches sit on a track: a little of the text color over the page, so
+   it shows in both modes. */
 @utility segment-track {
   background: color-mix(in srgb, var(--text) var(--segment-fill), transparent);
 }
@@ -218,6 +220,11 @@
 
 :root[data-backdrop] .segment-track {
   background: color-mix(in srgb, var(--card) var(--backdrop-glass-fill), transparent);
+}
+
+/* A switch that's on keeps its accent track over an animated background too: the track's fill is how it shows on. */
+:root[data-backdrop] .segment-track[data-state="checked"] {
+  background: var(--accent);
 }
 
 /* The Copy button's divider: the action text color, by the token file's amount. */

@@ -30,10 +30,10 @@ import {
   type OutputFile,
   publish,
   type ResolvedConfig,
-  readConfig,
   type WideningChange,
   wideningChanges,
 } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
 import { forLanguages, isBuiltDashboardFile } from "./dashboard.ts";
 import { cardViolationProblem, drawCards } from "./draw-cards.ts";

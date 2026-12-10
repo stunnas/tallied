@@ -1,12 +1,13 @@
 // Builds the dashboard for the browser: the files the Action ships in dist/dashboard/ and each run publishes at
 // /dashboard/ (site-index.html at the site's root). The Action's build (packages/action/scripts/build.ts) calls it,
-// writes the files and their SHA-256s, and collects the notices of the npm packages bundled into app.js, shared.js,
-// studio.js and backdrop.js.
+// writes the files and their SHA-256s, and collects the notices of the npm packages bundled into its scripts.
 //
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
-//   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens; backdrop.js, the
-//   animated backgrounds, fetched the first time one is shown (CRT warp, by default); and shared.js, the code they share.
+//   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens; settings.js,
+//   Settings with tallied.yml's reader, loaded when Settings opens; backdrop.js, the animated backgrounds, fetched the
+//   first time one is shown (CRT warp, by default); shared.js, the code app.js shares with them; and controls.js, the
+//   menus and popovers the studio and Settings share (scripts/bundle.ts says how each is told apart).
 // - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.
 // - logos/<sha256>.json: every language logo render-cards ships, one file each, for the Card studio; a run publishes
 //   only those of its data file's languages. The page's scripts carry none of them.

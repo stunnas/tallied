@@ -4,13 +4,13 @@ import {
   type DataFile,
   LOOK_FILE_PATH,
   type ResolvedConfig,
-  readConfig,
   readDataFile,
   readLookFile,
   SCHEMA_VERSION,
   TROPHY_IDS,
   trophies,
 } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
 import { day } from "@tallied/core/test-data";
 import { checkCard, type RemoteSource } from "@tallied/render-cards";
 import { CARDS_DIR, drawCards, SNIPPET_PATH, TROPHIES_DIR } from "./draw-cards.ts";

@@ -31,9 +31,11 @@ describe("the built dashboard", () => {
         "app.css",
         "app.js",
         "backdrop.js",
+        "controls.js",
         "fonts.css",
         "icon.svg",
         "index.html",
+        "settings.js",
         "shared.js",
         "site-index.html",
         "studio.js",
@@ -68,8 +70,17 @@ describe("the built dashboard", () => {
     }
   });
 
+  test("only settings.js carries tallied.yml's reader and the YAML library", () => {
+    // A message the YAML library's parser keeps in its minified code, which no other code has.
+    const yaml = "Implicit keys need to be on a single line";
+    const holding = ["app.js", "shared.js", "studio.js", "settings.js", "controls.js", "backdrop.js"].filter((name) =>
+      readFileSync(new URL(name, DIST), "utf8").includes(yaml),
+    );
+    expect(holding).toEqual(["settings.js"]);
+  });
+
   test("its scripts carry no logo: every logo's drawing stays in logos/", () => {
-    const scripts = ["app.js", "shared.js", "studio.js", "backdrop.js"].map((name) =>
+    const scripts = ["app.js", "shared.js", "studio.js", "settings.js", "controls.js", "backdrop.js"].map((name) =>
       readFileSync(new URL(name, DIST), "utf8"),
     );
     // Every path a logo draws, long enough not to turn up by chance.

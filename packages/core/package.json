@@ -5,7 +5,9 @@
   "description": "Schemas for the data file and config, the metrics computed from activity rows, the trophies earned from them and how each is earned, and the figures each card shows.",
   "exports": {
     ".": "./src/index.ts",
-    "./test-data": "./src/publish/publish-test-data.ts"
+    "./test-data": "./src/publish/publish-test-data.ts",
+    "./read-config": "./src/schema/read-config.ts",
+    "./edit-config": "./src/schema/edit-config.ts"
   },
   "dependencies": {
     "typebox": "1.4.7",

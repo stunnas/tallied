@@ -11,6 +11,7 @@ export function ToggleGroup<T extends string>({
   onChange,
   children,
   className = "",
+  disabled = false,
 }: {
   /** The group's name for a screen reader. */
   readonly label: string;
@@ -20,12 +21,15 @@ export function ToggleGroup<T extends string>({
   readonly onChange: (value: T) => void;
   readonly children: ReactNode;
   readonly className?: string;
+  /** Shows the chosen value without letting it change: still announced, as disabled radios. */
+  readonly disabled?: boolean;
 }) {
   return (
     <Primitive.Root
       type="single"
       aria-label={label}
       value={value}
+      disabled={disabled}
       // A pill already chosen stays chosen: there's always one.
       onValueChange={(next) => {
         const picked = options.find((option) => option === next);
@@ -43,7 +47,7 @@ export function TogglePill({ value, children }: { readonly value: string; readon
   return (
     <Primitive.Item
       value={value}
-      className="h-touch cursor-pointer whitespace-nowrap rounded-full px-4 type-label text-text data-[state=on]:bg-text data-[state=on]:text-page wide:h-tab"
+      className="h-touch cursor-pointer whitespace-nowrap data-disabled:cursor-default rounded-full px-4 type-label text-text data-[state=on]:bg-text data-[state=on]:text-page wide:h-tab"
     >
       {children}
     </Primitive.Item>

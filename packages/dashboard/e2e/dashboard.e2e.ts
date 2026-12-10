@@ -1,7 +1,7 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
-// desktop widths, light and dark, and no console errors (security-policy violations included) once the page has
-// loaded. The site is e2e/pages-server.ts;
+// desktop widths, light and dark, Settings' read-only view, and no console errors (security-policy violations included) once
+// the page has loaded. The site is e2e/pages-server.ts;
 // its data is core's small year (ten commits, five public).
 
 import { expect, type Page, test } from "@playwright/test";
@@ -1097,5 +1097,64 @@ test.describe("the Card studio", () => {
       timeout: 30_000,
     });
     expect(scripts).toContain("studio.js");
+  });
+});
+
+const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+
+test.describe("Settings", () => {
+  test("shows what the site publishes, read-only, and says what it doesn't publish", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/full/dashboard/#settings");
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle("Settings · Tallied");
+    await expect(page.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await expect(page.getByText("secret: TALLIED_SOURCE_1")).toBeVisible();
+    // Repos you don't own and lines in shared commits aren't in tallied.json.
+    const shown = (name: string) => page.getByRole("region", { name }).getByText("Not published", { exact: true });
+    await expect(shown("Sources")).toHaveCount(2);
+    // Nothing a visitor brings can change it: no file to open or paste, no control to change.
+    await expect(page.getByRole("button", { name: /tallied\.yml/ })).toHaveCount(0);
+    await expect(page.locator("input[type=file], textarea")).toHaveCount(0);
+    await expect(page.getByRole("switch")).toHaveCount(0);
+    await section(page, "Schedule").click();
+    await expect(page.getByText("UTC (not set)")).toBeVisible();
+    await section(page, "Advanced").click();
+    await expect(shown("Advanced")).toHaveCount(1);
+    expect(problems).toEqual([]);
+  });
+
+  test("fits every width from a phone to a desktop", async ({ page }) => {
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/full/dashboard/#settings");
+      for (const name of ["Sources", "Schedule", "Advanced"]) {
+        await section(page, name).click();
+        expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
+      }
+    }
+  });
+
+  test("says so, rather than leaving a blank page, when Settings' script can't load", async ({ page }) => {
+    await page.route(/\/dashboard\/(settings|controls)\.js$/, (route) =>
+      route.fulfill({ status: 404, body: "Not found" }),
+    );
+    await page.goto("/full/dashboard/#settings");
+    await expect(page.getByRole("heading", { name: "Settings couldn't be loaded." })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+  });
+
+  test("doesn't fetch Settings' script until Settings opens", async ({ page }) => {
+    const scripts: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "script") scripts.push(new URL(request.url()).pathname.split("/").at(-1) ?? "");
+    });
+    await open(page, "full");
+    expect(scripts).not.toContain("settings.js");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    expect(scripts).toContain("settings.js");
   });
 });
