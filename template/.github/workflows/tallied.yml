@@ -73,7 +73,7 @@ jobs:
         # Each source's token, under the variable name tallied.yml's `secret` gives it, is listed here and only here,
         # with the optional addresses you commit with (Tallied's setup guide, "Add your other email addresses"), and
         # the address of your sign-in Worker, a repository variable, which a run publishes beside the dashboard for its
-        # Sign in, still to come; leave it unset until then.
+        # Sign in (from the Action release after v0.5.4); leave it unset until you've deployed the Worker.
         env:
           TALLIED_SOURCE_1: ${{ steps.source-1.outputs.token }}
           TALLIED_EMAILS: ${{ secrets.TALLIED_EMAILS }}

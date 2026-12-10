@@ -1,8 +1,8 @@
 // Settings' sections, each a list of rows: a setting's name, what it does, where it is in tallied.yml, and its control.
 // On published settings a value the site publishes shows as text, and one it doesn't says "Not published"; the
 // controls take `disabled` for read-only values to come, which keeps them announced. Every change is a ConfigEdit for
-// the draft (settings-draft.ts), which keeps the rest of the file as written; the draft opens after signing in,
-// planned next, so for now the controls show only on a draft.
+// the draft (settings-draft.ts), which keeps the rest of the file as written; the draft opens once the owner signs
+// in, and the controls show only on a draft.
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import { Command } from "cmdk";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";

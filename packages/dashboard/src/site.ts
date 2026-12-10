@@ -26,6 +26,9 @@ export function siteOf(url: URL): Site {
 /** The page the dashboard is open at, in the browser. */
 export const here = () => new URL(window.location.href);
 
+/** Where the run says the sign-in Worker is, beside the dashboard (the Action's signInFile). */
+export const signInUrl = (page: URL) => new URL("sign-in.json", page);
+
 /** The deployed data file, one folder up from the dashboard. */
 export const dataUrl = (page: URL) => new URL("../tallied.json", page);
 

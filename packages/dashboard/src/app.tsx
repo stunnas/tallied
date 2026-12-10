@@ -1,8 +1,8 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only;
-// editing Settings as a draft is planned, after signing in.
+// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only,
+// except that the repo's owner can sign in to Settings and edit tallied.yml as a draft.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -31,7 +31,8 @@ import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import type { Draft } from "./settings-draft.ts";
-import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
+import { forget, keptSession, loadSignIn, type Session, thisBrowser } from "./sign-in.ts";
+import { cardUrl, dataUrl, here, lookUrl, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { type LookLoaded, loadLook } from "./studio-look.ts";
@@ -410,14 +411,30 @@ function Problem({ problem, hint }: { readonly problem: string; readonly hint: s
 
 const NO_ALTS: ReadonlyMap<string, string> = new Map();
 
-export function App() {
+/** `signedIn` is the sign-in main.tsx just took from the address, if any. */
+export function App({ signedIn }: { readonly signedIn?: Session | undefined } = {}) {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   const [alts, setAlts] = useState(NO_ALTS);
   const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
   // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
-  // memory holds it. Nothing opens one yet: it stays undefined until signing in, planned next, sets it.
+  // memory holds it. Settings opens it once a signed-in owner's tallied.yml is read; Sign out drops it.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
+  // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
+  // The one just taken from the address counts even where storage is blocked and nothing was kept.
+  const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
+  const [worker, setWorker] = useState<URL | undefined>(undefined);
+  // The sign-in now, outside React's render, for Settings to check an answer from GitHub against when it arrives: one
+  // asked for under a sign-in that has since ended (even by a Settings that has since closed) is dropped. Only Sign
+  // out changes the sign-in after the page starts; anything else that sets it must set this too.
+  const sessionNow = useRef(session);
+  const signOut = useCallback(() => {
+    sessionNow.current = undefined;
+    forget(thisBrowser().storage);
+    setSession(undefined);
+    setDraft(undefined);
+  }, []);
+  const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -469,6 +486,8 @@ export function App() {
       })
       .then(setLoaded);
     void loadAlts(snippetUrl(here())).then(setAlts);
+    // No sign-in.json, or one that isn't a plain https address, means no Sign in.
+    void loadSignIn(signInUrl(here())).then(setWorker);
   }, []);
   return (
     // The Card studio fits the window where it's wide and tall enough (studio-fit), so the page doesn't scroll: the
@@ -515,7 +534,13 @@ export function App() {
               }
             >
               <Suspense fallback={<p className="type-label-mono text-muted">Loading Settings</p>}>
-                <Settings file={loaded.file} draft={draft} onDraft={setDraft} focusHeading={moved} />
+                <Settings
+                  file={loaded.file}
+                  draft={draft}
+                  onDraft={setDraft}
+                  signIn={{ worker, session, isCurrent, onSignOut: signOut }}
+                  focusHeading={moved}
+                />
               </Suspense>
             </Boundary>
           ) : look === undefined ? (

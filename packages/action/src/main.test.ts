@@ -213,7 +213,15 @@ describe("main read", () => {
     expect(log).not.toContain("TALLIED_SIGN_IN_URL");
   });
 
-  test("a bad TALLIED_SIGN_IN_URL is a warning, and the run still publishes, without it", async () => {
+  test("without TALLIED_SIGN_IN_URL, publishes the empty sign-in file, and says nothing about it", async () => {
+    await rm(join(root, "out"), { recursive: true, force: true });
+    const { error, log } = await read("deployed");
+    expect(error).toBeUndefined();
+    expect(await readFile(join(root, "out", "dashboard", "sign-in.json"), "utf8")).toBe("{}\n");
+    expect(log).not.toContain("TALLIED_SIGN_IN_URL");
+  });
+
+  test("a bad TALLIED_SIGN_IN_URL is a warning, and the run still publishes, with no Sign in", async () => {
     await rm(join(root, "out"), { recursive: true, force: true });
     const { error, written, log } = await read("deployed", { TALLIED_SIGN_IN_URL: "http://plain.example" });
     expect(error).toBeUndefined();
@@ -221,7 +229,7 @@ describe("main read", () => {
     expect(log).toContain("::warning::TALLIED_SIGN_IN_URL isn't a plain https address");
     expect(log).not.toContain("plain.example");
     expect(existsSync(join(root, "out", "dashboard", "index.html"))).toBe(true);
-    expect(existsSync(join(root, "out", "dashboard", "sign-in.json"))).toBe(false);
+    expect(await readFile(join(root, "out", "dashboard", "sign-in.json"), "utf8")).toBe("{}\n");
   });
 
   test("without the dashboard, the Worker's address isn't published either, and nothing is said about it", async () => {

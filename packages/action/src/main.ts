@@ -118,9 +118,9 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
   const dashboard = await dashboardFiles(outside.dashboardDir ?? DASHBOARD_BUILD);
   if (dashboard.warning !== undefined) wf.warning(dashboard.warning);
   // Where the dashboard signs in, published beside it, and only when the dashboard itself is.
-  const signIn = dashboard.files.length > 0 ? signInFile(env.TALLIED_SIGN_IN_URL) : {};
-  if (signIn.warning !== undefined) wf.warning(signIn.warning);
-  const dashboardOut = signIn.file === undefined ? dashboard.files : [...dashboard.files, signIn.file];
+  const signIn = dashboard.files.length > 0 ? signInFile(env.TALLIED_SIGN_IN_URL) : undefined;
+  if (signIn?.warning !== undefined) wf.warning(signIn.warning);
+  const dashboardOut = signIn === undefined ? dashboard.files : [...dashboard.files, signIn.file];
   const result = await readRun({
     configText,
     configName: inputs.configPath,

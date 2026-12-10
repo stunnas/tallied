@@ -1,6 +1,6 @@
 // Settings' draft of tallied.yml. Signed out, Settings shows what the site publishes and nothing can change: the
 // approved settings in tallied.json, which leave out repos you don't own, lines in shared commits and excluded paths.
-// Signed in (planned next), the owner's tallied.yml, read from GitHub, opens as a draft here: each edit goes through
+// Signed in, the owner's tallied.yml, read from GitHub, opens as a draft here: each edit goes through
 // core's editConfig, so the rest of the file stays as written, and each result is checked by core's readConfig, the
 // reader the run uses. The draft lives in the page's memory only, across its pages: Discard, a reload or closing the
 // tab drops it.

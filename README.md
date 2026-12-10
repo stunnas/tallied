@@ -34,7 +34,8 @@ Pages site:
 - **A dashboard** at `dashboard/` on your site, which the site's own address opens: a read-only overview of your year,
   with each stat card and a few of its figures beside it, and a Trophies tab with every trophy's tile, earned or not,
   filtered by whether you've earned it and by card, a Card studio that draws your cards in any layout, preset, mode
-  and width, and Settings, which shows your published settings, read-only. It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
+  and width, and Settings, which shows your published settings, read-only unless you sign in to edit them
+  (sign-in comes with the Action release after v0.5.4; see [The sign-in Worker](#the-sign-in-worker)). It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
   snippet, the trophy tiles and the card settings (`cards/look.json`) when someone opens it.
 - **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
@@ -199,6 +200,8 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   the dashboard's own files, which are the same for everyone and hold no data: each is published only as an exact copy
   of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
+- If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser tab for at
+  most 8 hours ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
 - On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
 - Private work still counts in full, in every total.
 
@@ -532,7 +535,7 @@ bundle uses Node's built-in modules only, no Bun APIs, and writes workflow comma
 ### The dashboard
 
 Each run also publishes the dashboard (`packages/dashboard/`) at `dashboard/`, beside `tallied.json` and `cards/`: a
-read-only page built with React and Tailwind. Its colors, spacing, radii, faces and type styles come only from the
+page built with React and Tailwind, read-only for everyone but the repo's signed-in owner. Its colors, spacing, radii, faces and type styles come only from the
 token file, and its own sizes and amounts from the token file's `dashboard` group, whose description lists each. It's the same for every
 user and holds no data; when someone opens it, it reads `../tallied.json` with core's own reader, shows the cards, and
 takes each card's alt text from `cards/README.md`. Its Trophies tab works out each trophy's level with core's own
@@ -549,12 +552,12 @@ publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tall
 button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
 clipboard.
 
-Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far),
-read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in shared commits,
-excluded paths) marked so. Nothing a visitor brings can change it. Editing isn't here yet: it's planned with signing
-in, which will read your real `tallied.yml` from GitHub. Its parts already built are core's `editConfig`, which changes
-a field and keeps the rest of the file's comments, key order, quoting, indentation and line endings, and `readConfig`,
-the reader the run uses, which will check each edit. Settings is its own script, `settings.js`, with the YAML library, loaded only
+Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far).
+Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in
+shared commits, excluded paths) marked so, and nothing a visitor brings can change it. Signed in
+([The sign-in Worker](#the-sign-in-worker)), it reads your real `tallied.yml` from GitHub into a draft: each edit goes
+through core's `editConfig`, which changes a field and keeps the rest of the file's comments, key order, quoting,
+indentation and line endings, and is checked by `readConfig`, the reader the run uses. Saving the draft comes next. Settings is its own script, `settings.js`, with the YAML library, loaded only
 when it opens, and `controls.js` holds the menus and popovers it shares with the Card studio.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
@@ -577,8 +580,9 @@ owner. The studio doesn't download the fonts a run uses for other scripts, and i
 in ASCII (Linguist's language names, GitHub's repo names and logins) and Tallied's own words and signs (such as ·, —
 and the ™ some logos ask for), which every preset's faces draw.
 
-The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and a
-Content-Security-Policy allows only the site's own files. It also allows `'wasm-unsafe-eval'`, so the studio can compile
+The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and
+its Content-Security-Policy allows only the site's own files, plus requests to `https://api.github.com`, where a
+signed-in owner's Settings reads `tallied.yml`. It also allows `'wasm-unsafe-eval'`, so the studio can compile
 HarfBuzz's WebAssembly, which ships inside `studio.js`, and `blob:` images, the cards the studio draws. Its files are
 built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
@@ -593,7 +597,10 @@ and searching its presets (drawing only where a quick run of steps stops), copyi
 filmstrip (and a picture that can't be drawn), fitting a desktop window, the Background and Theme menus (and every
 background holding still with reduced motion), loading its script only when it opens, fetching only your languages'
 logos, and saying so when a card can't be drawn or its script can't load, Settings' read-only view (nothing to open or
-paste, the widths, its script loaded only there and a fallback when it can't load), the page's title and focus as it changes, alt
+paste, the widths, its script loaded only there and a fallback when it can't load), signing in to Settings (on a fake
+`github.io` address with GitHub mocked: no Sign in without a Worker, none kept in a framed page, a page opened by
+another or a browser that blocks storage, the draft, its edits, GitHub's failures, and Sign out with the answers
+that come back after it), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
@@ -606,18 +613,38 @@ page names `dashboard/`, so a private repo named `dashboard` would stop every ru
 
 ### The sign-in Worker
 
-Signing in to the dashboard is being built; this is its first part. `packages/worker/` is a Cloudflare Worker each
+Signing in lets the repo's owner edit Settings from the dashboard. It comes with the Action release after v0.5.4:
+v0.5.4, which the template pins, publishes no `sign-in.json` and offers no Sign in. `packages/worker/` is a Cloudflare Worker each
 user will deploy to their own account, with their own sign-in GitHub App installed only on their Tallied repo. A
 browser can't swap GitHub's sign-in code for a token itself (GitHub's token endpoint doesn't answer browsers), so the
 Worker does, and gives the token only to the repo's owner, matched by numeric user ID; anyone else is refused and the
 Worker asks GitHub to revoke their token. It stores nothing about anyone and has no dependencies, and its tests run
 with `bun test`. How it works, step by step, is in the header of `packages/worker/src/worker.ts`.
 
-From the next Action release, a run that publishes the dashboard also publishes the Worker's address beside it, at
-`dashboard/sign-in.json`, when the repository variable `TALLIED_SIGN_IN_URL` names one: a plain `https` address of
-just a scheme and a host, up to 200 characters, such as `https://tallied-sign-in.<you>.workers.dev`. The template's
-workflow passes the variable to the Action. Unset, nothing is published; any other value is a warning in that run,
-and nothing is published. The dashboard's Sign in, which will read it, comes next.
+A run that publishes the dashboard also publishes `dashboard/sign-in.json` beside it, with the Worker's address when
+the repository variable `TALLIED_SIGN_IN_URL` names one: a plain `https` address of just a scheme and a host, up to
+200 characters, such as `https://tallied-sign-in.<you>.workers.dev`. The template's workflow passes the variable to
+the Action. Unset, the file holds an empty object, `{}`, and the dashboard offers no Sign in; any other value is a
+warning in that run, and the file holds `{}` too.
+
+Settings shows **Sign in to edit** where the file names a Worker. The Worker sends the browser back with GitHub's
+token in the address's fragment, which never reaches a server; the dashboard takes it out of the address bar at once
+and keeps it in that tab's session storage (a duplicated tab gets a copy) until it expires (at most 8 hours), never
+in a page that's framed or was opened by another page. Signed in, Settings reads `tallied.yml` from the repo's
+default branch through GitHub's API and opens it as a draft, checked as the run checks it. Saving the draft as a pull request comes next. Sign out forgets the token in that tab;
+it still works at GitHub until it expires, at most 8 hours. Settings knows the repo only on a `github.io` address.
+
+What the page can't guard against:
+
+- Every Pages site on your account shares the `<you>.github.io` origin, so a script on any of them could read the
+  token from that tab, or start a sign-in of its own and read the token it brings back. Sign-in is only as safe as
+  every Pages site on your account.
+- The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
+- The page doesn't yet check that a token it's given comes from a sign-in it started, so a link carrying someone
+  else's token would sign the page in as them. That check comes with the Worker's next change, before Settings can
+  save anything.
+
+Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours.
 
 ## Design tokens
 
