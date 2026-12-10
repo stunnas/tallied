@@ -33228,6 +33228,7 @@ async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
   return { files };
 }
 var SIGN_IN_FILE = `${DASHBOARD_DIR}/sign-in.json`;
+var MAX_SIGN_IN_ADDRESS = 200;
 function signInFile(address) {
   const value = (address ?? "").trim();
   if (value === "")
@@ -33236,11 +33237,11 @@ function signInFile(address) {
   try {
     url = new URL(value);
   } catch {
-    return { warning: "TALLIED_SIGN_IN_URL isn't an address, so the dashboard has no Sign in." };
+    return { warning: "TALLIED_SIGN_IN_URL isn't an address, so dashboard/sign-in.json wasn't published." };
   }
-  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "" || url.pathname !== "/" || value.length > 200) {
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "" || url.pathname !== "/" || /[?#]/.test(value) || url.origin.length > MAX_SIGN_IN_ADDRESS) {
     return {
-      warning: "TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so the dashboard has no Sign in."
+      warning: "TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so dashboard/sign-in.json wasn't published."
     };
   }
   return { file: { path: SIGN_IN_FILE, text: `${JSON.stringify({ url: url.origin })}

@@ -14,6 +14,7 @@ import {
   dashboardFiles,
   forLanguages,
   isBuiltDashboardFile,
+  MAX_SIGN_IN_ADDRESS,
   publishedPath,
   SIGN_IN_FILE,
   SITE_INDEX,
@@ -475,6 +476,7 @@ describe("where the dashboard signs in", () => {
   test("publishes nothing, and says nothing, when the variable isn't set", () => {
     expect(signInFile(undefined)).toEqual({});
     expect(signInFile("")).toEqual({});
+    expect(signInFile("   ")).toEqual({});
   });
 
   test("publishes nothing, with a warning, for anything but a plain https address", () => {
@@ -487,6 +489,9 @@ describe("where the dashboard signs in", () => {
       "javascript:alert(1)",
       "not an address",
       `https://${"a".repeat(200)}.workers.dev`,
+      // An empty query or fragment parses away; the text still isn't a plain address.
+      "https://tallied-sign-in.octo-cat.workers.dev/?",
+      "https://tallied-sign-in.octo-cat.workers.dev/#",
     ]) {
       const result = signInFile(value);
       expect([value, result.file]).toEqual([value, undefined]);
@@ -494,5 +499,14 @@ describe("where the dashboard signs in", () => {
       // The warning never repeats the value, which could be anything.
       expect(result.warning).not.toContain(value);
     }
+  });
+
+  test("takes an address up to the length limit, measured as published", () => {
+    expect(MAX_SIGN_IN_ADDRESS).toBe(200);
+    // "https://" and ".dev" around the host: an origin of exactly the limit, and one past it.
+    const origin = (length: number) => `https://${"a".repeat(length - "https://".length - ".dev".length)}.dev`;
+    expect(origin(200).length).toBe(200);
+    expect(signInFile(origin(200)).file?.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
+    expect(signInFile(origin(201)).file).toBeUndefined();
   });
 });

@@ -613,9 +613,10 @@ Worker does, and gives the token only to the repo's owner, matched by numeric us
 Worker asks GitHub to revoke their token. It stores nothing about anyone and has no dependencies, and its tests run
 with `bun test`. How it works, step by step, is in the header of `packages/worker/src/worker.ts`.
 
-Each run publishes the Worker's address at `dashboard/sign-in.json` when the repository variable
-`TALLIED_SIGN_IN_URL` names one, a plain `https` address such as `https://tallied-sign-in.<you>.workers.dev`; the
-template's workflow passes it to the Action. Unset, nothing is published; any other value is a warning in the run,
+From the next Action release, a run that publishes the dashboard also publishes the Worker's address beside it, at
+`dashboard/sign-in.json`, when the repository variable `TALLIED_SIGN_IN_URL` names one: a plain `https` address of
+just a scheme and a host, up to 200 characters, such as `https://tallied-sign-in.<you>.workers.dev`. The template's
+workflow passes the variable to the Action. Unset, nothing is published; any other value is a warning in that run,
 and nothing is published. The dashboard's Sign in, which will read it, comes next.
 
 ## Design tokens
