@@ -1713,7 +1713,8 @@ test.describe("Settings", () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const asked = await signIn(page, { saveWaits: { at: "POST /pulls", wait: held } });
+    // Held at its first step, so a second save would show at once as a second read of the repo.
+    const asked = await signIn(page, { saveWaits: { at: "GET ", wait: held } });
     await page.getByRole("radio", { name: "Split" }).click();
     await page.getByRole("button", { name: "Review and save" }).click();
     const save = page.getByRole("button", { name: "Save as pull request" });
@@ -1729,6 +1730,7 @@ test.describe("Settings", () => {
     await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeVisible();
     release();
     await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    expect(asked.saves.filter((call) => call.method === "GET" && call.path === "")).toHaveLength(1);
     expect(asked.saves.filter((call) => call.method === "POST" && call.path === "/git/refs")).toHaveLength(1);
   });
 
@@ -1766,6 +1768,49 @@ test.describe("Settings", () => {
     await expect(page.getByText("Saved as a pull request.")).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("status").first()).toHaveText("Published settings · read-only");
+  });
+
+  test("drops a save that fails after signing out, showing no problem on the signed-out page", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const asked = await signIn(page, {
+      saveWaits: { at: "POST /pulls", wait: held },
+      saveFails: { at: "POST /pulls", status: 422 },
+    });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("status").first()).toHaveText("Published settings · read-only");
+    // The failed save removes its branch: once that request is seen, the page has handled the failure.
+    const removed = page.waitForRequest((request) => request.method() === "DELETE");
+    release();
+    await removed;
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(asked.saves.at(-1)?.method).toBe("DELETE");
+  });
+
+  test("keeps a save under way while the reader visits other pages: no second save, no Discard", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const asked = await signIn(page, { saveWaits: { at: "POST /pulls", wait: held } });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(draftStatus(page)).toHaveText("Draft · saving as a pull request");
+    await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Discard" })).toHaveAttribute("aria-disabled", "true");
+    release();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    expect(asked.saves.filter((call) => call.path === "/git/refs")).toHaveLength(1);
   });
 
   test("keeps the saved pull request while the reader visits other pages, without offering the same save again", async ({

@@ -51,7 +51,7 @@ const focusLost = () => document.activeElement === null || document.activeElemen
  * Saving the draft: not started, showing what changed, saving, just saved (the PR itself is kept on the draft, which
  * outlasts this page), or what went wrong.
  */
-type Saving = "idle" | "review" | "saving" | "saved" | { readonly problem: string };
+export type Saving = "idle" | "review" | "saving" | "saved" | { readonly problem: string };
 
 /** Reading tallied.yml from GitHub: not asked, asked, or what went wrong. */
 type Reading = "idle" | "reading" | { readonly problem: string; readonly issues: readonly Issue[] };
@@ -86,11 +86,19 @@ export default function Settings({
   file,
   draft,
   onDraft,
+  saving,
+  onSaving: setSaving,
   signIn,
   focusHeading,
 }: {
   readonly file: DataFile;
   readonly signIn: SignIn;
+  /**
+   * Saving the draft, kept by app.tsx with the draft, so a save that's under way, or how it ended, lasts while the
+   * reader visits other pages: Save isn't offered twice, and a problem that comes back meanwhile is still shown.
+   */
+  readonly saving: Saving;
+  readonly onSaving: (saving: Saving) => void;
   /** The signed-in owner's draft, kept by app.tsx across pages, or undefined while Settings shows what's published. */
   readonly draft: Draft | undefined;
   readonly onDraft: (update: (now: Draft | undefined) => Draft | undefined) => void;
@@ -103,7 +111,6 @@ export default function Settings({
   // Reading tallied.yml from GitHub once signed in: what went wrong, if anything (with where the file is wrong, when
   // the run would refuse it), so the page says so and doesn't ask again until the reader does.
   const [reading, setReading] = useState<Reading>("idle");
-  const [saving, setSaving] = useState<Saving>("idle");
   const { session, isCurrent, onSignOut } = signIn;
   useEffect(() => {
     if (session === undefined || draft !== undefined || reading !== "idle") return;

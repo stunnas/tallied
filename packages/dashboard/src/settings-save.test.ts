@@ -163,6 +163,8 @@ describe("saving Settings' draft", () => {
       const result = await saveAsPullRequest(request(), gh.fetcher);
       expect([at, problemOf(result).includes(problem)]).toEqual([at, true]);
       expect([at, steps(gh.calls).at(-1)]).toEqual([at, `DELETE /git/refs/heads/${BRANCH}`]);
+      // Removed, so nothing is said about a branch left behind.
+      expect(problemOf(result)).not.toContain("was left on GitHub");
     }
   });
 
@@ -171,6 +173,17 @@ describe("saving Settings' draft", () => {
     const problem = problemOf(await saveAsPullRequest(request(), gh.fetcher));
     expect(problem).toContain("GitHub answered 500 to committing tallied.yml");
     expect(problem).toContain(`The branch ${BRANCH} was left on GitHub: delete it there.`);
+  });
+
+  test("a sign-in that ends after the branch was made says so, and names the branch it couldn't remove", async () => {
+    const result = await saveAsPullRequest(
+      request(),
+      github(ORIGINAL, { "PUT /contents": 401, "DELETE ": 401 }).fetcher,
+    );
+    expect(result.ok ? undefined : result.signedOut).toBe(true);
+    expect(problemOf(result)).toBe(
+      `Your sign-in ended before Settings could save, so the draft wasn't saved. Sign in again to edit Settings. The branch ${BRANCH} was left on GitHub: delete it there.`,
+    );
   });
 
   test("on an address that isn't github.io, asks nothing", async () => {

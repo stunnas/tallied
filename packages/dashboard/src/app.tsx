@@ -30,6 +30,7 @@ import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
+import type { Saving } from "./settings.tsx";
 import type { Draft } from "./settings-draft.ts";
 import { forget, keptSession, loadSignIn, type Session, thisBrowser } from "./sign-in.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
@@ -420,6 +421,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
   // memory holds it. Settings opens it once a signed-in owner's tallied.yml is read; Sign out drops it.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
+  // Saving that draft (settings.tsx), kept here with it so it outlasts a visit to another page.
+  const [saving, setSaving] = useState<Saving>("idle");
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
   // The one just taken from the address counts even where storage kept the nonce but wouldn't take the session.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
@@ -433,6 +436,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     forget(thisBrowser().storage);
     setSession(undefined);
     setDraft(undefined);
+    setSaving("idle");
   }, []);
   const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
@@ -538,6 +542,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
                   file={loaded.file}
                   draft={draft}
                   onDraft={setDraft}
+                  saving={saving}
+                  onSaving={setSaving}
                   signIn={{ worker, session, isCurrent, onSignOut: signOut }}
                   focusHeading={moved}
                 />

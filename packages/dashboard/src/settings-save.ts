@@ -2,9 +2,12 @@
 // request): a new branch from the default branch, tallied.yml committed to it, and a PR back, which the owner reviews
 // and merges on GitHub. The default branch's commit is read first and tallied.yml is read at that commit, which must
 // still be the text the draft was opened from; otherwise someone changed it since, and saving would undo their change,
-// so Save refuses before writing anything. A branch made before a later step fails is deleted again. Only
+// so Save refuses before writing anything. A branch made before a later step fails is deleted again, or, when that
+// fails too, named in the problem so the owner can delete it. Signing out doesn't stop a save already under way,
+// which finishes with the token it started with; the page just stops showing it. Only
 // api.github.com is asked, about this one repo. Every failure ends in a problem the page can show, naming no value.
 
+import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { GitHubProblem, type Options, objectOf, repoClient, type Send } from "./github-api.ts";
 import type { Site } from "./site.ts";
 
@@ -56,7 +59,13 @@ export async function saveAsPullRequest(request: SaveRequest, fetcher: typeof fe
     if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) {
       throw new GitHubProblem("GitHub didn't give the default branch's commit.");
     }
-    const file = await json("reading tallied.yml", `/contents/tallied.yml?ref=${commit}`);
+    const file = await json("reading tallied.yml", `/contents/tallied.yml?ref=${commit}`, {
+      // The run's own limit, as base64 in JSON: anything larger isn't a tallied.yml Settings could have opened.
+      limit: {
+        bytes: Math.ceil((MAX_CONFIG_BYTES * 4) / 3) + 64 * 1024,
+        problem: "tallied.yml is larger than Settings reads.",
+      },
+    });
     if (typeof file.sha !== "string" || typeof file.content !== "string") {
       throw new GitHubProblem("GitHub didn't give tallied.yml as a file.");
     }
