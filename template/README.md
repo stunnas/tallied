@@ -223,13 +223,14 @@ These changes wait for your approval:
 The full list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo.
 
 Everything else publishes on the next run without it, including public repos by name (turning `countReposYouDontOwn` on,
-or listing them in a group's `repos`), each with its owner, and a group's label, which is free text. A group's rows
-carry every figure of the repos in it, so a group of one private repo shows that repo's lines and languages, whatever
-its anonymous row's `show` level. The leak test still stops the names it knows: a private repo the run collects, unless
-it's in `named.repos`, by its full owner/name; a source's owner not in `named.owners`; and the addresses in
-`TALLIED_EMAILS`. Any other owner shows in the name of each of its public repos that's published. A label can hold any
-other text, such as a client's name or an email you haven't listed, and even a private repo's short name gets through,
-since the leak test treats every label as published.
+or listing them in a group's `repos`), each with its owner, and a group's label, which is free text. A group whose only
+active repo is a private one shows that repo's figures and languages, with or without an anonymous row. The leak test
+still stops the names it knows: a private repo the run collects and you haven't named, by its full owner/name, and by
+its short name unless that is exactly a word the run publishes anyway, such as a group label; the owner of such a repo,
+unless a published repo already shows it; a source's owner not in `named.owners`, other than your own account; and the
+addresses in `TALLIED_EMAILS`. Any other owner shows in the name of each of its public repos that's published. A label
+can hold any other text, such as a client's name or an email you haven't listed, and a label that is exactly a private
+repo's short name gets through.
 
 Until you approve, daily runs keep publishing what you approved last, and list what's waiting in their job summary. To
 approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
