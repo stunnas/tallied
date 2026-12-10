@@ -1808,8 +1808,13 @@ test.describe("Settings", () => {
     await expect(draftStatus(page)).toHaveText("Draft · saving as a pull request");
     await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Discard" })).toHaveAttribute("aria-disabled", "true");
-    // Forced, as it's aria-disabled: the page coming back still won't start a second save.
+    // Forced, as they're aria-disabled: the page coming back still won't start a second save or drop the draft.
     await page.getByRole("button", { name: "Saving…" }).click({ force: true });
+    await page.getByRole("button", { name: "Discard" }).click({ force: true });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    // A second save would show at once as a second read of the repo, which the mock records before it waits.
+    expect(asked.saves.filter((call) => call.method === "GET" && call.path === "")).toHaveLength(1);
+    await expect(draftStatus(page)).toHaveText("Draft · saving as a pull request");
     release();
     await expect(page.getByText("Saved as a pull request.")).toBeVisible();
     expect(asked.saves.filter((call) => call.path === "/git/refs")).toHaveLength(1);

@@ -181,7 +181,7 @@ export default function Settings({
     if (saving === "review" && openedReview.current) reviewHeading.current?.focus();
     openedReview.current = false;
     if (saving === "review") return;
-    else if (saving === "saved" && focusLost()) savedBox.current?.focus();
+    if (saving === "saved" && focusLost()) savedBox.current?.focus();
     else if (typeof saving === "object" && focusLost()) heading.current?.focus();
   }, [saving]);
   // The PR this draft's text was saved as; an edit since then is a new draft to save, and the message goes.
