@@ -10,9 +10,11 @@
 //   matched by numeric user ID against OWNER_ID, is sent to DASHBOARD_URL with the token and its expiry in the URL
 //   fragment, which never reaches a server. Anyone else is refused, and the Worker asks GitHub to revoke their token.
 // - A token GitHub issues without an expiry (the App's "Expire user authorization tokens" turned off) is refused and
-//   revoked, so a token the dashboard gets lasts at most 8 hours. GitHub's refresh token is never read or passed on.
+//   revoked, so the dashboard only ever gets one of GitHub's expiring tokens, which last 8 hours, and the expiry it's
+//   told is GitHub's, capped at 8 hours. GitHub's refresh token is never read or passed on.
 // - Any error, a config set up wrong included, ends in a refusal without a token; once a token exists, every path but
-//   the owner's success asks GitHub to revoke it. The log gets fixed messages only, never a token or a raw error.
+//   the owner's success asks GitHub to revoke it. The log gets only messages the Worker writes, with at most an HTTP
+//   status or GitHub's short error code in them, never a token or a raw error.
 // - /version reports the Worker's version, so the dashboard will be able to say when it's out of date.
 //
 // Nothing about anyone is stored: the Worker holds only its config (vars) and the client secret and state key
@@ -42,8 +44,10 @@ const COOKIE = "tallied_sign_in";
 const SIGN_IN_SECONDS = 600;
 /** The longest a token handed to the dashboard may last: GitHub's user-token lifetime. */
 export const TOKEN_MAX_SECONDS = 8 * 3600;
+/** Where the sign-in cookie is sent and how it's guarded, the same when it's set and when it's cleared. */
+const COOKIE_RULES = "Path=/callback; HttpOnly; Secure; SameSite=Lax";
 /** The cookie that clears the sign-in once it's used or refused. */
-const CLEARED = `${COOKIE}=; Max-Age=0; Path=/callback; HttpOnly; Secure; SameSite=Lax`;
+const CLEARED = `${COOKIE}=; Max-Age=0; ${COOKIE_RULES}`;
 const GITHUB_API = { accept: "application/vnd.github+json", "user-agent": "tallied" };
 
 /** A failure with a message the Worker wrote, which is all that's ever logged. */
@@ -79,7 +83,7 @@ interface Config {
 
 /** The Worker's config, checked: one set up wrong refuses every request rather than guessing. */
 export function configFrom(env: Env): Config {
-  if (!/^[1-9]\d{0,15}$/.test(env.OWNER_ID ?? "")) throw new SignInError("OWNER_ID isn't a GitHub user ID");
+  if (!/^[1-9]\d{0,14}$/.test(env.OWNER_ID ?? "")) throw new SignInError("OWNER_ID isn't a GitHub user ID");
   if (!/^[A-Za-z0-9.]{8,64}$/.test(env.CLIENT_ID ?? "")) throw new SignInError("CLIENT_ID isn't a client ID");
   if ((env.CLIENT_SECRET ?? "").length < 20) throw new SignInError("CLIENT_SECRET isn't set");
   if (!/^([0-9a-f]{2}){32,}$/i.test(env.STATE_KEY ?? "")) {
@@ -112,9 +116,7 @@ async function login(url: URL, config: Config): Promise<Response> {
   github.searchParams.set("state", state);
   github.searchParams.set("code_challenge", challenge);
   github.searchParams.set("code_challenge_method", "S256");
-  return redirect(github.href, [
-    `${COOKIE}=${cookie}; Max-Age=${SIGN_IN_SECONDS}; Path=/callback; HttpOnly; Secure; SameSite=Lax`,
-  ]);
+  return redirect(github.href, [`${COOKIE}=${cookie}; Max-Age=${SIGN_IN_SECONDS}; ${COOKIE_RULES}`]);
 }
 
 /** /callback: check the state, swap the code, check who signed in, and send the owner's token to the dashboard. */
@@ -144,13 +146,14 @@ async function callback(request: Request, url: URL, config: Config, fetcher: Fet
     error?: unknown;
   };
   const token = answer.access_token;
-  if (typeof token !== "string" || !/^[\w-]{20,255}$/.test(token)) {
+  if (typeof token !== "string" || token === "") {
     const reason = typeof answer.error === "string" && /^[a-z_]{1,40}$/.test(answer.error) ? `: ${answer.error}` : "";
     throw new SignInError(`GitHub returned no token${reason}`);
   }
   // From here a token exists, so every way out but the owner's success asks GitHub to revoke it.
   let handedOver = false;
   try {
+    if (!/^[\w-]{20,255}$/.test(token)) throw new SignInError("GitHub returned a token in a form it doesn't use");
     const lifetime = answer.expires_in;
     if (typeof lifetime !== "number" || !(lifetime > 0)) {
       throw new SignInError("GitHub issued a token without an expiry: turn on the App's user-token expiry");
@@ -226,7 +229,7 @@ function sameText(a: string, b: string): boolean {
 const encode = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text);
 
 /** Bytes in base64url, without padding. */
-export function base64url(bytes: Uint8Array): string {
+function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
     .replaceAll("+", "-")
     .replaceAll("/", "_")

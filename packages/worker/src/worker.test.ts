@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { base64url, configFrom, type Env, type Fetcher, handle, TOKEN_MAX_SECONDS, WORKER_VERSION } from "./worker.ts";
+import { afterEach, beforeEach, describe, expect, type Mock, setSystemTime, spyOn, test } from "bun:test";
+import { configFrom, type Env, type Fetcher, handle, TOKEN_MAX_SECONDS, WORKER_VERSION } from "./worker.ts";
 
 const ENV: Env = {
   CLIENT_ID: "Iv23liTalliedTest01",
@@ -16,7 +16,22 @@ const REVOKE = `https://api.github.com/applications/${ENV.CLIENT_ID}/token`;
 const get = (path: string, cookie?: string) =>
   new Request(`${WORKER}${path}`, cookie === undefined ? {} : { headers: { cookie } });
 
-afterEach(() => setSystemTime());
+/** What the Worker logs: each run's console.error, watched so a test can say nothing secret or raw reached it. */
+let logged: Mock<typeof console.error>;
+beforeEach(() => {
+  logged = spyOn(console, "error").mockImplementation(() => undefined);
+});
+afterEach(() => {
+  setSystemTime();
+  logged.mockRestore();
+});
+
+/** Everything logged, as text. It never holds a token or a raw error's message. */
+const logText = () => logged.mock.calls.flat().map(String).join("\n");
+const expectCleanLog = () => {
+  expect(logText()).not.toContain(TOKEN);
+  expect(logText()).not.toContain("connection dropped");
+};
 
 interface GitHub {
   /** What /user answers: the user's ID, or a status to fail with. */
@@ -106,6 +121,13 @@ describe("/callback", () => {
     expect(new URLSearchParams(to.hash.slice(1)).get("tallied-token")).toBe(TOKEN);
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
     expect(gh.revoked()).toEqual([]);
+    const exchange = JSON.parse(String(gh.calls[0]?.init?.body)) as Record<string, string>;
+    expect([exchange.client_id, exchange.client_secret, exchange.code, exchange.redirect_uri]).toEqual([
+      ENV.CLIENT_ID,
+      ENV.CLIENT_SECRET,
+      "abc",
+      `${WORKER}/callback`,
+    ]);
   });
 
   test("sends GitHub the PKCE verifier that matches the challenge it gave at /login", async () => {
@@ -113,7 +135,7 @@ describe("/callback", () => {
     const { location } = await signIn(gh);
     const verifier = (JSON.parse(String(gh.calls[0]?.init?.body)) as { code_verifier: string }).code_verifier;
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-    expect(location.searchParams.get("code_challenge")).toBe(base64url(hash));
+    expect(location.searchParams.get("code_challenge")).toBe(Buffer.from(hash).toString("base64url"));
   });
 
   test("caps how long the token is said to last at 8 hours", async () => {
@@ -125,12 +147,32 @@ describe("/callback", () => {
     expect(expires).toBeLessThanOrEqual(Date.now() + TOKEN_MAX_SECONDS * 1000);
   });
 
-  test("refuses and revokes a token GitHub issued without an expiry", async () => {
-    const gh = github({ exchange: { access_token: TOKEN } });
+  test("passes on a shorter lifetime as it is", async () => {
+    const before = Date.now();
+    const { response } = await signIn(github({ exchange: { access_token: TOKEN, expires_in: 3600 } }));
+    const fragment = new URLSearchParams(new URL(response.headers.get("location") ?? "").hash.slice(1));
+    const expires = Number(fragment.get("expires"));
+    expect(expires).toBeGreaterThanOrEqual(before + 3600 * 1000);
+    expect(expires).toBeLessThanOrEqual(Date.now() + 3600 * 1000);
+  });
+
+  test("refuses and revokes a token GitHub issued without a usable expiry", async () => {
+    for (const expires_in of [undefined, 0, -1, "28800"]) {
+      const gh = github({ exchange: { access_token: TOKEN, expires_in } });
+      const { response } = await signIn(gh);
+      expect([expires_in, response.status]).toEqual([expires_in, 500]);
+      await expectNoToken(response);
+      expect(gh.revoked().length).toBe(1);
+    }
+  });
+
+  test("refuses and revokes a token in a form GitHub doesn't use", async () => {
+    const odd = "not a token!";
+    const gh = github({ exchange: { access_token: odd, expires_in: 28800 } });
     const { response } = await signIn(gh);
     expect(response.status).toBe(500);
-    await expectNoToken(response);
-    expect(gh.revoked().length).toBe(1);
+    expect(response.headers.get("location")).toBeNull();
+    expect(gh.revoked().map((call) => JSON.parse(String(call.init?.body)))).toEqual([{ access_token: odd }]);
   });
 
   test("never passes GitHub's refresh token on", async () => {
@@ -146,6 +188,8 @@ describe("/callback", () => {
       expect(response.status).toBe(403);
       await expectNoToken(response);
       expect(gh.revoked().map((call) => JSON.parse(String(call.init?.body)))).toEqual([{ access_token: TOKEN }]);
+      const auth = new Headers(gh.revoked()[0]?.init?.headers).get("authorization");
+      expect(auth).toBe(`Basic ${btoa(`${ENV.CLIENT_ID}:${ENV.CLIENT_SECRET}`)}`);
     }
   });
 
@@ -156,6 +200,8 @@ describe("/callback", () => {
       expect(response.status).toBe(403);
       await expectNoToken(response);
     }
+    expect(logText()).toContain("revoking a refused token");
+    expectCleanLog();
   });
 
   test("revokes the token when GitHub can't say who signed in, and says it didn't work", async () => {
@@ -165,6 +211,8 @@ describe("/callback", () => {
       await expectNoToken(response);
       expect(gh.revoked().length).toBe(1);
     }
+    expect(logText()).toContain("GitHub's /user answered 502");
+    expectCleanLog();
   });
 
   test("refuses a sign-in it didn't start: no cookie, a wrong state, a cookie it didn't sign, or no code", async () => {
@@ -175,6 +223,7 @@ describe("/callback", () => {
       get(`/callback?code=abc&state=${state}x`, cookie),
       get(`/callback?code=abc&state=${state}`, forged),
       get(`/callback?state=${state}`, cookie),
+      get("/callback?code=abc", cookie),
     ]) {
       const gh = github();
       const response = await handle(request, ENV, gh.fetcher);
@@ -190,6 +239,7 @@ describe("/callback", () => {
     const gh = github();
     const response = await handle(get(`/callback?code=abc&state=${state}`, cookie), ENV, gh.fetcher);
     expect(response.status).toBe(400);
+    await expectNoToken(response);
     expect(gh.calls).toEqual([]);
   });
 
@@ -206,6 +256,9 @@ describe("/callback", () => {
       expect(response.status).toBe(500);
       await expectNoToken(response);
     }
+    expect(logText()).toContain("GitHub returned no token: bad_verification_code");
+    expect(logText()).toContain("sign-in failed unexpectedly");
+    expectCleanLog();
   });
 });
 
@@ -229,6 +282,7 @@ describe("the rest", () => {
       [{ OWNER_ID: "0" }, /OWNER_ID/],
       [{ OWNER_ID: " 4242 " }, /OWNER_ID/],
       [{ OWNER_ID: "1e3" }, /OWNER_ID/],
+      [{ OWNER_ID: "9".repeat(16) }, /OWNER_ID/],
       [{ CLIENT_ID: "no" }, /CLIENT_ID/],
       [{ CLIENT_SECRET: "" }, /CLIENT_SECRET/],
       [{ STATE_KEY: "short" }, /STATE_KEY/],
