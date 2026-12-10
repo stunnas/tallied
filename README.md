@@ -660,17 +660,29 @@ What the page can't guard against:
 - The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
 
 Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours, but there it can write
-the repo's contents and pull requests, as Save does. So a stolen token could, within those hours, open and merge a pull
-request that changes `tallied.yml`, even where your default branch requires one (the template's README, "Lock it
-down"), and push commits to `tallied` and other branches. It can't change the workflow, since the sign-in App has no
-Workflows permission (don't grant it one), and it can't publish to Pages, which only the run's deploy writes. Commits
-it pushes to `tallied` don't reach your site either, since no run reads that branch and the next run's commit
-replaces it. But the next daily run still publishes every part of a merged change that doesn't show more: hiding
-rows, regrouping, dropping a source, counting more into your totals (such as `countReposYouDontOwn`), and settings
-the gate doesn't cover, such as `timezone` and the cards' look. So it can change your published figures, though
-it can't name anything new. Anything that would show more than before still waits for an approving run, which only
-you can start ([Approving changes](template/README.md#approving-changes)); an approving run approves everything in
-`tallied.yml` then, so before you approve, check what was merged to your default branch since your last approval.
+the repo's contents and pull requests, as Save does. So a stolen token could, within those hours:
+
+- open and merge a pull request that changes `tallied.yml` or any other file outside `.github/workflows/`, even where
+  your default branch requires one (the template's README, "Lock it down");
+- push commits to `tallied` and other branches. They don't reach your site, since no run publishes from `tallied`,
+  and the next run that succeeds replaces the branch's files, but they stay in its history, which anyone who can see
+  the repo can read.
+
+The next daily run then publishes, without your approval, every part of a merged `tallied.yml` that the approval gate
+doesn't hold back ([Approving changes](template/README.md#approving-changes)). That includes:
+
+- hiding rows, regrouping and dropping a source, and settings such as `timezone` and the cards' look;
+- public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
+- any text in a group's label.
+
+A merged change a run refuses stops publishing until you fix it. What the gate holds back waits for an approving run,
+which only you can start: a new source, a newly named private repo or owner, a new anonymous row or a raised `show`
+level, `showCount`, `firstReviewTimes`, and the Public and private card or contributions elsewhere. An approving run
+approves `tallied.yml` as it stands when it starts, so check what was merged to your default branch since your last
+approval before you start one.
+
+The token can't change the workflow, since the sign-in App has no Workflows permission (don't grant it one), and it
+can't publish to Pages, which only the run's deploy writes.
 
 ## Design tokens
 
