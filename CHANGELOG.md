@@ -8,6 +8,18 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.6.1
+
+### Fixed
+
+- Stop a run whose group label is exactly an unnamed private repo's short name, which the leak test let through
+  ([#100](https://github.com/stunnas/tallied/pull/100))
+
+### Update
+
+- If a run now stops with "Leak test: private-repo-name", a group's label in `tallied.yml` is the name of one of your
+  private repos you haven't named: rename the group.
+
 ## v0.6.0
 
 ### Added

@@ -375,6 +375,21 @@ describe("a run that draws cards", () => {
     const problems = leaking.ok ? [] : leaking.problems;
     expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in cards/rhythm-1.svg"))).toBe(true);
   });
+
+  test("a group label that is an unnamed private repo's short name stops the run, by the leak test", async () => {
+    // Labels are the user's free text, so the leak test doesn't count one as a word it may publish anyway.
+    const activity = {
+      repos: [{ id: "R_kgDOsecret", name: "octo-cat/secret-app", private: true, groups: ["secret-app"] }],
+      days: [],
+    };
+    const leaking = await run(config("groups:\n  - label: Secret-App\n    sources: [s1]"), {
+      approveWidening: true,
+      activity,
+      cards,
+    });
+    const problems = leaking.ok ? [] : leaking.problems;
+    expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in "))).toBe(true);
+  });
 });
 
 describe("contributions elsewhere through the run", () => {

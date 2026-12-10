@@ -68,7 +68,8 @@ export function leakTest(input: LeakInput): LeakViolation[] {
   const privateRepoDatabaseIds = unlisted.flatMap((r) => (r.databaseId === undefined ? [] : [r.databaseId]));
   const publishedWords = [
     ...shownRepos.map((r) => shortName(r.name)),
-    ...config.groups.map((g) => g.label),
+    // Group labels aren't here: a label is the user's own free text, so one that is a private repo's short name would
+    // publish that name. Source labels are always s1 to s99, which no check-worthy name can be confused with.
     ...config.sources.map((s) => s.label),
     ...collected.timezone.split("/"),
     // Only the languages that can be published: a name off Linguist's list is published as Other, so it's still a leak.

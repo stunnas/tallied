@@ -31143,7 +31143,6 @@ function leakTest(input) {
   const privateRepoDatabaseIds = unlisted.flatMap((r) => r.databaseId === undefined ? [] : [r.databaseId]);
   const publishedWords = [
     ...shownRepos.map((r) => shortName(r.name)),
-    ...config.groups.map((g) => g.label),
     ...config.sources.map((s) => s.label),
     ...collected.timezone.split("/"),
     ...collected.days.flatMap((d) => d.languages.map((l) => l.name)).filter(isKnownLanguage),
