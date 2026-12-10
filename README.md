@@ -192,8 +192,9 @@ library, are counted apart, so one big paste doesn't swamp your languages.
 ## Your privacy
 
 - Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo: its
-  `tallied` branch and Pages site, and, on scheduled runs, re-enabling its own workflow so the daily schedule is less
-  likely to pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
+  `tallied` branch and Pages site, on scheduled runs re-enabling its own workflow so the daily schedule is less
+  likely to pause, and, when you save from the dashboard's Settings, a `tallied/settings-…` branch and a pull request
+  for you to merge. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
 - The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
   published: before each publish, a leak test checks every file and stops the run if one would. The one exception is
@@ -201,7 +202,8 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
 - If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser tab for at
-  most 8 hours ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
+  most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs
+  ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
 - On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
 - Private work still counts in full, in every total.
 
@@ -557,7 +559,9 @@ Signed out, it's read-only: what your site publishes, with what it doesn't publi
 shared commits, excluded paths) marked so, and nothing a visitor brings can change it. Signed in
 ([The sign-in Worker](#the-sign-in-worker)), it reads your real `tallied.yml` from GitHub into a draft: each edit goes
 through core's `editConfig`, which changes a field and keeps the rest of the file's comments, key order, quoting,
-indentation and line endings, and is checked by `readConfig`, the reader the run uses. Saving the draft comes next. Settings is its own script, `settings.js`, with the YAML library, loaded only
+indentation and line endings, and is checked by `readConfig`, the reader the run uses. **Review and save** shows the
+lines that change, and **Save as pull request** commits the draft to a new `tallied/settings-…` branch and opens a pull
+request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML library, loaded only
 when it opens, and `controls.js` holds the menus and popovers it shares with the Card studio.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
@@ -582,7 +586,7 @@ and the ™ some logos ask for), which every preset's faces draw.
 
 The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and
 its Content-Security-Policy allows only the site's own files, plus requests to `https://api.github.com`, where a
-signed-in owner's Settings reads `tallied.yml`. It also allows `'wasm-unsafe-eval'`, so the studio can compile
+signed-in owner's Settings reads `tallied.yml` and saves it as a pull request. It also allows `'wasm-unsafe-eval'`, so the studio can compile
 HarfBuzz's WebAssembly, which ships inside `studio.js`, and `blob:` images, the cards the studio draws. Its files are
 built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
@@ -601,7 +605,11 @@ paste, the widths, its script loaded only there and a fallback when it can't loa
 `github.io` address with GitHub mocked: no Sign in without a Worker, none kept in a framed page, a page opened by
 another or a browser that blocks storage (which says why it can't sign in), Sign in leaving with a one-time code the
 tab keeps, no token taken from a sign-in the tab didn't start, the draft, its edits,
-GitHub's failures, and Sign out with the answers that come back after it), the page's title and focus as it changes, alt
+GitHub's failures, Sign out with the answers that come back after it, and Review and save: offered only for a changed
+draft the run would take, the changes, saving as a pull request on a new branch, refusing a file changed on GitHub
+since it opened, a sign-in that ends while saving, a step that fails (removing the branch it made), one save at a time,
+the saved pull request and a save under way kept across pages, a save that fails after Sign out, Discard while
+reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
@@ -635,8 +643,12 @@ and keeps it in that tab's session storage (a duplicated tab gets a copy) until 
 in a page that's framed or was opened by another page, and only when the code is the one the tab kept, so a link
 carrying someone else's token signs nobody in. A browser that blocks storage for the site can't keep the code, so
 it can't sign in there; Settings says so. Signed in, Settings reads `tallied.yml` from the repo's
-default branch through GitHub's API and opens it as a draft, checked as the run checks it. Saving the draft as a pull request comes next. Sign out forgets the token in that tab;
-it still works at GitHub until it expires, at most 8 hours. Settings knows the repo only on a `github.io` address.
+default branch through GitHub's API and opens it as a draft, checked as the run checks it. Save reads the file again
+first and refuses if it changed on GitHub since it was opened, so it never undoes someone else's edit; then it makes
+a branch, commits the draft to it and opens a pull request, deleting the branch again if a later step fails (or,
+when that fails too, naming it so you can delete it). The sign-in App needs Contents and Pull requests write on
+the repo for that, and Metadata read. Sign out forgets the token in that tab; it still works at GitHub until it
+expires, at most 8 hours, and a save already under way still finishes and opens its pull request. Settings knows the repo only on a `github.io` address.
 
 What the page can't guard against:
 
@@ -645,7 +657,15 @@ What the page can't guard against:
   every Pages site on your account.
 - The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
 
-Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours.
+Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours, but there it can write
+the repo's contents and pull requests, as Save does. So a stolen token could, within those hours, open and merge a pull
+request that changes `tallied.yml`, even where your default branch requires one (the template's README, "Lock it
+down"), and push commits to `tallied` and other branches. It can't change the workflow, since the sign-in App has no
+Workflows permission (don't grant it one), and it can't publish to Pages, which only the run's deploy writes, though
+the next daily run still publishes the parts of a merged change that show less or regroup, such as hiding rows or
+dropping a source. Anything that would show more than before still waits for an approving run, which only you can
+start ([Approving changes](template/README.md#approving-changes)); an approving run approves everything in
+`tallied.yml` then, so before you approve, check what was merged to your default branch since your last approval.
 
 ## Design tokens
 

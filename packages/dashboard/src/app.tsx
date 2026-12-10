@@ -2,7 +2,7 @@
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
 // when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only,
-// except that the repo's owner can sign in to Settings and edit tallied.yml as a draft.
+// except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it as a pull request.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -30,6 +30,7 @@ import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
+import type { Saving } from "./settings.tsx";
 import type { Draft } from "./settings-draft.ts";
 import { forget, keptSession, loadSignIn, type Session, thisBrowser } from "./sign-in.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
@@ -420,6 +421,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
   // memory holds it. Settings opens it once a signed-in owner's tallied.yml is read; Sign out drops it.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
+  // Saving that draft (settings.tsx), kept here with it so it outlasts a visit to another page.
+  const [saving, setSaving] = useState<Saving>("idle");
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
   // The one just taken from the address counts even where storage kept the nonce but wouldn't take the session.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
@@ -433,6 +436,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     forget(thisBrowser().storage);
     setSession(undefined);
     setDraft(undefined);
+    setSaving("idle");
   }, []);
   const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
@@ -538,6 +542,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
                   file={loaded.file}
                   draft={draft}
                   onDraft={setDraft}
+                  saving={saving}
+                  onSaving={setSaving}
                   signIn={{ worker, session, isCurrent, onSignOut: signOut }}
                   focusHeading={moved}
                 />

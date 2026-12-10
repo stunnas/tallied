@@ -14,12 +14,19 @@ import { readConfig } from "@tallied/core/read-config";
 export interface Draft {
   /** The file's settings as opened: a draft whose valid text resolves to the same settings has no changes. */
   readonly opened: ResolvedConfig;
+  /** The file's text as opened, which Save compares and diffs against. */
+  readonly original: string;
   /** The draft's text. */
   readonly text: string;
   /** The text's problems, by readConfig; empty when it's a valid config. */
   readonly issues: readonly Issue[];
   /** The latest text that was valid, as readConfig resolves it: what the sections show while the text has problems. */
   readonly config: ResolvedConfig;
+  /**
+   * The pull request this draft was last saved as, and the text it saved: kept with the draft, so it lasts while the
+   * reader visits other pages, and Save isn't offered again for the same text.
+   */
+  readonly saved?: { readonly url: string; readonly text: string };
 }
 
 export type Opened = { readonly ok: true; readonly draft: Draft } | { readonly ok: false; readonly issues: Issue[] };
@@ -32,7 +39,7 @@ export type Opened = { readonly ok: true; readonly draft: Draft } | { readonly o
 export function openDraft(text: string): Opened {
   const read = readConfig(text);
   if (!read.ok) return { ok: false, issues: read.issues };
-  return { ok: true, draft: { opened: read.value, text, issues: [], config: read.value } };
+  return { ok: true, draft: { opened: read.value, original: text, text, issues: [], config: read.value } };
 }
 
 /**

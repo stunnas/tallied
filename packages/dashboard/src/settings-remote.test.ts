@@ -30,7 +30,7 @@ describe("reading tallied.yml from GitHub", () => {
     const result = await remoteConfig({ owner: undefined, repo: undefined }, TOKEN, gh.fetcher);
     expect(result).toEqual({
       ok: false,
-      problem: "Settings can only read tallied.yml on a github.io address, where it knows the repo.",
+      problem: "Settings works with tallied.yml only on a github.io address, where it knows the repo.",
       signedOut: false,
     });
     expect(gh.asked).toEqual([]);
@@ -39,7 +39,8 @@ describe("reading tallied.yml from GitHub", () => {
   test("a refused token signs the page out; each other failure says what to do, and keeps the sign-in", async () => {
     const NOT_GIVEN =
       "GitHub didn't give tallied.yml to this sign-in: check the sign-in App is installed on this repo, or try again later.";
-    const TOO_LARGE = "tallied.yml is larger than Settings reads.";
+    // Spelled out, so the test checks the words the reader sees.
+    const TOO_LARGE_TEXT = "tallied.yml is larger than Settings reads.";
     const big = "x".repeat(MAX_CONFIG_BYTES + 1);
     // A body that fails if read: only a check made before reading can answer TOO_LARGE for it.
     const failsIfRead = () =>
@@ -52,7 +53,12 @@ describe("reading tallied.yml from GitHub", () => {
       ["401", () => new Response("", { status: 401 }), "Your sign-in has ended. Sign in again to edit Settings.", true],
       ["403", () => new Response("", { status: 403 }), NOT_GIVEN, false],
       ["404", () => new Response("", { status: 404 }), NOT_GIVEN, false],
-      ["502", () => new Response("", { status: 502 }), "GitHub answered 502. Try again in a minute.", false],
+      [
+        "502",
+        () => new Response("", { status: 502 }),
+        "GitHub answered 502 to reading tallied.yml. Try again in a minute.",
+        false,
+      ],
       [
         "offline",
         () => Promise.reject(new Error("offline")),
@@ -63,13 +69,13 @@ describe("reading tallied.yml from GitHub", () => {
       [
         "content-length",
         () => new Response(failsIfRead(), { headers: { "content-length": String(MAX_CONFIG_BYTES + 1) } }),
-        TOO_LARGE,
+        TOO_LARGE_TEXT,
         false,
       ],
       // Fewer characters than the limit, but more bytes: the limit counts bytes, as the run's does.
-      ["bytes", () => new Response("é".repeat(MAX_CONFIG_BYTES / 2 + 1)), TOO_LARGE, false],
+      ["bytes", () => new Response("é".repeat(MAX_CONFIG_BYTES / 2 + 1)), TOO_LARGE_TEXT, false],
       // Not said, but too large once read.
-      ["no length", () => new Response(new Blob([big]).stream()), TOO_LARGE, false],
+      ["no length", () => new Response(new Blob([big]).stream()), TOO_LARGE_TEXT, false],
       [
         "cut off",
         () =>
