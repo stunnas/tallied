@@ -663,10 +663,13 @@ Each token reaches only the one repo the sign-in App is installed on, and only f
 the repo's contents and pull requests, as Save does. So a stolen token could, within those hours, open and merge a pull
 request that changes `tallied.yml`, even where your default branch requires one (the template's README, "Lock it
 down"), and push commits to `tallied` and other branches. It can't change the workflow, since the sign-in App has no
-Workflows permission (don't grant it one), and it can't publish to Pages, which only the run's deploy writes, though
-the next daily run still publishes the parts of a merged change that show less or regroup, such as hiding rows or
-dropping a source. Anything that would show more than before still waits for an approving run, which only you can
-start ([Approving changes](template/README.md#approving-changes)); an approving run approves everything in
+Workflows permission (don't grant it one), and it can't publish to Pages, which only the run's deploy writes. Commits
+it pushes to `tallied` don't reach your site either, since no run reads that branch and the next run's commit
+replaces it. But the next daily run still publishes every part of a merged change that doesn't show more: hiding
+rows, regrouping, dropping a source, counting more into your totals (such as `countReposYouDontOwn`), and settings
+the gate doesn't cover, such as `timezone` and the cards' look. So it can change your published figures, though
+it can't name anything new. Anything that would show more than before still waits for an approving run, which only
+you can start ([Approving changes](template/README.md#approving-changes)); an approving run approves everything in
 `tallied.yml` then, so before you approve, check what was merged to your default branch since your last approval.
 
 ## Design tokens
