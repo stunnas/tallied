@@ -99,11 +99,7 @@ export default function Settings({
         // Asked for under a sign-in that has since ended: dropped, whatever it says.
         if (!isCurrent(session)) return;
         if (!remote.ok) {
-          if (remote.signedOut) {
-            onSignOut();
-            // Sign out has gone with the sign-in; focus moves only if it was there.
-            if (focusLost()) heading.current?.focus();
-          }
+          if (remote.signedOut) onSignOut();
           setReading({ problem: remote.problem, issues: [] });
           return;
         }
@@ -128,12 +124,17 @@ export default function Settings({
   // A button that takes itself away (Discard, Sign out, Try again) would leave focus at the page's start, so focus goes
   // to the heading, from where the status line and the next control follow. A draft that opens when GitHub answers
   // takes nothing away, so it moves focus only if it was lost.
+  // The same when GitHub's answer ends the sign-in, taking Sign out away: checked once the page has changed, and
+  // without scrolling, as the reader may have scrolled down the sections while it was read.
   const hadDraft = useRef(draft !== undefined);
+  const hadSession = useRef(session !== undefined);
   useEffect(() => {
-    // Without scrolling: the reader may have scrolled down the sections while it was read.
-    if (hadDraft.current !== (draft !== undefined) && focusLost()) heading.current?.focus({ preventScroll: true });
+    const opened = hadDraft.current !== (draft !== undefined);
+    const ended = hadSession.current && session === undefined;
+    if ((opened || ended) && focusLost()) heading.current?.focus({ preventScroll: true });
     hadDraft.current = draft !== undefined;
-  }, [draft]);
+    hadSession.current = session !== undefined;
+  }, [draft, session]);
   const signOut = () => {
     onSignOut();
     setReading("idle");

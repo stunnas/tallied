@@ -1354,6 +1354,52 @@ test.describe("Settings", () => {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     await expect(draftStatus(page)).toHaveCount(0);
+    // The second read is still held: let it go with the page.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("never lets a second answer replace a draft already open and edited", async ({ page }) => {
+    const answers: (() => void)[] = [];
+    await onGithubIo(page, {
+      get wait() {
+        return new Promise<void>((resolve) => void answers.push(resolve));
+      },
+    });
+    await page.goto(
+      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
+    );
+    await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
+    // Settings closed and opened again mid-read: a second read starts.
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect.poll(() => answers.length).toBe(2);
+    answers[0]?.();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    const second = page.waitForResponse("https://api.github.com/**");
+    answers[1]?.();
+    await (await second).finished();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    await expect(page.getByRole("switch", { name: "Count repos you don't own" })).not.toBeChecked();
+  });
+
+  test("puts focus on the heading when GitHub ends the sign-in while Sign out has it", async ({ page }) => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await onGithubIo(page, { status: 401, wait: held });
+    await page.goto(
+      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
+    );
+    await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
+    await page.getByRole("button", { name: "Sign out" }).focus();
+    answer();
+    await expect(page.getByRole("alert")).toContainText("Your sign-in has ended");
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
   });
 
   test("doesn't move focus when the draft opens on its own", async ({ page }) => {

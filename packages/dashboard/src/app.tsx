@@ -425,7 +425,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
   const [worker, setWorker] = useState<URL | undefined>(undefined);
   // The sign-in now, outside React's render, for Settings to check an answer from GitHub against when it arrives: one
-  // asked for under a sign-in that has since ended (even by a Settings that has since closed) is dropped.
+  // asked for under a sign-in that has since ended (even by a Settings that has since closed) is dropped. Only Sign
+  // out changes the sign-in after the page starts; anything else that sets it must set this too.
   const sessionNow = useRef(session);
   const signOut = useCallback(() => {
     sessionNow.current = undefined;

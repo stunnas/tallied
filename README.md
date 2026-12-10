@@ -35,7 +35,7 @@ Pages site:
   with each stat card and a few of its figures beside it, and a Trophies tab with every trophy's tile, earned or not,
   filtered by whether you've earned it and by card, a Card studio that draws your cards in any layout, preset, mode
   and width, and Settings, which shows your published settings, read-only unless you sign in to edit them
-  (from the Action release after v0.5.4: [The sign-in Worker](#the-sign-in-worker)). It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
+  (sign-in comes with the Action release after v0.5.4; see [The sign-in Worker](#the-sign-in-worker)). It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
   snippet, the trophy tiles and the card settings (`cards/look.json`) when someone opens it.
 - **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
@@ -599,7 +599,8 @@ background holding still with reduced motion), loading its script only when it o
 logos, and saying so when a card can't be drawn or its script can't load, Settings' read-only view (nothing to open or
 paste, the widths, its script loaded only there and a fallback when it can't load), signing in to Settings (on a fake
 `github.io` address with GitHub mocked: no Sign in without a Worker, none kept in a framed page, a page opened by
-another or a browser that blocks storage, the draft, its edits and GitHub's failures), the page's title and focus as it changes, alt
+another or a browser that blocks storage, the draft, its edits, GitHub's failures, and Sign out with the answers
+that come back after it), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
