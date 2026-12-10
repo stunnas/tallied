@@ -1,0 +1,9 @@
+{
+  "name": "@tallied/worker",
+  "private": true,
+  "type": "module",
+  "description": "The dashboard's sign-in Worker, which each user deploys to their own Cloudflare account: it swaps GitHub's sign-in code for a token and hands it to the Tallied repo's owner only. No dependencies; a standard fetch handler.",
+  "exports": {
+    ".": "./src/worker.ts"
+  }
+}

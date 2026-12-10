@@ -74,6 +74,9 @@
     "packages/widgets": {
       "name": "@tallied/widgets",
     },
+    "packages/worker": {
+      "name": "@tallied/worker",
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
@@ -325,6 +328,8 @@
     "@tallied/source-github": ["@tallied/source-github@workspace:packages/source-github"],
 
     "@tallied/widgets": ["@tallied/widgets@workspace:packages/widgets"],
+
+    "@tallied/worker": ["@tallied/worker@workspace:packages/worker"],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 
