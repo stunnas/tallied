@@ -46,6 +46,9 @@ describe("tallied.yml's diff", () => {
     expect(diffParts(lineDiff("a\nb\n", "a\nb\n"))).toEqual([{ folded: 2 }]);
     expect(kinds("a\nb\nc\n", "A\nb\nC\n")).toEqual(["r a", "a A", "s b", "r c", "a C"]);
     expect(kinds("", "a\n")).toEqual(["r ", "a a"]);
+    // Repeated lines, where the shared start and end could overlap.
+    expect(kinds("a\na\n", "a\na\na\n")).toEqual(["s a", "s a", "a a"]);
+    expect(kinds("a\na\na\n", "a\n")).toEqual(["s a", "r a", "r a"]);
     const apart = ["x", "1", "2", "3", "4", "5", "6", "y"].join("\n");
     const parts = diffParts(lineDiff(apart, apart.replace("x", "X").replace("y", "Y")));
     expect(parts.map((part) => ("folded" in part ? `fold ${part.folded}` : part.lines.length))).toEqual([

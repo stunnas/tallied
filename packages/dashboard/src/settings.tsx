@@ -2,7 +2,7 @@
 // (tallied.json), and nothing a visitor brings can change it; where the run published a sign-in Worker, Sign in goes
 // to it. Signed in (sign-in.ts), it reads the owner's real tallied.yml from GitHub (settings-remote.ts) into a draft
 // that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
-// shows what changed (settings-diff.ts), and Save as pull request puts it on a new branch with a PR the owner merges on
+// shows what changed (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
 // GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
 // only when Settings opens, so tallied.yml's reader stays out of the other pages' scripts.
 import type { DataFile, Issue } from "@tallied/core";
@@ -47,13 +47,11 @@ type Section = (typeof SECTIONS)[number];
 /** Whether focus is nowhere: on the page itself, as when the control that had it was taken away. */
 const focusLost = () => document.activeElement === null || document.activeElement === document.body;
 
-/** Saving the draft: not started, showing what changed, saving, saved as a PR (for that text), or what went wrong. */
-type Saving =
-  | "idle"
-  | "review"
-  | "saving"
-  | { readonly url: string; readonly text: string }
-  | { readonly problem: string };
+/**
+ * Saving the draft: not started, showing what changed, saving, just saved (the PR itself is kept on the draft, which
+ * outlasts this page), or what went wrong.
+ */
+type Saving = "idle" | "review" | "saving" | "saved" | { readonly problem: string };
 
 /** Reading tallied.yml from GitHub: not asked, asked, or what went wrong. */
 type Reading = "idle" | "reading" | { readonly problem: string; readonly issues: readonly Issue[] };
@@ -167,21 +165,19 @@ export default function Settings({
     toHeading();
   };
   // Saving moves focus on its own only to what replaced the control that had it: the review's heading when it opens,
-  // the saved message when the PR is open, and the page's heading when saving fails.
+  // and, if focus was lost when the review closed, the saved message when the PR is open or the page's heading when
+  // saving fails. A reader who moved on while it saved is left where they are.
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const savedBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (saving === "review") reviewHeading.current?.focus();
-    else if (typeof saving === "object" && "url" in saving) savedBox.current?.focus();
-    else if (typeof saving === "object") heading.current?.focus();
+    else if (saving === "saved" && focusLost()) savedBox.current?.focus();
+    else if (typeof saving === "object" && focusLost()) heading.current?.focus();
   }, [saving]);
-  const saved = typeof saving === "object" && "url" in saving ? saving : undefined;
+  // The PR this draft's text was saved as; an edit since then is a new draft to save, and the message goes.
+  const saved = draft?.saved !== undefined && draft.saved.text === draft.text ? draft.saved : undefined;
   const canSave =
-    draft !== undefined &&
-    session !== undefined &&
-    draft.issues.length === 0 &&
-    changed(draft) &&
-    saved?.text !== draft.text;
+    draft !== undefined && session !== undefined && draft.issues.length === 0 && changed(draft) && saved === undefined;
   const save = (from: Draft, signedIn: Session) => {
     if (saving === "saving") return;
     setSaving("saving");
@@ -195,7 +191,9 @@ export default function Settings({
       .then((result) => {
         if (!isCurrent(signedIn)) return;
         if (result.ok) {
-          setSaving({ url: result.url, text: from.text });
+          // On the draft, app.tsx's, so a save that ends after Settings closed is still kept.
+          onDraft((now) => (now === undefined ? now : { ...now, saved: { url: result.url, text: from.text } }));
+          setSaving("saved");
           return;
         }
         if (result.signedOut) onSignOut();
@@ -203,7 +201,7 @@ export default function Settings({
       })
       .catch((error: unknown) => {
         console.error(error);
-        setSaving({ problem: "Saving didn't work. Try again." });
+        if (isCurrent(signedIn)) setSaving({ problem: "Saving didn't work. Try again." });
       });
   };
   // The changes to review, worked out once per draft rather than on every render of the review.
@@ -224,7 +222,12 @@ export default function Settings({
           <h1 ref={heading} tabIndex={-1} className="type-heading">
             Settings
           </h1>
-          <DraftStatus draft={draft} signedIn={session !== undefined} reading={reading === "reading"} />
+          <DraftStatus
+            draft={draft}
+            signedIn={session !== undefined}
+            reading={reading === "reading"}
+            saving={saving === "saving"}
+          />
         </div>
         <div className="flex flex-wrap gap-3">
           {canSave && saving !== "review" && saving !== "saving" ? (
@@ -233,11 +236,13 @@ export default function Settings({
             </button>
           ) : null}
           {draft === undefined ? null : (
-            // Discard reads tallied.yml from GitHub again.
+            // Discard reads tallied.yml from GitHub again; not while saving, which would drop the PR it opens.
             <button
               type="button"
               className={BUTTON}
+              aria-disabled={saving === "saving"}
               onClick={() => {
+                if (saving === "saving") return;
                 onDraft(() => undefined);
                 setSaving("idle");
                 toHeading();
@@ -303,9 +308,9 @@ export default function Settings({
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
-          <Diff parts={changes ?? []} labelledBy="settings-review" />
+          <Diff parts={changes ?? []} />
           <div className="flex flex-wrap gap-3">
-            {/* aria-disabled rather than disabled while saving, so focus stays here and "Saving…" is heard. */}
+            {/* aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving. */}
             <button
               type="button"
               className={BUTTON}
@@ -372,10 +377,13 @@ function DraftStatus({
   draft,
   signedIn,
   reading,
+  saving,
 }: {
   readonly draft: Draft | undefined;
   readonly signedIn: boolean;
   readonly reading: boolean;
+  /** Whether the draft is being saved: said here, in the status line, so a screen reader hears it. */
+  readonly saving: boolean;
 }) {
   const dirty = useMemo(() => draft !== undefined && changed(draft), [draft]);
   const text =
@@ -385,9 +393,11 @@ function DraftStatus({
         : signedIn
           ? "Signed in · tallied.yml isn't open"
           : "Published settings · read-only"
-      : draft.issues.length > 0
-        ? `Draft · ${draft.issues.length === 1 ? "1 problem" : `${draft.issues.length} problems`}`
-        : `Draft · ${dirty ? "Changed" : "No changes"} · checked as the run checks it, as you type`;
+      : saving
+        ? "Draft · saving as a pull request"
+        : draft.issues.length > 0
+          ? `Draft · ${draft.issues.length === 1 ? "1 problem" : `${draft.issues.length} problems`}`
+          : `Draft · ${dirty ? "Changed" : "No changes"} · checked as the run checks it, as you type`;
   return (
     <p role="status" className="type-label-mono text-muted">
       {text}

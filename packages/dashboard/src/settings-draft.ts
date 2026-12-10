@@ -22,6 +22,11 @@ export interface Draft {
   readonly issues: readonly Issue[];
   /** The latest text that was valid, as readConfig resolves it: what the sections show while the text has problems. */
   readonly config: ResolvedConfig;
+  /**
+   * The pull request this draft was last saved as, and the text it saved: kept with the draft, so it lasts while the
+   * reader visits other pages, and Save isn't offered again for the same text.
+   */
+  readonly saved?: { readonly url: string; readonly text: string };
 }
 
 export type Opened = { readonly ok: true; readonly draft: Draft } | { readonly ok: false; readonly issues: Issue[] };

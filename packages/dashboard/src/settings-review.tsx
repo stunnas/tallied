@@ -3,10 +3,10 @@
 // so a long line that runs past its edge can be scrolled to.
 import type { DiffPart } from "./settings-diff.ts";
 
-export function Diff({ parts, labelledBy }: { readonly parts: readonly DiffPart[]; readonly labelledBy: string }) {
+export function Diff({ parts }: { readonly parts: readonly DiffPart[] }) {
   return (
     <section
-      aria-labelledby={labelledBy}
+      aria-label="Changed lines of tallied.yml"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways is reachable by Tab, so a keyboard can scroll it.
       tabIndex={0}
       className="overflow-x-auto rounded-lg border border-border bg-card p-5"

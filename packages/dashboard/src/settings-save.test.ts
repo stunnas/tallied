@@ -12,9 +12,11 @@ const BRANCH = "tallied/settings-20261210-090807";
 
 interface Call {
   readonly method: string;
+  readonly url: string;
   readonly path: string;
   readonly body: unknown;
   readonly auth: string | undefined;
+  readonly init: RequestInit;
 }
 
 /** What one step answers instead of the usual: a status, a body, or a throw. */
@@ -29,9 +31,11 @@ function github(content = ORIGINAL, steps: Record<string, Override> = {}, base =
     const headers = init.headers as Record<string, string>;
     calls.push({
       method,
+      url,
       path,
       body: init.body === undefined ? undefined : JSON.parse(String(init.body)),
       auth: headers.authorization,
+      init,
     });
     const key = `${method} ${path}`;
     const override = Object.entries(steps).find(([at]) => key.startsWith(at))?.[1];
@@ -86,8 +90,9 @@ describe("saving Settings' draft", () => {
     expect(fromBase64(commit.content)).toBe(`${ORIGINAL}timezone: Europe/Berlin\n`);
     expect([commit.sha, commit.branch]).toEqual(["filesha", BRANCH]);
     expect(pull?.body).toMatchObject({ head: BRANCH, base: "main" });
-    // The token goes to api.github.com with every call, and nowhere else.
-    expect(gh.calls.every((call) => call.auth === `Bearer ${TOKEN}`)).toBe(true);
+    // The token goes to this repo on api.github.com with every call, and nowhere else, following no redirect.
+    expect(gh.calls.every((call) => call.auth === `Bearer ${TOKEN}` && call.url.startsWith(REPO))).toBe(true);
+    expect(gh.calls.every((call) => call.init.redirect === "error" && call.init.cache === "no-store")).toBe(true);
   });
 
   test("keeps a default branch's slashes in its ref's path", async () => {
@@ -132,10 +137,18 @@ describe("saving Settings' draft", () => {
       const result = await saveAsPullRequest(request(), gh.fetcher);
       expect([at, problemOf(result).includes(problem)]).toEqual([at, true]);
       expect(problemOf(result)).not.toContain(TOKEN);
-      expect([at, gh.calls.filter((call) => call.method !== "GET" && !call.path.startsWith("/git/refs"))]).toEqual([
+      expect([
         at,
-        [],
-      ]);
+        gh.calls.filter((call) => call.method !== "GET" && !`${call.method} ${call.path}`.startsWith(at)),
+      ]).toEqual([at, []]);
+    }
+  });
+
+  test("never deletes a branch it didn't make: one it couldn't create is left alone", async () => {
+    for (const status of [403, 422]) {
+      const gh = github(ORIGINAL, { "POST /git/refs": status });
+      expect((await saveAsPullRequest(request(), gh.fetcher)).ok).toBe(false);
+      expect([status, gh.calls.filter((call) => call.method === "DELETE")]).toEqual([status, []]);
     }
   });
 
@@ -153,11 +166,11 @@ describe("saving Settings' draft", () => {
     }
   });
 
-  test("still says why it failed when removing the branch fails too", async () => {
+  test("still says why it failed when removing the branch fails too, and names the branch left", async () => {
     const gh = github(ORIGINAL, { "PUT /contents": 500, "DELETE ": 500 });
-    expect(problemOf(await saveAsPullRequest(request(), gh.fetcher))).toContain(
-      "GitHub answered 500 to committing tallied.yml",
-    );
+    const problem = problemOf(await saveAsPullRequest(request(), gh.fetcher));
+    expect(problem).toContain("GitHub answered 500 to committing tallied.yml");
+    expect(problem).toContain(`The branch ${BRANCH} was left on GitHub: delete it there.`);
   });
 
   test("on an address that isn't github.io, asks nothing", async () => {

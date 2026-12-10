@@ -1128,6 +1128,8 @@ interface GitHubAnswer {
   readonly changedOnGitHub?: string;
   /** A status one of Save's steps answers instead, by its method and path ("PUT /contents/tallied.yml"). */
   readonly saveFails?: { readonly at: string; readonly status: number };
+  /** Something one of Save's steps waits for before it answers, by its method and path. */
+  readonly saveWaits?: { readonly at: string; readonly wait: Promise<void> };
 }
 
 // The default branch's commit, as the mocked GitHub gives it.
@@ -1166,6 +1168,7 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
       const body = request.postData();
       saves.push({ method: request.method(), path, body: body === null ? undefined : JSON.parse(body) });
       const key = `${request.method()} ${path}`;
+      if (answer.saveWaits !== undefined && key === answer.saveWaits.at) await answer.saveWaits.wait;
       if (answer.saveFails !== undefined && key === answer.saveFails.at) {
         return route.fulfill({ status: answer.saveFails.status, body: "" });
       }
@@ -1370,6 +1373,7 @@ test.describe("Settings", () => {
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
     expect(asked).toEqual([]);
+    expect(asked.saves).toEqual([]);
   });
 
   test("says what went wrong when GitHub won't give tallied.yml, and Try again asks again", async ({ page }) => {
@@ -1678,7 +1682,8 @@ test.describe("Settings", () => {
     // Still there once the page has settled after signing out.
     await expect(page.getByRole("status").first()).toHaveText("Published settings · read-only");
     await expect(page.getByRole("alert")).toContainText("the draft wasn't saved");
-    expect(asked.saves.filter((call) => call.method === "PUT" || call.path === "/pulls")).toEqual([]);
+    // The branch was never made, so nothing was written, and nothing deleted.
+    expect(asked.saves.filter((call) => call.method !== "GET" && call.path !== "/git/refs")).toEqual([]);
   });
 
   test("a step that fails says so, removes the branch it made, and offers Review and save again", async ({ page }) => {
@@ -1701,6 +1706,91 @@ test.describe("Settings", () => {
     await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toHaveCount(0);
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
+  });
+
+  test("saves once while a save runs: Save, Back to editing and Discard wait for it", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const asked = await signIn(page, { saveWaits: { at: "POST /pulls", wait: held } });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const save = page.getByRole("button", { name: "Save as pull request" });
+    await save.click();
+    await expect(draftStatus(page)).toHaveText("Draft · saving as a pull request");
+    const saving = page.getByRole("button", { name: "Saving…" });
+    await expect(saving).toBeFocused();
+    // They're aria-disabled, which Playwright won't click on its own: forced, to check the page ignores them.
+    await expect(saving).toHaveAttribute("aria-disabled", "true");
+    await saving.click({ force: true });
+    await page.getByRole("button", { name: "Back to editing" }).click({ force: true });
+    await page.getByRole("button", { name: "Discard" }).click({ force: true });
+    await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeVisible();
+    release();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    expect(asked.saves.filter((call) => call.method === "POST" && call.path === "/git/refs")).toHaveLength(1);
+  });
+
+  test("leaves focus where the reader moved while it saved", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await signIn(page, { saveWaits: { at: "POST /pulls", wait: held } });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    const overview = page.getByRole("link", { name: "Overview" });
+    await overview.focus();
+    release();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    await expect(overview).toBeFocused();
+  });
+
+  test("drops a save's answer once signed out, and shows neither a saved message nor a problem", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await signIn(page, { saveWaits: { at: "POST /pulls", wait: held } });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("status").first()).toHaveText("Published settings · read-only");
+    const answered = page.waitForResponse("https://api.github.com/repos/octo-cat/stats/pulls");
+    release();
+    await (await answered).finished();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.getByText("Saved as a pull request.")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("status").first()).toHaveText("Published settings · read-only");
+  });
+
+  test("keeps the saved pull request while the reader visits other pages, without offering the same save again", async ({
+    page,
+  }) => {
+    const asked = await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("link", { name: "Open the pull request" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
+    expect(asked.saves.filter((call) => call.path === "/pulls")).toHaveLength(1);
+  });
+
+  test("lets a keyboard reach the changed lines, to scroll a long one", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("region", { name: "Changed lines of tallied.yml" })).toBeFocused();
   });
 
   test("Back to editing returns to the sections with the draft as it was", async ({ page }) => {

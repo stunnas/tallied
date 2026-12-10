@@ -607,7 +607,8 @@ another or a browser that blocks storage (which says why it can't sign in), Sign
 tab keeps, no token taken from a sign-in the tab didn't start, the draft, its edits,
 GitHub's failures, Sign out with the answers that come back after it, and Review and save: offered only for a changed
 draft the run would take, the changes, saving as a pull request on a new branch, refusing a file changed on GitHub
-since it opened, a sign-in that ends while saving, Back to editing, and focus as each ends), the page's title and focus as it changes, alt
+since it opened, a sign-in that ends while saving, a step that fails (removing the branch it made), one save at a time,
+the saved pull request kept across pages, Discard while reviewing, Back to editing, and focus as each ends), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
@@ -643,7 +644,7 @@ carrying someone else's token signs nobody in. A browser that blocks storage for
 it can't sign in there; Settings says so. Signed in, Settings reads `tallied.yml` from the repo's
 default branch through GitHub's API and opens it as a draft, checked as the run checks it. Save reads the file again
 first and refuses if it changed on GitHub since it was opened, so it never undoes someone else's edit; then it makes
-a branch, commits the draft to it and opens a pull request. The sign-in App needs Contents and Pull requests write on
+a branch, commits the draft to it and opens a pull request, deleting the branch again if a later step fails. The sign-in App needs Contents and Pull requests write on
 the repo for that, and Metadata read. Sign out forgets the token in that tab;
 it still works at GitHub until it expires, at most 8 hours. Settings knows the repo only on a `github.io` address.
 
@@ -655,9 +656,12 @@ What the page can't guard against:
 - The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
 
 Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours, but there it can write
-the repo's contents and open pull requests, as Save does. Requiring a pull request on your default branch (the
-template's README, "Lock it down") means a stolen token could at most open one, not change `tallied.yml` or the
-workflow directly.
+the repo's contents and pull requests, as Save does. So a stolen token could, within those hours, open and merge a pull
+request that changes `tallied.yml`, even where your default branch requires one (the template's README, "Lock it
+down"), and push commits to `tallied` and other branches. It can't change the workflow, since the sign-in App has no
+Workflows permission (don't grant it one), and it can't publish to Pages, which only the run's deploy writes. Anything
+that would show more than before still waits for an approving run, which only you can start ([Approving
+changes](template/README.md#approving-changes)).
 
 ## Design tokens
 

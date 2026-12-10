@@ -31,6 +31,9 @@ export interface Options {
   readonly limit?: { readonly bytes: number; readonly problem: string };
 }
 
+/** Makes one request for a step and returns its answer, or throws a GitHubProblem. */
+export type Send = (step: string, path: string, init?: Options) => Promise<Answer>;
+
 /** A step's answer: the status and its text, read whole. */
 export interface Answer {
   readonly status: number;
@@ -45,12 +48,7 @@ export function repoClient(
   site: Site,
   token: string,
   fetcher: typeof fetch,
-):
-  | {
-      readonly ok: true;
-      readonly send: (step: string, path: string, init?: Options) => Promise<Answer>;
-    }
-  | { readonly ok: false; readonly problem: string } {
+): { readonly ok: true; readonly send: Send } | { readonly ok: false; readonly problem: string } {
   if (site.owner === undefined || site.repo === undefined) {
     return {
       ok: false,

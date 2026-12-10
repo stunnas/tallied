@@ -5,7 +5,7 @@
 // so Save refuses before writing anything. A branch made before a later step fails is deleted again. Only
 // api.github.com is asked, about this one repo. Every failure ends in a problem the page can show, naming no value.
 
-import { GitHubProblem, objectOf, repoClient } from "./github-api.ts";
+import { GitHubProblem, type Options, objectOf, repoClient, type Send } from "./github-api.ts";
 import type { Site } from "./site.ts";
 
 export type Saved =
@@ -40,8 +40,7 @@ export async function saveAsPullRequest(request: SaveRequest, fetcher: typeof fe
   const client = repoClient(request.site, request.token, fetcher);
   if (!client.ok) return { ok: false, problem: client.problem, signedOut: false };
   const { send } = client;
-  const json = async (step: string, path: string, init?: Parameters<typeof send>[2]) =>
-    objectOf(step, await send(step, path, init));
+  const json = async (step: string, path: string, init?: Options) => objectOf(step, await send(step, path, init));
   let branch: string | undefined;
   try {
     const about = await json("reading the repo", "");
@@ -97,28 +96,30 @@ export async function saveAsPullRequest(request: SaveRequest, fetcher: typeof fe
     branch = undefined;
     return { ok: true, url };
   } catch (error) {
-    if (branch !== undefined) await removeBranch(send, branch);
+    // A branch this save made and couldn't remove is named, so the owner can delete it on GitHub.
+    const left =
+      branch !== undefined && !(await removeBranch(send, branch))
+        ? ` The branch ${branch} was left on GitHub: delete it there.`
+        : "";
     if (error instanceof GitHubProblem) {
       // A sign-in that ended drops the draft with it (app.tsx's sign out), so the message says the draft is gone.
       const problem = error.signedOut
         ? "Your sign-in ended before Settings could save, so the draft wasn't saved. Sign in again to edit Settings."
         : error.message;
-      return { ok: false, problem, signedOut: error.signedOut };
+      return { ok: false, problem: problem + left, signedOut: error.signedOut };
     }
     console.error(error);
-    return { ok: false, problem: "Saving didn't work. Try again.", signedOut: false };
+    return { ok: false, problem: `Saving didn't work. Try again.${left}`, signedOut: false };
   }
 }
 
-/** Deletes a branch a save made before a later step failed, so a retry doesn't leave one behind each time. */
-async function removeBranch(
-  send: (step: string, path: string, init?: { readonly method?: string }) => Promise<unknown>,
-  branch: string,
-): Promise<void> {
+/** Deletes a branch a save made before a later step failed, so a retry doesn't leave one behind: whether it went. */
+async function removeBranch(send: Send, branch: string): Promise<boolean> {
   try {
     await send("removing the unused branch", `/git/refs/heads/${branch}`, { method: "DELETE" });
+    return true;
   } catch {
-    // Left on GitHub, where it can be deleted by hand; the save's own problem is what the page shows.
+    return false;
   }
 }
 
