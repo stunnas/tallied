@@ -416,14 +416,7 @@ describe("leakTest scans the published text", () => {
 
   // The test data's groups, with the first one's label given.
   const labelledConfig = (label: string) =>
-    config({
-      ...EXPOSE,
-      groups: [
-        { label, sources: ["s1"] },
-        { label: "Client", sources: ["s1"] },
-        { label: "Personal", sources: ["s1"], repos: [ID.listed] },
-      ],
-    });
+    config({ ...EXPOSE, groups: config().groups.map((g, i) => (i === 0 ? { ...g, label } : g)) });
 
   // A group label is free text the user writes, so it never makes a private repo's short name safe to publish.
   test.each([
@@ -436,24 +429,33 @@ describe("leakTest scans the published text", () => {
     const labelled = labelledConfig(label);
     const file = publish(col, labelled);
     const text = JSON.stringify(file, null, 2);
-    const rules = leakTest({ collected: col, config: labelled, dataFile: file, files: [{ path: "x", text }], terms })
-      .filter((v) => v.rule === "private-repo-name")
-      .map((v) => v.rule);
-    expect(rules.length).toBeGreaterThan(0);
+    const flagged = leakTest({
+      collected: col,
+      config: labelled,
+      dataFile: file,
+      files: [{ path: "x", text }],
+      terms,
+    }).filter((v) => v.rule === "private-repo-name");
+    expect(flagged.length).toBeGreaterThan(0);
   });
 
-  test("a group label that only shares letters with a private repo's name doesn't flag it", () => {
-    const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: "acme/studio" } : r));
-    const col = collected(repos, DAYS);
-    const labelled = labelledConfig("Studios");
-    const file = publish(col, labelled);
-    const text = JSON.stringify(file, null, 2);
-    expect(
-      leakTest({ collected: col, config: labelled, dataFile: file, files: [{ path: "x", text }], terms }).filter(
-        (v) => v.rule === "private-repo-name",
-      ),
-    ).toEqual([]);
-  });
+  // The short name is matched as a whole word, so a label that only shares its letters doesn't name it.
+  test.each(["Studios", "mystudio", "studio2"])(
+    "a group label that only shares letters with a private repo's name (%s) doesn't flag it",
+    (label) => {
+      const repos = REPOS.map((r) => (r.id === ID.p3 ? { ...r, name: "acme/studio" } : r));
+      const col = collected(repos, DAYS);
+      const labelled = labelledConfig(label);
+      const file = publish(col, labelled);
+      const text = JSON.stringify(file, null, 2);
+      expect(text).toContain(label);
+      expect(
+        leakTest({ collected: col, config: labelled, dataFile: file, files: [{ path: "x", text }], terms }).filter(
+          (v) => v.rule === "private-repo-name",
+        ),
+      ).toEqual([]);
+    },
+  );
 
   test.each(["feat", "commits", "sessions", "date"])(
     "a private repo named like a data-file field (%s) passes where the word is a key in the data file, and fails anywhere else",

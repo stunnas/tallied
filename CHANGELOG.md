@@ -17,8 +17,10 @@ by `bun run release` from its commits.
 
 ### Update
 
-- If a run now stops with "Leak test: private-repo-name", a group's label in `tallied.yml` is the name of one of your
-  private repos you haven't named: rename the group.
+- If a run now stops with "Leak test: private-repo-name", the likely cause is a group's label in `tallied.yml` that is
+  the name of one of your private repos you haven't named: rename the group, or name the repo in `named.repos` if you
+  mean to show it. With no groups set, the default group's label is All, so a private repo named `all` stops the run:
+  add a group with another label.
 
 ## v0.6.0
 
