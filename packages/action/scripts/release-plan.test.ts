@@ -5,17 +5,23 @@ import {
   ciRunOf,
   isPrerelease,
   latestTag,
+  localTagOf,
   nextVersion,
+  pageState,
   parseArgs,
   parseTag,
   pinProblems,
   pinsIn,
   type ReleaseState,
   releaseProblems,
+  releaseTagsRuleset,
   remoteTags,
+  rulesetSummary,
+  tagEvidence,
   tagOf,
 } from "./release-plan.ts";
 
+const RUN_URL = "https://github.com/stunnas/tallied/actions/runs/1";
 const v = (major: number, minor: number, patch: number) => ({ major, minor, patch });
 
 describe("release versions", () => {
@@ -122,8 +128,9 @@ describe("the template's pins of the Action", () => {
       "line 7's comment names no version, not v0.6.0",
     ]);
     expect(pinsIn(workflow("main", "8919080 # v0.6.0")).map((pin) => pin.ref)).toEqual(["main", "8919080"]);
-    // Quoted, as YAML allows.
+    // Quoted, as YAML allows, with either quote.
     expect(pinsIn(`      - uses: "stunnas/tallied@${SHA}" # v0.6.0\n`)).toEqual([{ line: 1, ref: SHA, tag: "v0.6.0" }]);
+    expect(pinsIn(`      - uses: 'stunnas/tallied@${SHA}' # v0.6.0\n`)).toEqual([{ line: 1, ref: SHA, tag: "v0.6.0" }]);
   });
 
   test("the repo's template pins one commit and one version at both steps", () => {
@@ -163,7 +170,7 @@ describe("whether a release may go ahead", () => {
     tagExists: false,
     localTag: undefined,
     notes: "### Fixed\n\n- A fix",
-    ci: { status: "completed", conclusion: "success" },
+    ci: { status: "completed", conclusion: "success", url: RUN_URL },
   };
 
   test("goes ahead only when every check passes", () => {
@@ -179,7 +186,7 @@ describe("whether a release may go ahead", () => {
         originHead: "b".repeat(40),
         notes: undefined,
         tagExists: true,
-        ci: { status: "completed", conclusion: "failure" },
+        ci: { status: "completed", conclusion: "failure", url: RUN_URL },
       }),
     ).toEqual([
       "this is feat/x, not main",
@@ -193,16 +200,20 @@ describe("whether a release may go ahead", () => {
   });
 
   test("counts CI that's still running, or hasn't run, as no pass", () => {
-    expect(releaseProblems({ ...ready, ci: { status: "in_progress", conclusion: "" } })).toEqual([
+    expect(releaseProblems({ ...ready, ci: { status: "in_progress", conclusion: "", url: RUN_URL } })).toEqual([
       "CI on aaaaaaa is in_progress, not a pass",
     ]);
     expect(releaseProblems({ ...ready, ci: undefined })).toEqual(["CI hasn't run on aaaaaaa's push to main"]);
   });
 
-  test("goes ahead with a tag left on this machine on the same commit, and stops on one anywhere else", () => {
-    expect(releaseProblems({ ...ready, localTag: "a".repeat(40) })).toEqual([]);
-    expect(releaseProblems({ ...ready, localTag: "c".repeat(40) })).toEqual([
-      "a v0.6.1 on this machine points at ccccccc: remove it with git tag -d v0.6.1",
+  test("goes ahead with an annotated tag left on this machine on the same commit, and stops on any other", () => {
+    expect(releaseProblems({ ...ready, localTag: { annotated: true, commit: "a".repeat(40) } })).toEqual([]);
+    expect(releaseProblems({ ...ready, localTag: { annotated: true, commit: "c".repeat(40) } })).toEqual([
+      "a v0.6.1 on this machine is on ccccccc: remove it with git tag -d v0.6.1",
+    ]);
+    // A lightweight tag, even on the right commit, isn't the annotated tag a release is.
+    expect(releaseProblems({ ...ready, localTag: { annotated: false, commit: "a".repeat(40) } })).toEqual([
+      "a v0.6.1 on this machine is not annotated, or on aaaaaaa: remove it with git tag -d v0.6.1",
     ]);
   });
 });
@@ -221,15 +232,87 @@ describe("GitHub's tags", () => {
 });
 
 describe("a CI run from gh", () => {
-  test("reads a run, and counts an empty answer, null or anything else as none", () => {
-    const url = "https://github.com/stunnas/tallied/actions/runs/1";
-    expect(ciRunOf(JSON.stringify({ status: "completed", conclusion: "success", url }))).toEqual({
+  test("reads a run, a running one included, and counts an empty answer, null or anything else as none", () => {
+    expect(ciRunOf(JSON.stringify({ status: "completed", conclusion: "success", url: RUN_URL }))).toEqual({
       status: "completed",
       conclusion: "success",
-      url,
+      url: RUN_URL,
     });
+    // A run still going has no conclusion yet: "" or null, depending on gh.
+    for (const conclusion of ["", null]) {
+      expect(ciRunOf(JSON.stringify({ status: "in_progress", conclusion, url: RUN_URL }))).toEqual({
+        status: "in_progress",
+        conclusion: "",
+        url: RUN_URL,
+      });
+    }
     for (const text of ["", "\n", "null", "[]", "{}", "not json", '{"status":1}']) {
       expect([text, ciRunOf(text)]).toEqual([text, undefined]);
     }
+  });
+});
+
+describe("a tag on this machine", () => {
+  const SHA = "8919080ce7b28900bf4d13915e7becf53a61b3ef";
+
+  test("reads git for-each-ref: annotated, lightweight, a tag of a tag, or none", () => {
+    expect(localTagOf(`tag commit ${SHA}\n`)).toEqual({ annotated: true, commit: SHA });
+    expect(localTagOf("commit  \n")).toEqual({ annotated: false, commit: "" });
+    expect(localTagOf(`tag tag ${SHA}`)).toEqual({ annotated: false, commit: "" });
+    expect(localTagOf("")).toBeUndefined();
+  });
+});
+
+describe("a Release page", () => {
+  test("counts only gh's own not-found as missing, and any other failure as unknown", () => {
+    expect(pageState(0, "")).toBe("exists");
+    expect(pageState(1, "release not found\n")).toBe("missing");
+    expect(pageState(4, "To get started with GitHub CLI, please run:  gh auth login")).toBe("unknown");
+    expect(pageState(1, "error connecting to api.github.com")).toBe("unknown");
+    expect(pageState(1, "")).toBe("unknown");
+  });
+});
+
+describe("the tag and the ruleset on GitHub", () => {
+  const HEAD = "8919080ce7b28900bf4d13915e7becf53a61b3ef";
+  const TAG = "428d331dea2ab00e2e3a03b2bdf764d7741b73d4";
+  const ref = (type: string, sha: string) => JSON.stringify({ ref: "refs/tags/v0.6.0", object: { type, sha } });
+
+  test("is evidence only for an annotated tag on the released commit", () => {
+    expect(tagEvidence("v0.6.0", ref("tag", TAG), ref("commit", HEAD), HEAD)).toEqual({
+      ok: true,
+      line: `On GitHub, v0.6.0 is an annotated tag 428d331d on commit ${HEAD}`,
+    });
+    expect(tagEvidence("v0.6.0", ref("commit", HEAD), undefined, HEAD)).toEqual({
+      ok: false,
+      line: "On GitHub, v0.6.0 is a lightweight tag on 8919080, not an annotated one",
+    });
+    expect(tagEvidence("v0.6.0", ref("tag", TAG), ref("commit", "f".repeat(40)), HEAD).ok).toBe(false);
+    expect(tagEvidence("v0.6.0", ref("tag", TAG), ref("tag", HEAD), HEAD).ok).toBe(false);
+    expect(tagEvidence("v0.6.0", "{}", undefined, HEAD)).toEqual({ ok: false, line: "GitHub gave no v0.6.0" });
+  });
+
+  test("finds the release-tags ruleset by name, and sums it up", () => {
+    expect(
+      releaseTagsRuleset(
+        JSON.stringify([
+          { id: 1, name: "main protection" },
+          { id: 28721873, name: "release tags" },
+        ]),
+      ),
+    ).toBe(28721873);
+    expect(releaseTagsRuleset(JSON.stringify([{ id: 1, name: "main protection" }]))).toBeUndefined();
+    expect(releaseTagsRuleset("not json")).toBeUndefined();
+    const ruleset = {
+      id: 28721873,
+      name: "release tags",
+      enforcement: "active",
+      conditions: { ref_name: { include: ["refs/tags/v*"], exclude: [] } },
+      rules: [{ type: "creation" }, { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" }],
+      bypass_actors: [{ actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "always" }],
+    };
+    expect(rulesetSummary(JSON.stringify(ruleset))).toBe(
+      'Ruleset 28721873 "release tags": active; include refs/tags/v*, exclude nothing; rules creation, update, deletion, non_fast_forward; bypass RepositoryRole 5',
+    );
   });
 });

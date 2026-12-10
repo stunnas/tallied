@@ -4,15 +4,16 @@
 // that version, which the merged PR wrote; CI passed on this exact commit's push to `main` (CI also checks the Action's
 // bundle is what its source builds); and the tag isn't on GitHub yet.
 //
-// With --push it then makes the annotated tag (or uses one a push that failed left on `head`), pushes it as a new tag
-// only (no force, so git refuses to replace a tag already on GitHub), and makes the GitHub Release page from the
-// changelog section, marked a pre-release below 1.0, then prints the evidence a pin PR needs. The repo's
-// release-tags ruleset lets only an admin create a `v*` tag, so this runs from the owner's login; it never moves or
-// deletes a tag. The pins that follow are PRs of their own, reviewed as any change; it prints what to pin.
+// With --push it then makes the annotated tag (or uses an annotated one that a push that failed left on `head`), pushes
+// it as a new tag only (no force, so git refuses to replace a tag already on GitHub), checks GitHub has it as an
+// annotated tag on the released commit, and makes the GitHub Release page from the changelog section, marked a
+// pre-release below 1.0. It then prints the release-tags ruleset, which, with the tag, is the evidence a pin PR shows to
+// pin the release on the day it's made. The ruleset lets only an admin create a `v*` tag, so this runs from the
+// owner's login; it never moves or deletes a tag. Pins are PRs of their own, reviewed as any change.
 //
 // Without --push it reads git and GitHub (fetching `main` and the latest release tag, and listing GitHub's tags) but
-// tags and pushes nothing. `--page vX.Y.Z`
-// instead makes a missing Release page for a tag that's already on GitHub, from its changelog section (with --push).
+// tags and pushes nothing. `--page vX.Y.Z` instead makes a missing Release page for a tag that's already on GitHub,
+// from its changelog section (with --push).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,15 +24,22 @@ import {
   ciRunOf,
   isPrerelease,
   latestTag,
+  localTagOf,
   nextVersion,
+  pageState,
   parseArgs,
   parseTag,
   pinProblems,
   releaseProblems,
+  releaseTagsRuleset,
   remoteTags,
+  rulesetSummary,
+  tagEvidence,
   tagOf,
 } from "./release-plan.ts";
 
+/** The repo whose Action this releases, as GitHub's API names it. */
+const REPO = "stunnas/tallied";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
@@ -84,9 +92,9 @@ async function release(push: boolean): Promise<void> {
   const ci = ciRunOf(
     await run`gh run list --workflow ci.yml --event push --branch main --commit ${head} --limit 1 --json status,conclusion,url --jq ${".[0] // empty"}`,
   );
-  const localTag = (await $`git rev-parse -q --verify ${`refs/tags/${tag}^{commit}`}`.cwd(ROOT).quiet().nothrow())
-    .text()
-    .trim();
+  const localTag = localTagOf(
+    await run`git for-each-ref --format=${"%(objecttype) %(*objecttype) %(*objectname)"} ${`refs/tags/${tag}`}`,
+  );
   const problems = releaseProblems({
     branch: await run`git branch --show-current`,
     dirty: (await run`git status --porcelain`) !== "",
@@ -94,7 +102,7 @@ async function release(push: boolean): Promise<void> {
     originHead: await run`git rev-parse origin/main`,
     tag,
     tagExists: tags.includes(tag),
-    localTag: localTag === "" ? undefined : localTag,
+    localTag,
     notes,
     ci,
   });
@@ -115,42 +123,46 @@ async function release(push: boolean): Promise<void> {
     console.log(`All checks pass. Run again with --push to tag ${tag} and make its Release page.`);
     return;
   }
-  if (localTag === "") await run`git tag -a ${tag} ${head} -m ${`${tag}\n\n${notes}`}`;
+  if (localTag === undefined) await run`git tag -a ${tag} ${head} -m ${`${tag}\n\n${notes}`}`;
   await run`git push --quiet origin ${`refs/tags/${tag}`}`;
-  await evidence(tag, head);
+
+  // What GitHub now has under the tag: an annotated tag on the released commit, or the release stops here.
+  const ref = await run`gh api ${`repos/${REPO}/git/ref/tags/${tag}`}`;
+  const refObject = (JSON.parse(ref) as { object?: { type?: string; sha?: string } }).object;
+  const tagObject =
+    refObject?.type === "tag" ? await run`gh api ${`repos/${REPO}/git/tags/${refObject.sha ?? ""}`}` : undefined;
+  const evidence = tagEvidence(tag, ref, tagObject, head);
+  console.log(`${evidence.line}.`);
+  if (!evidence.ok) {
+    console.error(`Stopped before its Release page: ${tag} on GitHub isn't an annotated tag on ${head.slice(0, 7)}.`);
+    process.exitCode = 1;
+    return;
+  }
   try {
     await page(tag, notes);
   } catch (error) {
     console.error(`The tag is on GitHub, but its Release page wasn't made: ${(error as Error).message}`);
     console.error(`Make it with: bun run release --page ${tag} --push`);
     process.exitCode = 1;
-    return;
   }
-  console.log(`Released ${tag}. Pin it as: stunnas/tallied@${head} # ${tag}`);
+  await printRuleset();
+  console.log(`Released ${tag}. Pin it as: ${REPO}@${head} # ${tag}`);
   console.log("Next: a pin PR for the template here; each site moves its own pin.");
 }
 
-/**
- * Prints what a pin PR shows to pin a release before it's two weeks old: the tag on GitHub (an annotated tag on the
- * released commit) and the release-tags ruleset that guards it.
- */
-async function evidence(tag: string, head: string): Promise<void> {
-  const ref =
-    await run`gh api ${`repos/stunnas/tallied/git/ref/tags/${tag}`} --jq ${'.object.type + " " + .object.sha'}`;
-  const [type = "", object = ""] = ref.split(" ");
-  const target =
-    type === "tag"
-      ? await run`gh api ${`repos/stunnas/tallied/git/tags/${object}`} --jq ${'.object.type + " " + .object.sha'}`
-      : ref;
-  console.log(
-    `On GitHub, ${tag} is a ${type} ${object.slice(0, 8)} → ${target}${target.endsWith(head) ? "" : " (not the released commit!)"}.`,
-  );
-  const ruleset =
-    await run`gh api repos/stunnas/tallied/rulesets --jq ${'.[] | select(.name == "release tags") | .id'}`;
-  if (ruleset !== "") {
-    console.log(
-      await run`gh api ${`repos/stunnas/tallied/rulesets/${ruleset}`} --jq ${'"Ruleset (.id) "(.name)": (.enforcement), (.conditions.ref_name.include), rules ([.rules[].type]), bypass ([.bypass_actors[] | "(.actor_type) (.actor_id)"])"'}`,
-    );
+/** Prints the release-tags ruleset, the rest of a same-day pin's evidence; says so when it can't. */
+async function printRuleset(): Promise<void> {
+  try {
+    const id = releaseTagsRuleset(await run`gh api ${`repos/${REPO}/rulesets`}`);
+    if (id === undefined) {
+      console.log(
+        'No ruleset named "release tags" found: a pin PR has no ruleset evidence, so pin it after two weeks.',
+      );
+      return;
+    }
+    console.log(rulesetSummary(await run`gh api ${`repos/${REPO}/rulesets/${id}`}`));
+  } catch (error) {
+    console.log(`The ruleset couldn't be read (${(error as Error).message}); a pin PR needs it read by hand.`);
   }
 }
 
@@ -164,14 +176,15 @@ async function backfill(tag: string, push: boolean): Promise<void> {
   if (!(await githubTags()).includes(tag)) throw new Error(`${tag} isn't on GitHub`);
   const notes = changelogSection(read("CHANGELOG.md"), tag);
   if (notes === undefined) throw new Error(`CHANGELOG.md has no section for ${tag}`);
-  const exists = await $`gh release view ${tag}`.cwd(ROOT).quiet().nothrow();
-  if (exists.exitCode === 0) {
+  const view = await $`gh release view ${tag}`.cwd(ROOT).quiet().nothrow();
+  const state = pageState(view.exitCode, view.stderr.toString());
+  if (state === "exists") {
     console.log(`${tag} already has a Release page.`);
     return;
   }
-  // Only GitHub's own "not found" means there's no page; anything else (signed out, offline) couldn't tell.
-  const error = exists.stderr.toString().trim();
-  if (!/release not found/i.test(error)) throw new Error(`couldn't tell whether ${tag} has a Release page: ${error}`);
+  if (state === "unknown") {
+    throw new Error(`couldn't tell whether ${tag} has a Release page: ${view.stderr.toString().trim()}`);
+  }
   if (!push) {
     console.log(`${tag} has no Release page. Run again with --push to make it from CHANGELOG.md.`);
     return;

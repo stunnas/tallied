@@ -144,13 +144,13 @@ export interface ReleaseState {
   /** Whether the tag already exists on GitHub. */
   readonly tagExists: boolean;
   /**
-   * The commit a tag of that name on this machine points to, if there is one: left by a --push whose push failed. On
-   * `head` it's pushed as it is; anywhere else it's in the way.
+   * A tag of that name on this machine, if there is one (localTagOf): left by a --push whose push failed. An annotated
+   * tag on `head` is pushed as it is; anything else is in the way.
    */
-  readonly localTag: string | undefined;
+  readonly localTag: LocalTag | undefined;
   readonly notes: string | undefined;
-  /** The latest CI run of a push to main on this commit: its status and conclusion, or undefined when there's none. */
-  readonly ci: { readonly status: string; readonly conclusion: string } | undefined;
+  /** The latest CI run of a push to main on this commit, or undefined when there's none. */
+  readonly ci: CiRun | undefined;
 }
 
 /** Every reason not to release now; empty when a release may go ahead. */
@@ -162,11 +162,11 @@ export function releaseProblems(state: ReleaseState): string[] {
     ...(state.head === state.originHead ? [] : ["main isn't the same commit as GitHub's main"]),
     ...(state.notes === undefined ? [`CHANGELOG.md has no section for ${state.tag}`] : []),
     ...(state.tagExists ? [`${state.tag} already exists on GitHub`] : []),
-    ...(state.localTag !== undefined && state.localTag !== state.head
-      ? [
-          `a ${state.tag} on this machine points at ${state.localTag.slice(0, 7)}: remove it with git tag -d ${state.tag}`,
-        ]
-      : []),
+    ...(state.localTag === undefined || (state.localTag.annotated && state.localTag.commit === state.head)
+      ? []
+      : [
+          `a ${state.tag} on this machine is ${state.localTag.annotated ? "" : "not annotated, or "}on ${state.localTag.commit.slice(0, 7) || "no commit"}: remove it with git tag -d ${state.tag}`,
+        ]),
     ...(ci === undefined
       ? [`CI hasn't run on ${state.head.slice(0, 7)}'s push to main`]
       : ci.status === "completed" && ci.conclusion === "success"
@@ -185,7 +185,7 @@ export function remoteTags(lsRemote: string): string[] {
     .filter((tag) => parseTag(tag) !== undefined);
 }
 
-/** A CI run's status and conclusion. */
+/** A CI run: its status, its conclusion (empty while it runs) and its page. */
 export interface CiRun {
   readonly status: string;
   readonly conclusion: string;
@@ -206,7 +206,104 @@ export function ciRunOf(text: string): CiRun | undefined {
   }
   if (typeof value !== "object" || value === null) return undefined;
   const { status, conclusion, url } = value as Record<string, unknown>;
-  return typeof status === "string" && typeof conclusion === "string" && typeof url === "string"
-    ? { status, conclusion, url }
+  return typeof status === "string" &&
+    (typeof conclusion === "string" || conclusion === null) &&
+    typeof url === "string"
+    ? { status, conclusion: conclusion ?? "", url }
     : undefined;
+}
+
+/** A tag on this machine: whether it's annotated, and the commit it ends at. */
+export interface LocalTag {
+  readonly annotated: boolean;
+  readonly commit: string;
+}
+
+/**
+ * A tag from `git for-each-ref --format='%(objecttype) %(*objecttype) %(*objectname)' refs/tags/<tag>`: an annotated
+ * tag reads `tag commit <sha>`; a lightweight one `commit` and nothing after; no output means no such tag.
+ */
+export function localTagOf(text: string): LocalTag | undefined {
+  const [type = "", peeledType = "", peeled = ""] = text.trim().split(/\s+/);
+  if (type === "") return undefined;
+  return { annotated: type === "tag" && peeledType === "commit", commit: peeledType === "commit" ? peeled : "" };
+}
+
+/** Whether a tag has a Release page, from `gh release view`: only gh's own "release not found" means it hasn't. */
+export function pageState(exitCode: number, stderr: string): "exists" | "missing" | "unknown" {
+  if (exitCode === 0) return "exists";
+  return /release not found/i.test(stderr) ? "missing" : "unknown";
+}
+
+/** A git object as GitHub's API gives it in a ref or a tag: `{ object: { type, sha } }`. */
+const objectOf = (json: string): { type: string; sha: string } | undefined => {
+  try {
+    const object = (JSON.parse(json) as { object?: { type?: unknown; sha?: unknown } }).object;
+    return typeof object?.type === "string" && typeof object.sha === "string"
+      ? { type: object.type, sha: object.sha }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * What GitHub says a release tag is, from its ref (`git/ref/tags/<tag>`) and, for an annotated tag, its tag object
+ * (`git/tags/<sha>`): ok only for an annotated tag on `head`, the evidence a same-day pin needs. The line says what
+ * it is either way.
+ */
+export function tagEvidence(
+  tag: string,
+  refJson: string,
+  tagJson: string | undefined,
+  head: string,
+): { readonly ok: boolean; readonly line: string } {
+  const ref = objectOf(refJson);
+  if (ref === undefined) return { ok: false, line: `GitHub gave no ${tag}` };
+  if (ref.type !== "tag") {
+    return {
+      ok: false,
+      line: `On GitHub, ${tag} is a lightweight tag on ${ref.sha.slice(0, 7)}, not an annotated one`,
+    };
+  }
+  const target = tagJson === undefined ? undefined : objectOf(tagJson);
+  const ok = target?.type === "commit" && target.sha === head;
+  const on = target === undefined ? "nothing GitHub would show" : `${target.type} ${target.sha.slice(0, 7)}`;
+  return {
+    ok,
+    line: ok
+      ? `On GitHub, ${tag} is an annotated tag ${ref.sha.slice(0, 8)} on commit ${head}`
+      : `On GitHub, ${tag} is an annotated tag ${ref.sha.slice(0, 8)} on ${on}, not the released commit ${head.slice(0, 7)}`,
+  };
+}
+
+/** The id of the ruleset named "release tags", from `gh api repos/<repo>/rulesets`, if there is one. */
+export function releaseTagsRuleset(listJson: string): number | undefined {
+  try {
+    const list = JSON.parse(listJson) as { id?: unknown; name?: unknown }[];
+    const found = Array.isArray(list) ? list.find((ruleset) => ruleset.name === "release tags") : undefined;
+    return typeof found?.id === "number" ? found.id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** One line on a ruleset, from `gh api repos/<repo>/rulesets/<id>`: what it covers, blocks and lets through. */
+export function rulesetSummary(json: string): string {
+  const ruleset = JSON.parse(json) as {
+    id: number;
+    name: string;
+    enforcement: string;
+    conditions?: { ref_name?: { include?: string[]; exclude?: string[] } };
+    rules?: { type: string }[];
+    bypass_actors?: { actor_type: string; actor_id: number | null }[];
+  };
+  const refs = ruleset.conditions?.ref_name;
+  const bypass = (ruleset.bypass_actors ?? []).map((actor) => `${actor.actor_type} ${actor.actor_id ?? ""}`.trim());
+  return [
+    `Ruleset ${ruleset.id} "${ruleset.name}": ${ruleset.enforcement}`,
+    `include ${(refs?.include ?? []).join(", ") || "nothing"}, exclude ${(refs?.exclude ?? []).join(", ") || "nothing"}`,
+    `rules ${(ruleset.rules ?? []).map((rule) => rule.type).join(", ") || "none"}`,
+    `bypass ${bypass.join(", ") || "nobody"}`,
+  ].join("; ");
 }
