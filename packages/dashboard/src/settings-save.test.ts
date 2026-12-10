@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { branchName, fromBase64, saveAsPullRequest, toBase64 } from "./settings-save.ts";
+import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
+import { branchName, fromBase64, SAVE_READ_LIMIT, saveAsPullRequest, toBase64 } from "./settings-save.ts";
 
 const SITE = { owner: "octo-cat", repo: "stats" };
 // Made up, and built at run time so no secret scanner mistakes it for a real token.
@@ -184,6 +185,18 @@ describe("saving Settings' draft", () => {
     expect(problemOf(result)).toBe(
       `Your sign-in ended before Settings could save, so the draft wasn't saved. Sign in again to edit Settings. The branch ${BRANCH} was left on GitHub: delete it there.`,
     );
+  });
+
+  test("saves a tallied.yml of the run's whole limit, and refuses a re-read larger than any it could have opened", async () => {
+    const full = "#".repeat(MAX_CONFIG_BYTES);
+    const ok = await saveAsPullRequest({ ...request(`${full}\n`), original: full }, github(full).fetcher);
+    expect(ok.ok).toBe(true);
+    const huge = github(ORIGINAL, {
+      "GET /contents": { body: JSON.stringify({ sha: "filesha", content: "A".repeat(SAVE_READ_LIMIT) }) },
+    });
+    const result = await saveAsPullRequest(request(), huge.fetcher);
+    expect(problemOf(result)).toBe("tallied.yml is larger than Settings reads.");
+    expect(huge.calls.filter((call) => call.method !== "GET")).toEqual([]);
   });
 
   test("on an address that isn't github.io, asks nothing", async () => {

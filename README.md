@@ -608,7 +608,8 @@ tab keeps, no token taken from a sign-in the tab didn't start, the draft, its ed
 GitHub's failures, Sign out with the answers that come back after it, and Review and save: offered only for a changed
 draft the run would take, the changes, saving as a pull request on a new branch, refusing a file changed on GitHub
 since it opened, a sign-in that ends while saving, a step that fails (removing the branch it made), one save at a time,
-the saved pull request kept across pages, Discard while reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), the page's title and focus as it changes, alt
+the saved pull request and a save under way kept across pages, a save that fails after Sign out, Discard while
+reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 

@@ -9,6 +9,7 @@
 
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { GitHubProblem, type Options, objectOf, repoClient, type Send } from "./github-api.ts";
+import { TOO_LARGE } from "./settings-remote.ts";
 import type { Site } from "./site.ts";
 
 export type Saved =
@@ -33,6 +34,12 @@ export interface SaveRequest {
 const COMMIT_MESSAGE = "chore(settings): update tallied.yml from the dashboard's Settings";
 const PR_BODY =
   "Changed in the dashboard's Settings and checked there as the run checks it. The run uses it once this is merged.";
+
+/**
+ * The most Save reads when it reads tallied.yml again: the run's own limit as base64 (GitHub breaks it into lines),
+ * with room for the JSON around it. Anything larger isn't a tallied.yml Settings could have opened.
+ */
+export const SAVE_READ_LIMIT = Math.ceil((MAX_CONFIG_BYTES * 4) / 3) + 64 * 1024;
 
 /** What a 403 or 404 means for a step that writes: the App can't write, or GitHub is limiting requests. */
 const WRITE_REFUSED = (step: string) =>
@@ -60,11 +67,7 @@ export async function saveAsPullRequest(request: SaveRequest, fetcher: typeof fe
       throw new GitHubProblem("GitHub didn't give the default branch's commit.");
     }
     const file = await json("reading tallied.yml", `/contents/tallied.yml?ref=${commit}`, {
-      // The run's own limit, as base64 in JSON: anything larger isn't a tallied.yml Settings could have opened.
-      limit: {
-        bytes: Math.ceil((MAX_CONFIG_BYTES * 4) / 3) + 64 * 1024,
-        problem: "tallied.yml is larger than Settings reads.",
-      },
+      limit: { bytes: SAVE_READ_LIMIT, problem: TOO_LARGE },
     });
     if (typeof file.sha !== "string" || typeof file.content !== "string") {
       throw new GitHubProblem("GitHub didn't give tallied.yml as a file.");

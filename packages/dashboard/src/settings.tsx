@@ -167,17 +167,20 @@ export default function Settings({
   const signOut = () => {
     onSignOut();
     setReading("idle");
-    // A save that was under way or shown goes with the draft.
-    setSaving("idle");
+    // app.tsx's sign out drops the save with the draft.
     toHeading();
   };
-  // Saving moves focus on its own only to what replaced the control that had it: the review's heading when it opens,
-  // and, if focus was lost when the review closed, the saved message when the PR is open or the page's heading when
-  // saving fails. A reader who moved on while it saved is left where they are.
+  // Saving moves focus on its own only to what replaced the control that had it: the review's heading when Review and
+  // save opens it here (a review still open from before a page change keeps the page's own focus), and, if focus was
+  // lost when the review closed, the saved message when the PR is open or the page's heading when saving fails. A
+  // reader who moved on while it saved is left where they are.
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const savedBox = useRef<HTMLDivElement>(null);
+  const openedReview = useRef(false);
   useEffect(() => {
-    if (saving === "review") reviewHeading.current?.focus();
+    if (saving === "review" && openedReview.current) reviewHeading.current?.focus();
+    openedReview.current = false;
+    if (saving === "review") return;
     else if (saving === "saved" && focusLost()) savedBox.current?.focus();
     else if (typeof saving === "object" && focusLost()) heading.current?.focus();
   }, [saving]);
@@ -238,7 +241,15 @@ export default function Settings({
         </div>
         <div className="flex flex-wrap gap-3">
           {canSave && saving !== "review" && saving !== "saving" ? (
-            <button key="review" type="button" className={BUTTON} onClick={() => setSaving("review")}>
+            <button
+              key="review"
+              type="button"
+              className={BUTTON}
+              onClick={() => {
+                openedReview.current = true;
+                setSaving("review");
+              }}
+            >
               Review and save
             </button>
           ) : null}

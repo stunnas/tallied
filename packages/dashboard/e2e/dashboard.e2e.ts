@@ -1784,10 +1784,10 @@ test.describe("Settings", () => {
     await page.getByRole("button", { name: "Save as pull request" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("status").first()).toHaveText("Published settings · read-only");
-    // The failed save removes its branch: once that request is seen, the page has handled the failure.
-    const removed = page.waitForRequest((request) => request.method() === "DELETE");
+    // The failed save removes its branch, and settles once that's answered: then two frames for the page to act.
+    const removed = page.waitForResponse((response) => response.request().method() === "DELETE");
     release();
-    await removed;
+    await (await removed).finished();
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(page.getByRole("alert")).toHaveCount(0);
     expect(asked.saves.at(-1)?.method).toBe("DELETE");
@@ -1808,6 +1808,8 @@ test.describe("Settings", () => {
     await expect(draftStatus(page)).toHaveText("Draft · saving as a pull request");
     await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Discard" })).toHaveAttribute("aria-disabled", "true");
+    // Forced, as it's aria-disabled: the page coming back still won't start a second save.
+    await page.getByRole("button", { name: "Saving…" }).click({ force: true });
     release();
     await expect(page.getByText("Saved as a pull request.")).toBeVisible();
     expect(asked.saves.filter((call) => call.path === "/git/refs")).toHaveLength(1);
@@ -1827,6 +1829,20 @@ test.describe("Settings", () => {
     await expect(page.getByRole("link", { name: "Open the pull request" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
     expect(asked.saves.filter((call) => call.path === "/pulls")).toHaveLength(1);
+  });
+
+  test("keeps a review open across pages, with focus on the page's heading when the reader comes back", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeFocused();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
   });
 
   test("lets a keyboard reach the changed lines, to scroll a long one", async ({ page }) => {
