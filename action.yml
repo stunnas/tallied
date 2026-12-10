@@ -12,8 +12,8 @@ inputs:
       read: read the config and the deployed baseline, hold back changes that would show more until they're approved,
       collect from the sources the approved config lists (each source's token, the run App's installation token for that
       owner or a fine-grained token for one owner, its <secret>_OWNER and TALLIED_EMAILS come from the step's env, not
-      from inputs), publish the data file and the dashboard (with, beside it, the sign-in Worker's address when the
-      step's env sets TALLIED_SIGN_IN_URL), draw the cards from the data file, and check them with the leak test, the card check and
+      from inputs), publish the data file and the dashboard (with, beside it, where it signs in: the sign-in Worker's
+      address when the step's env sets TALLIED_SIGN_IN_URL), draw the cards from the data file, and check them with the leak test, the card check and
       the data file's size limit, writing the files to out-dir only if every check passes. write: commit the files in
       out-dir to the tallied branch, only when something changed.
     required: true

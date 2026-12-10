@@ -3,7 +3,8 @@
 // first path part is a site of its own:
 //
 // - /full/: data from core's small year (publish-test-data.ts), every card, the Split card's tab (its card is in the
-//   snippet), and the card settings (cards/look.json) the Card studio draws with.
+//   snippet), the card settings (cards/look.json) the Card studio draws with, and where its sign-in Worker is
+//   (dashboard/sign-in.json).
 // - /no-split/: the same, but the snippet has no Split card, as before its first publish is approved.
 // - /no-snippet/: no cards/README.md, so no alt texts from the run (and no Split tab), and no cards/look.json, so the
 //   Card studio says the card settings aren't published yet.
@@ -78,6 +79,11 @@ Bun.serve({
       // No look file where there's no snippet either: a site from before Tallied published it.
       if (site === "no-snippet") return new Response("Not found", { status: 404 });
       return new Response(LOOK, { headers: { "content-type": "application/json" } });
+    }
+    // Where the sign-in Worker is: named on the full site only, as a run does when TALLIED_SIGN_IN_URL is set; the
+    // others publish the empty file a run publishes without it.
+    if (path === "dashboard/sign-in.json") {
+      return Response.json(site === "full" ? { url: "https://tallied-sign-in.octo-cat.workers.dev" } : {});
     }
     if (path === "cards/README.md") {
       if (site === "no-snippet") return new Response("Not found", { status: 404 });

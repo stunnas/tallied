@@ -1,9 +1,9 @@
 // Settings: tallied.yml as a form, one section at a time. Signed out, it's read-only: it shows what the site publishes
-// (tallied.json), and nothing a visitor brings can change it. Signing in, planned next, reads the owner's real
-// tallied.yml from GitHub into a draft that every edit checks with the run's own reader (settings-draft.ts), and the
-// draft's controls here (Discard, its problems, the sections' edits) are for that. The draft is app.tsx's, so it stays
-// while the reader visits the other pages. app.tsx loads this file only when Settings opens, so tallied.yml's reader
-// stays out of the other pages' scripts.
+// (tallied.json), and nothing a visitor brings can change it; where the run published a sign-in Worker, Sign in goes
+// to it. Signed in (sign-in.ts), it reads the owner's real tallied.yml from GitHub (settings-remote.ts) into a draft
+// that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Saving the draft
+// as a pull request comes next. The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
+// only when Settings opens, so tallied.yml's reader stays out of the other pages' scripts.
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
@@ -13,11 +13,23 @@ import {
   draftShown,
   editDraft,
   messageOf,
+  openDraft,
   placeOf,
   publishedShown,
   type Shown,
 } from "./settings-draft.ts";
+import { remoteConfig } from "./settings-remote.ts";
 import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { loginAddress, type Session } from "./sign-in.ts";
+import { here, siteOf } from "./site.ts";
+
+/** Who's signed in, and where Sign in goes: app.tsx keeps both. */
+export interface SignIn {
+  /** The sign-in Worker, when the run published one; with none, there's no Sign in. */
+  readonly worker: URL | undefined;
+  readonly session: Session | undefined;
+  readonly onSignOut: () => void;
+}
 
 /** Names this file's chunk for the dashboard's build (scripts/bundle.ts), which gives it a fixed name. */
 export const CHUNK = "tallied:settings";
@@ -51,9 +63,11 @@ export default function Settings({
   file,
   draft,
   onDraft,
+  signIn,
   focusHeading,
 }: {
   readonly file: DataFile;
+  readonly signIn: SignIn;
   /** The signed-in owner's draft, kept by app.tsx across pages, or undefined while Settings shows what's published. */
   readonly draft: Draft | undefined;
   readonly onDraft: (update: (now: Draft | undefined) => Draft | undefined) => void;
@@ -61,6 +75,29 @@ export default function Settings({
   readonly focusHeading: boolean;
 }) {
   const [section, setSection] = useState<Section>("sources");
+  // Reading tallied.yml from GitHub once signed in: what went wrong, if anything, so the page says so and doesn't ask
+  // again until the reader does.
+  const [reading, setReading] = useState<"idle" | "reading" | { readonly problem: string }>("idle");
+  const { session, onSignOut } = signIn;
+  // When the file read from GitHub doesn't pass the run's checks: where it's wrong.
+  const [refused, setRefused] = useState<readonly Issue[]>([]);
+  useEffect(() => {
+    if (session === undefined || draft !== undefined || reading !== "idle") return;
+    setReading("reading");
+    void remoteConfig(siteOf(here()), session.token).then((remote) => {
+      if (!remote.ok) {
+        if (remote.signedOut) onSignOut();
+        setReading({ problem: remote.problem });
+        return;
+      }
+      const opened = openDraft(remote.text);
+      if (opened.ok) {
+        setReading("idle");
+        onDraft(() => opened.draft);
+      } else setReading({ problem: "Your tallied.yml has problems the run would refuse, so Settings can't open it:" });
+      if (!opened.ok) setRefused(opened.issues);
+    });
+  }, [session, draft, reading, onDraft, onSignOut]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
@@ -82,14 +119,52 @@ export default function Settings({
           <h1 ref={heading} tabIndex={-1} className="type-heading">
             Settings
           </h1>
-          <DraftStatus draft={draft} />
+          <DraftStatus draft={draft} signedIn={session !== undefined} reading={reading === "reading"} />
         </div>
-        {draft === undefined ? null : (
-          <button type="button" className={BUTTON} onClick={() => onDraft(() => undefined)}>
-            Discard
-          </button>
-        )}
+        <div className="flex flex-wrap gap-3">
+          {draft === undefined ? null : (
+            // Discard reads tallied.yml from GitHub again.
+            <button type="button" className={BUTTON} onClick={() => onDraft(() => undefined)}>
+              Discard
+            </button>
+          )}
+          {session !== undefined ? (
+            <button type="button" className={BUTTON} onClick={onSignOut}>
+              Sign out
+            </button>
+          ) : signIn.worker === undefined ? null : (
+            <a href={loginAddress(signIn.worker)} className={`${BUTTON} no-underline`}>
+              Sign in to edit
+            </a>
+          )}
+        </div>
       </div>
+      {typeof reading === "object" ? (
+        <div role="alert" className="flex max-w-problem flex-col gap-3 rounded-lg border border-border bg-card p-5">
+          <p className="type-label">{reading.problem}</p>
+          {refused.length === 0 ? null : (
+            <ul className="flex flex-col gap-1 type-label-mono text-muted">
+              {refused.map((issue) => (
+                <li key={`${issue.path} ${issue.message}`}>
+                  {placeOf(issue.path)}: {messageOf(issue.message)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {session === undefined ? null : (
+            <button
+              type="button"
+              className={`${BUTTON} self-start`}
+              onClick={() => {
+                setRefused([]);
+                setReading("idle");
+              }}
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      ) : null}
       {draft !== undefined && draft.issues.length > 0 ? (
         <Issues
           lead="The draft has problems the run would refuse; the sections show its last valid settings."
@@ -134,11 +209,23 @@ export default function Settings({
 }
 
 /** The line under the heading: what the page shows, and whether the draft has changed. */
-function DraftStatus({ draft }: { readonly draft: Draft | undefined }) {
+function DraftStatus({
+  draft,
+  signedIn,
+  reading,
+}: {
+  readonly draft: Draft | undefined;
+  readonly signedIn: boolean;
+  readonly reading: boolean;
+}) {
   const dirty = useMemo(() => draft !== undefined && changed(draft), [draft]);
   const text =
     draft === undefined
-      ? "Published settings · read-only"
+      ? reading
+        ? "Signed in · reading tallied.yml from GitHub"
+        : signedIn
+          ? "Signed in · tallied.yml isn't open"
+          : "Published settings · read-only"
       : draft.issues.length > 0
         ? `Draft · ${draft.issues.length === 1 ? "1 problem" : `${draft.issues.length} problems`}`
         : `Draft · ${dirty ? "Changed" : "No changes"} · checked as the run checks it, as you type`;

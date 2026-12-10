@@ -606,18 +606,26 @@ page names `dashboard/`, so a private repo named `dashboard` would stop every ru
 
 ### The sign-in Worker
 
-Signing in to the dashboard is being built; this is its first part. `packages/worker/` is a Cloudflare Worker each
+Signing in lets the repo's owner edit Settings from the dashboard. `packages/worker/` is a Cloudflare Worker each
 user will deploy to their own account, with their own sign-in GitHub App installed only on their Tallied repo. A
 browser can't swap GitHub's sign-in code for a token itself (GitHub's token endpoint doesn't answer browsers), so the
 Worker does, and gives the token only to the repo's owner, matched by numeric user ID; anyone else is refused and the
 Worker asks GitHub to revoke their token. It stores nothing about anyone and has no dependencies, and its tests run
 with `bun test`. How it works, step by step, is in the header of `packages/worker/src/worker.ts`.
 
-From the next Action release, a run that publishes the dashboard also publishes the Worker's address beside it, at
-`dashboard/sign-in.json`, when the repository variable `TALLIED_SIGN_IN_URL` names one: a plain `https` address of
-just a scheme and a host, up to 200 characters, such as `https://tallied-sign-in.<you>.workers.dev`. The template's
-workflow passes the variable to the Action. Unset, nothing is published; any other value is a warning in that run,
-and nothing is published. The dashboard's Sign in, which will read it, comes next.
+A run that publishes the dashboard also publishes `dashboard/sign-in.json` beside it, with the Worker's address when
+the repository variable `TALLIED_SIGN_IN_URL` names one: a plain `https` address of just a scheme and a host, up to
+200 characters, such as `https://tallied-sign-in.<you>.workers.dev`. The template's workflow passes the variable to
+the Action. Unset, the file is empty and the dashboard offers no Sign in; any other value is a warning in that run,
+and the file is empty too.
+
+From the next Action release, Settings shows **Sign in to edit** where the file names a Worker. The Worker sends the
+browser back with GitHub's token in the address's fragment, which never reaches a server; the dashboard takes it out
+of the address at once and keeps it in that tab's session storage until it expires (at most 8 hours), never in a page
+that's framed or was opened by another page. Signed in, Settings reads `tallied.yml` from the repo's default branch
+through GitHub's API (the one outside address the page's security policy lets it talk to) and opens it as a draft,
+checked as the run checks it. Saving the draft as a pull request comes next. Sign out forgets the token in that tab.
+Settings knows the repo only on a `github.io` address.
 
 ## Design tokens
 

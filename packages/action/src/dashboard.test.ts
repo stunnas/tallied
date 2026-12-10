@@ -147,12 +147,13 @@ describe("the built dashboard", () => {
   });
 
   // app.js holds addresses only as text (React's error links, the "Runs on GitHub" link); the policy is what stops it
-  // loading from anywhere else.
-  test("the page loads only from its own site: a strict policy, and no outside address in the page or its styles", () => {
+  // loading from anywhere else. The one outside place it may talk to is api.github.com, where a signed-in owner's
+  // Settings reads tallied.yml.
+  test("the page loads only from its own site, and talks only to GitHub's API: a strict policy, and no outside address in the page or its styles", () => {
     const html = readFileSync(new URL("index.html", DIST), "utf8");
     const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)?.[1];
     expect(policy).toBe(
-      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; font-src data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'",
     );
     expect(/\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html)).toBe(false);
     // Every url() in the styles is a data: URL, and none imports another stylesheet. (app.css starts with Tailwind's
@@ -467,23 +468,26 @@ describe("where the dashboard signs in", () => {
       file: { path: SIGN_IN_FILE, text: '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n' },
     });
     // A trailing slash and spaces around it are the same address.
-    expect(signInFile("  https://tallied-sign-in.octo-cat.workers.dev/ ").file?.text).toBe(
+    expect(signInFile("  https://tallied-sign-in.octo-cat.workers.dev/ ").file.text).toBe(
       '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n',
     );
     expect(SIGN_IN_FILE).toBe("dashboard/sign-in.json");
     // The default port is no port at all: the parser drops it, and the plain address is published.
-    expect(signInFile("https://tallied-sign-in.octo-cat.workers.dev:443").file?.text).toBe(
+    expect(signInFile("https://tallied-sign-in.octo-cat.workers.dev:443").file.text).toBe(
       '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n',
     );
   });
 
-  test("publishes nothing, and says nothing, when the variable isn't set", () => {
-    expect(signInFile(undefined)).toEqual({});
-    expect(signInFile("")).toEqual({});
-    expect(signInFile("   ")).toEqual({});
+  // The dashboard asks for the file on every visit, so a site without sign-in publishes an empty one rather than none.
+  const EMPTY = { path: SIGN_IN_FILE, text: "{}\n" };
+
+  test("publishes the empty file, and says nothing, when the variable isn't set", () => {
+    expect(signInFile(undefined)).toEqual({ file: EMPTY });
+    expect(signInFile("")).toEqual({ file: EMPTY });
+    expect(signInFile("   ")).toEqual({ file: EMPTY });
   });
 
-  test("publishes nothing, with a warning, for anything but a plain https address", () => {
+  test("publishes the empty file, with a warning, for anything but a plain https address", () => {
     for (const value of [
       "http://tallied-sign-in.octo-cat.workers.dev",
       "https://user:pass@tallied-sign-in.octo-cat.workers.dev",
@@ -500,7 +504,7 @@ describe("where the dashboard signs in", () => {
       "https://tallied-sign-in.octo-cat.workers.dev:8443",
     ]) {
       const result = signInFile(value);
-      expect([value, result.file]).toEqual([value, undefined]);
+      expect([value, result.file]).toEqual([value, EMPTY]);
       expect(result.warning).toContain("TALLIED_SIGN_IN_URL");
       // The warning never repeats the value, which could be anything.
       expect(result.warning).not.toContain(value);
@@ -512,12 +516,12 @@ describe("where the dashboard signs in", () => {
     // "https://" and ".dev" around the host: an origin of exactly the limit, and one past it.
     const origin = (length: number) => `https://${"a".repeat(length - "https://".length - ".dev".length)}.dev`;
     expect(origin(200).length).toBe(200);
-    expect(signInFile(origin(200)).file?.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
+    expect(signInFile(origin(200)).file.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
     const tooLong = signInFile(origin(201));
-    expect(tooLong.file).toBeUndefined();
+    expect(tooLong.file).toEqual(EMPTY);
     expect(tooLong.warning).toContain("TALLIED_SIGN_IN_URL");
     expect(tooLong.warning).not.toContain(origin(201));
     // What's measured is what's published: a trailing slash past the limit is fine.
-    expect(signInFile(`${origin(200)}/`).file?.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
+    expect(signInFile(`${origin(200)}/`).file.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
   });
 });

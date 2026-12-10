@@ -31,7 +31,8 @@ import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import type { Draft } from "./settings-draft.ts";
-import { cardUrl, dataUrl, here, lookUrl, runsUrl, siteOf, snippetUrl } from "./site.ts";
+import { forget, keptSession, type Session, signInAddress, thisBrowser } from "./sign-in.ts";
+import { cardUrl, dataUrl, here, lookUrl, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { type LookLoaded, loadLook } from "./studio-look.ts";
@@ -410,7 +411,8 @@ function Problem({ problem, hint }: { readonly problem: string; readonly hint: s
 
 const NO_ALTS: ReadonlyMap<string, string> = new Map();
 
-export function App() {
+/** `signedIn` is the sign-in main.tsx just took from the address, if any. */
+export function App({ signedIn }: { readonly signedIn?: Session | undefined } = {}) {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   const [alts, setAlts] = useState(NO_ALTS);
   const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
@@ -418,6 +420,15 @@ export function App() {
   // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
   // memory holds it. Nothing opens one yet: it stays undefined until signing in, planned next, sets it.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
+  // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
+  // The one just taken from the address counts even where storage is blocked and nothing was kept.
+  const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
+  const [worker, setWorker] = useState<URL | undefined>(undefined);
+  const signOut = useCallback(() => {
+    forget(thisBrowser().storage);
+    setSession(undefined);
+    setDraft(undefined);
+  }, []);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -469,6 +480,11 @@ export function App() {
       })
       .then(setLoaded);
     void loadAlts(snippetUrl(here())).then(setAlts);
+    // No sign-in.json, or one that isn't a plain https address, means no Sign in.
+    void fetch(signInUrl(here()), { cache: "no-cache" })
+      .then((response) => (response.ok ? response.text() : undefined))
+      .catch(() => undefined)
+      .then((text) => setWorker(signInAddress(text)));
   }, []);
   return (
     // The Card studio fits the window where it's wide and tall enough (studio-fit), so the page doesn't scroll: the
@@ -515,7 +531,13 @@ export function App() {
               }
             >
               <Suspense fallback={<p className="type-label-mono text-muted">Loading Settings</p>}>
-                <Settings file={loaded.file} draft={draft} onDraft={setDraft} focusHeading={moved} />
+                <Settings
+                  file={loaded.file}
+                  draft={draft}
+                  onDraft={setDraft}
+                  signIn={{ worker, session, onSignOut: signOut }}
+                  focusHeading={moved}
+                />
               </Suspense>
             </Boundary>
           ) : look === undefined ? (

@@ -5,6 +5,7 @@
 // its data is core's small year (ten commits, five public).
 
 import { expect, type Page, test } from "@playwright/test";
+import { SCHEMA_VERSION } from "@tallied/core";
 import TOKENS from "../../../tokens/tallied.tokens.json" with { type: "json" };
 import LOGOS from "../../action/src/dashboard-logos.json" with { type: "json" };
 import { runAlt } from "./run-alt.ts";
@@ -1101,6 +1102,56 @@ test.describe("the Card studio", () => {
 });
 
 const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+const draftStatus = (page: Page) => page.getByRole("status").filter({ hasText: "Draft" });
+const zoneButton = (page: Page, zone: string) => page.getByRole("button", { name: `Time zone: ${zone}` });
+
+/** The owner's tallied.yml, as GitHub gives it once they've signed in: a comment, a time zone and two paths. */
+const TALLIED_YML = `# My Tallied settings.
+schemaVersion: ${SCHEMA_VERSION}
+timezone: America/New_York
+sources:
+  - label: s1
+    kind: github
+    secret: TALLIED_SOURCE_1
+exclude: [docs/**, "*.snap"]
+`;
+// Made up, and built at run time so no secret scanner mistakes it for a real token.
+const TOKEN = `ghu_${"Test".repeat(8)}`;
+const GITHUB_IO = "https://octo-cat.github.io/stats";
+
+/**
+ * Serves the full site at its github.io address, where the dashboard knows its repo, with GitHub's API answering
+ * tallied.yml for the token only. Returns what GitHub was asked.
+ */
+async function onGithubIo(page: Page, answer: { status?: number; body?: string } = {}) {
+  const asked: { auth: string | undefined }[] = [];
+  // Hold still, as the other tests' storage does on the local address.
+  await page.addInitScript(() => {
+    if (location.hostname === "octo-cat.github.io") localStorage.setItem("tallied.backdrop", "glow");
+  });
+  await page.route(`${GITHUB_IO}/**`, async (route) => {
+    const local = route.request().url().replace(GITHUB_IO, "http://127.0.0.1:4174/full");
+    await route.fulfill({ response: await route.fetch({ url: local }) });
+  });
+  await page.route("https://api.github.com/**", async (route) => {
+    const request = route.request();
+    asked.push({ auth: request.headers().authorization });
+    if (request.url() !== "https://api.github.com/repos/octo-cat/stats/contents/tallied.yml") {
+      return route.fulfill({ status: 404, body: "" });
+    }
+    if (request.headers().authorization !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, body: "" });
+    return route.fulfill({ status: answer.status ?? 200, body: answer.body ?? TALLIED_YML });
+  });
+  return asked;
+}
+
+/** Signs in as the Worker would leave it: back at the dashboard with the token in the address's fragment. */
+async function signIn(page: Page, answer: { status?: number; body?: string } = {}) {
+  const asked = await onGithubIo(page, answer);
+  const fragment = new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) });
+  await page.goto(`${GITHUB_IO}/dashboard/#${fragment}`);
+  return asked;
+}
 
 test.describe("Settings", () => {
   test("shows what the site publishes, read-only, and says what it doesn't publish", async ({ page }) => {
@@ -1123,6 +1174,185 @@ test.describe("Settings", () => {
     await section(page, "Advanced").click();
     await expect(shown("Advanced")).toHaveCount(1);
     expect(problems).toEqual([]);
+  });
+
+  test("offers Sign in where the run published a sign-in Worker, sending the browser to its /login", async ({
+    page,
+  }) => {
+    await onGithubIo(page);
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    const signInLink = page.getByRole("link", { name: "Sign in to edit" });
+    await expect(signInLink).toHaveAttribute("href", "https://tallied-sign-in.octo-cat.workers.dev/login");
+    // The no-snippet site publishes the empty sign-in file of a site without sign-in.
+    await page.goto("/no-snippet/dashboard/#settings");
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign in to edit" })).toHaveCount(0);
+  });
+
+  test("signs in from the address, clears the token from it, and opens the real tallied.yml as a draft", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    const asked = await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    // The token left the address at once, and the page opened Settings.
+    expect(page.url()).toBe(`${GITHUB_IO}/dashboard/#settings`);
+    // It was replaced, not added: going back never shows it.
+    await page.goBack();
+    expect(page.url()).not.toContain("tallied-token");
+    await page.goForward();
+    expect(asked).toEqual([{ auth: `Bearer ${TOKEN}` }]);
+    await section(page, "Advanced").click();
+    await expect(page.getByLabel("Excluded path 1", { exact: true })).toHaveValue("docs/**");
+    // A reload keeps the sign-in in this tab; Sign out forgets it.
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await expect(page.getByRole("link", { name: "Sign in to edit" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    expect(problems).toEqual([]);
+  });
+
+  test("never takes a sign-in into a framed page", async ({ page }) => {
+    await onGithubIo(page);
+    const fragment = new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) });
+    await page.route(`${GITHUB_IO}/frame.html`, (route) =>
+      route.fulfill({ contentType: "text/html", body: `<iframe src="${GITHUB_IO}/dashboard/#${fragment}"></iframe>` }),
+    );
+    await page.goto(`${GITHUB_IO}/frame.html`);
+    const framed = page.frameLocator("iframe");
+    await expect(framed.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(framed.getByRole("status")).toHaveText("Published settings · read-only");
+    expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
+  });
+
+  test("says what went wrong when GitHub won't give tallied.yml, and signs out when the sign-in has ended", async ({
+    page,
+  }) => {
+    await signIn(page, { status: 404 });
+    await expect(page.getByRole("alert")).toContainText("check the sign-in App is installed on this repo");
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    // From a blank page: the same address with only a new fragment wouldn't load the page again.
+    await page.goto("about:blank");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await signIn(page, { status: 401 });
+    await expect(page.getByRole("alert")).toContainText("Your sign-in has ended");
+    await expect(page.getByRole("link", { name: "Sign in to edit" })).toBeVisible();
+  });
+
+  test("won't open a tallied.yml the run would refuse, and says where it's wrong", async ({ page }) => {
+    await signIn(page, { body: TALLIED_YML.replace("timezone: America/New_York", "timezone: Mars/Olympus_Mons") });
+    await expect(page.getByRole("alert")).toContainText("timezone: is not a time zone this runtime knows");
+    await expect(draftStatus(page)).toHaveCount(0);
+  });
+
+  test("checks each edit, counts a default spelled out as no change, and Discard reads the file again", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    const others = page.getByRole("switch", { name: "Count repos you don't own" });
+    await expect(others).toBeChecked();
+    await others.click();
+    await expect(others).not.toBeChecked();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    // Back on, it's no change, though the file now spells out the default.
+    await others.click();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
+    expect(problems).toEqual([]);
+  });
+
+  test("draws a switch that's on with the accent track, over an animated background too", async ({ page }) => {
+    await signIn(page);
+    const others = page.getByRole("switch", { name: "Count repos you don't own" });
+    await expect(others).toBeChecked();
+    const fills = () =>
+      others.evaluate((track) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--accent)";
+        document.body.append(probe);
+        const accent = getComputedStyle(probe).color;
+        probe.remove();
+        return { track: getComputedStyle(track).backgroundColor, accent };
+      });
+    const still = await fills();
+    expect(still.track).toBe(still.accent);
+    // The attribute an animated background puts on the page, which turns the other tracks to glass.
+    await page.evaluate(() => document.documentElement.setAttribute("data-backdrop", "crt-warp"));
+    const animated = await fills();
+    expect(animated.track).toBe(animated.accent);
+  });
+
+  test("keeps the draft while the reader visits the other pages", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Full" }).click();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    await expect(page.getByRole("radio", { name: "Full" })).toBeChecked();
+  });
+
+  test("picks a time zone from a searchable list by keyboard, and can unset it", async ({ page }) => {
+    await signIn(page);
+    await section(page, "Schedule").click();
+    await zoneButton(page, "America/New_York").click();
+    await page.getByPlaceholder("Search time zones").fill("berlin");
+    await page.keyboard.press("Enter");
+    await expect(zoneButton(page, "Europe/Berlin")).toBeVisible();
+    await expect(section(page, "Schedule")).toContainText("Europe/Berlin");
+    // The search starts empty again, so the first row, Not set, is the one Enter picks.
+    await zoneButton(page, "Europe/Berlin").click();
+    await expect(page.getByPlaceholder("Search time zones")).toHaveValue("");
+    await expect(page.getByPlaceholder("Search time zones")).toBeFocused();
+    await expect(page.getByRole("option", { name: "Not set (UTC)" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(zoneButton(page, "UTC (not set)")).toBeVisible();
+  });
+
+  test("keeps a path being typed that the run would refuse, names where it's wrong, and still edits the list", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await section(page, "Advanced").click();
+    const first = page.getByLabel("Excluded path 1", { exact: true });
+    await first.fill("");
+    await expect(page.getByRole("alert")).toContainText("exclude › item 1: isn't in a form this setting takes");
+    await expect(draftStatus(page)).toHaveText(/1 problem/);
+    await expect(first).toHaveValue("");
+    // While the draft has the problem, a removal and an add still go by the file's own list.
+    await page.getByRole("button", { name: "Remove excluded path 2" }).click();
+    await expect(page.getByLabel("Excluded path 2", { exact: true })).toHaveCount(0);
+    await page.getByLabel("A path to exclude").fill("dist/**");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByLabel("Excluded path 2", { exact: true })).toHaveValue("dist/**");
+    await first.fill("vendor/**");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    // Removing the last path moves focus to the field for a new one, not to the page's start.
+    await page.getByRole("button", { name: "Remove excluded path 2" }).click();
+    await expect(page.getByLabel("A path to exclude")).toBeFocused();
+  });
+
+  test("fits every width with a signed-in draft open", async ({ page }) => {
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await signIn(page);
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      for (const name of ["Sources", "Schedule", "Advanced"]) {
+        await section(page, name).click();
+        expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
+      }
+    }
   });
 
   test("fits every width from a phone to a desktop", async ({ page }) => {
