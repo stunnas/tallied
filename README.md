@@ -599,8 +599,8 @@ background holding still with reduced motion), loading its script only when it o
 logos, and saying so when a card can't be drawn or its script can't load, Settings' read-only view (nothing to open or
 paste, the widths, its script loaded only there and a fallback when it can't load), signing in to Settings (on a fake
 `github.io` address with GitHub mocked: no Sign in without a Worker, none kept in a framed page, a page opened by
-another or a browser that blocks storage, the draft, its edits, GitHub's failures, and Sign out with the answers
-that come back after it), the page's title and focus as it changes, alt
+another or a browser that blocks storage, no token taken from a sign-in the tab didn't start, the draft, its edits,
+GitHub's failures, and Sign out with the answers that come back after it), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
@@ -627,10 +627,13 @@ the repository variable `TALLIED_SIGN_IN_URL` names one: a plain `https` address
 the Action. Unset, the file holds an empty object, `{}`, and the dashboard offers no Sign in; any other value is a
 warning in that run, and the file holds `{}` too.
 
-Settings shows **Sign in to edit** where the file names a Worker. The Worker sends the browser back with GitHub's
+Settings shows **Sign in to edit** where the file names a Worker. It makes a one-time code, keeps it in that tab and
+sends it to the Worker, which signs it into its sign-in cookie and sends the browser back with the code and GitHub's
 token in the address's fragment, which never reaches a server; the dashboard takes it out of the address bar at once
 and keeps it in that tab's session storage (a duplicated tab gets a copy) until it expires (at most 8 hours), never
-in a page that's framed or was opened by another page. Signed in, Settings reads `tallied.yml` from the repo's
+in a page that's framed or was opened by another page, and only when the code is the one the tab kept, so a link
+carrying someone else's token signs nobody in. A browser that blocks storage for the site can't keep the code, so
+it can't sign in there; Settings says so. Signed in, Settings reads `tallied.yml` from the repo's
 default branch through GitHub's API and opens it as a draft, checked as the run checks it. Saving the draft as a pull request comes next. Sign out forgets the token in that tab;
 it still works at GitHub until it expires, at most 8 hours. Settings knows the repo only on a `github.io` address.
 
@@ -640,9 +643,6 @@ What the page can't guard against:
   token from that tab, or start a sign-in of its own and read the token it brings back. Sign-in is only as safe as
   every Pages site on your account.
 - The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
-- The page doesn't yet check that a token it's given comes from a sign-in it started, so a link carrying someone
-  else's token would sign the page in as them. That check comes with the Worker's next change, before Settings can
-  save anything.
 
 Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours.
 

@@ -8,19 +8,26 @@ import {
   loadSignIn,
   loginAddress,
   MAX_ADDRESS,
+  NONCE_KEY,
   SESSION_KEY,
   SESSION_MAX_MS,
   signInAddress,
+  startSignIn,
   takeSignIn,
 } from "./sign-in.ts";
 
 const NOW = Date.UTC(2026, 11, 10, 12);
 // Made up, and built at run time so no secret scanner mistakes it for a real token.
 const TOKEN = `ghu_${"Test".repeat(8)}`;
+// The one-time code this tab kept when it started the sign-in, as Sign in makes it.
+const NONCE = "N0nce".repeat(9).slice(0, 43);
 
-/** A browser at `href`, with session storage in a Map, recording the address the page moves to. */
-function browser(href: string, embedded = false) {
-  const store = new Map<string, string>();
+/**
+ * A browser at `href`, with session storage in a Map holding the nonce of a sign-in it started (unless `nonce` is
+ * null), recording the address the page moves to.
+ */
+function browser(href: string, embedded = false, nonce: string | null = NONCE) {
+  const store = new Map<string, string>(nonce === null ? [] : [[NONCE_KEY, nonce]]);
   const moved: string[] = [];
   const b: Browser = {
     location: { href },
@@ -36,8 +43,8 @@ function browser(href: string, embedded = false) {
   return { b, store, moved };
 }
 
-const back = (token = TOKEN, expires = NOW + 3600_000) =>
-  `https://octo-cat.github.io/stats/dashboard/#${new URLSearchParams({ "tallied-token": token, expires: String(expires) })}`;
+const back = (token = TOKEN, expires = NOW + 3600_000, nonce = NONCE) =>
+  `https://octo-cat.github.io/stats/dashboard/#${new URLSearchParams({ "tallied-token": token, expires: String(expires), nonce })}`;
 
 describe("the sign-in Worker's address", () => {
   test("is read from sign-in.json only as a plain https origin", () => {
@@ -92,9 +99,33 @@ describe("the sign-in Worker's address", () => {
     ).toBeUndefined();
   });
 
-  test("Sign in goes to the Worker's /login", () => {
-    expect(loginAddress(new URL("https://tallied-sign-in.octo-cat.workers.dev"))).toBe(
-      "https://tallied-sign-in.octo-cat.workers.dev/login",
+  test("Sign in goes to the Worker's /login with the nonce it kept in the tab", () => {
+    const worker = new URL("https://tallied-sign-in.octo-cat.workers.dev");
+    expect(loginAddress(worker, NONCE)).toBe(`https://tallied-sign-in.octo-cat.workers.dev/login?nonce=${NONCE}`);
+    const { b, store } = browser("https://octo-cat.github.io/stats/dashboard/#settings", false, null);
+    expect(startSignIn(b.storage, worker, () => NONCE)).toBe(loginAddress(worker, NONCE));
+    expect(store.get(NONCE_KEY)).toBe(NONCE);
+  });
+
+  test("a new nonce each time, in the form the Worker takes", () => {
+    const worker = new URL("https://tallied-sign-in.octo-cat.workers.dev");
+    const { b, store } = browser("https://octo-cat.github.io/stats/dashboard/", false, null);
+    const first = new URL(startSignIn(b.storage, worker) ?? "").searchParams.get("nonce") ?? "";
+    const second = new URL(startSignIn(b.storage, worker) ?? "").searchParams.get("nonce") ?? "";
+    expect(first).toMatch(/^[\w-]{43}$/);
+    expect(second).not.toBe(first);
+    expect(store.get(NONCE_KEY)).toBe(second);
+  });
+
+  test("won't start a sign-in where the browser can't keep the nonce", () => {
+    const worker = new URL("https://tallied-sign-in.octo-cat.workers.dev");
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    expect(startSignIn({ getItem: blocked, setItem: blocked, removeItem: blocked }, worker)).toBeUndefined();
+    // Storage that takes the value but doesn't keep it.
+    expect(startSignIn({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }, worker)).toBe(
+      undefined,
     );
   });
 });
@@ -105,6 +136,22 @@ describe("taking a sign-in from the address", () => {
     expect(takeSignIn(b)).toEqual({ token: TOKEN, expires: NOW + 3600_000 });
     expect(moved).toEqual(["https://octo-cat.github.io/stats/dashboard/#settings"]);
     expect(JSON.parse(store.get(SESSION_KEY) ?? "null")).toEqual({ token: TOKEN, expires: NOW + 3600_000 });
+    // The nonce is used up.
+    expect(store.has(NONCE_KEY)).toBe(false);
+  });
+
+  test("takes no token this tab didn't ask for: no nonce kept, another nonce, or none sent back", () => {
+    for (const [name, href, kept] of [
+      ["a link with someone else's token", back(), null],
+      ["another sign-in's nonce", back(TOKEN, NOW + 3600_000, "Other".repeat(9)), NONCE],
+      ["no nonce sent back", back().replace(/&nonce=[^&]*/, ""), NONCE],
+      ["an empty nonce kept and sent", back(TOKEN, NOW + 3600_000, ""), ""],
+    ] as const) {
+      const { b, store, moved } = browser(href, false, kept);
+      expect([name, takeSignIn(b)]).toEqual([name, undefined]);
+      expect(moved).toEqual(["https://octo-cat.github.io/stats/dashboard/#settings"]);
+      expect([name, store.size]).toEqual([name, 0]);
+    }
   });
 
   test("takes only a GitHub App user token, from 20 to 255 characters", () => {
@@ -163,15 +210,31 @@ describe("the kept sign-in", () => {
     }
   });
 
-  test("where storage is blocked, a sign-in still counts for the page, and nothing throws", () => {
+  test("where storage is blocked, no sign-in is taken (no nonce could be kept), and nothing throws", () => {
     const blocked = () => {
       throw new Error("blocked");
     };
-    const { b } = browser(back());
+    const { b, moved } = browser(back());
     const b2: Browser = { ...b, storage: { getItem: blocked, setItem: blocked, removeItem: blocked } };
-    expect(takeSignIn(b2)).toEqual({ token: TOKEN, expires: NOW + 3600_000 });
+    expect(takeSignIn(b2)).toBeUndefined();
+    expect(moved).toEqual(["https://octo-cat.github.io/stats/dashboard/#settings"]);
     expect(keptSession(b2)).toBeUndefined();
     expect(() => forget(b2.storage)).not.toThrow();
+  });
+
+  test("where storage keeps the nonce but won't take the session, the sign-in still counts for the page", () => {
+    const { b, store } = browser(back());
+    const full: Browser = {
+      ...b,
+      storage: {
+        ...b.storage,
+        setItem: () => {
+          throw new Error("full");
+        },
+      },
+    };
+    expect(takeSignIn(full)).toEqual({ token: TOKEN, expires: NOW + 3600_000 });
+    expect(store.has(SESSION_KEY)).toBe(false);
   });
 
   test("is never read on a framed page, and Sign out forgets it", () => {

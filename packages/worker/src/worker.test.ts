@@ -13,6 +13,9 @@ const WORKER = "https://tallied-sign-in.octo-cat.workers.dev";
 const TOKEN = `ghu_${"Test".repeat(8)}`;
 const REVOKE = `https://api.github.com/applications/${ENV.CLIENT_ID}/token`;
 
+// The dashboard's one-time code, as it makes it: 32 bytes, base64url.
+const NONCE = "N0nce".repeat(8).slice(0, 43);
+
 const get = (path: string, cookie?: string) =>
   new Request(`${WORKER}${path}`, cookie === undefined ? {} : { headers: { cookie } });
 
@@ -70,7 +73,7 @@ function github({
 
 /** Starts a sign-in: GitHub's address it sends the browser to, and the cookie it sets. */
 async function startSignIn() {
-  const response = await handle(get("/login"), ENV, github().fetcher);
+  const response = await handle(get(`/login?nonce=${NONCE}`), ENV, github().fetcher);
   const location = new URL(response.headers.get("location") ?? "");
   const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   return { response, location, cookie, state: location.searchParams.get("state") ?? "" };
@@ -103,6 +106,21 @@ describe("/login", () => {
     expect(response.headers.get("set-cookie")).toContain("Max-Age=600; Path=/callback; HttpOnly; Secure; SameSite=Lax");
   });
 
+  test("refuses a sign-in that didn't start from the dashboard: no nonce, or one in a form it doesn't make", async () => {
+    for (const path of [
+      "/login",
+      "/login?nonce=",
+      "/login?nonce=short",
+      `/login?nonce=${NONCE}.x`,
+      `/login?nonce=${"a".repeat(65)}`,
+    ]) {
+      const response = await handle(get(path), ENV, github().fetcher);
+      expect([path, response.status]).toEqual([path, 400]);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
+  });
+
   test("never answers with anything cacheable or frameable", async () => {
     const { response } = await startSignIn();
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -118,7 +136,10 @@ describe("/callback", () => {
     const to = new URL(response.headers.get("location") ?? "");
     expect(to.origin + to.pathname).toBe(ENV.DASHBOARD_URL);
     expect(to.search).toBe("");
-    expect(new URLSearchParams(to.hash.slice(1)).get("tallied-token")).toBe(TOKEN);
+    const fragment = new URLSearchParams(to.hash.slice(1));
+    expect(fragment.get("tallied-token")).toBe(TOKEN);
+    // The dashboard's nonce comes back with it, from the cookie it was signed into, so the dashboard can match it.
+    expect(fragment.get("nonce")).toBe(NONCE);
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
     expect(gh.revoked()).toEqual([]);
     const exchange = JSON.parse(String(gh.calls[0]?.init?.body)) as Record<string, string>;
@@ -238,10 +259,13 @@ describe("/callback", () => {
   test("refuses a sign-in it didn't start: no cookie, a wrong state, a cookie it didn't sign, or no code", async () => {
     const { cookie, state } = await startSignIn();
     const forged = cookie.replace(/\.[\w-]+$/, ".forgedsignature0000000000000000000000000000");
+    // Another nonce in the cookie, with its signature left as it was.
+    const swapped = cookie.replace(NONCE, "Z".repeat(43));
     for (const request of [
       get(`/callback?code=abc&state=${state}`),
       get(`/callback?code=abc&state=${state}x`, cookie),
       get(`/callback?code=abc&state=${state}`, forged),
+      get(`/callback?code=abc&state=${state}`, swapped),
       get(`/callback?state=${state}`, cookie),
       get("/callback?code=abc", cookie),
     ]) {
