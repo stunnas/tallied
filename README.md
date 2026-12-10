@@ -681,9 +681,9 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 - public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
 - a private repo's figures and languages, by making a group whose only active repo it is, with or without an
   anonymous row ([Private work](#private-work-whats-published-and-the-leak-test));
-- up to 40 characters of plain text in a group's label. A label that is exactly a private repo's short name gets past
-  the leak test, and that name then passes anywhere in what's published, since the leak test treats every label as
-  published.
+- up to 40 characters of plain text in a group's label. A label that is exactly (ignoring case) a private repo's short
+  name gets past the leak test, and that name then passes anywhere in what's published, since the leak test treats every
+  label as published.
 
 A merged change a run refuses (a config problem or a leak-test stop) stops publishing until you fix it; your site stays
 as it was. What the gate holds back, such as a new source or a newly named repo or owner, waits for an approving run,
