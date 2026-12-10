@@ -210,16 +210,16 @@ The rest of this README is for contributors: how Tallied is built, and the rules
 
 ## Folder map
 
-| Folder            | Job                                                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                             |
-| `.github/`        | CI and live-check workflows, Dependabot config and the security policy (`SECURITY.md`)                                                                               |
-| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets and action, and fixtures (test-only). Each `package.json` `description` says what it does |
-| `template/`       | The files a user copies to set Tallied up                                                                                                                            |
-| `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                         |
-| `examples/`       | The card and trophy gallery, drawn from made-up figures by `bun run examples` (from `packages/render-cards/src/examples/`)                                           |
-| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                |
-| `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                 |
+| Folder            | Job                                                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                                                          |
+| `.github/`        | CI and live-check workflows, Dependabot config and the security policy (`SECURITY.md`)                                                                                                            |
+| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets, action and worker (the sign-in Worker), and fixtures (test-only). Each `package.json` `description` says what it does |
+| `template/`       | The files a user copies to set Tallied up                                                                                                                                                         |
+| `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                                                      |
+| `examples/`       | The card and trophy gallery, drawn from made-up figures by `bun run examples` (from `packages/render-cards/src/examples/`)                                                                        |
+| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                                             |
+| `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                                              |
 
 ## Run it locally
 
@@ -603,6 +603,15 @@ exact copies: their minified code holds thousands of ordinary words, any of whic
 name ("api", "web") and stop every run, and since they hold no data, there's nothing private in them to find. The root
 page names `dashboard/`, so a private repo named `dashboard` would stop every run too. Any other file under
 `dashboard/` or at the root, or a changed copy, is scanned like every other file.
+
+### The sign-in Worker
+
+Signing in to the dashboard is being built; this is its first part. `packages/worker/` is a Cloudflare Worker each
+user will deploy to their own account, with their own sign-in GitHub App installed only on their Tallied repo. A
+browser can't swap GitHub's sign-in code for a token itself (GitHub's token endpoint doesn't answer browsers), so the
+Worker does, and gives the token only to the repo's owner, matched by numeric user ID; anyone else is refused and the
+Worker asks GitHub to revoke their token. It stores nothing about anyone and has no dependencies, and its tests run
+with `bun test`. How it works, step by step, is in the header of `packages/worker/src/worker.ts`.
 
 ## Design tokens
 
