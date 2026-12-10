@@ -207,7 +207,9 @@ describe("whether a release may go ahead", () => {
   });
 
   test("goes ahead with an annotated tag left on this machine on the same commit, and stops on any other", () => {
-    expect(releaseProblems({ ...ready, localTag: { annotated: true, commit: "a".repeat(40) } })).toEqual([]);
+    expect(
+      releaseProblems({ ...ready, localTag: localTagOf(`tag ${"d".repeat(40)} commit ${"a".repeat(40)}`) }),
+    ).toEqual([]);
     expect(
       releaseProblems({ ...ready, localTag: localTagOf(`tag ${"d".repeat(40)} commit ${"c".repeat(40)}`) }),
     ).toEqual([
@@ -216,6 +218,10 @@ describe("whether a release may go ahead", () => {
     // A lightweight tag, even on the right commit, isn't the annotated tag a release is.
     expect(releaseProblems({ ...ready, localTag: localTagOf(`commit ${"a".repeat(40)}`) })).toEqual([
       "a v0.6.1 on this machine is a lightweight tag on aaaaaaa, not an annotated tag on aaaaaaa: remove it with git tag -d v0.6.1",
+    ]);
+    // A tag of a tag isn't on a commit at all.
+    expect(releaseProblems({ ...ready, localTag: localTagOf(`tag ${"d".repeat(40)} tag ${"e".repeat(40)}`) })).toEqual([
+      "a v0.6.1 on this machine is a tag that isn't on a commit, not an annotated tag on aaaaaaa: remove it with git tag -d v0.6.1",
     ]);
   });
 });
@@ -259,10 +265,10 @@ describe("a tag on this machine", () => {
 
   test("reads git for-each-ref: annotated, lightweight, a tag of a tag, or none", () => {
     const TAG_SHA = "428d331dea2ab00e2e3a03b2bdf764d7741b73d4";
-    expect(localTagOf(`tag ${TAG_SHA} commit ${SHA}\n`)).toEqual({ annotated: true, commit: SHA });
+    expect(localTagOf(`tag ${TAG_SHA} commit ${SHA}\n`)).toEqual({ kind: "annotated", commit: SHA });
     // git leaves the peeled fields empty for a lightweight tag.
-    expect(localTagOf(`commit ${SHA}  \n`)).toEqual({ annotated: false, commit: SHA });
-    expect(localTagOf(`tag ${TAG_SHA} tag ${SHA}`)).toEqual({ annotated: false, commit: "" });
+    expect(localTagOf(`commit ${SHA}  \n`)).toEqual({ kind: "lightweight", commit: SHA });
+    expect(localTagOf(`tag ${TAG_SHA} tag ${SHA}`)).toEqual({ kind: "other", commit: "" });
     expect(localTagOf("")).toBeUndefined();
   });
 });
@@ -344,5 +350,6 @@ describe("the tag and the ruleset on GitHub", () => {
     );
     expect(rulesetSummary(JSON.stringify({ id: 2, name: "x", enforcement: "active" }))).toContain("bypass nobody");
     expect(() => rulesetSummary('{"message":"Not Found"}')).toThrow("GitHub's answer isn't a ruleset");
+    expect(() => rulesetSummary("null")).toThrow("GitHub's answer isn't a ruleset");
   });
 });

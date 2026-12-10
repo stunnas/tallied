@@ -162,10 +162,10 @@ export function releaseProblems(state: ReleaseState): string[] {
     ...(state.head === state.originHead ? [] : ["main isn't the same commit as GitHub's main"]),
     ...(state.notes === undefined ? [`CHANGELOG.md has no section for ${state.tag}`] : []),
     ...(state.tagExists ? [`${state.tag} already exists on GitHub`] : []),
-    ...(state.localTag === undefined || (state.localTag.annotated && state.localTag.commit === state.head)
+    ...(state.localTag === undefined || (state.localTag.kind === "annotated" && state.localTag.commit === state.head)
       ? []
       : [
-          `a ${state.tag} on this machine is ${state.localTag.annotated ? "an annotated" : "a lightweight"} tag on ${state.localTag.commit.slice(0, 7) || "something other than a commit"}, not an annotated tag on ${state.head.slice(0, 7)}: remove it with git tag -d ${state.tag}`,
+          `a ${state.tag} on this machine is ${state.localTag.kind === "other" ? "a tag that isn't on a commit" : `${state.localTag.kind === "annotated" ? "an annotated" : "a lightweight"} tag on ${state.localTag.commit.slice(0, 7)}`}, not an annotated tag on ${state.head.slice(0, 7)}: remove it with git tag -d ${state.tag}`,
         ]),
     ...(ci === undefined
       ? [`CI hasn't run on ${state.head.slice(0, 7)}'s push to main`]
@@ -213,9 +213,9 @@ export function ciRunOf(text: string): CiRun | undefined {
     : undefined;
 }
 
-/** A tag on this machine: whether it's annotated, and the commit it ends at. */
+/** A tag on this machine: annotated (on a commit), lightweight, or another kind; and the commit it ends at, if any. */
 export interface LocalTag {
-  readonly annotated: boolean;
+  readonly kind: "annotated" | "lightweight" | "other";
   readonly commit: string;
 }
 
@@ -229,8 +229,9 @@ export const LOCAL_TAG_FORMAT = "%(objecttype) %(objectname) %(*objecttype) %(*o
 export function localTagOf(text: string): LocalTag | undefined {
   const [type = "", sha = "", peeledType = "", peeled = ""] = text.trim().split(/\s+/);
   if (type === "") return undefined;
-  if (type === "commit") return { annotated: false, commit: sha };
-  return { annotated: type === "tag" && peeledType === "commit", commit: peeledType === "commit" ? peeled : "" };
+  if (type === "commit") return { kind: "lightweight", commit: sha };
+  if (type === "tag" && peeledType === "commit") return { kind: "annotated", commit: peeled };
+  return { kind: "other", commit: "" };
 }
 
 /** Whether a tag has a Release page, from `gh release view`: only gh's own "release not found" means it hasn't. */
@@ -294,8 +295,14 @@ export function releaseTagsRuleset(listJson: string): number | undefined {
 
 /** One line on a ruleset, from `gh api repos/<repo>/rulesets/<id>`: what it covers, blocks and lets through. */
 export function rulesetSummary(json: string): string {
-  const parsed = JSON.parse(json) as Record<string, unknown>;
-  if (typeof parsed.id !== "number" || typeof parsed.name !== "string" || typeof parsed.enforcement !== "string") {
+  const parsed = JSON.parse(json) as Record<string, unknown> | null;
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    typeof parsed.id !== "number" ||
+    typeof parsed.name !== "string" ||
+    typeof parsed.enforcement !== "string"
+  ) {
     throw new Error("GitHub's answer isn't a ruleset");
   }
   const ruleset = parsed as unknown as {

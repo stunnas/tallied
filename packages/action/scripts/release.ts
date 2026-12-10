@@ -14,7 +14,7 @@
 //
 // Without --push it reads git and GitHub (fetching `main` and the latest release tag, and listing GitHub's tags) but
 // tags and pushes nothing. `--page vX.Y.Z` instead makes a missing Release page for a tag that's already on GitHub,
-// from its changelog section (with --push).
+// from its changelog section (with --push), and prints the release-tags ruleset.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -127,7 +127,9 @@ async function release(push: boolean): Promise<void> {
   if (localTag === undefined) await run`git tag -a ${tag} ${head} -m ${`${tag}\n\n${notes}`}`;
   await run`git push --quiet origin ${`refs/tags/${tag}`}`;
 
-  // From here the tag is on GitHub for good, so every way this can stop says how to finish: with --page.
+  // From here the tag is on GitHub for good. A tag GitHub has wrong stops the release for the owner to sort out by
+  // hand; one that can't be checked, or whose page fails, ends with what to check and the --page command that
+  // finishes it.
   const finish = `Make its Release page with: bun run release --page ${tag} --push`;
 
   // What GitHub now has under the tag: an annotated tag on the released commit, or the release stops here.
@@ -146,6 +148,7 @@ async function release(push: boolean): Promise<void> {
   console.log(`${evidence.line}.`);
   if (!evidence.ok) {
     console.error(`Stopped before its Release page: ${tag} on GitHub isn't an annotated tag on ${head.slice(0, 7)}.`);
+    console.error("Sort the tag out by hand on GitHub; don't make its Release page or pin it until it's right.");
     process.exitCode = 1;
     return;
   }
@@ -153,7 +156,7 @@ async function release(push: boolean): Promise<void> {
     await page(tag, notes);
   } catch (error) {
     console.error(`${tag} is pushed, but its Release page wasn't made: ${(error as Error).message}`);
-    console.error(`${finish}; then pin it.`);
+    console.error(`${finish}; it prints the ruleset a same-day pin PR needs, with the tag above.`);
     process.exitCode = 1;
     return;
   }
@@ -192,6 +195,7 @@ async function backfill(tag: string, push: boolean): Promise<void> {
   const state = pageState(view.exitCode, view.stderr.toString());
   if (state === "exists") {
     console.log(`${tag} already has a Release page.`);
+    if (push) await printRuleset();
     return;
   }
   if (state === "unknown") {
@@ -203,6 +207,7 @@ async function backfill(tag: string, push: boolean): Promise<void> {
   }
   await page(tag, notes);
   console.log(`Made ${tag}'s Release page.`);
+  await printRuleset();
 }
 
 const args = parseArgs(process.argv.slice(2));
