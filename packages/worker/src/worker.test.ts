@@ -143,8 +143,10 @@ describe("/callback", () => {
     const { response } = await signIn(github({ exchange: { access_token: TOKEN, expires_in: 10 ** 7 } }));
     const fragment = new URLSearchParams(new URL(response.headers.get("location") ?? "").hash.slice(1));
     const expires = Number(fragment.get("expires"));
-    expect(expires).toBeGreaterThan(before);
-    expect(expires).toBeLessThanOrEqual(Date.now() + TOKEN_MAX_SECONDS * 1000);
+    // GitHub's user tokens last 8 hours: the cap is that, from both sides.
+    expect(TOKEN_MAX_SECONDS).toBe(8 * 3600);
+    expect(expires).toBeGreaterThanOrEqual(before + 8 * 3600 * 1000);
+    expect(expires).toBeLessThanOrEqual(Date.now() + 8 * 3600 * 1000);
   });
 
   test("passes on a shorter lifetime as it is", async () => {
@@ -171,8 +173,16 @@ describe("/callback", () => {
     const gh = github({ exchange: { access_token: odd, expires_in: 28800 } });
     const { response } = await signIn(gh);
     expect(response.status).toBe(500);
-    expect(response.headers.get("location")).toBeNull();
+    await expectNoToken(response);
     expect(gh.revoked().map((call) => JSON.parse(String(call.init?.body)))).toEqual([{ access_token: odd }]);
+    expect(logText()).not.toContain(odd);
+  });
+
+  test("keeps GitHub's error text out of the log unless it's a short error code", async () => {
+    const { response } = await signIn(github({ exchange: { error: `Bad <x> ${TOKEN}` } }));
+    expect(response.status).toBe(500);
+    expect(logged.mock.calls.flat()).toEqual(["GitHub returned no token"]);
+    expectCleanLog();
   });
 
   test("never passes GitHub's refresh token on", async () => {
@@ -215,6 +225,16 @@ describe("/callback", () => {
     expectCleanLog();
   });
 
+  test("refuses and revokes when GitHub's answer about who signed in isn't JSON", async () => {
+    const gh = github();
+    const notJson: Fetcher = async (url, init) =>
+      url === "https://api.github.com/user" ? new Response("oops", { status: 200 }) : gh.fetcher(url, init);
+    const { response } = await signIn({ ...gh, fetcher: notJson });
+    expect(response.status).toBe(403);
+    await expectNoToken(response);
+    expect(gh.revoked().length).toBe(1);
+  });
+
   test("refuses a sign-in it didn't start: no cookie, a wrong state, a cookie it didn't sign, or no code", async () => {
     const { cookie, state } = await startSignIn();
     const forged = cookie.replace(/\.[\w-]+$/, ".forgedsignature0000000000000000000000000000");
@@ -250,6 +270,7 @@ describe("/callback", () => {
     for (const fetcher of [
       async () => new Response("down", { status: 502 }),
       github({ exchange: { error: "bad_verification_code" } }).fetcher,
+      async () => new Response("oops", { status: 200 }),
       dropped,
     ]) {
       const { response } = await signIn({ calls: [], fetcher, revoked: () => [] });
