@@ -424,11 +424,16 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   // The one just taken from the address counts even where storage is blocked and nothing was kept.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
   const [worker, setWorker] = useState<URL | undefined>(undefined);
+  // The sign-in now, outside React's render, for Settings to check an answer from GitHub against when it arrives: one
+  // asked for under a sign-in that has since ended (even by a Settings that has since closed) is dropped.
+  const sessionNow = useRef(session);
   const signOut = useCallback(() => {
+    sessionNow.current = undefined;
     forget(thisBrowser().storage);
     setSession(undefined);
     setDraft(undefined);
   }, []);
+  const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -532,7 +537,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
                   file={loaded.file}
                   draft={draft}
                   onDraft={setDraft}
-                  signIn={{ worker, session, onSignOut: signOut }}
+                  signIn={{ worker, session, isCurrent, onSignOut: signOut }}
                   focusHeading={moved}
                 />
               </Suspense>

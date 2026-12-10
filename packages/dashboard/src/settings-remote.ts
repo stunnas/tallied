@@ -3,11 +3,9 @@
 // file of the repo the page is served from (site.ts reads it from the github.io address); the answer is checked by
 // Settings with the run's own reader. Every way it can fail ends in a problem the page can show, naming no value.
 
+// The run's own limit: readConfig refuses a larger tallied.yml, so a larger answer isn't read in at all.
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import type { Site } from "./site.ts";
-
-/** The run's own limit: readConfig refuses a larger tallied.yml, so a larger answer isn't read in at all. */
-const MAX_BYTES = MAX_CONFIG_BYTES;
 
 export type RemoteConfig =
   | { readonly ok: true; readonly text: string }
@@ -61,12 +59,12 @@ export async function remoteConfig(site: Site, token: string, fetcher: typeof fe
     return { ok: false, problem: `GitHub answered ${response.status}. Try again in a minute.`, signedOut: false };
   }
   const length = Number(response.headers.get("content-length"));
-  if (Number.isFinite(length) && length > MAX_BYTES) {
+  if (Number.isFinite(length) && length > MAX_CONFIG_BYTES) {
     return { ok: false, problem: "tallied.yml is larger than Settings reads.", signedOut: false };
   }
   try {
     const text = await response.text();
-    return new TextEncoder().encode(text).length > MAX_BYTES
+    return new TextEncoder().encode(text).length > MAX_CONFIG_BYTES
       ? { ok: false, problem: "tallied.yml is larger than Settings reads.", signedOut: false }
       : { ok: true, text };
   } catch {

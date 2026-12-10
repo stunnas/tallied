@@ -28,6 +28,8 @@ export interface SignIn {
   /** The sign-in Worker, when the run published one; with none, there's no Sign in. */
   readonly worker: URL | undefined;
   readonly session: Session | undefined;
+  /** Whether `session` is still the sign-in, when an answer asked for under it comes back. */
+  readonly isCurrent: (session: Session) => boolean;
   readonly onSignOut: () => void;
 }
 
@@ -37,6 +39,9 @@ export const CHUNK = "tallied:settings";
 /** The sections, in the order the page lists them. */
 const SECTIONS = ["sources", "schedule", "advanced"] as const;
 type Section = (typeof SECTIONS)[number];
+
+/** Whether focus is nowhere: on the page itself, as when the control that had it was taken away. */
+const focusLost = () => document.activeElement === null || document.activeElement === document.body;
 
 /** Reading tallied.yml from GitHub: not asked, asked, or what went wrong. */
 type Reading = "idle" | "reading" | { readonly problem: string; readonly issues: readonly Issue[] };
@@ -80,21 +85,25 @@ export default function Settings({
   readonly focusHeading: boolean;
 }) {
   const [section, setSection] = useState<Section>("sources");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const toHeading = () => heading.current?.focus();
   // Reading tallied.yml from GitHub once signed in: what went wrong, if anything (with where the file is wrong, when
   // the run would refuse it), so the page says so and doesn't ask again until the reader does.
   const [reading, setReading] = useState<Reading>("idle");
-  const { session, onSignOut } = signIn;
-  // The sign-in now, for an answer that comes back after it changed (Sign out mid-read), which is dropped.
-  const live = useRef(session);
-  live.current = session;
+  const { session, isCurrent, onSignOut } = signIn;
   useEffect(() => {
     if (session === undefined || draft !== undefined || reading !== "idle") return;
     setReading("reading");
     void remoteConfig(siteOf(here()), session.token)
       .then((remote) => {
-        if (live.current !== session) return;
+        // Asked for under a sign-in that has since ended: dropped, whatever it says.
+        if (!isCurrent(session)) return;
         if (!remote.ok) {
-          if (remote.signedOut) onSignOut();
+          if (remote.signedOut) {
+            onSignOut();
+            // Sign out has gone with the sign-in; focus moves only if it was there.
+            if (focusLost()) heading.current?.focus();
+          }
           setReading({ problem: remote.problem, issues: [] });
           return;
         }
@@ -104,26 +113,25 @@ export default function Settings({
           return;
         }
         setReading("idle");
-        onDraft(() => opened.draft);
+        // Never over a draft already open, as a second read (Settings closed and opened again) might find.
+        onDraft((now) => now ?? opened.draft);
       })
       // remoteConfig turns every failure into a problem; this is a last guard so the page never stays on reading.
       .catch((error: unknown) => {
         console.error(error);
-        if (live.current === session) setReading({ problem: "tallied.yml couldn't be opened. Try again.", issues: [] });
+        if (isCurrent(session)) setReading({ problem: "tallied.yml couldn't be opened. Try again.", issues: [] });
       });
-  }, [session, draft, reading, onDraft, onSignOut]);
-  const heading = useRef<HTMLHeadingElement>(null);
+  }, [session, draft, reading, onDraft, onSignOut, isCurrent]);
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
   }, [focusHeading]);
   // A button that takes itself away (Discard, Sign out, Try again) would leave focus at the page's start, so focus goes
   // to the heading, from where the status line and the next control follow. A draft that opens when GitHub answers
   // takes nothing away, so it moves focus only if it was lost.
-  const toHeading = () => heading.current?.focus();
   const hadDraft = useRef(draft !== undefined);
   useEffect(() => {
-    const lost = document.activeElement === null || document.activeElement === document.body;
-    if (hadDraft.current !== (draft !== undefined) && lost) heading.current?.focus();
+    // Without scrolling: the reader may have scrolled down the sections while it was read.
+    if (hadDraft.current !== (draft !== undefined) && focusLost()) heading.current?.focus({ preventScroll: true });
     hadDraft.current = draft !== undefined;
   }, [draft]);
   const signOut = () => {

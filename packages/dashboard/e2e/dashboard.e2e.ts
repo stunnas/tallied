@@ -1,6 +1,6 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
-// desktop widths, light and dark, Settings' read-only view, and no console errors (security-policy violations included) once
+// desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, and no console errors (security-policy violations included) once
 // the page has loaded. The site is e2e/pages-server.ts;
 // its data is core's small year (ten commits, five public).
 
@@ -1193,7 +1193,9 @@ test.describe("Settings", () => {
     const signInLink = page.getByRole("link", { name: "Sign in to edit" });
     await expect(signInLink).toHaveAttribute("href", "https://tallied-sign-in.octo-cat.workers.dev/login");
     // The no-snippet site publishes the empty sign-in file of a site without sign-in.
+    const read = page.waitForResponse(/\/no-snippet\/dashboard\/sign-in\.json$/);
     await page.goto("/no-snippet/dashboard/#settings");
+    await read;
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign in to edit" })).toHaveCount(0);
   });
@@ -1316,8 +1318,39 @@ test.describe("Settings", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     const answered = page.waitForResponse("https://api.github.com/**");
     answer();
-    await answered;
-    // Two frames after the answer arrived: the page has had its turn to handle it.
+    // The whole answer has arrived, then two frames: the page has had its turn to handle it.
+    await (await answered).finished();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await expect(draftStatus(page)).toHaveCount(0);
+  });
+
+  test("drops an answer asked for by a Settings since closed, once signed out", async ({ page }) => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let first = true;
+    // The first read waits; the second, after Settings is opened again, waits forever, so only the first can answer.
+    await onGithubIo(page, {
+      get wait() {
+        const wait = first ? held : new Promise<void>(() => undefined);
+        first = false;
+        return wait;
+      },
+    });
+    await page.goto(
+      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
+    );
+    await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    const answered = page.waitForResponse("https://api.github.com/**");
+    answer();
+    await (await answered).finished();
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     await expect(draftStatus(page)).toHaveCount(0);

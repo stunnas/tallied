@@ -41,6 +41,13 @@ describe("reading tallied.yml from GitHub", () => {
       "GitHub didn't give tallied.yml to this sign-in: check the sign-in App is installed on this repo, or try again later.";
     const TOO_LARGE = "tallied.yml is larger than Settings reads.";
     const big = "x".repeat(MAX_CONFIG_BYTES + 1);
+    // A body that fails if read: only a check made before reading can answer TOO_LARGE for it.
+    const failsIfRead = () =>
+      new ReadableStream({
+        start(controller) {
+          controller.error(new Error("read"));
+        },
+      });
     const cases: [string, () => Response | Promise<Response>, string, boolean][] = [
       ["401", () => new Response("", { status: 401 }), "Your sign-in has ended. Sign in again to edit Settings.", true],
       ["403", () => new Response("", { status: 403 }), NOT_GIVEN, false],
@@ -55,10 +62,12 @@ describe("reading tallied.yml from GitHub", () => {
       // Said to be too large: not read at all.
       [
         "content-length",
-        () => new Response(big, { headers: { "content-length": String(big.length) } }),
+        () => new Response(failsIfRead(), { headers: { "content-length": String(MAX_CONFIG_BYTES + 1) } }),
         TOO_LARGE,
         false,
       ],
+      // Fewer characters than the limit, but more bytes: the limit counts bytes, as the run's does.
+      ["bytes", () => new Response("é".repeat(MAX_CONFIG_BYTES / 2 + 1)), TOO_LARGE, false],
       // Not said, but too large once read.
       ["no length", () => new Response(new Blob([big]).stream()), TOO_LARGE, false],
       [

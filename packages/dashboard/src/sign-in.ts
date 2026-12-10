@@ -1,6 +1,7 @@
 // Signing in to the dashboard, the page's side. The owner's own sign-in Worker (packages/worker) swaps GitHub's sign-in
 // code for a token and sends the browser back here with the token in the address's fragment, which never reaches a
-// server. This takes it out of the address at once (so it's not in the address bar, a bookmark or the history), keeps
+// server. This takes it out of the address at once (so it's not in the address bar, a bookmark made later, or this
+// tab's back and forward; the browser's own history may still keep the address it loaded), keeps
 // it in this tab's session storage until it expires (at most GitHub's 8 hours), and drops it on Sign out.
 //
 // Where the Worker is comes from dashboard/sign-in.json, which a run publishes beside the dashboard, naming the Worker
@@ -84,6 +85,8 @@ export interface Browser {
  * removed, and the page opens Settings; the token is kept only when it's well formed, unexpired and the page isn't
  * framed or opened by another page. Returns the kept session, or undefined.
  */
+// Not yet checked: that the token comes from a sign-in this tab started. A one-time code the Worker hands back with
+// it will be, before Settings can save anything with the token (README, "The sign-in Worker").
 export function takeSignIn(browser: Browser): Session | undefined {
   const url = new URL(browser.location.href);
   const fragment = new URLSearchParams(url.hash.slice(1));
