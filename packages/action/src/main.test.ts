@@ -228,12 +228,15 @@ describe("main read", () => {
     const dir = join(root, "dashboard-for-sign-in");
     await cp(fileURLToPath(new URL("../dist/dashboard/", import.meta.url)), dir, { recursive: true });
     await rm(join(dir, "app.css"));
-    await rm(join(root, "out"), { recursive: true, force: true });
-    const env = { TALLIED_SIGN_IN_URL: "https://tallied-sign-in.octo-cat.workers.dev" };
-    const { error, log } = await read("deployed", env, "", fakeCollect([]), pathToFileURL(`${dir}/`));
-    expect(error).toBeUndefined();
-    expect(existsSync(join(root, "out", "dashboard"))).toBe(false);
-    expect(log).not.toContain("TALLIED_SIGN_IN_URL");
+    // A good address isn't published, and a bad one isn't even checked, so neither says anything.
+    for (const address of ["https://tallied-sign-in.octo-cat.workers.dev", "http://plain.example"]) {
+      await rm(join(root, "out"), { recursive: true, force: true });
+      const env = { TALLIED_SIGN_IN_URL: address };
+      const { error, log } = await read("deployed", env, "", fakeCollect([]), pathToFileURL(`${dir}/`));
+      expect(error).toBeUndefined();
+      expect(existsSync(join(root, "out", "dashboard"))).toBe(false);
+      expect([address, log.includes("TALLIED_SIGN_IN_URL")]).toEqual([address, false]);
+    }
   });
 
   test("before Pages is on, the snippet uses the address GitHub gives a Pages site by default", async () => {

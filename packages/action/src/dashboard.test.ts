@@ -471,6 +471,10 @@ describe("where the dashboard signs in", () => {
       '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n',
     );
     expect(SIGN_IN_FILE).toBe("dashboard/sign-in.json");
+    // The default port is no port at all: the parser drops it, and the plain address is published.
+    expect(signInFile("https://tallied-sign-in.octo-cat.workers.dev:443").file?.text).toBe(
+      '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n',
+    );
   });
 
   test("publishes nothing, and says nothing, when the variable isn't set", () => {
