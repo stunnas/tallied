@@ -1124,6 +1124,15 @@ interface GitHubAnswer {
   readonly status?: number | (() => number);
   readonly body?: string;
   readonly wait?: Promise<void>;
+  /** tallied.yml as Save reads it again from the default branch, when someone changed it there since. */
+  readonly changedOnGitHub?: string;
+}
+
+/** A request Save made to GitHub: its method, its path under the repo, and its JSON body. */
+interface SaveCall {
+  readonly method: string;
+  readonly path: string;
+  readonly body: Record<string, unknown> | undefined;
 }
 
 /**
@@ -1132,6 +1141,7 @@ interface GitHubAnswer {
  */
 async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}) {
   const asked: { auth: string | undefined }[] = [];
+  const saves: SaveCall[] = [];
   // Hold still, as the other tests' storage does on the local address.
   await page.addInitScript(() => {
     if (location.hostname === "octo-cat.github.io") localStorage.setItem("tallied.backdrop", "glow");
@@ -1142,8 +1152,30 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
   });
   await page.route("https://api.github.com/**", async (route) => {
     const request = route.request();
+    const repo = "https://api.github.com/repos/octo-cat/stats";
+    // Save's requests: read the repo and tallied.yml again, then a branch, a commit and a pull request.
+    const isRead = request.method() === "GET" && request.url() === `${repo}/contents/tallied.yml`;
+    if (!isRead && request.url().startsWith(repo)) {
+      if (request.headers().authorization !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, body: "" });
+      const path = request.url().slice(repo.length);
+      const body = request.postData();
+      saves.push({ method: request.method(), path, body: body === null ? undefined : JSON.parse(body) });
+      const key = `${request.method()} ${path}`;
+      const file = answer.changedOnGitHub ?? answer.body ?? TALLIED_YML;
+      const answers: Record<string, unknown> = {
+        "GET ": { default_branch: "main" },
+        "GET /contents/tallied.yml?ref=main": { sha: "filesha", content: Buffer.from(file).toString("base64") },
+        "GET /git/ref/heads/main": { object: { sha: "commitsha" } },
+        "POST /git/refs": {},
+        "PUT /contents/tallied.yml": {},
+        "POST /pulls": { html_url: "https://github.com/octo-cat/stats/pull/7" },
+      };
+      return key in answers
+        ? route.fulfill({ status: key.startsWith("GET") ? 200 : 201, json: answers[key] })
+        : route.fulfill({ status: 404, body: "" });
+    }
     asked.push({ auth: request.headers().authorization });
-    if (request.url() !== "https://api.github.com/repos/octo-cat/stats/contents/tallied.yml") {
+    if (request.url() !== `${repo}/contents/tallied.yml`) {
       return route.fulfill({ status: 404, body: "" });
     }
     if (request.headers().authorization !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, body: "" });
@@ -1151,7 +1183,9 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
     const status = typeof answer.status === "function" ? answer.status() : (answer.status ?? 200);
     return route.fulfill({ status, body: answer.body ?? TALLIED_YML });
   });
-  return asked;
+  // Save's requests ride along, unlisted, so a test comparing the reads alone still sees only those.
+  Object.defineProperty(asked, "saves", { value: saves, enumerable: false });
+  return asked as typeof asked & { readonly saves: SaveCall[] };
 }
 
 // The one-time code of a sign-in the tab started, as Sign in makes it (sign-in.ts).
@@ -1552,6 +1586,89 @@ test.describe("Settings", () => {
     // Removing the last path moves focus to the field for a new one, not to the page's start.
     await page.getByRole("button", { name: "Remove excluded path 2" }).click();
     await expect(page.getByLabel("A path to exclude")).toBeFocused();
+  });
+
+  test("offers Review and save only for a draft that's changed and that the run would take", async ({ page }) => {
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    const review = page.getByRole("button", { name: "Review and save" });
+    await expect(review).toHaveCount(0);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await expect(review).toBeVisible();
+    await section(page, "Advanced").click();
+    await page.getByLabel("Excluded path 1", { exact: true }).fill("");
+    await expect(draftStatus(page)).toHaveText(/1 problem/);
+    await expect(review).toHaveCount(0);
+  });
+
+  test("shows what changed, saves it as a pull request on a new branch, and links to it", async ({ page }) => {
+    const problems = watch(page);
+    const asked = await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const heading = page.getByRole("heading", { name: "Changes to tallied.yml" });
+    await expect(heading).toBeFocused();
+    // The added line, marked by name for a screen reader, with the lines around it and the rest folded away.
+    const diff = page.getByRole("list").filter({ hasText: "coAuthoredLines" });
+    await expect(diff).toContainText("Added: coAuthoredLines: split");
+    await expect(diff).toContainText("6 unchanged lines");
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the pull request" })).toHaveAttribute(
+      "href",
+      "https://github.com/octo-cat/stats/pull/7",
+    );
+    expect(asked.saves.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "GET ",
+      "GET /contents/tallied.yml?ref=main",
+      "GET /git/ref/heads/main",
+      "POST /git/refs",
+      "PUT /contents/tallied.yml",
+      "POST /pulls",
+    ]);
+    const commit = asked.saves[4]?.body as { content: string; branch: string };
+    const saved = Buffer.from(commit.content, "base64").toString("utf8");
+    expect(saved).toContain("coAuthoredLines: split");
+    // The file's own comment, kept as written.
+    expect(saved.startsWith("# My Tallied settings.")).toBe(true);
+    expect(commit.branch).toMatch(/^tallied\/settings-\d{8}-\d{6}$/);
+    // Saved: nothing new to save until the draft changes again.
+    await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
+    await page.getByRole("radio", { name: "Full" }).click();
+    await expect(page.getByRole("button", { name: "Review and save" })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("won't save over a tallied.yml someone changed on GitHub since it opened", async ({ page }) => {
+    const asked = await signIn(page, { changedOnGitHub: `${TALLIED_YML}# edited on GitHub\n` });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByRole("alert")).toContainText("tallied.yml changed on GitHub since Settings opened it");
+    expect(asked.saves.filter((call) => call.method !== "GET")).toEqual([]);
+  });
+
+  test("Back to editing returns to the sections with the draft as it was", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Back to editing" }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+    await expect(page.getByRole("radio", { name: "Split" })).toBeChecked();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+  });
+
+  test("fits every width with the changes to save on screen", async ({ page }) => {
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await signIn(page);
+      await page.getByRole("radio", { name: "Split" }).click();
+      await page.getByRole("button", { name: "Review and save" }).click();
+      await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeVisible();
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+    }
   });
 
   test("fits every width with a problem reading tallied.yml, its places listed", async ({ page }) => {

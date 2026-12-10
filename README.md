@@ -557,7 +557,9 @@ Signed out, it's read-only: what your site publishes, with what it doesn't publi
 shared commits, excluded paths) marked so, and nothing a visitor brings can change it. Signed in
 ([The sign-in Worker](#the-sign-in-worker)), it reads your real `tallied.yml` from GitHub into a draft: each edit goes
 through core's `editConfig`, which changes a field and keeps the rest of the file's comments, key order, quoting,
-indentation and line endings, and is checked by `readConfig`, the reader the run uses. Saving the draft comes next. Settings is its own script, `settings.js`, with the YAML library, loaded only
+indentation and line endings, and is checked by `readConfig`, the reader the run uses. **Review and save** shows the
+lines that change, and **Save as pull request** commits the draft to a new `tallied/settings-…` branch and opens a pull
+request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML library, loaded only
 when it opens, and `controls.js` holds the menus and popovers it shares with the Card studio.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
@@ -582,7 +584,7 @@ and the ™ some logos ask for), which every preset's faces draw.
 
 The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and
 its Content-Security-Policy allows only the site's own files, plus requests to `https://api.github.com`, where a
-signed-in owner's Settings reads `tallied.yml`. It also allows `'wasm-unsafe-eval'`, so the studio can compile
+signed-in owner's Settings reads `tallied.yml` and saves it as a pull request. It also allows `'wasm-unsafe-eval'`, so the studio can compile
 HarfBuzz's WebAssembly, which ships inside `studio.js`, and `blob:` images, the cards the studio draws. Its files are
 built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
@@ -635,7 +637,10 @@ and keeps it in that tab's session storage (a duplicated tab gets a copy) until 
 in a page that's framed or was opened by another page, and only when the code is the one the tab kept, so a link
 carrying someone else's token signs nobody in. A browser that blocks storage for the site can't keep the code, so
 it can't sign in there; Settings says so. Signed in, Settings reads `tallied.yml` from the repo's
-default branch through GitHub's API and opens it as a draft, checked as the run checks it. Saving the draft as a pull request comes next. Sign out forgets the token in that tab;
+default branch through GitHub's API and opens it as a draft, checked as the run checks it. Save reads the file again
+first and refuses if it changed on GitHub since it was opened, so it never undoes someone else's edit; then it makes
+a branch, commits the draft to it and opens a pull request. The sign-in App needs Contents and Pull requests write on
+the repo for that, and Metadata read. Sign out forgets the token in that tab;
 it still works at GitHub until it expires, at most 8 hours. Settings knows the repo only on a `github.io` address.
 
 What the page can't guard against:

@@ -14,6 +14,8 @@ import { readConfig } from "@tallied/core/read-config";
 export interface Draft {
   /** The file's settings as opened: a draft whose valid text resolves to the same settings has no changes. */
   readonly opened: ResolvedConfig;
+  /** The file's text as opened, which Save compares and diffs against. */
+  readonly original: string;
   /** The draft's text. */
   readonly text: string;
   /** The text's problems, by readConfig; empty when it's a valid config. */
@@ -32,7 +34,7 @@ export type Opened = { readonly ok: true; readonly draft: Draft } | { readonly o
 export function openDraft(text: string): Opened {
   const read = readConfig(text);
   if (!read.ok) return { ok: false, issues: read.issues };
-  return { ok: true, draft: { opened: read.value, text, issues: [], config: read.value } };
+  return { ok: true, draft: { opened: read.value, original: text, text, issues: [], config: read.value } };
 }
 
 /**

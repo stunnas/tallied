@@ -1,12 +1,14 @@
 // Settings: tallied.yml as a form, one section at a time. Signed out, it's read-only: it shows what the site publishes
 // (tallied.json), and nothing a visitor brings can change it; where the run published a sign-in Worker, Sign in goes
 // to it. Signed in (sign-in.ts), it reads the owner's real tallied.yml from GitHub (settings-remote.ts) into a draft
-// that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Saving the draft
-// as a pull request comes next. The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
+// that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
+// shows what changed (settings-diff.ts), and Save as pull request puts it on a new branch with a PR the owner merges on
+// GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
 // only when Settings opens, so tallied.yml's reader stays out of the other pages' scripts.
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
+import { type DiffLine, diffParts, lineDiff } from "./settings-diff.ts";
 import {
   changed,
   type Draft,
@@ -19,6 +21,7 @@ import {
   type Shown,
 } from "./settings-draft.ts";
 import { remoteConfig } from "./settings-remote.ts";
+import { saveAsPullRequest } from "./settings-save.ts";
 import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
@@ -42,6 +45,14 @@ type Section = (typeof SECTIONS)[number];
 
 /** Whether focus is nowhere: on the page itself, as when the control that had it was taken away. */
 const focusLost = () => document.activeElement === null || document.activeElement === document.body;
+
+/** Saving the draft: not started, showing what changed, saving, saved as a PR (for that text), or what went wrong. */
+type Saving =
+  | "idle"
+  | "review"
+  | "saving"
+  | { readonly url: string; readonly text: string }
+  | { readonly problem: string };
 
 /** Reading tallied.yml from GitHub: not asked, asked, or what went wrong. */
 type Reading = "idle" | "reading" | { readonly problem: string; readonly issues: readonly Issue[] };
@@ -151,6 +162,45 @@ export default function Settings({
     setReading("idle");
     toHeading();
   };
+  const [saving, setSaving] = useState<Saving>("idle");
+  // A draft dropped (Discard, Sign out) drops the save with it.
+  useEffect(() => {
+    if (draft === undefined) setSaving("idle");
+  }, [draft]);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (saving === "review") reviewHeading.current?.focus();
+  }, [saving]);
+  const saved = typeof saving === "object" && "url" in saving ? saving : undefined;
+  const canSave =
+    draft !== undefined &&
+    session !== undefined &&
+    draft.issues.length === 0 &&
+    changed(draft) &&
+    saved?.text !== draft.text;
+  const save = (from: Draft, signedIn: Session) => {
+    setSaving("saving");
+    void saveAsPullRequest({
+      site: siteOf(here()),
+      token: signedIn.token,
+      original: from.original,
+      text: from.text,
+      now: new Date(),
+    })
+      .then((result) => {
+        if (!isCurrent(signedIn)) return;
+        if (result.ok) {
+          setSaving({ url: result.url, text: from.text });
+          return;
+        }
+        if (result.signedOut) onSignOut();
+        setSaving({ problem: result.problem });
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        setSaving({ problem: "Saving didn't work. Try again." });
+      });
+  };
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
   const edit: OnEdit = (edits) => onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   const titleId = "settings-section";
@@ -164,6 +214,11 @@ export default function Settings({
           <DraftStatus draft={draft} signedIn={session !== undefined} reading={reading === "reading"} />
         </div>
         <div className="flex flex-wrap gap-3">
+          {canSave && saving !== "review" && saving !== "saving" ? (
+            <button key="review" type="button" className={BUTTON} onClick={() => setSaving("review")}>
+              Review and save
+            </button>
+          ) : null}
           {draft === undefined ? null : (
             // Discard reads tallied.yml from GitHub again.
             <button
@@ -215,39 +270,78 @@ export default function Settings({
           issues={draft.issues}
         />
       ) : null}
-      <div className="grid gap-6 wide:grid-cols-[auto_minmax(0,1fr)] wide:gap-8">
-        <nav
-          aria-label="Settings sections"
-          // On a phone the sections are a strip that scrolls sideways.
-          data-scrolls-sideways
-          className="flex gap-5 overflow-x-auto border-b border-border wide:w-menu wide:flex-col wide:gap-1 wide:border-b-0"
-        >
-          {SECTIONS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-current={section === name ? "true" : undefined}
-              onClick={() => setSection(name)}
-              className={`${TOUCH} shrink-0 cursor-pointer flex-col items-start gap-1 border-b-2 border-transparent py-3 text-left aria-[current=true]:border-accent wide:border-b-0 wide:border-l-2 wide:pl-5`}
-            >
-              <span className={`type-title ${section === name ? "text-text" : "text-muted"}`}>{TITLES[name]}</span>
-              <span className="hidden type-label-mono text-muted wide:inline">{summary(name, shown)}</span>
-            </button>
-          ))}
-        </nav>
-        <section aria-labelledby={titleId} className="flex min-w-0 flex-col">
-          <h2 id={titleId} className="sr-only">
-            {TITLES[section]}
+      {saved === undefined ? null : (
+        <div role="status" className="flex max-w-problem flex-col gap-2 rounded-lg border border-border bg-card p-5">
+          <p className="type-label">Saved as a pull request. The run uses it once you merge it on GitHub.</p>
+          <a href={saved.url} className="type-label text-accent underline">
+            Open the pull request
+          </a>
+        </div>
+      )}
+      {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
+      {(saving === "review" || saving === "saving") && draft !== undefined && session !== undefined ? (
+        <section aria-labelledby="settings-review" className="flex min-w-0 flex-col gap-5">
+          <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
+            Changes to tallied.yml
           </h2>
-          {section === "sources" ? (
-            <Sources shown={shown} onEdit={edit} />
-          ) : section === "schedule" ? (
-            <Schedule shown={shown} onEdit={edit} />
-          ) : (
-            <Advanced shown={shown} onEdit={edit} />
-          )}
+          <Diff lines={lineDiff(draft.original, draft.text)} />
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={BUTTON}
+              disabled={saving === "saving"}
+              onClick={() => save(draft, session)}
+            >
+              {saving === "saving" ? "Saving…" : "Save as pull request"}
+            </button>
+            <button
+              type="button"
+              className={BUTTON}
+              disabled={saving === "saving"}
+              onClick={() => {
+                setSaving("idle");
+                toHeading();
+              }}
+            >
+              Back to editing
+            </button>
+          </div>
         </section>
-      </div>
+      ) : (
+        <div className="grid gap-6 wide:grid-cols-[auto_minmax(0,1fr)] wide:gap-8">
+          <nav
+            aria-label="Settings sections"
+            // On a phone the sections are a strip that scrolls sideways.
+            data-scrolls-sideways
+            className="flex gap-5 overflow-x-auto border-b border-border wide:w-menu wide:flex-col wide:gap-1 wide:border-b-0"
+          >
+            {SECTIONS.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-current={section === name ? "true" : undefined}
+                onClick={() => setSection(name)}
+                className={`${TOUCH} shrink-0 cursor-pointer flex-col items-start gap-1 border-b-2 border-transparent py-3 text-left aria-[current=true]:border-accent wide:border-b-0 wide:border-l-2 wide:pl-5`}
+              >
+                <span className={`type-title ${section === name ? "text-text" : "text-muted"}`}>{TITLES[name]}</span>
+                <span className="hidden type-label-mono text-muted wide:inline">{summary(name, shown)}</span>
+              </button>
+            ))}
+          </nav>
+          <section aria-labelledby={titleId} className="flex min-w-0 flex-col">
+            <h2 id={titleId} className="sr-only">
+              {TITLES[section]}
+            </h2>
+            {section === "sources" ? (
+              <Sources shown={shown} onEdit={edit} />
+            ) : section === "schedule" ? (
+              <Schedule shown={shown} onEdit={edit} />
+            ) : (
+              <Advanced shown={shown} onEdit={edit} />
+            )}
+          </section>
+        </div>
+      )}
     </>
   );
 }
@@ -277,6 +371,41 @@ function DraftStatus({
     <p role="status" className="type-label-mono text-muted">
       {text}
     </p>
+  );
+}
+
+/** tallied.yml's changes: removed and added lines, marked by sign and by name, not by colour alone. */
+function Diff({ lines }: { readonly lines: readonly DiffLine[] }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border bg-card p-5">
+      <ol className="flex min-w-max flex-col type-label-mono">
+        {diffParts(lines).map((part, index) =>
+          "folded" in part ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: parts are rebuilt whole from the same text each time.
+            <li key={index} className="py-2 text-muted">
+              {part.folded === 1 ? "1 unchanged line" : `${part.folded} unchanged lines`}
+            </li>
+          ) : (
+            part.lines.map((line) => (
+              <li
+                key={`${line.kind} ${line.line}`}
+                className={`flex gap-3 whitespace-pre ${line.kind === "same" ? "text-muted" : "text-text"}`}
+              >
+                <span aria-hidden="true" className="w-4 shrink-0">
+                  {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
+                </span>
+                <span className="sr-only">
+                  {line.kind === "added" ? "Added: " : line.kind === "removed" ? "Removed: " : ""}
+                </span>
+                <span className={line.kind === "removed" ? "line-through" : ""}>
+                  {line.text === "" ? " " : line.text}
+                </span>
+              </li>
+            ))
+          ),
+        )}
+      </ol>
+    </div>
   );
 }
 
