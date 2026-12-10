@@ -1,0 +1,101 @@
+// The parts of a release that are worked out rather than done (release.ts does them): which version comes next from
+// the commits since the last tag, the changelog's section for it, and the template's pins of the Action. Kept apart and
+// pure so they're tested without git, GitHub or a network.
+
+/** A release version, `v` and three numbers. */
+export interface Version {
+  readonly major: number;
+  readonly minor: number;
+  readonly patch: number;
+}
+
+const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+/** The version a release tag names, or undefined for any other tag. */
+export function parseTag(tag: string): Version | undefined {
+  const match = TAG.exec(tag);
+  if (match === null) return undefined;
+  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+}
+
+export const tagOf = (version: Version): string => `v${version.major}.${version.minor}.${version.patch}`;
+
+const compare = (a: Version, b: Version) => a.major - b.major || a.minor - b.minor || a.patch - b.patch;
+
+/** The highest release tag among `tags`, or undefined when there's none. */
+export function latestTag(tags: readonly string[]): string | undefined {
+  let best: { tag: string; version: Version } | undefined;
+  for (const tag of tags) {
+    const version = parseTag(tag);
+    if (version !== undefined && (best === undefined || compare(version, best.version) > 0)) best = { tag, version };
+  }
+  return best?.tag;
+}
+
+/** A Conventional Commits subject's type, and whether it's marked breaking (`feat!:`, `fix(core)!:`). */
+const SUBJECT = /^(\w+)(\([^)]*\))?(!)?: /;
+
+/**
+ * The version after `current`, from the subjects of the commits since it: a feature (or anything breaking) raises the
+ * minor number below 1.0 and the major from 1.0, a fix raises the patch, and nothing else is released. Undefined when
+ * no commit is a feature or a fix.
+ */
+export function nextVersion(current: Version, subjects: readonly string[]): Version | undefined {
+  const types = subjects.map((subject) => SUBJECT.exec(subject)).filter((match) => match !== null);
+  const breaking = types.some((match) => match[3] === "!");
+  const feature = types.some((match) => match[1] === "feat");
+  const fix = types.some((match) => match[1] === "fix");
+  if (breaking && current.major >= 1) return { major: current.major + 1, minor: 0, patch: 0 };
+  if (breaking || feature) return { major: current.major, minor: current.minor + 1, patch: 0 };
+  if (fix) return { major: current.major, minor: current.minor, patch: current.patch + 1 };
+  return undefined;
+}
+
+/**
+ * The changelog's section for `tag`: the lines under its `## v…` heading, up to the next `## ` heading, trimmed.
+ * Undefined when there's no such heading, or nothing under it.
+ */
+export function changelogSection(changelog: string, tag: string): string | undefined {
+  const lines = changelog.replace(/\r\n/g, "\n").split("\n");
+  const start = lines.findIndex((line) => line.trim() === `## ${tag}`);
+  if (start === -1) return undefined;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith("## "));
+  const body = (end === -1 ? rest : rest.slice(0, end)).join("\n").trim();
+  return body === "" ? undefined : body;
+}
+
+/** One `uses: stunnas/tallied@<sha> # v…` in a workflow: the commit and the version its comment names. */
+export interface Pin {
+  readonly line: number;
+  readonly sha: string;
+  readonly tag: string | undefined;
+}
+
+const PIN = /uses:\s*stunnas\/tallied@([0-9a-f]{40})(?:\s+#\s*(v\S+))?/;
+
+/** Every pin of the Tallied Action in a workflow's text, with its line number. */
+export function pinsIn(workflow: string): Pin[] {
+  return workflow
+    .split("\n")
+    .map((text, index) => ({ match: PIN.exec(text), line: index + 1 }))
+    .filter((pin) => pin.match !== null)
+    .map(({ match, line }) => ({ line, sha: match?.[1] ?? "", tag: match?.[2] }));
+}
+
+/**
+ * What's wrong with a workflow's pins of the Action, if anything: they must name one commit and one version, which is
+ * `expected` (the tag and the commit it points to). Empty when they all match.
+ */
+export function pinProblems(workflow: string, expected: { readonly tag: string; readonly sha: string }): string[] {
+  const pins = pinsIn(workflow);
+  if (pins.length === 0) return ["no pin of stunnas/tallied"];
+  return pins.flatMap((pin) => [
+    ...(pin.sha === expected.sha
+      ? []
+      : [`line ${pin.line} pins ${pin.sha.slice(0, 7)}, not ${expected.tag}'s ${expected.sha.slice(0, 7)}`]),
+    ...(pin.tag === expected.tag
+      ? []
+      : [`line ${pin.line}'s comment names ${pin.tag ?? "no version"}, not ${expected.tag}`]),
+  ]);
+}

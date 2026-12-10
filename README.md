@@ -683,6 +683,24 @@ dashboard converts them to rem.
 Nothing deploys from this repo. Releases are tagged, and a user's own workflow pins the Action to a release's commit:
 the comments in `template/.github/workflows/tallied.yml` say which release the template uses.
 
+## Releasing
+
+A release follows every merged fix or feature, so a site is never left waiting on one; docs, tests and chores wait
+for the next. While Tallied is below 1.0, a feature raises the middle number (0.6.0 to 0.7.0), a fix the last (0.6.0
+to 0.6.1), and anything marked breaking (`feat!:`) the middle one too. [CHANGELOG.md](CHANGELOG.md) lists each
+release's changes:
+
+1. The fix or feature PR adds its own entry to `CHANGELOG.md`, under the version it will ship as.
+2. Once it's merged, `bun run release` on `main` works out that version from the commits since the last tag and
+   checks that `main` matches GitHub's, that `CHANGELOG.md` has the version's section, that CI passed on that exact
+   commit, and that the tag is new. It changes nothing; `bun run release --push` then makes the annotated tag,
+   pushes it and makes the release's GitHub page from the changelog section.
+3. A pin PR moves the template to the new release, and each site moves its own workflow's pin the same way.
+
+Tags are never moved or deleted: the repo's ruleset lets only an admin create a `v*` tag and blocks changing one, so
+a version always names the same code. `bun run release --page vX.Y.Z --push` makes a missing GitHub page for a tag
+that already exists, from its changelog section.
+
 ## License
 
 [Apache-2.0](LICENSE). From [GitHub Linguist](https://github.com/github-linguist/linguist), under the MIT license in

@@ -1,0 +1,142 @@
+# Changelog
+
+What each release of the Tallied Action changes, newest first. Each fix or feature PR adds its own entry here, under
+the version it will ship as: a feature raises the middle number (0.6.0 to 0.7.0) and a fix the last (0.6.0 to 0.6.1),
+while Tallied is below 1.0. `bun run release` tags that version only once this file has its section, and copies the
+section into the release's GitHub page. The README's "Releasing" says how.
+
+## v0.6.0
+
+### Added
+
+- Save Settings' draft as a pull request, after showing what changed ([#95](https://github.com/stunnas/tallied/pull/95))
+- Take a token only from a sign-in the dashboard's tab started ([#94](https://github.com/stunnas/tallied/pull/94))
+- Sign in to Settings and read tallied.yml from GitHub into the draft ([#93](https://github.com/stunnas/tallied/pull/93))
+- Publish the sign-in Worker's address beside the dashboard ([#91](https://github.com/stunnas/tallied/pull/91))
+- Add the sign-in Worker that gives the repo's owner a GitHub token ([#90](https://github.com/stunnas/tallied/pull/90))
+- Add a read-only Settings page, and the draft model sign-in will edit with ([#89](https://github.com/stunnas/tallied/pull/89))
+
+### Fixed
+
+- Retry an answer that isn't JSON, as GitHub sends during outages ([#92](https://github.com/stunnas/tallied/pull/92))
+
+## v0.5.4
+
+### Added
+
+- Start on the CRT warp background, rather than the glow ([#86](https://github.com/stunnas/tallied/pull/86))
+
+## v0.5.3
+
+### Added
+
+- The Card studio as designed, with a Background and a Theme menu ([#82](https://github.com/stunnas/tallied/pull/82))
+- Add the Card studio, drawing your cards in the browser in any look ([#81](https://github.com/stunnas/tallied/pull/81))
+- Draw the new mark: three tally strokes and a t, with a coral strike and full stop ([#83](https://github.com/stunnas/tallied/pull/83))
+
+## v0.5.2
+
+### Added
+
+- Publish the card settings a run drew with, for the dashboard's Card studio ([#79](https://github.com/stunnas/tallied/pull/79))
+
+## v0.5.1
+
+### Added
+
+- Open the dashboard from the site's own address ([#77](https://github.com/stunnas/tallied/pull/77))
+
+## v0.5.0
+
+### Added
+
+- Publish a read-only Overview at /dashboard/, styled with Tailwind over the tokens ([#75](https://github.com/stunnas/tallied/pull/75))
+- Show every trophy in the examples, with how it's earned, its levels and its tile ([#72](https://github.com/stunnas/tallied/pull/72))
+- Add an examples gallery: every card in each layout, every preset in light and dark ([#70](https://github.com/stunnas/tallied/pull/70))
+
+### Fixed
+
+- Draw every trophy tile with the same three lines at one compact height ([#73](https://github.com/stunnas/tallied/pull/73))
+
+## v0.4.1
+
+### Added
+
+- Read your account through your run App, and pin the Action to v0.4.0 ([#66](https://github.com/stunnas/tallied/pull/66))
+
+### Fixed
+
+- Count a language in its Linguist group, as GitHub does, so TSX counts as TypeScript ([#67](https://github.com/stunnas/tallied/pull/67))
+
+## v0.4.0
+
+### Added
+
+- Count commits GitHub attributes to you, so TALLIED_EMAILS is optional ([#63](https://github.com/stunnas/tallied/pull/63))
+- Draw contributions elsewhere on the Activity and profile cards ([#62](https://github.com/stunnas/tallied/pull/62))
+- Publish contributions elsewhere, daily counts of work in private repos no source reads ([#61](https://github.com/stunnas/tallied/pull/61))
+- Collect each source with the run App's read-only installation token ([#60](https://github.com/stunnas/tallied/pull/60))
+- Hold the Split card's first publish until the owner approves it ([#59](https://github.com/stunnas/tallied/pull/59))
+- Draw every card in the run, publish it beside tallied.json with a README snippet ([#58](https://github.com/stunnas/tallied/pull/58))
+- Draw the Split card, public against private, from the data file's own rows ([#57](https://github.com/stunnas/tallied/pull/57))
+- Draw any card for one group or one repo, set under cards.scoped in tallied.yml ([#55](https://github.com/stunnas/tallied/pull/55))
+- Draw the Commit style and Projects cards in all three layouts ([#52](https://github.com/stunnas/tallied/pull/52))
+- Draw the Rhythm and Pull requests cards in all three layouts ([#51](https://github.com/stunnas/tallied/pull/51))
+- Black-or-white logos on preset colors, a recolor option, and picked colors ([#50](https://github.com/stunnas/tallied/pull/50))
+- Color each language from GitHub or its logo, and mark it by logo or square ([#49](https://github.com/stunnas/tallied/pull/49))
+- Draw the Languages and Activity cards in all three layouts ([#48](https://github.com/stunnas/tallied/pull/48))
+- Draw the profile card in the Instrument and Ledger layouts, set in tallied.yml ([#47](https://github.com/stunnas/tallied/pull/47))
+- Show each language's logo in the profile card, as its owner allows ([#46](https://github.com/stunnas/tallied/pull/46))
+- Draw the profile card in the Signal layout, with its trophy row ([#45](https://github.com/stunnas/tallied/pull/45))
+- Earn the 37 trophies from the data file, each withheld while a setting it reads is off ([#44](https://github.com/stunnas/tallied/pull/44))
+- Publish subject and session lengths, and whether the time zone is set ([#43](https://github.com/stunnas/tallied/pull/43))
+- Keep card text in order across scripts, and test that it fits ([#41](https://github.com/stunnas/tallied/pull/41))
+- Download pinned fonts for other scripts only when a card needs them ([#40](https://github.com/stunnas/tallied/pull/40))
+- Render cards from TSX with their fonts, colors and the card check ([#39](https://github.com/stunnas/tallied/pull/39))
+- Measure and fit card text with HarfBuzz's shaper ([#37](https://github.com/stunnas/tallied/pull/37))
+- Embed card fonts as pinned subsets ([#36](https://github.com/stunnas/tallied/pull/36))
+- Map each preset's faces to the type roles ([#35](https://github.com/stunnas/tallied/pull/35))
+
+### Fixed
+
+- Publish contributions elsewhere only when no source reads a private repo ([#64](https://github.com/stunnas/tallied/pull/64))
+- Skip merges in the profile card's commit total, as the Committed trophy does ([#54](https://github.com/stunnas/tallied/pull/54))
+- Skip merges in the commit-style metric, so its trophies match the Commit style card ([#53](https://github.com/stunnas/tallied/pull/53))
+
+## v0.3.0
+
+### Added
+
+- Add the reach, project life, test share and release metrics ([#32](https://github.com/stunnas/tallied/pull/32))
+- Publish releases, test lines, repo reach and followers ([#31](https://github.com/stunnas/tallied/pull/31))
+- Add the PR flow and review depth metrics ([#30](https://github.com/stunnas/tallied/pull/30))
+- Publish PR flow and review figures, with first-review times opt-in ([#29](https://github.com/stunnas/tallied/pull/29))
+- Add streak, calendar, time-pattern, session and commit-style metrics ([#28](https://github.com/stunnas/tallied/pull/28))
+- Publish commits by hour, type and size, and sessions ([#27](https://github.com/stunnas/tallied/pull/27))
+- Publish per-repo languages and imported lines, and add the first metrics ([#26](https://github.com/stunnas/tallied/pull/26))
+
+## v0.2.0
+
+### Added
+
+- Collect from the approved sources on every read ([#24](https://github.com/stunnas/tallied/pull/24))
+- Collect the sources into grouped repos and daily rows ([#23](https://github.com/stunnas/tallied/pull/23))
+- Read a source's owner, repos, PRs, reviews and issues from the API ([#22](https://github.com/stunnas/tallied/pull/22))
+- Count the user's commits and lines per day from git ([#21](https://github.com/stunnas/tallied/pull/21))
+- Tell a file's language and whether it counts from its path ([#20](https://github.com/stunnas/tallied/pull/20))
+- Keep source tokens in a default-branch environment ([#18](https://github.com/stunnas/tallied/pull/18))
+
+## v0.1.0
+
+### Added
+
+- Hold back changes that show more until the owner approves them ([#11](https://github.com/stunnas/tallied/pull/11))
+- Add action.yml and the template workflow ([#10](https://github.com/stunnas/tallied/pull/10))
+- Count private work in full and check only names and IDs ([#8](https://github.com/stunnas/tallied/pull/8))
+- Add the escaping module, the card check and the injection test ([#7](https://github.com/stunnas/tallied/pull/7))
+- Add the private-detail filter and the leak test ([#6](https://github.com/stunnas/tallied/pull/6))
+- Add the config and data-file schemas ([#4](https://github.com/stunnas/tallied/pull/4))
+
+### Fixed
+
+- Approve nothing on a re-run ([#12](https://github.com/stunnas/tallied/pull/12))
