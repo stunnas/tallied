@@ -30018,7 +30018,11 @@ function createClient(options) {
       try {
         return JSON.parse(text);
       } catch {
-        throw new ClientError(`${what} failed: GitHub's answer wasn't JSON`);
+        if (attempt < RETRIES) {
+          await sleep(backoff(attempt++));
+          continue;
+        }
+        throw new ClientError(`${what} failed: GitHub's answer wasn't JSON ${RETRIES + 1} times`);
       }
     }
   }
