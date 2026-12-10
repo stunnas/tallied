@@ -16,6 +16,9 @@ node_modules/
 .env
 .env.*
 !.env.example
+# Wrangler's local secrets and state, for running the sign-in Worker locally
+.dev.vars*
+.wrangler/
 
 # Playwright's output from the dashboard's browser tests (bun run e2e)
 test-results/

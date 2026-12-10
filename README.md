@@ -609,19 +609,9 @@ page names `dashboard/`, so a private repo named `dashboard` would stop every ru
 Signing in to the dashboard is being built; this is its first part. `packages/worker/` is a Cloudflare Worker each
 user will deploy to their own account, with their own sign-in GitHub App installed only on their Tallied repo. A
 browser can't swap GitHub's sign-in code for a token itself (GitHub's token endpoint doesn't answer browsers), so the
-Worker does, and gives the token only to the repo's owner:
-
-- `/login` sends the browser to GitHub with a one-time `state` and a PKCE challenge, kept for ten minutes in a cookie
-  the Worker signs with its own key.
-- `/callback` checks them, swaps the code for a token with the App's client secret, and asks GitHub who signed in.
-  The owner, matched by numeric user ID against its config, is sent to the dashboard address in its config with the
-  token in the URL fragment, which never reaches a server; anyone else is refused and their token is revoked.
-  GitHub's refresh token is never passed on, so a sign-in lasts at most the token's 8 hours.
-- `/version` reports the Worker's version, so the dashboard can say when it's out of date.
-
-Any error, a config set up wrong included, ends in a refusal without a token. The Worker stores nothing about anyone:
-only its config, and the client secret and signing key as Worker secrets. It has no dependencies, and its tests run
-with `bun test`.
+Worker does, and gives the token only to the repo's owner, matched by numeric user ID; anyone else is refused and the
+Worker asks GitHub to revoke their token. It stores nothing about anyone and has no dependencies, and its tests run
+with `bun test`. How it works, step by step, is in the header of `packages/worker/src/worker.ts`.
 
 ## Design tokens
 

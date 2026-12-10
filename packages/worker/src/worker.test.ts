@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { checked, type Env, type Fetcher, handle, WORKER_VERSION } from "./worker.ts";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { base64url, configFrom, type Env, type Fetcher, handle, TOKEN_MAX_SECONDS, WORKER_VERSION } from "./worker.ts";
 
 const ENV: Env = {
   CLIENT_ID: "Iv23liTalliedTest01",
@@ -11,29 +11,69 @@ const ENV: Env = {
 };
 const WORKER = "https://tallied-sign-in.octo-cat.workers.dev";
 const TOKEN = `ghu_${"Test".repeat(8)}`;
+const REVOKE = `https://api.github.com/applications/${ENV.CLIENT_ID}/token`;
 
 const get = (path: string, cookie?: string) =>
   new Request(`${WORKER}${path}`, cookie === undefined ? {} : { headers: { cookie } });
 
-/** A GitHub that answers the token exchange and /user as told, and records every call. */
-function github(userId: number, exchange: Record<string, unknown> = { access_token: TOKEN, expires_in: 28800 }) {
+afterEach(() => setSystemTime());
+
+interface GitHub {
+  /** What /user answers: the user's ID, or a status to fail with. */
+  readonly user?: number | string | { readonly status: number };
+  readonly exchange?: Record<string, unknown>;
+  /** How the revoke call answers: a status, or "throw". */
+  readonly revoke?: number | "throw";
+  /** Whether /user throws, as a dropped connection does. */
+  readonly userThrows?: boolean;
+}
+
+/** A GitHub that answers the token exchange, /user and the revoke as told, and records every call. */
+function github({
+  user = 4242,
+  exchange = { access_token: TOKEN, expires_in: 28800 },
+  revoke = 204,
+  userThrows = false,
+}: GitHub = {}) {
   const calls: { url: string; init: RequestInit | undefined }[] = [];
   const fetcher: Fetcher = async (url, init) => {
     calls.push({ url, init });
     if (url === "https://github.com/login/oauth/access_token") return Response.json(exchange);
-    if (url === "https://api.github.com/user") return Response.json({ id: userId, login: "someone" });
-    if (url.startsWith("https://api.github.com/applications/")) return new Response(null, { status: 204 });
+    if (url === "https://api.github.com/user") {
+      if (userThrows) throw new Error("connection dropped");
+      return typeof user === "object" ? new Response("down", user) : Response.json({ id: user, login: "someone" });
+    }
+    if (url === REVOKE) {
+      if (revoke === "throw") throw new Error("connection dropped");
+      return new Response(null, { status: revoke });
+    }
     return new Response("unexpected", { status: 500 });
   };
-  return { calls, fetcher };
+  const revoked = () => calls.filter((call) => call.url === REVOKE && call.init?.method === "DELETE");
+  return { calls, fetcher, revoked };
 }
 
 /** Starts a sign-in: GitHub's address it sends the browser to, and the cookie it sets. */
 async function startSignIn() {
-  const response = await handle(get("/login"), ENV, github(4242).fetcher);
+  const response = await handle(get("/login"), ENV, github().fetcher);
   const location = new URL(response.headers.get("location") ?? "");
   const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   return { response, location, cookie, state: location.searchParams.get("state") ?? "" };
+}
+
+/** Starts a sign-in, then answers its callback with the given GitHub. */
+async function signIn(gh: ReturnType<typeof github>) {
+  const { cookie, state, location } = await startSignIn();
+  const response = await handle(get(`/callback?code=abc&state=${state}`, cookie), ENV, gh.fetcher);
+  return { response, location };
+}
+
+/** The sign-in a refusal leaves: no token anywhere, and the sign-in cookie cleared. */
+async function expectNoToken(response: Response) {
+  expect(response.headers.get("location")).toBeNull();
+  expect(await response.text()).not.toContain(TOKEN);
+  expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+  expect(response.headers.get("cache-control")).toBe("no-store");
 }
 
 describe("/login", () => {
@@ -44,9 +84,8 @@ describe("/login", () => {
     expect(location.searchParams.get("client_id")).toBe(ENV.CLIENT_ID);
     expect(location.searchParams.get("redirect_uri")).toBe(`${WORKER}/callback`);
     expect(location.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(location.searchParams.get("code_challenge")).toMatch(/^[\w-]{43}$/);
     expect(cookie).toStartWith("tallied_sign_in=");
-    expect(response.headers.get("set-cookie")).toContain("HttpOnly; Secure; SameSite=Lax");
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=600; Path=/callback; HttpOnly; Secure; SameSite=Lax");
   });
 
   test("never answers with anything cacheable or frameable", async () => {
@@ -57,47 +96,78 @@ describe("/login", () => {
 });
 
 describe("/callback", () => {
-  test("gives the owner's token to the dashboard only, in the fragment, with PKCE's verifier sent to GitHub", async () => {
-    const { cookie, state } = await startSignIn();
-    const { calls, fetcher } = github(4242);
-    const response = await handle(get(`/callback?code=abc&state=${state}`, cookie), ENV, fetcher);
+  test("gives the owner's token to the dashboard only, in the fragment, and revokes nothing", async () => {
+    const gh = github();
+    const { response } = await signIn(gh);
     expect(response.status).toBe(303);
     const to = new URL(response.headers.get("location") ?? "");
     expect(to.origin + to.pathname).toBe(ENV.DASHBOARD_URL);
     expect(to.search).toBe("");
-    const fragment = new URLSearchParams(to.hash.slice(1));
-    expect(fragment.get("tallied-token")).toBe(TOKEN);
-    expect(Number(fragment.get("expires"))).toBeGreaterThan(Date.now());
-    const exchange = JSON.parse(String(calls[0]?.init?.body)) as Record<string, string>;
-    expect(exchange.code_verifier).toMatch(/^[\w-]{64}$/);
-    // The sign-in cookie is cleared once used.
+    expect(new URLSearchParams(to.hash.slice(1)).get("tallied-token")).toBe(TOKEN);
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(gh.revoked()).toEqual([]);
+  });
+
+  test("sends GitHub the PKCE verifier that matches the challenge it gave at /login", async () => {
+    const gh = github();
+    const { location } = await signIn(gh);
+    const verifier = (JSON.parse(String(gh.calls[0]?.init?.body)) as { code_verifier: string }).code_verifier;
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    expect(location.searchParams.get("code_challenge")).toBe(base64url(hash));
+  });
+
+  test("caps how long the token is said to last at 8 hours", async () => {
+    const before = Date.now();
+    const { response } = await signIn(github({ exchange: { access_token: TOKEN, expires_in: 10 ** 7 } }));
+    const fragment = new URLSearchParams(new URL(response.headers.get("location") ?? "").hash.slice(1));
+    const expires = Number(fragment.get("expires"));
+    expect(expires).toBeGreaterThan(before);
+    expect(expires).toBeLessThanOrEqual(Date.now() + TOKEN_MAX_SECONDS * 1000);
+  });
+
+  test("refuses and revokes a token GitHub issued without an expiry", async () => {
+    const gh = github({ exchange: { access_token: TOKEN } });
+    const { response } = await signIn(gh);
+    expect(response.status).toBe(500);
+    await expectNoToken(response);
+    expect(gh.revoked().length).toBe(1);
   });
 
   test("never passes GitHub's refresh token on", async () => {
-    const { cookie, state } = await startSignIn();
     const exchange = { access_token: TOKEN, expires_in: 28800, refresh_token: `ghr_${"Test".repeat(8)}` };
-    const response = await handle(
-      get(`/callback?code=abc&state=${state}`, cookie),
-      ENV,
-      github(4242, exchange).fetcher,
-    );
+    const { response } = await signIn(github({ exchange }));
     expect(response.headers.get("location")).not.toContain("ghr_");
   });
 
-  test("refuses anyone but the owner, by numeric ID, and revokes the token they were given", async () => {
-    const { cookie, state } = await startSignIn();
-    const { calls, fetcher } = github(9999);
-    const response = await handle(get(`/callback?code=abc&state=${state}`, cookie), ENV, fetcher);
-    expect(response.status).toBe(403);
-    expect(response.headers.get("location")).toBeNull();
-    expect(await response.text()).not.toContain(TOKEN);
-    const revoke = calls.find((call) => call.init?.method === "DELETE");
-    expect(revoke?.url).toBe(`https://api.github.com/applications/${ENV.CLIENT_ID}/token`);
-    expect(JSON.parse(String(revoke?.init?.body))).toEqual({ access_token: TOKEN });
+  test("refuses anyone but the owner, by numeric ID, and asks GitHub to revoke their token", async () => {
+    for (const user of [9999, "4242"]) {
+      const gh = github({ user });
+      const { response } = await signIn(gh);
+      expect(response.status).toBe(403);
+      await expectNoToken(response);
+      expect(gh.revoked().map((call) => JSON.parse(String(call.init?.body)))).toEqual([{ access_token: TOKEN }]);
+    }
   });
 
-  test("refuses a sign-in it didn't start: no cookie, a wrong state, or a cookie it didn't sign", async () => {
+  test("still refuses when the revoke fails or GitHub refuses it", async () => {
+    for (const revoke of ["throw", 401] as const) {
+      const gh = github({ user: 9999, revoke });
+      const { response } = await signIn(gh);
+      expect(response.status).toBe(403);
+      await expectNoToken(response);
+    }
+  });
+
+  test("revokes the token when GitHub can't say who signed in, and says it didn't work", async () => {
+    for (const gh of [github({ user: { status: 502 } }), github({ userThrows: true })]) {
+      const { response } = await signIn(gh);
+      expect(response.status).toBe(500);
+      await expectNoToken(response);
+      expect(gh.revoked().length).toBe(1);
+    }
+  });
+
+  test("refuses a sign-in it didn't start: no cookie, a wrong state, a cookie it didn't sign, or no code", async () => {
     const { cookie, state } = await startSignIn();
     const forged = cookie.replace(/\.[\w-]+$/, ".forgedsignature0000000000000000000000000000");
     for (const request of [
@@ -106,48 +176,71 @@ describe("/callback", () => {
       get(`/callback?code=abc&state=${state}`, forged),
       get(`/callback?state=${state}`, cookie),
     ]) {
-      const { calls, fetcher } = github(4242);
-      const response = await handle(request, ENV, fetcher);
+      const gh = github();
+      const response = await handle(request, ENV, gh.fetcher);
       expect(response.status).toBe(400);
-      expect(calls).toEqual([]);
+      await expectNoToken(response);
+      expect(gh.calls).toEqual([]);
     }
   });
 
-  test("fails closed, with no token, when GitHub fails or answers oddly", async () => {
+  test("refuses a sign-in that took longer than ten minutes", async () => {
     const { cookie, state } = await startSignIn();
-    const failing: Fetcher = async () => new Response("down", { status: 502 });
-    const odd = github(4242, { error: "bad_verification_code" }).fetcher;
-    for (const fetcher of [failing, odd]) {
-      const response = await handle(get(`/callback?code=abc&state=${state}`, cookie), ENV, fetcher);
+    setSystemTime(new Date(Date.now() + 601 * 1000));
+    const gh = github();
+    const response = await handle(get(`/callback?code=abc&state=${state}`, cookie), ENV, gh.fetcher);
+    expect(response.status).toBe(400);
+    expect(gh.calls).toEqual([]);
+  });
+
+  test("fails closed, with no token, when the exchange fails, answers oddly or the connection drops", async () => {
+    const dropped: Fetcher = async () => {
+      throw new Error("connection dropped");
+    };
+    for (const fetcher of [
+      async () => new Response("down", { status: 502 }),
+      github({ exchange: { error: "bad_verification_code" } }).fetcher,
+      dropped,
+    ]) {
+      const { response } = await signIn({ calls: [], fetcher, revoked: () => [] });
       expect(response.status).toBe(500);
-      expect(response.headers.get("location")).toBeNull();
+      await expectNoToken(response);
     }
   });
 });
 
 describe("the rest", () => {
   test("/version reports the Worker's version, readable from the dashboard", async () => {
-    const response = await handle(get("/version"), ENV, github(4242).fetcher);
+    const response = await handle(get("/version"), ENV, github().fetcher);
     expect(await response.json()).toEqual({ version: WORKER_VERSION });
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   test("anything else is refused, and so is any method but GET", async () => {
-    expect((await handle(get("/"), ENV, github(4242).fetcher)).status).toBe(404);
+    expect((await handle(get("/"), ENV, github().fetcher)).status).toBe(404);
     const post = new Request(`${WORKER}/login`, { method: "POST" });
-    expect((await handle(post, ENV, github(4242).fetcher)).status).toBe(405);
+    expect((await handle(post, ENV, github().fetcher)).status).toBe(405);
   });
 
-  test("a Worker set up wrong refuses every request rather than guessing", async () => {
-    for (const env of [
-      { ...ENV, OWNER_ID: "octo-cat" },
-      { ...ENV, DASHBOARD_URL: "http://octo-cat.github.io/stats/dashboard/" },
-      { ...ENV, DASHBOARD_URL: "https://octo-cat.github.io/stats/dashboard/#x" },
-      { ...ENV, STATE_KEY: "short" },
-      { ...ENV, CLIENT_SECRET: "" },
-    ]) {
-      expect(() => checked(env)).toThrow();
-      expect((await handle(get("/login"), env, github(4242).fetcher)).status).toBe(500);
+  test("a Worker set up wrong refuses every request rather than guessing, and says which setting", async () => {
+    for (const [change, setting] of [
+      [{ OWNER_ID: "octo-cat" }, /OWNER_ID/],
+      [{ OWNER_ID: "0" }, /OWNER_ID/],
+      [{ OWNER_ID: " 4242 " }, /OWNER_ID/],
+      [{ OWNER_ID: "1e3" }, /OWNER_ID/],
+      [{ CLIENT_ID: "no" }, /CLIENT_ID/],
+      [{ CLIENT_SECRET: "" }, /CLIENT_SECRET/],
+      [{ STATE_KEY: "short" }, /STATE_KEY/],
+      [{ STATE_KEY: "zz".repeat(32) }, /STATE_KEY/],
+      [{ DASHBOARD_URL: "http://octo-cat.github.io/stats/dashboard/" }, /DASHBOARD_URL/],
+      [{ DASHBOARD_URL: "https://octo-cat.github.io/stats/dashboard/#x" }, /DASHBOARD_URL/],
+      [{ DASHBOARD_URL: "https://octo-cat.github.io/stats/dashboard/?x" }, /DASHBOARD_URL/],
+      [{ DASHBOARD_URL: "not an address" }, /DASHBOARD_URL/],
+    ] as const) {
+      const env = { ...ENV, ...change };
+      expect(() => configFrom(env)).toThrow(setting);
+      expect((await handle(get("/login"), env, github().fetcher)).status).toBe(500);
     }
   });
 });

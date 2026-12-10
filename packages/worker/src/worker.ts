@@ -1,18 +1,24 @@
-// The dashboard's sign-in Worker. Each user deploys their own to Cloudflare (`workers.dev`), with their own sign-in
-// GitHub App, installed only on their Tallied repo. A browser can't swap GitHub's sign-in code for a token itself,
-// since GitHub's token endpoint doesn't answer browsers, so this does, and gives the token only to the repo's owner.
+// The dashboard's sign-in Worker. Each user will deploy their own to Cloudflare (`workers.dev`), with their own sign-in
+// GitHub App installed only on their Tallied repo; deploying it comes with Tallied's setup command, which isn't built
+// yet. A browser can't swap GitHub's sign-in code for a token itself, since GitHub's token endpoint doesn't answer
+// browsers, so this does, and gives the token only to the repo's owner. This header is where the flow is described.
 //
-// The flow: the dashboard's Sign in goes to /login, which sends the browser to GitHub with a one-time `state` and a
-// PKCE challenge, both kept in a short-lived cookie signed with STATE_KEY; GitHub sends it back to /callback, which
-// checks them, swaps the code for a token with the App's client secret, asks GitHub who signed in, and sends the token
-// to the dashboard address fixed in its config, in the URL fragment, which never reaches a server. Anyone but the
-// owner, by numeric ID, gets a refusal and their token is revoked. GitHub's refresh token is dropped: the page signs in
-// again when its token expires. Every error ends in a refusal without a token: it fails closed.
+// - /login sends the browser to GitHub with a one-time `state` and a PKCE challenge. The state and the PKCE verifier
+//   stay in a cookie the Worker signs with STATE_KEY, for ten minutes.
+// - /callback checks the cookie's signature and expiry and that GitHub sent back the same state, then swaps the code
+//   for a token with the App's client secret and the verifier, and asks GitHub who signed in. The repo's owner,
+//   matched by numeric user ID against OWNER_ID, is sent to DASHBOARD_URL with the token and its expiry in the URL
+//   fragment, which never reaches a server. Anyone else is refused, and the Worker asks GitHub to revoke their token.
+// - A token GitHub issues without an expiry (the App's "Expire user authorization tokens" turned off) is refused and
+//   revoked, so a token the dashboard gets lasts at most 8 hours. GitHub's refresh token is never read or passed on.
+// - Any error, a config set up wrong included, ends in a refusal without a token; once a token exists, every path but
+//   the owner's success asks GitHub to revoke it. The log gets fixed messages only, never a token or a raw error.
+// - /version reports the Worker's version, so the dashboard will be able to say when it's out of date.
 //
 // Nothing about anyone is stored: the Worker holds only its config (vars) and the client secret and state key
-// (secrets), which `wrangler` sets.
+// (Worker secrets).
 
-/** The Worker's version, which /version reports so the dashboard can say when it's out of date. */
+/** The Worker's version, which /version reports. */
 export const WORKER_VERSION = "1";
 
 export interface Env {
@@ -34,6 +40,14 @@ export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 const COOKIE = "tallied_sign_in";
 /** How long a sign-in may take between /login and /callback. */
 const SIGN_IN_SECONDS = 600;
+/** The longest a token handed to the dashboard may last: GitHub's user-token lifetime. */
+export const TOKEN_MAX_SECONDS = 8 * 3600;
+/** The cookie that clears the sign-in once it's used or refused. */
+const CLEARED = `${COOKIE}=; Max-Age=0; Path=/callback; HttpOnly; Secure; SameSite=Lax`;
+const GITHUB_API = { accept: "application/vnd.github+json", "user-agent": "tallied" };
+
+/** A failure with a message the Worker wrote, which is all that's ever logged. */
+class SignInError extends Error {}
 
 export default {
   fetch: (request: Request, env: Env): Promise<Response> => handle(request, env, fetch),
@@ -42,7 +56,7 @@ export default {
 /** Answers one request. Any error, from a bad config to GitHub failing, is a refusal with no token. */
 export async function handle(request: Request, env: Env, fetcher: Fetcher): Promise<Response> {
   try {
-    const config = checked(env);
+    const config = configFrom(env);
     const url = new URL(request.url);
     if (request.method !== "GET") return refuse(405, "Only GET is answered here.");
     if (url.pathname === "/version") return json({ version: WORKER_VERSION });
@@ -50,9 +64,8 @@ export async function handle(request: Request, env: Env, fetcher: Fetcher): Prom
     if (url.pathname === "/callback") return await callback(request, url, config, fetcher);
     return refuse(404, "Nothing here.");
   } catch (error) {
-    // The message is the Worker's own (a config or GitHub failure), never a token; it goes to the Worker's log only.
-    console.error(error instanceof Error ? error.message : "sign-in failed");
-    return refuse(500, "Signing in didn't work. Try again from the dashboard.");
+    console.error(error instanceof SignInError ? error.message : "sign-in failed unexpectedly");
+    return refuse(500, "Signing in didn't work. Try again from the dashboard.", [CLEARED]);
   }
 }
 
@@ -64,22 +77,28 @@ interface Config {
   readonly key: Uint8Array<ArrayBuffer>;
 }
 
-/** The config, checked: a Worker set up wrong refuses every sign-in rather than guessing. */
-export function checked(env: Env): Config {
-  const ownerId = Number(env.OWNER_ID);
-  if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error("OWNER_ID isn't a GitHub user ID");
-  if (!/^[A-Za-z0-9.]{8,64}$/.test(env.CLIENT_ID ?? "")) throw new Error("CLIENT_ID isn't a client ID");
-  if ((env.CLIENT_SECRET ?? "").length < 20) throw new Error("CLIENT_SECRET isn't set");
-  if (!/^([0-9a-f]{2}){32,}$/i.test(env.STATE_KEY ?? "")) throw new Error("STATE_KEY isn't 32 bytes or more of hex");
-  const dashboard = new URL(env.DASHBOARD_URL);
+/** The Worker's config, checked: one set up wrong refuses every request rather than guessing. */
+export function configFrom(env: Env): Config {
+  if (!/^[1-9]\d{0,15}$/.test(env.OWNER_ID ?? "")) throw new SignInError("OWNER_ID isn't a GitHub user ID");
+  if (!/^[A-Za-z0-9.]{8,64}$/.test(env.CLIENT_ID ?? "")) throw new SignInError("CLIENT_ID isn't a client ID");
+  if ((env.CLIENT_SECRET ?? "").length < 20) throw new SignInError("CLIENT_SECRET isn't set");
+  if (!/^([0-9a-f]{2}){32,}$/i.test(env.STATE_KEY ?? "")) {
+    throw new SignInError("STATE_KEY isn't 32 bytes or more of hex");
+  }
+  let dashboard: URL;
+  try {
+    dashboard = new URL(env.DASHBOARD_URL);
+  } catch {
+    throw new SignInError("DASHBOARD_URL isn't an address");
+  }
   if (dashboard.protocol !== "https:" || dashboard.hash !== "" || dashboard.search !== "") {
-    throw new Error("DASHBOARD_URL isn't a plain https address");
+    throw new SignInError("DASHBOARD_URL isn't a plain https address");
   }
   const key = Uint8Array.from((env.STATE_KEY.match(/../g) ?? []).map((pair) => Number.parseInt(pair, 16)));
-  return { clientId: env.CLIENT_ID, clientSecret: env.CLIENT_SECRET, ownerId, dashboard, key };
+  return { clientId: env.CLIENT_ID, clientSecret: env.CLIENT_SECRET, ownerId: Number(env.OWNER_ID), dashboard, key };
 }
 
-/** /login: off to GitHub, with a one-time state and a PKCE challenge kept in a signed cookie. */
+/** /login: off to GitHub, with a one-time state and a PKCE challenge, the state and verifier in a signed cookie. */
 async function login(url: URL, config: Config): Promise<Response> {
   const state = randomText(32);
   const verifier = randomText(48);
@@ -100,12 +119,11 @@ async function login(url: URL, config: Config): Promise<Response> {
 
 /** /callback: check the state, swap the code, check who signed in, and send the owner's token to the dashboard. */
 async function callback(request: Request, url: URL, config: Config, fetcher: Fetcher): Promise<Response> {
-  const cleared = `${COOKIE}=; Max-Age=0; Path=/callback; HttpOnly; Secure; SameSite=Lax`;
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   const saved = await savedSignIn(request, config.key);
   if (code === null || state === null || saved === undefined || !sameText(state, saved.state)) {
-    return refuse(400, "That sign-in didn't start here, or took too long. Try again from the dashboard.", [cleared]);
+    return refuse(400, "That sign-in didn't start here, or took too long. Try again from the dashboard.", [CLEARED]);
   }
   const exchange = await fetcher("https://github.com/login/oauth/access_token", {
     method: "POST",
@@ -118,39 +136,56 @@ async function callback(request: Request, url: URL, config: Config, fetcher: Fet
       code_verifier: saved.verifier,
     }),
   });
-  if (!exchange.ok) throw new Error(`GitHub's token exchange answered ${exchange.status}`);
+  if (!exchange.ok) throw new SignInError(`GitHub's token exchange answered ${exchange.status}`);
   // The refresh token GitHub also returns is never read: it would outlive the 8 hours the page may keep a token.
-  const answer = (await exchange.json()) as { access_token?: unknown; expires_in?: unknown };
+  const answer = (await exchange.json().catch(() => ({}))) as {
+    access_token?: unknown;
+    expires_in?: unknown;
+    error?: unknown;
+  };
   const token = answer.access_token;
-  if (typeof token !== "string" || !/^[\w-]{20,255}$/.test(token)) throw new Error("GitHub returned no token");
-  const lifetime = typeof answer.expires_in === "number" && answer.expires_in > 0 ? answer.expires_in : 8 * 3600;
-  const who = await fetcher("https://api.github.com/user", {
-    headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "tallied" },
-  });
-  const user = who.ok ? ((await who.json()) as { id?: unknown }) : {};
-  if (user.id !== config.ownerId) {
-    await revoke(token, config, fetcher);
-    return refuse(403, "Only this Tallied repo's owner can sign in to its dashboard.", [cleared]);
+  if (typeof token !== "string" || !/^[\w-]{20,255}$/.test(token)) {
+    const reason = typeof answer.error === "string" && /^[a-z_]{1,40}$/.test(answer.error) ? `: ${answer.error}` : "";
+    throw new SignInError(`GitHub returned no token${reason}`);
   }
-  const expires = Date.now() + Math.min(lifetime, 8 * 3600) * 1000;
-  const to = new URL(config.dashboard);
-  to.hash = new URLSearchParams({ "tallied-token": token, expires: String(expires) }).toString();
-  return redirect(to.href, [cleared]);
+  // From here a token exists, so every way out but the owner's success asks GitHub to revoke it.
+  let handedOver = false;
+  try {
+    const lifetime = answer.expires_in;
+    if (typeof lifetime !== "number" || !(lifetime > 0)) {
+      throw new SignInError("GitHub issued a token without an expiry: turn on the App's user-token expiry");
+    }
+    const who = await fetcher("https://api.github.com/user", {
+      headers: { ...GITHUB_API, authorization: `Bearer ${token}` },
+    });
+    if (!who.ok) throw new SignInError(`GitHub's /user answered ${who.status}`);
+    const user = (await who.json().catch(() => ({}))) as { id?: unknown };
+    if (user.id !== config.ownerId) {
+      return refuse(403, "Only this Tallied repo's owner can sign in to its dashboard.", [CLEARED]);
+    }
+    const expires = Date.now() + Math.min(lifetime, TOKEN_MAX_SECONDS) * 1000;
+    const to = new URL(config.dashboard);
+    to.hash = new URLSearchParams({ "tallied-token": token, expires: String(expires) }).toString();
+    handedOver = true;
+    return redirect(to.href, [CLEARED]);
+  } finally {
+    if (!handedOver) await revoke(token, config, fetcher);
+  }
 }
 
-/** Revokes a token issued to someone who may not have it. A failure here still ends in the refusal. */
+/** Asks GitHub to revoke a token that mustn't be used. A failure is logged and still ends in the refusal. */
 async function revoke(token: string, config: Config, fetcher: Fetcher): Promise<void> {
   try {
-    await fetcher(`https://api.github.com/applications/${config.clientId}/token`, {
+    const response = await fetcher(`https://api.github.com/applications/${config.clientId}/token`, {
       method: "DELETE",
       headers: {
-        accept: "application/vnd.github+json",
+        ...GITHUB_API,
         authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`,
         "content-type": "application/json",
-        "user-agent": "tallied",
       },
       body: JSON.stringify({ access_token: token }),
     });
+    if (!response.ok) console.error(`revoking a refused token answered ${response.status}`);
   } catch {
     console.error("revoking a refused token failed");
   }
@@ -190,7 +225,8 @@ function sameText(a: string, b: string): boolean {
 
 const encode = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text);
 
-function base64url(bytes: Uint8Array): string {
+/** Bytes in base64url, without padding. */
+export function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
