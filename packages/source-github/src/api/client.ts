@@ -7,8 +7,9 @@
 //   try, its retries included) sits through at most RATE_LIMIT_WAITS of these waits, counted apart from the retries
 //   below. A GraphQL answer with a RATE_LIMITED error gives no reset time, so the query waits one minute, then two, then
 //   three (each try a new call), then fails.
-// - Passing failures: a 5xx answer, a network error, or a timeout or failure before or while the answer is read, is
-//   tried again, up to RETRIES times, with growing waits.
+// - Passing failures: a 5xx answer, a network error, a timeout or failure before or while the answer is read, or a
+//   200 answer that isn't JSON (such as an error page GitHub sometimes sends during an outage), is tried again, up to
+//   RETRIES times, with growing waits.
 // - Errors: a ClientError says what failed (the HTTP status, or the GraphQL error types) and never the response body,
 //   the URL, the query's variables or GitHub's message, since those can hold a private repo's or owner's name.
 //
@@ -137,7 +138,12 @@ export function createClient(options: ClientOptions): Client {
       try {
         return JSON.parse(text) as unknown;
       } catch {
-        throw new ClientError(`${what} failed: GitHub's answer wasn't JSON`);
+        // During an outage GitHub sometimes answers 200 with an error page: a passing failure, so it's tried again.
+        if (attempt < RETRIES) {
+          await sleep(backoff(attempt++));
+          continue;
+        }
+        throw new ClientError(`${what} failed: GitHub's answer wasn't JSON ${RETRIES + 1} times`);
       }
     }
   }

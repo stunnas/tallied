@@ -114,8 +114,22 @@ describe("the client", () => {
     expect(github.waits).toEqual([60_000]);
   });
 
-  test("fails on an answer that isn't JSON or is too large", async () => {
-    await expect(fakeClient(fakeGithub({ queue: [{ body: "<html>" }] })).rest("/user")).rejects.toThrow("wasn't JSON");
+  test("tries again when GitHub answers 200 with something that isn't JSON, and goes on once it is", async () => {
+    const github = fakeGithub({ queue: [{ body: "<html>unicorn</html>" }], rest: { "/user": { login: "octo-cat" } } });
+    expect(await fakeClient(github).rest("/user")).toEqual({ login: "octo-cat" });
+    expect(github.requests.length).toBe(2);
+    expect(github.waits).toEqual([1000]);
+  });
+
+  test("fails, naming no URL or body, when every answer isn't JSON; and on an answer too large", async () => {
+    const pages = Array.from({ length: RETRIES + 1 }, () => ({ body: "<html>acme/secret-app</html>" }));
+    const github = fakeGithub({ queue: pages });
+    const error = await fakeClient(github)
+      .rest("/repos/acme/secret-app")
+      .catch((e: unknown) => e);
+    expect(String(error)).toBe(`ClientError: a REST read failed: GitHub's answer wasn't JSON ${RETRIES + 1} times`);
+    expect(github.requests.length).toBe(RETRIES + 1);
+    expect(github.waits).toEqual([1000, 2000, 4000]);
     const huge = fakeGithub({ queue: [{ headers: { "content-length": String(64 * 1024 * 1024) }, body: {} }] });
     await expect(fakeClient(huge).rest("/user")).rejects.toThrow("too large");
   });
