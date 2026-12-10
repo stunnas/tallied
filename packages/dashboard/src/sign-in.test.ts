@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_SIGN_IN_ADDRESS } from "../../action/src/dashboard.ts";
-import { TOKEN_MAX_SECONDS } from "../../worker/src/worker.ts";
+import { handle, TOKEN_MAX_SECONDS } from "../../worker/src/worker.ts";
 import {
   type Browser,
   forget,
@@ -115,6 +115,24 @@ describe("the sign-in Worker's address", () => {
     expect(first).toMatch(/^[\w-]{43}$/);
     expect(second).not.toBe(first);
     expect(store.get(NONCE_KEY)).toBe(second);
+  });
+
+  test("the address Sign in makes is one the Worker itself starts a sign-in from", async () => {
+    const worker = new URL("https://tallied-sign-in.octo-cat.workers.dev");
+    const { b } = browser("https://octo-cat.github.io/stats/dashboard/", false, null);
+    // A Worker set up as a user's would be, with made-up values built at run time.
+    const env = {
+      CLIENT_ID: "Iv23liTalliedTest01",
+      CLIENT_SECRET: "test".repeat(6),
+      OWNER_ID: "4242",
+      DASHBOARD_URL: "https://octo-cat.github.io/stats/dashboard/",
+      STATE_KEY: "ab".repeat(32),
+    };
+    const response = await handle(new Request(startSignIn(b.storage, worker) ?? ""), env, () =>
+      Promise.reject(new Error("/login asks GitHub nothing")),
+    );
+    expect(response.status).toBe(303);
+    expect(new URL(response.headers.get("location") ?? "").origin).toBe("https://github.com");
   });
 
   test("won't start a sign-in where the browser can't keep the nonce", () => {

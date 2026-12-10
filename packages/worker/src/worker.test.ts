@@ -14,7 +14,7 @@ const TOKEN = `ghu_${"Test".repeat(8)}`;
 const REVOKE = `https://api.github.com/applications/${ENV.CLIENT_ID}/token`;
 
 // The dashboard's one-time code, as it makes it: 32 bytes, base64url.
-const NONCE = "N0nce".repeat(8).slice(0, 43);
+const NONCE = "N0nce".repeat(9).slice(0, 43);
 
 const get = (path: string, cookie?: string) =>
   new Request(`${WORKER}${path}`, cookie === undefined ? {} : { headers: { cookie } });
@@ -106,8 +106,15 @@ describe("/login", () => {
     expect(response.headers.get("set-cookie")).toContain("Max-Age=600; Path=/callback; HttpOnly; Secure; SameSite=Lax");
   });
 
-  test("refuses a sign-in that didn't start from the dashboard: no nonce, or one in a form it doesn't make", async () => {
+  test("refuses a /login without a nonce in the form the dashboard makes", async () => {
+    for (const ok of ["a".repeat(22), "a".repeat(64)]) {
+      expect([ok.length, (await handle(get(`/login?nonce=${ok}`), ENV, github().fetcher)).status]).toEqual([
+        ok.length,
+        303,
+      ]);
+    }
     for (const path of [
+      `/login?nonce=${"a".repeat(21)}`,
       "/login",
       "/login?nonce=",
       "/login?nonce=short",
@@ -339,7 +346,7 @@ describe("the rest", () => {
     ] as const) {
       const env = { ...ENV, ...change };
       expect(() => configFrom(env)).toThrow(setting);
-      expect((await handle(get("/login"), env, github().fetcher)).status).toBe(500);
+      expect((await handle(get(`/login?nonce=${NONCE}`), env, github().fetcher)).status).toBe(500);
     }
   });
 });

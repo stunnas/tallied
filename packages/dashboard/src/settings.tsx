@@ -49,7 +49,7 @@ type Reading = "idle" | "reading" | { readonly problem: string; readonly issues:
 const REFUSED = "Your tallied.yml has problems the run would refuse, so Settings can't open it:";
 
 const STORAGE_BLOCKED =
-  "This browser blocks the storage signing in needs for this site, so Settings can't sign in here. Allow site data for it, then try again.";
+  "This browser blocks the storage signing in needs for this site, so Settings can't sign in here. Allow site data for it, then sign in again.";
 
 const TITLES: Readonly<Record<Section, string>> = { sources: "Sources", schedule: "Schedule", advanced: "Advanced" };
 
@@ -138,11 +138,14 @@ export default function Settings({
     hadDraft.current = draft !== undefined;
     hadSession.current = session !== undefined;
   }, [draft, session]);
-  const goSignIn = (worker: URL | undefined) => {
-    const to = worker === undefined ? undefined : startSignIn(thisBrowser().storage, worker);
-    if (to !== undefined) window.location.assign(to);
-    else setReading({ problem: STORAGE_BLOCKED, issues: [] });
+  // A sign-in that couldn't start: only where the browser won't keep the nonce (sign-in.ts).
+  const [signInBlocked, setSignInBlocked] = useState(false);
+  const goSignIn = (worker: URL) => {
+    const to = startSignIn(thisBrowser().storage, worker);
+    if (to === undefined) setSignInBlocked(true);
+    else window.location.assign(to);
   };
+  const worker = signIn.worker;
   const signOut = () => {
     onSignOut();
     setReading("idle");
@@ -180,15 +183,16 @@ export default function Settings({
             <button key="sign-out" type="button" className={BUTTON} onClick={signOut}>
               Sign out
             </button>
-          ) : signIn.worker === undefined ? null : (
+          ) : worker === undefined ? null : (
             // A button, not a link: it first keeps the sign-in's one-time code in this tab (sign-in.ts), which a link
             // opened in another tab or copied elsewhere wouldn't have.
-            <button key="sign-in" type="button" className={BUTTON} onClick={() => goSignIn(signIn.worker)}>
+            <button key="sign-in" type="button" className={BUTTON} onClick={() => goSignIn(worker)}>
               Sign in to edit
             </button>
           )}
         </div>
       </div>
+      {signInBlocked && session === undefined ? <Issues lead={STORAGE_BLOCKED} issues={[]} /> : null}
       {typeof reading === "object" ? (
         <Issues lead={reading.problem} issues={reading.issues}>
           {session === undefined ? null : (

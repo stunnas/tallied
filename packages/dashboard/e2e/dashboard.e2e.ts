@@ -1327,9 +1327,7 @@ test.describe("Settings", () => {
 
   test("says what went wrong when GitHub won't give tallied.yml, and Try again asks again", async ({ page }) => {
     let status = 404;
-    const asked = await onGithubIo(page, { status: () => status });
-    await started(page);
-    await page.goto(fromWorker());
+    const asked = await signIn(page, { status: () => status });
     await expect(page.getByRole("alert")).toContainText("check the sign-in App is installed on this repo");
     await expect(page.getByRole("status")).toHaveText("Signed in · tallied.yml isn't open");
     status = 200;
@@ -1364,9 +1362,7 @@ test.describe("Settings", () => {
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await onGithubIo(page, { wait: held });
-    await started(page);
-    await page.goto(fromWorker());
+    await signIn(page, { wait: held });
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await page.getByRole("button", { name: "Sign out" }).click();
     const answered = page.waitForResponse("https://api.github.com/**");
@@ -1385,15 +1381,13 @@ test.describe("Settings", () => {
     });
     let first = true;
     // The first read waits; the second, after Settings is opened again, waits forever, so only the first can answer.
-    await onGithubIo(page, {
+    await signIn(page, {
       get wait() {
         const wait = first ? held : new Promise<void>(() => undefined);
         first = false;
         return wait;
       },
     });
-    await started(page);
-    await page.goto(fromWorker());
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await page.getByRole("link", { name: "Overview" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
@@ -1406,19 +1400,15 @@ test.describe("Settings", () => {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     await expect(draftStatus(page)).toHaveCount(0);
-    // The second read is still held: let it go with the page.
-    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("never lets a second answer replace a draft already open and edited", async ({ page }) => {
     const answers: (() => void)[] = [];
-    await onGithubIo(page, {
+    await signIn(page, {
       get wait() {
         return new Promise<void>((resolve) => void answers.push(resolve));
       },
     });
-    await started(page);
-    await page.goto(fromWorker());
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     // Settings closed and opened again mid-read: a second read starts.
     await page.getByRole("link", { name: "Overview" }).click();
@@ -1442,9 +1432,7 @@ test.describe("Settings", () => {
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await onGithubIo(page, { status: 401, wait: held });
-    await started(page);
-    await page.goto(fromWorker());
+    await signIn(page, { status: 401, wait: held });
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await page.getByRole("button", { name: "Sign out" }).focus();
     answer();
@@ -1457,9 +1445,7 @@ test.describe("Settings", () => {
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await onGithubIo(page, { wait: held });
-    await started(page);
-    await page.goto(fromWorker());
+    await signIn(page, { wait: held });
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await section(page, "Schedule").focus();
     answer();

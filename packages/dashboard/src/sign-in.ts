@@ -11,7 +11,7 @@
 //
 // Where the Worker is comes from dashboard/sign-in.json, which a run publishes beside the dashboard, naming the Worker
 // when the TALLIED_SIGN_IN_URL variable is set; it's read as untrusted, checked again to be a plain https address, and
-// used only as the origin of the Sign in link to its /login. With none, there's no Sign in.
+// used only as the origin of the /login address Sign in sends the browser to. With none, there's no Sign in.
 //
 // A page that's framed, or was opened by another page, never takes a token, so a page elsewhere can't start a sign-in
 // and use the dashboard that takes it. The token, once taken, is sent only to api.github.com. What this can't stop:
@@ -97,7 +97,7 @@ export function startSignIn(storage: Browser["storage"], worker: URL, random = r
   return loginAddress(worker, nonce);
 }
 
-/** 32 random bytes, base64url: the form the Worker takes. */
+/** 32 random bytes, base64url: the form the Worker takes (worker.ts's NONCE and base64url, kept in step). */
 function randomNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes))

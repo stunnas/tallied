@@ -599,7 +599,8 @@ background holding still with reduced motion), loading its script only when it o
 logos, and saying so when a card can't be drawn or its script can't load, Settings' read-only view (nothing to open or
 paste, the widths, its script loaded only there and a fallback when it can't load), signing in to Settings (on a fake
 `github.io` address with GitHub mocked: no Sign in without a Worker, none kept in a framed page, a page opened by
-another or a browser that blocks storage, no token taken from a sign-in the tab didn't start, the draft, its edits,
+another or a browser that blocks storage (which says why it can't sign in), Sign in leaving with a one-time code the
+tab keeps, no token taken from a sign-in the tab didn't start, the draft, its edits,
 GitHub's failures, and Sign out with the answers that come back after it), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.

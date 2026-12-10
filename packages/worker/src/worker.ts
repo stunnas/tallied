@@ -5,12 +5,13 @@
 //
 // - /login takes the dashboard's `nonce`, a one-time code the dashboard keeps in its tab, and sends the browser to
 //   GitHub with a one-time `state` and a PKCE challenge. The state, the PKCE verifier and the nonce stay in a cookie the
-//   Worker signs with STATE_KEY, for ten minutes. A /login without a nonce, as from a link, is refused.
+//   Worker signs with STATE_KEY, for ten minutes. A /login without a nonce in the form the dashboard makes is refused;
+//   the Worker checks only its form, and what ties a token to the tab is the dashboard's match of it, below.
 // - /callback checks the cookie's signature and expiry and that GitHub sent back the same state, then swaps the code
 //   for a token with the App's client secret and the verifier, and asks GitHub who signed in. The repo's owner,
 //   matched by numeric user ID against OWNER_ID, is sent to DASHBOARD_URL with the token, its expiry and the nonce in
-//   the URL fragment, which never reaches a server. The dashboard takes the token only if the nonce is the one it
-//   kept, so a link carrying someone else's token, which never started from the dashboard, signs nobody in. Anyone else is refused, and the Worker asks GitHub to revoke their token.
+//   the URL fragment, which never reaches a server; the dashboard takes the token only with the nonce it kept
+//   (packages/dashboard/src/sign-in.ts). Anyone else is refused, and the Worker asks GitHub to revoke their token.
 // - A token GitHub issues without an expiry (the App's "Expire user authorization tokens" turned off) is refused and
 //   revoked, so the dashboard only ever gets one of GitHub's expiring tokens, which last 8 hours, and the expiry it's
 //   told is GitHub's, capped at 8 hours. GitHub's refresh token is never read or passed on.
@@ -106,7 +107,10 @@ export function configFrom(env: Env): Config {
   return { clientId: env.CLIENT_ID, clientSecret: env.CLIENT_SECRET, ownerId: Number(env.OWNER_ID), dashboard, key };
 }
 
-/** /login: off to GitHub, with a one-time state and a PKCE challenge, the state and verifier in a signed cookie. */
+/**
+ * /login: checks the dashboard's nonce, then off to GitHub with a one-time state and a PKCE challenge, the state,
+ * verifier and nonce in a signed cookie.
+ */
 async function login(url: URL, config: Config): Promise<Response> {
   const nonce = url.searchParams.get("nonce") ?? "";
   if (!NONCE.test(nonce)) return refuse(400, "Start signing in from the dashboard's Sign in button.");
@@ -234,7 +238,7 @@ function sameText(a: string, b: string): boolean {
 
 const encode = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text);
 
-/** Bytes in base64url, without padding. */
+/** Bytes in base64url, without padding: the form of the dashboard's nonce too (sign-in.ts's randomNonce, kept in step). */
 function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
     .replaceAll("+", "-")

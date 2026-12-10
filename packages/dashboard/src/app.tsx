@@ -421,7 +421,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   // memory holds it. Settings opens it once a signed-in owner's tallied.yml is read; Sign out drops it.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
-  // The one just taken from the address counts even where storage is blocked and nothing was kept.
+  // The one just taken from the address counts even where storage kept the nonce but wouldn't take the session.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
   const [worker, setWorker] = useState<URL | undefined>(undefined);
   // The sign-in now, outside React's render, for Settings to check an answer from GitHub against when it arrives: one
