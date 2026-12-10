@@ -35,7 +35,7 @@ Pages site:
   with each stat card and a few of its figures beside it, and a Trophies tab with every trophy's tile, earned or not,
   filtered by whether you've earned it and by card, a Card studio that draws your cards in any layout, preset, mode
   and width, and Settings, which shows your published settings, read-only unless you sign in to edit them
-  (sign-in comes with the Action release after v0.5.4; see [The sign-in Worker](#the-sign-in-worker)). It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
+  (from v0.6.0; see [The sign-in Worker](#the-sign-in-worker)). It's the same page for everyone and holds none of your data: it reads `tallied.json`, the cards, their
   snippet, the trophy tiles and the card settings (`cards/look.json`) when someone opens it.
 - **A tile for every trophy** at `cards/trophies/<id>.svg`, drawn at the level you've earned.
 
@@ -624,8 +624,8 @@ page names `dashboard/`, so a private repo named `dashboard` would stop every ru
 
 ### The sign-in Worker
 
-Signing in lets the repo's owner edit Settings from the dashboard. It comes with the Action release after v0.5.4:
-v0.5.4, which the template pins, publishes no `sign-in.json` and offers no Sign in. `packages/worker/` is a Cloudflare Worker each
+Signing in lets the repo's owner edit Settings from the dashboard, from v0.6.0; earlier releases publish no
+`sign-in.json` and offer no Sign in. `packages/worker/` is a Cloudflare Worker each
 user will deploy to their own account, with their own sign-in GitHub App installed only on their Tallied repo. A
 browser can't swap GitHub's sign-in code for a token itself (GitHub's token endpoint doesn't answer browsers), so the
 Worker does, and gives the token only to the repo's owner, matched by numeric user ID; anyone else is refused and the
