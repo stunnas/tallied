@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { MAX_SIGN_IN_ADDRESS } from "../../action/src/dashboard.ts";
+import { TOKEN_MAX_SECONDS } from "../../worker/src/worker.ts";
 import {
   type Browser,
   forget,
   keptSession,
+  loadSignIn,
   loginAddress,
+  MAX_ADDRESS,
   SESSION_KEY,
   SESSION_MAX_MS,
   signInAddress,
@@ -56,6 +60,38 @@ describe("the sign-in Worker's address", () => {
     }
   });
 
+  test("takes an address up to the Action's length limit, and not one past it", () => {
+    expect(MAX_ADDRESS).toBe(MAX_SIGN_IN_ADDRESS);
+    const origin = (length: number) => `https://${"a".repeat(length - "https://".length - ".dev".length)}.dev`;
+    expect(signInAddress(JSON.stringify({ url: origin(MAX_ADDRESS) }))?.origin).toBe(origin(MAX_ADDRESS));
+    expect(signInAddress(JSON.stringify({ url: origin(MAX_ADDRESS + 1) }))).toBeUndefined();
+  });
+
+  test("is loaded from the sign-in file, and is none when the file is missing or can't be fetched", async () => {
+    const answer = (response: () => Promise<Response>) => (() => response()) as unknown as typeof fetch;
+    const url = new URL("https://octo-cat.github.io/stats/dashboard/sign-in.json");
+    const named = answer(async () => Response.json({ url: "https://tallied-sign-in.octo-cat.workers.dev" }));
+    expect((await loadSignIn(url, named))?.origin).toBe("https://tallied-sign-in.octo-cat.workers.dev");
+    expect(
+      await loadSignIn(
+        url,
+        answer(async () => Response.json({})),
+      ),
+    ).toBeUndefined();
+    expect(
+      await loadSignIn(
+        url,
+        answer(async () => new Response("", { status: 404 })),
+      ),
+    ).toBeUndefined();
+    expect(
+      await loadSignIn(
+        url,
+        answer(() => Promise.reject(new Error("offline"))),
+      ),
+    ).toBeUndefined();
+  });
+
   test("Sign in goes to the Worker's /login", () => {
     expect(loginAddress(new URL("https://tallied-sign-in.octo-cat.workers.dev"))).toBe(
       "https://tallied-sign-in.octo-cat.workers.dev/login",
@@ -71,8 +107,26 @@ describe("taking a sign-in from the address", () => {
     expect(JSON.parse(store.get(SESSION_KEY) ?? "null")).toEqual({ token: TOKEN, expires: NOW + 3600_000 });
   });
 
-  test("never keeps more than 8 hours, whatever the address says", () => {
+  test("takes only a GitHub App user token, from 20 to 255 characters", () => {
+    const at = (length: number) => `ghu_${"a".repeat(length - 4)}`;
+    for (const [token, kept] of [
+      [at(19), false],
+      [at(20), true],
+      [at(255), true],
+      [at(256), false],
+      // A classic token, or another kind of GitHub token, isn't what the Worker hands over.
+      [`ghp_${"a".repeat(36)}`, false],
+      [`gho_${"a".repeat(36)}`, false],
+      ["a".repeat(40), false],
+    ] as const) {
+      expect([token.length, takeSignIn(browser(back(token)).b) !== undefined]).toEqual([token.length, kept]);
+    }
+  });
+
+  test("never keeps more than 8 hours, whatever the address says, as the Worker's token lasts", () => {
+    expect(SESSION_MAX_MS).toBe(TOKEN_MAX_SECONDS * 1000);
     const { b } = browser(back(TOKEN, NOW + 10 * SESSION_MAX_MS));
+
     expect(takeSignIn(b)?.expires).toBe(NOW + SESSION_MAX_MS);
   });
 
@@ -107,6 +161,17 @@ describe("the kept sign-in", () => {
       expect(keptSession(b)).toBeUndefined();
       expect(store.has(SESSION_KEY)).toBe(false);
     }
+  });
+
+  test("where storage is blocked, a sign-in still counts for the page, and nothing throws", () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    const { b } = browser(back());
+    const b2: Browser = { ...b, storage: { getItem: blocked, setItem: blocked, removeItem: blocked } };
+    expect(takeSignIn(b2)).toEqual({ token: TOKEN, expires: NOW + 3600_000 });
+    expect(keptSession(b2)).toBeUndefined();
+    expect(() => forget(b2.storage)).not.toThrow();
   });
 
   test("is never read on a framed page, and Sign out forgets it", () => {

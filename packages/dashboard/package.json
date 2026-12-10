@@ -2,7 +2,7 @@
   "name": "@tallied/dashboard",
   "private": true,
   "type": "module",
-  "description": "Tallied's static dashboard, published by each run at /dashboard/ beside the cards: a read-only Overview of the deployed tallied.json, the Card studio, and Settings, read-only for now (editing after sign-in is planned), styled like the cards' Signal preset. Built for the browser with Bun and Tailwind into the Action's dist/dashboard/ (scripts/build.ts).",
+  "description": "Tallied's static dashboard, published by each run at /dashboard/ beside the cards: a read-only Overview of the deployed tallied.json, the Card studio, and Settings, read-only until the owner signs in and edits tallied.yml as a draft, styled like the cards' Signal preset. Built for the browser with Bun and Tailwind into the Action's dist/dashboard/ (scripts/build.ts).",
   "scripts": {
     "e2e": "playwright test"
   },

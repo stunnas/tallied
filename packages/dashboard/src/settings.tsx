@@ -38,6 +38,11 @@ export const CHUNK = "tallied:settings";
 const SECTIONS = ["sources", "schedule", "advanced"] as const;
 type Section = (typeof SECTIONS)[number];
 
+/** Reading tallied.yml from GitHub: not asked, asked, or what went wrong. */
+type Reading = "idle" | "reading" | { readonly problem: string; readonly issues: readonly Issue[] };
+
+const REFUSED = "Your tallied.yml has problems the run would refuse, so Settings can't open it:";
+
 const TITLES: Readonly<Record<Section, string>> = { sources: "Sources", schedule: "Schedule", advanced: "Advanced" };
 
 /** A section's line under its name in the list: what it holds now. */
@@ -75,40 +80,57 @@ export default function Settings({
   readonly focusHeading: boolean;
 }) {
   const [section, setSection] = useState<Section>("sources");
-  // Reading tallied.yml from GitHub once signed in: what went wrong, if anything, so the page says so and doesn't ask
-  // again until the reader does.
-  const [reading, setReading] = useState<"idle" | "reading" | { readonly problem: string }>("idle");
+  // Reading tallied.yml from GitHub once signed in: what went wrong, if anything (with where the file is wrong, when
+  // the run would refuse it), so the page says so and doesn't ask again until the reader does.
+  const [reading, setReading] = useState<Reading>("idle");
   const { session, onSignOut } = signIn;
-  // When the file read from GitHub doesn't pass the run's checks: where it's wrong.
-  const [refused, setRefused] = useState<readonly Issue[]>([]);
+  // The sign-in now, for an answer that comes back after it changed (Sign out mid-read), which is dropped.
+  const live = useRef(session);
+  live.current = session;
   useEffect(() => {
     if (session === undefined || draft !== undefined || reading !== "idle") return;
     setReading("reading");
-    void remoteConfig(siteOf(here()), session.token).then((remote) => {
-      if (!remote.ok) {
-        if (remote.signedOut) onSignOut();
-        setReading({ problem: remote.problem });
-        return;
-      }
-      const opened = openDraft(remote.text);
-      if (opened.ok) {
+    void remoteConfig(siteOf(here()), session.token)
+      .then((remote) => {
+        if (live.current !== session) return;
+        if (!remote.ok) {
+          if (remote.signedOut) onSignOut();
+          setReading({ problem: remote.problem, issues: [] });
+          return;
+        }
+        const opened = openDraft(remote.text);
+        if (!opened.ok) {
+          setReading({ problem: REFUSED, issues: opened.issues });
+          return;
+        }
         setReading("idle");
         onDraft(() => opened.draft);
-      } else setReading({ problem: "Your tallied.yml has problems the run would refuse, so Settings can't open it:" });
-      if (!opened.ok) setRefused(opened.issues);
-    });
+      })
+      // remoteConfig turns every failure into a problem; this is a last guard so the page never stays on reading.
+      .catch((error: unknown) => {
+        console.error(error);
+        if (live.current === session) setReading({ problem: "tallied.yml couldn't be opened. Try again.", issues: [] });
+      });
   }, [session, draft, reading, onDraft, onSignOut]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
   }, [focusHeading]);
-  // Discarding a draft takes away the button that did it, as opening one will take away the sign-in button, so focus
-  // goes to the heading, from where the status line and the next control follow, rather than to the page's start.
+  // A button that takes itself away (Discard, Sign out, Try again) would leave focus at the page's start, so focus goes
+  // to the heading, from where the status line and the next control follow. A draft that opens when GitHub answers
+  // takes nothing away, so it moves focus only if it was lost.
+  const toHeading = () => heading.current?.focus();
   const hadDraft = useRef(draft !== undefined);
   useEffect(() => {
-    if (hadDraft.current !== (draft !== undefined)) heading.current?.focus();
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (hadDraft.current !== (draft !== undefined) && lost) heading.current?.focus();
     hadDraft.current = draft !== undefined;
   }, [draft]);
+  const signOut = () => {
+    onSignOut();
+    setReading("idle");
+    toHeading();
+  };
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
   const edit: OnEdit = (edits) => onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   const titleId = "settings-section";
@@ -124,12 +146,19 @@ export default function Settings({
         <div className="flex flex-wrap gap-3">
           {draft === undefined ? null : (
             // Discard reads tallied.yml from GitHub again.
-            <button type="button" className={BUTTON} onClick={() => onDraft(() => undefined)}>
+            <button
+              type="button"
+              className={BUTTON}
+              onClick={() => {
+                onDraft(() => undefined);
+                toHeading();
+              }}
+            >
               Discard
             </button>
           )}
           {session !== undefined ? (
-            <button type="button" className={BUTTON} onClick={onSignOut}>
+            <button type="button" className={BUTTON} onClick={signOut}>
               Sign out
             </button>
           ) : signIn.worker === undefined ? null : (
@@ -140,30 +169,20 @@ export default function Settings({
         </div>
       </div>
       {typeof reading === "object" ? (
-        <div role="alert" className="flex max-w-problem flex-col gap-3 rounded-lg border border-border bg-card p-5">
-          <p className="type-label">{reading.problem}</p>
-          {refused.length === 0 ? null : (
-            <ul className="flex flex-col gap-1 type-label-mono text-muted">
-              {refused.map((issue) => (
-                <li key={`${issue.path} ${issue.message}`}>
-                  {placeOf(issue.path)}: {messageOf(issue.message)}
-                </li>
-              ))}
-            </ul>
-          )}
+        <Issues lead={reading.problem} issues={reading.issues}>
           {session === undefined ? null : (
             <button
               type="button"
               className={`${BUTTON} self-start`}
               onClick={() => {
-                setRefused([]);
                 setReading("idle");
+                toHeading();
               }}
             >
               Try again
             </button>
           )}
-        </div>
+        </Issues>
       ) : null}
       {draft !== undefined && draft.issues.length > 0 ? (
         <Issues
@@ -236,17 +255,29 @@ function DraftStatus({
   );
 }
 
-function Issues({ lead, issues }: { readonly lead: ReactNode; readonly issues: readonly Issue[] }) {
+/** A problem the page shows: what's wrong, where in tallied.yml when it's the file, and what to do (`children`). */
+function Issues({
+  lead,
+  issues,
+  children,
+}: {
+  readonly lead: ReactNode;
+  readonly issues: readonly Issue[];
+  readonly children?: ReactNode;
+}) {
   return (
     <div role="alert" className="flex max-w-problem flex-col gap-2 rounded-lg border border-border bg-card p-5">
       <p className="type-label">{lead}</p>
-      <ul className="flex flex-col gap-1 type-label-mono text-muted">
-        {issues.map((issue) => (
-          <li key={`${issue.path} ${issue.message}`}>
-            {placeOf(issue.path)}: {messageOf(issue.message)}
-          </li>
-        ))}
-      </ul>
+      {issues.length === 0 ? null : (
+        <ul className="flex flex-col gap-1 type-label-mono text-muted">
+          {issues.map((issue) => (
+            <li key={`${issue.path} ${issue.message}`}>
+              {placeOf(issue.path)}: {messageOf(issue.message)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {children}
     </div>
   );
 }

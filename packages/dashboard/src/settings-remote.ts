@@ -3,10 +3,11 @@
 // file of the repo the page is served from (site.ts reads it from the github.io address); the answer is checked by
 // Settings with the run's own reader. Every way it can fail ends in a problem the page can show, naming no value.
 
+import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import type { Site } from "./site.ts";
 
-/** Larger than any real tallied.yml: readConfig refuses a bigger one anyway, and this one isn't read in. */
-const MAX_BYTES = 256 * 1024;
+/** The run's own limit: readConfig refuses a larger tallied.yml, so a larger answer isn't read in at all. */
+const MAX_BYTES = MAX_CONFIG_BYTES;
 
 export type RemoteConfig =
   | { readonly ok: true; readonly text: string }
@@ -51,7 +52,8 @@ export async function remoteConfig(site: Site, token: string, fetcher: typeof fe
   if (response.status === 403 || response.status === 404) {
     return {
       ok: false,
-      problem: "GitHub didn't give tallied.yml to this sign-in: check the sign-in App is installed on this repo.",
+      problem:
+        "GitHub didn't give tallied.yml to this sign-in: check the sign-in App is installed on this repo, or try again later.",
       signedOut: false,
     };
   }

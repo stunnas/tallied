@@ -1,8 +1,8 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only;
-// editing Settings as a draft is planned, after signing in.
+// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only,
+// except that the repo's owner can sign in to Settings and edit tallied.yml as a draft.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -31,7 +31,7 @@ import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import type { Draft } from "./settings-draft.ts";
-import { forget, keptSession, type Session, signInAddress, thisBrowser } from "./sign-in.ts";
+import { forget, keptSession, loadSignIn, type Session, thisBrowser } from "./sign-in.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
@@ -418,7 +418,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
   // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
-  // memory holds it. Nothing opens one yet: it stays undefined until signing in, planned next, sets it.
+  // memory holds it. Settings opens it once a signed-in owner's tallied.yml is read; Sign out drops it.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
   // The one just taken from the address counts even where storage is blocked and nothing was kept.
@@ -481,10 +481,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
       .then(setLoaded);
     void loadAlts(snippetUrl(here())).then(setAlts);
     // No sign-in.json, or one that isn't a plain https address, means no Sign in.
-    void fetch(signInUrl(here()), { cache: "no-cache" })
-      .then((response) => (response.ok ? response.text() : undefined))
-      .catch(() => undefined)
-      .then((text) => setWorker(signInAddress(text)));
+    void loadSignIn(signInUrl(here())).then(setWorker);
   }, []);
   return (
     // The Card studio fits the window where it's wide and tall enough (studio-fit), so the page doesn't scroll: the

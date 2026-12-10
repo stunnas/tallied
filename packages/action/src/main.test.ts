@@ -213,6 +213,14 @@ describe("main read", () => {
     expect(log).not.toContain("TALLIED_SIGN_IN_URL");
   });
 
+  test("without TALLIED_SIGN_IN_URL, publishes the empty sign-in file, and says nothing about it", async () => {
+    await rm(join(root, "out"), { recursive: true, force: true });
+    const { error, log } = await read("deployed");
+    expect(error).toBeUndefined();
+    expect(await readFile(join(root, "out", "dashboard", "sign-in.json"), "utf8")).toBe("{}\n");
+    expect(log).not.toContain("TALLIED_SIGN_IN_URL");
+  });
+
   test("a bad TALLIED_SIGN_IN_URL is a warning, and the run still publishes, with no Sign in", async () => {
     await rm(join(root, "out"), { recursive: true, force: true });
     const { error, written, log } = await read("deployed", { TALLIED_SIGN_IN_URL: "http://plain.example" });

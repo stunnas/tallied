@@ -5,13 +5,19 @@
 //
 // Where the Worker is comes from dashboard/sign-in.json, which a run publishes beside the dashboard, naming the Worker
 // when the TALLIED_SIGN_IN_URL variable is set; it's read as untrusted, checked again to be a plain https address, and
-// only ever used to build the Worker's /login address, never put into the page. With none, there's no Sign in.
+// used only as the origin of the Sign in link to its /login. With none, there's no Sign in.
 //
-// A page that's framed, or was opened by another page, never takes a token: another page on this origin (every Pages
-// site of the account shares it) could reach into it. The token, once taken, is sent only to api.github.com.
+// A page that's framed, or was opened by another page, never takes a token, so a page elsewhere can't start a sign-in
+// and use the dashboard that takes it. The token, once taken, is sent only to api.github.com. What this can't stop:
+// every Pages site of the account shares the <owner>.github.io origin, so a script on any of them could read the
+// token from this tab's session storage, or from a sign-in it opened itself. Sign-in is only as safe as every Pages
+// site on the account; the token reaches only the one repo the sign-in App is installed on.
 
-/** How long a token is trusted at most, whatever the address says: GitHub's user-token lifetime. */
+/** How long a token is trusted at most, whatever the address says: GitHub's user-token lifetime, as the Worker's. */
 export const SESSION_MAX_MS = 8 * 3600 * 1000;
+
+/** The longest Worker address taken, as the Action publishes it (its MAX_SIGN_IN_ADDRESS). */
+export const MAX_ADDRESS = 200;
 
 /** Where this tab keeps its sign-in. */
 export const SESSION_KEY = "tallied.session";
@@ -23,8 +29,8 @@ export interface Session {
   readonly expires: number;
 }
 
-/** The form GitHub's user tokens take; anything else is refused. */
-const TOKEN = /^[\w-]{20,255}$/;
+/** The form a GitHub App's user tokens take (ghu_ and their letters); anything else, a classic token included, is refused. */
+const TOKEN = /^ghu_[A-Za-z0-9_]{16,251}$/;
 
 /**
  * The sign-in Worker's address from sign-in.json's text: a plain https origin, or undefined for anything else (no
@@ -45,8 +51,19 @@ export function signInAddress(text: string | undefined): URL | undefined {
   } catch {
     return undefined;
   }
-  const plain = url.protocol === "https:" && url.port === "" && url.pathname === "/" && url.origin.length <= 200;
+  const plain =
+    url.protocol === "https:" && url.port === "" && url.pathname === "/" && url.origin.length <= MAX_ADDRESS;
   return plain ? url : undefined;
+}
+
+/** Reads where the Worker is from the sign-in file at `url`: undefined when there's none, or it can't be read. */
+export async function loadSignIn(url: URL, fetcher: typeof fetch = fetch): Promise<URL | undefined> {
+  try {
+    const response = await fetcher(url, { cache: "no-cache" });
+    return response.ok ? signInAddress(await response.text()) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Where Sign in sends the browser: the Worker's /login. */
@@ -117,6 +134,15 @@ function checked(session: Partial<Session>, now: number): Session | undefined {
   return { token, expires: Math.min(expires, now + SESSION_MAX_MS) };
 }
 
+/** Storage that keeps nothing, for a browser that blocks session storage: the page still starts, just signed out. */
+const NO_STORAGE: Browser["storage"] = {
+  getItem: () => null,
+  setItem: () => {
+    throw new Error("storage is blocked");
+  },
+  removeItem: () => undefined,
+};
+
 /** The real browser, for the page. */
 export function thisBrowser(): Browser {
   let embedded: boolean;
@@ -126,5 +152,12 @@ export function thisBrowser(): Browser {
     // Reading window.top across origins throws: framed by another site.
     embedded = true;
   }
-  return { location: window.location, history: window.history, storage: sessionStorage, embedded, now: Date.now };
+  let storage: Browser["storage"];
+  try {
+    // Reading sessionStorage itself throws where the browser blocks storage for the site.
+    storage = window.sessionStorage;
+  } catch {
+    storage = NO_STORAGE;
+  }
+  return { location: window.location, history: window.history, storage, embedded, now: Date.now };
 }

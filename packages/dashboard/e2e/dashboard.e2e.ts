@@ -4,7 +4,7 @@
 // the page has loaded. The site is e2e/pages-server.ts;
 // its data is core's small year (ten commits, five public).
 
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { SCHEMA_VERSION } from "@tallied/core";
 import TOKENS from "../../../tokens/tallied.tokens.json" with { type: "json" };
 import LOGOS from "../../action/src/dashboard-logos.json" with { type: "json" };
@@ -1119,11 +1119,18 @@ exclude: [docs/**, "*.snap"]
 const TOKEN = `ghu_${"Test".repeat(8)}`;
 const GITHUB_IO = "https://octo-cat.github.io/stats";
 
+/** How the mocked GitHub answers: a status (or one decided per request), a body, and something to wait for first. */
+interface GitHubAnswer {
+  readonly status?: number | (() => number);
+  readonly body?: string;
+  readonly wait?: Promise<void>;
+}
+
 /**
  * Serves the full site at its github.io address, where the dashboard knows its repo, with GitHub's API answering
  * tallied.yml for the token only. Returns what GitHub was asked.
  */
-async function onGithubIo(page: Page, answer: { status?: number; body?: string } = {}) {
+async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}) {
   const asked: { auth: string | undefined }[] = [];
   // Hold still, as the other tests' storage does on the local address.
   await page.addInitScript(() => {
@@ -1140,13 +1147,15 @@ async function onGithubIo(page: Page, answer: { status?: number; body?: string }
       return route.fulfill({ status: 404, body: "" });
     }
     if (request.headers().authorization !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, body: "" });
-    return route.fulfill({ status: answer.status ?? 200, body: answer.body ?? TALLIED_YML });
+    await answer.wait;
+    const status = typeof answer.status === "function" ? answer.status() : (answer.status ?? 200);
+    return route.fulfill({ status, body: answer.body ?? TALLIED_YML });
   });
   return asked;
 }
 
 /** Signs in as the Worker would leave it: back at the dashboard with the token in the address's fragment. */
-async function signIn(page: Page, answer: { status?: number; body?: string } = {}) {
+async function signIn(page: Page, answer: GitHubAnswer = {}) {
   const asked = await onGithubIo(page, answer);
   const fragment = new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) });
   await page.goto(`${GITHUB_IO}/dashboard/#${fragment}`);
@@ -1228,18 +1237,106 @@ test.describe("Settings", () => {
     expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
   });
 
-  test("says what went wrong when GitHub won't give tallied.yml, and signs out when the sign-in has ended", async ({
-    page,
-  }) => {
-    await signIn(page, { status: 404 });
+  test("never takes a sign-in into a page another page opened", async ({ page, context }) => {
+    // On the whole context, so the page it opens is served the same way.
+    await onGithubIo(context);
+    await page.goto(`${GITHUB_IO}/dashboard/`);
+    const fragment = new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) });
+    const [popup] = await Promise.all([
+      context.waitForEvent("page"),
+      page.evaluate((href) => void window.open(href), `${GITHUB_IO}/dashboard/#${fragment}`),
+    ]);
+    await expect(popup.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(popup.getByRole("status")).toHaveText("Published settings · read-only");
+    expect(popup.url()).not.toContain("tallied-token");
+    expect(await popup.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
+  });
+
+  test("still starts where the browser blocks storage, signed in for that page only", async ({ page }) => {
+    const problems = watch(page);
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "sessionStorage", {
+        get() {
+          throw new DOMException("The operation is insecure.", "SecurityError");
+        },
+      });
+    });
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.reload();
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    expect(problems).toEqual([]);
+  });
+
+  test("says what went wrong when GitHub won't give tallied.yml, and Try again asks again", async ({ page }) => {
+    let status = 404;
+    const asked = await onGithubIo(page, { status: () => status });
+    await page.goto(
+      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
+    );
     await expect(page.getByRole("alert")).toContainText("check the sign-in App is installed on this repo");
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-    // From a blank page: the same address with only a new fragment wouldn't load the page again.
-    await page.goto("about:blank");
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await expect(page.getByRole("status")).toHaveText("Signed in · tallied.yml isn't open");
+    status = 200;
+    await page.getByRole("button", { name: "Try again" }).click();
+    // The button is gone, so focus is on the heading, and stays there as the draft opens.
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(asked).toHaveLength(2);
+  });
+
+  test("signs out when the sign-in has ended, and forgets it", async ({ page }) => {
     await signIn(page, { status: 401 });
     await expect(page.getByRole("alert")).toContainText("Your sign-in has ended");
     await expect(page.getByRole("link", { name: "Sign in to edit" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("Sign out puts focus on the heading, and clears a problem the sign-in had", async ({ page }) => {
+    await signIn(page, { status: 404 });
+    await expect(page.getByRole("alert")).toBeVisible();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+  });
+
+  test("drops an answer that comes back after Sign out", async ({ page }) => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await onGithubIo(page, { wait: held });
+    await page.goto(
+      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
+    );
+    await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
+    await page.getByRole("button", { name: "Sign out" }).click();
+    const answered = page.waitForResponse("https://api.github.com/**");
+    answer();
+    await answered;
+    // Two frames after the answer arrived: the page has had its turn to handle it.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await expect(draftStatus(page)).toHaveCount(0);
+  });
+
+  test("doesn't move focus when the draft opens on its own", async ({ page }) => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await onGithubIo(page, { wait: held });
+    await page.goto(
+      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
+    );
+    await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
+    await section(page, "Schedule").focus();
+    answer();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(section(page, "Schedule")).toBeFocused();
   });
 
   test("won't open a tallied.yml the run would refuse, and says where it's wrong", async ({ page }) => {
@@ -1252,7 +1349,7 @@ test.describe("Settings", () => {
     page,
   }) => {
     const problems = watch(page);
-    await signIn(page);
+    const asked = await signIn(page);
     await expect(draftStatus(page)).toHaveText(/No changes/);
     const others = page.getByRole("switch", { name: "Count repos you don't own" });
     await expect(others).toBeChecked();
@@ -1265,8 +1362,10 @@ test.describe("Settings", () => {
     await page.getByRole("radio", { name: "Split" }).click();
     await expect(draftStatus(page)).toHaveText(/Changed/);
     await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
+    expect(asked).toHaveLength(2);
     expect(problems).toEqual([]);
   });
 
@@ -1339,6 +1438,21 @@ test.describe("Settings", () => {
     // Removing the last path moves focus to the field for a new one, not to the page's start.
     await page.getByRole("button", { name: "Remove excluded path 2" }).click();
     await expect(page.getByLabel("A path to exclude")).toBeFocused();
+  });
+
+  test("fits every width with a problem reading tallied.yml, its places listed", async ({ page }) => {
+    const refused = TALLIED_YML.replace("timezone: America/New_York", "timezone: Mars/Olympus_Mons").replace(
+      "exclude: [docs/**",
+      'exclude: ["", "", docs/**',
+    );
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await signIn(page, { body: refused });
+      await expect(page.getByRole("alert")).toContainText("exclude › item 2");
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+    }
   });
 
   test("fits every width with a signed-in draft open", async ({ page }) => {
