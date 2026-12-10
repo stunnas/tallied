@@ -16,6 +16,10 @@
 //
 // Of the language logos in logos/ (one file each, for the Card studio), a run publishes only those of the languages its
 // data file names (forLanguages), so a site carries no logo its owner's cards could never draw.
+//
+// Where the dashboard signs in: when the TALLIED_SIGN_IN_URL variable names the user's sign-in Worker, a run publishes
+// its address at dashboard/sign-in.json (signInFile), which the dashboard reads to show Sign in. It's public anyway, as
+// the sign-in App's callback; it's checked to be a plain https address, and scanned by the leak test like any file.
 
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -113,4 +117,37 @@ export async function dashboardFiles(
     files.push(file);
   }
   return { files };
+}
+
+/** Where a run publishes the sign-in Worker's address, beside the dashboard's own files. */
+export const SIGN_IN_FILE = `${DASHBOARD_DIR}/sign-in.json`;
+
+/**
+ * The sign-in file for the Worker at `address` (the TALLIED_SIGN_IN_URL variable): none when it's unset, so the
+ * dashboard shows no Sign in, and a warning instead when it isn't a plain https address, which is never published.
+ */
+export function signInFile(address: string | undefined): { readonly file?: OutputFile; readonly warning?: string } {
+  const value = (address ?? "").trim();
+  if (value === "") return {};
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return { warning: "TALLIED_SIGN_IN_URL isn't an address, so the dashboard has no Sign in." };
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.search !== "" ||
+    url.hash !== "" ||
+    url.pathname !== "/" ||
+    value.length > 200
+  ) {
+    return {
+      warning:
+        "TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so the dashboard has no Sign in.",
+    };
+  }
+  return { file: { path: SIGN_IN_FILE, text: `${JSON.stringify({ url: url.origin })}\n` } };
 }

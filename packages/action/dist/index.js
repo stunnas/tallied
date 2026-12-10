@@ -33227,6 +33227,25 @@ async function dashboardFiles(dir, hashes = DASHBOARD_HASHES) {
   }
   return { files };
 }
+var SIGN_IN_FILE = `${DASHBOARD_DIR}/sign-in.json`;
+function signInFile(address) {
+  const value = (address ?? "").trim();
+  if (value === "")
+    return {};
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return { warning: "TALLIED_SIGN_IN_URL isn't an address, so the dashboard has no Sign in." };
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "" || url.pathname !== "/" || value.length > 200) {
+    return {
+      warning: "TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so the dashboard has no Sign in."
+    };
+  }
+  return { file: { path: SIGN_IN_FILE, text: `${JSON.stringify({ url: url.origin })}
+` } };
+}
 
 // packages/action/src/mask.ts
 var MIN_MASKED_LENGTH = 3;
@@ -36179,6 +36198,10 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
   const dashboard = await dashboardFiles(outside.dashboardDir ?? DASHBOARD_BUILD);
   if (dashboard.warning !== undefined)
     wf.warning(dashboard.warning);
+  const signIn = dashboard.files.length > 0 ? signInFile(env.TALLIED_SIGN_IN_URL) : {};
+  if (signIn.warning !== undefined)
+    wf.warning(signIn.warning);
+  const dashboardOut = signIn.file === undefined ? dashboard.files : [...dashboard.files, signIn.file];
   const result = await readRun({
     configText,
     configName: inputs.configPath,
@@ -36194,7 +36217,7 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
       remote: outside.remoteFonts ?? await remoteFonts(env),
       site: baseline.outcome === "failed" ? pagesAddress(inputs.repository) : baseline.site ?? pagesAddress(inputs.repository)
     },
-    dashboard: dashboard.files
+    dashboard: dashboardOut
   });
   if (!result.ok) {
     for (const problem of result.problems)

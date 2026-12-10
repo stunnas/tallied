@@ -15,7 +15,9 @@ import {
   forLanguages,
   isBuiltDashboardFile,
   publishedPath,
+  SIGN_IN_FILE,
   SITE_INDEX,
+  signInFile,
 } from "./dashboard.ts";
 import { readRun } from "./read-run.ts";
 
@@ -455,5 +457,42 @@ describe("the leak test and the dashboard", () => {
     expect(result.ok ? [] : result.problems).toContainEqual(
       expect.stringMatching(/^Leak test: private-repo-name in index\.html:/),
     );
+  });
+});
+
+describe("where the dashboard signs in", () => {
+  test("publishes the sign-in Worker's address when TALLIED_SIGN_IN_URL names one", () => {
+    expect(signInFile("https://tallied-sign-in.octo-cat.workers.dev")).toEqual({
+      file: { path: SIGN_IN_FILE, text: '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n' },
+    });
+    // A trailing slash and spaces around it are the same address.
+    expect(signInFile("  https://tallied-sign-in.octo-cat.workers.dev/ ").file?.text).toBe(
+      '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n',
+    );
+    expect(SIGN_IN_FILE).toBe("dashboard/sign-in.json");
+  });
+
+  test("publishes nothing, and says nothing, when the variable isn't set", () => {
+    expect(signInFile(undefined)).toEqual({});
+    expect(signInFile("")).toEqual({});
+  });
+
+  test("publishes nothing, with a warning, for anything but a plain https address", () => {
+    for (const value of [
+      "http://tallied-sign-in.octo-cat.workers.dev",
+      "https://user:pass@tallied-sign-in.octo-cat.workers.dev",
+      "https://tallied-sign-in.octo-cat.workers.dev/login",
+      "https://tallied-sign-in.octo-cat.workers.dev/?x=1",
+      "https://tallied-sign-in.octo-cat.workers.dev/#x",
+      "javascript:alert(1)",
+      "not an address",
+      `https://${"a".repeat(200)}.workers.dev`,
+    ]) {
+      const result = signInFile(value);
+      expect([value, result.file]).toEqual([value, undefined]);
+      expect(result.warning).toContain("TALLIED_SIGN_IN_URL");
+      // The warning never repeats the value, which could be anything.
+      expect(result.warning).not.toContain(value);
+    }
   });
 });
