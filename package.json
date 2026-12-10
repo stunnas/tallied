@@ -16,6 +16,7 @@
     "examples": "bun packages/render-cards/scripts/examples.ts",
     "commitlint": "commitlint --config commitlint.config.mts",
     "build": "bun packages/action/scripts/build.ts",
+    "release": "bun packages/action/scripts/release.ts",
     "e2e": "bun run --filter @tallied/dashboard e2e"
   },
   "devDependencies": {
