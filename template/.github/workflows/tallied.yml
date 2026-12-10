@@ -71,10 +71,13 @@ jobs:
           token: ${{ github.token }}
           approve: ${{ inputs.approve }}
         # Each source's token, under the variable name tallied.yml's `secret` gives it, is listed here and only here,
-        # with the optional addresses you commit with (Tallied's setup guide, "Add your other email addresses").
+        # with the optional addresses you commit with (Tallied's setup guide, "Add your other email addresses"), and
+        # the address of your sign-in Worker, a repository variable, which a run publishes beside the dashboard for its
+        # Sign in, still to come; leave it unset until then.
         env:
           TALLIED_SOURCE_1: ${{ steps.source-1.outputs.token }}
           TALLIED_EMAILS: ${{ secrets.TALLIED_EMAILS }}
+          TALLIED_SIGN_IN_URL: ${{ vars.TALLIED_SIGN_IN_URL }}
       - name: Upload the checked files for the tallied branch
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

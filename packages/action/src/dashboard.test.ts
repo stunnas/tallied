@@ -14,8 +14,11 @@ import {
   dashboardFiles,
   forLanguages,
   isBuiltDashboardFile,
+  MAX_SIGN_IN_ADDRESS,
   publishedPath,
+  SIGN_IN_FILE,
   SITE_INDEX,
+  signInFile,
 } from "./dashboard.ts";
 import { readRun } from "./read-run.ts";
 
@@ -455,5 +458,66 @@ describe("the leak test and the dashboard", () => {
     expect(result.ok ? [] : result.problems).toContainEqual(
       expect.stringMatching(/^Leak test: private-repo-name in index\.html:/),
     );
+  });
+});
+
+describe("where the dashboard signs in", () => {
+  test("publishes the sign-in Worker's address when TALLIED_SIGN_IN_URL names one", () => {
+    expect(signInFile("https://tallied-sign-in.octo-cat.workers.dev")).toEqual({
+      file: { path: SIGN_IN_FILE, text: '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n' },
+    });
+    // A trailing slash and spaces around it are the same address.
+    expect(signInFile("  https://tallied-sign-in.octo-cat.workers.dev/ ").file?.text).toBe(
+      '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n',
+    );
+    expect(SIGN_IN_FILE).toBe("dashboard/sign-in.json");
+    // The default port is no port at all: the parser drops it, and the plain address is published.
+    expect(signInFile("https://tallied-sign-in.octo-cat.workers.dev:443").file?.text).toBe(
+      '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n',
+    );
+  });
+
+  test("publishes nothing, and says nothing, when the variable isn't set", () => {
+    expect(signInFile(undefined)).toEqual({});
+    expect(signInFile("")).toEqual({});
+    expect(signInFile("   ")).toEqual({});
+  });
+
+  test("publishes nothing, with a warning, for anything but a plain https address", () => {
+    for (const value of [
+      "http://tallied-sign-in.octo-cat.workers.dev",
+      "https://user:pass@tallied-sign-in.octo-cat.workers.dev",
+      "https://tallied-sign-in.octo-cat.workers.dev/login",
+      "https://tallied-sign-in.octo-cat.workers.dev/?x=1",
+      "https://tallied-sign-in.octo-cat.workers.dev/#x",
+      "javascript:alert(1)",
+      "not an address",
+      `https://${"a".repeat(200)}.workers.dev`,
+      // An empty query or fragment parses away; the text still isn't a plain address.
+      "https://tallied-sign-in.octo-cat.workers.dev/?",
+      "https://tallied-sign-in.octo-cat.workers.dev/#",
+      // A workers.dev address never has a port.
+      "https://tallied-sign-in.octo-cat.workers.dev:8443",
+    ]) {
+      const result = signInFile(value);
+      expect([value, result.file]).toEqual([value, undefined]);
+      expect(result.warning).toContain("TALLIED_SIGN_IN_URL");
+      // The warning never repeats the value, which could be anything.
+      expect(result.warning).not.toContain(value);
+    }
+  });
+
+  test("takes an address up to the length limit, measured as published", () => {
+    expect(MAX_SIGN_IN_ADDRESS).toBe(200);
+    // "https://" and ".dev" around the host: an origin of exactly the limit, and one past it.
+    const origin = (length: number) => `https://${"a".repeat(length - "https://".length - ".dev".length)}.dev`;
+    expect(origin(200).length).toBe(200);
+    expect(signInFile(origin(200)).file?.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
+    const tooLong = signInFile(origin(201));
+    expect(tooLong.file).toBeUndefined();
+    expect(tooLong.warning).toContain("TALLIED_SIGN_IN_URL");
+    expect(tooLong.warning).not.toContain(origin(201));
+    // What's measured is what's published: a trailing slash past the limit is fine.
+    expect(signInFile(`${origin(200)}/`).file?.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
   });
 });

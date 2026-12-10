@@ -2,7 +2,8 @@
 //
 // - `read`: reads the config and the deployed baseline, applies the widening gate, collects from the sources the
 //   published config lists (each source's token from the env var its config entry names: the run App's installation
-//   token for that owner, or a fine-grained token for one owner; `<secret>_OWNER` when set; and TALLIED_EMAILS), publishes,
+//   token for that owner, or a fine-grained token for one owner; `<secret>_OWNER` when set; and TALLIED_EMAILS), publishes
+//   (with the dashboard and, beside it, the sign-in Worker's address when TALLIED_SIGN_IN_URL is set),
 //   draws the cards (fonts for other scripts downloaded into a folder of the run's own), runs the leak test, the card
 //   check and the data file's size limit, and writes the files to `out-dir` only when every check passes. The workflow
 //   then uploads that folder. The job summary lists what was approved or is waiting. Every token, email, owner and
@@ -22,7 +23,7 @@ import { githubSource, type RemoteSource } from "@tallied/render-cards";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { fetchBaseline } from "./baseline.ts";
-import { dashboardFiles } from "./dashboard.ts";
+import { dashboardFiles, signInFile } from "./dashboard.ts";
 import { errorKind } from "./error-kind.ts";
 import { maskAll, privateTerms } from "./mask.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
@@ -116,6 +117,10 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     : { sourceProblems: [] };
   const dashboard = await dashboardFiles(outside.dashboardDir ?? DASHBOARD_BUILD);
   if (dashboard.warning !== undefined) wf.warning(dashboard.warning);
+  // Where the dashboard signs in, published beside it, and only when the dashboard itself is.
+  const signIn = dashboard.files.length > 0 ? signInFile(env.TALLIED_SIGN_IN_URL) : {};
+  if (signIn.warning !== undefined) wf.warning(signIn.warning);
+  const dashboardOut = signIn.file === undefined ? dashboard.files : [...dashboard.files, signIn.file];
   const result = await readRun({
     configText,
     configName: inputs.configPath,
@@ -134,7 +139,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
           ? pagesAddress(inputs.repository)
           : (baseline.site ?? pagesAddress(inputs.repository)),
     },
-    dashboard: dashboard.files,
+    dashboard: dashboardOut,
   });
   if (!result.ok) {
     for (const problem of result.problems) wf.error(problem);

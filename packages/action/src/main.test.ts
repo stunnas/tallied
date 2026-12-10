@@ -204,6 +204,41 @@ describe("main read", () => {
     }
   });
 
+  test("publishes the sign-in Worker's address beside the dashboard when TALLIED_SIGN_IN_URL names one", async () => {
+    await rm(join(root, "out"), { recursive: true, force: true });
+    const worker = "https://tallied-sign-in.octo-cat.workers.dev";
+    const { error, log } = await read("deployed", { TALLIED_SIGN_IN_URL: worker });
+    expect(error).toBeUndefined();
+    expect(await readFile(join(root, "out", "dashboard", "sign-in.json"), "utf8")).toBe(`{"url":"${worker}"}\n`);
+    expect(log).not.toContain("TALLIED_SIGN_IN_URL");
+  });
+
+  test("a bad TALLIED_SIGN_IN_URL is a warning, and the run still publishes, without it", async () => {
+    await rm(join(root, "out"), { recursive: true, force: true });
+    const { error, written, log } = await read("deployed", { TALLIED_SIGN_IN_URL: "http://plain.example" });
+    expect(error).toBeUndefined();
+    expect(labels(written)).toEqual(["s1"]);
+    expect(log).toContain("::warning::TALLIED_SIGN_IN_URL isn't a plain https address");
+    expect(log).not.toContain("plain.example");
+    expect(existsSync(join(root, "out", "dashboard", "index.html"))).toBe(true);
+    expect(existsSync(join(root, "out", "dashboard", "sign-in.json"))).toBe(false);
+  });
+
+  test("without the dashboard, the Worker's address isn't published either, and nothing is said about it", async () => {
+    const dir = join(root, "dashboard-for-sign-in");
+    await cp(fileURLToPath(new URL("../dist/dashboard/", import.meta.url)), dir, { recursive: true });
+    await rm(join(dir, "app.css"));
+    // A good address isn't published, and a bad one isn't even checked, so neither says anything.
+    for (const address of ["https://tallied-sign-in.octo-cat.workers.dev", "http://plain.example"]) {
+      await rm(join(root, "out"), { recursive: true, force: true });
+      const env = { TALLIED_SIGN_IN_URL: address };
+      const { error, log } = await read("deployed", env, "", fakeCollect([]), pathToFileURL(`${dir}/`));
+      expect(error).toBeUndefined();
+      expect(existsSync(join(root, "out", "dashboard"))).toBe(false);
+      expect([address, log.includes("TALLIED_SIGN_IN_URL")]).toEqual([address, false]);
+    }
+  });
+
   test("before Pages is on, the snippet uses the address GitHub gives a Pages site by default", async () => {
     const { cards } = await read("no-pages");
     expect(cards).toContain(`<img src="${DEFAULT_SITE}cards/profile.svg"`);

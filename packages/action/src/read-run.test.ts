@@ -40,6 +40,7 @@ type Extra = Partial<
     | "sourceProblems"
     | "cards"
     | "elsewhereLeftOut"
+    | "dashboard"
   >
 >;
 const run = (configText: string, extra: Extra = {}) =>
@@ -184,6 +185,22 @@ describe("the run summary goes through the leak test", () => {
     const problems = result.ok ? [] : result.problems;
     expect(problems.some((p) => p.startsWith("Leak test: private-repo-name in run summary"))).toBe(true);
     expect(problems.join("\n")).not.toContain("secret-app");
+  });
+});
+
+describe("where the dashboard signs in", () => {
+  test("is published beside the dashboard, and goes through the leak test like any file", async () => {
+    const signIn = { path: "dashboard/sign-in.json", text: '{"url":"https://tallied-sign-in.octo-cat.workers.dev"}\n' };
+    const published = await run(config(), { dashboard: [signIn] });
+    if (!published.ok) throw new Error(published.problems.join("\n"));
+    expect(published.files).toContainEqual(signIn);
+    // A Worker address that happens to hold a private repo's name stops the run, as any file would.
+    const leaking = { ...signIn, text: '{"url":"https://secret-app.octo-cat.workers.dev"}\n' };
+    const stopped = await run(config(), {
+      dashboard: [leaking],
+      activity: { repos: [{ id: "R_kgDOsecret", name: "acme/secret-app", private: true, groups: [] }], days: [] },
+    });
+    expect(stopped.ok ? [] : stopped.problems.filter((p) => p.includes("dashboard/sign-in.json")).length).toBe(1);
   });
 });
 
