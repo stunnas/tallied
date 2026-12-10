@@ -196,13 +196,14 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   likely to pause, and, when you save from the dashboard's Settings, a `tallied/settings-…` branch and a pull request
   for you to merge. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
-- The names and IDs of private repos you haven't listed, and your sources' owners you haven't named, never appear in
-  anything published, except as text you put in a group's label; any other owner appears in its public repos' names
-  ([Approving changes](template/README.md#approving-changes) has the exact rule). Before each publish, a leak test
-  checks every file and stops the run if one would. The one exception is
+- The names and IDs of private repos you haven't listed, and your sources' owners you haven't named (other than your own
+  account), never appear in anything published, except a private repo's short name used as a group's whole label; any
+  other owner appears in its public repos' names ([Approving changes](template/README.md#approving-changes) has the
+  exact rule). Before each publish, a leak test checks every file and stops the run if one would. The one exception is
   the dashboard's own files, which are the same for everyone and hold no data: each is published only as an exact copy
-  of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
-  commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
+  of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied
+  never writes a commit's email address anywhere; the leak test also checks for the addresses you list in
+  `TALLIED_EMAILS`.
 - If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser tab for at
   most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs
   ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
@@ -302,14 +303,14 @@ lines, those in test files (the rule is in `packages/core/src/languages/test-pat
 entry carries its stars, forks and creation day, and the file your follower count, as they were when the file was made;
 an unnamed private repo's never appear, even in a total. The file also says whether `tallied.yml` sets `timezone` or
 leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What
-Tallied never publishes is a name or identifier you haven't chosen to show, other than text in a group's label. A group
-whose only active repo is a private one shows that repo's figures and languages, so choose groups with that in mind. A
-source counts every repo its owner owns except forks. Leaving a private repo out of the repo selection of that owner's
-App install or fine-grained token keeps it out of the repos, rows and totals (its contributions count in contributions
-elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo can't be left
-out yet, since every token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by
-default) or when a group lists them in its `repos`. The rules are in the header of
-`packages/source-github/src/collect.ts`.
+Tallied never publishes is a name or identifier you haven't chosen to show, other than a group label that is exactly a
+private repo's short name. A group whose only active repo is a private one shows that repo's figures and languages, so
+choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
+the repo selection of that owner's App install or fine-grained token keeps it out of the repos, rows and totals (its
+contributions count in contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is
+private); a public repo can't be left out yet, since every token can read all public repos. Repos no source owns count
+only with `countReposYouDontOwn` (on by default) or when a group lists them in its `repos`. The rules are in the header
+of `packages/source-github/src/collect.ts`.
 
 - Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
   that isn't in `named.owners` (and doesn't own your Tallied repo): they count like private ones, since their names
@@ -678,9 +679,10 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 - hiding rows, regrouping and dropping a source, and settings such as `timezone` and the cards' look;
 - public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
 - a private repo's figures and languages, by making a group whose only active repo it is, with or without an
-  anonymous row ("What's in the data file");
+  anonymous row ([Private work](#private-work-whats-published-and-the-leak-test));
 - up to 40 characters of plain text in a group's label. A label that is exactly a private repo's short name gets past
-  the leak test, and that name then passes anywhere in the file, since the leak test treats every label as published.
+  the leak test, and that name then passes anywhere in what's published, since the leak test treats every label as
+  published.
 
 A merged change a run refuses (a config problem or a leak-test stop) stops publishing until you fix it; your site stays
 as it was. What the gate holds back, such as a new source or a newly named repo or owner, waits for an approving run,
