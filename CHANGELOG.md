@@ -4,7 +4,9 @@ What each release of the Tallied Action changes, newest first, under "Added", "F
 something to move to it, "Update". Each fix or feature PR adds its own entry, under the version it will ship as; the
 README's "Releasing" says which version that is, and how a release is made. The sections up to v0.6.0 were written
 from the commits' subjects afterwards, so they carry no "Update" notes; the template's README says what sites set up
-before v0.4.0 had to change.
+before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by hand, and some features shipped as patch
+releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
+by `bun run release` from its commits.
 
 ## v0.6.0
 
