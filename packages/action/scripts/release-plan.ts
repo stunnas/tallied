@@ -165,7 +165,7 @@ export function releaseProblems(state: ReleaseState): string[] {
     ...(state.localTag === undefined || (state.localTag.annotated && state.localTag.commit === state.head)
       ? []
       : [
-          `a ${state.tag} on this machine is ${state.localTag.annotated ? "" : "not annotated, or "}on ${state.localTag.commit.slice(0, 7) || "no commit"}: remove it with git tag -d ${state.tag}`,
+          `a ${state.tag} on this machine is ${state.localTag.annotated ? "an annotated" : "a lightweight"} tag on ${state.localTag.commit.slice(0, 7) || "something other than a commit"}, not an annotated tag on ${state.head.slice(0, 7)}: remove it with git tag -d ${state.tag}`,
         ]),
     ...(ci === undefined
       ? [`CI hasn't run on ${state.head.slice(0, 7)}'s push to main`]
@@ -219,13 +219,17 @@ export interface LocalTag {
   readonly commit: string;
 }
 
+/** The format localTagOf reads, for `git for-each-ref --format=…`. */
+export const LOCAL_TAG_FORMAT = "%(objecttype) %(objectname) %(*objecttype) %(*objectname)";
+
 /**
- * A tag from `git for-each-ref --format='%(objecttype) %(*objecttype) %(*objectname)' refs/tags/<tag>`: an annotated
- * tag reads `tag commit <sha>`; a lightweight one `commit` and nothing after; no output means no such tag.
+ * A tag from `git for-each-ref` with LOCAL_TAG_FORMAT: an annotated tag reads `tag <its sha> commit <commit>`, a
+ * lightweight one `commit <commit>`, and a tag of a tag `tag <its sha> tag <sha>`; no output means no such tag.
  */
 export function localTagOf(text: string): LocalTag | undefined {
-  const [type = "", peeledType = "", peeled = ""] = text.trim().split(/\s+/);
+  const [type = "", sha = "", peeledType = "", peeled = ""] = text.trim().split(/\s+/);
   if (type === "") return undefined;
+  if (type === "commit") return { annotated: false, commit: sha };
   return { annotated: type === "tag" && peeledType === "commit", commit: peeledType === "commit" ? peeled : "" };
 }
 
@@ -236,7 +240,7 @@ export function pageState(exitCode: number, stderr: string): "exists" | "missing
 }
 
 /** A git object as GitHub's API gives it in a ref or a tag: `{ object: { type, sha } }`. */
-const objectOf = (json: string): { type: string; sha: string } | undefined => {
+export const objectOf = (json: string): { type: string; sha: string } | undefined => {
   try {
     const object = (JSON.parse(json) as { object?: { type?: unknown; sha?: unknown } }).object;
     return typeof object?.type === "string" && typeof object.sha === "string"
@@ -290,7 +294,11 @@ export function releaseTagsRuleset(listJson: string): number | undefined {
 
 /** One line on a ruleset, from `gh api repos/<repo>/rulesets/<id>`: what it covers, blocks and lets through. */
 export function rulesetSummary(json: string): string {
-  const ruleset = JSON.parse(json) as {
+  const parsed = JSON.parse(json) as Record<string, unknown>;
+  if (typeof parsed.id !== "number" || typeof parsed.name !== "string" || typeof parsed.enforcement !== "string") {
+    throw new Error("GitHub's answer isn't a ruleset");
+  }
+  const ruleset = parsed as unknown as {
     id: number;
     name: string;
     enforcement: string;

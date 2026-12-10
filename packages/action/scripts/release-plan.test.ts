@@ -208,12 +208,14 @@ describe("whether a release may go ahead", () => {
 
   test("goes ahead with an annotated tag left on this machine on the same commit, and stops on any other", () => {
     expect(releaseProblems({ ...ready, localTag: { annotated: true, commit: "a".repeat(40) } })).toEqual([]);
-    expect(releaseProblems({ ...ready, localTag: { annotated: true, commit: "c".repeat(40) } })).toEqual([
-      "a v0.6.1 on this machine is on ccccccc: remove it with git tag -d v0.6.1",
+    expect(
+      releaseProblems({ ...ready, localTag: localTagOf(`tag ${"d".repeat(40)} commit ${"c".repeat(40)}`) }),
+    ).toEqual([
+      "a v0.6.1 on this machine is an annotated tag on ccccccc, not an annotated tag on aaaaaaa: remove it with git tag -d v0.6.1",
     ]);
     // A lightweight tag, even on the right commit, isn't the annotated tag a release is.
-    expect(releaseProblems({ ...ready, localTag: { annotated: false, commit: "a".repeat(40) } })).toEqual([
-      "a v0.6.1 on this machine is not annotated, or on aaaaaaa: remove it with git tag -d v0.6.1",
+    expect(releaseProblems({ ...ready, localTag: localTagOf(`commit ${"a".repeat(40)}`) })).toEqual([
+      "a v0.6.1 on this machine is a lightweight tag on aaaaaaa, not an annotated tag on aaaaaaa: remove it with git tag -d v0.6.1",
     ]);
   });
 });
@@ -256,9 +258,11 @@ describe("a tag on this machine", () => {
   const SHA = "8919080ce7b28900bf4d13915e7becf53a61b3ef";
 
   test("reads git for-each-ref: annotated, lightweight, a tag of a tag, or none", () => {
-    expect(localTagOf(`tag commit ${SHA}\n`)).toEqual({ annotated: true, commit: SHA });
-    expect(localTagOf("commit  \n")).toEqual({ annotated: false, commit: "" });
-    expect(localTagOf(`tag tag ${SHA}`)).toEqual({ annotated: false, commit: "" });
+    const TAG_SHA = "428d331dea2ab00e2e3a03b2bdf764d7741b73d4";
+    expect(localTagOf(`tag ${TAG_SHA} commit ${SHA}\n`)).toEqual({ annotated: true, commit: SHA });
+    // git leaves the peeled fields empty for a lightweight tag.
+    expect(localTagOf(`commit ${SHA}  \n`)).toEqual({ annotated: false, commit: SHA });
+    expect(localTagOf(`tag ${TAG_SHA} tag ${SHA}`)).toEqual({ annotated: false, commit: "" });
     expect(localTagOf("")).toBeUndefined();
   });
 });
@@ -287,8 +291,18 @@ describe("the tag and the ruleset on GitHub", () => {
       ok: false,
       line: "On GitHub, v0.6.0 is a lightweight tag on 8919080, not an annotated one",
     });
-    expect(tagEvidence("v0.6.0", ref("tag", TAG), ref("commit", "f".repeat(40)), HEAD).ok).toBe(false);
-    expect(tagEvidence("v0.6.0", ref("tag", TAG), ref("tag", HEAD), HEAD).ok).toBe(false);
+    expect(tagEvidence("v0.6.0", ref("tag", TAG), ref("commit", "f".repeat(40)), HEAD)).toEqual({
+      ok: false,
+      line: "On GitHub, v0.6.0 is an annotated tag 428d331d on commit fffffff, not the released commit 8919080",
+    });
+    expect(tagEvidence("v0.6.0", ref("tag", TAG), ref("tag", HEAD), HEAD)).toEqual({
+      ok: false,
+      line: "On GitHub, v0.6.0 is an annotated tag 428d331d on tag 8919080, not the released commit 8919080",
+    });
+    expect(tagEvidence("v0.6.0", ref("tag", TAG), undefined, HEAD)).toEqual({
+      ok: false,
+      line: "On GitHub, v0.6.0 is an annotated tag 428d331d on nothing GitHub would show, not the released commit 8919080",
+    });
     expect(tagEvidence("v0.6.0", "{}", undefined, HEAD)).toEqual({ ok: false, line: "GitHub gave no v0.6.0" });
   });
 
@@ -303,6 +317,7 @@ describe("the tag and the ruleset on GitHub", () => {
     ).toBe(28721873);
     expect(releaseTagsRuleset(JSON.stringify([{ id: 1, name: "main protection" }]))).toBeUndefined();
     expect(releaseTagsRuleset("not json")).toBeUndefined();
+    expect(releaseTagsRuleset('{"message":"Not Found"}')).toBeUndefined();
     const ruleset = {
       id: 28721873,
       name: "release tags",
@@ -314,5 +329,20 @@ describe("the tag and the ruleset on GitHub", () => {
     expect(rulesetSummary(JSON.stringify(ruleset))).toBe(
       'Ruleset 28721873 "release tags": active; include refs/tags/v*, exclude nothing; rules creation, update, deletion, non_fast_forward; bypass RepositoryRole 5',
     );
+    // Nothing covered, blocked or let through says so, and a bypass with no id gives just its type.
+    expect(
+      rulesetSummary(
+        JSON.stringify({
+          id: 1,
+          name: "release tags",
+          enforcement: "evaluate",
+          bypass_actors: [{ actor_type: "OrganizationAdmin", actor_id: null }],
+        }),
+      ),
+    ).toBe(
+      'Ruleset 1 "release tags": evaluate; include nothing, exclude nothing; rules none; bypass OrganizationAdmin',
+    );
+    expect(rulesetSummary(JSON.stringify({ id: 2, name: "x", enforcement: "active" }))).toContain("bypass nobody");
+    expect(() => rulesetSummary('{"message":"Not Found"}')).toThrow("GitHub's answer isn't a ruleset");
   });
 });
