@@ -1,9 +1,8 @@
 # Changelog
 
-What each release of the Tallied Action changes, newest first. Each fix or feature PR adds its own entry here, under
-the version it will ship as: a feature raises the middle number (0.6.0 to 0.7.0) and a fix the last (0.6.0 to 0.6.1),
-while Tallied is below 1.0. `bun run release` tags that version only once this file has its section, and copies the
-section into the release's GitHub page. The README's "Releasing" says how.
+What each release of the Tallied Action changes, newest first, under "Added", "Fixed" and, when a site has to do
+something to move to it, "Update". Each fix or feature PR adds its own entry, under the version it will ship as; the
+README's "Releasing" says which version that is, and how a release is made.
 
 ## v0.6.0
 
@@ -30,7 +29,7 @@ section into the release's GitHub page. The README's "Releasing" says how.
 
 ### Added
 
-- The Card studio as designed, with a Background and a Theme menu ([#82](https://github.com/stunnas/tallied/pull/82))
+- Finish the Card studio as designed, with a Background and a Theme menu ([#82](https://github.com/stunnas/tallied/pull/82))
 - Add the Card studio, drawing your cards in the browser in any look ([#81](https://github.com/stunnas/tallied/pull/81))
 - Draw the new mark: three tally strokes and a t, with a coral strike and full stop ([#83](https://github.com/stunnas/tallied/pull/83))
 

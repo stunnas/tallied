@@ -1,6 +1,7 @@
-// The parts of a release that are worked out rather than done (release.ts does them): which version comes next from
-// the commits since the last tag, the changelog's section for it, and the template's pins of the Action. Kept apart and
-// pure so they're tested without git, GitHub or a network.
+// The parts of a release that are worked out rather than done (release.ts does them): the command's arguments, which
+// version comes next from the commits since the last tag, the changelog's section for it, whether everything allows a
+// release, and the template's pins of the Action. Kept apart and pure so they're tested without git, GitHub or a
+// network.
 
 /** A release version, `v` and three numbers. */
 export interface Version {
@@ -19,6 +20,9 @@ export function parseTag(tag: string): Version | undefined {
 }
 
 export const tagOf = (version: Version): string => `v${version.major}.${version.minor}.${version.patch}`;
+
+/** Whether a release is a pre-release on GitHub: everything below 1.0. */
+export const isPrerelease = (tag: string): boolean => (parseTag(tag)?.major ?? 0) < 1;
 
 const compare = (a: Version, b: Version) => a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 
@@ -60,27 +64,28 @@ export function changelogSection(changelog: string, tag: string): string | undef
   const start = lines.findIndex((line) => line.trim() === `## ${tag}`);
   if (start === -1) return undefined;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith("## "));
+  const end = rest.findIndex((line) => line.trim().startsWith("## "));
   const body = (end === -1 ? rest : rest.slice(0, end)).join("\n").trim();
   return body === "" ? undefined : body;
 }
 
-/** One `uses: stunnas/tallied@<sha> # v…` in a workflow: the commit and the version its comment names. */
+/** One `uses: stunnas/tallied@<ref> # v…` in a workflow: what it points at and the version its comment names. */
 export interface Pin {
   readonly line: number;
-  readonly sha: string;
+  /** The ref after `@`: a commit's full SHA when it's pinned as it should be, or a tag or branch when it isn't. */
+  readonly ref: string;
   readonly tag: string | undefined;
 }
 
-const PIN = /uses:\s*stunnas\/tallied@([0-9a-f]{40})(?:\s+#\s*(v\S+))?/;
+const USES = /uses:\s*["']?stunnas\/tallied@([^\s"'#]+)["']?(?:\s+#\s*(v\S+))?/;
+const FULL_SHA = /^[0-9a-f]{40}$/;
 
-/** Every pin of the Tallied Action in a workflow's text, with its line number. */
+/** Every use of the Tallied Action in a workflow's text, however it's pinned, with its line number. */
 export function pinsIn(workflow: string): Pin[] {
-  return workflow
-    .split("\n")
-    .map((text, index) => ({ match: PIN.exec(text), line: index + 1 }))
-    .filter((pin) => pin.match !== null)
-    .map(({ match, line }) => ({ line, sha: match?.[1] ?? "", tag: match?.[2] }));
+  return workflow.split("\n").flatMap((text, index) => {
+    const match = USES.exec(text);
+    return match === null ? [] : [{ line: index + 1, ref: match[1] ?? "", tag: match[2] }];
+  });
 }
 
 /**
@@ -91,11 +96,81 @@ export function pinProblems(workflow: string, expected: { readonly tag: string; 
   const pins = pinsIn(workflow);
   if (pins.length === 0) return ["no pin of stunnas/tallied"];
   return pins.flatMap((pin) => [
-    ...(pin.sha === expected.sha
-      ? []
-      : [`line ${pin.line} pins ${pin.sha.slice(0, 7)}, not ${expected.tag}'s ${expected.sha.slice(0, 7)}`]),
+    ...(!FULL_SHA.test(pin.ref)
+      ? [`line ${pin.line} uses @${pin.ref}, not a commit's full SHA`]
+      : pin.ref === expected.sha
+        ? []
+        : [`line ${pin.line} pins ${pin.ref.slice(0, 7)}, not ${expected.tag}'s ${expected.sha.slice(0, 7)}`]),
     ...(pin.tag === expected.tag
       ? []
       : [`line ${pin.line}'s comment names ${pin.tag ?? "no version"}, not ${expected.tag}`]),
   ]);
+}
+
+/** What the command was asked: to push or only check, and, for `--page`, the tag whose Release page to make. */
+export type Args =
+  | { readonly ok: true; readonly push: boolean; readonly page: string | undefined }
+  | { readonly ok: false; readonly problem: string };
+
+/**
+ * The command's arguments: `--push`, and `--page vX.Y.Z`. Anything else, or `--page` without a release tag after it,
+ * is refused, so a forgotten tag never falls through to a full release.
+ */
+export function parseArgs(argv: readonly string[]): Args {
+  let push = false;
+  let page: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--push") push = true;
+    else if (arg === "--page") {
+      const tag = argv[i + 1];
+      if (tag === undefined || parseTag(tag) === undefined) {
+        return { ok: false, problem: "--page needs a release tag after it, such as --page v0.5.4" };
+      }
+      page = tag;
+      i++;
+    } else return { ok: false, problem: `unknown argument ${arg}: use --push and --page vX.Y.Z` };
+  }
+  return { ok: true, push, page };
+}
+
+/** What a release checks before it tags, gathered by release.ts from git and GitHub. */
+export interface ReleaseState {
+  readonly branch: string;
+  readonly dirty: boolean;
+  readonly head: string;
+  readonly originHead: string;
+  readonly tag: string;
+  /** Whether the tag already exists on GitHub. */
+  readonly tagExists: boolean;
+  readonly notes: string | undefined;
+  /** The latest CI run of a push to main on this commit: its status and conclusion, or undefined when there's none. */
+  readonly ci: { readonly status: string; readonly conclusion: string } | undefined;
+}
+
+/** Every reason not to release now; empty when a release may go ahead. */
+export function releaseProblems(state: ReleaseState): string[] {
+  const { ci } = state;
+  return [
+    ...(state.branch === "main" ? [] : [`this is ${state.branch || "a detached HEAD"}, not main`]),
+    ...(state.dirty ? ["the working tree has changes"] : []),
+    ...(state.head === state.originHead ? [] : ["main isn't the same commit as GitHub's main"]),
+    ...(state.notes === undefined ? [`CHANGELOG.md has no section for ${state.tag}`] : []),
+    ...(state.tagExists ? [`${state.tag} already exists on GitHub`] : []),
+    ...(ci === undefined
+      ? [`CI hasn't run on ${state.head.slice(0, 7)}'s push to main`]
+      : ci.status === "completed" && ci.conclusion === "success"
+        ? []
+        : [`${`CI on ${state.head.slice(0, 7)} is ${ci.status} ${ci.conclusion}`.trimEnd()}, not a pass`]),
+  ];
+}
+
+/** The release tags in `git ls-remote --tags --refs` output: what GitHub has, not what this machine has. */
+export function remoteTags(lsRemote: string): string[] {
+  return lsRemote
+    .split("\n")
+    .map((line) => line.split("\t")[1] ?? "")
+    .filter((ref) => ref.startsWith("refs/tags/"))
+    .map((ref) => ref.slice("refs/tags/".length))
+    .filter((tag) => parseTag(tag) !== undefined);
 }

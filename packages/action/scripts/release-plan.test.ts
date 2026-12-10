@@ -1,6 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { changelogSection, latestTag, nextVersion, parseTag, pinProblems, pinsIn, tagOf } from "./release-plan.ts";
+import {
+  changelogSection,
+  isPrerelease,
+  latestTag,
+  nextVersion,
+  parseArgs,
+  parseTag,
+  pinProblems,
+  pinsIn,
+  type ReleaseState,
+  releaseProblems,
+  remoteTags,
+  tagOf,
+} from "./release-plan.ts";
 
 const v = (major: number, minor: number, patch: number) => ({ major, minor, patch });
 
@@ -28,12 +41,21 @@ describe("release versions", () => {
       undefined,
     );
     expect(nextVersion(current, [])).toBeUndefined();
+    // Not a Conventional Commits subject, so not counted: no space after the colon, or a revert's own wording.
+    expect(nextVersion(current, ["feat:x", 'Revert "feat: y"'])).toBeUndefined();
   });
 
   test("anything breaking raises the minor below 1.0, and the major from 1.0", () => {
     expect(nextVersion(v(0, 6, 0), ["fix(core)!: change the data file"])).toEqual(v(0, 7, 0));
     expect(nextVersion(v(1, 2, 3), ["feat!: e"])).toEqual(v(2, 0, 0));
     expect(nextVersion(v(1, 2, 3), ["feat: e"])).toEqual(v(1, 3, 0));
+    // A breaking change releases whatever its type: the subject's own `!` says it changes something users rely on.
+    expect(nextVersion(v(0, 6, 0), ["docs!: rename a setting"])).toEqual(v(0, 7, 0));
+  });
+
+  test("a release below 1.0 is a pre-release on GitHub", () => {
+    expect(isPrerelease("v0.6.1")).toBe(true);
+    expect(isPrerelease("v1.0.0")).toBe(false);
   });
 });
 
@@ -52,11 +74,17 @@ describe("the changelog", () => {
     expect(changelogSection("## v0.6.10\n- C\n", "v0.6.1")).toBeUndefined();
   });
 
-  test("the repo's own changelog has a section for every release tag up to now", () => {
+  test("the repo's own changelog has a section for every release tag up to v0.6.0", () => {
     const own = readFileSync(new URL("../../../CHANGELOG.md", import.meta.url), "utf8");
-    for (const tag of ["v0.1.0", "v0.4.1", "v0.5.4", "v0.6.0"]) {
+    const tags = ["v0.1.0", "v0.2.0", "v0.3.0", "v0.4.0", "v0.4.1", "v0.5.0", "v0.5.1", "v0.5.2", "v0.5.3", "v0.5.4"];
+    for (const tag of [...tags, "v0.6.0"]) {
       expect([tag, changelogSection(own, tag) !== undefined]).toEqual([tag, true]);
     }
+  });
+
+  test("reads a changelog with CRLF line ends, and headings with stray spaces", () => {
+    expect(changelogSection("## v0.6.1\r\n\r\n- A fix\r\n## v0.6.0\r\n- B\r\n", "v0.6.1")).toBe("- A fix");
+    expect(changelogSection("## v0.6.1  \n- A fix\n ## v0.6.0\n- B\n", "v0.6.1")).toBe("- A fix");
   });
 });
 
@@ -68,8 +96,8 @@ describe("the template's pins of the Action", () => {
 
   test("finds each pin with its line, commit and named version", () => {
     expect(pinsIn(workflow(`${SHA} # v0.6.0`, `${SHA} # v0.6.0`))).toEqual([
-      { line: 4, sha: SHA, tag: "v0.6.0" },
-      { line: 7, sha: SHA, tag: "v0.6.0" },
+      { line: 4, ref: SHA, tag: "v0.6.0" },
+      { line: 7, ref: SHA, tag: "v0.6.0" },
     ]);
   });
 
@@ -86,10 +114,92 @@ describe("the template's pins of the Action", () => {
     expect(pinProblems("jobs: {}\n", expected)).toEqual(["no pin of stunnas/tallied"]);
   });
 
+  test("counts a step pinned by tag, branch or short SHA as a problem, not as no pin", () => {
+    const expected = { tag: "v0.6.0", sha: SHA };
+    expect(pinProblems(workflow(`${SHA} # v0.6.0`, "v0.6.0"), expected)).toEqual([
+      "line 7 uses @v0.6.0, not a commit's full SHA",
+      "line 7's comment names no version, not v0.6.0",
+    ]);
+    expect(pinsIn(workflow("main", "8919080 # v0.6.0")).map((pin) => pin.ref)).toEqual(["main", "8919080"]);
+  });
+
   test("the repo's template pins one commit and one version at both steps", () => {
     const template = readFileSync(new URL("../../../template/.github/workflows/tallied.yml", import.meta.url), "utf8");
     const pins = pinsIn(template);
     expect(pins).toHaveLength(2);
-    expect(new Set(pins.map((pin) => `${pin.sha} ${pin.tag}`)).size).toBe(1);
+    expect(new Set(pins.map((pin) => `${pin.ref} ${pin.tag}`)).size).toBe(1);
+  });
+});
+
+describe("the command's arguments", () => {
+  test("takes --push and --page with a release tag", () => {
+    expect(parseArgs([])).toEqual({ ok: true, push: false, page: undefined });
+    expect(parseArgs(["--push"])).toEqual({ ok: true, push: true, page: undefined });
+    expect(parseArgs(["--page", "v0.5.4", "--push"])).toEqual({ ok: true, push: true, page: "v0.5.4" });
+  });
+
+  test("refuses --page without a tag, so a forgotten tag never becomes a full release, and any other argument", () => {
+    for (const argv of [["--page"], ["--push", "--page"], ["--page", "--push"], ["--page", "latest"], ["--psuh"]]) {
+      expect([argv, parseArgs(argv).ok]).toEqual([argv, false]);
+    }
+  });
+});
+
+describe("whether a release may go ahead", () => {
+  const ready: ReleaseState = {
+    branch: "main",
+    dirty: false,
+    head: "a".repeat(40),
+    originHead: "a".repeat(40),
+    tag: "v0.6.1",
+    tagExists: false,
+    notes: "### Fixed\n\n- A fix",
+    ci: { status: "completed", conclusion: "success" },
+  };
+
+  test("goes ahead only when every check passes", () => {
+    expect(releaseProblems(ready)).toEqual([]);
+  });
+
+  test("names each check that doesn't pass", () => {
+    expect(
+      releaseProblems({
+        ...ready,
+        branch: "feat/x",
+        dirty: true,
+        originHead: "b".repeat(40),
+        notes: undefined,
+        tagExists: true,
+        ci: { status: "completed", conclusion: "failure" },
+      }),
+    ).toEqual([
+      "this is feat/x, not main",
+      "the working tree has changes",
+      "main isn't the same commit as GitHub's main",
+      "CHANGELOG.md has no section for v0.6.1",
+      "v0.6.1 already exists on GitHub",
+      "CI on aaaaaaa is completed failure, not a pass",
+    ]);
+    expect(releaseProblems({ ...ready, branch: "" })).toEqual(["this is a detached HEAD, not main"]);
+  });
+
+  test("counts CI that's still running, or hasn't run, as no pass", () => {
+    expect(releaseProblems({ ...ready, ci: { status: "in_progress", conclusion: "" } })).toEqual([
+      "CI on aaaaaaa is in_progress, not a pass",
+    ]);
+    expect(releaseProblems({ ...ready, ci: undefined })).toEqual(["CI hasn't run on aaaaaaa's push to main"]);
+  });
+});
+
+describe("GitHub's tags", () => {
+  test("reads only release tags from git ls-remote", () => {
+    const out = [
+      "1111\trefs/tags/v0.5.4",
+      "2222\trefs/tags/v0.6.0",
+      "3333\trefs/tags/create-tallied-v0.1.0",
+      "4444\trefs/heads/main",
+      "",
+    ].join("\n");
+    expect(remoteTags(out)).toEqual(["v0.5.4", "v0.6.0"]);
   });
 });
