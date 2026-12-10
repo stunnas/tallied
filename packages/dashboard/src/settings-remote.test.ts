@@ -30,7 +30,7 @@ describe("reading tallied.yml from GitHub", () => {
     const result = await remoteConfig({ owner: undefined, repo: undefined }, TOKEN, gh.fetcher);
     expect(result).toEqual({
       ok: false,
-      problem: "Settings can only read tallied.yml on a github.io address, where it knows the repo.",
+      problem: "Settings works with tallied.yml only on a github.io address, where it knows the repo.",
       signedOut: false,
     });
     expect(gh.asked).toEqual([]);
@@ -52,7 +52,12 @@ describe("reading tallied.yml from GitHub", () => {
       ["401", () => new Response("", { status: 401 }), "Your sign-in has ended. Sign in again to edit Settings.", true],
       ["403", () => new Response("", { status: 403 }), NOT_GIVEN, false],
       ["404", () => new Response("", { status: 404 }), NOT_GIVEN, false],
-      ["502", () => new Response("", { status: 502 }), "GitHub answered 502. Try again in a minute.", false],
+      [
+        "502",
+        () => new Response("", { status: 502 }),
+        "GitHub answered 502 to reading tallied.yml. Try again in a minute.",
+        false,
+      ],
       [
         "offline",
         () => Promise.reject(new Error("offline")),

@@ -1,10 +1,11 @@
-// Saves Settings' draft as a pull request on the Tallied repo, with the sign-in token: a new branch from the default
-// branch, tallied.yml committed to it, and a PR back, which the owner reviews and merges on GitHub. Before anything is
-// written, the file on the default branch is read again and must still be the text the draft was opened from;
-// otherwise someone changed it since, and saving would undo their change, so Save refuses. Only api.github.com is
-// asked, about this one repo (site.ts reads it from the github.io address). Every failure ends in a problem the page
-// can show, naming no value.
+// Saves Settings' draft as a pull request on the Tallied repo, with the sign-in token (github-api.ts makes each
+// request): a new branch from the default branch, tallied.yml committed to it, and a PR back, which the owner reviews
+// and merges on GitHub. The default branch's commit is read first and tallied.yml is read at that commit, which must
+// still be the text the draft was opened from; otherwise someone changed it since, and saving would undo their change,
+// so Save refuses before writing anything. A branch made before a later step fails is deleted again. Only
+// api.github.com is asked, about this one repo. Every failure ends in a problem the page can show, naming no value.
 
+import { GitHubProblem, objectOf, repoClient } from "./github-api.ts";
 import type { Site } from "./site.ts";
 
 export type Saved =
@@ -26,98 +27,98 @@ export interface SaveRequest {
   readonly now: Date;
 }
 
-/** A step's failure, carried out of the steps as the problem to show. */
-class SaveError extends Error {
-  readonly signedOut: boolean;
-  constructor(message: string, signedOut = false) {
-    super(message);
-    this.signedOut = signedOut;
-  }
-}
-
 const COMMIT_MESSAGE = "chore(settings): update tallied.yml from the dashboard's Settings";
 const PR_BODY =
   "Changed in the dashboard's Settings and checked there as the run checks it. The run uses it once this is merged.";
 
+/** What a 403 or 404 means for a step that writes: the App can't write, or GitHub is limiting requests. */
+const WRITE_REFUSED = (step: string) =>
+  `GitHub refused ${step}: check the sign-in App can write this repo's contents and pull requests, or try again later.`;
+
 /** Saves the draft as a pull request: its address, or the problem. */
 export async function saveAsPullRequest(request: SaveRequest, fetcher: typeof fetch = fetch): Promise<Saved> {
-  const { site, token } = request;
-  if (site.owner === undefined || site.repo === undefined) {
-    return {
-      ok: false,
-      problem: "Settings can only save on a github.io address, where it knows the repo.",
-      signedOut: false,
-    };
-  }
-  const repo = `https://api.github.com/repos/${encodeURIComponent(site.owner)}/${encodeURIComponent(site.repo)}`;
-  const github = async (step: string, path: string, init: RequestInit = {}): Promise<Record<string, unknown>> => {
-    let response: Response;
-    try {
-      response = await fetcher(`${repo}${path}`, {
-        ...init,
-        headers: {
-          accept: "application/vnd.github+json",
-          authorization: `Bearer ${token}`,
-          "x-github-api-version": "2022-11-28",
-          ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-        },
-        cache: "no-store",
-        redirect: "error",
-      });
-    } catch {
-      throw new SaveError("GitHub couldn't be reached. Check your connection, then save again.");
-    }
-    if (response.status === 401) {
-      throw new SaveError("Your sign-in has ended. Sign in again, then save: the draft is kept until you leave.", true);
-    }
-    if (response.status === 403 || response.status === 404) {
-      throw new SaveError(
-        `GitHub refused ${step}: check the sign-in App can write this repo's contents and pull requests, or try again later.`,
-      );
-    }
-    if (!response.ok) throw new SaveError(`GitHub answered ${response.status} to ${step}. Try again in a minute.`);
-    try {
-      return (await response.json()) as Record<string, unknown>;
-    } catch {
-      throw new SaveError(`GitHub's answer to ${step} wasn't readable. Try again.`);
-    }
-  };
+  const client = repoClient(request.site, request.token, fetcher);
+  if (!client.ok) return { ok: false, problem: client.problem, signedOut: false };
+  const { send } = client;
+  const json = async (step: string, path: string, init?: Parameters<typeof send>[2]) =>
+    objectOf(step, await send(step, path, init));
+  let branch: string | undefined;
   try {
-    const about = await github("reading the repo", "");
+    const about = await json("reading the repo", "");
     const base = typeof about.default_branch === "string" ? about.default_branch : "";
-    if (base === "") throw new SaveError("GitHub didn't say which branch is the repo's default.");
-    const file = await github("reading tallied.yml", `/contents/tallied.yml?ref=${encodeURIComponent(base)}`);
-    if (typeof file.sha !== "string" || typeof file.content !== "string") {
-      throw new SaveError("GitHub didn't give tallied.yml as a file.");
+    if (base === "") throw new GitHubProblem("GitHub didn't say which branch is the repo's default.");
+    // The commit first, then the file at that commit: the file compared, the branch's start and the blob replaced
+    // all come from one state of the repo.
+    const head = await json(
+      "reading the default branch",
+      `/git/ref/heads/${base.split("/").map(encodeURIComponent).join("/")}`,
+    );
+    const commit = (head.object as { sha?: unknown } | undefined)?.sha;
+    if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) {
+      throw new GitHubProblem("GitHub didn't give the default branch's commit.");
     }
-    if (fromBase64(file.content) !== request.original) {
-      throw new SaveError(
+    const file = await json("reading tallied.yml", `/contents/tallied.yml?ref=${commit}`);
+    if (typeof file.sha !== "string" || typeof file.content !== "string") {
+      throw new GitHubProblem("GitHub didn't give tallied.yml as a file.");
+    }
+    const current = fromBase64(file.content);
+    if (current === undefined) {
+      throw new GitHubProblem("GitHub's copy of tallied.yml wasn't readable, so Settings didn't save over it.");
+    }
+    if (current !== request.original) {
+      throw new GitHubProblem(
         "tallied.yml changed on GitHub since Settings opened it, so saving would undo that change. Discard to read it again, then make your edits again.",
       );
     }
-    const head = await github("reading the default branch", `/git/ref/heads/${encodeURIComponent(base)}`);
-    const commit = (head.object as { sha?: unknown } | undefined)?.sha;
-    if (typeof commit !== "string") throw new SaveError("GitHub didn't give the default branch's commit.");
-    const branch = branchName(request.now);
-    await github("making the branch", "/git/refs", {
+    const name = branchName(request.now);
+    await send("making the branch", "/git/refs", {
       method: "POST",
-      body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit }),
+      body: { ref: `refs/heads/${name}`, sha: commit },
+      refused: WRITE_REFUSED,
     });
-    await github("committing tallied.yml", "/contents/tallied.yml", {
+    branch = name;
+    await send("committing tallied.yml", "/contents/tallied.yml", {
       method: "PUT",
-      body: JSON.stringify({ message: COMMIT_MESSAGE, content: toBase64(request.text), sha: file.sha, branch }),
+      body: { message: COMMIT_MESSAGE, content: toBase64(request.text), sha: file.sha, branch: name },
+      refused: WRITE_REFUSED,
     });
-    const pull = await github("opening the pull request", "/pulls", {
+    const pull = await json("opening the pull request", "/pulls", {
       method: "POST",
-      body: JSON.stringify({ title: "Update tallied.yml from Settings", head: branch, base, body: PR_BODY }),
+      body: { title: "Update tallied.yml from Settings", head: name, base, body: PR_BODY },
+      refused: WRITE_REFUSED,
     });
     const url = typeof pull.html_url === "string" ? pull.html_url : "";
-    if (!url.startsWith("https://github.com/"))
-      throw new SaveError("GitHub opened the pull request but gave no address for it.");
+    // Only a page on github.com is linked to.
+    if (!url.startsWith("https://github.com/")) {
+      throw new GitHubProblem(
+        "GitHub opened the pull request but gave no address for it on github.com. Look for it on GitHub.",
+      );
+    }
+    branch = undefined;
     return { ok: true, url };
   } catch (error) {
-    if (error instanceof SaveError) return { ok: false, problem: error.message, signedOut: error.signedOut };
+    if (branch !== undefined) await removeBranch(send, branch);
+    if (error instanceof GitHubProblem) {
+      // A sign-in that ended drops the draft with it (app.tsx's sign out), so the message says the draft is gone.
+      const problem = error.signedOut
+        ? "Your sign-in ended before Settings could save, so the draft wasn't saved. Sign in again to edit Settings."
+        : error.message;
+      return { ok: false, problem, signedOut: error.signedOut };
+    }
+    console.error(error);
     return { ok: false, problem: "Saving didn't work. Try again.", signedOut: false };
+  }
+}
+
+/** Deletes a branch a save made before a later step failed, so a retry doesn't leave one behind each time. */
+async function removeBranch(
+  send: (step: string, path: string, init?: { readonly method?: string }) => Promise<unknown>,
+  branch: string,
+): Promise<void> {
+  try {
+    await send("removing the unused branch", `/git/refs/heads/${branch}`, { method: "DELETE" });
+  } catch {
+    // Left on GitHub, where it can be deleted by hand; the save's own problem is what the page shows.
   }
 }
 
@@ -134,7 +135,7 @@ export function toBase64(text: string): string {
   return btoa(binary);
 }
 
-/** GitHub's base64 (with line breaks) as UTF-8 text; undefined when it isn't base64. */
+/** GitHub's base64 (with line breaks) as UTF-8 text; undefined when it isn't base64 or UTF-8. */
 export function fromBase64(content: string): string | undefined {
   try {
     const binary = atob(content.replace(/\s/g, ""));

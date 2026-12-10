@@ -32,7 +32,30 @@ describe("tallied.yml's diff", () => {
     ).toEqual(["fold 2", "3,4,5,five,6,7", "fold 3"]);
   });
 
-  test("shows a very large file as replaced whole, rather than working out every pair of lines", () => {
+  test("sets aside the lines both share at the start and end, so a one-line edit to a long file stays one line", () => {
+    const long = Array.from({ length: 5000 }, (_, i) => `key${i}: ${i}`).join("\n");
+    const lines = lineDiff(long, long.replace("key2500: 2500", "key2500: changed"));
+    expect(lines.filter((line) => line.kind !== "same").map((line) => [line.kind, line.text, line.line])).toEqual([
+      ["removed", "key2500: 2500", 2501],
+      ["added", "key2500: changed", 2501],
+    ]);
+    expect(lines).toHaveLength(5001);
+  });
+
+  test("handles no change, changes at the first and last line, an empty side, and two changes apart", () => {
+    expect(diffParts(lineDiff("a\nb\n", "a\nb\n"))).toEqual([{ folded: 2 }]);
+    expect(kinds("a\nb\nc\n", "A\nb\nC\n")).toEqual(["r a", "a A", "s b", "r c", "a C"]);
+    expect(kinds("", "a\n")).toEqual(["r ", "a a"]);
+    const apart = ["x", "1", "2", "3", "4", "5", "6", "y"].join("\n");
+    const parts = diffParts(lineDiff(apart, apart.replace("x", "X").replace("y", "Y")));
+    expect(parts.map((part) => ("folded" in part ? `fold ${part.folded}` : part.lines.length))).toEqual([
+      4,
+      "fold 2",
+      4,
+    ]);
+  });
+
+  test("shows a very large changed middle as replaced whole, rather than working out every pair of lines", () => {
     const big = (mark: string) => Array.from({ length: 2500 }, (_, i) => `${mark}${i}`).join("\n");
     const lines = lineDiff(big("a"), big("b"));
     expect(lines.filter((line) => line.kind === "removed")).toHaveLength(2500);

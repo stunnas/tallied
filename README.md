@@ -192,8 +192,9 @@ library, are counted apart, so one big paste doesn't swamp your languages.
 ## Your privacy
 
 - Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo: its
-  `tallied` branch and Pages site, and, on scheduled runs, re-enabling its own workflow so the daily schedule is less
-  likely to pause. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
+  `tallied` branch and Pages site, on scheduled runs re-enabling its own workflow so the daily schedule is less
+  likely to pause, and, when you save from the dashboard's Settings, a `tallied/settings-…` branch and a pull request
+  for you to merge. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
 - The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
   published: before each publish, a leak test checks every file and stops the run if one would. The one exception is
@@ -201,7 +202,8 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
 - If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser tab for at
-  most 8 hours ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
+  most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs
+  ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
 - On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
 - Private work still counts in full, in every total.
 
@@ -603,7 +605,9 @@ paste, the widths, its script loaded only there and a fallback when it can't loa
 `github.io` address with GitHub mocked: no Sign in without a Worker, none kept in a framed page, a page opened by
 another or a browser that blocks storage (which says why it can't sign in), Sign in leaving with a one-time code the
 tab keeps, no token taken from a sign-in the tab didn't start, the draft, its edits,
-GitHub's failures, and Sign out with the answers that come back after it), the page's title and focus as it changes, alt
+GitHub's failures, Sign out with the answers that come back after it, and Review and save: offered only for a changed
+draft the run would take, the changes, saving as a pull request on a new branch, refusing a file changed on GitHub
+since it opened, a sign-in that ends while saving, Back to editing, and focus as each ends), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
@@ -650,7 +654,10 @@ What the page can't guard against:
   every Pages site on your account.
 - The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
 
-Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours.
+Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours, but there it can write
+the repo's contents and open pull requests, as Save does. Requiring a pull request on your default branch (the
+template's README, "Lock it down") means a stolen token could at most open one, not change `tallied.yml` or the
+workflow directly.
 
 ## Design tokens
 

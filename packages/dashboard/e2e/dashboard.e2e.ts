@@ -1126,7 +1126,12 @@ interface GitHubAnswer {
   readonly wait?: Promise<void>;
   /** tallied.yml as Save reads it again from the default branch, when someone changed it there since. */
   readonly changedOnGitHub?: string;
+  /** A status one of Save's steps answers instead, by its method and path ("PUT /contents/tallied.yml"). */
+  readonly saveFails?: { readonly at: string; readonly status: number };
 }
+
+// The default branch's commit, as the mocked GitHub gives it.
+const COMMIT = "c0ffee".padEnd(40, "0");
 
 /** A request Save made to GitHub: its method, its path under the repo, and its JSON body. */
 interface SaveCall {
@@ -1161,15 +1166,21 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
       const body = request.postData();
       saves.push({ method: request.method(), path, body: body === null ? undefined : JSON.parse(body) });
       const key = `${request.method()} ${path}`;
+      if (answer.saveFails !== undefined && key === answer.saveFails.at) {
+        return route.fulfill({ status: answer.saveFails.status, body: "" });
+      }
       const file = answer.changedOnGitHub ?? answer.body ?? TALLIED_YML;
       const answers: Record<string, unknown> = {
         "GET ": { default_branch: "main" },
-        "GET /contents/tallied.yml?ref=main": { sha: "filesha", content: Buffer.from(file).toString("base64") },
-        "GET /git/ref/heads/main": { object: { sha: "commitsha" } },
+        "GET /git/ref/heads/main": { object: { sha: COMMIT } },
+        [`GET /contents/tallied.yml?ref=${COMMIT}`]: { sha: "filesha", content: Buffer.from(file).toString("base64") },
         "POST /git/refs": {},
         "PUT /contents/tallied.yml": {},
         "POST /pulls": { html_url: "https://github.com/octo-cat/stats/pull/7" },
       };
+      if (request.method() === "DELETE" && path.startsWith("/git/refs/heads/tallied/settings-")) {
+        return route.fulfill({ status: 204, body: "" });
+      }
       return key in answers
         ? route.fulfill({ status: key.startsWith("GET") ? 200 : 201, json: answers[key] })
         : route.fulfill({ status: 404, body: "" });
@@ -1283,6 +1294,8 @@ test.describe("Settings", () => {
     expect(page.url()).not.toContain("tallied-token");
     await page.goForward();
     expect(asked).toEqual([{ auth: `Bearer ${TOKEN}` }]);
+    // Signing in and opening the draft write nothing to the repo.
+    expect(asked.saves).toEqual([]);
     await section(page, "Advanced").click();
     await expect(page.getByLabel("Excluded path 1", { exact: true })).toHaveValue("docs/**");
     // A reload keeps the sign-in in this tab; Sign out forgets it.
@@ -1371,6 +1384,7 @@ test.describe("Settings", () => {
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await expect(page.getByRole("alert")).toHaveCount(0);
     expect(asked).toHaveLength(2);
+    expect(asked.saves).toEqual([]);
   });
 
   test("signs out when the sign-in has ended, and forgets it", async ({ page }) => {
@@ -1514,6 +1528,7 @@ test.describe("Settings", () => {
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
     expect(asked).toHaveLength(2);
+    expect(asked.saves).toEqual([]);
     expect(problems).toEqual([]);
   });
 
@@ -1614,14 +1629,16 @@ test.describe("Settings", () => {
     await expect(diff).toContainText("6 unchanged lines");
     await page.getByRole("button", { name: "Save as pull request" }).click();
     await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    // The review's buttons have gone, so focus is on the message that took their place.
+    await expect(page.getByRole("status").filter({ hasText: "Saved as a pull request." })).toBeFocused();
     await expect(page.getByRole("link", { name: "Open the pull request" })).toHaveAttribute(
       "href",
       "https://github.com/octo-cat/stats/pull/7",
     );
     expect(asked.saves.map((call) => `${call.method} ${call.path}`)).toEqual([
       "GET ",
-      "GET /contents/tallied.yml?ref=main",
       "GET /git/ref/heads/main",
+      `GET /contents/tallied.yml?ref=${COMMIT}`,
       "POST /git/refs",
       "PUT /contents/tallied.yml",
       "POST /pulls",
@@ -1646,6 +1663,44 @@ test.describe("Settings", () => {
     await page.getByRole("button", { name: "Save as pull request" }).click();
     await expect(page.getByRole("alert")).toContainText("tallied.yml changed on GitHub since Settings opened it");
     expect(asked.saves.filter((call) => call.method !== "GET")).toEqual([]);
+  });
+
+  test("a sign-in that ends while saving signs out and says the draft wasn't saved, and the message stays", async ({
+    page,
+  }) => {
+    const asked = await signIn(page, { saveFails: { at: "POST /git/refs", status: 401 } });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByRole("alert")).toContainText("Your sign-in ended before Settings could save");
+    await expect(page.getByRole("button", { name: "Sign in to edit" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+    // Still there once the page has settled after signing out.
+    await expect(page.getByRole("status").first()).toHaveText("Published settings · read-only");
+    await expect(page.getByRole("alert")).toContainText("the draft wasn't saved");
+    expect(asked.saves.filter((call) => call.method === "PUT" || call.path === "/pulls")).toEqual([]);
+  });
+
+  test("a step that fails says so, removes the branch it made, and offers Review and save again", async ({ page }) => {
+    const asked = await signIn(page, { saveFails: { at: "PUT /contents/tallied.yml", status: 403 } });
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByRole("alert")).toContainText("GitHub refused committing tallied.yml");
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+    expect(asked.saves.at(-1)?.method).toBe("DELETE");
+    await expect(page.getByRole("button", { name: "Review and save" })).toBeVisible();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+  });
+
+  test("Discard while reviewing drops the review with the draft and reads the file again", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toHaveCount(0);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
   });
 
   test("Back to editing returns to the sections with the draft as it was", async ({ page }) => {

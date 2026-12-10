@@ -2,7 +2,7 @@
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
 // when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only,
-// except that the repo's owner can sign in to Settings and edit tallied.yml as a draft.
+// except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it as a pull request.
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card

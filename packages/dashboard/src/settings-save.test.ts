@@ -7,40 +7,50 @@ const TOKEN = `ghu_${"Test".repeat(8)}`;
 const REPO = "https://api.github.com/repos/octo-cat/stats";
 const ORIGINAL = "# My settings ✓\nschemaVersion: 0.9.0\n";
 const NOW = new Date(Date.UTC(2026, 11, 10, 9, 8, 7));
+const COMMIT = "c0ffee".padEnd(40, "0");
+const BRANCH = "tallied/settings-20261210-090807";
 
 interface Call {
   readonly method: string;
-  readonly url: string;
+  readonly path: string;
   readonly body: unknown;
   readonly auth: string | undefined;
 }
 
-/** A GitHub holding `content` as tallied.yml on main; `fail` makes one step answer a status, or throw. */
-function github(content = ORIGINAL, fail: { readonly at?: string; readonly status?: number | "throw" } = {}) {
+/** What one step answers instead of the usual: a status, a body, or a throw. */
+type Override = number | "throw" | { readonly body: string };
+
+/** A GitHub holding `content` as tallied.yml on `base`; `steps` makes a step (by method and path) answer otherwise. */
+function github(content = ORIGINAL, steps: Record<string, Override> = {}, base = "main") {
   const calls: Call[] = [];
   const fetcher = (async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
+    const path = url.replace(REPO, "");
     const headers = init.headers as Record<string, string>;
     calls.push({
       method,
-      url,
+      path,
       body: init.body === undefined ? undefined : JSON.parse(String(init.body)),
       auth: headers.authorization,
     });
-    const key = `${method} ${url.replace(REPO, "")}`;
-    if (fail.at !== undefined && key.startsWith(fail.at)) {
-      if (fail.status === "throw") throw new Error("offline");
-      return new Response("", { status: fail.status ?? 500 });
-    }
-    if (key === "GET ") return Response.json({ default_branch: "main" });
-    if (key === "GET /contents/tallied.yml?ref=main")
-      return Response.json({ sha: "filesha", content: toBase64(content).replace(/(.{60})/g, "$1\n") });
-    if (key === "GET /git/ref/heads/main") return Response.json({ object: { sha: "commitsha" } });
-    if (key === "POST /git/refs") return Response.json({}, { status: 201 });
-    if (key === "PUT /contents/tallied.yml") return Response.json({}, { status: 201 });
-    if (key === "POST /pulls")
-      return Response.json({ html_url: "https://github.com/octo-cat/stats/pull/7" }, { status: 201 });
-    return new Response("unexpected", { status: 500 });
+    const key = `${method} ${path}`;
+    const override = Object.entries(steps).find(([at]) => key.startsWith(at))?.[1];
+    if (override === "throw") throw new Error("offline");
+    if (typeof override === "number") return new Response("", { status: override });
+    if (override !== undefined) return new Response(override.body);
+    const answers: Record<string, unknown> = {
+      "GET ": { default_branch: base },
+      [`GET /git/ref/heads/${base}`]: { object: { sha: COMMIT } },
+      [`GET /contents/tallied.yml?ref=${COMMIT}`]: {
+        sha: "filesha",
+        content: toBase64(content).replace(/(.{60})/g, "$1\n"),
+      },
+      "POST /git/refs": {},
+      "PUT /contents/tallied.yml": {},
+      "POST /pulls": { html_url: "https://github.com/octo-cat/stats/pull/7" },
+      [`DELETE /git/refs/heads/${BRANCH}`]: {},
+    };
+    return key in answers ? Response.json(answers[key]) : new Response("unexpected", { status: 500 });
   }) as unknown as typeof fetch;
   return { calls, fetcher };
 }
@@ -52,54 +62,102 @@ const request = (text = `${ORIGINAL}timezone: Europe/Berlin\n`) => ({
   text,
   now: NOW,
 });
+const steps = (calls: readonly Call[]) => calls.map((call) => `${call.method} ${call.path}`);
+const problemOf = (result: Awaited<ReturnType<typeof saveAsPullRequest>>) => (result.ok ? "" : result.problem);
 
 describe("saving Settings' draft", () => {
-  test("makes a branch from the default branch, commits tallied.yml to it, and opens a pull request", async () => {
+  test("reads the branch's commit and the file at it, then makes a branch, commits tallied.yml and opens a pull request", async () => {
     const gh = github();
     expect(await saveAsPullRequest(request(), gh.fetcher)).toEqual({
       ok: true,
       url: "https://github.com/octo-cat/stats/pull/7",
     });
-    expect(gh.calls.map((call) => `${call.method} ${call.url.replace(REPO, "")}`)).toEqual([
+    expect(steps(gh.calls)).toEqual([
       "GET ",
-      "GET /contents/tallied.yml?ref=main",
       "GET /git/ref/heads/main",
+      `GET /contents/tallied.yml?ref=${COMMIT}`,
       "POST /git/refs",
       "PUT /contents/tallied.yml",
       "POST /pulls",
     ]);
     const [, , , ref, put, pull] = gh.calls;
-    expect(ref?.body).toEqual({ ref: "refs/heads/tallied/settings-20261210-090807", sha: "commitsha" });
+    expect(ref?.body).toEqual({ ref: `refs/heads/${BRANCH}`, sha: COMMIT });
     const commit = put?.body as { content: string; sha: string; branch: string };
     expect(fromBase64(commit.content)).toBe(`${ORIGINAL}timezone: Europe/Berlin\n`);
-    expect([commit.sha, commit.branch]).toEqual(["filesha", "tallied/settings-20261210-090807"]);
-    expect(pull?.body).toMatchObject({ head: "tallied/settings-20261210-090807", base: "main" });
+    expect([commit.sha, commit.branch]).toEqual(["filesha", BRANCH]);
+    expect(pull?.body).toMatchObject({ head: BRANCH, base: "main" });
     // The token goes to api.github.com with every call, and nowhere else.
-    expect(gh.calls.every((call) => call.auth === `Bearer ${TOKEN}` && call.url.startsWith(REPO))).toBe(true);
+    expect(gh.calls.every((call) => call.auth === `Bearer ${TOKEN}`)).toBe(true);
+  });
+
+  test("keeps a default branch's slashes in its ref's path", async () => {
+    const gh = github(ORIGINAL, {}, "release/v2");
+    expect((await saveAsPullRequest(request(), gh.fetcher)).ok).toBe(true);
+    expect(steps(gh.calls)[1]).toBe("GET /git/ref/heads/release/v2");
   });
 
   test("writes nothing when tallied.yml changed on GitHub since the draft was opened", async () => {
     const gh = github("schemaVersion: 0.9.0\n# someone else's edit\n");
     const result = await saveAsPullRequest(request(), gh.fetcher);
-    expect(result).toMatchObject({ ok: false, signedOut: false });
-    expect(result.ok ? "" : result.problem).toContain("changed on GitHub since Settings opened it");
+    expect(problemOf(result)).toContain("changed on GitHub since Settings opened it");
     expect(gh.calls.filter((call) => call.method !== "GET")).toEqual([]);
   });
 
-  test("a refused token signs the page out; each other failure says what to do, naming no value", async () => {
-    for (const [at, status, problem, signedOut] of [
-      ["GET ", 401, "Your sign-in has ended", true],
-      ["POST /git/refs", 403, "GitHub refused making the branch: check the sign-in App can write", false],
-      ["PUT /contents", 404, "GitHub refused committing tallied.yml", false],
-      ["POST /pulls", 422, "GitHub answered 422 to opening the pull request", false],
-      ["GET /git/ref", "throw", "GitHub couldn't be reached", false],
+  test("a sign-in that ends says the draft wasn't saved, and signs the page out", async () => {
+    const result = await saveAsPullRequest(request(), github(ORIGINAL, { "POST /git/refs": 401 }).fetcher);
+    expect(result).toEqual({
+      ok: false,
+      problem:
+        "Your sign-in ended before Settings could save, so the draft wasn't saved. Sign in again to edit Settings.",
+      signedOut: true,
+    });
+  });
+
+  test("each other failure says what to do, names no value, and writes nothing after the step that failed", async () => {
+    for (const [at, override, problem] of [
+      ["GET /git/ref", 404, "GitHub refused reading the default branch: check the sign-in App is installed"],
+      ["POST /git/refs", 403, "GitHub refused making the branch: check the sign-in App can write"],
+      ["GET /contents", "throw", "GitHub couldn't be reached"],
+      ["GET ", { body: "<html>" }, "GitHub's answer to reading the repo wasn't readable"],
+      ["GET ", { body: "{}" }, "GitHub didn't say which branch is the repo's default"],
+      ["GET /git/ref", { body: '{"object":{"sha":"not a sha"}}' }, "GitHub didn't give the default branch's commit"],
+      ["GET /contents", { body: '{"sha":"filesha"}' }, "GitHub didn't give tallied.yml as a file"],
+      [
+        "GET /contents",
+        { body: '{"sha":"filesha","content":"not base64!"}' },
+        "GitHub's copy of tallied.yml wasn't readable",
+      ],
     ] as const) {
-      const result = await saveAsPullRequest(request(), github(ORIGINAL, { at, status }).fetcher);
-      expect([at, result.ok, result.ok ? undefined : result.signedOut]).toEqual([at, false, signedOut]);
-      const text = result.ok ? "" : result.problem;
-      expect([at, text.includes(problem)]).toEqual([at, true]);
-      expect(text).not.toContain(TOKEN);
+      const gh = github(ORIGINAL, { [at]: override });
+      const result = await saveAsPullRequest(request(), gh.fetcher);
+      expect([at, problemOf(result).includes(problem)]).toEqual([at, true]);
+      expect(problemOf(result)).not.toContain(TOKEN);
+      expect([at, gh.calls.filter((call) => call.method !== "GET" && !call.path.startsWith("/git/refs"))]).toEqual([
+        at,
+        [],
+      ]);
     }
+  });
+
+  test("removes the branch it made when a later step fails, so a retry leaves none behind", async () => {
+    for (const [at, override, problem] of [
+      ["PUT /contents", 409, "GitHub answered 409 to committing tallied.yml"],
+      ["POST /pulls", 422, "GitHub answered 422 to opening the pull request"],
+      ["POST /pulls", { body: '{"html_url":"javascript:alert(1)"}' }, "gave no address for it on github.com"],
+      ["POST /pulls", { body: '{"html_url":"https://evil.example/pull/7"}' }, "gave no address for it on github.com"],
+    ] as const) {
+      const gh = github(ORIGINAL, { [at]: override });
+      const result = await saveAsPullRequest(request(), gh.fetcher);
+      expect([at, problemOf(result).includes(problem)]).toEqual([at, true]);
+      expect([at, steps(gh.calls).at(-1)]).toEqual([at, `DELETE /git/refs/heads/${BRANCH}`]);
+    }
+  });
+
+  test("still says why it failed when removing the branch fails too", async () => {
+    const gh = github(ORIGINAL, { "PUT /contents": 500, "DELETE ": 500 });
+    expect(problemOf(await saveAsPullRequest(request(), gh.fetcher))).toContain(
+      "GitHub answered 500 to committing tallied.yml",
+    );
   });
 
   test("on an address that isn't github.io, asks nothing", async () => {
@@ -112,7 +170,7 @@ describe("saving Settings' draft", () => {
 
 describe("the helpers", () => {
   test("a branch named by the time, in UTC", () => {
-    expect(branchName(NOW)).toBe("tallied/settings-20261210-090807");
+    expect(branchName(NOW)).toBe(BRANCH);
   });
 
   test("base64 that keeps UTF-8 both ways, GitHub's line breaks included, and refuses what isn't", () => {
@@ -120,5 +178,7 @@ describe("the helpers", () => {
     expect(fromBase64(toBase64(text))).toBe(text);
     expect(fromBase64(toBase64("a: 1\n").replace(/(.{2})/g, "$1\n"))).toBe("a: 1\n");
     expect(fromBase64("not base64!")).toBeUndefined();
+    // Bytes that aren't UTF-8.
+    expect(fromBase64(btoa("\xff\xfe"))).toBeUndefined();
   });
 });

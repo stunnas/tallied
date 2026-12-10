@@ -8,7 +8,7 @@
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
-import { type DiffLine, diffParts, lineDiff } from "./settings-diff.ts";
+import { diffParts, lineDiff } from "./settings-diff.ts";
 import {
   changed,
   type Draft,
@@ -21,6 +21,7 @@ import {
   type Shown,
 } from "./settings-draft.ts";
 import { remoteConfig } from "./settings-remote.ts";
+import { Diff } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
 import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
@@ -81,7 +82,7 @@ function summary(section: Section, shown: Shown): string {
 }
 
 /** A button on the page's glass, as the header's menus are: a pill with its label. */
-const BUTTON = `${TOUCH} glass cursor-pointer justify-center rounded-full px-5 type-label text-text wide:h-tab`;
+const BUTTON = `${TOUCH} glass cursor-pointer justify-center rounded-full px-5 type-label text-text wide:h-tab aria-disabled:cursor-wait`;
 
 export default function Settings({
   file,
@@ -104,6 +105,7 @@ export default function Settings({
   // Reading tallied.yml from GitHub once signed in: what went wrong, if anything (with where the file is wrong, when
   // the run would refuse it), so the page says so and doesn't ask again until the reader does.
   const [reading, setReading] = useState<Reading>("idle");
+  const [saving, setSaving] = useState<Saving>("idle");
   const { session, isCurrent, onSignOut } = signIn;
   useEffect(() => {
     if (session === undefined || draft !== undefined || reading !== "idle") return;
@@ -160,16 +162,18 @@ export default function Settings({
   const signOut = () => {
     onSignOut();
     setReading("idle");
+    // A save that was under way or shown goes with the draft.
+    setSaving("idle");
     toHeading();
   };
-  const [saving, setSaving] = useState<Saving>("idle");
-  // A draft dropped (Discard, Sign out) drops the save with it.
-  useEffect(() => {
-    if (draft === undefined) setSaving("idle");
-  }, [draft]);
+  // Saving moves focus on its own only to what replaced the control that had it: the review's heading when it opens,
+  // the saved message when the PR is open, and the page's heading when saving fails.
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const savedBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (saving === "review") reviewHeading.current?.focus();
+    else if (typeof saving === "object" && "url" in saving) savedBox.current?.focus();
+    else if (typeof saving === "object") heading.current?.focus();
   }, [saving]);
   const saved = typeof saving === "object" && "url" in saving ? saving : undefined;
   const canSave =
@@ -179,6 +183,7 @@ export default function Settings({
     changed(draft) &&
     saved?.text !== draft.text;
   const save = (from: Draft, signedIn: Session) => {
+    if (saving === "saving") return;
     setSaving("saving");
     void saveAsPullRequest({
       site: siteOf(here()),
@@ -201,6 +206,14 @@ export default function Settings({
         setSaving({ problem: "Saving didn't work. Try again." });
       });
   };
+  // The changes to review, worked out once per draft rather than on every render of the review.
+  const reviewing = saving === "review" || saving === "saving";
+  const original = draft?.original;
+  const text = draft?.text;
+  const changes = useMemo(
+    () => (reviewing && original !== undefined && text !== undefined ? diffParts(lineDiff(original, text)) : undefined),
+    [reviewing, original, text],
+  );
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
   const edit: OnEdit = (edits) => onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   const titleId = "settings-section";
@@ -226,6 +239,7 @@ export default function Settings({
               className={BUTTON}
               onClick={() => {
                 onDraft(() => undefined);
+                setSaving("idle");
                 toHeading();
               }}
             >
@@ -271,9 +285,14 @@ export default function Settings({
         />
       ) : null}
       {saved === undefined ? null : (
-        <div role="status" className="flex max-w-problem flex-col gap-2 rounded-lg border border-border bg-card p-5">
+        <div
+          ref={savedBox}
+          tabIndex={-1}
+          role="status"
+          className="flex max-w-problem flex-col gap-3 rounded-lg border border-border bg-card p-5"
+        >
           <p className="type-label">Saved as a pull request. The run uses it once you merge it on GitHub.</p>
-          <a href={saved.url} className="type-label text-accent underline">
+          <a href={saved.url} className={`${BUTTON} self-start no-underline`}>
             Open the pull request
           </a>
         </div>
@@ -284,12 +303,13 @@ export default function Settings({
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
-          <Diff lines={lineDiff(draft.original, draft.text)} />
+          <Diff parts={changes ?? []} labelledBy="settings-review" />
           <div className="flex flex-wrap gap-3">
+            {/* aria-disabled rather than disabled while saving, so focus stays here and "Saving…" is heard. */}
             <button
               type="button"
               className={BUTTON}
-              disabled={saving === "saving"}
+              aria-disabled={saving === "saving"}
               onClick={() => save(draft, session)}
             >
               {saving === "saving" ? "Saving…" : "Save as pull request"}
@@ -297,8 +317,9 @@ export default function Settings({
             <button
               type="button"
               className={BUTTON}
-              disabled={saving === "saving"}
+              aria-disabled={saving === "saving"}
               onClick={() => {
+                if (saving === "saving") return;
                 setSaving("idle");
                 toHeading();
               }}
@@ -371,41 +392,6 @@ function DraftStatus({
     <p role="status" className="type-label-mono text-muted">
       {text}
     </p>
-  );
-}
-
-/** tallied.yml's changes: removed and added lines, marked by sign and by name, not by colour alone. */
-function Diff({ lines }: { readonly lines: readonly DiffLine[] }) {
-  return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card p-5">
-      <ol className="flex min-w-max flex-col type-label-mono">
-        {diffParts(lines).map((part, index) =>
-          "folded" in part ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: parts are rebuilt whole from the same text each time.
-            <li key={index} className="py-2 text-muted">
-              {part.folded === 1 ? "1 unchanged line" : `${part.folded} unchanged lines`}
-            </li>
-          ) : (
-            part.lines.map((line) => (
-              <li
-                key={`${line.kind} ${line.line}`}
-                className={`flex gap-3 whitespace-pre ${line.kind === "same" ? "text-muted" : "text-text"}`}
-              >
-                <span aria-hidden="true" className="w-4 shrink-0">
-                  {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
-                </span>
-                <span className="sr-only">
-                  {line.kind === "added" ? "Added: " : line.kind === "removed" ? "Removed: " : ""}
-                </span>
-                <span className={line.kind === "removed" ? "line-through" : ""}>
-                  {line.text === "" ? " " : line.text}
-                </span>
-              </li>
-            ))
-          ),
-        )}
-      </ol>
-    </div>
   );
 }
 
