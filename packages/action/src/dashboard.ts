@@ -138,7 +138,7 @@ export function signInFile(address: string | undefined): { readonly file?: Outpu
   try {
     url = new URL(value);
   } catch {
-    return { warning: "TALLIED_SIGN_IN_URL isn't an address, so dashboard/sign-in.json wasn't published." };
+    return { warning: `TALLIED_SIGN_IN_URL isn't an address, so ${SIGN_IN_FILE} wasn't published.` };
   }
   if (
     url.protocol !== "https:" ||
@@ -147,13 +147,13 @@ export function signInFile(address: string | undefined): { readonly file?: Outpu
     url.search !== "" ||
     url.hash !== "" ||
     url.pathname !== "/" ||
+    url.port !== "" ||
     // An empty query or fragment parses away, so the text itself is checked too.
     /[?#]/.test(value) ||
     url.origin.length > MAX_SIGN_IN_ADDRESS
   ) {
     return {
-      warning:
-        "TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so dashboard/sign-in.json wasn't published.",
+      warning: `TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so ${SIGN_IN_FILE} wasn't published.`,
     };
   }
   return { file: { path: SIGN_IN_FILE, text: `${JSON.stringify({ url: url.origin })}\n` } };

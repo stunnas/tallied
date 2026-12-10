@@ -492,6 +492,8 @@ describe("where the dashboard signs in", () => {
       // An empty query or fragment parses away; the text still isn't a plain address.
       "https://tallied-sign-in.octo-cat.workers.dev/?",
       "https://tallied-sign-in.octo-cat.workers.dev/#",
+      // A workers.dev address never has a port.
+      "https://tallied-sign-in.octo-cat.workers.dev:8443",
     ]) {
       const result = signInFile(value);
       expect([value, result.file]).toEqual([value, undefined]);
@@ -507,6 +509,11 @@ describe("where the dashboard signs in", () => {
     const origin = (length: number) => `https://${"a".repeat(length - "https://".length - ".dev".length)}.dev`;
     expect(origin(200).length).toBe(200);
     expect(signInFile(origin(200)).file?.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
-    expect(signInFile(origin(201)).file).toBeUndefined();
+    const tooLong = signInFile(origin(201));
+    expect(tooLong.file).toBeUndefined();
+    expect(tooLong.warning).toContain("TALLIED_SIGN_IN_URL");
+    expect(tooLong.warning).not.toContain(origin(201));
+    // What's measured is what's published: a trailing slash past the limit is fine.
+    expect(signInFile(`${origin(200)}/`).file?.text).toBe(`${JSON.stringify({ url: origin(200) })}\n`);
   });
 });

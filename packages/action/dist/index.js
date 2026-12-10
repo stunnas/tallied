@@ -33237,11 +33237,11 @@ function signInFile(address) {
   try {
     url = new URL(value);
   } catch {
-    return { warning: "TALLIED_SIGN_IN_URL isn't an address, so dashboard/sign-in.json wasn't published." };
+    return { warning: `TALLIED_SIGN_IN_URL isn't an address, so ${SIGN_IN_FILE} wasn't published.` };
   }
-  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "" || url.pathname !== "/" || /[?#]/.test(value) || url.origin.length > MAX_SIGN_IN_ADDRESS) {
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "" || url.pathname !== "/" || url.port !== "" || /[?#]/.test(value) || url.origin.length > MAX_SIGN_IN_ADDRESS) {
     return {
-      warning: "TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so dashboard/sign-in.json wasn't published."
+      warning: `TALLIED_SIGN_IN_URL isn't a plain https address (such as https://tallied-sign-in.<you>.workers.dev), so ${SIGN_IN_FILE} wasn't published.`
     };
   }
   return { file: { path: SIGN_IN_FILE, text: `${JSON.stringify({ url: url.origin })}
