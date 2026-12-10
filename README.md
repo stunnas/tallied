@@ -690,12 +690,13 @@ uses.
 
 A release follows every merged fix or feature, so a site is never left waiting on one; docs, tests and chores wait
 for the next. While Tallied is below 1.0, a feature raises the middle number (0.6.0 to 0.7.0), a fix the last (0.6.0
-to 0.6.1), and anything marked breaking (`feat!:`) the middle one too. [CHANGELOG.md](CHANGELOG.md) lists each
+to 0.6.1), and anything marked breaking with `!` (`feat!:`, `fix!:`, even `docs!:`) the middle one too. [CHANGELOG.md](CHANGELOG.md) lists each
 release's changes:
 
-1. The fix or feature PR adds its own entry to `CHANGELOG.md`, under the version it will ship as, with an "Update"
-   heading saying what a site must do when moving to it asks anything of the site.
-2. Once it's merged, `bun run release` on `main` works out that version from the commits since the last tag and
+1. The fix or feature PR adds its own entry to `CHANGELOG.md`, under the version it will ship as, and, when moving
+   to that version asks something of a site, an "Update" heading saying what.
+2. Once it's merged, `bun run release` on `main` works out that version from the commits since the latest release
+   tag on GitHub and
    checks that `main` matches GitHub's, that `CHANGELOG.md` has the version's section, that CI passed on that exact
    commit, and that the tag isn't on GitHub yet. It reads git and GitHub but tags and pushes nothing; `bun run
    release --push` then makes the annotated tag, pushes it as a new tag and makes the release's GitHub page from the
@@ -705,7 +706,8 @@ release's changes:
    ([`template/.github/dependabot.yml`](template/.github/dependabot.yml)), or sooner when its owner moves it by hand.
 
 Only a repo admin can create, move or delete a `v*` tag: the repo's ruleset blocks everyone else. `bun run release`
-only ever creates a new tag, so a version names the same code for good. `bun run release --page vX.Y.Z --push` makes a missing GitHub page for a tag
+only ever creates a new tag, so it never changes what a version names; and sites pin a release by its commit's SHA,
+so even a tag moved by hand can't change what they run. `bun run release --page vX.Y.Z --push` makes a missing GitHub page for a tag
 that already exists, from its changelog section.
 
 ## License

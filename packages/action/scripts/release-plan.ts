@@ -143,6 +143,11 @@ export interface ReleaseState {
   readonly tag: string;
   /** Whether the tag already exists on GitHub. */
   readonly tagExists: boolean;
+  /**
+   * The commit a tag of that name on this machine points to, if there is one: left by a --push whose push failed. On
+   * `head` it's pushed as it is; anywhere else it's in the way.
+   */
+  readonly localTag: string | undefined;
   readonly notes: string | undefined;
   /** The latest CI run of a push to main on this commit: its status and conclusion, or undefined when there's none. */
   readonly ci: { readonly status: string; readonly conclusion: string } | undefined;
@@ -157,6 +162,11 @@ export function releaseProblems(state: ReleaseState): string[] {
     ...(state.head === state.originHead ? [] : ["main isn't the same commit as GitHub's main"]),
     ...(state.notes === undefined ? [`CHANGELOG.md has no section for ${state.tag}`] : []),
     ...(state.tagExists ? [`${state.tag} already exists on GitHub`] : []),
+    ...(state.localTag !== undefined && state.localTag !== state.head
+      ? [
+          `a ${state.tag} on this machine points at ${state.localTag.slice(0, 7)}: remove it with git tag -d ${state.tag}`,
+        ]
+      : []),
     ...(ci === undefined
       ? [`CI hasn't run on ${state.head.slice(0, 7)}'s push to main`]
       : ci.status === "completed" && ci.conclusion === "success"
@@ -173,4 +183,30 @@ export function remoteTags(lsRemote: string): string[] {
     .filter((ref) => ref.startsWith("refs/tags/"))
     .map((ref) => ref.slice("refs/tags/".length))
     .filter((tag) => parseTag(tag) !== undefined);
+}
+
+/** A CI run's status and conclusion. */
+export interface CiRun {
+  readonly status: string;
+  readonly conclusion: string;
+  readonly url: string;
+}
+
+/**
+ * The CI run in `gh run list --json status,conclusion,url --jq '.[0] // empty'` output, or undefined when there's none
+ * (an empty answer, `null`, or anything not shaped like a run).
+ */
+export function ciRunOf(text: string): CiRun | undefined {
+  if (text.trim() === "") return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== "object" || value === null) return undefined;
+  const { status, conclusion, url } = value as Record<string, unknown>;
+  return typeof status === "string" && typeof conclusion === "string" && typeof url === "string"
+    ? { status, conclusion, url }
+    : undefined;
 }

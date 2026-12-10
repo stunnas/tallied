@@ -2,7 +2,9 @@
 
 What each release of the Tallied Action changes, newest first, under "Added", "Fixed" and, when a site has to do
 something to move to it, "Update". Each fix or feature PR adds its own entry, under the version it will ship as; the
-README's "Releasing" says which version that is, and how a release is made.
+README's "Releasing" says which version that is, and how a release is made. The sections up to v0.6.0 were written
+from the commits' subjects afterwards, so they carry no "Update" notes; the template's README says what sites set up
+before v0.4.0 had to change.
 
 ## v0.6.0
 

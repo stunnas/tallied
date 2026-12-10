@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   changelogSection,
+  ciRunOf,
   isPrerelease,
   latestTag,
   nextVersion,
@@ -121,6 +122,8 @@ describe("the template's pins of the Action", () => {
       "line 7's comment names no version, not v0.6.0",
     ]);
     expect(pinsIn(workflow("main", "8919080 # v0.6.0")).map((pin) => pin.ref)).toEqual(["main", "8919080"]);
+    // Quoted, as YAML allows.
+    expect(pinsIn(`      - uses: "stunnas/tallied@${SHA}" # v0.6.0\n`)).toEqual([{ line: 1, ref: SHA, tag: "v0.6.0" }]);
   });
 
   test("the repo's template pins one commit and one version at both steps", () => {
@@ -139,9 +142,14 @@ describe("the command's arguments", () => {
   });
 
   test("refuses --page without a tag, so a forgotten tag never becomes a full release, and any other argument", () => {
-    for (const argv of [["--page"], ["--push", "--page"], ["--page", "--push"], ["--page", "latest"], ["--psuh"]]) {
-      expect([argv, parseArgs(argv).ok]).toEqual([argv, false]);
+    const problem = (argv: string[]) => {
+      const args = parseArgs(argv);
+      return args.ok ? "" : args.problem;
+    };
+    for (const argv of [["--page"], ["--push", "--page"], ["--page", "--push"], ["--page", "latest"]]) {
+      expect([argv, problem(argv)]).toEqual([argv, "--page needs a release tag after it, such as --page v0.5.4"]);
     }
+    expect(problem(["--psuh"])).toBe("unknown argument --psuh: use --push and --page vX.Y.Z");
   });
 });
 
@@ -153,6 +161,7 @@ describe("whether a release may go ahead", () => {
     originHead: "a".repeat(40),
     tag: "v0.6.1",
     tagExists: false,
+    localTag: undefined,
     notes: "### Fixed\n\n- A fix",
     ci: { status: "completed", conclusion: "success" },
   };
@@ -189,6 +198,13 @@ describe("whether a release may go ahead", () => {
     ]);
     expect(releaseProblems({ ...ready, ci: undefined })).toEqual(["CI hasn't run on aaaaaaa's push to main"]);
   });
+
+  test("goes ahead with a tag left on this machine on the same commit, and stops on one anywhere else", () => {
+    expect(releaseProblems({ ...ready, localTag: "a".repeat(40) })).toEqual([]);
+    expect(releaseProblems({ ...ready, localTag: "c".repeat(40) })).toEqual([
+      "a v0.6.1 on this machine points at ccccccc: remove it with git tag -d v0.6.1",
+    ]);
+  });
 });
 
 describe("GitHub's tags", () => {
@@ -201,5 +217,19 @@ describe("GitHub's tags", () => {
       "",
     ].join("\n");
     expect(remoteTags(out)).toEqual(["v0.5.4", "v0.6.0"]);
+  });
+});
+
+describe("a CI run from gh", () => {
+  test("reads a run, and counts an empty answer, null or anything else as none", () => {
+    const url = "https://github.com/stunnas/tallied/actions/runs/1";
+    expect(ciRunOf(JSON.stringify({ status: "completed", conclusion: "success", url }))).toEqual({
+      status: "completed",
+      conclusion: "success",
+      url,
+    });
+    for (const text of ["", "\n", "null", "[]", "{}", "not json", '{"status":1}']) {
+      expect([text, ciRunOf(text)]).toEqual([text, undefined]);
+    }
   });
 });
