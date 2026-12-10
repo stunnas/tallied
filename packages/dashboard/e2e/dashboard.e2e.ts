@@ -1154,15 +1154,40 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
   return asked;
 }
 
+// The one-time code of a sign-in the tab started, as Sign in makes it (sign-in.ts).
+const NONCE = "N0nce".repeat(9).slice(0, 43);
+
+/** Where the Worker sends the browser back: the dashboard, with the token, its expiry and the nonce in the fragment. */
+const fromWorker = () =>
+  `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000), nonce: NONCE })}`;
+
+/** Has the tab keep the nonce when the Worker sends it back, as Sign in keeps it before leaving for the Worker. */
+async function started(target: Page | BrowserContext) {
+  await target.addInitScript((nonce) => {
+    try {
+      if (location.hash.includes("tallied-token")) sessionStorage.setItem("tallied.sign-in", nonce);
+    } catch {
+      // Blocked storage: nothing kept, as Sign in couldn't have kept it either.
+    }
+  }, NONCE);
+}
+
 /** Signs in as the Worker would leave it: back at the dashboard with the token in the address's fragment. */
 async function signIn(page: Page, answer: GitHubAnswer = {}) {
   const asked = await onGithubIo(page, answer);
-  const fragment = new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) });
-  await page.goto(`${GITHUB_IO}/dashboard/#${fragment}`);
+  await started(page);
+  await page.goto(fromWorker());
   return asked;
 }
 
 test.describe("Settings", () => {
+  // A test can end while the fake github.io site is still fetching a file for the page; letting the routes go first
+  // keeps a half-answered request from failing the test that's over.
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("shows what the site publishes, read-only, and says what it doesn't publish", async ({ page }) => {
     const problems = watch(page);
     await page.goto("/full/dashboard/#settings");
@@ -1189,15 +1214,26 @@ test.describe("Settings", () => {
     page,
   }) => {
     await onGithubIo(page);
+    const left: string[] = [];
+    await page.route("https://tallied-sign-in.octo-cat.workers.dev/**", (route) => {
+      left.push(route.request().url());
+      return route.fulfill({ contentType: "text/plain", body: "the Worker" });
+    });
     await page.goto(`${GITHUB_IO}/dashboard/#settings`);
-    const signInLink = page.getByRole("link", { name: "Sign in to edit" });
-    await expect(signInLink).toHaveAttribute("href", "https://tallied-sign-in.octo-cat.workers.dev/login");
+    await page.getByRole("button", { name: "Sign in to edit" }).click();
+    await expect(page.getByText("the Worker")).toBeVisible();
+    // It went with a new nonce, which the tab kept for the Worker's answer.
+    const login = new URL(left[0] ?? "");
+    expect(login.origin + login.pathname).toBe("https://tallied-sign-in.octo-cat.workers.dev/login");
+    expect(login.searchParams.get("nonce")).toMatch(/^[\w-]{43}$/);
+    await page.goBack();
+    expect(await page.evaluate(() => sessionStorage.getItem("tallied.sign-in"))).toBe(login.searchParams.get("nonce"));
     // The no-snippet site publishes the empty sign-in file of a site without sign-in.
     const read = page.waitForResponse(/\/no-snippet\/dashboard\/sign-in\.json$/);
     await page.goto("/no-snippet/dashboard/#settings");
     await read;
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Sign in to edit" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign in to edit" })).toHaveCount(0);
   });
 
   test("signs in from the address, clears the token from it, and opens the real tallied.yml as a draft", async ({
@@ -1220,7 +1256,7 @@ test.describe("Settings", () => {
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
-    await expect(page.getByRole("link", { name: "Sign in to edit" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in to edit" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     expect(problems).toEqual([]);
@@ -1228,9 +1264,10 @@ test.describe("Settings", () => {
 
   test("never takes a sign-in into a framed page", async ({ page }) => {
     await onGithubIo(page);
-    const fragment = new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) });
+    // A sign-in this tab started, so being framed is the only reason it isn't taken.
+    await started(page);
     await page.route(`${GITHUB_IO}/frame.html`, (route) =>
-      route.fulfill({ contentType: "text/html", body: `<iframe src="${GITHUB_IO}/dashboard/#${fragment}"></iframe>` }),
+      route.fulfill({ contentType: "text/html", body: `<iframe src="${fromWorker()}"></iframe>` }),
     );
     await page.goto(`${GITHUB_IO}/frame.html`);
     const framed = page.frameLocator("iframe");
@@ -1242,11 +1279,11 @@ test.describe("Settings", () => {
   test("never takes a sign-in into a page another page opened", async ({ page, context }) => {
     // On the whole context, so the page it opens is served the same way.
     await onGithubIo(context);
+    await started(context);
     await page.goto(`${GITHUB_IO}/dashboard/`);
-    const fragment = new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) });
     const [popup] = await Promise.all([
       context.waitForEvent("page"),
-      page.evaluate((href) => void window.open(href), `${GITHUB_IO}/dashboard/#${fragment}`),
+      page.evaluate((href) => void window.open(href), fromWorker()),
     ]);
     await expect(popup.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(popup.getByRole("status")).toHaveText("Published settings · read-only");
@@ -1254,7 +1291,9 @@ test.describe("Settings", () => {
     expect(await popup.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
   });
 
-  test("still starts where the browser blocks storage, signed in for that page only", async ({ page }) => {
+  test("still starts where the browser blocks storage, and Sign in says why it can't sign in there", async ({
+    page,
+  }) => {
     const problems = watch(page);
     await page.addInitScript(() => {
       Object.defineProperty(window, "sessionStorage", {
@@ -1263,19 +1302,32 @@ test.describe("Settings", () => {
         },
       });
     });
+    const left: string[] = [];
+    await page.route("https://tallied-sign-in.octo-cat.workers.dev/**", (route) => {
+      left.push(route.request().url());
+      return route.fulfill({ body: "" });
+    });
     await signIn(page);
-    await expect(draftStatus(page)).toHaveText(/No changes/);
-    await page.reload();
+    // No nonce could be kept, so the token isn't taken.
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await page.getByRole("button", { name: "Sign in to edit" }).click();
+    await expect(page.getByRole("alert")).toContainText("This browser blocks the storage signing in needs");
+    expect(left).toEqual([]);
     expect(problems).toEqual([]);
+  });
+
+  test("takes no token from a link this tab didn't start a sign-in for", async ({ page }) => {
+    const asked = await onGithubIo(page);
+    await page.goto(fromWorker());
+    expect(page.url()).toBe(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
+    expect(asked).toEqual([]);
   });
 
   test("says what went wrong when GitHub won't give tallied.yml, and Try again asks again", async ({ page }) => {
     let status = 404;
-    const asked = await onGithubIo(page, { status: () => status });
-    await page.goto(
-      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
-    );
+    const asked = await signIn(page, { status: () => status });
     await expect(page.getByRole("alert")).toContainText("check the sign-in App is installed on this repo");
     await expect(page.getByRole("status")).toHaveText("Signed in · tallied.yml isn't open");
     status = 200;
@@ -1290,7 +1342,7 @@ test.describe("Settings", () => {
   test("signs out when the sign-in has ended, and forgets it", async ({ page }) => {
     await signIn(page, { status: 401 });
     await expect(page.getByRole("alert")).toContainText("Your sign-in has ended");
-    await expect(page.getByRole("link", { name: "Sign in to edit" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in to edit" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     await expect(page.getByRole("alert")).toHaveCount(0);
@@ -1310,10 +1362,7 @@ test.describe("Settings", () => {
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await onGithubIo(page, { wait: held });
-    await page.goto(
-      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
-    );
+    await signIn(page, { wait: held });
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await page.getByRole("button", { name: "Sign out" }).click();
     const answered = page.waitForResponse("https://api.github.com/**");
@@ -1332,16 +1381,13 @@ test.describe("Settings", () => {
     });
     let first = true;
     // The first read waits; the second, after Settings is opened again, waits forever, so only the first can answer.
-    await onGithubIo(page, {
+    await signIn(page, {
       get wait() {
         const wait = first ? held : new Promise<void>(() => undefined);
         first = false;
         return wait;
       },
     });
-    await page.goto(
-      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
-    );
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await page.getByRole("link", { name: "Overview" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("commits in the past year");
@@ -1354,20 +1400,15 @@ test.describe("Settings", () => {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     await expect(draftStatus(page)).toHaveCount(0);
-    // The second read is still held: let it go with the page.
-    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("never lets a second answer replace a draft already open and edited", async ({ page }) => {
     const answers: (() => void)[] = [];
-    await onGithubIo(page, {
+    await signIn(page, {
       get wait() {
         return new Promise<void>((resolve) => void answers.push(resolve));
       },
     });
-    await page.goto(
-      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
-    );
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     // Settings closed and opened again mid-read: a second read starts.
     await page.getByRole("link", { name: "Overview" }).click();
@@ -1391,10 +1432,7 @@ test.describe("Settings", () => {
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await onGithubIo(page, { status: 401, wait: held });
-    await page.goto(
-      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
-    );
+    await signIn(page, { status: 401, wait: held });
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await page.getByRole("button", { name: "Sign out" }).focus();
     answer();
@@ -1407,10 +1445,7 @@ test.describe("Settings", () => {
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await onGithubIo(page, { wait: held });
-    await page.goto(
-      `${GITHUB_IO}/dashboard/#${new URLSearchParams({ "tallied-token": TOKEN, expires: String(Date.now() + 3600_000) })}`,
-    );
+    await signIn(page, { wait: held });
     await expect(page.getByRole("status")).toHaveText("Signed in · reading tallied.yml from GitHub");
     await section(page, "Schedule").focus();
     answer();

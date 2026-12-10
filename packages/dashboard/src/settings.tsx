@@ -20,7 +20,7 @@ import {
 } from "./settings-draft.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
-import { loginAddress, type Session } from "./sign-in.ts";
+import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
 
 /** Who's signed in, and where Sign in goes: app.tsx keeps both. */
@@ -47,6 +47,9 @@ const focusLost = () => document.activeElement === null || document.activeElemen
 type Reading = "idle" | "reading" | { readonly problem: string; readonly issues: readonly Issue[] };
 
 const REFUSED = "Your tallied.yml has problems the run would refuse, so Settings can't open it:";
+
+const STORAGE_BLOCKED =
+  "This browser blocks the storage signing in needs for this site, so Settings can't sign in here. Allow site data for it, then sign in again.";
 
 const TITLES: Readonly<Record<Section, string>> = { sources: "Sources", schedule: "Schedule", advanced: "Advanced" };
 
@@ -135,6 +138,14 @@ export default function Settings({
     hadDraft.current = draft !== undefined;
     hadSession.current = session !== undefined;
   }, [draft, session]);
+  // A sign-in that couldn't start: only where the browser won't keep the nonce (sign-in.ts).
+  const [signInBlocked, setSignInBlocked] = useState(false);
+  const goSignIn = (worker: URL) => {
+    const to = startSignIn(thisBrowser().storage, worker);
+    if (to === undefined) setSignInBlocked(true);
+    else window.location.assign(to);
+  };
+  const worker = signIn.worker;
   const signOut = () => {
     onSignOut();
     setReading("idle");
@@ -167,16 +178,21 @@ export default function Settings({
             </button>
           )}
           {session !== undefined ? (
-            <button type="button" className={BUTTON} onClick={signOut}>
+            // Keyed apart from Sign in, so React never turns one into the other in place: focus on Sign out goes
+            // with it when the sign-in ends, rather than landing on Sign in unannounced.
+            <button key="sign-out" type="button" className={BUTTON} onClick={signOut}>
               Sign out
             </button>
-          ) : signIn.worker === undefined ? null : (
-            <a href={loginAddress(signIn.worker)} className={`${BUTTON} no-underline`}>
+          ) : worker === undefined ? null : (
+            // A button, not a link: it first keeps the sign-in's one-time code in this tab (sign-in.ts), which a link
+            // opened in another tab or copied elsewhere wouldn't have.
+            <button key="sign-in" type="button" className={BUTTON} onClick={() => goSignIn(worker)}>
               Sign in to edit
-            </a>
+            </button>
           )}
         </div>
       </div>
+      {signInBlocked && session === undefined ? <Issues lead={STORAGE_BLOCKED} issues={[]} /> : null}
       {typeof reading === "object" ? (
         <Issues lead={reading.problem} issues={reading.issues}>
           {session === undefined ? null : (
