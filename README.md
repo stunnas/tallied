@@ -196,9 +196,10 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   likely to pause, and, when you save from the dashboard's Settings, a `tallied/settings-…` branch and a pull request
   for you to merge. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
-- The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
-  published, except as text you put in a group's label ([Approving changes](template/README.md#approving-changes)):
-  before each publish, a leak test checks every file and stops the run if one would. The one exception is
+- The names and IDs of private repos you haven't listed, and your sources' owners you haven't named, never appear in
+  anything published, except as text you put in a group's label; any other owner appears in its public repos' names
+  ([Approving changes](template/README.md#approving-changes) has the exact rule). Before each publish, a leak test
+  checks every file and stops the run if one would. The one exception is
   the dashboard's own files, which are the same for everyone and hold no data: each is published only as an exact copy
   of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
   commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
