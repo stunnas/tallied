@@ -161,9 +161,9 @@ named:
 A private repo is always given by its node ID, never its name, so `tallied.yml` can't reveal it. The IDs above are
 placeholders: to find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`.
 
-Anything that would show more than before, such as naming a repo or adding a source, waits until you approve it with
-one run you start by hand. Until then, daily runs keep publishing what you approved last
-([Approving changes](template/README.md#approving-changes)).
+Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by
+hand; until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels
+included, publish on the next run ([Approving changes](template/README.md#approving-changes)).
 
 The full list of settings, with what each does, is in the schema,
 [`packages/core/schemas/tallied-config.schema.json`](packages/core/schemas/tallied-config.schema.json).
@@ -196,11 +196,15 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   likely to pause, and, when you save from the dashboard's Settings, a `tallied/settings-…` branch and a pull request
   for you to merge. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
-- The names and IDs of private repos you haven't listed, and organizations you haven't named, never appear in anything
-  published: before each publish, a leak test checks every file and stops the run if one would. The one exception is
-  the dashboard's own files, which are the same for everyone and hold no data: each is published only as an exact copy
-  of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied never writes a
-  commit's email address anywhere; the leak test also checks for the addresses you list in `TALLIED_EMAILS`.
+- The names and IDs of private repos you haven't listed, and your sources' owners you haven't named (other than the
+  account that owns your Tallied repo), never appear in anything published, except a private repo's short name when it's
+  exactly (ignoring case) a word the run publishes anyway, such as a group label or a shown repo's name; any other owner
+  appears in its public repos' names ([Approving changes](template/README.md#approving-changes) has the exact rule).
+  Before each publish, a leak test checks every file and stops the run if one would. The one exception is the
+  dashboard's own files, which are the same for everyone and hold no data: each is published only as an exact copy of
+  the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says why). Tallied
+  never writes a commit's email address anywhere; the leak test also checks for the addresses you list in
+  `TALLIED_EMAILS`.
 - If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser tab for at
   most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs
   ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
@@ -299,13 +303,15 @@ else's first review is published only with `firstReviewTimes` (see below). The r
 lines, those in test files (the rule is in `packages/core/src/languages/test-paths.ts`). A public or named repo's own
 entry carries its stars, forks and creation day, and the file your follower count, as they were when the file was made;
 an unnamed private repo's never appear, even in a total. The file also says whether `tallied.yml` sets `timezone` or
-leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What Tallied never publishes is a name or identifier you
-haven't chosen to show. A group whose only active repo is a private one shows that repo's figures and languages, so
-choose groups with that in mind. A source counts every repo its owner owns except forks. Leaving a private repo out of
-the repo selection of that owner's App install or fine-grained token keeps it out of the repos, rows and totals (its
-contributions count in contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo can't be left out yet, since every
-token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default) or when a group lists
-them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
+leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What
+Tallied never publishes is a name or identifier you haven't chosen to show, other than a private repo's short name
+that's exactly (ignoring case) a word the run publishes anyway, such as a group label. A group whose only active repo is
+a private one shows that repo's figures and languages, so choose groups with that in mind. A source counts every repo
+its owner owns except forks. Leaving a private repo out of the repo selection of that owner's App install or
+fine-grained token keeps it out of the repos, rows and totals (its contributions count in contributions elsewhere,
+below, as unnamed daily totals, only while no repo the sources read is private); a public repo can't be left out yet,
+since every token can read all public repos. Repos no source owns count only with `countReposYouDontOwn` (on by default)
+or when a group lists them in its `repos`. The rules are in the header of `packages/source-github/src/collect.ts`.
 
 - Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
   that isn't in `named.owners` (and doesn't own your Tallied repo): they count like private ones, since their names
@@ -494,8 +500,8 @@ source's owner, repos, releases, followers, PRs, reviews and issues are read fro
 `packages/source-github/src/api/`; which repos count in which group, and which are cloned, is in the header of
 `packages/source-github/src/collect.ts`.
 
-**The widening gate** (`packages/core/src/publish/widening.ts`, whose header lists the widening changes). A config
-change that would show more is published only on a new run (never a re-run) the owner of the Tallied repo starts by hand
+**The widening gate** (`packages/core/src/publish/widening.ts`, whose header lists the widening changes). A widening
+change is published only on a new run (never a re-run) the owner of the Tallied repo starts by hand
 on the default branch with the workflow's "Approve waiting changes" box ticked (`packages/action/src/approval.ts`). The
 approved settings are the `settings` of the `tallied.json` deployed to Pages, which the `read` job finds through the
 Pages API (`baseline.ts`, with `pages: read`) and reads as untrusted input: it can only narrow the config, never add to
@@ -660,14 +666,32 @@ What the page can't guard against:
 - The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
 
 Each token reaches only the one repo the sign-in App is installed on, and only for its 8 hours, but there it can write
-the repo's contents and pull requests, as Save does. So a stolen token could, within those hours, open and merge a pull
-request that changes `tallied.yml`, even where your default branch requires one (the template's README, "Lock it
-down"), and push commits to `tallied` and other branches. It can't change the workflow, since the sign-in App has no
-Workflows permission (don't grant it one), and it can't publish to Pages, which only the run's deploy writes, though
-the next daily run still publishes the parts of a merged change that show less or regroup, such as hiding rows or
-dropping a source. Anything that would show more than before still waits for an approving run, which only you can
-start ([Approving changes](template/README.md#approving-changes)); an approving run approves everything in
-`tallied.yml` then, so before you approve, check what was merged to your default branch since your last approval.
+the repo's contents and pull requests, as Save does. So a stolen token could, within those hours, among other things:
+
+- open and merge a pull request that changes `tallied.yml` or any other file outside `.github/workflows/`, even where
+  your default branch requires one (the template's README, "Lock it down");
+- push commits to `tallied` and other branches. They don't reach your site, since no run publishes from `tallied`,
+  and the next run that succeeds replaces the branch's files, but they stay in its history, which anyone who can see
+  the repo can read. Where a branch isn't locked down ("Lock it down"), it could also force-push or delete it.
+
+The next daily run then publishes, without your approval, every part of a merged `tallied.yml` that the approval gate
+doesn't hold back ([Approving changes](template/README.md#approving-changes)). That includes:
+
+- hiding rows, regrouping and dropping a source, and settings such as `timezone` and the cards' look;
+- public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
+- a private repo's figures and languages, by making a group whose only active repo it is, with or without an
+  anonymous row ([Private work](#private-work-whats-published-and-the-leak-test));
+- up to 40 characters of plain text in a group's label. A label that is exactly (ignoring case) a private repo's short
+  name gets past the leak test, and that name then passes anywhere in what's published, since the leak test treats every
+  label as published.
+
+A merged change a run refuses (a config problem or a leak-test stop) stops publishing until you fix it; your site stays
+as it was. What the gate holds back, such as a new source or a newly named repo or owner, waits for an approving run,
+which only you can start. An approving run approves `tallied.yml` as it stands when it starts, so check what was merged
+to your default branch since your last approval before you start one.
+
+The token can't change the workflow, since the sign-in App has no Workflows permission (don't grant it one), and it
+can't publish to Pages, which only the run's deploy writes.
 
 ## Design tokens
 

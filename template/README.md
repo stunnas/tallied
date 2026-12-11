@@ -212,7 +212,7 @@ Both recommended, both under **Settings**:
 
 ## Approving changes
 
-Anything that would show more than before waits for your approval:
+These changes wait for your approval:
 
 - a new source, or a source given another secret;
 - a newly named repo or owner;
@@ -221,6 +221,16 @@ Anything that would show more than before waits for your approval:
 - the Public and private card's first publish, and contributions elsewhere's first approval.
 
 The full list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo.
+
+Everything else publishes on the next run without it, including public repos by name (turning `countReposYouDontOwn` on,
+or listing them in a group's `repos`), each with its owner, and a group's label, which is free text. A group whose only
+active repo is a private one shows that repo's figures and languages, with or without an anonymous row. The leak test
+still stops the names it knows: a private repo the run collects and you haven't named, by its full owner/name, and by
+its short name unless that is exactly (ignoring case) a word the run publishes anyway, such as a group label; the owner
+of such a repo, unless a published repo shows it, you name it in `named.owners`, or it's your own account; a source's
+owner not in `named.owners`, other than your own account; and the addresses in `TALLIED_EMAILS`. Any other owner shows
+in the name of each of its public repos that's published. A label can hold any other text, such as a client's name or an
+email you haven't listed.
 
 Until you approve, daily runs keep publishing what you approved last, and list what's waiting in their job summary. To
 approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
