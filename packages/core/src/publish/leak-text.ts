@@ -45,8 +45,8 @@ export interface LeakTerms {
   /** Any other exact text that must not appear, such as a secret named after an owner. */
   readonly forbidden?: readonly string[];
   /**
-   * Words the output may contain without leaking anything, such as shown repos' short names, group and source labels,
-   * the time zone, every collected language name that's on GitHub Linguist's list, "Other", the anonymous label's
+   * Words the output may contain without leaking anything, such as shown repos' short names, source labels (s1 to
+   * s99; never group labels, which are free text the user writes), the time zone, every collected language name that's on GitHub Linguist's list, "Other", the anonymous label's
    * words, and the data file's own fixed values. A private repo whose short name is one of these is still checked by
    * its full owner/name, but not by its short name, which would otherwise match the word.
    */
