@@ -1,6 +1,6 @@
-// The widening gate's rule. A widening change, one of the config changes listed below, would let the output show more
-// than the approved settings, and is published only on a run the owner of the Tallied repo approves (the Action's
-// approval.ts says which runs can). Until then a run publishes with the config narrowed to what was approved.
+// The widening gate's rule. A widening change, one of the changes listed below, would let the output show more than the
+// approved settings, and is published only on a run the owner of the Tallied repo approves (the Action's approval.ts
+// says which runs can). Until then a run publishes with the config narrowed to what was approved.
 //
 // The approved settings are the `settings` of the data file the run last deployed to Pages: its baseline. The baseline
 // is untrusted input, so it can only narrow: narrowing takes what the config and the baseline both allow, and nothing
@@ -13,13 +13,11 @@
 // The widening changes: a new source (or an approved source's label given another kind or secret), a new named repo or
 // owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, the Split
 // card's first publish, and contributions elsewhere turned on (neither has a setting, so each waits until a baseline
-// records `splitCard` or `contributionsElsewhere`). Everything else isn't gated, though some of it can show more:
-// public repos by name (`countReposYouDontOwn`, or a group's `repos` by owner/name), a group's label, which is free
-// text, and a group whose only active repo is a private one, which shows that repo's figures (README.md, "Private
-// work"). The leak test (leak-test.ts) still stops the private names it knows. A release that makes a show level
-// publish more (as schema version 0.5.0 did, adding languages at `everything`) must change `schemaVersion` so the old
-// baseline doesn't read and the next run needs the owner's approval: its minor version before 1.0, its major version
-// from 1.0 (version.ts reads an older minor then).
+// records `splitCard` or `contributionsElsewhere`). Everything else isn't gated, though some of it can show more: the
+// template README's "Approving changes" lists what, and the names the leak test still stops. A release that makes a
+// show level publish more (as schema version 0.5.0 did, adding languages at `everything`) must change `schemaVersion`
+// so the old baseline doesn't read and the next run needs the owner's approval: its minor version before 1.0, its major
+// version from 1.0 (version.ts reads an older minor then).
 
 import type { AnonymousShowLevel, ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -52,7 +50,7 @@ export type WideningChange =
       readonly to: AnonymousShowLevel;
     };
 
-/** What the config would show beyond the approved settings, in config order. */
+/** The widening changes (the header lists them) between the config and the approved settings, in config order. */
 export function wideningChanges(config: ResolvedConfig, approved: ApprovedSettings | undefined): WideningChange[] {
   const ok = approvedLookup(approved);
   const changes: WideningChange[] = [];
