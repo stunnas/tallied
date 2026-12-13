@@ -5,7 +5,7 @@
 // Settings. With nothing waiting and no run under way, it shows nothing.
 
 import type { DataFile } from "@tallied/core";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { runState, startApprovingRun, waitingChanges } from "./approve.ts";
 import { BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
@@ -87,7 +87,7 @@ export default function Approval({
       })
       .then((remote) => {
         if (!live || !isCurrent(session)) return;
-        if (!remote.ok && remote.signedOut) onSignOut();
+        if (!remote.ok && remote.signedOut) return onSignOut();
         setConfig(remote.ok ? { text: remote.text, read: reads } : { problem: remote.problem, read: reads });
       });
     return () => {
@@ -243,7 +243,14 @@ export default function Approval({
   // Why the last start didn't go, shown whatever the list became since.
   const refused = typeof approving === "object" && "problem" in approving ? approving.problem : undefined;
   if (config !== undefined && "problem" in config) {
-    return <Box heading="Waiting changes couldn't be checked." line={config.problem} refused={refused} />;
+    return (
+      <Box
+        heading="Waiting changes couldn't be checked."
+        line={config.problem}
+        refused={refused}
+        headingRef={heading}
+      />
+    );
   }
   if (waiting?.ok === false) {
     return (
@@ -251,6 +258,7 @@ export default function Approval({
         heading="tallied.yml has problems the run would refuse."
         line="Nothing can be approved until they're fixed."
         refused={refused}
+        headingRef={heading}
       >
         <a href="#settings" className={LINK}>
           Open Settings to see where
@@ -260,7 +268,12 @@ export default function Approval({
   }
   if (changes.length === 0) {
     return refused === undefined || config === undefined ? null : (
-      <Box heading="Nothing is waiting for your approval now." line="So nothing was started." refused={refused} />
+      <Box
+        heading="Nothing is waiting for your approval now."
+        line="So nothing was started."
+        refused={refused}
+        headingRef={heading}
+      />
     );
   }
   return (
@@ -330,17 +343,23 @@ function Box({
   heading,
   line,
   refused,
+  headingRef,
   children,
 }: {
   readonly heading: string;
   readonly line: string;
   /** Why the last start didn't go, when it didn't. */
   readonly refused?: string | undefined;
+  /** The panel's heading ref, so focus can land here when a start that didn't go leaves this box. */
+  readonly headingRef: Ref<HTMLHeadingElement>;
   readonly children?: ReactNode;
 }) {
+  // An alert only when it carries why a start didn't go; a problem found on opening the Overview is announced politely.
   return (
-    <section role="alert" className={BOX}>
-      <h2 className="type-title">{heading}</h2>
+    <section role={refused === undefined ? "status" : "alert"} className={BOX}>
+      <h2 ref={headingRef} tabIndex={-1} className="type-title">
+        {heading}
+      </h2>
       {refused === undefined ? null : <p className="type-label">{refused}</p>}
       <p className="text-muted">{line}</p>
       {children}

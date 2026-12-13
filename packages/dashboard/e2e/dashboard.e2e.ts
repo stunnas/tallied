@@ -2122,9 +2122,7 @@ test.describe("Approve and run", () => {
     expect(dispatched(asked)).toHaveLength(1);
   });
 
-  test("starts nothing when tallied.yml changed on GitHub since the list was made, and lists it again", async ({
-    page,
-  }) => {
+  test("starts nothing when tallied.yml changed on GitHub since the list was made", async ({ page }) => {
     const asked = await overview(page);
     await expect(approval(page)).toBeVisible();
     await page.route("https://api.github.com/repos/octo-cat/stats/contents/tallied.yml", (route) =>
@@ -2148,7 +2146,8 @@ test.describe("Approve and run", () => {
     const box = page.getByRole("alert").filter({ hasText: "Nothing is waiting for your approval now." });
     await expect(box).toContainText("tallied.yml changed on GitHub since this list was made");
     await expect(approval(page)).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    // Focus goes to the box that says why.
+    await expect(page.getByRole("heading", { name: "Nothing is waiting for your approval now." })).toBeFocused();
     expect(dispatched(asked)).toEqual([]);
   });
 
@@ -2177,6 +2176,22 @@ test.describe("Approve and run", () => {
     await nextAsk(page);
     await expect(runStatus(page, "Run started")).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
+    // Says so where the panel was, and focus, which was on the run's status, goes to the heading.
+    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  });
+
+  test("a sign-in that ends when the run is started signs out and says so", async ({ page }) => {
+    const asked = await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      saveFails: { at: "POST /actions/workflows/tallied.yml/dispatches", status: 401 },
+    });
+    await button(page).click();
+    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeVisible();
+    await expect(button(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Sign in again from Settings" })).toHaveAttribute("href", "#settings");
+    expect(dispatched(asked)).toHaveLength(1);
   });
 
   test("says so when tallied.json can't be read again after the run", async ({ page }) => {
@@ -2191,11 +2206,12 @@ test.describe("Approve and run", () => {
 
   test("says so when tallied.yml can't be read, or the run would refuse it", async ({ page }) => {
     await overview(page, { body: WITH_SECOND_SOURCE, status: 403 });
-    await expect(page.getByRole("alert")).toContainText("Waiting changes couldn't be checked.");
+    // Found on opening the Overview, so announced politely, not as an alert.
+    await expect(page.getByRole("status").filter({ hasText: "Waiting changes couldn't be checked." })).toBeVisible();
     await page.goto("about:blank");
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await overview(page, { body: `${WITH_SECOND_SOURCE}unknownSetting: true\n` });
-    const refused = page.getByRole("alert").filter({ hasText: "tallied.yml has problems the run would refuse." });
+    const refused = page.getByRole("status").filter({ hasText: "tallied.yml has problems the run would refuse." });
     await expect(refused).toBeVisible();
     await expect(refused.getByRole("link", { name: "Open Settings to see where" })).toHaveAttribute(
       "href",
@@ -2217,7 +2233,7 @@ test.describe("Approve and run", () => {
       await page.goto("about:blank");
       await page.unrouteAll({ behavior: "ignoreErrors" });
       await overview(page, { body: `${WITH_SECOND_SOURCE}unknownSetting: true\n` });
-      await expect(page.getByRole("alert")).toContainText("the run would refuse");
+      await expect(page.getByRole("status").filter({ hasText: "the run would refuse" })).toBeVisible();
       expect([width, "refused", await page.evaluate(overflowing)]).toEqual([width, "refused", []]);
     }
   });

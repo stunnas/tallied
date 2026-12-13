@@ -29,6 +29,7 @@ import type { Approving } from "./approval.tsx";
 import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type Tint } from "./backdrops.ts";
 import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
+import { focusLost } from "./focus.ts";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
@@ -408,6 +409,21 @@ function Overview({
   );
 }
 
+/** Where Approve and run was, once GitHub ended the sign-in: says so, and moves focus to the heading if it was lost. */
+function SignInEnded() {
+  useEffect(() => {
+    if (focusLost()) document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <p role="status" className="max-w-problem rounded-lg border border-border bg-card p-5 type-label">
+      Your sign-in has ended, so a run already started goes on without this page following it.{" "}
+      <a href="#settings" className="underline underline-offset-(--spacing-2)">
+        Sign in again from Settings
+      </a>
+    </p>
+  );
+}
+
 function Problem({ problem, hint }: { readonly problem: string; readonly hint: string }) {
   const runs = runsUrl(siteOf(here()));
   return (
@@ -465,6 +481,13 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     return true;
   }, []);
   const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
+  // Whether GitHub ended the sign-in while the Overview's Approve and run was asking it something, so the Overview says
+  // so where the panel was. Sign out itself, in Settings, needs no message.
+  const [endedOnOverview, setEndedOnOverview] = useState(false);
+  const endOnOverview = useCallback(() => {
+    signOut();
+    setEndedOnOverview(true);
+  }, [signOut]);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -558,14 +581,18 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
               alts={alts}
               focusHeading={moved}
               approval={
-                session === undefined ? null : (
+                session === undefined ? (
+                  endedOnOverview ? (
+                    <SignInEnded />
+                  ) : null
+                ) : (
                   <Boundary fallback={null}>
                     <Suspense fallback={null}>
                       <Approval
                         file={loaded.file}
                         session={session}
                         isCurrent={isCurrent}
-                        onSignOut={signOut}
+                        onSignOut={endOnOverview}
                         approving={approving}
                         onApproving={setApproving}
                         onReload={reload}

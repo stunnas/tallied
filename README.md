@@ -624,8 +624,8 @@ the saved pull request and a save under way kept across pages, a save that fails
 reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
-changed, a file it can't read or the run would refuse, a sign-in that ends while following, `tallied.json` unreadable
-after the run, focus, and the widths), the page's title and focus as it changes, alt
+changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying
+so), `tallied.json` unreadable after the run, focus, and the widths), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
