@@ -4,7 +4,8 @@
 // that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
 // shows what changed (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
 // GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
-// only when Settings opens, so tallied.yml's reader stays out of the other pages' scripts.
+// only when Settings opens, or once someone has signed in, for the Overview's Approve and run (approval.tsx), which
+// rides in this file's chunk with tallied.yml's reader; so the reader stays out of a visitor's scripts.
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
@@ -36,6 +37,9 @@ export interface SignIn {
   readonly isCurrent: (session: Session) => boolean;
   readonly onSignOut: () => void;
 }
+
+/** The Overview's Approve and run, in this chunk since it needs tallied.yml's reader too. */
+export { default as Approval } from "./approval.tsx";
 
 /** Names this file's chunk for the dashboard's build (scripts/bundle.ts), which gives it a fixed name. */
 export const CHUNK = "tallied:settings";

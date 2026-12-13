@@ -33,7 +33,8 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
  * Bundles src/main.tsx for the browser, as the page's script, split so code a page may not need loads only when it's
  * wanted: app.js; studio.js, the Card studio (the card renderer and HarfBuzz, imported by src/studio.tsx; the logos are
  * files of their own, WITHOUT_LOGO_TABLE), loaded when the studio opens; settings.js, Settings with tallied.yml's
- * reader and the YAML library (src/settings.tsx), loaded when Settings opens; backdrop.js, the animated backgrounds
+ * reader and the YAML library (src/settings.tsx) and the Overview's Approve and run, loaded when Settings opens or
+ * someone signs in; backdrop.js, the animated backgrounds
  * (src/backdrop-layer.tsx), fetched the first time one is shown (CRT warp, by default); shared.js, the code app.js
  * shares with them, such as React and core; and controls.js, the menus and popovers only the studio and Settings use.
  * Bun names chunks by their content, so every file's imports are rewritten to these fixed names. The files app.js

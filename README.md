@@ -206,7 +206,8 @@ library, are counted apart, so one big paste doesn't swamp your languages.
   why). Tallied never writes a commit's email address anywhere; the leak test also checks for the addresses you list in
   `TALLIED_EMAILS`.
 - If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser tab for at
-  most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs
+  most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs, and, if you give the
+  sign-in App Actions write, start, re-run, cancel and delete its runs, which Approve and run needs
   ([The sign-in Worker](#the-sign-in-worker) says what can reach it).
 - On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
 - Private work still counts in full, in every total.
@@ -659,6 +660,16 @@ when that fails too, naming it so you can delete it). The sign-in App needs Cont
 the repo for that, and Metadata read. Sign out forgets the token in that tab; it still works at GitHub until it
 expires, at most 8 hours, and a save already under way still finishes and opens its pull request. Settings knows the repo only on a `github.io` address.
 
+Signed in, the Overview also lists the changes in your default branch's `tallied.yml` that wait for your approval
+([Approving changes](template/README.md#approving-changes)), worked out as the run does against the approved settings
+in your published `tallied.json`; with nothing waiting it shows nothing. **Approve and run** reads `tallied.yml` again
+and starts nothing if it changed since the list was made; otherwise it starts the workflow on the default branch with
+**Approve waiting changes** ticked, as the Actions tab would. That run approves because you started it, and approves
+`tallied.yml` as it stands when it starts, so a change merged in the seconds between the check and the start is
+approved too. The page then follows the run and, once it succeeds, reads `tallied.json` again to say whether the
+changes were published. Approve and run needs the sign-in App to have Actions write (from v0.7.0); without it, GitHub
+refuses and the page says so, and you approve from the Actions tab instead.
+
 What the page can't guard against:
 
 - Every Pages site on your account shares the `<you>.github.io` origin, so a script on any of them could read the
@@ -671,6 +682,10 @@ the repo's contents and pull requests, as Save does. So a stolen token could, wi
 
 - open and merge a pull request that changes `tallied.yml` or any other file outside `.github/workflows/`, even where
   your default branch requires one (the template's README, "Lock it down");
+- start an approving run, if the sign-in App has Actions write: everything waiting in `tallied.yml` is then published,
+  a change the token merged itself included. With Actions write, the approval gate no longer protects you from a
+  stolen token: leave that permission off if you'd rather approve only from the Actions tab;
+- with Actions write, also re-run, cancel or delete runs, and their logs;
 - push commits to `tallied` and other branches. They don't reach your site, since no run publishes from `tallied`,
   and the next run that succeeds replaces the branch's files, but they stay in its history, which anyone who can see
   the repo can read. Where a branch isn't locked down ("Lock it down"), it could also force-push or delete it.
@@ -690,7 +705,8 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 
 A merged change a run refuses (a config problem or a leak-test stop) stops publishing until you fix it; your site stays
 as it was. What the gate holds back, such as a new source or a newly named repo or owner, waits for an approving run,
-which only you can start. An approving run approves `tallied.yml` as it stands when it starts, so check what was merged
+which only you can start, from the Actions tab or, with Actions write, Approve and run (and so, with Actions write, a
+stolen token too). An approving run approves `tallied.yml` as it stands when it starts, so check what was merged
 to your default branch since your last approval before you start one.
 
 The token can't change the workflow, since the sign-in App has no Workflows permission (don't grant it one), and it

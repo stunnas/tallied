@@ -2,7 +2,9 @@
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
 // when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only,
-// except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it as a pull request.
+// except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it as a pull request,
+// and, once signed in, sees on the Overview what's waiting for approval and can start the approving run
+// (approval.tsx).
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -23,6 +25,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { Approving } from "./approval.tsx";
 import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type Tint } from "./backdrops.ts";
 import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
@@ -117,6 +120,8 @@ const Studio = lazy(loadStudio);
 // Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens.
 const loadSettings = () => import("./settings.tsx");
 const Settings = lazy(loadSettings);
+/** Approve and run, loaded only once someone has signed in, in Settings' chunk (settings.tsx says why). */
+const Approval = lazy(() => loadSettings().then((settings) => ({ default: settings.Approval })));
 
 // An animated background is its own file too, backdrop.js, fetched the first time one is shown (CRT warp, by default)
 // and never with the glow picked from the start. It's fetched as the page starts, beside app.js's own work, rather
@@ -354,8 +359,11 @@ function Overview({
   file,
   alts,
   focusHeading,
+  approval,
 }: {
   readonly file: DataFile;
+  /** Approve and run, shown only to the signed-in owner. */
+  readonly approval: ReactNode;
   readonly alts: ReadonlyMap<string, string>;
   /** Whether to move focus to the heading when the Overview opens, as it does when the reader comes from the studio. */
   readonly focusHeading: boolean;
@@ -390,6 +398,7 @@ function Overview({
         </dl>
       </section>
       <Status file={file} />
+      {approval}
       <Deck tabs={tabs} alts={alts} trophies={trophies} />
     </>
   );
@@ -423,6 +432,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   // Saving that draft (settings.tsx), kept here with it so it outlasts a visit to another page.
   const [saving, setSaving] = useState<Saving>("idle");
+  // An approving run the Overview started (approval.tsx), kept here so it outlasts a visit to another page.
+  const [approving, setApproving] = useState<Approving>("idle");
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
   // The one just taken from the address counts even where storage kept the nonce but wouldn't take the session.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
@@ -437,6 +448,12 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     setSession(undefined);
     setDraft(undefined);
     setSaving("idle");
+    setApproving("idle");
+  }, []);
+  // Reads tallied.json again, once an approving run has published; a failure keeps the file already shown.
+  const reload = useCallback(async () => {
+    const again = await load(dataUrl(here())).catch((): undefined => undefined);
+    if (again?.ok === true) setLoaded(again);
   }, []);
   const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
@@ -527,7 +544,28 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
           ) : !loaded.ok ? (
             <Problem problem={loaded.problem} hint={loaded.hint} />
           ) : page === "overview" ? (
-            <Overview file={loaded.file} alts={alts} focusHeading={moved} />
+            <Overview
+              file={loaded.file}
+              alts={alts}
+              focusHeading={moved}
+              approval={
+                session === undefined ? null : (
+                  <Boundary fallback={null}>
+                    <Suspense fallback={null}>
+                      <Approval
+                        file={loaded.file}
+                        session={session}
+                        isCurrent={isCurrent}
+                        onSignOut={signOut}
+                        approving={approving}
+                        onApproving={setApproving}
+                        onReload={reload}
+                      />
+                    </Suspense>
+                  </Boundary>
+                )
+              }
+            />
           ) : page === "settings" ? (
             <Boundary
               fallback={

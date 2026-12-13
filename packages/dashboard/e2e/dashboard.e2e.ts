@@ -1,6 +1,7 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
-// desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, and no console errors (security-policy violations included) once
+// desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, Approve and run on
+// the Overview, and no console errors (security-policy violations included) once
 // the page has loaded. The site is e2e/pages-server.ts;
 // its data is core's small year (ten commits, five public).
 
@@ -1180,6 +1181,13 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
         "POST /git/refs": {},
         "PUT /contents/tallied.yml": {},
         "POST /pulls": { html_url: "https://github.com/octo-cat/stats/pull/7" },
+        // Approve and run's: start the workflow, then follow the run it started.
+        "POST /actions/workflows/tallied.yml/dispatches": {
+          workflow_run_id: 4242,
+          run_url: `${repo}/actions/runs/4242`,
+          html_url: "https://github.com/octo-cat/stats/actions/runs/4242",
+        },
+        "GET /actions/runs/4242": { status: "completed", conclusion: "success" },
       };
       if (request.method() === "DELETE" && path.startsWith("/git/refs/heads/tallied/settings-")) {
         return route.fulfill({ status: 204, body: "" });
@@ -1942,5 +1950,76 @@ test.describe("Settings", () => {
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     expect(scripts).toContain("settings.js");
+  });
+});
+
+/** The owner's tallied.yml with a second source, which the site's published settings haven't approved. */
+const WITH_SECOND_SOURCE = TALLIED_YML.replace(
+  "secret: TALLIED_SOURCE_1\n",
+  "secret: TALLIED_SOURCE_1\n  - label: s2\n    kind: github\n    secret: TALLIED_SOURCE_2\n",
+);
+const approval = (page: Page) => page.getByRole("region", { name: /waiting for your approval/ });
+
+test.describe("Approve and run", () => {
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("a visitor's Overview shows nothing to approve and asks GitHub nothing", async ({ page }) => {
+    const asked = await onGithubIo(page, { body: WITH_SECOND_SOURCE });
+    await page.goto(`${GITHUB_IO}/dashboard/`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: "Approve and run" })).toHaveCount(0);
+    expect(asked).toEqual([]);
+    expect(asked.saves).toEqual([]);
+  });
+
+  test("signed in with nothing waiting, the Overview shows nothing to approve", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("link", { name: "Overview" }).click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: "Approve and run" })).toHaveCount(0);
+  });
+
+  test("lists what's waiting, starts the approving run on the default branch, then says how it ended", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await page.clock.install();
+    const asked = await signIn(page, { body: WITH_SECOND_SOURCE });
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(approval(page)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "1 change is waiting for your approval" })).toBeVisible();
+    await expect(approval(page).getByRole("listitem")).toHaveText(["/sources/1: a new source"]);
+    await page.getByRole("button", { name: "Approve and run" }).click();
+    const status = page.getByRole("status").filter({ hasText: "Run started" });
+    await expect(status).toBeVisible();
+    await expect(status).toBeFocused();
+    await expect(page.getByRole("link", { name: "Open the run" })).toHaveAttribute(
+      "href",
+      "https://github.com/octo-cat/stats/actions/runs/4242",
+    );
+    const dispatch = asked.saves.find((call) => call.path === "/actions/workflows/tallied.yml/dispatches");
+    expect(dispatch?.body).toEqual({ ref: "main", inputs: { approve: "true" }, return_run_details: true });
+    // The run is asked about after a while; it succeeded, but the site's tallied.json still waits for the source.
+    await page.clock.runFor(10_000);
+    await expect(page.getByRole("status").filter({ hasText: "changes are still waiting" })).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("button", { name: "Approve and run" })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("starts nothing when tallied.yml changed on GitHub since the list was made", async ({ page }) => {
+    const asked = await signIn(page, { body: WITH_SECOND_SOURCE });
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(approval(page)).toBeVisible();
+    await page.route("https://api.github.com/repos/octo-cat/stats/contents/tallied.yml", (route) =>
+      route.fulfill({ status: 200, body: `${WITH_SECOND_SOURCE}# Changed since.\n` }),
+    );
+    await page.getByRole("button", { name: "Approve and run" }).click();
+    await expect(page.getByRole("alert")).toContainText("tallied.yml changed on GitHub since this list was made");
+    expect(asked.saves.map((call) => call.path)).not.toContain("/actions/workflows/tallied.yml/dispatches");
   });
 });
