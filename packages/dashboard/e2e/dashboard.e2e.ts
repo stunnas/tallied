@@ -2120,6 +2120,11 @@ test.describe("Approve and run", () => {
     await expect(page.getByRole("alert")).toContainText("check the sign-in App can write this repo's Actions");
     await expect(button(page)).toBeVisible();
     expect(dispatched(asked)).toHaveLength(1);
+    // Old news once the reader leaves: back on the Overview, the refusal is gone.
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(button(page)).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   test("starts nothing when tallied.yml changed on GitHub since the list was made", async ({ page }) => {
@@ -2176,9 +2181,8 @@ test.describe("Approve and run", () => {
     await nextAsk(page);
     await expect(runStatus(page, "Run started")).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
-    // Says so where the panel was, and focus, which was on the run's status, goes to the heading.
-    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    // Says so where the panel was, and focus, which was on the run's status, goes to that message, so it's read.
+    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeFocused();
   });
 
   test("a sign-in that ends when the run is started signs out and says so", async ({ page }) => {
@@ -2187,9 +2191,8 @@ test.describe("Approve and run", () => {
       saveFails: { at: "POST /actions/workflows/tallied.yml/dispatches", status: 401 },
     });
     await button(page).click();
-    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeFocused();
     await expect(button(page)).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expect(page.getByRole("link", { name: "Sign in again from Settings" })).toHaveAttribute("href", "#settings");
     expect(dispatched(asked)).toHaveLength(1);
   });

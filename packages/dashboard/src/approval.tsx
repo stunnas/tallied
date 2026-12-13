@@ -102,6 +102,15 @@ export default function Approval({
   // The state now, outside render: an answer that comes back for a run the page has moved on from is dropped.
   const latest = useRef(approving);
   latest.current = approving;
+  // A start's refusal is news only on the visit it happened: leaving the Overview drops it, so it isn't announced again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the panel goes
+  useEffect(
+    () => () => {
+      const now = latest.current;
+      if (typeof now === "object" && "problem" in now) setApproving("idle");
+    },
+    [],
+  );
   const started = isStarted(approving) ? approving : undefined;
   const sameRun = (runId: number | undefined) => {
     const now = latest.current;

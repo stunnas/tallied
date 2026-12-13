@@ -409,13 +409,22 @@ function Overview({
   );
 }
 
-/** Where Approve and run was, once GitHub ended the sign-in: says so, and moves focus to the heading if it was lost. */
+/**
+ * Where Approve and run was, once GitHub ended the sign-in: says so, and takes focus itself if it was lost, so a screen
+ * reader reads it (a live region that arrives with its text isn't always read).
+ */
 function SignInEnded() {
+  const box = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (focusLost()) document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+    if (focusLost()) box.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <p role="status" className="max-w-problem rounded-lg border border-border bg-card p-5 type-label">
+    <p
+      ref={box}
+      tabIndex={-1}
+      role="status"
+      className="max-w-problem rounded-lg border border-border bg-card p-5 type-label"
+    >
       Your sign-in has ended, so a run already started goes on without this page following it.{" "}
       <a href="#settings" className="underline underline-offset-(--spacing-2)">
         Sign in again from Settings
