@@ -5,7 +5,8 @@
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
 //   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens; settings.js,
-//   Settings with tallied.yml's reader, loaded when Settings opens; backdrop.js, the animated backgrounds, fetched the
+//   Settings with tallied.yml's reader and the Overview's Approve and run, loaded when Settings opens or someone signs
+//   in; backdrop.js, the animated backgrounds, fetched the
 //   first time one is shown (CRT warp, by default); shared.js, the code app.js shares with them; and controls.js, the
 //   menus and popovers the studio and Settings share (scripts/bundle.ts says how each is told apart).
 // - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.

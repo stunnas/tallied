@@ -117,7 +117,8 @@ const TITLES: Readonly<Record<Page, string>> = {
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
-// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens.
+// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or once someone signs in
+// (for the Overview's Approve and run, which rides in it).
 const loadSettings = () => import("./settings.tsx");
 const Settings = lazy(loadSettings);
 /** Approve and run, loaded only once someone has signed in, in Settings' chunk (settings.tsx says why). */
@@ -450,10 +451,15 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     setSaving("idle");
     setApproving("idle");
   }, []);
-  // Reads tallied.json again, once an approving run has published; a failure keeps the file already shown.
+  // Reads tallied.json again, once an approving run has published: whether it could. A failure keeps the file shown.
   const reload = useCallback(async () => {
-    const again = await load(dataUrl(here())).catch((): undefined => undefined);
-    if (again?.ok === true) setLoaded(again);
+    const again = await load(dataUrl(here())).catch((error: unknown): undefined => {
+      console.error(error);
+      return undefined;
+    });
+    if (again?.ok !== true) return false;
+    setLoaded(again);
+    return true;
   }, []);
   const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.

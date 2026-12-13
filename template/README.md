@@ -237,7 +237,8 @@ approve, start a new run by hand on your default branch with **Approve waiting c
 everything in `tallied.yml` at that moment, so read the file first.
 
 Signed in to your dashboard, the Overview lists what's waiting the same way, and **Approve and run** starts that run
-for you, once `tallied.yml` on GitHub is still the file it listed. It needs your sign-in App to have Actions write,
+for you, once `tallied.yml` on GitHub is still the file it listed; the run still approves the file as it is when it
+starts. It needs your sign-in App to have Actions write,
 which also lets anyone holding a stolen sign-in token start an approving run: the Tallied README's "The sign-in
 Worker" says what else. Without it, approve from the Actions tab.
 

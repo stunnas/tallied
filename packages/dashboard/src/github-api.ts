@@ -1,5 +1,5 @@
-// The dashboard's requests to GitHub's API with the owner's sign-in token, shared by Settings' read (settings-remote.ts)
-// and its save (settings-save.ts): one repo's address under api.github.com, the same headers, no cache, no redirects,
+// The dashboard's requests to GitHub's API with the owner's sign-in token, shared by Settings' read (settings-remote.ts),
+// its save (settings-save.ts) and the Overview's Approve and run (approve.ts): one repo's address under api.github.com, the same headers, no cache, no redirects,
 // and each way a request fails turned into a problem the page can show, naming no value. The token goes in the
 // Authorization header to api.github.com and nowhere else; the page's security policy allows no other API.
 
@@ -52,7 +52,7 @@ export function repoClient(
   if (site.owner === undefined || site.repo === undefined) {
     return {
       ok: false,
-      problem: "Settings works with tallied.yml only on a github.io address, where it knows the repo.",
+      problem: "The dashboard reaches tallied.yml only on a github.io address, where it knows the repo.",
     };
   }
   const repo = `https://api.github.com/repos/${encodeURIComponent(site.owner)}/${encodeURIComponent(site.repo)}`;

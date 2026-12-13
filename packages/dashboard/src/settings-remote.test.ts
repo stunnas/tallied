@@ -30,7 +30,7 @@ describe("reading tallied.yml from GitHub", () => {
     const result = await remoteConfig({ owner: undefined, repo: undefined }, TOKEN, gh.fetcher);
     expect(result).toEqual({
       ok: false,
-      problem: "Settings works with tallied.yml only on a github.io address, where it knows the repo.",
+      problem: "The dashboard reaches tallied.yml only on a github.io address, where it knows the repo.",
       signedOut: false,
     });
     expect(gh.asked).toEqual([]);

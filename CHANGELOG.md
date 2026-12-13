@@ -19,8 +19,8 @@ by `bun run release` from its commits.
 
 - To use Approve and run, give your sign-in App **Actions: Read and write** (its settings on GitHub → Permissions),
   then accept the new permission on its installation. That also lets a stolen sign-in token start an approving run,
-  and re-run, cancel or delete runs: the README's "The sign-in Worker" says what that means. Without it, the Overview
-  still lists what's waiting, and you approve from the Actions tab as before.
+  turn the workflow off, and re-run, cancel or delete runs: the README's "The sign-in Worker" says what that means.
+  Without it, the Overview still lists what's waiting, and you approve from the Actions tab as before.
 
 ## v0.6.1
 

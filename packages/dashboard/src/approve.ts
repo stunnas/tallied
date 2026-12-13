@@ -8,10 +8,10 @@
 // waiting changes" ticked, as the Actions tab would: the run approves only because the owner started it (the Action's
 // approval.ts), and it publishes tallied.yml as it stands when it starts, which a change in the seconds between the
 // check and the start would still reach. The sign-in App needs Actions write for this, which also lets a stolen sign-in
-// token start an approving run, and re-run, cancel or delete runs; the README says so.
+// token start an approving run, among other things the README's "The sign-in Worker" lists.
 //
-// Once started, the run is followed by its ID until it ends; the page then reads tallied.json again to say whether the
-// changes were published. Only api.github.com is asked, about this one repo. Every failure ends in a problem the page
+// Once started, the run is followed by its ID, when GitHub gives one, until it ends; the page then reads tallied.json
+// again to say whether the changes were published. Only api.github.com is asked, about this one repo. Every failure ends in a problem the page
 // can show, naming no value.
 
 import { type ApprovedSettings, describeChange, wideningChanges } from "@tallied/core";
@@ -64,10 +64,11 @@ export async function startApprovingRun(
   const client = repoClient(site, token, fetcher);
   if (!client.ok) return { ok: false, problem: client.problem, signedOut: false };
   try {
-    const about = objectOf("reading the repo", await client.send("reading the repo", ""));
+    // The repo and tallied.yml are read together: neither needs the other.
+    const [repo, now] = await Promise.all([client.send("reading the repo", ""), remoteConfig(site, token, fetcher)]);
+    const about = objectOf("reading the repo", repo);
     const base = typeof about.default_branch === "string" ? about.default_branch : "";
     if (base === "") throw new GitHubProblem("GitHub didn't say which branch is the repo's default.");
-    const now = await remoteConfig(site, token, fetcher);
     if (!now.ok) return now;
     if (now.text !== shown) throw new GitHubProblem(CHANGED);
     const answer = await client.send("starting the run", `/actions/workflows/${WORKFLOW}/dispatches`, {

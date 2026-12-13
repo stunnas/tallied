@@ -5,10 +5,11 @@
 // shows what changed (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
 // GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
 // only when Settings opens, or once someone has signed in, for the Overview's Approve and run (approval.tsx), which
-// rides in this file's chunk with tallied.yml's reader; so the reader stays out of a visitor's scripts.
+// rides in this file's chunk with tallied.yml's reader; so the reader stays out of the other pages' scripts until
+// then.
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { TOUCH } from "./classes.ts";
+import { BUTTON, TOUCH } from "./classes.ts";
 import { diffParts, lineDiff } from "./settings-diff.ts";
 import {
   changed,
@@ -82,9 +83,6 @@ function summary(section: Section, shown: Shown): string {
           : `${shown.exclude.length} excluded paths`;
   }
 }
-
-/** A button on the page's glass, as the header's menus are: a pill with its label. */
-const BUTTON = `${TOUCH} glass cursor-pointer justify-center rounded-full px-5 type-label text-text wide:h-tab aria-disabled:cursor-wait`;
 
 export default function Settings({
   file,

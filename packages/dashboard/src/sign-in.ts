@@ -18,7 +18,8 @@
 // every Pages site of the account shares the <owner>.github.io origin, so a script on any of them could read the
 // token from this tab's session storage, or from a sign-in it opened itself. Sign-in is only as safe as every Pages
 // site on the account; the token reaches only the one repo the sign-in App is installed on, where it can write the
-// contents and pull requests (Save needs that).
+// contents and pull requests (Save needs that) and, if the App has Actions write, its runs (Approve and run needs that);
+// the README's "The sign-in Worker" lists what that lets a stolen token do.
 
 /** How long a token is trusted at most, whatever the address says: GitHub's user-token lifetime, as the Worker's. */
 export const SESSION_MAX_MS = 8 * 3600 * 1000;

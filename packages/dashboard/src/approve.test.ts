@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { publish, SCHEMA_VERSION } from "@tallied/core";
 import { collected, config } from "@tallied/core/test-data";
 import { runMessage } from "./approval.tsx";
-import { CHANGED, runState, startApprovingRun, waitingChanges } from "./approve.ts";
+import { CHANGED, runState, startApprovingRun, WORKFLOW, waitingChanges } from "./approve.ts";
 
 const SITE = { owner: "octo-cat", repo: "stats" };
 // Made up, and built at run time so no secret scanner mistakes it for a real token.
@@ -137,6 +137,17 @@ describe("startApprovingRun", () => {
     expect(problemOf(result)).toContain("can write this repo's Actions");
   });
 
+  test("a repo answer that names no default branch starts nothing", async () => {
+    const gh = github(SECOND_SOURCE, { "GET ": { body: "{}" } });
+    expect(problemOf(await startApprovingRun(SITE, TOKEN, SECOND_SOURCE, gh.fetcher))).toContain("default");
+    expect(steps(gh.calls)).not.toContain(`POST /actions/workflows/${WORKFLOW}/dispatches`);
+  });
+
+  test("a start answered with text that isn't JSON is a problem, not a throw", async () => {
+    const gh = github(SECOND_SOURCE, { [`POST /actions/workflows/${WORKFLOW}/dispatches`]: { body: "nope" } });
+    expect(problemOf(await startApprovingRun(SITE, TOKEN, SECOND_SOURCE, gh.fetcher))).toContain("wasn't readable");
+  });
+
   test("an ended sign-in signs out", async () => {
     const gh = github(SECOND_SOURCE, { "GET ": 401 });
     expect(await startApprovingRun(SITE, TOKEN, SECOND_SOURCE, gh.fetcher)).toMatchObject({
@@ -174,6 +185,11 @@ describe("runState", () => {
     expect(await runState(SITE, TOKEN, 4242, failed.fetcher)).toEqual({ ok: true, ended: true, succeeded: false });
   });
 
+  test("an ended sign-in signs out", async () => {
+    const gh = github(SECOND_SOURCE, { "GET /actions/runs/4242": 401 });
+    expect(await runState(SITE, TOKEN, 4242, gh.fetcher)).toMatchObject({ ok: false, signedOut: true });
+  });
+
   test("a refused read is a problem", async () => {
     const gh = github(SECOND_SOURCE, { "GET /actions/runs/4242": 404 });
     expect((await runState(SITE, TOKEN, 4242, gh.fetcher)).ok).toBe(false);
@@ -182,13 +198,16 @@ describe("runState", () => {
 
 describe("runMessage", () => {
   test("says only what the page knows, then the run's own result", () => {
-    expect(runMessage({ state: "running", reloaded: false }, 1)).toStartWith("Run started.");
-    expect(runMessage({ state: "unknown", reloaded: false }, 1)).toBe("Run started. Follow it on GitHub.");
-    expect(runMessage({ state: "failed", reloaded: false }, 1)).toContain("nothing new was published");
-    expect(runMessage({ state: "succeeded", reloaded: false }, 1)).toContain("Reading tallied.json again");
-    expect(runMessage({ state: "succeeded", reloaded: true }, 0)).toBe(
+    expect(runMessage({ status: "running" }, 1)).toStartWith("Run started.");
+    expect(runMessage({ status: "unknown" }, 1)).toBe("Run started. Follow it on GitHub.");
+    expect(runMessage({ status: "failed" }, 1)).toBe(
+      "The run didn't succeed. Open it to see why, and what it published.",
+    );
+    expect(runMessage({ status: "succeeded" }, 1)).toContain("Reading tallied.json again");
+    expect(runMessage({ status: "succeeded", reread: "read" }, 0)).toBe(
       "Approved: the run published the waiting changes.",
     );
-    expect(runMessage({ state: "succeeded", reloaded: true }, 2)).toContain("changes are still waiting");
+    expect(runMessage({ status: "succeeded", reread: "read" }, 2)).toContain("changes are still waiting");
+    expect(runMessage({ status: "succeeded", reread: "unread" }, 2)).toContain("couldn't be read again");
   });
 });
