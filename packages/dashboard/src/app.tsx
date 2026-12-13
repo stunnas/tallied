@@ -1,10 +1,10 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only,
-// except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it as a pull request,
-// and, once signed in, sees on the Overview what's waiting for approval and can start the approving run
-// (approval.tsx).
+// when it opens; and Settings at #settings (settings.tsx), loaded when it opens or for Approve and run. Every page is
+// public and read-only, except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it
+// as a pull request, and, once signed in, sees on the Overview what's waiting for approval and can start the approving
+// run (approval.tsx).
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -117,11 +117,14 @@ const TITLES: Readonly<Record<Page, string>> = {
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
-// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or once someone signs in
-// (for the Overview's Approve and run, which rides in it).
+// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or when the Overview opens
+// while someone is signed in (for its Approve and run, which rides in it).
 const loadSettings = () => import("./settings.tsx");
 const Settings = lazy(loadSettings);
-/** Approve and run, loaded only once someone has signed in, in Settings' chunk (settings.tsx says why). */
+/**
+ * Approve and run, loaded only when the Overview opens while someone is signed in, in Settings' chunk (settings.tsx
+ * says why).
+ */
 const Approval = lazy(() => loadSettings().then((settings) => ({ default: settings.Approval })));
 
 // An animated background is its own file too, backdrop.js, fetched the first time one is shown (CRT warp, by default)

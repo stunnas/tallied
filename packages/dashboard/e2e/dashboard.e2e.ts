@@ -1973,9 +1973,13 @@ test.describe("Approve and run", () => {
     await context.unrouteAll({ behavior: "ignoreErrors" });
   });
 
-  /** Signs in and opens the Overview, where Approve and run is. */
+  /**
+   * Signs in and opens the Overview, where Approve and run is, once Settings (where signing in lands) has read
+   * tallied.yml, so every read after that is the Overview's.
+   */
   async function overview(page: Page, answer: GitHubAnswer = { body: WITH_SECOND_SOURCE }) {
     const asked = await signIn(page, answer);
+    await expect.poll(() => asked.length).toBe(1);
     await page.getByRole("link", { name: "Overview" }).click();
     return asked;
   }
@@ -1987,9 +1991,12 @@ test.describe("Approve and run", () => {
    */
   async function nextAsk(page: Page) {
     let asked = false;
-    void page.waitForResponse(/\/actions\/runs\/4242$/).then(() => {
-      asked = true;
-    });
+    void page
+      .waitForResponse(/\/actions\/runs\/4242$/)
+      .then(() => {
+        asked = true;
+      })
+      .catch(() => undefined);
     await expect
       .poll(
         async () => {
@@ -2017,10 +2024,11 @@ test.describe("Approve and run", () => {
     page,
   }) => {
     const asked = await overview(page, {});
-    const reads = asked.length;
-    await expect.poll(() => asked.length).toBeGreaterThan(reads);
+    // Settings' read, then the Overview's own.
+    await expect.poll(() => asked.length).toBe(2);
     await page.waitForLoadState("networkidle");
-    expect(asked.at(-1)?.auth).toBe(`Bearer ${TOKEN}`);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]?.auth).toBe(`Bearer ${TOKEN}`);
     await expect(approval(page)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(button(page)).toHaveCount(0);
@@ -2114,7 +2122,9 @@ test.describe("Approve and run", () => {
     expect(dispatched(asked)).toHaveLength(1);
   });
 
-  test("starts nothing when tallied.yml changed on GitHub since the list was made", async ({ page }) => {
+  test("starts nothing when tallied.yml changed on GitHub since the list was made, and lists it again", async ({
+    page,
+  }) => {
     const asked = await overview(page);
     await expect(approval(page)).toBeVisible();
     await page.route("https://api.github.com/repos/octo-cat/stats/contents/tallied.yml", (route) =>
@@ -2123,6 +2133,60 @@ test.describe("Approve and run", () => {
     await button(page).click();
     await expect(page.getByRole("alert")).toContainText("tallied.yml changed on GitHub since this list was made");
     expect(dispatched(asked)).toEqual([]);
+  });
+
+  test("when a changed tallied.yml leaves nothing waiting, says why nothing started and keeps focus", async ({
+    page,
+  }) => {
+    const asked = await overview(page);
+    await expect(approval(page)).toBeVisible();
+    // Someone took the second source out since the list was made.
+    await page.route("https://api.github.com/repos/octo-cat/stats/contents/tallied.yml", (route) =>
+      route.fulfill({ status: 200, body: TALLIED_YML }),
+    );
+    await button(page).click();
+    const box = page.getByRole("alert").filter({ hasText: "Nothing is waiting for your approval now." });
+    await expect(box).toContainText("tallied.yml changed on GitHub since this list was made");
+    await expect(approval(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    expect(dispatched(asked)).toEqual([]);
+  });
+
+  test("a start GitHub gives no run for links to the runs, and asks nothing more", async ({ page }) => {
+    await page.clock.install();
+    const asked = await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      saveFails: { at: "POST /actions/workflows/tallied.yml/dispatches", status: 204 },
+    });
+    await button(page).click();
+    await expect(runStatus(page, "Run started. Follow it on GitHub.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the runs" })).toHaveAttribute(
+      "href",
+      "https://github.com/octo-cat/stats/actions",
+    );
+    await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
+    await page.clock.runFor(60_000);
+    expect(asked.saves.filter((call) => call.path.startsWith("/actions/runs/"))).toEqual([]);
+  });
+
+  test("a sign-in that ends while the run is followed signs out", async ({ page }) => {
+    await page.clock.install();
+    await overview(page, { body: WITH_SECOND_SOURCE, saveFails: { at: "GET /actions/runs/4242", status: 401 } });
+    await button(page).click();
+    await expect(runStatus(page, "It takes a few minutes")).toBeVisible();
+    await nextAsk(page);
+    await expect(runStatus(page, "Run started")).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
+  });
+
+  test("says so when tallied.json can't be read again after the run", async ({ page }) => {
+    await page.clock.install();
+    await overview(page);
+    await button(page).click();
+    await expect(runStatus(page, "It takes a few minutes")).toBeVisible();
+    await page.route(`${GITHUB_IO}/tallied.json`, (route) => route.fulfill({ status: 500, body: "" }));
+    await nextAsk(page);
+    await expect(runStatus(page, "couldn't be read again")).toBeVisible();
   });
 
   test("says so when tallied.yml can't be read, or the run would refuse it", async ({ page }) => {
@@ -2139,7 +2203,7 @@ test.describe("Approve and run", () => {
     );
   });
 
-  test("fits every width with the waiting list, and with a run's status", async ({ page }) => {
+  test("fits every width with the waiting list, a run's status and a problem", async ({ page }) => {
     for (const width of [320, 390, 768, 900, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("about:blank");
@@ -2150,6 +2214,11 @@ test.describe("Approve and run", () => {
       await button(page).click();
       await expect(runStatus(page, "Run started")).toBeVisible();
       expect([width, "status", await page.evaluate(overflowing)]).toEqual([width, "status", []]);
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await overview(page, { body: `${WITH_SECOND_SOURCE}unknownSetting: true\n` });
+      await expect(page.getByRole("alert")).toContainText("the run would refuse");
+      expect([width, "refused", await page.evaluate(overflowing)]).toEqual([width, "refused", []]);
     }
   });
 });

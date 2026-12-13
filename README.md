@@ -572,7 +572,8 @@ through core's `editConfig`, which changes a field and keeps the rest of the fil
 indentation and line endings, and is checked by `readConfig`, the reader the run uses. **Review and save** shows the
 lines that change, and **Save as pull request** commits the draft to a new `tallied/settings-…` branch and opens a pull
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
-library, loaded only when it opens or once you sign in (it also holds the Overview's Approve and run), and
+library, loaded only when it opens or when the Overview opens while you're signed in (it also holds the Overview's
+Approve and run), and
 `controls.js` holds the menus and popovers it shares with the Card studio.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
@@ -622,8 +623,9 @@ since it opened, a sign-in that ends while saving, a step that fails (removing t
 the saved pull request and a save under way kept across pages, a save that fails after Sign out, Discard while
 reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
-following it to its result, a refused start, nothing started when `tallied.yml` changed, a file it can't read or the
-run would refuse, focus, and the widths), the page's title and focus as it changes, alt
+following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
+changed, a file it can't read or the run would refuse, a sign-in that ends while following, `tallied.json` unreadable
+after the run, focus, and the widths), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
@@ -711,9 +713,9 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 
 A merged change a run refuses (a config problem or a leak-test stop) stops publishing until you fix it; your site stays
 as it was. What the gate holds back, such as a new source or a newly named repo or owner, waits for an approving run,
-which only you can start: from the Actions tab, or with Approve and run if the sign-in App has Actions write (which a
-stolen token could then use too). An approving run approves `tallied.yml` as it stands when it starts, so check what
-was merged to your default branch since your last approval before you start one.
+which only you, or your sign-in token, can start: from the Actions tab, or with Approve and run if the sign-in App has
+Actions write (which a stolen token could then use too). An approving run approves `tallied.yml` as it stands when it
+starts, so check what was merged to your default branch since your last approval before you start one.
 
 The token can't change the workflow file, since the sign-in App has no Workflows permission (don't grant it one), and it
 can't publish to Pages itself, which only the run's deploy writes; with Actions write it can start a run that does.

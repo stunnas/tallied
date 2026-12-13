@@ -201,7 +201,7 @@ describe("runMessage", () => {
     expect(runMessage({ status: "running" }, 1)).toStartWith("Run started.");
     expect(runMessage({ status: "unknown" }, 1)).toBe("Run started. Follow it on GitHub.");
     expect(runMessage({ status: "failed" }, 1)).toBe(
-      "The run didn't succeed. Open it to see why, and what it published.",
+      "The run didn't succeed. Open it on GitHub to see why, and what it published.",
     );
     expect(runMessage({ status: "succeeded" }, 1)).toContain("Reading tallied.json again");
     expect(runMessage({ status: "succeeded", reread: "read" }, 0)).toBe(
@@ -209,5 +209,12 @@ describe("runMessage", () => {
     );
     expect(runMessage({ status: "succeeded", reread: "read" }, 2)).toContain("changes are still waiting");
     expect(runMessage({ status: "succeeded", reread: "unread" }, 2)).toContain("couldn't be read again");
+  });
+
+  test("claims nothing about what was published until tallied.yml is read, or when it can't be", () => {
+    expect(runMessage({ status: "succeeded", reread: "read" }, "checking")).toBe(
+      "The run finished. Checking what's still waiting…",
+    );
+    expect(runMessage({ status: "succeeded", reread: "read" }, "unknown")).toContain("couldn't be checked");
   });
 });

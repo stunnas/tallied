@@ -20,6 +20,9 @@ export type RemoteConfig =
 /** What Settings says of a tallied.yml larger than the run's limit, when it reads it and when Save reads it again. */
 export const TOO_LARGE = "tallied.yml is larger than Settings reads.";
 
+/** What's said when reading tallied.yml failed in a way GitHub didn't explain. */
+export const UNREAD = "tallied.yml couldn't be read. Try again.";
+
 /** The repo's tallied.yml, read with the sign-in token. */
 export async function remoteConfig(site: Site, token: string, fetcher: typeof fetch = fetch): Promise<RemoteConfig> {
   const client = repoClient(site, token, fetcher);
@@ -36,6 +39,6 @@ export async function remoteConfig(site: Site, token: string, fetcher: typeof fe
   } catch (error) {
     if (error instanceof GitHubProblem) return { ok: false, problem: error.message, signedOut: error.signedOut };
     console.error(error);
-    return { ok: false, problem: "tallied.yml couldn't be read. Try again.", signedOut: false };
+    return { ok: false, problem: UNREAD, signedOut: false };
   }
 }

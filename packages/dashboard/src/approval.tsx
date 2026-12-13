@@ -8,7 +8,8 @@ import type { DataFile } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { runState, startApprovingRun, waitingChanges } from "./approve.ts";
 import { BUTTON, TOUCH } from "./classes.ts";
-import { remoteConfig } from "./settings-remote.ts";
+import { focusLost } from "./focus.ts";
+import { remoteConfig, UNREAD } from "./settings-remote.ts";
 import type { Session } from "./sign-in.ts";
 import { here, runsUrl, siteOf } from "./site.ts";
 
@@ -36,11 +37,11 @@ export interface StartedRun {
  */
 export type Approving = "idle" | "starting" | StartedRun | { readonly problem: string };
 
-export const isStarted = (approving: Approving): approving is StartedRun =>
+const isStarted = (approving: Approving): approving is StartedRun =>
   typeof approving === "object" && "status" in approving;
 
 /** How often a run is asked about, and for how long, past the workflow's own 30-minute limit on reading. */
-export const POLL_MS = 10_000;
+const POLL_MS = 10_000;
 const POLL_FOR_MS = 45 * 60_000;
 
 /** The panel's box, as Settings' saved box: a bordered card with one gap. */
@@ -49,8 +50,6 @@ const LINK = `${TOUCH} type-label underline underline-offset-(--spacing-2)`;
 
 /** Moves focus to the Overview's heading, when the control that had it has gone. */
 const focusOverview = () => document.querySelector<HTMLElement>("main h1")?.focus();
-/** Whether focus was lost: on nothing, as when the focused control was removed. */
-const focusLost = () => document.activeElement === null || document.activeElement === document.body;
 
 export default function Approval({
   file,
@@ -73,21 +72,23 @@ export default function Approval({
 }) {
   // tallied.yml as GitHub has it, read on each visit to the Overview and again after a start that didn't go: its
   // text, or why it couldn't be read.
-  const [config, setConfig] = useState<{ readonly text: string } | { readonly problem: string } | undefined>();
+  // Each answer carries which read it came from, so focus can wait for the read a failed start asked for.
+  const [config, setConfig] = useState<
+    ({ readonly text: string } | { readonly problem: string }) & { readonly read: number }
+  >();
   const [reads, setReads] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new read is when tallied.yml is read again
   useEffect(() => {
     let live = true;
     void remoteConfig(siteOf(here()), session.token)
       .catch((error: unknown) => {
         // remoteConfig turns every failure into a problem; this is a last guard so the panel never hangs.
         console.error(error);
-        return { ok: false, problem: "tallied.yml couldn't be read. Try again.", signedOut: false } as const;
+        return { ok: false, problem: UNREAD, signedOut: false } as const;
       })
       .then((remote) => {
         if (!live || !isCurrent(session)) return;
         if (!remote.ok && remote.signedOut) onSignOut();
-        setConfig(remote.ok ? { text: remote.text } : { problem: remote.problem });
+        setConfig(remote.ok ? { text: remote.text, read: reads } : { problem: remote.problem, read: reads });
       });
     return () => {
       live = false;
@@ -123,7 +124,8 @@ export default function Approval({
       const now = sameRun(followed);
       if (!live || !isCurrent(session) || now === undefined) return;
       if (!state.ok) {
-        if (state.signedOut) onSignOut();
+        // Signing out drops the run with the sign-in.
+        if (state.signedOut) return onSignOut();
         // A failed ask isn't the run failing: the run is left to its page.
         setApproving({ ...now, status: "unknown" });
       } else if (!state.ended) {
@@ -167,12 +169,15 @@ export default function Approval({
       status.current?.focus();
     }
   });
-  // When Done takes the status away, focus goes to the waiting list's heading, or the Overview's when there's none.
+  // When Done takes the status away, or a start that didn't go makes the list again without its button, focus goes to
+  // the waiting list's heading, or the Overview's when there's none.
   const heading = useRef<HTMLHeadingElement>(null);
-  const doneHere = useRef(false);
+  // The read the panel waits for before it checks focus, after Done or a start that didn't go.
+  const actedHere = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!doneHere.current || started !== undefined) return;
-    doneHere.current = false;
+    const after = actedHere.current;
+    if (after === undefined || started !== undefined || config === undefined || config.read < after) return;
+    actedHere.current = undefined;
     if (!focusLost()) return;
     if (heading.current === null) focusOverview();
     else heading.current.focus();
@@ -189,9 +194,11 @@ export default function Approval({
     });
     if (!isCurrent(session)) return;
     if (!result.ok) {
-      if (result.signedOut) onSignOut();
+      // Signing out drops the panel with the sign-in.
+      if (result.signedOut) return onSignOut();
       setApproving({ problem: result.problem });
       // tallied.yml may have changed: the list is made again from what GitHub has now.
+      actedHere.current = reads + 1;
       setReads((n) => n + 1);
       return;
     }
@@ -209,9 +216,9 @@ export default function Approval({
     return (
       <div ref={status} tabIndex={-1} className={BOX}>
         <p role="status" className="type-label">
-          {runMessage(started, changes.length)}
+          {runMessage(started, waiting?.ok === true ? changes.length : config === undefined ? "checking" : "unknown")}
         </p>
-        <div className="flex flex-wrap items-center gap-5">
+        <div className="flex flex-wrap items-center gap-3">
           {link === undefined ? null : (
             <a href={link} className={LINK}>
               {started.url === undefined ? "Open the runs" : "Open the run"}
@@ -222,7 +229,7 @@ export default function Approval({
               type="button"
               className={BUTTON}
               onClick={() => {
-                doneHere.current = true;
+                actedHere.current = reads;
                 setApproving("idle");
               }}
             >
@@ -233,19 +240,29 @@ export default function Approval({
       </div>
     );
   }
+  // Why the last start didn't go, shown whatever the list became since.
+  const refused = typeof approving === "object" && "problem" in approving ? approving.problem : undefined;
   if (config !== undefined && "problem" in config) {
-    return <Box heading="Waiting changes couldn't be checked." line={config.problem} />;
+    return <Box heading="Waiting changes couldn't be checked." line={config.problem} refused={refused} />;
   }
   if (waiting?.ok === false) {
     return (
-      <Box heading="tallied.yml has problems the run would refuse." line="Nothing can be approved until they're fixed.">
+      <Box
+        heading="tallied.yml has problems the run would refuse."
+        line="Nothing can be approved until they're fixed."
+        refused={refused}
+      >
         <a href="#settings" className={LINK}>
           Open Settings to see where
         </a>
       </Box>
     );
   }
-  if (changes.length === 0) return null;
+  if (changes.length === 0) {
+    return refused === undefined || config === undefined ? null : (
+      <Box heading="Nothing is waiting for your approval now." line="So nothing was started." refused={refused} />
+    );
+  }
   return (
     <section aria-labelledby="approval-heading" className={BOX}>
       <h2 id="approval-heading" ref={heading} tabIndex={-1} className="type-title">
@@ -262,11 +279,11 @@ export default function Approval({
         Approve and run starts a run that publishes tallied.yml as it is on GitHub when the run starts. Changes not yet
         merged aren't included.
       </p>
-      {typeof approving === "object" && "problem" in approving ? (
+      {refused === undefined ? null : (
         <p role="alert" className="type-label">
-          {approving.problem}
+          {refused}
         </p>
-      ) : null}
+      )}
       <p role="status" className="sr-only">
         {approving === "starting" ? "Starting the run" : ""}
       </p>
@@ -281,18 +298,26 @@ export default function Approval({
 }
 
 /** What the page says of a run it started, in the flow's words. */
-export function runMessage(run: Pick<StartedRun, "status" | "reread">, stillWaiting: number): string {
+export function runMessage(
+  run: Pick<StartedRun, "status" | "reread">,
+  /** How many changes still wait, or that tallied.yml is still being read, or couldn't be. */
+  stillWaiting: number | "checking" | "unknown",
+): string {
   switch (run.status) {
     case "running":
       return "Run started. It takes a few minutes; this updates when it ends.";
     case "unknown":
       return "Run started. Follow it on GitHub.";
     case "failed":
-      return "The run didn't succeed. Open it to see why, and what it published.";
+      return "The run didn't succeed. Open it on GitHub to see why, and what it published.";
     case "succeeded":
       if (run.reread === undefined) return "The run finished. Reading tallied.json again…";
       if (run.reread === "unread") {
         return "The run finished, but tallied.json couldn't be read again to check it. Reload the page in a minute.";
+      }
+      if (stillWaiting === "checking") return "The run finished. Checking what's still waiting…";
+      if (stillWaiting === "unknown") {
+        return "The run finished, but what's still waiting couldn't be checked. Open the run and read its summary.";
       }
       return stillWaiting === 0
         ? "Approved: the run published the waiting changes."
@@ -304,15 +329,19 @@ export function runMessage(run: Pick<StartedRun, "status" | "reread">, stillWait
 function Box({
   heading,
   line,
+  refused,
   children,
 }: {
   readonly heading: string;
   readonly line: string;
+  /** Why the last start didn't go, when it didn't. */
+  readonly refused?: string | undefined;
   readonly children?: ReactNode;
 }) {
   return (
     <section role="alert" className={BOX}>
       <h2 className="type-title">{heading}</h2>
+      {refused === undefined ? null : <p className="type-label">{refused}</p>}
       <p className="text-muted">{line}</p>
       {children}
     </section>
