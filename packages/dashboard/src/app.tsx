@@ -1,8 +1,10 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; and Settings at #settings (settings.tsx), loaded the same way. Every page is public and read-only,
-// except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it as a pull request.
+// when it opens; and Settings at #settings (settings.tsx), loaded when it opens or for Approve and run. Every page is
+// public and read-only, except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it
+// as a pull request, and, once signed in, sees on the Overview what's waiting for approval and can start the approving
+// run (approval.tsx).
 //
 // Classes are Tailwind's, over a theme made from the token file (app.css says how): spacing steps are the token
 // scale's (p-5 is 16px), type-* is a whole type style, and the page's own sizes (max-w-page, h-touch, the card
@@ -23,9 +25,11 @@ import {
   useRef,
   useState,
 } from "react";
+import type { Approving } from "./approval.tsx";
 import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type Tint } from "./backdrops.ts";
 import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
+import { focusLost } from "./focus.ts";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
@@ -114,9 +118,15 @@ const TITLES: Readonly<Record<Page, string>> = {
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
-// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens.
+// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or when the Overview opens
+// while someone is signed in (for its Approve and run, which rides in it).
 const loadSettings = () => import("./settings.tsx");
 const Settings = lazy(loadSettings);
+/**
+ * Approve and run, loaded only when the Overview opens while someone is signed in, in Settings' chunk (settings.tsx
+ * says why).
+ */
+const Approval = lazy(() => loadSettings().then((settings) => ({ default: settings.Approval })));
 
 // An animated background is its own file too, backdrop.js, fetched the first time one is shown (CRT warp, by default)
 // and never with the glow picked from the start. It's fetched as the page starts, beside app.js's own work, rather
@@ -354,8 +364,17 @@ function Overview({
   file,
   alts,
   focusHeading,
+  approval,
+  notice,
 }: {
   readonly file: DataFile;
+  /** Approve and run, shown only to the signed-in owner. */
+  readonly approval: ReactNode;
+  /**
+   * What the Overview's status line for screen readers announces, or undefined for a visitor, who has none. It's there
+   * from the moment someone is signed in, so a message set later is read as a change.
+   */
+  readonly notice: string | undefined;
   readonly alts: ReadonlyMap<string, string>;
   /** Whether to move focus to the heading when the Overview opens, as it does when the reader comes from the studio. */
   readonly focusHeading: boolean;
@@ -390,8 +409,39 @@ function Overview({
         </dl>
       </section>
       <Status file={file} />
+      {/* display: contents, so the panel sits in the page's own column; the mark lets a sign-out tell focus was in it. */}
+      <div data-approval className="contents">
+        {approval}
+      </div>
+      {notice === undefined ? null : (
+        <p role="status" className="sr-only">
+          {notice}
+        </p>
+      )}
       <Deck tabs={tabs} alts={alts} trophies={trophies} />
     </>
+  );
+}
+
+/** What the Overview says once GitHub ended the sign-in while Approve and run was asking it something. */
+const SIGN_IN_ENDED = "Your sign-in has ended, so a run already started goes on without this page following it.";
+
+/**
+ * Where Approve and run was, once GitHub ended the sign-in: says so, and takes focus itself when focus was in the panel
+ * that went, so a screen reader reads it. Otherwise the Overview's own status line (always there) announces it.
+ */
+function SignInEnded({ focus }: { readonly focus: boolean }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (focus && focusLost()) box.current?.focus({ preventScroll: true });
+  }, [focus]);
+  return (
+    <p ref={box} tabIndex={-1} className="max-w-problem rounded-lg border border-border bg-card p-5 type-label">
+      {SIGN_IN_ENDED}{" "}
+      <a href="#settings" className="underline underline-offset-(--spacing-2)">
+        Sign in again from Settings
+      </a>
+    </p>
   );
 }
 
@@ -423,6 +473,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   // Saving that draft (settings.tsx), kept here with it so it outlasts a visit to another page.
   const [saving, setSaving] = useState<Saving>("idle");
+  // An approving run the Overview started (approval.tsx), kept here so it outlasts a visit to another page.
+  const [approving, setApproving] = useState<Approving>("idle");
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
   // The one just taken from the address counts even where storage kept the nonce but wouldn't take the session.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
@@ -437,8 +489,28 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     setSession(undefined);
     setDraft(undefined);
     setSaving("idle");
+    setApproving("idle");
+  }, []);
+  // Reads tallied.json again, once an approving run has published: whether it could. A failure keeps the file shown.
+  const reload = useCallback(async () => {
+    const again = await load(dataUrl(here())).catch((error: unknown): undefined => {
+      console.error(error);
+      return undefined;
+    });
+    if (again?.ok !== true) return false;
+    setLoaded(again);
+    return true;
   }, []);
   const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
+  // Whether GitHub ended the sign-in while the Overview's Approve and run was asking it something, so the Overview says
+  // so where the panel was. Sign out itself, in Settings, needs no message.
+  // Whether focus was in the panel then, so the message takes it.
+  const [endedOnOverview, setEndedOnOverview] = useState<{ readonly focus: boolean } | undefined>(undefined);
+  const endOnOverview = useCallback(() => {
+    const focus = document.activeElement?.closest("[data-approval]") != null;
+    signOut();
+    setEndedOnOverview({ focus });
+  }, [signOut]);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -527,7 +599,41 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
           ) : !loaded.ok ? (
             <Problem problem={loaded.problem} hint={loaded.hint} />
           ) : page === "overview" ? (
-            <Overview file={loaded.file} alts={alts} focusHeading={moved} />
+            <Overview
+              file={loaded.file}
+              alts={alts}
+              focusHeading={moved}
+              notice={
+                endedOnOverview !== undefined
+                  ? endedOnOverview.focus
+                    ? ""
+                    : SIGN_IN_ENDED
+                  : session === undefined
+                    ? undefined
+                    : ""
+              }
+              approval={
+                session === undefined ? (
+                  endedOnOverview === undefined ? null : (
+                    <SignInEnded focus={endedOnOverview.focus} />
+                  )
+                ) : (
+                  <Boundary fallback={null}>
+                    <Suspense fallback={null}>
+                      <Approval
+                        file={loaded.file}
+                        session={session}
+                        isCurrent={isCurrent}
+                        onSignOut={endOnOverview}
+                        approving={approving}
+                        onApproving={setApproving}
+                        onReload={reload}
+                      />
+                    </Suspense>
+                  </Boundary>
+                )
+              }
+            />
           ) : page === "settings" ? (
             <Boundary
               fallback={

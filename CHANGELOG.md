@@ -8,6 +8,20 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.7.0
+
+### Added
+
+- Approve and run on the dashboard's Overview: once signed in, it lists the changes waiting for your approval and
+  starts the approving run, then says how it ended ([#107](https://github.com/stunnas/tallied/pull/107))
+
+### Update
+
+- To use Approve and run, give your sign-in App **Actions: Read and write** (its settings on GitHub → Permissions),
+  then accept the new permission on its installation. That also lets a stolen sign-in token start an approving run,
+  turn the workflow off, and re-run, cancel or delete runs: the README's "The sign-in Worker" says what that means.
+  Without it, the Overview still lists what's waiting, and you approve from the Actions tab as before.
+
 ## v0.6.1
 
 ### Fixed

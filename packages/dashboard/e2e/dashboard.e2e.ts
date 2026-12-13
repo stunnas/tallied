@@ -1,6 +1,7 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
-// desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, and no console errors (security-policy violations included) once
+// desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, Approve and run on
+// the Overview, and no console errors (security-policy violations included) once
 // the page has loaded. The site is e2e/pages-server.ts;
 // its data is core's small year (ten commits, five public).
 
@@ -1130,6 +1131,8 @@ interface GitHubAnswer {
   readonly saveFails?: { readonly at: string; readonly status: number };
   /** Something one of Save's steps waits for before it answers, by its method and path. */
   readonly saveWaits?: { readonly at: string; readonly wait: Promise<void> };
+  /** How the approving run answers each time it's asked about, in turn (the last one repeats); success by default. */
+  readonly runs?: readonly { readonly status: string; readonly conclusion: string | null }[];
 }
 
 // The default branch's commit, as the mocked GitHub gives it.
@@ -1149,6 +1152,7 @@ interface SaveCall {
 async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}) {
   const asked: { auth: string | undefined }[] = [];
   const saves: SaveCall[] = [];
+  let runAsks = 0;
   // Hold still, as the other tests' storage does on the local address.
   await page.addInitScript(() => {
     if (location.hostname === "octo-cat.github.io") localStorage.setItem("tallied.backdrop", "glow");
@@ -1180,7 +1184,18 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
         "POST /git/refs": {},
         "PUT /contents/tallied.yml": {},
         "POST /pulls": { html_url: "https://github.com/octo-cat/stats/pull/7" },
+        // Approve and run's: start the workflow, then follow the run it started.
+        "POST /actions/workflows/tallied.yml/dispatches": {
+          workflow_run_id: 4242,
+          run_url: `${repo}/actions/runs/4242`,
+          html_url: "https://github.com/octo-cat/stats/actions/runs/4242",
+        },
       };
+      // Each ask about the run takes the next answer in turn.
+      if (key === "GET /actions/runs/4242") {
+        const runs = answer.runs ?? [{ status: "completed", conclusion: "success" }];
+        return route.fulfill({ json: runs[Math.min(runAsks++, runs.length - 1)] });
+      }
       if (request.method() === "DELETE" && path.startsWith("/git/refs/heads/tallied/settings-")) {
         return route.fulfill({ status: 204, body: "" });
       }
@@ -1942,5 +1957,304 @@ test.describe("Settings", () => {
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     expect(scripts).toContain("settings.js");
+  });
+});
+
+/** The owner's tallied.yml with a second source, which the site's published settings haven't approved. */
+const WITH_SECOND_SOURCE = TALLIED_YML.replace(
+  "secret: TALLIED_SOURCE_1\n",
+  "secret: TALLIED_SOURCE_1\n  - label: s2\n    kind: github\n    secret: TALLIED_SOURCE_2\n",
+);
+const approval = (page: Page) => page.getByRole("region", { name: /waiting for your approval/ });
+
+test.describe("Approve and run", () => {
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  /**
+   * Signs in and opens the Overview, where Approve and run is, once Settings (where signing in lands) has read
+   * tallied.yml, so every read after that is the Overview's.
+   */
+  async function overview(page: Page, answer: GitHubAnswer = { body: WITH_SECOND_SOURCE }) {
+    const asked = await signIn(page, answer);
+    await expect.poll(() => asked.length).toBe(1);
+    await page.getByRole("link", { name: "Overview" }).click();
+    return asked;
+  }
+  const button = (page: Page) => page.getByRole("button", { name: "Approve and run" });
+  const runStatus = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
+  /**
+   * Moves the clock on until the run is asked about again, and GitHub has answered. The page sets its next timer only
+   * once it has handled the last answer, so the clock moves a second at a time until the ask comes.
+   */
+  async function nextAsk(page: Page) {
+    let asked = false;
+    void page
+      .waitForResponse(/\/actions\/runs\/4242$/)
+      .then(() => {
+        asked = true;
+      })
+      .catch(() => undefined);
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(1_000);
+          return asked;
+        },
+        { intervals: [50] },
+      )
+      .toBe(true);
+  }
+  const dispatched = (asked: { readonly saves: readonly SaveCall[] }) =>
+    asked.saves.filter((call) => call.path === "/actions/workflows/tallied.yml/dispatches");
+
+  test("a visitor's Overview shows nothing to approve and asks GitHub nothing", async ({ page }) => {
+    const asked = await onGithubIo(page, { body: WITH_SECOND_SOURCE });
+    await page.goto(`${GITHUB_IO}/dashboard/`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(button(page)).toHaveCount(0);
+    expect(asked).toEqual([]);
+    expect(asked.saves).toEqual([]);
+  });
+
+  test("signed in with nothing waiting, the Overview reads tallied.yml and shows nothing to approve", async ({
+    page,
+  }) => {
+    const asked = await overview(page, {});
+    // Settings' read, then the Overview's own.
+    await expect.poll(() => asked.length).toBe(2);
+    await page.waitForLoadState("networkidle");
+    expect(asked).toHaveLength(2);
+    expect(asked[1]?.auth).toBe(`Bearer ${TOKEN}`);
+    await expect(approval(page)).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(button(page)).toHaveCount(0);
+  });
+
+  test("lists what's waiting, starts the approving run on the default branch, then says how it ended", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await page.clock.install();
+    const asked = await overview(page);
+    await expect(page.getByRole("heading", { name: "1 change is waiting for your approval" })).toBeVisible();
+    await expect(approval(page).getByRole("listitem")).toHaveText(["/sources/1: a new source"]);
+    await button(page).click();
+    const status = runStatus(page, "Run started");
+    await expect(status).toBeVisible();
+    await expect(page.locator("div[tabindex='-1']").filter({ has: status })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Open the run" })).toHaveAttribute(
+      "href",
+      "https://github.com/octo-cat/stats/actions/runs/4242",
+    );
+    expect(dispatched(asked).map((call) => call.body)).toEqual([
+      { ref: "main", inputs: { approve: "true" }, return_run_details: true },
+    ]);
+    // The run is asked about after a while; it succeeded, but the site's tallied.json still waits for the source.
+    await nextAsk(page);
+    await expect(runStatus(page, "changes are still waiting")).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    // Done takes the status away, so focus goes to the waiting list's heading.
+    await expect(page.getByRole("heading", { name: "1 change is waiting for your approval" })).toBeFocused();
+    expect(problems).toEqual([]);
+  });
+
+  test("asks again while the run goes on, and says when it didn't succeed", async ({ page }) => {
+    await page.clock.install();
+    await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      runs: [
+        { status: "queued", conclusion: null },
+        { status: "in_progress", conclusion: null },
+        { status: "completed", conclusion: "failure" },
+      ],
+    });
+    await button(page).click();
+    await expect(runStatus(page, "Run started. It takes a few minutes")).toBeVisible();
+    await nextAsk(page);
+    await nextAsk(page);
+    await expect(runStatus(page, "Run started. It takes a few minutes")).toBeVisible();
+    await nextAsk(page);
+    await expect(runStatus(page, "The run didn't succeed")).toBeVisible();
+  });
+
+  test("says the changes were published once the run's tallied.json approves them", async ({ page }) => {
+    await page.clock.install();
+    await overview(page);
+    // The run published settings that approve the second source.
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      file.settings.sources.push({ label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" });
+      await route.fulfill({ response, json: file });
+    });
+    await button(page).click();
+    await expect(runStatus(page, "Run started")).toBeVisible();
+    await nextAsk(page);
+    await expect(runStatus(page, "Approved: the run published the waiting changes.")).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    // Nothing waits now, so focus goes to the Overview's heading.
+    await expect(approval(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  });
+
+  test("a run GitHub can't be asked about is left to its page", async ({ page }) => {
+    await page.clock.install();
+    await overview(page, { body: WITH_SECOND_SOURCE, saveFails: { at: "GET /actions/runs/4242", status: 500 } });
+    await button(page).click();
+    await expect(runStatus(page, "It takes a few minutes")).toBeVisible();
+    await nextAsk(page);
+    await expect(runStatus(page, "Run started. Follow it on GitHub.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the run" })).toBeVisible();
+  });
+
+  test("a start GitHub refuses says the sign-in App needs Actions write, and starts nothing", async ({ page }) => {
+    const asked = await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      saveFails: { at: "POST /actions/workflows/tallied.yml/dispatches", status: 403 },
+    });
+    await button(page).click();
+    await expect(page.getByRole("alert")).toContainText("check the sign-in App can write this repo's Actions");
+    await expect(button(page)).toBeVisible();
+    expect(dispatched(asked)).toHaveLength(1);
+    // Old news once the reader leaves: back on the Overview, the refusal is gone.
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(button(page)).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("starts nothing when tallied.yml changed on GitHub since the list was made", async ({ page }) => {
+    const asked = await overview(page);
+    await expect(approval(page)).toBeVisible();
+    await page.route("https://api.github.com/repos/octo-cat/stats/contents/tallied.yml", (route) =>
+      route.fulfill({ status: 200, body: `${WITH_SECOND_SOURCE}# Changed since.\n` }),
+    );
+    await button(page).click();
+    await expect(page.getByRole("alert")).toContainText("tallied.yml changed on GitHub since this list was made");
+    expect(dispatched(asked)).toEqual([]);
+  });
+
+  test("when a changed tallied.yml leaves nothing waiting, says why nothing started and keeps focus", async ({
+    page,
+  }) => {
+    const asked = await overview(page);
+    await expect(approval(page)).toBeVisible();
+    // Someone took the second source out since the list was made.
+    await page.route("https://api.github.com/repos/octo-cat/stats/contents/tallied.yml", (route) =>
+      route.fulfill({ status: 200, body: TALLIED_YML }),
+    );
+    await button(page).click();
+    const box = page.getByRole("alert").filter({ hasText: "Nothing is waiting for your approval now." });
+    await expect(box).toContainText("tallied.yml changed on GitHub since this list was made");
+    await expect(approval(page)).toHaveCount(0);
+    // Focus goes to the box that says why.
+    await expect(page.getByRole("heading", { name: "Nothing is waiting for your approval now." })).toBeFocused();
+    expect(dispatched(asked)).toEqual([]);
+  });
+
+  test("a start GitHub gives no run for links to the runs, and asks nothing more", async ({ page }) => {
+    await page.clock.install();
+    const asked = await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      saveFails: { at: "POST /actions/workflows/tallied.yml/dispatches", status: 204 },
+    });
+    await button(page).click();
+    await expect(runStatus(page, "Run started. Follow it on GitHub.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the runs" })).toHaveAttribute(
+      "href",
+      "https://github.com/octo-cat/stats/actions",
+    );
+    await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
+    await page.clock.runFor(60_000);
+    expect(asked.saves.filter((call) => call.path.startsWith("/actions/runs/"))).toEqual([]);
+  });
+
+  test("a sign-in that ends while the run is followed signs out", async ({ page }) => {
+    await page.clock.install();
+    await overview(page, { body: WITH_SECOND_SOURCE, saveFails: { at: "GET /actions/runs/4242", status: 401 } });
+    await button(page).click();
+    await expect(runStatus(page, "It takes a few minutes")).toBeVisible();
+    await nextAsk(page);
+    await expect(runStatus(page, "Run started")).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
+    // Says so where the panel was, and focus, which was on the run's status, goes to that message, so it's read.
+    await expect(page.getByText("Your sign-in has ended", { exact: false })).toBeFocused();
+  });
+
+  test("a sign-in that ends while focus is elsewhere is announced by the Overview's status line", async ({ page }) => {
+    let reads = 0;
+    // Settings' read works; the Overview's finds the sign-in has ended.
+    await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      status: () => {
+        reads += 1;
+        return reads === 1 ? 200 : 401;
+      },
+    });
+    const line = page.locator("p.sr-only[role=status]").filter({ hasText: "Your sign-in has ended" });
+    await expect(line).toHaveCount(1);
+    await expect(page.getByText("Your sign-in has ended", { exact: false }).first()).toBeVisible();
+    // Focus wasn't in the panel, so it stays where the reader left it.
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  });
+
+  test("a sign-in that ends when the run is started signs out and says so", async ({ page }) => {
+    const asked = await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      saveFails: { at: "POST /actions/workflows/tallied.yml/dispatches", status: 401 },
+    });
+    await button(page).click();
+    await expect(page.getByText("Your sign-in has ended", { exact: false })).toBeFocused();
+    await expect(button(page)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Sign in again from Settings" })).toHaveAttribute("href", "#settings");
+    expect(dispatched(asked)).toHaveLength(1);
+  });
+
+  test("says so when tallied.json can't be read again after the run", async ({ page }) => {
+    await page.clock.install();
+    await overview(page);
+    await button(page).click();
+    await expect(runStatus(page, "It takes a few minutes")).toBeVisible();
+    await page.route(`${GITHUB_IO}/tallied.json`, (route) => route.fulfill({ status: 500, body: "" }));
+    await nextAsk(page);
+    await expect(runStatus(page, "couldn't be read again")).toBeVisible();
+  });
+
+  test("says so when tallied.yml can't be read, or the run would refuse it", async ({ page }) => {
+    await overview(page, { body: WITH_SECOND_SOURCE, status: 403 });
+    // Found on opening the Overview, so announced politely, not as an alert.
+    await expect(page.getByRole("status").filter({ hasText: "Waiting changes couldn't be checked." })).toBeVisible();
+    await page.goto("about:blank");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await overview(page, { body: `${WITH_SECOND_SOURCE}unknownSetting: true\n` });
+    const refused = page.getByRole("status").filter({ hasText: "tallied.yml has problems the run would refuse." });
+    await expect(refused).toBeVisible();
+    await expect(refused.getByRole("link", { name: "Open Settings to see where" })).toHaveAttribute(
+      "href",
+      "#settings",
+    );
+  });
+
+  test("fits every width with the waiting list, a run's status and a problem", async ({ page }) => {
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await overview(page);
+      await expect(approval(page)).toBeVisible();
+      expect([width, "list", await page.evaluate(overflowing)]).toEqual([width, "list", []]);
+      await button(page).click();
+      await expect(runStatus(page, "Run started")).toBeVisible();
+      expect([width, "status", await page.evaluate(overflowing)]).toEqual([width, "status", []]);
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await overview(page, { body: `${WITH_SECOND_SOURCE}unknownSetting: true\n` });
+      await expect(page.getByRole("status").filter({ hasText: "the run would refuse" })).toBeVisible();
+      expect([width, "refused", await page.evaluate(overflowing)]).toEqual([width, "refused", []]);
+    }
   });
 });

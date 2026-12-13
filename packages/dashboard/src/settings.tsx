@@ -4,10 +4,13 @@
 // that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
 // shows what changed (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
 // GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
-// only when Settings opens, so tallied.yml's reader stays out of the other pages' scripts.
+// only when Settings opens, or when the Overview opens while someone is signed in, for its Approve and run
+// (approval.tsx), which rides in this file's chunk with tallied.yml's reader; so the reader stays out of the other
+// pages' scripts until then.
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { TOUCH } from "./classes.ts";
+import { BUTTON, TOUCH } from "./classes.ts";
+import { focusLost } from "./focus.ts";
 import { diffParts, lineDiff } from "./settings-diff.ts";
 import {
   changed,
@@ -37,15 +40,15 @@ export interface SignIn {
   readonly onSignOut: () => void;
 }
 
+/** The Overview's Approve and run, in this chunk since it needs tallied.yml's reader too. */
+export { default as Approval } from "./approval.tsx";
+
 /** Names this file's chunk for the dashboard's build (scripts/bundle.ts), which gives it a fixed name. */
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
 const SECTIONS = ["sources", "schedule", "advanced"] as const;
 type Section = (typeof SECTIONS)[number];
-
-/** Whether focus is nowhere: on the page itself, as when the control that had it was taken away. */
-const focusLost = () => document.activeElement === null || document.activeElement === document.body;
 
 /**
  * Saving the draft: not started, showing what changed, saving, just saved (the PR itself is kept on the draft, which
@@ -78,9 +81,6 @@ function summary(section: Section, shown: Shown): string {
           : `${shown.exclude.length} excluded paths`;
   }
 }
-
-/** A button on the page's glass, as the header's menus are: a pill with its label. */
-const BUTTON = `${TOUCH} glass cursor-pointer justify-center rounded-full px-5 type-label text-text wide:h-tab aria-disabled:cursor-wait`;
 
 export default function Settings({
   file,

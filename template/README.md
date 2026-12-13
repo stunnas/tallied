@@ -236,6 +236,12 @@ Until you approve, daily runs keep publishing what you approved last, and list w
 approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
 everything in `tallied.yml` at that moment, so read the file first.
 
+Signed in to your dashboard, the Overview lists what's waiting the same way, and **Approve and run** starts that run
+for you, once `tallied.yml` on GitHub is still the file it listed; the run still approves the file as it is when it
+starts. It needs your sign-in App to have Actions write,
+which also lets anyone holding a stolen sign-in token start an approving run: the Tallied README's "The sign-in
+Worker" says what else. Without it, approve from the Actions tab.
+
 Only a new run you start yourself approves. The box does nothing on a re-run (which keeps the first attempt's
 `tallied.yml`, possibly out of date), a scheduled run, a run on another branch, or a run someone else starts.
 Re-running only failed jobs never publishes an earlier attempt's files: if `read` passed before, nothing is published,
