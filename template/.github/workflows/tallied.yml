@@ -63,7 +63,7 @@ jobs:
           permission-metadata: read
           permission-pull-requests: read
       - name: Read, publish and run the leak test
-        uses: stunnas/tallied@973b347832416a043529f49d28335bf1189c6493 # v0.6.1
+        uses: stunnas/tallied@f457484193e8989d8d9ed40508ca431c3cebc035 # v0.7.0
         with:
           command: read
           config: tallied.yml
@@ -106,7 +106,7 @@ jobs:
           name: tallied-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tallied
       - name: Commit, only if something changed
-        uses: stunnas/tallied@973b347832416a043529f49d28335bf1189c6493 # v0.6.1
+        uses: stunnas/tallied@f457484193e8989d8d9ed40508ca431c3cebc035 # v0.7.0
         with:
           command: write
           out-dir: ${{ runner.temp }}/tallied
