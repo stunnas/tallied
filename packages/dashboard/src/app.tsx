@@ -365,10 +365,16 @@ function Overview({
   alts,
   focusHeading,
   approval,
+  notice,
 }: {
   readonly file: DataFile;
   /** Approve and run, shown only to the signed-in owner. */
   readonly approval: ReactNode;
+  /**
+   * What the Overview's status line for screen readers announces, or undefined for a visitor, who has none. It's there
+   * from the moment someone is signed in, so a message set later is read as a change.
+   */
+  readonly notice: string | undefined;
   readonly alts: ReadonlyMap<string, string>;
   /** Whether to move focus to the heading when the Overview opens, as it does when the reader comes from the studio. */
   readonly focusHeading: boolean;
@@ -403,29 +409,35 @@ function Overview({
         </dl>
       </section>
       <Status file={file} />
-      {approval}
+      {/* display: contents, so the panel sits in the page's own column; the mark lets a sign-out tell focus was in it. */}
+      <div data-approval className="contents">
+        {approval}
+      </div>
+      {notice === undefined ? null : (
+        <p role="status" className="sr-only">
+          {notice}
+        </p>
+      )}
       <Deck tabs={tabs} alts={alts} trophies={trophies} />
     </>
   );
 }
 
+/** What the Overview says once GitHub ended the sign-in while Approve and run was asking it something. */
+const SIGN_IN_ENDED = "Your sign-in has ended, so a run already started goes on without this page following it.";
+
 /**
- * Where Approve and run was, once GitHub ended the sign-in: says so, and takes focus itself if it was lost, so a screen
- * reader reads it (a live region that arrives with its text isn't always read).
+ * Where Approve and run was, once GitHub ended the sign-in: says so, and takes focus itself when focus was in the panel
+ * that went, so a screen reader reads it. Otherwise the Overview's own status line (always there) announces it.
  */
-function SignInEnded() {
+function SignInEnded({ focus }: { readonly focus: boolean }) {
   const box = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (focusLost()) box.current?.focus({ preventScroll: true });
-  }, []);
+    if (focus && focusLost()) box.current?.focus({ preventScroll: true });
+  }, [focus]);
   return (
-    <p
-      ref={box}
-      tabIndex={-1}
-      role="status"
-      className="max-w-problem rounded-lg border border-border bg-card p-5 type-label"
-    >
-      Your sign-in has ended, so a run already started goes on without this page following it.{" "}
+    <p ref={box} tabIndex={-1} className="max-w-problem rounded-lg border border-border bg-card p-5 type-label">
+      {SIGN_IN_ENDED}{" "}
       <a href="#settings" className="underline underline-offset-(--spacing-2)">
         Sign in again from Settings
       </a>
@@ -492,10 +504,12 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   const isCurrent = useCallback((asked: Session) => sessionNow.current === asked, []);
   // Whether GitHub ended the sign-in while the Overview's Approve and run was asking it something, so the Overview says
   // so where the panel was. Sign out itself, in Settings, needs no message.
-  const [endedOnOverview, setEndedOnOverview] = useState(false);
+  // Whether focus was in the panel then, so the message takes it.
+  const [endedOnOverview, setEndedOnOverview] = useState<{ readonly focus: boolean } | undefined>(undefined);
   const endOnOverview = useCallback(() => {
+    const focus = document.activeElement?.closest("[data-approval]") != null;
     signOut();
-    setEndedOnOverview(true);
+    setEndedOnOverview({ focus });
   }, [signOut]);
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
@@ -589,11 +603,20 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
               file={loaded.file}
               alts={alts}
               focusHeading={moved}
+              notice={
+                endedOnOverview !== undefined
+                  ? endedOnOverview.focus
+                    ? ""
+                    : SIGN_IN_ENDED
+                  : session === undefined
+                    ? undefined
+                    : ""
+              }
               approval={
                 session === undefined ? (
-                  endedOnOverview ? (
-                    <SignInEnded />
-                  ) : null
+                  endedOnOverview === undefined ? null : (
+                    <SignInEnded focus={endedOnOverview.focus} />
+                  )
                 ) : (
                   <Boundary fallback={null}>
                     <Suspense fallback={null}>

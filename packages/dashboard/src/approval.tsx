@@ -77,6 +77,8 @@ export default function Approval({
     ({ readonly text: string } | { readonly problem: string }) & { readonly read: number }
   >();
   const [reads, setReads] = useState(0);
+  // The read a start that didn't go asked for, so its reason shows once that read is in.
+  const [refusedAt, setRefusedAt] = useState<number | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void remoteConfig(siteOf(here()), session.token)
@@ -193,6 +195,8 @@ export default function Approval({
   });
 
   const changes = waiting?.ok === true ? waiting.changes : [];
+  // Whether a start that didn't go is still waiting for the read it asked for.
+  const awaiting = refusedAt !== undefined && (config === undefined || config.read < refusedAt);
   const runs = runsUrl(siteOf(here()));
   const start = async () => {
     if (approving === "starting" || config === undefined || !("text" in config)) return;
@@ -208,6 +212,7 @@ export default function Approval({
       setApproving({ problem: result.problem });
       // tallied.yml may have changed: the list is made again from what GitHub has now.
       actedHere.current = reads + 1;
+      setRefusedAt(reads + 1);
       setReads((n) => n + 1);
       return;
     }
@@ -301,7 +306,8 @@ export default function Approval({
         Approve and run starts a run that publishes tallied.yml as it is on GitHub when the run starts. Changes not yet
         merged aren't included.
       </p>
-      {refused === undefined ? null : (
+      {/* Only once the list is made again from the read the refusal asked for, so it's announced once. */}
+      {refused === undefined || awaiting ? null : (
         <p role="alert" className="type-label">
           {refused}
         </p>

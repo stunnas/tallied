@@ -2182,7 +2182,24 @@ test.describe("Approve and run", () => {
     await expect(runStatus(page, "Run started")).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.getItem("tallied.session"))).toBeNull();
     // Says so where the panel was, and focus, which was on the run's status, goes to that message, so it's read.
-    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeFocused();
+    await expect(page.getByText("Your sign-in has ended", { exact: false })).toBeFocused();
+  });
+
+  test("a sign-in that ends while focus is elsewhere is announced by the Overview's status line", async ({ page }) => {
+    let reads = 0;
+    // Settings' read works; the Overview's finds the sign-in has ended.
+    await overview(page, {
+      body: WITH_SECOND_SOURCE,
+      status: () => {
+        reads += 1;
+        return reads === 1 ? 200 : 401;
+      },
+    });
+    const line = page.locator("p.sr-only[role=status]").filter({ hasText: "Your sign-in has ended" });
+    await expect(line).toHaveCount(1);
+    await expect(page.getByText("Your sign-in has ended", { exact: false }).first()).toBeVisible();
+    // Focus wasn't in the panel, so it stays where the reader left it.
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });
 
   test("a sign-in that ends when the run is started signs out and says so", async ({ page }) => {
@@ -2191,7 +2208,7 @@ test.describe("Approve and run", () => {
       saveFails: { at: "POST /actions/workflows/tallied.yml/dispatches", status: 401 },
     });
     await button(page).click();
-    await expect(page.getByRole("status").filter({ hasText: "Your sign-in has ended" })).toBeFocused();
+    await expect(page.getByText("Your sign-in has ended", { exact: false })).toBeFocused();
     await expect(button(page)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Sign in again from Settings" })).toHaveAttribute("href", "#settings");
     expect(dispatched(asked)).toHaveLength(1);
