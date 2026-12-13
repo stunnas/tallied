@@ -1,9 +1,11 @@
-# The freshness alarm: fails when the watched Tallied site's tallied.json is more than 36 hours old, so GitHub emails
-# whoever last changed this file's schedule (packages/action/scripts/freshness.ts). It runs here, not in the site's
-# own repo, because a workflow someone turned off there (a stolen sign-in token with Actions write can) never runs, so
-# it can't report itself; that token can't reach this repo.
-# The site is the repository variable TALLIED_FRESHNESS_URL. It reads only that public file, with no token and no
-# permissions. Actions are pinned to full commit SHAs (tag in the comment) so a changed tag can't change what runs.
+# The freshness alarm: fails, through packages/action/scripts/freshness.ts, when the watched Tallied site's tallied.json
+# is more than 36 hours old or can't be read, so GitHub emails whoever last changed this file's schedule (the cron
+# below). It runs here, not in the site's own repo, because a workflow someone turned off there (a stolen sign-in token
+# with Actions write can) never runs, so it can't report itself; the site's sign-in App isn't installed on this repo.
+# The site is the repository variable TALLIED_FRESHNESS_URL. The check sends no token when it reads that public file;
+# the job's only permission is contents: read, for the checkout. It doesn't re-enable itself: GitHub pauses a schedule
+# after 60 days without repo activity, and this repo's regular commits are what keep it on.
+# Actions are pinned to full commit SHAs (tag in the comment) so a changed tag can't change what runs.
 name: Freshness alarm
 
 on:
@@ -42,19 +44,3 @@ jobs:
         env:
           TALLIED_FRESHNESS_URL: ${{ vars.TALLIED_FRESHNESS_URL }}
         run: bun packages/action/scripts/freshness.ts
-
-  # Scheduled workflows pause after 60 days without repo activity, which would silence this alarm. Re-enabling it on
-  # each scheduled run may keep the schedule on, as the template's keepalive job does; GitHub doesn't document it.
-  keepalive:
-    name: Keep the schedule on
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write # re-enables this workflow
-    steps:
-      - name: Re-enable this workflow
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh api --method PUT "repos/$REPO/actions/workflows/freshness.yml/enable" --silent

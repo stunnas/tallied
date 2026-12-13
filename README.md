@@ -270,13 +270,15 @@ prove it really read, the account's commits, PRs and releases in `stunnas/tallie
 match fixed figures exactly (`packages/action/src/live-check.ts`). A red run blocks nothing; it means GitHub, or
 Tallied's reading of it, changed.
 
-**The freshness alarm.** `.github/workflows/freshness.yml` runs daily at 14:23 UTC, and by hand, and fails when the
-site named by the repository variable `TALLIED_FRESHNESS_URL` (here `https://stunnas.github.io/stats/tallied.json`) was
-published more than 36 hours ago, so GitHub emails whoever last changed its schedule
-(`packages/action/scripts/freshness.ts`). It watches from this repo because a site's own workflow, once someone turns it
-off (a stolen sign-in token with Actions write can: [The sign-in Worker](#the-sign-in-worker)), never runs, so it can't
-report itself; the sign-in token can't reach this repo. It reads only the public data file, with no token, and re-enables
-itself on each scheduled run so GitHub's 60-day pause doesn't silence it.
+**The freshness alarm.** `.github/workflows/freshness.yml` runs daily at 14:23 UTC, and by hand, and fails, through
+`packages/action/scripts/freshness.ts`, when the site named by the repository variable `TALLIED_FRESHNESS_URL` was
+published more than 36 hours ago (`MAX_HOURS`), or its `tallied.json` can't be read or has no usable `generatedAt`. A
+failed scheduled run makes GitHub email whoever last changed the workflow's schedule. With a site that publishes at
+06:00 UTC, a run that stops is caught about two days after its last publish. It watches from this repo because a site's
+own workflow, once someone turns it off (a stolen sign-in token with Actions write can:
+[The sign-in Worker](#the-sign-in-worker)), never runs, so it can't report itself, and the site's sign-in App is
+installed only on the site's repo, not this one. The check sends no token, and reads at most 16 MB. Like any scheduled
+workflow, it pauses after 60 days without activity in this repo; regular commits keep it on.
 
 ## Config and data file schemas
 

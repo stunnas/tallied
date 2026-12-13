@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { freshness, MAX_HOURS, siteAddress } from "./freshness.ts";
+import { checkSite, freshness, MAX_BYTES, MAX_HOURS, siteAddress } from "./freshness.ts";
 
 const NOW = new Date("2026-12-13T14:00:00Z");
 const file = (generatedAt: unknown) => JSON.stringify({ schemaVersion: "0.9.0", generatedAt });
@@ -23,6 +23,10 @@ describe("freshness", () => {
     expect(freshness(file(undefined), NOW).ok).toBe(false);
     expect(freshness(file("yesterday"), NOW).ok).toBe(false);
     expect(freshness(file(12345), NOW).ok).toBe(false);
+    // Valid JSON that isn't an object has no generatedAt, which is what's said.
+    for (const text of ["null", "[]", "7", '"x"']) {
+      expect(freshness(text, NOW)).toEqual({ ok: false, problem: "tallied.json has no readable generatedAt." });
+    }
   });
 
   test("a generatedAt in the future fails, past a little clock drift", () => {
@@ -51,5 +55,58 @@ describe("siteAddress", () => {
     ]) {
       expect(siteAddress(value)).toBeUndefined();
     }
+  });
+});
+
+describe("checkSite", () => {
+  const URL_ = new URL("https://octo-cat.github.io/stats/tallied.json");
+  const answer = (response: Response | Error) =>
+    (async () => {
+      if (response instanceof Error) throw response;
+      return response;
+    }) as unknown as typeof fetch;
+
+  test("a fresh file passes, read with no token, no cache and no redirects", async () => {
+    let init: RequestInit | undefined;
+    const fetcher = (async (_url: URL, given: RequestInit) => {
+      init = given;
+      return new Response(file("2026-12-13T06:05:00Z"));
+    }) as unknown as typeof fetch;
+    expect((await checkSite(URL_, NOW, fetcher)).ok).toBe(true);
+    expect(init?.headers).toBeUndefined();
+    expect(init?.cache).toBe("no-store");
+    expect(init?.redirect).toBe("error");
+  });
+
+  test("an answer that isn't 2xx fails with its status", async () => {
+    expect(await checkSite(URL_, NOW, answer(new Response("gone", { status: 404 })))).toEqual({
+      ok: false,
+      problem: "tallied.json answered 404.",
+    });
+  });
+
+  test("a fetch that throws (a timeout, a refused redirect, no network) fails with its cause", async () => {
+    const result = await checkSite(URL_, NOW, answer(new Error("The operation timed out")));
+    expect(result).toEqual({ ok: false, problem: "tallied.json couldn't be read: The operation timed out." });
+  });
+
+  test("a file larger than the cap fails, by its length or while reading, without reading the rest", async () => {
+    const big = new Response("{}", { headers: { "content-length": String(MAX_BYTES + 1) } });
+    expect((await checkSite(URL_, NOW, answer(big))).ok).toBe(false);
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(1024 * 1024));
+      },
+    });
+    const result = await checkSite(URL_, NOW, answer(new Response(endless)));
+    expect(result.ok ? "" : result.problem).toContain("larger than");
+    expect(pulled).toBeLessThan(MAX_BYTES / (1024 * 1024) + 3);
+  });
+
+  test("a stale file fails as freshness says", async () => {
+    const result = await checkSite(URL_, NOW, answer(new Response(file("2026-12-11T06:05:00Z"))));
+    expect(result.ok ? "" : result.problem).toContain("55 hours old");
   });
 });

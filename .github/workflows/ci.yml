@@ -20,8 +20,8 @@ concurrency:
 permissions:
   contents: read
 
-# Pinned, at least two weeks old, and bumped by hand, with live-check.yml's copy (checked below); test locally with the
-# same Bun. setup-bun downloads this release from Bun's own GitHub releases by version.
+# Pinned, at least two weeks old, and bumped by hand, with the copies in live-check.yml and freshness.yml (checked
+# below); test locally with the same Bun. setup-bun downloads this release from Bun's own GitHub releases by version.
 env:
   BUN_VERSION: 1.4.4 # released 2026-10-22
 
