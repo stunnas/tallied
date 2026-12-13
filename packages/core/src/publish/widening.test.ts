@@ -132,7 +132,7 @@ describe("a source is approved by its label, kind and secret together", () => {
   });
 });
 
-describe("wideningChanges: changes that only narrow, regroup or add to totals", () => {
+describe("wideningChanges: changes that aren't gated (some can still show more; see the header)", () => {
   test.each([
     ["removing a named repo", { ...BASE, named: { repos: [], owners: [OWNER] } }],
     ["removing an anonymous row", { ...BASE, private: { anonymousRows: [] } }],
@@ -142,6 +142,10 @@ describe("wideningChanges: changes that only narrow, regroup or add to totals", 
     ],
     ["regrouping", { ...BASE, groups: [{ label: "Everything", sources: ["s1"] }] }],
     ["counting repos you don't own", { ...BASE, countReposYouDontOwn: true }],
+    [
+      "a group's repos by owner/name",
+      { ...BASE, groups: [{ label: "All", sources: ["s1"], repos: ["octo-cat/tool"] }] },
+    ],
     ["a time zone", { ...BASE, timezone: "Europe/Berlin" }],
   ])("%s isn't widening", (_name, extra) => {
     expect(wideningChanges(config(extra), approved)).toEqual([]);
