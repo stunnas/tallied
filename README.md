@@ -277,8 +277,8 @@ failed scheduled run makes GitHub email whoever last changed the workflow's sche
 06:00 UTC, a run that stops is caught about two days after its last publish. It watches from this repo because a site's
 own workflow, once someone turns it off (a stolen sign-in token with Actions write can:
 [The sign-in Worker](#the-sign-in-worker)), never runs, so it can't report itself, and the site's sign-in App is
-installed only on the site's repo, not this one. The check sends no token, and reads at most 16 MB. Like any scheduled
-workflow, it pauses after 60 days without activity in this repo; regular commits keep it on.
+installed only on the site's repo, not this one. The check sends no token, and stops reading past 16 MB. Like any scheduled workflow, it
+pauses after 60 days without activity in this repo; regular commits keep it on.
 
 ## Config and data file schemas
 

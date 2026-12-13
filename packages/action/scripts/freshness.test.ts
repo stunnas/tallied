@@ -20,9 +20,12 @@ describe("freshness", () => {
 
   test("text that isn't JSON, or has no usable generatedAt, fails", () => {
     expect(freshness("<html>", NOW)).toEqual({ ok: false, problem: "tallied.json isn't JSON." });
-    expect(freshness(file(undefined), NOW).ok).toBe(false);
-    expect(freshness(file("yesterday"), NOW).ok).toBe(false);
-    expect(freshness(file(12345), NOW).ok).toBe(false);
+    for (const generatedAt of [undefined, "yesterday", 12345]) {
+      expect(freshness(file(generatedAt), NOW)).toEqual({
+        ok: false,
+        problem: "tallied.json has no readable generatedAt.",
+      });
+    }
     // Valid JSON that isn't an object has no generatedAt, which is what's said.
     for (const text of ["null", "[]", "7", '"x"']) {
       expect(freshness(text, NOW)).toEqual({ ok: false, problem: "tallied.json has no readable generatedAt." });
@@ -31,7 +34,10 @@ describe("freshness", () => {
 
   test("a generatedAt in the future fails, past a little clock drift", () => {
     expect(freshness(file("2026-12-13T14:30:00Z"), NOW).ok).toBe(true);
-    expect(freshness(file("2026-12-13T16:00:00Z"), NOW).ok).toBe(false);
+    expect(freshness(file("2026-12-13T16:00:00Z"), NOW)).toEqual({
+      ok: false,
+      problem: "tallied.json's generatedAt is in the future.",
+    });
   });
 });
 
@@ -91,8 +97,10 @@ describe("checkSite", () => {
   });
 
   test("a file larger than the cap fails, by its length or while reading, without reading the rest", async () => {
-    const big = new Response("{}", { headers: { "content-length": String(MAX_BYTES + 1) } });
-    expect((await checkSite(URL_, NOW, answer(big))).ok).toBe(false);
+    // A body that's otherwise fresh, so only the length can fail it.
+    const big = new Response(file("2026-12-13T06:05:00Z"), { headers: { "content-length": String(MAX_BYTES + 1) } });
+    const byLength = await checkSite(URL_, NOW, answer(big));
+    expect(byLength.ok ? "" : byLength.problem).toContain("larger than");
     let pulled = 0;
     const endless = new ReadableStream<Uint8Array>({
       pull(controller) {
@@ -103,6 +111,18 @@ describe("checkSite", () => {
     const result = await checkSite(URL_, NOW, answer(new Response(endless)));
     expect(result.ok ? "" : result.problem).toContain("larger than");
     expect(pulled).toBeLessThan(MAX_BYTES / (1024 * 1024) + 3);
+  });
+
+  test("a body that breaks partway fails with its cause", async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error("reset"));
+      },
+    });
+    expect(await checkSite(URL_, NOW, answer(new Response(broken)))).toEqual({
+      ok: false,
+      problem: "tallied.json stopped partway: reset.",
+    });
   });
 
   test("a stale file fails as freshness says", async () => {
