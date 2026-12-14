@@ -7,14 +7,16 @@
 // The steps reach GitHub only through an Api (github.ts), so the tests stand in for GitHub with a fake one.
 
 import { NO_HTTPS_SITE_SENTENCE, pagesSite } from "@tallied/core/pages-site";
+import { SetupError } from "./errors.ts";
 import { type Answer, type Api, field, GH_NOT_SIGNED_IN, NoAnswer, reason, TIMED_OUT } from "./github.ts";
+import { KEY_ENVIRONMENT, type RunAppIo, type RunAppState, runApp } from "./run-app.ts";
 import { CONFIG_PATH, configFor, readmeFor, TEMPLATE, type TemplateFile } from "./template.ts";
 
 /**
  * The environments a Tallied repo needs, Pages' and the one holding the key: each one the default branch may deploy to,
  * and limited to it when the command makes it.
  */
-export const ENVIRONMENTS = ["github-pages", "tallied-sources"] as const;
+export const ENVIRONMENTS = ["github-pages", KEY_ENVIRONMENT] as const;
 
 export interface Setup {
   readonly api: Api;
@@ -24,23 +26,15 @@ export interface Setup {
   readonly timezone: string;
   /** Writes one line of progress for the person running the command. */
   readonly say: (line: string) => void;
+  /** What creating the run App needs beyond the API: the browser, the local page, gh's secrets. Left out, it's skipped. */
+  readonly runApp?: Omit<RunAppIo, "api" | "say">;
 }
 
 export interface Done {
   readonly repo: string;
   readonly site: string;
-}
-
-/**
- * Thrown for a problem the person has to fix; the message says how. `retry` says whether running the command again,
- * once it's fixed, carries on from where it stopped (false for a refusal that another run won't change).
- */
-export class SetupError extends Error {
-  readonly retry: boolean;
-  constructor(message: string, retry = true) {
-    super(message);
-    this.retry = retry;
-  }
+  /** How the run App step ended, or `left` when this run didn't do it (no browser pieces given). */
+  readonly runApp: RunAppState | "left";
 }
 
 export async function setUp(setup: Setup): Promise<Done> {
@@ -55,7 +49,8 @@ export async function setUp(setup: Setup): Promise<Done> {
     const site = await pages(setup, repo);
     for (const name of ENVIRONMENTS) await environment(setup, repo, name, branch);
     await addFile(setup, repo, readmeFor(owner, site));
-    return { repo, site };
+    if (setup.runApp === undefined) return { repo, site, runApp: "left" };
+    return { repo, site, runApp: await runApp({ ...setup.runApp, api: setup.api, say: setup.say }, owner, repo) };
   } catch (error) {
     if (!(error instanceof NoAnswer)) throw error;
     throw new SetupError(

@@ -7,6 +7,7 @@ import dependabot from "../../../template/.github/dependabot.yml" with { type: "
 import freshness from "../../../template/.github/workflows/freshness.yml" with { type: "text" };
 import daily from "../../../template/.github/workflows/tallied.yml" with { type: "text" };
 import config from "../../../template/tallied.yml" with { type: "text" };
+import { GUIDE_URL, NEXT_STEP } from "./guide.ts";
 
 export interface TemplateFile {
   readonly path: string;
@@ -24,12 +25,6 @@ export const TEMPLATE: readonly TemplateFile[] = [
   { path: ".github/dependabot.yml", text: dependabot },
 ];
 
-/** Where the guide carries on from once the command is done: the steps it doesn't do yet. */
-export const NEXT_STEP = {
-  title: "Step 4: Create your GitHub App",
-  url: "https://github.com/stunnas/tallied/blob/main/template/README.md#step-4-create-your-github-app",
-} as const;
-
 /** The repo's README: what it is, where its site is, and where the guide is. */
 export function readmeFor(owner: string, site: string): TemplateFile {
   return {
@@ -39,10 +34,11 @@ export function readmeFor(owner: string, site: string): TemplateFile {
       "",
       `Made with [Tallied](https://github.com/stunnas/tallied). Each day \`.github/workflows/tallied.yml\` reads this account's`,
       `activity and publishes it to ${site}, and \`.github/workflows/freshness.yml\` fails if that stops. Settings live in`,
-      "[`tallied.yml`](tallied.yml); [Tallied's setup guide](https://github.com/stunnas/tallied/blob/main/template/README.md)",
+      `[\`tallied.yml\`](tallied.yml); [Tallied's setup guide](${GUIDE_URL})`,
       "explains approving changes, adding sources and keeping it safe.",
       "",
-      `Not publishing yet? The setup isn't finished: carry on from the guide's [${NEXT_STEP.title}](${NEXT_STEP.url}). Until`,
+      "Not publishing yet? The setup isn't finished: run Tallied's setup command again, which picks up what's done and",
+      `says what's left, or follow the guide from [${NEXT_STEP.title}](${NEXT_STEP.url}) for the steps not done yet. Until`,
       "then the daily run fails, and so does the freshness alarm.",
       "",
     ].join("\n"),

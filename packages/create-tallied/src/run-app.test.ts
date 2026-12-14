@@ -1,0 +1,340 @@
+import { describe, expect, test } from "bun:test";
+import { createVerify, generateKeyPairSync } from "node:crypto";
+import { SetupError } from "./errors.ts";
+import { FakeGitHub } from "./fake-github.ts";
+import type { Answer } from "./github.ts";
+import {
+  appJwt,
+  CLIENT_ID_VARIABLE,
+  KEY_ENVIRONMENT,
+  KEY_SECRET,
+  PERMISSIONS,
+  type RunAppIo,
+  runApp,
+} from "./run-app.ts";
+
+const REPO = "octo-cat/stats";
+const INSTALL = "https://github.com/apps/octo-cat-tallied/installations/new";
+
+interface Options {
+  answers?: (string | undefined)[];
+  code?: string | Error;
+  installedOn?: string[];
+  installAnswer?: (() => Promise<Answer>) | undefined;
+  secretOk?: boolean;
+}
+
+/** A GitHub with the repo and its key environment, and a run App step with every outside piece standing in. */
+function setUp(options: Options = {}) {
+  const github = new FakeGitHub();
+  github.addRepo("stats");
+  github.repos.get(REPO)?.envs.set(KEY_ENVIRONMENT, { custom: true, policies: [{ name: "main", type: "branch" }] });
+  const lines: string[] = [];
+  const opened: string[] = [];
+  const stored: { name: string; value: string }[] = [];
+  const answers = [...(options.answers ?? ["", ""])];
+  const pages: { state: string; manifest: Record<string, unknown>; closed: boolean }[] = [];
+  const appRequests: string[] = [];
+  const io: RunAppIo = {
+    api: github.api,
+    say: (line) => lines.push(line),
+    ask: async () => answers.shift(),
+    open: async (url) => {
+      opened.push(url);
+    },
+    page: {
+      async start(state, manifest) {
+        const page = { state, manifest: manifest("http://127.0.0.1:4321/callback"), closed: false };
+        pages.push(page);
+        const code = options.code ?? "the-code";
+        return {
+          url: "http://127.0.0.1:4321/",
+          code: code instanceof Error ? Promise.reject(code) : Promise.resolve(code),
+          close: () => {
+            page.closed = true;
+          },
+        };
+      },
+    },
+    setSecret: async (repo, environment, name, value) => {
+      if (options.secretOk === false) return false;
+      stored.push({ name, value });
+      const target = github.repos.get(repo)?.envs.get(environment);
+      if (target !== undefined) {
+        target.secrets ??= new Set();
+        target.secrets.add(name);
+      }
+      return true;
+    },
+    appApi: async (jwt, path): Promise<Answer> => {
+      appRequests.push(`${path} ${jwt.split(".").length}`);
+      if (options.installAnswer !== undefined) return options.installAnswer();
+      const logins = options.installedOn ?? ["octo-cat"];
+      return { status: 200, headers: new Map(), body: logins.map((login) => ({ account: { login } })) };
+    },
+    now: () => new Date("2026-12-14T12:00:00Z"),
+  };
+  const run = async () => {
+    try {
+      return { state: await runApp(io, "octo-cat", REPO), error: undefined };
+    } catch (error) {
+      return { state: undefined, error: error as SetupError };
+    }
+  };
+  const env = () => github.repos.get(REPO)?.envs.get(KEY_ENVIRONMENT);
+  return { github, lines, opened, stored, pages, appRequests, run, env, out: () => lines.join("\n") };
+}
+
+describe("creating the run App", () => {
+  test("from a manifest: read-only, only on this account, no webhook, back to the page on this computer", async () => {
+    const t = setUp();
+    await t.run();
+    expect(t.pages[0]?.manifest).toEqual({
+      name: "octo-cat-tallied",
+      url: "https://github.com/octo-cat/stats",
+      description: "Reads my activity, read-only, for my Tallied stats.",
+      hook_attributes: { url: "https://github.com/octo-cat/stats", active: false },
+      redirect_url: "http://127.0.0.1:4321/callback",
+      public: false,
+      default_permissions: PERMISSIONS,
+      default_events: [],
+    });
+    expect(Object.values(PERMISSIONS)).toEqual(["read", "read", "read", "read"]);
+    expect(t.pages[0]?.state).toMatch(/^[0-9a-f]{48}$/);
+  });
+
+  test("closes the page once the code is in, then stores the key, the client ID, and has it installed", async () => {
+    const t = setUp();
+    const { state, error } = await t.run();
+    expect(error).toBeUndefined();
+    expect(state).toBe("installed");
+    expect(t.pages[0]?.closed).toBe(true);
+    expect(t.stored).toEqual([{ name: KEY_SECRET, value: t.github.madeApp.pem }]);
+    expect(t.env()?.variables?.get(CLIENT_ID_VARIABLE)).toBe("Iv23liClientId");
+    expect(t.opened).toEqual(["http://127.0.0.1:4321/", INSTALL]);
+    expect(t.appRequests).toEqual(["app/installations 3"]);
+    expect(t.out()).toContain("The run App is installed on octo-cat.");
+  });
+
+  test("never prints the key or the App's other secrets", async () => {
+    const t = setUp();
+    await t.run();
+    expect(t.out()).not.toContain("PRIVATE KEY");
+    expect(t.out()).not.toContain(t.github.madeApp.pem.split("\n")[1] ?? "x");
+    expect(t.out()).not.toContain("secret-not-to-keep");
+  });
+
+  test("is skipped once the client ID and key are both stored, without opening anything", async () => {
+    const t = setUp();
+    const env = t.env();
+    if (env === undefined) throw new Error("no environment");
+    env.variables = new Map([[CLIENT_ID_VARIABLE, "Iv1"]]);
+    env.secrets = new Set([KEY_SECRET]);
+    expect((await t.run()).state).toBe("stored");
+    expect(t.pages).toEqual([]);
+    expect(t.out()).toContain("already in tallied-sources");
+  });
+
+  test("with no terminal to confirm in, it's left for now, before any page or browser", async () => {
+    const t = setUp({ answers: [undefined] });
+    expect((await t.run()).state).toBe("skipped");
+    expect(t.pages).toEqual([]);
+    expect(t.opened).toEqual([]);
+    expect(t.out()).toContain("needs a terminal to confirm in");
+  });
+});
+
+describe("a half-stored run App", () => {
+  for (const [has, missing] of [
+    [KEY_SECRET, CLIENT_ID_VARIABLE],
+    [CLIENT_ID_VARIABLE, KEY_SECRET],
+  ] as const)
+    test(`with only ${has}, says to add ${missing} and install it, and opens nothing`, async () => {
+      const t = setUp();
+      const env = t.env();
+      if (env === undefined) throw new Error("no environment");
+      if (has === KEY_SECRET) env.secrets = new Set([KEY_SECRET]);
+      else env.variables = new Map([[CLIENT_ID_VARIABLE, "Iv1"]]);
+      const { error } = await t.run();
+      expect(error).toBeInstanceOf(SetupError);
+      expect(error?.message).toStartWith(`tallied-sources has ${has} but not ${missing}: add ${missing}`);
+      expect(error?.message).toContain("Step 6: Install the App");
+      expect(error?.retry).toBe(true);
+      expect(t.pages).toEqual([]);
+    });
+
+  test("a lookup GitHub doesn't answer stops before anything", async () => {
+    for (const [match, what] of [
+      [/^GET .*\/secrets\/TALLIED_APP_KEY$/, "the TALLIED_APP_KEY secret"],
+      [/^GET .*\/variables\/TALLIED_APP_CLIENT_ID$/, "the TALLIED_APP_CLIENT_ID variable"],
+    ] as const) {
+      const t = setUp();
+      t.github.fail = { match, status: 500 };
+      expect((await t.run()).error?.message).toBe(
+        `GitHub didn't say whether tallied-sources has ${what} (500 Something went wrong).`,
+      );
+      expect(t.pages).toEqual([]);
+    }
+  });
+});
+
+describe("when creating it doesn't go through, nothing is stored", () => {
+  const nothingStored = (t: ReturnType<typeof setUp>) => {
+    expect(t.stored).toEqual([]);
+    expect(t.env()?.variables?.has(CLIENT_ID_VARIABLE) ?? false).toBe(false);
+  };
+
+  test("a page that times out says to start over, and is closed", async () => {
+    const t = setUp({ code: new Error("timed out") });
+    const { error } = await t.run();
+    expect(error?.message).toBe("The run App wasn't confirmed in the browser in time: run this again to start over.");
+    expect(error?.retry).toBe(true);
+    expect(t.pages[0]?.closed).toBe(true);
+    nothingStored(t);
+  });
+
+  test("a page that stops for another reason says so, not that time ran out", async () => {
+    const t = setUp({ code: new Error("listen EADDRINUSE") });
+    expect((await t.run()).error?.message).toBe(
+      "The page on this computer stopped before GitHub sent the code back: run this again to start over.",
+    );
+  });
+
+  test("a code that isn't one GitHub gives never reaches a request path", async () => {
+    const t = setUp({ code: "../user" });
+    expect((await t.run()).error?.message).toBe("The code GitHub sent back wasn't one it gives.");
+    expect(t.github.writes).toEqual([]);
+  });
+
+  test("a code GitHub won't convert", async () => {
+    const t = setUp({ code: "other-code" });
+    expect((await t.run()).error?.message).toBe("GitHub didn't create the run App (404 Not Found).");
+    nothingStored(t);
+  });
+
+  for (const [field, value] of [
+    ["client_id", undefined],
+    ["pem", undefined],
+    ["slug", "Not A Slug"],
+    ["html_url", "https://example.com/apps/octo-cat-tallied"],
+  ] as const)
+    test(`an answer with ${field} ${value === undefined ? "missing" : "malformed"}`, async () => {
+      const t = setUp();
+      Object.assign(t.github.madeApp, { [field]: value });
+      expect((await t.run()).error?.message).toBe(
+        "GitHub's answer for the new run App was missing its details: nothing was stored.",
+      );
+      nothingStored(t);
+    });
+
+  test("an App owned by someone else, or with no owner given", async () => {
+    for (const owner of [{ login: "mallory", type: "User" }, undefined]) {
+      const t = setUp();
+      Object.assign(t.github.madeApp, { owner });
+      const { error } = await t.run();
+      expect(error?.message).toStartWith("The App GitHub sent back isn't owned by octo-cat: nothing was stored.");
+      expect(error?.retry).toBe(false);
+      nothingStored(t);
+    }
+  });
+
+  test("an App with any other permissions than the four read-only ones", async () => {
+    for (const permissions of [
+      { ...PERMISSIONS, administration: "write" },
+      { ...PERMISSIONS, contents: "write" },
+      { contents: "read", issues: "read", metadata: "read" },
+    ]) {
+      const t = setUp();
+      Object.assign(t.github.madeApp, { permissions });
+      const { error } = await t.run();
+      expect(error?.message).toStartWith("The App GitHub sent back doesn't have exactly the read-only permissions");
+      nothingStored(t);
+    }
+  });
+});
+
+describe("when storing it doesn't go through", () => {
+  test("a key gh couldn't store names everything to add by hand, the client ID included, and the install", async () => {
+    const t = setUp({ secretOk: false });
+    const { error } = await t.run();
+    expect(error?.message).toContain("generate a private key");
+    expect(error?.message).toContain(
+      `add it as ${KEY_SECRET} and the client ID Iv23liClientId as ${CLIENT_ID_VARIABLE}`,
+    );
+    expect(error?.message).toContain(`then install it: ${INSTALL}`);
+    expect(error?.message).toContain("Don't run this again until both are added, or it makes a second App.");
+    expect(error?.retry).toBe(true);
+    expect(t.env()?.variables?.has(CLIENT_ID_VARIABLE) ?? false).toBe(false);
+  });
+
+  test("a client ID GitHub didn't store names it (it isn't secret) and the install", async () => {
+    const t = setUp();
+    t.github.fail = { match: /^POST .*\/variables$/, status: 422 };
+    const { error } = await t.run();
+    expect(error?.message).toContain(`add ${CLIENT_ID_VARIABLE} = Iv23liClientId to tallied-sources by hand`);
+    expect(error?.message).toContain(`then install it: ${INSTALL}`);
+    expect(error?.retry).toBe(true);
+  });
+});
+
+describe("installing it", () => {
+  test("not found is asked about again; skipping says where to install it", async () => {
+    const t = setUp({ answers: ["", "", "skip"], installedOn: ["someone-else"] });
+    expect((await t.run()).state).toBe("stored");
+    expect(t.out()).toContain("It isn't installed on octo-cat yet.");
+    expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
+  });
+
+  test("three tries not found end with where to install it", async () => {
+    const t = setUp({ answers: ["", "", "", ""], installedOn: [] });
+    expect((await t.run()).state).toBe("stored");
+    expect(t.appRequests).toHaveLength(3);
+    expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
+  });
+
+  test("no terminal at the install prompt leaves it, saying where", async () => {
+    const t = setUp({ answers: ["", undefined] });
+    expect((await t.run()).state).toBe("stored");
+    expect(t.appRequests).toEqual([]);
+    expect(t.out()).toContain(INSTALL);
+  });
+
+  test("an answer other than 200 is said, then asked again", async () => {
+    const t = setUp({
+      answers: ["", "", "skip"],
+      installAnswer: async () => ({ status: 401, headers: new Map(), body: { message: "Bad credentials" } }),
+    });
+    expect((await t.run()).state).toBe("stored");
+    expect(t.out()).toContain("GitHub didn't say where it's installed (401 Bad credentials).");
+  });
+
+  test("a request that fails, or a key that can't sign, leaves the install unchecked, with the key already stored", async () => {
+    for (const broken of ["request", "key"] as const) {
+      const t = setUp(
+        broken === "request" ? { installAnswer: () => Promise.reject(new TypeError("fetch failed")) } : {},
+      );
+      if (broken === "key") Object.assign(t.github.madeApp, { pem: "not a key" });
+      const { state, error } = await t.run();
+      expect(error).toBeUndefined();
+      expect(state).toBe("stored");
+      expect(t.stored).toHaveLength(1);
+      expect(t.out()).toContain("Where it's installed couldn't be checked from here.");
+      expect(t.out()).toContain(INSTALL);
+    }
+  });
+});
+
+describe("appJwt", () => {
+  test("is an RS256 token the key signs, issued by the client ID, a minute back and nine ahead", () => {
+    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+    const jwt = appJwt("Iv1abc", pem, new Date("2026-12-14T12:00:00Z"));
+    const [header = "", payload = "", signature = ""] = jwt.split(".");
+    const decode = (part: string) => JSON.parse(Buffer.from(part, "base64url").toString());
+    expect(decode(header)).toEqual({ alg: "RS256", typ: "JWT" });
+    const now = Date.parse("2026-12-14T12:00:00Z") / 1000;
+    expect(decode(payload)).toEqual({ iat: now - 60, exp: now + 540, iss: "Iv1abc" });
+    const signed = `${header}.${payload}`;
+    expect(createVerify("RSA-SHA256").update(signed).verify(publicKey, Buffer.from(signature, "base64url"))).toBe(true);
+  });
+});

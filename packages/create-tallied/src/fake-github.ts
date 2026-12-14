@@ -2,8 +2,11 @@
 // setup makes the way GitHub's REST API does, as far as the setup reads them: a repo's full_name, owner and default
 // branch; 404 for an empty repo's root and a missing file; 422 for a file that's already there; Pages' 201 and 204;
 // an environment's protection rules; and branch policies that need custom policies on (404 otherwise) and refuse a
-// duplicate (303). `fail` makes one request answer with an error instead, for the failure paths.
+// duplicate (303); environment variables (GET 200/404, POST 201, 409 when there) and secrets (GET 200/404, never a
+// value); and an App manifest conversion (POST 201 with the App, its key and secrets, for the code "the-code").
+// `fail` makes one request answer with an error instead, for the failure paths.
 
+import { generateKeyPairSync } from "node:crypto";
 import type { Answer, Api, Method } from "./github.ts";
 
 export interface FakeEnv {
@@ -14,6 +17,9 @@ export interface FakeEnv {
   reviewers?: { type: string; id: number }[];
   preventSelfReview?: boolean;
   canAdminsBypass?: boolean;
+  /** Environment variables by name, and the names of its secrets (GitHub never shows a secret's value). */
+  variables?: Map<string, string>;
+  secrets?: Set<string>;
 }
 
 export interface FakeRepo {
@@ -40,6 +46,23 @@ export class FakeGitHub {
   scopes: string | undefined = "gist, read:org, repo, workflow";
   signedIn = true;
   defaultBranch = "main";
+  /** The App a manifest conversion answers with; the code it takes is "the-code". */
+  readonly madeApp = {
+    id: 99,
+    slug: "octo-cat-tallied",
+    client_id: "Iv23liClientId",
+    client_secret: "secret-not-to-keep",
+    webhook_secret: null,
+    pem: generateKeyPairSync("rsa", { modulusLength: 2048 })
+      .privateKey.export({ type: "pkcs1", format: "pem" })
+      .toString(),
+    html_url: "https://github.com/apps/octo-cat-tallied",
+    owner: { login: "octo-cat", type: "User" },
+    permissions: { contents: "read", issues: "read", metadata: "read", pull_requests: "read" } as Record<
+      string,
+      string
+    >,
+  };
   /** Answers a request whose `METHOD path` matches with this status (and GitHub's error message) instead. */
   fail: { readonly match: RegExp; readonly status: number } | undefined;
 
@@ -89,6 +112,9 @@ export class FakeGitHub {
         this.scopes === undefined ? [] : [["x-oauth-scopes", this.scopes]],
       );
     }
+    const conversion = /^app-manifests\/([^/]+)\/conversions$/.exec(path);
+    if (conversion !== null && method === "POST")
+      return conversion[1] === "the-code" ? ok(201, this.madeApp) : ok(404, { message: "Not Found" });
     if (method === "POST" && path === "user/repos") {
       const repo = this.addRepo(String(b.name), { private: b.private !== false });
       return ok(201, repoJson(repo));
@@ -124,6 +150,23 @@ export class FakeGitHub {
       if (repo.pages !== undefined) repo.pages.build_type = String(b.build_type);
       return ok(204);
     }
+    const stored = /^environments\/([^/]+)\/(variables|secrets)(?:\/([^/]+))?$/.exec(rest);
+    if (stored !== null) {
+      const environment = repo.envs.get(stored[1] ?? "");
+      if (environment === undefined) return notFound;
+      environment.variables ??= new Map();
+      environment.secrets ??= new Set();
+      const name = stored[3];
+      if (stored[2] === "secrets")
+        return name !== undefined && environment.secrets.has(name) ? ok(200, { name }) : notFound;
+      if (method === "GET")
+        return name !== undefined && environment.variables.has(name)
+          ? ok(200, { name, value: environment.variables.get(name) })
+          : notFound;
+      if (environment.variables.has(String(b.name))) return ok(409, { message: "Already exists" });
+      environment.variables.set(String(b.name), String(b.value));
+      return ok(201, {});
+    }
     const env = /^environments\/([^/]+)(\/deployment-branch-policies)?$/.exec(rest);
     if (env === null) return notFound;
     const envName = env[1] ?? "";
@@ -150,6 +193,8 @@ export class FakeGitHub {
       // An update replaces the protections with what it's sent, as GitHub's does for the fields it takes.
       const policy = b.deployment_branch_policy as Record<string, unknown> | undefined;
       const updated: FakeEnv = { custom: policy?.custom_branch_policies === true, policies: existing?.policies ?? [] };
+      if (existing?.variables !== undefined) updated.variables = existing.variables;
+      if (existing?.secrets !== undefined) updated.secrets = existing.secrets;
       if (typeof b.wait_timer === "number") updated.waitTimer = b.wait_timer;
       if (Array.isArray(b.reviewers)) updated.reviewers = b.reviewers as { type: string; id: number }[];
       if (b.prevent_self_review === true) updated.preventSelfReview = true;

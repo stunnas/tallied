@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { FakeGitHub } from "./fake-github.ts";
-import { type Io, isTimezone, main, nameProblem, parseArgs } from "./main.ts";
+import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs } from "./main.ts";
 
 /** A terminal that answers from a list (undefined: no terminal), and GitHub in memory. */
 function io(answers: (string | undefined)[] = [], gh = true) {
@@ -116,5 +116,94 @@ describe("main", () => {
     const t = io(["", ""]);
     const fake = { ...t.fake, api: async () => Promise.reject(new TypeError("boom")) };
     await expect(main([], fake)).rejects.toThrow("boom");
+  });
+
+  test("with the run App made too, the last lines carry on from the first run", async () => {
+    const t = io(["", "", "", ""]);
+    const fake: Io = {
+      ...t.fake,
+      runApp: {
+        open: async () => {},
+        page: {
+          async start(_state, manifest) {
+            manifest("http://127.0.0.1:1/callback");
+            return { url: "http://127.0.0.1:1/", code: Promise.resolve("the-code"), close: () => {} };
+          },
+        },
+        setSecret: async () => true,
+        appApi: async () => ({ status: 200, headers: new Map(), body: [{ account: { login: "octo-cat" } }] }),
+        now: () => new Date(),
+      },
+    };
+    expect(await main([], fake)).toBe(0);
+    expect(t.out()).toContain("Created the run App octo-cat-tallied.");
+    expect(t.out()).toContain("Still by hand for now: the first run and its approval, then the cards on your profile.");
+    expect(t.out()).toContain(
+      "Step 7: Run it and approve: https://github.com/stunnas/tallied/blob/main/template/README.md#step-7-run-it-and-approve",
+    );
+  });
+
+  /** The run App's outside pieces, standing in: the page hands back a code at once. */
+  const runAppPieces = (installedOn: string[]): NonNullable<Io["runApp"]> => ({
+    open: async () => {},
+    page: {
+      async start(_state, manifest) {
+        manifest("http://127.0.0.1:1/callback");
+        return { url: "http://127.0.0.1:1/", code: Promise.resolve("the-code"), close: () => {} };
+      },
+    },
+    setSecret: async () => true,
+    appApi: async () => ({
+      status: 200,
+      headers: new Map(),
+      body: installedOn.map((login) => ({ account: { login } })),
+    }),
+    now: () => new Date(),
+  });
+
+  test("with no terminal, the run App is left and the last lines carry on from making it", async () => {
+    const t = io([undefined, undefined, undefined]);
+    expect(await main(["--yes"], { ...t.fake, runApp: runAppPieces(["octo-cat"]) })).toBe(0);
+    expect(t.out()).toContain("Making the run App needs a terminal to confirm in, so it was left for now.");
+    expect(t.out()).toContain("Still by hand for now: the run App, its key, the first run and its approval");
+    expect(t.out()).toContain("#step-4-create-your-github-app");
+  });
+
+  test("an App stored but not confirmed installed carries on from installing it", async () => {
+    const t = io(["", "", "", "skip"]);
+    expect(await main([], { ...t.fake, runApp: runAppPieces([]) })).toBe(0);
+    expect(t.out()).toContain("Still by hand for now: installing the run App if you haven't, then the first run");
+    expect(t.out()).toContain(
+      "Step 6: Install the App: https://github.com/stunnas/tallied/blob/main/template/README.md#step-6-install-the-app",
+    );
+  });
+
+  test("a run App problem is printed like any setup problem", async () => {
+    const t = io(["", "", ""]);
+    const pieces = { ...runAppPieces([]), setSecret: async () => false };
+    expect(await main([], { ...t.fake, runApp: pieces })).toBe(1);
+    expect(t.out()).toContain("gh couldn't store the run App's key");
+    expect(t.out()).toContain("once that's fixed, running this again carries on from there");
+  });
+});
+
+describe("browserCommand", () => {
+  test("opens https and the page on 127.0.0.1, with the address as one argument, by platform", () => {
+    const url = "https://github.com/apps/x/installations/new";
+    expect(browserCommand(url, "darwin")).toEqual(["open", [url]]);
+    expect(browserCommand(url, "win32")).toEqual(["rundll32", ["url.dll,FileProtocolHandler", url]]);
+    expect(browserCommand(url, "linux")).toEqual(["xdg-open", [url]]);
+    expect(browserCommand("http://127.0.0.1:5000/", "linux")).toEqual(["xdg-open", ["http://127.0.0.1:5000/"]]);
+  });
+
+  test("opens nothing else", () => {
+    for (const url of [
+      "http://example.com/",
+      "file:///etc/passwd",
+      "javascript:alert(1)",
+      "http://localhost:5000/",
+      "-x",
+    ])
+      expect(browserCommand(url, "linux")).toBeUndefined();
   });
 });
