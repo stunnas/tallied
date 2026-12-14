@@ -2,15 +2,18 @@
 // command again finishes a setup that stopped and changes nothing that's done. A file that already exists is never
 // overwritten, and a repo that exists but isn't a Tallied repo is refused rather than written into. tallied.yml is added
 // first, since it's what marks a repo as Tallied's: a setup that stops after it is picked up again; one that stops
-// before it has added nothing.
+// before it has added no files, so a rerun takes the empty repo.
 //
 // The steps reach GitHub only through an Api (github.ts), so the tests stand in for GitHub with a fake one.
 
-import { NO_HTTPS_SITE, pagesSite } from "@tallied/core/pages-site";
-import { type Answer, type Api, field, GH_NOT_SIGNED_IN, NoAnswer, reason } from "./github.ts";
+import { NO_HTTPS_SITE_SENTENCE, pagesSite } from "@tallied/core/pages-site";
+import { type Answer, type Api, field, GH_NOT_SIGNED_IN, NoAnswer, reason, TIMED_OUT } from "./github.ts";
 import { CONFIG_PATH, configFor, readmeFor, TEMPLATE, type TemplateFile } from "./template.ts";
 
-/** The environments a Tallied repo needs, each limited to the default branch: Pages', and the one holding the key. */
+/**
+ * The environments a Tallied repo needs, Pages' and the one holding the key: each one the default branch may deploy to,
+ * and limited to it when the command makes it.
+ */
 export const ENVIRONMENTS = ["github-pages", "tallied-sources"] as const;
 
 export interface Setup {
@@ -58,7 +61,9 @@ export async function setUp(setup: Setup): Promise<Done> {
     throw new SetupError(
       error.exitCode === GH_NOT_SIGNED_IN
         ? "gh isn't signed in. Run `gh auth login`, then run this again."
-        : `gh couldn't reach GitHub (exit ${error.exitCode}). Check \`gh auth status\` and your connection, then run this again.`,
+        : error.exitCode === TIMED_OUT
+          ? "gh didn't get an answer from GitHub in time. Check your connection, then run this again."
+          : `gh couldn't reach GitHub (exit ${error.exitCode}). Check \`gh auth status\` and your connection, then run this again.`,
     );
   }
 }
@@ -190,7 +195,7 @@ async function pages({ api, say }: Setup, repo: string): Promise<string> {
     } else say("GitHub Pages is already on.");
   } else throw new SetupError(`GitHub didn't say whether Pages is on (${reason(site)}).`);
   const address = pagesSite(site.body);
-  if (address === undefined) throw new SetupError(`${NO_HTTPS_SITE.replace(/^t/, "T")}, then run this again.`);
+  if (address === undefined) throw new SetupError(`${NO_HTTPS_SITE_SENTENCE}, then run this again.`);
   return address.href;
 }
 
@@ -200,7 +205,7 @@ const POLICY_PAGE = 100;
 /**
  * Makes an environment, or fixes one, so that the default branch may deploy to it and nothing else is added: custom
  * branch policies with a policy for that branch. Fixing an existing environment keeps its reviewers, wait timer and
- * self-review rule. Other branch or tag policies it finds are left for the person, and named, since they also may deploy.
+ * self-review rule and admin bypass. Other branch or tag policies it finds are left for the person, and named, since they also may deploy.
  */
 async function environment({ api, say }: Setup, repo: string, name: string, branch: string): Promise<void> {
   const path = `repos/${repo}/environments/${name}`;
@@ -246,6 +251,9 @@ async function environment({ api, say }: Setup, repo: string, name: string, bran
 function protections(environment: unknown): Record<string, unknown> {
   const rules = field(environment, "protection_rules");
   const kept: Record<string, unknown> = {};
+  // GitHub sets admin bypass back to on when an update leaves it out.
+  const bypass = field(environment, "can_admins_bypass");
+  if (typeof bypass === "boolean") kept.can_admins_bypass = bypass;
   for (const rule of Array.isArray(rules) ? rules : []) {
     const type = field(rule, "type");
     if (type === "wait_timer") kept.wait_timer = field(rule, "wait_timer");

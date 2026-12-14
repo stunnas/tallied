@@ -13,6 +13,7 @@ export interface FakeEnv {
   waitTimer?: number;
   reviewers?: { type: string; id: number }[];
   preventSelfReview?: boolean;
+  canAdminsBypass?: boolean;
 }
 
 export interface FakeRepo {
@@ -30,6 +31,10 @@ export class FakeGitHub {
   /** By the name asked for, which differs from the repo's own after a rename or transfer. */
   readonly repos = new Map<string, FakeRepo>();
   readonly writes: string[] = [];
+  /** Every request, reads included, in order. */
+  readonly requests: string[] = [];
+  /** Leaves default_branch out of repo answers, as a broken answer might. */
+  noDefaultBranch = false;
   login = "octo-cat";
   type = "User";
   scopes: string | undefined = "gist, read:org, repo, workflow";
@@ -39,6 +44,7 @@ export class FakeGitHub {
   fail: { readonly match: RegExp; readonly status: number } | undefined;
 
   api: Api = async (method: Method, path: string, body?: unknown) => {
+    this.requests.push(`${method} ${path}`);
     if (method !== "GET") this.writes.push(`${method} ${path}`);
     if (this.fail?.match.test(`${method} ${path}`))
       return { status: this.fail.status, headers: new Map(), body: { message: "Something went wrong" } };
@@ -73,7 +79,7 @@ export class FakeGitHub {
       owner: { login: repo.owner, type: repo.ownerType },
       private: repo.private,
       archived: repo.archived === true,
-      default_branch: this.defaultBranch,
+      ...(this.noDefaultBranch ? {} : { default_branch: this.defaultBranch }),
     });
     if (path === "user") {
       if (!this.signedIn) return ok(401, { message: "Bad credentials" });
@@ -134,6 +140,7 @@ export class FakeGitHub {
             reviewers: existing.reviewers.map((r) => ({ type: r.type, reviewer: { id: r.id } })),
           });
         return ok(200, {
+          can_admins_bypass: existing.canAdminsBypass !== false,
           protection_rules: rules,
           deployment_branch_policy: existing.custom
             ? { protected_branches: false, custom_branch_policies: true }
@@ -146,6 +153,8 @@ export class FakeGitHub {
       if (typeof b.wait_timer === "number") updated.waitTimer = b.wait_timer;
       if (Array.isArray(b.reviewers)) updated.reviewers = b.reviewers as { type: string; id: number }[];
       if (b.prevent_self_review === true) updated.preventSelfReview = true;
+      // Left out, admin bypass goes back to on, as GitHub's does.
+      if (b.can_admins_bypass === false) updated.canAdminsBypass = false;
       repo.envs.set(envName, updated);
       return ok(200, {});
     }

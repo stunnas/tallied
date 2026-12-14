@@ -8,7 +8,7 @@ main(process.argv.slice(2), realIo()).then(
   (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(
-      `Tallied's setup stopped on an unexpected error: ${message}\nCheck \`gh auth status\` and your connection, then run this again; nothing done so far is undone.\n`,
+      `Tallied's setup stopped on an unexpected error: ${message}\nNothing done so far is undone; please report this at https://github.com/stunnas/tallied/issues.\n`,
     );
     process.exitCode = 1;
   },

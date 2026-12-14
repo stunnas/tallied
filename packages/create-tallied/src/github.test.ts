@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { field, ghApi, parseIncluded, type Ran, reason } from "./github.ts";
+import { field, ghApi, NOT_STARTED, NoAnswer, parseIncluded, type Ran, reason, run, TIMED_OUT } from "./github.ts";
 
 describe("parseIncluded", () => {
   test("reads the status, the headers in lowercase and the JSON body", () => {
@@ -37,10 +37,22 @@ describe("ghApi", () => {
     expect(calls[1]?.input).toBeUndefined();
   });
 
-  test("a gh that prints no HTTP answer is an error naming the request, not its output", async () => {
+  test("an error status gh exits 1 on is still an answer, read from what -i printed", async () => {
+    const api = ghApi(async () => ({
+      code: 1,
+      stdout: 'HTTP/2.0 404 Not Found\r\nContent-Type: application/json\r\n\r\n{"message":"Not Found"}',
+      stderr: "gh: Not Found (HTTP 404)",
+    }));
+    const answer = await api("GET", "repos/octo-cat/stats");
+    expect(answer.status).toBe(404);
+    expect(answer.body).toEqual({ message: "Not Found" });
+  });
+
+  test("a gh that prints no HTTP answer is a NoAnswer with its exit code, naming the request, not its output", async () => {
     const api = ghApi(async () => ({ code: 4, stdout: "", stderr: "token secret_xyz invalid" }));
-    const error = await api("GET", "user").catch((e: unknown) => e as Error);
-    expect(error).toBeInstanceOf(Error);
+    const error = await api("GET", "user").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NoAnswer);
+    expect((error as NoAnswer).exitCode).toBe(4);
     expect((error as Error).message).toBe("gh api GET user gave no HTTP answer (exit 4).");
   });
 });
@@ -53,5 +65,27 @@ describe("field and reason", () => {
       "422 name already exists",
     );
     expect(reason({ status: 500, headers: new Map(), body: undefined })).toBe("500");
+  });
+});
+
+describe("run", () => {
+  test("a program that isn't there gives NOT_STARTED, even with input to write", async () => {
+    expect((await run("tallied-no-such-program", ["x"], "some input")).code).toBe(NOT_STARTED);
+  });
+
+  test("passes each argument as it is, with no shell, and the input on stdin", async () => {
+    const script = "process.stdout.write(process.argv[1] + '|'); process.stdin.pipe(process.stdout)";
+    const ran = await run(process.execPath, ["-e", script, "a b;$(echo no)"], "in");
+    expect(ran).toEqual({ code: 0, stdout: "a b;$(echo no)|in", stderr: "" });
+  });
+
+  test("a program that exits before reading its input settles, without an unhandled pipe error", async () => {
+    const ran = await run(process.execPath, ["-e", "process.exit(3)"], "x".repeat(1_000_000));
+    expect(ran.code).toBe(3);
+  });
+
+  test("stops a program that runs past the time limit, giving TIMED_OUT", async () => {
+    const ran = await run(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], undefined, 200);
+    expect(ran.code).toBe(TIMED_OUT);
   });
 });

@@ -29,9 +29,12 @@ export const RUN_TIMEOUT_MS = 120_000;
 /** The exit code `run` gives a program that couldn't be started, as a shell does for one it can't find. */
 export const NOT_STARTED = 127;
 
+/** The exit code `run` gives a program it stopped at the time limit, as the `timeout` command does. */
+export const TIMED_OUT = 124;
+
 /**
  * Runs a program with its arguments as an array, writing input to its stdin; never through a shell. A program that
- * can't start gives NOT_STARTED, and one that runs past the time limit is stopped and gives its signal's failure.
+ * can't start gives NOT_STARTED, and one that runs past the time limit is stopped and gives TIMED_OUT.
  */
 export function run(
   program: string,
@@ -51,8 +54,12 @@ export function run(
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
     child.on("error", (error) => settle({ code: NOT_STARTED, stdout: "", stderr: error.message }));
-    child.on("close", (code) =>
-      settle({ code: code ?? 1, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(err).toString() }),
+    child.on("close", (code, signal) =>
+      settle({
+        code: code ?? (signal === null ? 1 : TIMED_OUT),
+        stdout: Buffer.concat(out).toString(),
+        stderr: Buffer.concat(err).toString(),
+      }),
     );
     // A program that exits (or never starts) before reading its input makes writing it fail with EPIPE; 'close' or
     // 'error' above already settles the result, so that write error is ignored.

@@ -112,25 +112,23 @@ describe("running it again", () => {
     expect(github.writes).not.toContain("POST user/repos");
   });
 
-  test("limits an environment any branch could deploy to, keeping its reviewers, wait timer and self-review rule", async () => {
+  test("limits an environment any branch could deploy to, keeping its reviewers, wait timer, self-review and admin bypass", async () => {
     const github = new FakeGitHub();
     await runSetup(github);
     const repo = github.repos.get("octo-cat/stats");
-    repo?.envs.set("tallied-sources", {
-      custom: false,
-      policies: [],
+    const protections = {
       waitTimer: 5,
-      reviewers: [{ type: "User", id: 42 }],
+      reviewers: [
+        { type: "User", id: 42 },
+        { type: "Team", id: 7 },
+      ],
       preventSelfReview: true,
-    });
+      canAdminsBypass: false,
+    };
+    repo?.envs.set("tallied-sources", { custom: false, policies: [], ...protections });
     const { error, out } = await runSetup(github);
     expect(error).toBeUndefined();
-    expect(repo?.envs.get("tallied-sources")).toEqual({
-      ...MAIN_ONLY,
-      waitTimer: 5,
-      reviewers: [{ type: "User", id: 42 }],
-      preventSelfReview: true,
-    });
+    expect(repo?.envs.get("tallied-sources")).toEqual({ ...MAIN_ONLY, ...protections });
     expect(out).toContain("The tallied-sources environment is now limited to main.");
   });
 
@@ -328,9 +326,51 @@ describe("when GitHub answers with an error", () => {
       const { error } = await runSetup(github);
       expect(error).toBeInstanceOf(SetupError);
       expect((error as Error).message).toBe(message);
-      const failedAt = github.writes.findIndex((write) => match.test(write));
-      if (failedAt !== -1) expect(github.writes.length).toBe(failedAt + 1);
+      // Nothing is written after the failing request, whether it was a read or a write.
+      const failedAt = github.requests.findIndex((request) => match.test(request));
+      expect(failedAt).toBeGreaterThanOrEqual(0);
+      expect(github.requests.slice(failedAt + 1).filter((request) => !request.startsWith("GET "))).toEqual([]);
     });
+
+  test("an existing repo whose tallied.yml can't be looked up", async () => {
+    const github = new FakeGitHub();
+    github.addRepo("stats");
+    github.fail = { match: /^GET .*contents\/tallied\.yml$/, status: 500 };
+    const { error } = await runSetup(github);
+    expect((error as Error).message).toBe(
+      "GitHub didn't say whether octo-cat/stats has a tallied.yml (500 Something went wrong).",
+    );
+    expect(github.writes).toEqual([]);
+  });
+
+  test("an existing repo not owned by a person, under the same name", async () => {
+    const github = new FakeGitHub();
+    github.addRepo("stats", { ownerType: "Organization" });
+    const { error } = await runSetup(github);
+    expect((error as SetupError).message).toBe("octo-cat/stats isn't owned by a person: Tallied's repo must be.");
+    expect((error as SetupError).retry).toBe(false);
+  });
+
+  test("a repo answer without a default branch, new or existing", async () => {
+    for (const existing of [false, true]) {
+      const github = new FakeGitHub();
+      if (existing) github.addRepo("stats");
+      github.noDefaultBranch = true;
+      const { error } = await runSetup(github);
+      expect((error as Error).message).toBe("GitHub didn't say octo-cat/stats's default branch.");
+    }
+  });
+
+  test("gh stopped at the time limit says so", async () => {
+    const github = new FakeGitHub();
+    github.api = async () => {
+      throw new NoAnswer(124, "GET user");
+    };
+    const { error } = await runSetup(github);
+    expect((error as Error).message).toBe(
+      "gh didn't get an answer from GitHub in time. Check your connection, then run this again.",
+    );
+  });
 
   test("an existing repo whose files can't be listed isn't taken for one that isn't Tallied's", async () => {
     const github = new FakeGitHub();
