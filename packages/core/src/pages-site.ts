@@ -5,6 +5,9 @@
 /** The message when a Pages site has no HTTPS address, saying where to fix it. */
 export const NO_HTTPS_SITE = "the Pages site has no HTTPS address: turn on Enforce HTTPS in Settings → Pages";
 
+/** The same message starting a sentence. */
+export const NO_HTTPS_SITE_SENTENCE = "The Pages site has no HTTPS address: turn on Enforce HTTPS in Settings → Pages";
+
 /** The site's address with a trailing slash, from a Pages API answer's body; undefined unless it's an https address. */
 export function pagesSite(body: unknown): URL | undefined {
   const htmlUrl = typeof body === "object" && body !== null ? (body as { html_url?: unknown }).html_url : undefined;
