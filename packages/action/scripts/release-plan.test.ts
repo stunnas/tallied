@@ -162,7 +162,7 @@ describe("the template's pins of the Action", () => {
     expect(templatePinProblems((name) => files[name] ?? "", expected)).toEqual([]);
   });
 
-  test("each template workflow's keepalive re-enables that workflow, not another", () => {
+  test("every template workflow runs on a schedule, so each has one keepalive, which re-enables that workflow", () => {
     const dir = new URL("../../../template/.github/workflows/", import.meta.url);
     for (const name of readdirSync(dir)) {
       const enabled = [...readFileSync(new URL(name, dir), "utf8").matchAll(/actions\/workflows\/([^/\s"]+)\/enable/g)];
