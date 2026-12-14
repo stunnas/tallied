@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp, type MadeApp } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, field, reason } from "./github.ts";
-import { type Account, type Cloudflare, nodeProblem, workerName } from "./wrangler.ts";
+import { type Account, type Cloudflare, nodeProblem, printable, workerName } from "./wrangler.ts";
 
 export const SIGN_IN_VARIABLE = "TALLIED_SIGN_IN_URL";
 
@@ -77,7 +77,7 @@ export type SignInState = "declined" | "skipped" | "set" | "installed";
 export async function signIn(io: SignInIo, owner: string, repo: string, site: string): Promise<SignInState> {
   const existing = await io.api("GET", `repos/${repo}/actions/variables/${SIGN_IN_VARIABLE}`);
   if (existing.status === 200) {
-    io.say(`Sign-in is already set up: ${SIGN_IN_VARIABLE} is ${String(field(existing.body, "value"))}.`);
+    io.say(`Sign-in is already set up: ${SIGN_IN_VARIABLE} is ${printable(String(field(existing.body, "value")))}.`);
     return "set";
   }
   if (existing.status !== 404)

@@ -7,7 +7,6 @@ import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import {
   COMPATIBILITY_DATE,
   deployedUrl,
-  LOGIN_SCOPES,
   nodeProblem,
   npmCommand,
   parseWhoami,
@@ -179,7 +178,9 @@ describe("tail and printable", () => {
  * A fake npm whose `ci` installs a fake wrangler. That wrangler records each run (its arguments, stdin, environment,
  * the files beside it and its folder) in a log, and answers as the real one does for whoami, deploy and secret put.
  */
-async function fakeHost(options: { npmFails?: boolean; whoami?: string; deploy?: "quiet" | "fail" } = {}) {
+async function fakeHost(
+  options: { npmFails?: boolean; whoami?: string; deploy?: "quiet" | "fail"; loginExit?: number } = {},
+) {
   const dir = await mkdtemp(join(tmpdir(), "tallied-wrangler-test-"));
   const log = join(dir, "log.jsonl");
   const fakeWrangler = `
@@ -189,6 +190,7 @@ const stdin = args[0] === "secret" ? fs.readFileSync(0, "utf8") : "";
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
   args, stdin, cwd: process.cwd(), files: fs.readdirSync(process.cwd()).sort(), env: process.env,
 }) + "\\n");
+if (args[0] === "login") process.exit(${options.loginExit ?? 0});
 if (args[0] === "whoami") console.log(${JSON.stringify(options.whoami ?? '{"loggedIn":true,"accounts":[{"id":"0123456789abcdef0123456789abcdef","name":"Mine"}]}')});
 if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "fail") { console.error("✘ [ERROR] no workers.dev subdomain"); process.exit(2); }
 if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "quiet") console.log("Uploaded");
@@ -296,6 +298,9 @@ describe("realCloudflare", () => {
       expect("problem" in answer && answer.problem).toContain("npm ERR! network down");
       const deployed = await failing.cloudflare.deploy("0123456789abcdef0123456789abcdef", "w", {});
       expect("problem" in deployed && deployed.problem).toContain("npm couldn't install wrangler");
+      const [install] = await failing.entries();
+      await failing.cloudflare.close();
+      expect(existsSync(install.cwd)).toBe(false);
     } finally {
       await signedOut.cloudflare.close();
       await failing.cloudflare.close();
@@ -323,7 +328,28 @@ describe("realCloudflare", () => {
     }
   });
 
-  test("login asks only the scopes deploying needs", () => {
-    expect([...LOGIN_SCOPES]).toEqual(["account:read", "user:read", "workers:write", "workers_scripts:write"]);
+  test("login asks only the scopes deploying needs, with the same narrow environment", async () => {
+    const t = await fakeHost();
+    const refused = await fakeHost({ loginExit: 1 });
+    try {
+      expect(await t.cloudflare.login()).toBe(true);
+      const run = (await t.entries()).find((e) => e.args?.[0] === "login");
+      expect(run.args).toEqual([
+        "login",
+        "--scopes",
+        "account:read",
+        "user:read",
+        "workers:write",
+        "workers_scripts:write",
+      ]);
+      expect(run.env.GH_TOKEN).toBeUndefined();
+      expect(run.env.WRANGLER_SEND_METRICS).toBe("false");
+      expect(await refused.cloudflare.login()).toBe(false);
+    } finally {
+      await t.cloudflare.close();
+      await refused.cloudflare.close();
+      await t.cleanUp();
+      await refused.cleanUp();
+    }
   });
 });

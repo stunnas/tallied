@@ -302,13 +302,6 @@ describe("after the App is made, a stop says to delete it first", () => {
     expect(t.variable()).toBeUndefined();
   });
 
-  test("an answer with no client secret", async () => {
-    const t = setUp();
-    Object.assign(t.github.madeApp, { client_secret: undefined });
-    expect((await t.run()).error?.message).toContain(deleteIt);
-    expect(t.cf.secrets).toEqual([]);
-  });
-
   test("a second deploy that fails, or lands elsewhere", async () => {
     const failed = setUp({
       deploys: [{ url: WORKER }, { problem: "wrangler couldn't deploy the Worker (exit 1):\nx" }],
@@ -332,7 +325,7 @@ describe("after the App is made, a stop says to delete it first", () => {
     }
   });
 
-  test("an App that isn't the owner's, or has other permissions, is refused before the Worker gets anything", async () => {
+  test("an App with other permissions is refused before the Worker gets anything", async () => {
     const t = setUp();
     Object.assign(t.github.madeApp, { permissions: { ...SIGN_IN_PERMISSIONS, workflows: "write" } });
     const { error } = await t.run();

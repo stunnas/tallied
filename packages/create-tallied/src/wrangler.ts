@@ -6,7 +6,8 @@
 //
 // Each run of wrangler starts in another new private folder holding only the Worker's source and its config, so no
 // .env or wrangler config from wherever the command was started can change what it does. npm and wrangler get only the
-// environment variables they need (wranglerEnv): never a GitHub token or anything else the shell holds. Secrets go to
+// environment variables in PASSED_ON (paths, temp folders, locale, proxies, CA certificates; wranglerEnv): never a
+// GitHub or Cloudflare token. Secrets go to
 // wrangler on stdin, never as an argument or in a file. wrangler's telemetry is off. Its login, made with
 // `wrangler login` in the browser and asking only the scopes deploying needs (LOGIN_SCOPES), is wrangler's: it keeps it
 // in its own config folder until `wrangler logout`.
@@ -82,7 +83,7 @@ export interface Cloudflare {
   close(): Promise<void>;
 }
 
-/** The wrangler version the carried package.json pins, which must be exact. */
+/** The wrangler version the carried package.json pins; throws unless it's one exact version, checked before installing. */
 export function pinnedVersion(packageJson: string): string {
   const version: unknown = JSON.parse(packageJson)?.dependencies?.wrangler;
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version))
@@ -231,6 +232,7 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
 
   function install() {
     installed ??= (async () => {
+      pinnedVersion(carried.wranglerPackage);
       const command = host.npm(["ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
       if (command === undefined)
         return { problem: "On Windows, run this through `npm create tallied`, so it can install wrangler with npm." };
@@ -295,6 +297,8 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
     },
     async close() {
       if (installDir !== undefined) await rm(installDir, { recursive: true, force: true });
+      installed = undefined;
+      installDir = undefined;
     },
   };
 }
