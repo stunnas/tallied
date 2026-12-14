@@ -1,17 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createVerify, generateKeyPairSync } from "node:crypto";
+import { appJwt } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { FakeGitHub } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
-import {
-  appJwt,
-  CLIENT_ID_VARIABLE,
-  KEY_ENVIRONMENT,
-  KEY_SECRET,
-  PERMISSIONS,
-  type RunAppIo,
-  runApp,
-} from "./run-app.ts";
+import { CLIENT_ID_VARIABLE, KEY_ENVIRONMENT, KEY_SECRET, PERMISSIONS, type RunAppIo, runApp } from "./run-app.ts";
 
 const REPO = "octo-cat/stats";
 const INSTALL = "https://github.com/apps/octo-cat-tallied/installations/new";
@@ -66,8 +59,8 @@ function setUp(options: Options = {}) {
       }
       return true;
     },
-    appApi: async (jwt, path): Promise<Answer> => {
-      appRequests.push(`${path} ${jwt.split(".").length}`);
+    appApi: async (jwt, method, path): Promise<Answer> => {
+      appRequests.push(`${method} ${path} ${jwt.split(".").length}`);
       if (options.installAnswer !== undefined) return options.installAnswer();
       const logins = options.installedOn ?? ["octo-cat"];
       return { status: 200, headers: new Map(), body: logins.map((login) => ({ account: { login } })) };
@@ -112,7 +105,7 @@ describe("creating the run App", () => {
     expect(t.stored).toEqual([{ name: KEY_SECRET, value: t.github.madeApp.pem }]);
     expect(t.env()?.variables?.get(CLIENT_ID_VARIABLE)).toBe("Iv23liClientId");
     expect(t.opened).toEqual(["http://127.0.0.1:4321/", INSTALL]);
-    expect(t.appRequests).toEqual(["app/installations 3"]);
+    expect(t.appRequests).toEqual(["GET app/installations 3"]);
     expect(t.out()).toContain("The run App is installed on octo-cat.");
   });
 

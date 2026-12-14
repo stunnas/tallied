@@ -4,10 +4,10 @@
 // flow needs a browser form, not an API call); GitHub then sends the browser back to its callback with a one-time code
 // and the state it was given, and the code is taken only with that state. Nothing else is served. The server stops
 // itself once the code is in or the time runs out, and its caller closes it too when done (closing twice is harmless).
-// The code it takes still has to come back as this person's App with the permissions asked for (run-app.ts).
+// The code it takes still has to come back as this person's App with the permissions asked for (app-manifest.ts).
 
 import { createServer, type ServerResponse } from "node:http";
-import { CODE_SHAPE, type ManifestPage } from "./run-app.ts";
+import { CODE_SHAPE, type ManifestPage } from "./app-manifest.ts";
 
 /** How long to wait for the person to confirm the App in their browser. */
 export const WAIT_MS = 15 * 60_000;

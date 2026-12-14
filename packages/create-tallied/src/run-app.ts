@@ -1,20 +1,16 @@
 // The run App: the GitHub App each run reads activity through (template/README.md → Step 4 to Step 6, which this does).
-// It's created through GitHub's App manifest flow: a page served on this computer only (manifest-page.ts) sends GitHub
-// the App's settings, the person confirms in their browser, and GitHub sends a one-time code back to that page, which
-// the command swaps for the App's details. Then the private key goes into `tallied-sources` as a secret (through gh, on
-// stdin) and the client ID as a variable, and the person installs the App.
+// It's made through GitHub's App manifest flow (app-manifest.ts). Then the private key goes into `tallied-sources` as a
+// secret (through gh, on stdin) and the client ID as a variable, and the person installs the App.
 //
-// The private key passes through this process's memory once: it's never printed and never written to disk; only gh
+// The private key passes through this process's memory once: it's never printed and never written to a file; only gh
 // (which fetches it in the swap and stores it) and the App's own signing see it. The App's client secret and webhook
-// secret, which the same answer carries, are dropped: the run doesn't use them. Before anything is stored, the answer
-// must be an App owned by the person running this, with exactly the read-only permissions asked for, so a code someone
-// else got to the page can't put their App here. On a later run the key can't be read back (GitHub never shows a
-// secret's value), so a stored client ID and key mean the step is done, and the install can be checked only while the
-// key is still in memory: in the run that creates the App.
+// secret, which the same answer carries, are dropped: the run doesn't use them. On a later run the key can't be read
+// back (GitHub never shows a secret's value), so a stored client ID and key mean the step is done, and the install can
+// be checked only while the key is still in memory: in the run that creates the App.
 
-import { createSign, randomBytes } from "node:crypto";
+import { type AppApi, type AppFlowIo, appJwt, createApp } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
-import { type Answer, type Api, field, reason } from "./github.ts";
+import { type Answer, field, reason } from "./github.ts";
 import { DETAILS_STEP, INSTALL_STEP } from "./guide.ts";
 
 export const KEY_ENVIRONMENT = "tallied-sources";
@@ -23,9 +19,6 @@ export const KEY_SECRET = "TALLIED_APP_KEY";
 
 /** The run App's repository permissions: read-only, exactly the four the guide lists. */
 export const PERMISSIONS = { contents: "read", issues: "read", metadata: "read", pull_requests: "read" } as const;
-
-/** The shape of a code GitHub gives back in the manifest flow: checked where it arrives and again before it's used. */
-export const CODE_SHAPE = /^[\w-]{1,100}$/;
 
 /** The manifest GitHub creates the run App from. */
 export function manifestFor(owner: string, repoUrl: string, redirectUrl: string): Record<string, unknown> {
@@ -41,31 +34,14 @@ export function manifestFor(owner: string, repoUrl: string, redirectUrl: string)
   };
 }
 
-/** The page on this computer that starts the flow and receives GitHub's code. */
-export interface ManifestPage {
-  /**
-   * Serves the page; `manifest` builds the manifest from the page's own callback address, known once it's listening.
-   * Resolves with the page's address and, later, the code GitHub sends back with this state.
-   */
-  start(
-    state: string,
-    manifest: (redirectUrl: string) => Record<string, unknown>,
-  ): Promise<{ readonly url: string; readonly code: Promise<string>; close(): void }>;
-}
-
 /** Everything the run App step reaches outside the process, so tests can stand in for each. */
-export interface RunAppIo {
-  readonly api: Api;
-  readonly say: (line: string) => void;
+export interface RunAppIo extends AppFlowIo {
   /** Asks and waits; undefined when there's no terminal. */
   readonly ask: (question: string) => Promise<string | undefined>;
-  /** Opens a page in the browser, best effort (the address is printed too). */
-  readonly open: (url: string) => Promise<void>;
-  readonly page: ManifestPage;
   /** Stores an environment secret through gh, the value on stdin; false when gh couldn't. */
   readonly setSecret: (repo: string, environment: string, name: string, value: string) => Promise<boolean>;
-  /** A request as the App itself, signed with its key: for checking where it's installed. May reject. */
-  readonly appApi: (jwt: string, path: string) => Promise<Answer>;
+  /** Requests as the App itself, signed with its key: for checking where it's installed. */
+  readonly appApi: AppApi;
   readonly now: () => Date;
 }
 
@@ -107,65 +83,13 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
     io.say("Making the run App needs a terminal to confirm in, so it was left for now.");
     return "skipped";
   }
-  const state = randomBytes(24).toString("hex");
-  const repoUrl = `https://github.com/${repo}`;
-  const page = await io.page.start(state, (redirectUrl) => manifestFor(owner, repoUrl, redirectUrl));
-  let code: string;
-  try {
-    io.say(`If your browser doesn't open, go to ${page.url}`);
-    await io.open(page.url);
-    code = await page.code.catch((error: unknown) => {
-      throw new SetupError(
-        error instanceof Error && error.message === "timed out"
-          ? "The run App wasn't confirmed in the browser in time: run this again to start over."
-          : "The page on this computer stopped before GitHub sent the code back: run this again to start over.",
-      );
-    });
-  } finally {
-    // The page is done once the code is in: nothing more should reach it.
-    page.close();
-  }
-  if (!CODE_SHAPE.test(code)) throw new SetupError("The code GitHub sent back wasn't one it gives.");
-  const made = await io.api("POST", `app-manifests/${code}/conversions`);
-  if (made.status !== 201) throw new SetupError(`GitHub didn't create the run App (${reason(made)}).`);
-  return store(io, owner, repo, made.body);
-}
-
-/** The App's details from GitHub's answer, checked: this person's App, with exactly the permissions asked for. */
-function madeApp(body: unknown, owner: string) {
-  const clientId = field(body, "client_id");
-  const pem = field(body, "pem");
-  const slug = field(body, "slug");
-  const settings = field(body, "html_url");
-  if (
-    typeof clientId !== "string" ||
-    !/^[\w.-]{1,100}$/.test(clientId) ||
-    typeof pem !== "string" ||
-    typeof slug !== "string" ||
-    !/^[a-z0-9-]{1,100}$/.test(slug) ||
-    settings !== `https://github.com/apps/${slug}`
-  )
-    throw new SetupError("GitHub's answer for the new run App was missing its details: nothing was stored.");
-  const appOwner = field(field(body, "owner"), "login");
-  if (typeof appOwner !== "string" || appOwner.toLowerCase() !== owner.toLowerCase())
-    throw new SetupError(
-      `The App GitHub sent back isn't owned by ${owner}: nothing was stored. Delete it from your GitHub Apps if you don't know it, then run this again.`,
-      false,
-    );
-  const permissions = field(body, "permissions");
-  const granted = typeof permissions === "object" && permissions !== null ? Object.entries(permissions) : [];
-  const asked = Object.entries(PERMISSIONS);
-  if (granted.length !== asked.length || asked.some(([name, level]) => field(permissions, name) !== level))
-    throw new SetupError(
-      `The App GitHub sent back doesn't have exactly the read-only permissions asked for: nothing was stored. Delete it on its page (${settings}), then run this again.`,
-      false,
-    );
-  return { clientId, pem, slug, settings };
-}
-
-async function store(io: RunAppIo, owner: string, repo: string, body: unknown): Promise<RunAppState> {
-  const app = madeApp(body, owner);
-  const install = `https://github.com/apps/${app.slug}/installations/new`;
+  const app = await createApp(io, owner, {
+    label: "run App",
+    permissions: PERMISSIONS,
+    permissionsText: "read-only permissions",
+    manifest: (redirectUrl) => manifestFor(owner, `https://github.com/${repo}`, redirectUrl),
+  });
+  const install = app.install;
   io.say(`Created the run App ${app.slug}.`);
   // The key first, while it's in memory: it can't be fetched again, and a key stored without its client ID is paired by
   // hand from the App's page.
@@ -200,7 +124,7 @@ async function installed(io: RunAppIo, owner: string, url: string, clientId: str
     if (answer === undefined || answer.trim().toLowerCase() === "skip") break;
     let listed: Answer;
     try {
-      listed = await io.appApi(appJwt(clientId, pem, io.now()), "app/installations");
+      listed = await io.appApi(appJwt(clientId, pem, io.now()), "GET", "app/installations");
     } catch {
       io.say("Where it's installed couldn't be checked from here.");
       break;
@@ -221,13 +145,4 @@ async function installed(io: RunAppIo, owner: string, url: string, clientId: str
   }
   io.say(`Install it before the first run, if you haven't: ${url}`);
   return false;
-}
-
-/** A JSON Web Token the App signs with its key, as GitHub's App authentication takes it: valid ten minutes at most. */
-export function appJwt(clientId: string, pem: string, now: Date): string {
-  const seconds = Math.floor(now.getTime() / 1000);
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part({ iat: seconds - 60, exp: seconds + 540, iss: clientId })}`;
-  const signature = createSign("RSA-SHA256").update(unsigned).sign(pem).toString("base64url");
-  return `${unsigned}.${signature}`;
 }
