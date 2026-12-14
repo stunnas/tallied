@@ -16,19 +16,21 @@ inputs:
       from inputs), publish the data file and the dashboard (with, beside it, where it signs in: the sign-in Worker's
       address when the step's env sets TALLIED_SIGN_IN_URL, and an empty object, {}, otherwise), draw the cards from the data file, and check them with the leak test, the card check and
       the data file's size limit, writing the files to out-dir only if every check passes. write: commit the files in
-      out-dir to the tallied branch, only when something changed.
+      out-dir to the tallied branch, only when something changed. freshness: fail when this repo's Pages site last
+      published its tallied.json more than 36 hours ago, or it's dated in the future, can't be read or isn't there yet,
+      for an alarm workflow; it writes no files, only the job summary when it fails.
     required: true
   out-dir:
-    description: The folder the read command writes the files to, and the write command commits from.
-    required: true
+    description: The folder the read command writes the files to, and the write command commits from. read and write need it.
+    required: false
   config:
     description: The path to the config file (used by read only).
     required: false
     default: tallied.yml
   token:
     description: >-
-      The workflow's own GITHUB_TOKEN. read needs it, only to find this repo's Pages site (pages: read), and fails
-      without it; write uses it to push the tallied branch (contents: write, on the write job alone).
+      The workflow's own GITHUB_TOKEN. read and freshness need it, only to find this repo's Pages site (pages: read),
+      and fail without it; write uses it to push the tallied branch (contents: write, on the write job alone).
     required: false
     default: ""
   approve:
