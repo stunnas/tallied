@@ -97,6 +97,21 @@ describe("the changelog", () => {
   });
 });
 
+describe("commits that aren't the Action's", () => {
+  test("a feature or fix scoped to the setup command releases nothing; other scopes still do", () => {
+    const current = { major: 0, minor: 8, patch: 0 };
+    expect(
+      nextVersion(current, ["feat(create-tallied): a", "fix(create-tallied): b", "feat(create-tallied)!: c"]),
+    ).toBeUndefined();
+    expect(nextVersion(current, ["feat(create-tallied): a", "fix(action): b"])).toEqual({
+      major: 0,
+      minor: 8,
+      patch: 1,
+    });
+    expect(nextVersion(current, ["feat(create-tallied-extra): a"])).toEqual({ major: 0, minor: 9, patch: 0 });
+  });
+});
+
 describe("the template's pins of the Action", () => {
   const SHA = "8919080ce7b28900bf4d13915e7becf53a61b3ef";
   const OLD = "11efde3b31a33f15203921cf551dc3e913ad05f1";

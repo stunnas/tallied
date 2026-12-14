@@ -10,6 +10,7 @@
 // decides.
 
 import { type DataFile, MAX_DATA_FILE_BYTES, readDataFile } from "@tallied/core";
+import { NO_HTTPS_SITE, pagesSite } from "@tallied/core/pages-site";
 import { readCapped } from "@tallied/source-github";
 import { DATA_FILE_PATH } from "./paths.ts";
 
@@ -49,12 +50,9 @@ export async function fetchBaseline(input: BaselineInput): Promise<Baseline> {
     });
     if (pages.status === 404) return absent("this repo has no Pages site yet");
     if (!pages.ok) return failed(`the Pages API answered ${pages.status}`);
-    const body: unknown = await pages.json();
-    const htmlUrl = typeof body === "object" && body !== null ? (body as { html_url?: unknown }).html_url : undefined;
-    if (typeof htmlUrl !== "string" || !htmlUrl.startsWith("https://")) {
-      return failed("the Pages site has no HTTPS address: turn on Enforce HTTPS in Settings, then Pages");
-    }
-    site = new URL(htmlUrl.endsWith("/") ? htmlUrl : `${htmlUrl}/`);
+    const found = pagesSite(await pages.json());
+    if (found === undefined) return failed(NO_HTTPS_SITE);
+    site = found;
   } catch (error) {
     return failed(`the Pages API ${requestError(error)}`);
   }

@@ -32861,6 +32861,19 @@ function defaultBranchOf(payload) {
   return typeof branch === "string" ? branch : "";
 }
 
+// packages/core/src/pages-site.ts
+var NO_HTTPS_SITE = "the Pages site has no HTTPS address: turn on Enforce HTTPS in Settings → Pages";
+function pagesSite(body) {
+  const htmlUrl = typeof body === "object" && body !== null ? body.html_url : undefined;
+  if (typeof htmlUrl !== "string" || !htmlUrl.startsWith("https://"))
+    return;
+  try {
+    return new URL(htmlUrl.endsWith("/") ? htmlUrl : `${htmlUrl}/`);
+  } catch {
+    return;
+  }
+}
+
 // packages/action/src/paths.ts
 var DATA_FILE_PATH = "tallied.json";
 var SUMMARY_PATH = "run summary";
@@ -32885,12 +32898,10 @@ async function fetchBaseline(input) {
       return absent("this repo has no Pages site yet");
     if (!pages.ok)
       return failed2(`the Pages API answered ${pages.status}`);
-    const body = await pages.json();
-    const htmlUrl = typeof body === "object" && body !== null ? body.html_url : undefined;
-    if (typeof htmlUrl !== "string" || !htmlUrl.startsWith("https://")) {
-      return failed2("the Pages site has no HTTPS address: turn on Enforce HTTPS in Settings, then Pages");
-    }
-    site = new URL(htmlUrl.endsWith("/") ? htmlUrl : `${htmlUrl}/`);
+    const found = pagesSite(await pages.json());
+    if (found === undefined)
+      return failed2(NO_HTTPS_SITE);
+    site = found;
   } catch (error) {
     return failed2(`the Pages API ${requestError(error)}`);
   }

@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./test-data": "./src/publish/publish-test-data.ts",
     "./read-config": "./src/schema/read-config.ts",
-    "./edit-config": "./src/schema/edit-config.ts"
+    "./edit-config": "./src/schema/edit-config.ts",
+    "./pages-site": "./src/pages-site.ts"
   },
   "dependencies": {
     "typebox": "1.4.7",

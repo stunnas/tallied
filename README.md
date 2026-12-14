@@ -220,17 +220,17 @@ The rest of this README is for contributors: how Tallied is built, and the rules
 
 ## Folder map
 
-| Folder            | Job                                                                                                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                                                          |
-| `.github/`        | CI and live-check workflows, Dependabot config and the security policy (`SECURITY.md`)                                                                                                            |
-| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets, action and worker (the sign-in Worker), and fixtures (test-only). Each `package.json` `description` says what it does |
-| `template/`       | The files a user copies to set Tallied up                                                                                                                                                         |
-| `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                                                      |
-| `CHANGELOG.md`    | What each release changes ([Releasing](#releasing))                                                                                                                                               |
-| `examples/`       | The card and trophy gallery, drawn from made-up figures by `bun run examples` (from `packages/render-cards/src/examples/`)                                                                        |
-| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                                             |
-| `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                                              |
+| Folder            | Job                                                                                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                                                                                                                 |
+| `.github/`        | CI and live-check workflows, Dependabot config and the security policy (`SECURITY.md`)                                                                                                                                                                   |
+| `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets, action, worker (the sign-in Worker) and create-tallied (the setup command, not published yet), and fixtures (test-only). Each `package.json` `description` says what it does |
+| `template/`       | The files a user copies to set Tallied up                                                                                                                                                                                                                |
+| `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                                                                                                             |
+| `CHANGELOG.md`    | What each release changes ([Releasing](#releasing))                                                                                                                                                                                                      |
+| `examples/`       | The card and trophy gallery, drawn from made-up figures by `bun run examples` (from `packages/render-cards/src/examples/`)                                                                                                                               |
+| `tokens/`         | The design tokens (`tallied.tokens.json`, W3C Design Tokens Format) and the tests that check their shape and contrast                                                                                                                                    |
+| `tests/fixtures/` | Static test inputs that aren't tied to one package, such as the broken workflow CI's lint check must reject (git fixture repos: `packages/fixtures`)                                                                                                     |
 
 ## Run it locally
 
@@ -239,24 +239,37 @@ which the tests run to build fixture repos (tested on Linux in CI and on macOS b
 the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there; and, for the
 dashboard's browser tests (`bun run e2e`), [Google Chrome](https://www.google.com/chrome/).
 
-| Command                                                            | What it does                                                                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `bun install --frozen-lockfile --ignore-scripts`                   | Installs the dependencies from the lockfile, with install scripts off                           |
-| `bun run lint`                                                     | Checks formatting and lint rules (Biome)                                                        |
-| `bun run format`                                                   | Fixes formatting and safe lint issues                                                           |
-| `bun run typecheck`                                                | Type-checks everything in strict mode                                                           |
-| `bun run test`                                                     | Runs the tests                                                                                  |
-| `bun run schemas`                                                  | Rewrites the published JSON Schema files from their TypeBox source                              |
-| `bun run fonts`                                                    | Rewrites the card fonts' manifest from the font files                                           |
-| `bun run examples`                                                 | Redraws the gallery in `examples/`; a test fails when it's out of date                          |
-| `bun run release`                                                  | Checks a release is ready; `--push` tags it and makes its GitHub page ([Releasing](#releasing)) |
-| `bun run build`                                                    | Rebuilds the Action bundle, the dashboard and their notices in `packages/action/dist/`          |
-| `node packages/action/scripts/smoke.ts`                            | Runs the bundle under Node 24, as GitHub does                                                   |
-| `bun run e2e`                                                      | Runs the dashboard's browser tests in your installed Chrome, after `bun run build`              |
-| `bun packages/core/scripts/leak-test-size.ts`                      | Times the leak test at a real account's size and checks the data file's size                    |
-| `gitleaks git --redact --log-opts="--text --all"`                  | Scans the history for secrets, the Action bundle's changes included                             |
-| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts`         | Runs the live check (below) with an App installation token on public repos only                 |
-| `TALLIED_FRESHNESS_URL=… bun packages/action/scripts/freshness.ts` | Checks a site's `tallied.json` was published in the last 36 hours (the freshness alarm, below)  |
+| Command                                                                         | What it does                                                                                    |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts`                                | Installs the dependencies from the lockfile, with install scripts off                           |
+| `bun run lint`                                                                  | Checks formatting and lint rules (Biome)                                                        |
+| `bun run format`                                                                | Fixes formatting and safe lint issues                                                           |
+| `bun run typecheck`                                                             | Type-checks everything in strict mode                                                           |
+| `bun run test`                                                                  | Runs the tests                                                                                  |
+| `bun run schemas`                                                               | Rewrites the published JSON Schema files from their TypeBox source                              |
+| `bun run fonts`                                                                 | Rewrites the card fonts' manifest from the font files                                           |
+| `bun run examples`                                                              | Redraws the gallery in `examples/`; a test fails when it's out of date                          |
+| `bun run release`                                                               | Checks a release is ready; `--push` tags it and makes its GitHub page ([Releasing](#releasing)) |
+| `bun run build`                                                                 | Rebuilds the Action bundle, the dashboard and their notices in `packages/action/dist/`          |
+| `node packages/action/scripts/smoke.ts`                                         | Runs the bundle under Node 24, as GitHub does                                                   |
+| `bun run e2e`                                                                   | Runs the dashboard's browser tests in your installed Chrome, after `bun run build`              |
+| `bun packages/core/scripts/leak-test-size.ts`                                   | Times the leak test at a real account's size and checks the data file's size                    |
+| `gitleaks git --redact --log-opts="--text --all"`                               | Scans the history for secrets, the Action bundle's changes included                             |
+| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts`                      | Runs the live check (below) with an App installation token on public repos only                 |
+| `TALLIED_FRESHNESS_URL=… bun packages/action/scripts/freshness.ts`              | Checks a site's `tallied.json` was published in the last 36 hours (the freshness alarm, below)  |
+| `bun packages/create-tallied/scripts/build.ts`                                  | Builds the setup command (below) into `packages/create-tallied/dist/index.js`                   |
+| `node packages/create-tallied/dist/index.js [name] [--timezone <zone>] [--yes]` | Runs the setup command against your gh login: it creates or changes a repo in your account      |
+
+**The setup command.** `packages/create-tallied` will be `npm create tallied`; it isn't published yet. It runs on
+Node 22 or later and works through GitHub's CLI, `gh` (a current release, signed in with the `repo` or `public_repo`
+scope and `workflow`). It asks a repo name (`stats` by default) and the time zone (or takes `--timezone <zone>` and
+`--yes`), then creates a public repo with `tallied.yml` first, the template's other three files and a README, turns
+on Pages published by the workflow, and lets the default branch deploy to the `github-pages` and `tallied-sources`
+environments, which it limits to that branch when it makes them; in existing ones it keeps their reviewers and wait
+timer, and names any other branch or tag they also allow. Each step checks what's there first, so running it again
+finishes a setup that stopped and changes nothing that's done; it never overwrites a file, and it refuses an existing
+repo that isn't a Tallied repo, or a name GitHub follows to one renamed or moved. The template is built into the
+bundle from `template/`. Its last lines say what it doesn't do yet, with a link to where the guide carries on.
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
@@ -768,7 +781,8 @@ Action to a release's commit: the `uses:` comments in `template/.github/workflow
 ## Releasing
 
 A release follows every merged fix or feature, so a site is never left waiting on one; docs, tests and chores wait
-for the next. While Tallied is below 1.0, a feature raises the middle number (0.6.0 to 0.7.0), a fix the last (0.6.0
+for the next. These are the Action's releases: the setup command's commits (scope `create-tallied`) don't make one,
+since the command will be released on its own. While Tallied is below 1.0, a feature raises the middle number (0.6.0 to 0.7.0), a fix the last (0.6.0
 to 0.6.1), and anything marked breaking with `!` (`feat!:`, `fix!:`, even `docs!:`) the middle one too. [CHANGELOG.md](CHANGELOG.md) lists each
 release's changes:
 
