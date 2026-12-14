@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   changelogSection,
   ciRunOf,
@@ -17,6 +17,7 @@ import {
   releaseTagsRuleset,
   remoteTags,
   rulesetSummary,
+  TEMPLATE_WORKFLOWS,
   tagEvidence,
   tagOf,
 } from "./release-plan.ts";
@@ -133,11 +134,19 @@ describe("the template's pins of the Action", () => {
     expect(pinsIn(`      - uses: 'stunnas/tallied@${SHA}' # v0.6.0\n`)).toEqual([{ line: 1, ref: SHA, tag: "v0.6.0" }]);
   });
 
-  test("the repo's template pins one commit and one version at both steps", () => {
-    const template = readFileSync(new URL("../../../template/.github/workflows/tallied.yml", import.meta.url), "utf8");
-    const pins = pinsIn(template);
-    expect(pins).toHaveLength(2);
+  test("the repo's template pins one commit and one version at every step of every workflow", () => {
+    const pins = TEMPLATE_WORKFLOWS.flatMap((name) =>
+      pinsIn(readFileSync(new URL(`../../../template/.github/workflows/${name}`, import.meta.url), "utf8")),
+    );
+    // read and write in tallied.yml, and check in freshness.yml.
+    expect(pins).toHaveLength(3);
     expect(new Set(pins.map((pin) => `${pin.ref} ${pin.tag}`)).size).toBe(1);
+  });
+
+  test("lists every template workflow that pins the Action", () => {
+    const dir = new URL("../../../template/.github/workflows/", import.meta.url);
+    const pinning = readdirSync(dir).filter((name) => pinsIn(readFileSync(new URL(name, dir), "utf8")).length > 0);
+    expect(pinning.sort()).toEqual([...TEMPLATE_WORKFLOWS].sort());
   });
 });
 

@@ -37,6 +37,7 @@ import {
   releaseTagsRuleset,
   remoteTags,
   rulesetSummary,
+  TEMPLATE_WORKFLOWS,
   tagEvidence,
   tagOf,
 } from "./release-plan.ts";
@@ -110,7 +111,9 @@ async function release(push: boolean): Promise<void> {
 
   // The template should already pin the last release; a pin PR still open is worth a mention, not a stop.
   const lastSha = await run`git rev-list -n 1 ${last}`;
-  const template = pinProblems(read("template/.github/workflows/tallied.yml"), { tag: last, sha: lastSha });
+  const template = TEMPLATE_WORKFLOWS.flatMap((name) =>
+    pinProblems(read(`template/.github/workflows/${name}`), { tag: last, sha: lastSha }).map((p) => `${name} ${p}`),
+  );
 
   console.log(`${last} → ${tag}, from ${subjects.length} commit(s) on ${head.slice(0, 7)}.`);
   for (const problem of template) console.log(`Note: the template isn't on ${last} yet: ${problem}.`);

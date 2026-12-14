@@ -77,6 +77,9 @@ export interface Pin {
   readonly tag: string | undefined;
 }
 
+/** The template's workflows that pin the Action, in template/.github/workflows/; each pins the same release. */
+export const TEMPLATE_WORKFLOWS = ["tallied.yml", "freshness.yml"] as const;
+
 const USES = /uses:\s*["']?stunnas\/tallied@([^\s"'#]+)["']?(?:\s+#\s*(v\S+))?/;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
