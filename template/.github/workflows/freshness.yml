@@ -1,0 +1,42 @@
+# The freshness alarm: fails when your site last published more than 36 hours ago, or can't be read, so GitHub emails
+# whoever last changed this file's schedule. It catches the daily Tallied workflow stopping quietly: turned off, or
+# failing where nobody looks. It can't catch what stops both workflows, since both live in this repo: someone with
+# your sign-in turning both off, or GitHub pausing schedules in a quiet repo if the keepalive jobs don't prevent it.
+name: Freshness alarm
+
+on:
+  schedule:
+    # Hours after the daily run at 06:00 UTC, so a run that starts late isn't a false alarm.
+    - cron: "23 14 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check the site is fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read # finds this repo's Pages site; the site itself is read with no token
+    steps:
+      - uses: stunnas/tallied@bb50fb0e98cec67a498e3de3922bece05ec0b8dd # v0.8.0
+        with:
+          command: freshness
+          token: ${{ github.token }}
+
+  # Scheduled workflows pause after 60 days without repo activity. Re-enabling this workflow on each scheduled run may
+  # keep its schedule from pausing, as the daily workflow's keepalive does for that one; GitHub doesn't document it.
+  keepalive:
+    name: Keep the schedule on
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # re-enables this workflow
+    steps:
+      - name: Re-enable this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh api --method PUT "repos/$REPO/actions/workflows/freshness.yml/enable" --silent

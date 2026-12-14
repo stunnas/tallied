@@ -22,19 +22,21 @@ Settings tab unless it says otherwise.
 
 ### What's in this folder
 
-| File                            | What it does                                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/tallied.yml` | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it |
-| `tallied.yml`                   | Your settings: where to read from, how the cards look, and what private work shows                       |
-| `.github/dependabot.yml`        | Keeps the pinned actions up to date each week, waiting 14 days after each release                        |
+| File                              | What it does                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/tallied.yml`   | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it    |
+| `.github/workflows/freshness.yml` | Checks every day that your site has published in the last 36 hours, and fails, so GitHub emails you, if not |
+| `tallied.yml`                     | Your settings: where to read from, how the cards look, and what private work shows                          |
+| `.github/dependabot.yml`          | Keeps the pinned actions up to date each week, waiting 14 days after each release                           |
 
 ## Step 1: Make your repo
 
 1. **New repository** (the **+** at the top right of GitHub). Name it anything; `stats` works well. Your cards will
    live at `https://<your-login>.github.io/<repo-name>/`.
-2. Add this folder's three files at the same paths. The simplest way in the browser is **Add file → Create new file**
+2. Add this folder's four files at the same paths. The simplest way in the browser is **Add file → Create new file**
    once per file: type the path (typing `/` makes a folder), then paste the file's contents from the Tallied repo:
    - [`.github/workflows/tallied.yml`](https://github.com/stunnas/tallied/blob/main/template/.github/workflows/tallied.yml)
+   - [`.github/workflows/freshness.yml`](https://github.com/stunnas/tallied/blob/main/template/.github/workflows/freshness.yml)
    - [`tallied.yml`](https://github.com/stunnas/tallied/blob/main/template/tallied.yml)
    - [`.github/dependabot.yml`](https://github.com/stunnas/tallied/blob/main/template/.github/dependabot.yml)
 
@@ -273,6 +275,13 @@ level publish more (the Tallied README's "Private work" lists which versions did
 - **Re-pointing a source isn't gated.** Changing a token step's `owner`, its owner secret's value (such as
   `TALLIED_SOURCE_2_OWNER`), or storing another owner's token under the same secret name, isn't a change the run asks
   you to approve. To read another account, add a new source with a new label and secret name, so it waits for you.
+- **The freshness alarm.** `.github/workflows/freshness.yml` runs every day at 14:23 UTC and fails when your site's
+  `tallied.json` was published more than 36 hours ago, can't be read, or isn't there yet. GitHub emails a failed
+  scheduled run to whoever last changed that file's schedule, which is you if you added the file. Set up before this
+  file existed? Add it the same way as in step 1; it needs no secret and no setting. It catches the daily workflow
+  stopping quietly, turned off or failing; it can't catch something that stops both workflows, such as a stolen
+  sign-in turning both off, since both live in this repo. Before your first run it fails, as there's nothing to check
+  yet; run **Freshness alarm** by hand after step 7 to see it pass.
 - **Other branches.** With the branch limits from steps 2 and 3, a run started from any other branch stops before it
   reads anything. That protects your key and tokens only while none of them is also a repository secret, which a
   workflow on any branch can read: keep every one in `tallied-sources`, and if you ever added one as a repository
