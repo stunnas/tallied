@@ -9,9 +9,7 @@
 import { NO_HTTPS_SITE_SENTENCE, pagesSite } from "@tallied/core/pages-site";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, field, GH_NOT_SIGNED_IN, NoAnswer, reason, TIMED_OUT } from "./github.ts";
-import { type RunAppIo, runApp } from "./run-app.ts";
-
-export { SetupError } from "./errors.ts";
+import { KEY_ENVIRONMENT, type RunAppIo, type RunAppState, runApp } from "./run-app.ts";
 
 import { CONFIG_PATH, configFor, readmeFor, TEMPLATE, type TemplateFile } from "./template.ts";
 
@@ -19,7 +17,7 @@ import { CONFIG_PATH, configFor, readmeFor, TEMPLATE, type TemplateFile } from "
  * The environments a Tallied repo needs, Pages' and the one holding the key: each one the default branch may deploy to,
  * and limited to it when the command makes it.
  */
-export const ENVIRONMENTS = ["github-pages", "tallied-sources"] as const;
+export const ENVIRONMENTS = ["github-pages", KEY_ENVIRONMENT] as const;
 
 export interface Setup {
   readonly api: Api;
@@ -36,8 +34,8 @@ export interface Setup {
 export interface Done {
   readonly repo: string;
   readonly site: string;
-  /** Whether the run App's client ID and key are in tallied-sources, made now or before. */
-  readonly runApp: boolean;
+  /** How the run App step ended, or `left` when this run didn't do it (no browser pieces given). */
+  readonly runApp: RunAppState | "left";
 }
 
 export async function setUp(setup: Setup): Promise<Done> {
@@ -52,9 +50,8 @@ export async function setUp(setup: Setup): Promise<Done> {
     const site = await pages(setup, repo);
     for (const name of ENVIRONMENTS) await environment(setup, repo, name, branch);
     await addFile(setup, repo, readmeFor(owner, site));
-    if (setup.runApp === undefined) return { repo, site, runApp: false };
-    await runApp({ ...setup.runApp, api: setup.api, say: setup.say }, owner, repo);
-    return { repo, site, runApp: true };
+    if (setup.runApp === undefined) return { repo, site, runApp: "left" };
+    return { repo, site, runApp: await runApp({ ...setup.runApp, api: setup.api, say: setup.say }, owner, repo) };
   } catch (error) {
     if (!(error instanceof NoAnswer)) throw error;
     throw new SetupError(

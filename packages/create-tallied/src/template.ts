@@ -24,7 +24,7 @@ export const TEMPLATE: readonly TemplateFile[] = [
   { path: ".github/dependabot.yml", text: dependabot },
 ];
 
-/** Where the guide carries on from once the command is done: the steps it doesn't do yet. */
+/** Where the guide carries on from when the command didn't make the run App. */
 export const NEXT_STEP = {
   title: "Step 4: Create your GitHub App",
   url: "https://github.com/stunnas/tallied/blob/main/template/README.md#step-4-create-your-github-app",
@@ -48,7 +48,7 @@ export function readmeFor(owner: string, site: string): TemplateFile {
       "[`tallied.yml`](tallied.yml); [Tallied's setup guide](https://github.com/stunnas/tallied/blob/main/template/README.md)",
       "explains approving changes, adding sources and keeping it safe.",
       "",
-      "Not publishing yet? The setup isn't finished: run Tallied's setup command again, which carries on where it stopped and",
+      "Not publishing yet? The setup isn't finished: run Tallied's setup command again, which picks up what's done and",
       `says what's left, or follow the guide from [${NEXT_STEP.title}](${NEXT_STEP.url}) for the steps not done yet. Until`,
       "then the daily run fails, and so does the freshness alarm.",
       "",

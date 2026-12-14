@@ -2,7 +2,9 @@
 // setup makes the way GitHub's REST API does, as far as the setup reads them: a repo's full_name, owner and default
 // branch; 404 for an empty repo's root and a missing file; 422 for a file that's already there; Pages' 201 and 204;
 // an environment's protection rules; and branch policies that need custom policies on (404 otherwise) and refuse a
-// duplicate (303). `fail` makes one request answer with an error instead, for the failure paths.
+// duplicate (303); environment variables (GET 200/404, POST 201, 409 when there) and secrets (GET 200/404, never a
+// value); and an App manifest conversion (POST 201 with the App, its key and secrets, for the code "the-code").
+// `fail` makes one request answer with an error instead, for the failure paths.
 
 import { generateKeyPairSync } from "node:crypto";
 import type { Answer, Api, Method } from "./github.ts";
@@ -55,6 +57,11 @@ export class FakeGitHub {
       .privateKey.export({ type: "pkcs1", format: "pem" })
       .toString(),
     html_url: "https://github.com/apps/octo-cat-tallied",
+    owner: { login: "octo-cat", type: "User" },
+    permissions: { contents: "read", issues: "read", metadata: "read", pull_requests: "read" } as Record<
+      string,
+      string
+    >,
   };
   /** Answers a request whose `METHOD path` matches with this status (and GitHub's error message) instead. */
   fail: { readonly match: RegExp; readonly status: number } | undefined;

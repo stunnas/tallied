@@ -3,13 +3,16 @@
 //   npm create tallied [name] -- [--timezone <zone>] [--yes]
 //
 // (npm keeps options before `--` for itself.) A name given on the command line isn't asked for; --yes takes the
-// defaults for anything not given, as does a run with no terminal to ask in. --timezone=<zone> works too.
+// defaults for anything not given, as does a run with no terminal to ask in. --timezone=<zone> works too. Making the
+// run App needs a terminal to confirm in and a browser, --yes or not; with no terminal that step is left, and the last
+// lines say where the guide carries on.
 
 import { createInterface } from "node:readline/promises";
+import { SetupError } from "./errors.ts";
 import { type Answer, type Api, ghApi, run } from "./github.ts";
 import { manifestPage } from "./manifest-page.ts";
-import type { RunAppIo } from "./run-app.ts";
-import { SetupError, setUp } from "./steps.ts";
+import { INSTALL_STEP, type RunAppIo } from "./run-app.ts";
+import { setUp } from "./steps.ts";
 import { FIRST_RUN, NEXT_STEP } from "./template.ts";
 
 export interface Options {
@@ -108,12 +111,13 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
     });
     io.say("");
     io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
-    const next = done.runApp ? FIRST_RUN : NEXT_STEP;
-    io.say(
-      done.runApp
-        ? "Still by hand for now: the first run and its approval, then the cards on your profile."
-        : "Still by hand for now: the run App, its key, the first run and its approval, then the cards on your profile.",
-    );
+    const [left, next] =
+      done.runApp === "installed"
+        ? ["the first run and its approval", FIRST_RUN]
+        : done.runApp === "stored"
+          ? ["installing the run App if you haven't, then the first run and its approval", INSTALL_STEP]
+          : ["the run App, its key, the first run and its approval", NEXT_STEP];
+    io.say(`Still by hand for now: ${left}, then the cards on your profile.`);
     io.say(`Carry on from Tallied's setup guide, ${next.title}: ${next.url}`);
     io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
     return 0;
@@ -176,12 +180,21 @@ export function realIo(): Io {
   };
 }
 
-/** Opens a page in the default browser, best effort: the address is printed too. No shell parses it. */
+/**
+ * The command that opens a page in the default browser on this platform, with the address as one argument so no shell
+ * parses it; undefined for an address the command never opens (only https:// and the page on 127.0.0.1).
+ */
+export function browserCommand(url: string, platform: NodeJS.Platform): [string, string[]] | undefined {
+  if (!url.startsWith("https://") && !url.startsWith("http://127.0.0.1:")) return undefined;
+  if (platform === "darwin") return ["open", [url]];
+  if (platform === "win32") return ["rundll32", ["url.dll,FileProtocolHandler", url]];
+  return ["xdg-open", [url]];
+}
+
+/** Opens a page in the default browser, best effort: the address is printed too. */
 async function openInBrowser(url: string): Promise<void> {
-  if (!url.startsWith("https://") && !url.startsWith("http://127.0.0.1:")) return;
-  if (process.platform === "darwin") await run("open", [url]);
-  else if (process.platform === "win32") await run("rundll32", ["url.dll,FileProtocolHandler", url]);
-  else await run("xdg-open", [url]);
+  const command = browserCommand(url, process.platform);
+  if (command !== undefined) await run(...command);
 }
 
 /** A request to GitHub's API as the App, with a token it signed; never through gh, which would send its own login. */

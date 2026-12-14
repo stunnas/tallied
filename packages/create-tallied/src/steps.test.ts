@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { SetupError } from "./errors.ts";
 import { FakeGitHub } from "./fake-github.ts";
 import { NoAnswer } from "./github.ts";
-import { ENVIRONMENTS, SetupError, setUp } from "./steps.ts";
+import { ENVIRONMENTS, setUp } from "./steps.ts";
 import { TEMPLATE } from "./template.ts";
 
 async function runSetup(github: FakeGitHub, timezone = "America/New_York", name = "stats") {
@@ -24,7 +25,7 @@ describe("a first setup", () => {
     const github = new FakeGitHub();
     const { error, done, out } = await runSetup(github);
     expect(error).toBeUndefined();
-    expect(done).toEqual({ repo: "octo-cat/stats", site: "https://octo-cat.github.io/stats/", runApp: false });
+    expect(done).toEqual({ repo: "octo-cat/stats", site: "https://octo-cat.github.io/stats/", runApp: "left" });
     const repo = github.repos.get("octo-cat/stats");
     expect(repo?.private).toBe(false);
     expect([...(repo?.files.keys() ?? [])]).toEqual(PATHS);
