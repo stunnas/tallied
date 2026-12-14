@@ -131,7 +131,8 @@ jobs:
           artifact_name: github-pages-${{ github.run_attempt }}
 
   # Scheduled workflows pause after 60 days without repo activity. Re-enabling the workflow on each scheduled run may
-  # keep the schedule from pausing; GitHub doesn't document it, so check the data file's generatedAt now and then.
+  # keep the schedule from pausing; GitHub doesn't document it, so freshness.yml checks the data file's generatedAt daily
+  # (its keepalive is a copy of this one: keep the two in step).
   keepalive:
     name: Keep the schedule on
     if: github.event_name == 'schedule'

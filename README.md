@@ -502,9 +502,8 @@ published more than 36 hours ago (`MAX_HOURS` in `packages/action/src/age.ts`), 
 or isn't there yet (`packages/action/src/freshness.ts`). It needs no `out-dir` and writes no files, only the job
 summary when it fails. A failed scheduled
 run makes GitHub email whoever last changed the alarm workflow's schedule, so a daily run that stops quietly, turned off
-by hand or failing where nobody looks, gets noticed. The template carries one, `template/.github/workflows/freshness.yml`:
-daily at 14:23 UTC and by hand, with workflow-level `permissions: {}`, the check job's `pages: read`, and a keepalive
-job like the daily workflow's.
+by hand or failing where nobody looks, gets noticed. The template carries one, `template/.github/workflows/freshness.yml`; the template's guide
+describes it under "Keeping it safe".
 
 Living in the same repo, it can't catch what stops both workflows: a stolen sign-in token with Actions write turning
 them off, or GitHub's 60-day pause for quiet repos if the keepalive jobs don't prevent it (GitHub doesn't document
@@ -763,8 +762,7 @@ dashboard converts them to rem.
 ## Deploy
 
 Nothing deploys from this repo. Releases are tagged ([Releasing](#releasing)), and a user's own workflow pins the
-Action to a release's commit: the comments in `template/.github/workflows/tallied.yml` say which release the template
-uses.
+Action to a release's commit: the `uses:` comments in `template/.github/workflows/` say which release the template uses.
 
 ## Releasing
 

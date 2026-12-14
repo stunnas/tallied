@@ -17,17 +17,17 @@ Settings tab unless it says otherwise.
   private repos are given by node ID only, and the run refuses a private repo given by name. Don't put a name or an
   email in a free-text field, such as a group's label or an `exclude` pattern.
 
-**Status:** pre-release. The workflow pins the Tallied Action to one release's commit, and the comment on that
+**Status:** pre-release. Both workflows pin the Tallied Action to the same release's commit, and the comment on each
 `uses:` line names the release.
 
 ### What's in this folder
 
-| File                              | What it does                                                                                                |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/tallied.yml`   | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it    |
-| `.github/workflows/freshness.yml` | Checks every day that your site has published in the last 36 hours, and fails, so GitHub emails you, if not |
-| `tallied.yml`                     | Your settings: where to read from, how the cards look, and what private work shows                          |
-| `.github/dependabot.yml`          | Keeps the pinned actions up to date each week, waiting 14 days after each release                           |
+| File                              | What it does                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/tallied.yml`   | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it |
+| `.github/workflows/freshness.yml` | Checks daily that your site published in the last 36 hours; if not, it fails and GitHub emails you       |
+| `tallied.yml`                     | Your settings: where to read from, how the cards look, and what private work shows                       |
+| `.github/dependabot.yml`          | Keeps the pinned actions up to date each week, waiting 14 days after each release                        |
 
 ## Step 1: Make your repo
 
@@ -206,7 +206,7 @@ by node ID (the ID would show its name); a run refuses that too.
 Both recommended, both under **Settings**:
 
 - **Rules → Rulesets.** On your default branch, require a pull request and block force pushes and deletion, so
-  `tallied.yml` and the workflow change only through a merged PR. On the `tallied` branch, which holds your data file's
+  `tallied.yml` and the workflows change only through a merged PR. On the `tallied` branch, which holds your data file's
   history, block force pushes and deletion; Tallied only ever adds commits to it. (A personal repo can't make GitHub
   Actions the only one allowed to push to the `tallied` branch.)
 - **Actions → General.** Allow only actions by GitHub and `stunnas/tallied@*`, and require actions to be pinned to a
@@ -275,13 +275,13 @@ level publish more (the Tallied README's "Private work" lists which versions did
 - **Re-pointing a source isn't gated.** Changing a token step's `owner`, its owner secret's value (such as
   `TALLIED_SOURCE_2_OWNER`), or storing another owner's token under the same secret name, isn't a change the run asks
   you to approve. To read another account, add a new source with a new label and secret name, so it waits for you.
-- **The freshness alarm.** `.github/workflows/freshness.yml` runs every day at 14:23 UTC and fails when your site's
-  `tallied.json` was published more than 36 hours ago, can't be read, or isn't there yet. GitHub emails a failed
-  scheduled run to whoever last changed that file's schedule, which is you if you added the file. Set up before this
-  file existed? Add it the same way as in step 1; it needs no secret and no setting. It catches the daily workflow
-  stopping quietly, turned off or failing; it can't catch something that stops both workflows, such as a stolen
-  sign-in turning both off, since both live in this repo. Before your first run it fails, as there's nothing to check
-  yet; run **Freshness alarm** by hand after step 7 to see it pass.
+- **The freshness alarm.** `.github/workflows/freshness.yml` runs every day at 14:23 UTC and fails when your site
+  hasn't published lately; its opening comment lists exactly when. GitHub emails a failed scheduled run to whoever last
+  changed that file's schedule, which is you if you added the file. Set up before this file existed? Add it the same
+  way as in step 1; it needs no secret and no setting. It catches the daily workflow stopping quietly, turned off or
+  failing. It can't catch what stops both workflows, since both live in this repo: a stolen sign-in token with Actions
+  write turning both off, or GitHub's 60-day pause for quiet repos if the keepalive jobs don't prevent it. Before your
+  first run it fails, as there's nothing to check yet; run **Freshness alarm** by hand after step 7 to see it pass.
 - **Other branches.** With the branch limits from steps 2 and 3, a run started from any other branch stops before it
   reads anything. That protects your key and tokens only while none of them is also a repository secret, which a
   workflow on any branch can read: keep every one in `tallied-sources`, and if you ever added one as a repository

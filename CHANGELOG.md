@@ -14,7 +14,7 @@ by `bun run release` from its commits.
 
 - `command: freshness`, for a freshness alarm workflow: it fails when your site's `tallied.json` was published more than
   36 hours ago, so GitHub emails whoever last changed the alarm's schedule when the daily run stops quietly. The
-  README's "The Action" shows the job; the template's own alarm workflow follows in a later release
+  template's `.github/workflows/freshness.yml` runs it daily
   ([#111](https://github.com/stunnas/tallied/pull/111))
 
 ## v0.7.0
