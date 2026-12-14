@@ -32,6 +32,12 @@ export const NOT_STARTED = 127;
 /** The exit code `run` gives a program it stopped at the time limit, as the `timeout` command does. */
 export const TIMED_OUT = 124;
 
+/** Where a program runs and what environment it gets, when not this process's own. */
+export interface RunPlace {
+  readonly cwd?: string;
+  readonly env?: NodeJS.ProcessEnv;
+}
+
 /**
  * Runs a program with its arguments as an array, writing input to its stdin; never through a shell. A program that
  * can't start gives NOT_STARTED, and one that runs past the time limit is stopped and gives TIMED_OUT.
@@ -41,9 +47,10 @@ export function run(
   args: readonly string[],
   input?: string,
   timeoutMs = RUN_TIMEOUT_MS,
+  place: RunPlace = {},
 ): Promise<Ran> {
   return new Promise((resolve) => {
-    const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], timeout: timeoutMs });
+    const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], timeout: timeoutMs, ...place });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let settled = false;

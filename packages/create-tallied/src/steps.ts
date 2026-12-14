@@ -10,6 +10,7 @@ import { NO_HTTPS_SITE_SENTENCE, pagesSite } from "@tallied/core/pages-site";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, field, GH_NOT_SIGNED_IN, NoAnswer, reason, TIMED_OUT } from "./github.ts";
 import { KEY_ENVIRONMENT, type RunAppIo, type RunAppState, runApp } from "./run-app.ts";
+import { type SignInIo, type SignInState, signIn } from "./sign-in.ts";
 import { CONFIG_PATH, configFor, readmeFor, TEMPLATE, type TemplateFile } from "./template.ts";
 
 /**
@@ -28,6 +29,8 @@ export interface Setup {
   readonly say: (line: string) => void;
   /** What creating the run App needs beyond the API: the browser, the local page, gh's secrets. Left out, it's skipped. */
   readonly runApp?: Omit<RunAppIo, "api" | "say">;
+  /** What setting up sign-in needs beyond the API: Cloudflare, the browser, the local page. Left out, it's skipped. */
+  readonly signIn?: Omit<SignInIo, "api" | "say">;
 }
 
 export interface Done {
@@ -35,6 +38,8 @@ export interface Done {
   readonly site: string;
   /** How the run App step ended, or `left` when this run didn't do it (no browser pieces given). */
   readonly runApp: RunAppState | "left";
+  /** How the sign-in step ended, or `left` when this run didn't do it. */
+  readonly signIn: SignInState | "left";
 }
 
 export async function setUp(setup: Setup): Promise<Done> {
@@ -49,8 +54,15 @@ export async function setUp(setup: Setup): Promise<Done> {
     const site = await pages(setup, repo);
     for (const name of ENVIRONMENTS) await environment(setup, repo, name, branch);
     await addFile(setup, repo, readmeFor(owner, site));
-    if (setup.runApp === undefined) return { repo, site, runApp: "left" };
-    return { repo, site, runApp: await runApp({ ...setup.runApp, api: setup.api, say: setup.say }, owner, repo) };
+    const made =
+      setup.runApp === undefined
+        ? "left"
+        : await runApp({ ...setup.runApp, api: setup.api, say: setup.say }, owner, repo);
+    const signedIn =
+      setup.signIn === undefined
+        ? "left"
+        : await signIn({ ...setup.signIn, api: setup.api, say: setup.say }, owner, repo, site);
+    return { repo, site, runApp: made, signIn: signedIn };
   } catch (error) {
     if (!(error instanceof NoAnswer)) throw error;
     throw new SetupError(
