@@ -110,6 +110,17 @@ export function pinProblems(workflow: string, expected: { readonly tag: string; 
   ]);
 }
 
+/**
+ * Every template workflow's pin problems, each named by its file: `read` gives a workflow's text by its name in
+ * TEMPLATE_WORKFLOWS. Empty when every pin is on `expected`.
+ */
+export function templatePinProblems(
+  read: (name: string) => string,
+  expected: { readonly tag: string; readonly sha: string },
+): string[] {
+  return TEMPLATE_WORKFLOWS.flatMap((name) => pinProblems(read(name), expected).map((problem) => `${name} ${problem}`));
+}
+
 /** What the command was asked: to push or only check, and, for `--page`, the tag whose Release page to make. */
 export type Args =
   | { readonly ok: true; readonly push: boolean; readonly page: string | undefined }
