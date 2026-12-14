@@ -9,7 +9,7 @@ name: Freshness alarm
 on:
   schedule:
     # Hours after the daily run at 06:00 UTC, so a run that starts late isn't a false alarm.
-    - cron: "23 14 * * *"
+    - cron: "30 14 * * *"
   workflow_dispatch:
 
 permissions: {}

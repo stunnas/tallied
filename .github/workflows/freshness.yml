@@ -11,7 +11,7 @@ name: Freshness alarm
 on:
   schedule:
     # Daily, well after the template's 06:00 UTC run would have published, and off the top of the hour.
-    - cron: "23 14 * * *"
+    - cron: "30 14 * * *"
   workflow_dispatch:
 
 concurrency:

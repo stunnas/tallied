@@ -275,7 +275,7 @@ level publish more (the Tallied README's "Private work" lists which versions did
 - **Re-pointing a source isn't gated.** Changing a token step's `owner`, its owner secret's value (such as
   `TALLIED_SOURCE_2_OWNER`), or storing another owner's token under the same secret name, isn't a change the run asks
   you to approve. To read another account, add a new source with a new label and secret name, so it waits for you.
-- **The freshness alarm.** `.github/workflows/freshness.yml` runs every day at 14:23 UTC and fails when your site
+- **The freshness alarm.** `.github/workflows/freshness.yml` runs every day at 14:30 UTC and fails when your site
   hasn't published lately; its opening comment lists exactly when. GitHub emails a failed scheduled run to whoever last
   changed that file's schedule, which is you if you added the file. Set up before this file existed? Add it the same
   way as in step 1; it needs no secret and no setting. It catches the daily workflow stopping quietly, turned off or

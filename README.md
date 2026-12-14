@@ -270,7 +270,7 @@ prove it really read, the account's commits, PRs and releases in `stunnas/tallie
 match fixed figures exactly (`packages/action/src/live-check.ts`). A red run blocks nothing; it means GitHub, or
 Tallied's reading of it, changed.
 
-**The freshness alarm.** `.github/workflows/freshness.yml` runs daily at 14:23 UTC, and by hand, and fails, through
+**The freshness alarm.** `.github/workflows/freshness.yml` runs daily at 14:30 UTC, and by hand, and fails, through
 `packages/action/scripts/freshness.ts` (with the age rule of the Action's `freshness` command, below), when the site named by the repository variable `TALLIED_FRESHNESS_URL` was
 published more than 36 hours ago (`MAX_HOURS` in `packages/action/src/age.ts`), or its `tallied.json` can't be read or has no usable `generatedAt`. A
 failed scheduled run makes GitHub email whoever last changed the workflow's schedule. With a site that publishes at
