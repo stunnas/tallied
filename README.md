@@ -239,23 +239,24 @@ which the tests run to build fixture repos (tested on Linux in CI and on macOS b
 the secret scan, [gitleaks](https://github.com/gitleaks/gitleaks) at the version CI pins there; and, for the
 dashboard's browser tests (`bun run e2e`), [Google Chrome](https://www.google.com/chrome/).
 
-| Command                                                    | What it does                                                                                    |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `bun install --frozen-lockfile --ignore-scripts`           | Installs the dependencies from the lockfile, with install scripts off                           |
-| `bun run lint`                                             | Checks formatting and lint rules (Biome)                                                        |
-| `bun run format`                                           | Fixes formatting and safe lint issues                                                           |
-| `bun run typecheck`                                        | Type-checks everything in strict mode                                                           |
-| `bun run test`                                             | Runs the tests                                                                                  |
-| `bun run schemas`                                          | Rewrites the published JSON Schema files from their TypeBox source                              |
-| `bun run fonts`                                            | Rewrites the card fonts' manifest from the font files                                           |
-| `bun run examples`                                         | Redraws the gallery in `examples/`; a test fails when it's out of date                          |
-| `bun run release`                                          | Checks a release is ready; `--push` tags it and makes its GitHub page ([Releasing](#releasing)) |
-| `bun run build`                                            | Rebuilds the Action bundle, the dashboard and their notices in `packages/action/dist/`          |
-| `node packages/action/scripts/smoke.ts`                    | Runs the bundle under Node 24, as GitHub does                                                   |
-| `bun run e2e`                                              | Runs the dashboard's browser tests in your installed Chrome, after `bun run build`              |
-| `bun packages/core/scripts/leak-test-size.ts`              | Times the leak test at a real account's size and checks the data file's size                    |
-| `gitleaks git --redact --log-opts="--text --all"`          | Scans the history for secrets, the Action bundle's changes included                             |
-| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts` | Runs the live check (below) with an App installation token on public repos only                 |
+| Command                                                            | What it does                                                                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile --ignore-scripts`                   | Installs the dependencies from the lockfile, with install scripts off                           |
+| `bun run lint`                                                     | Checks formatting and lint rules (Biome)                                                        |
+| `bun run format`                                                   | Fixes formatting and safe lint issues                                                           |
+| `bun run typecheck`                                                | Type-checks everything in strict mode                                                           |
+| `bun run test`                                                     | Runs the tests                                                                                  |
+| `bun run schemas`                                                  | Rewrites the published JSON Schema files from their TypeBox source                              |
+| `bun run fonts`                                                    | Rewrites the card fonts' manifest from the font files                                           |
+| `bun run examples`                                                 | Redraws the gallery in `examples/`; a test fails when it's out of date                          |
+| `bun run release`                                                  | Checks a release is ready; `--push` tags it and makes its GitHub page ([Releasing](#releasing)) |
+| `bun run build`                                                    | Rebuilds the Action bundle, the dashboard and their notices in `packages/action/dist/`          |
+| `node packages/action/scripts/smoke.ts`                            | Runs the bundle under Node 24, as GitHub does                                                   |
+| `bun run e2e`                                                      | Runs the dashboard's browser tests in your installed Chrome, after `bun run build`              |
+| `bun packages/core/scripts/leak-test-size.ts`                      | Times the leak test at a real account's size and checks the data file's size                    |
+| `gitleaks git --redact --log-opts="--text --all"`                  | Scans the history for secrets, the Action bundle's changes included                             |
+| `GITHUB_TOKEN=… bun packages/action/scripts/live-check.ts`         | Runs the live check (below) with an App installation token on public repos only                 |
+| `TALLIED_FRESHNESS_URL=… bun packages/action/scripts/freshness.ts` | Checks a site's `tallied.json` was published in the last 36 hours (the freshness alarm, below)  |
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
@@ -268,6 +269,16 @@ fails on any private repo collected. To
 prove it really read, the account's commits, PRs and releases in `stunnas/tallied` over 2026-12-01 to 2026-12-03 must
 match fixed figures exactly (`packages/action/src/live-check.ts`). A red run blocks nothing; it means GitHub, or
 Tallied's reading of it, changed.
+
+**The freshness alarm.** `.github/workflows/freshness.yml` runs daily at 14:23 UTC, and by hand, and fails, through
+`packages/action/scripts/freshness.ts`, when the site named by the repository variable `TALLIED_FRESHNESS_URL` was
+published more than 36 hours ago (`MAX_HOURS`), or its `tallied.json` can't be read or has no usable `generatedAt`. A
+failed scheduled run makes GitHub email whoever last changed the workflow's schedule. With a site that publishes at
+06:00 UTC, a run that stops is caught about two days after its last publish. It watches from this repo because a site's
+own workflow, once someone turns it off (a stolen sign-in token with Actions write can:
+[The sign-in Worker](#the-sign-in-worker)), never runs, so it can't report itself, and the site's sign-in App is
+installed only on the site's repo, not this one. The check sends no token, and stops reading past 16 MB. Like any scheduled workflow, it
+pauses after 60 days without activity in this repo; regular commits keep it on.
 
 ## Config and data file schemas
 

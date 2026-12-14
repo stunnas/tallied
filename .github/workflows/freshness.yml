@@ -1,0 +1,46 @@
+# The freshness alarm: fails, through packages/action/scripts/freshness.ts, when the watched Tallied site's tallied.json
+# is more than 36 hours old or can't be read, so GitHub emails whoever last changed this file's schedule (the cron
+# below). It runs here, not in the site's own repo, because a workflow someone turned off there (a stolen sign-in token
+# with Actions write can) never runs, so it can't report itself; the site's sign-in App isn't installed on this repo.
+# The site is the repository variable TALLIED_FRESHNESS_URL. The check sends no token when it reads that public file;
+# the job's only permission is contents: read, for the checkout. It doesn't re-enable itself: GitHub pauses a schedule
+# after 60 days without repo activity, and this repo's regular commits are what keep it on.
+# Actions are pinned to full commit SHAs (tag in the comment) so a changed tag can't change what runs.
+name: Freshness alarm
+
+on:
+  schedule:
+    # Daily, well after the template's 06:00 UTC run would have published, and off the top of the hour.
+    - cron: "23 14 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: freshness
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  BUN_VERSION: 1.4.4 # released 2026-10-22; CI checks it matches ci.yml's
+
+jobs:
+  freshness:
+    name: Site published recently
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packages/action/scripts/freshness.ts
+          sparse-checkout-cone-mode: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # The script imports nothing outside Bun, so nothing is installed.
+      - name: Check the site's tallied.json is fresh
+        env:
+          TALLIED_FRESHNESS_URL: ${{ vars.TALLIED_FRESHNESS_URL }}
+        run: bun packages/action/scripts/freshness.ts
