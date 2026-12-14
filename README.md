@@ -277,18 +277,24 @@ state it was given, after which the page stops. The App GitHub hands back must b
 permissions, or nothing is stored. The command stores its private key as `TALLIED_APP_KEY` (through `gh secret set`, on
 stdin, never printed or written to a file) and its client ID as `TALLIED_APP_CLIENT_ID` in `tallied-sources`, drops
 the App's other secrets, and opens its install page, checking the install with a request the key signs. A run that
-finds both names stored skips this. Then it offers to set up sign-in ([The sign-in Worker](#the-sign-in-worker)), which
-needs a free Cloudflare account and Node 22.19 or later (23.8 or later on 23). It runs Cloudflare's CLI, wrangler, at
-one pinned version through npm's `exec` (about 100MB the first time; on Windows, only when started by `npm create`),
-signs it in through your browser if it isn't, and deploys the Worker the bundle carries as `tallied-sign-in-<repo>` on
-your `workers.dev` address, from a new private folder holding only the Worker and its config. Then it makes the
-sign-in App the same way as the run App, with Contents, Pull requests and Actions write, Metadata read and the Worker's
-callback; gives the Worker the App's client ID, its client secret and a random key of its own (secrets to wrangler on
-stdin); checks the Worker sends sign-ins on to GitHub; sets `TALLIED_SIGN_IN_URL`; and opens the App's install page,
-checking that it's on this repo alone with a metadata-only token it revokes straight after. The App's private key is
-used only for that check and never stored. A run that finds `TALLIED_SIGN_IN_URL` set skips this; one that stops
-after making the App says to delete that App first. wrangler keeps its Cloudflare login until `wrangler logout`. The
-command's last lines say what it doesn't do yet, with a link to where the guide carries on.
+finds both names stored skips this. Its last lines say what it doesn't do yet, with a link to where the guide carries
+on.
+
+Then it offers to set up sign-in ([The sign-in Worker](#the-sign-in-worker)), which needs a free Cloudflare account and
+Node 22.12 or later:
+
+| Step                  | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| wrangler              | Cloudflare's CLI, at one exact version: `packages/create-tallied/wrangler` pins it and its whole tree in a lockfile (each package with its integrity hash, Dependabot keeping it current), which the bundle carries. It's installed with `npm ci --ignore-scripts` (no install scripts run) into a new private folder, removed at the end; on Windows only when started by `npm create`. npm and wrangler get only the environment variables they need, never a GitHub token |
+| Cloudflare login      | `wrangler login` in your browser if it isn't signed in, asking only `account:read`, `user:read`, `workers:write` and `workers_scripts:write`; wrangler keeps that login until `wrangler logout`                                                                                                                                                                                                                                                                              |
+| The Worker            | Deployed as `tallied-sign-in-<repo>` (the repo's name in lowercase letters, digits and hyphens) on your account's `workers.dev` address, from another new private folder holding only the Worker the bundle carries and its config                                                                                                                                                                                                                                           |
+| The sign-in App       | Made the same way as the run App, with the Worker's callback, Contents and Pull requests write (for Save), Actions write (for Approve and run) and Metadata read. To approve only from the Actions tab, remove Actions write on the App's permissions page afterwards                                                                                                                                                                                                        |
+| The Worker's settings | The App's client ID, its client secret and a random key of the Worker's own, the secrets to wrangler on stdin, never printed or written to a file; then it checks the Worker sends sign-ins on to GitHub                                                                                                                                                                                                                                                                     |
+| `TALLIED_SIGN_IN_URL` | Set to the Worker's address, which each run then publishes with the dashboard, so the address, your `workers.dev` subdomain included, is public                                                                                                                                                                                                                                                                                                                              |
+| The install           | Opens the App's install page and checks it's on this repo alone, listing its repos with a token that can only read metadata, which it then revokes. The App's private key is used only for this check and never stored                                                                                                                                                                                                                                                       |
+
+A run that finds `TALLIED_SIGN_IN_URL` set skips sign-in. One that stops after making the App says what to do with it:
+usually to delete it before running the command again, since a new run makes a new App.
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
@@ -710,7 +716,7 @@ with `bun test`. How it works, step by step, is in the header of `packages/worke
 
 A run that publishes the dashboard also publishes `dashboard/sign-in.json` beside it, with the Worker's address when
 the repository variable `TALLIED_SIGN_IN_URL` names one: a plain `https` address of just a scheme and a host, up to
-200 characters, such as `https://tallied-sign-in.<you>.workers.dev`. The template's workflow passes the variable to
+200 characters, such as `https://tallied-sign-in-stats.<subdomain>.workers.dev`. The template's workflow passes the variable to
 the Action. Unset, the file holds an empty object, `{}`, and the dashboard offers no Sign in; any other value is a
 warning in that run, and the file holds `{}` too.
 
