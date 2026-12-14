@@ -269,7 +269,13 @@ environments, which it limits to that branch when it makes them; in existing one
 timer, and names any other branch or tag they also allow. Each step checks what's there first, so running it again
 finishes a setup that stopped and changes nothing that's done; it never overwrites a file, and it refuses an existing
 repo that isn't a Tallied repo, or a name GitHub follows to one renamed or moved. The template is built into the
-bundle from `template/`. Its last lines say what it doesn't do yet, with a link to where the guide carries on.
+bundle from `template/`. Run in a terminal, it then makes the run App through GitHub's App manifest flow: a page on
+127.0.0.1 only sends GitHub the App's settings (the four read-only permissions, no webhook, installable only on your
+account), you confirm in your browser, and GitHub sends a one-time code back to that page, taken only with the random
+state it was given. The command stores the App's private key as `TALLIED_APP_KEY` (through `gh secret set`, on stdin,
+never printed or written to disk) and its client ID as `TALLIED_APP_CLIENT_ID` in `tallied-sources`, drops the App's
+other secrets, and opens its install page, checking the install with a request the key signs. A run that finds both
+names stored skips this. Its last lines say what it doesn't do yet, with a link to where the guide carries on.
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
