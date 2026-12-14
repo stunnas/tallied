@@ -436,3 +436,64 @@ describe("the Pages address", () => {
     expect(pagesAddress("octo-cat/Octo-Cat.github.io")).toBe("https://octo-cat.github.io/");
   });
 });
+
+describe("main freshness", () => {
+  async function check(site: Site, now: string, env: Record<string, string> = {}) {
+    const summary: string[] = [];
+    const log: string[] = [];
+    const fullEnv = {
+      INPUT_COMMAND: "freshness",
+      INPUT_TOKEN: "ghs_test",
+      GITHUB_REPOSITORY: "octo-cat/stats",
+      GITHUB_API_URL: API,
+      GITHUB_STEP_SUMMARY: "summary.md",
+      ...env,
+    };
+    const wf = workflow(
+      fullEnv,
+      (text) => log.push(text),
+      () => {},
+      (_path, text) => summary.push(text),
+    );
+    let error: Error | undefined;
+    try {
+      await main(wf, fullEnv, { fetch: fakeFetch(site), now: () => new Date(now) });
+    } catch (e) {
+      error = e as Error;
+    }
+    return { error, summary: summary.join(""), log: log.join("") };
+  }
+
+  test("passes on a site that published within 36 hours, needing no out-dir, and writes nothing", async () => {
+    // The deployed file was generated at 2026-12-01T06:00:00Z.
+    const { error, log, summary } = await check("deployed", "2026-12-02T12:00:00Z");
+    expect(error).toBeUndefined();
+    expect(log).toContain("tallied.json was published 30.0 hours ago, within 36.");
+    expect(summary).toBe("");
+    expect(existsSync(join(root, "out"))).toBe(false);
+  });
+
+  test("fails on a stale site, with the reason in the summary", async () => {
+    const { error, summary } = await check("deployed", "2026-12-02T19:00:00Z");
+    expect(error?.message).toContain("tallied.json is 37 hours old, more than 36");
+    expect(summary).toContain("## Tallied freshness alarm");
+    expect(summary).toContain("may be turned off, or failing");
+  });
+
+  test("fails when the site can't be read, or has nothing published yet", async () => {
+    expect((await check("broken", "2026-12-02T12:00:00Z")).error?.message).toBe(
+      "The site couldn't be read: the Pages API answered 502.",
+    );
+    expect((await check("no-pages", "2026-12-02T12:00:00Z")).error?.message).toStartWith("Nothing to check:");
+  });
+
+  test("fails without the token, before asking anything", async () => {
+    const { error } = await check("deployed", "2026-12-02T12:00:00Z", { INPUT_TOKEN: "" });
+    expect(error?.message).toBe("freshness needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  });
+
+  test("an unknown command names all three", async () => {
+    const { error } = await check("deployed", "2026-12-02T12:00:00Z", { INPUT_COMMAND: "fresh" });
+    expect(error?.message).toBe('Unknown command "fresh": use read, write or freshness.');
+  });
+});

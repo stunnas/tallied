@@ -271,7 +271,7 @@ match fixed figures exactly (`packages/action/src/live-check.ts`). A red run blo
 Tallied's reading of it, changed.
 
 **The freshness alarm.** `.github/workflows/freshness.yml` runs daily at 14:23 UTC, and by hand, and fails, through
-`packages/action/scripts/freshness.ts`, when the site named by the repository variable `TALLIED_FRESHNESS_URL` was
+`packages/action/scripts/freshness.ts` (with the age rule of the Action's `freshness` command, below), when the site named by the repository variable `TALLIED_FRESHNESS_URL` was
 published more than 36 hours ago (`MAX_HOURS`), or its `tallied.json` can't be read or has no usable `generatedAt`. A
 failed scheduled run makes GitHub email whoever last changed the workflow's schedule. With a site that publishes at
 06:00 UTC, a run that stops is caught about two days after its last publish. It watches from this repo because a site's
@@ -495,6 +495,14 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
+
+A third command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
+read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
+published more than 36 hours ago, can't be read, or isn't there yet (`packages/action/src/freshness.ts`). It needs no
+`out-dir` and writes nothing. A failed scheduled run makes GitHub email whoever last changed the alarm workflow's
+schedule, so a daily run that stops quietly, such as one GitHub paused or someone turned off, gets noticed. It can't
+catch a stolen sign-in token with Actions write turning off both workflows, since both live in the same repo; only a
+check from another repo can (the freshness alarm, above).
 
 Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
 with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`

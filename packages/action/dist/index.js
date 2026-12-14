@@ -33254,6 +33254,36 @@ function signInFile(address) {
 ` } };
 }
 
+// packages/action/src/freshness.ts
+var MAX_HOURS = 36;
+function judgeAge(generatedAt, now, maxHours = MAX_HOURS) {
+  const at = typeof generatedAt === "string" ? Date.parse(generatedAt) : Number.NaN;
+  if (!Number.isFinite(at))
+    return { ok: false, problem: "tallied.json has no readable generatedAt." };
+  const hours = (now.getTime() - at) / 3600000;
+  if (hours < -1)
+    return { ok: false, problem: "tallied.json's generatedAt is in the future." };
+  if (hours > maxHours) {
+    return {
+      ok: false,
+      problem: `tallied.json is ${Math.floor(hours)} hours old, more than ${maxHours}: the site's daily run hasn't published since. Check its Actions tab: the Tallied workflow may be turned off, or failing.`
+    };
+  }
+  return { ok: true, hours };
+}
+async function checkOwnSite(input, now) {
+  const baseline = await fetchBaseline(input);
+  if (baseline.outcome === "failed")
+    return { ok: false, problem: `The site couldn't be read: ${baseline.reason}.` };
+  if (baseline.outcome === "absent") {
+    return {
+      ok: false,
+      problem: `Nothing to check: ${baseline.reason}. The first run of the Tallied workflow publishes it.`
+    };
+  }
+  return judgeAge(baseline.file.generatedAt, now);
+}
+
 // packages/action/src/mask.ts
 var MIN_MASKED_LENGTH = 3;
 function privateTerms(collected) {
@@ -36151,7 +36181,6 @@ var FONTS_DIR = new URL("../../render-cards/fonts/", import.meta.url);
 var DASHBOARD_BUILD = new URL("../dist/dashboard/", import.meta.url);
 async function main(wf = workflow(), env = process.env, outside = {}) {
   const command = wf.getInput("command", true);
-  const outDir = resolve2(wf.getInput("out-dir", true));
   const token = wf.getInput("token");
   if (token !== "")
     wf.setSecret(token);
@@ -36159,11 +36188,38 @@ async function main(wf = workflow(), env = process.env, outside = {}) {
   if (repository === "")
     throw new Error("GITHUB_REPOSITORY isn't set.");
   const now = outside.now ?? (() => new Date);
+  if (command === "freshness")
+    return freshness(wf, env, outside, now(), { token, repository });
+  const outDir = () => resolve2(wf.getInput("out-dir", true));
   if (command === "read")
-    return read(wf, env, outside, now(), { configPath: wf.getInput("config", true), outDir, token, repository });
+    return read(wf, env, outside, now(), {
+      configPath: wf.getInput("config", true),
+      outDir: outDir(),
+      token,
+      repository
+    });
   if (command === "write")
-    return write2(wf, env, now(), { outDir, token, repository });
-  throw new Error(`Unknown command "${command}": use read or write.`);
+    return write2(wf, env, now(), { outDir: outDir(), token, repository });
+  throw new Error(`Unknown command "${command}": use read, write or freshness.`);
+}
+async function freshness(wf, env, outside, now, inputs) {
+  if (inputs.token === "")
+    throw new Error("freshness needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  const result = await checkOwnSite({
+    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
+    repository: inputs.repository,
+    token: inputs.token,
+    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
+    ...outside.fetch === undefined ? {} : { fetch: outside.fetch }
+  }, now);
+  if (!result.ok) {
+    wf.appendSummary(`## Tallied freshness alarm
+
+${result.problem}
+`);
+    throw new Error(result.problem);
+  }
+  wf.info(`tallied.json was published ${result.hours.toFixed(1)} hours ago, within ${MAX_HOURS}.`);
 }
 async function read(wf, env, outside, now, inputs) {
   if (inputs.token === "")

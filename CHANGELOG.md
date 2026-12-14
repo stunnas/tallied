@@ -8,6 +8,14 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.8.0
+
+### Added
+
+- `command: freshness`, for a freshness alarm workflow: it fails when your site's `tallied.json` was published more than
+  36 hours ago, so GitHub emails you when the daily run stops quietly
+  ([#110](https://github.com/stunnas/tallied/pull/110))
+
 ## v0.7.0
 
 ### Added
