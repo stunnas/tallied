@@ -9,7 +9,8 @@ name: Tallied
 on:
   schedule:
     # Daily at 06:00 UTC. The top of the hour is GitHub's busiest time, so a run can start late or, rarely, be skipped;
-    # a few minutes past the hour avoids that. `timezone` in your settings sets how days count, not when this runs.
+    # if yours often start late, move it to half past ("30 6 * * *"). If runs stop, freshness.yml fails within about
+    # two days and GitHub emails you. `timezone` in your settings sets how days count, not when this runs.
     - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
