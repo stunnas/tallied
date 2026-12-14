@@ -494,7 +494,8 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
   the leak test, the card check and the data file's size limit; the job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
-- `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
+- `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs, and
+  the freshness alarm (below) when GitHub paused it for inactivity.
 
 A third command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
 read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
@@ -502,32 +503,12 @@ published more than 36 hours ago (`MAX_HOURS` in `packages/action/src/age.ts`), 
 or isn't there yet (`packages/action/src/freshness.ts`). It needs no `out-dir` and writes no files, only the job
 summary when it fails. A failed scheduled
 run makes GitHub email whoever last changed the alarm workflow's schedule, so a daily run that stops quietly, turned off
-by hand or failing where nobody looks, gets noticed. The template will carry such a workflow; until then, a job like
-this one does it:
-
-```yaml
-name: Freshness alarm
-on:
-  schedule:
-    - cron: "23 14 * * *" # hours after the daily run, so a late start isn't a false alarm
-  workflow_dispatch:
-permissions: {}
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      pages: read
-    steps:
-      - uses: stunnas/tallied@<commit SHA> # <release>
-        with:
-          command: freshness
-          token: ${{ github.token }}
-```
+by hand or failing where nobody looks, gets noticed. The template carries one, `template/.github/workflows/freshness.yml`; the template's guide
+describes it under "Keeping it safe".
 
 Living in the same repo, it can't catch what stops both workflows: a stolen sign-in token with Actions write turning
-them off, or GitHub's 60-day pause for quiet repos. Nothing in Tallied keeps an alarm workflow on yet; the template's
-`keepalive` job re-enables only the daily workflow, and GitHub doesn't document that re-enabling resets the pause. A
+them off, or GitHub's 60-day pause for quiet repos if the keepalive doesn't prevent it (GitHub doesn't document
+that re-enabling resets the pause). A
 check from another repo catches both: `packages/action/scripts/freshness.ts` with `packages/action/src/age.ts` beside it
 at the same paths (the script imports it), run on a schedule from a repo of your own and pointed at your site, as this
 repo's `.github/workflows/freshness.yml` does for its maintainer's site with a sparse checkout of those two files. That
@@ -782,8 +763,7 @@ dashboard converts them to rem.
 ## Deploy
 
 Nothing deploys from this repo. Releases are tagged ([Releasing](#releasing)), and a user's own workflow pins the
-Action to a release's commit: the comments in `template/.github/workflows/tallied.yml` say which release the template
-uses.
+Action to a release's commit: the `uses:` comments in `template/.github/workflows/` say which release the template uses.
 
 ## Releasing
 

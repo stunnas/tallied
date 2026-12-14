@@ -77,6 +77,9 @@ export interface Pin {
   readonly tag: string | undefined;
 }
 
+/** The template's workflows that pin the Action, in template/.github/workflows/; each pins the same release. */
+export const TEMPLATE_WORKFLOWS = ["tallied.yml", "freshness.yml"] as const;
+
 const USES = /uses:\s*["']?stunnas\/tallied@([^\s"'#]+)["']?(?:\s+#\s*(v\S+))?/;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
@@ -105,6 +108,17 @@ export function pinProblems(workflow: string, expected: { readonly tag: string; 
       ? []
       : [`line ${pin.line}'s comment names ${pin.tag ?? "no version"}, not ${expected.tag}`]),
   ]);
+}
+
+/**
+ * Every template workflow's pin problems, each named by its file: `read` gives a workflow's text by its name in
+ * TEMPLATE_WORKFLOWS. Empty when every pin is on `expected`.
+ */
+export function templatePinProblems(
+  read: (name: string) => string,
+  expected: { readonly tag: string; readonly sha: string },
+): string[] {
+  return TEMPLATE_WORKFLOWS.flatMap((name) => pinProblems(read(name), expected).map((problem) => `${name} ${problem}`));
 }
 
 /** What the command was asked: to push or only check, and, for `--page`, the tag whose Release page to make. */

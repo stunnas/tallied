@@ -63,7 +63,7 @@ jobs:
           permission-metadata: read
           permission-pull-requests: read
       - name: Read, publish and run the leak test
-        uses: stunnas/tallied@f457484193e8989d8d9ed40508ca431c3cebc035 # v0.7.0
+        uses: stunnas/tallied@bb50fb0e98cec67a498e3de3922bece05ec0b8dd # v0.8.0
         with:
           command: read
           config: tallied.yml
@@ -106,7 +106,7 @@ jobs:
           name: tallied-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tallied
       - name: Commit, only if something changed
-        uses: stunnas/tallied@f457484193e8989d8d9ed40508ca431c3cebc035 # v0.7.0
+        uses: stunnas/tallied@bb50fb0e98cec67a498e3de3922bece05ec0b8dd # v0.8.0
         with:
           command: write
           out-dir: ${{ runner.temp }}/tallied
@@ -130,18 +130,28 @@ jobs:
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
-  # Scheduled workflows pause after 60 days without repo activity. Re-enabling the workflow on each scheduled run may
-  # keep the schedule from pausing; GitHub doesn't document it, so check the data file's generatedAt now and then.
+  # Scheduled workflows pause after 60 days without repo activity. Re-enabling this workflow on each scheduled run may
+  # keep its schedule from pausing; GitHub doesn't document it, so freshness.yml checks the data file's generatedAt daily.
+  # The same job keeps the alarm on: it turns freshness.yml back on only when GitHub paused it for inactivity, never
+  # when someone turned it off, and skips a repo that doesn't have it.
   keepalive:
-    name: Keep the schedule on
+    name: Keep the schedules on
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: write # re-enables this workflow
+      actions: write # re-enables this workflow, and the alarm when GitHub paused it
     steps:
-      - name: Re-enable this workflow
+      - name: Re-enable this workflow, and the alarm if it was paused
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: gh api --method PUT "repos/$REPO/actions/workflows/tallied.yml/enable" --silent
+        run: |
+          gh api --method PUT "repos/$REPO/actions/workflows/tallied.yml/enable" --silent
+          if alarm=$(gh api "repos/$REPO/actions/workflows/freshness.yml" --jq .state 2>&1); then
+            if [ "$alarm" = "disabled_inactivity" ]; then
+              gh api --method PUT "repos/$REPO/actions/workflows/freshness.yml/enable" --silent
+            fi
+          elif ! printf '%s' "$alarm" | grep -q "HTTP 404"; then
+            echo "::warning::The freshness alarm's state couldn't be read, so it wasn't turned back on if paused."
+          fi

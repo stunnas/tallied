@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   changelogSection,
   ciRunOf,
@@ -17,8 +17,10 @@ import {
   releaseTagsRuleset,
   remoteTags,
   rulesetSummary,
+  TEMPLATE_WORKFLOWS,
   tagEvidence,
   tagOf,
+  templatePinProblems,
 } from "./release-plan.ts";
 
 const RUN_URL = "https://github.com/stunnas/tallied/actions/runs/1";
@@ -133,11 +135,48 @@ describe("the template's pins of the Action", () => {
     expect(pinsIn(`      - uses: 'stunnas/tallied@${SHA}' # v0.6.0\n`)).toEqual([{ line: 1, ref: SHA, tag: "v0.6.0" }]);
   });
 
-  test("the repo's template pins one commit and one version at both steps", () => {
-    const template = readFileSync(new URL("../../../template/.github/workflows/tallied.yml", import.meta.url), "utf8");
-    const pins = pinsIn(template);
-    expect(pins).toHaveLength(2);
+  test("the repo's template pins one commit and one version at every step of every workflow", () => {
+    const pins = TEMPLATE_WORKFLOWS.flatMap((name) =>
+      pinsIn(readFileSync(new URL(`../../../template/.github/workflows/${name}`, import.meta.url), "utf8")),
+    );
+    // read and write in tallied.yml, and check in freshness.yml.
+    expect(pins).toHaveLength(3);
     expect(new Set(pins.map((pin) => `${pin.ref} ${pin.tag}`)).size).toBe(1);
+  });
+
+  test("names each template workflow's problems by its file, and says when one has no pin", () => {
+    const expected = { tag: "v0.6.0", sha: SHA };
+    const files: Record<string, string> = {
+      "tallied.yml": workflow(`${SHA} # v0.6.0`, `${SHA} # v0.6.0`),
+      "freshness.yml": `      - uses: stunnas/tallied@${OLD} # v0.5.4\n`,
+    };
+    expect(templatePinProblems((name) => files[name] ?? "", expected)).toEqual([
+      "freshness.yml line 1 pins 11efde3, not v0.6.0's 8919080",
+      "freshness.yml line 1's comment names v0.5.4, not v0.6.0",
+    ]);
+    files["freshness.yml"] = "jobs: {}\n";
+    expect(templatePinProblems((name) => files[name] ?? "", expected)).toEqual([
+      "freshness.yml no pin of stunnas/tallied",
+    ]);
+    files["freshness.yml"] = files["tallied.yml"] ?? "";
+    expect(templatePinProblems((name) => files[name] ?? "", expected)).toEqual([]);
+  });
+
+  test("the daily workflow's keepalive re-enables every template workflow, and no other workflow has one", () => {
+    const dir = new URL("../../../template/.github/workflows/", import.meta.url);
+    const enabled = (name: string) =>
+      [...readFileSync(new URL(name, dir), "utf8").matchAll(/actions\/workflows\/([^/\s"]+)\/enable/g)].map(
+        (m) => m[1],
+      );
+    const names = readdirSync(dir).sort();
+    expect(new Set(enabled("tallied.yml"))).toEqual(new Set(names));
+    for (const name of names.filter((name) => name !== "tallied.yml")) expect(enabled(name)).toEqual([]);
+  });
+
+  test("lists every template workflow that pins the Action", () => {
+    const dir = new URL("../../../template/.github/workflows/", import.meta.url);
+    const pinning = readdirSync(dir).filter((name) => pinsIn(readFileSync(new URL(name, dir), "utf8")).length > 0);
+    expect(pinning.sort()).toEqual([...TEMPLATE_WORKFLOWS].sort());
   });
 });
 
