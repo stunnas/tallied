@@ -493,10 +493,14 @@ describe("main freshness", () => {
   });
 
   test("fails when the site can't be read, or has nothing published yet", async () => {
-    expect((await check("broken", "2026-12-02T12:00:00Z")).error?.message).toBe(
-      "The site couldn't be read: the Pages API answered 502.",
+    const broken = await check("broken", "2026-12-02T12:00:00Z");
+    expect(broken.error?.message).toBe("The site couldn't be read: the Pages API answered 502.");
+    expect(broken.summary).toBe(
+      "## Tallied freshness alarm\n\nThe site couldn't be read: the Pages API answered 502.\n",
     );
-    expect((await check("no-pages", "2026-12-02T12:00:00Z")).error?.message).toStartWith("Nothing to check:");
+    const none = await check("no-pages", "2026-12-02T12:00:00Z");
+    expect(none.error?.message).toStartWith("Nothing to check:");
+    expect(none.summary).toContain("Nothing to check:");
   });
 
   test("fails without the token, before asking anything", async () => {

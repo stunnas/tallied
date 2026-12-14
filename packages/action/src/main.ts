@@ -11,7 +11,7 @@
 //   to mask (mask.ts).
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
 // - `freshness`: fails when this repo's Pages site last published longer ago than age.ts's MAX_HOURS (freshness.ts),
-//   for an alarm workflow beside the daily one. It needs only the token, for the Pages API, and writes nothing.
+//   for an alarm workflow beside the daily one. It needs only the token, for the Pages API, and writes no files.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
@@ -23,11 +23,12 @@ import type { ResolvedConfig } from "@tallied/core";
 import { readConfig } from "@tallied/core/read-config";
 import { githubSource, type RemoteSource } from "@tallied/render-cards";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
+import { MAX_HOURS } from "./age.ts";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { type BaselineInput, fetchBaseline } from "./baseline.ts";
 import { dashboardFiles, signInFile } from "./dashboard.ts";
 import { errorKind } from "./error-kind.ts";
-import { checkOwnSite, MAX_HOURS } from "./freshness.ts";
+import { checkOwnSite } from "./freshness.ts";
 import { maskAll, privateTerms } from "./mask.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 import { type Workflow, workflow } from "./workflow.ts";
@@ -88,8 +89,7 @@ async function freshness(
     wf.appendSummary(`## Tallied freshness alarm\n\n${result.problem}\n`);
     throw new Error(result.problem);
   }
-  // A file up to an hour in the future passes, for clock drift; it was published just now.
-  wf.info(`tallied.json was published ${Math.max(0, result.hours).toFixed(1)} hours ago, within ${MAX_HOURS}.`);
+  wf.info(`tallied.json was published ${result.hours.toFixed(1)} hours ago, within ${MAX_HOURS}.`);
 }
 
 /** Where the Pages API and the site are, for both commands that read the deployed data file. */

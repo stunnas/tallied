@@ -11,8 +11,6 @@
 import { type Freshness, judgeAge } from "./age.ts";
 import { type BaselineInput, fetchBaseline } from "./baseline.ts";
 
-export { type Freshness, judgeAge, MAX_HOURS } from "./age.ts";
-
 /** Finds this repo's Pages site, reads its tallied.json and judges its age. Anything that isn't fresh is a problem. */
 export async function checkOwnSite(input: BaselineInput, now: Date): Promise<Freshness> {
   const baseline = await fetchBaseline(input);

@@ -17,8 +17,8 @@ inputs:
       address when the step's env sets TALLIED_SIGN_IN_URL, and an empty object, {}, otherwise), draw the cards from the data file, and check them with the leak test, the card check and
       the data file's size limit, writing the files to out-dir only if every check passes. write: commit the files in
       out-dir to the tallied branch, only when something changed. freshness: fail when this repo's Pages site last
-      published its tallied.json more than 36 hours ago, or it's dated in the future or can't be read, for an alarm
-      workflow; it writes nothing.
+      published its tallied.json more than 36 hours ago, or it's dated in the future, can't be read or isn't there yet,
+      for an alarm workflow; it writes no files, only the job summary when it fails.
     required: true
   out-dir:
     description: The folder the read command writes the files to, and the write command commits from. read and write need it.

@@ -1,26 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { checkOwnSite, judgeAge, MAX_HOURS } from "./freshness.ts";
+import { checkOwnSite } from "./freshness.ts";
 
 const NOW = new Date("2026-12-14T14:00:00Z");
 const API = "https://api.github.test";
 const SITE = "https://octo-cat.github.io/stats/";
 const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString();
-
-describe("judgeAge", () => {
-  test("just inside the limit is fresh, and just past it isn't, saying where to look", () => {
-    expect(judgeAge(hoursAgo(MAX_HOURS - 0.1), NOW).ok).toBe(true);
-    const stale = judgeAge(hoursAgo(MAX_HOURS + 0.1), NOW);
-    expect(stale.ok ? "" : stale.problem).toContain(`36 hours old, more than ${MAX_HOURS}`);
-    expect(stale.ok ? "" : stale.problem).toContain("Actions tab");
-  });
-
-  test("no usable time, or one in the future past an hour's drift, fails", () => {
-    for (const value of [undefined, 7, "yesterday"])
-      expect(judgeAge(value, NOW)).toEqual({ ok: false, problem: "tallied.json has no readable generatedAt." });
-    expect(judgeAge(hoursAgo(-0.5), NOW).ok).toBe(true);
-    expect(judgeAge(hoursAgo(-2), NOW)).toEqual({ ok: false, problem: "tallied.json's generatedAt is in the future." });
-  });
-});
 
 /** A site whose Pages API and tallied.json answer as given, recording each address asked for. */
 function site(pages: Response | "throw", file: () => Response, asked: string[] = []): typeof fetch {

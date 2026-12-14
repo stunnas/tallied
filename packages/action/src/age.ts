@@ -21,5 +21,6 @@ export function judgeAge(generatedAt: unknown, now: Date, maxHours = MAX_HOURS):
       problem: `tallied.json is ${Math.floor(hours)} hours old, more than ${maxHours}: the site's daily run hasn't published since. Check its Actions tab: the Tallied workflow may be turned off, or failing.`,
     };
   }
-  return { ok: true, hours };
+  // Up to an hour in the future passes, for clock drift; such a file was published just now.
+  return { ok: true, hours: Math.max(0, hours) };
 }

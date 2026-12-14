@@ -32810,6 +32810,24 @@ function leakTerms(input, owners, shownOwners, user) {
     emails: input.emails.map((email) => email.trim()).filter((email) => email !== "" && !isOwnNoreply(email, user.login))
   };
 }
+// packages/action/src/age.ts
+var MAX_HOURS = 36;
+function judgeAge(generatedAt, now, maxHours = MAX_HOURS) {
+  const at = typeof generatedAt === "string" ? Date.parse(generatedAt) : Number.NaN;
+  if (!Number.isFinite(at))
+    return { ok: false, problem: "tallied.json has no readable generatedAt." };
+  const hours = (now.getTime() - at) / 3600000;
+  if (hours < -1)
+    return { ok: false, problem: "tallied.json's generatedAt is in the future." };
+  if (hours > maxHours) {
+    return {
+      ok: false,
+      problem: `tallied.json is ${Math.floor(hours)} hours old, more than ${maxHours}: the site's daily run hasn't published since. Check its Actions tab: the Tallied workflow may be turned off, or failing.`
+    };
+  }
+  return { ok: true, hours: Math.max(0, hours) };
+}
+
 // packages/action/src/approval.ts
 function approvesWidening(input) {
   return input.approveInput === "true" && approvalRefusal(input) === undefined;
@@ -33252,24 +33270,6 @@ function signInFile(address) {
   }
   return { file: { path: SIGN_IN_FILE, text: `${JSON.stringify({ url: url.origin })}
 ` } };
-}
-
-// packages/action/src/age.ts
-var MAX_HOURS = 36;
-function judgeAge(generatedAt, now, maxHours = MAX_HOURS) {
-  const at = typeof generatedAt === "string" ? Date.parse(generatedAt) : Number.NaN;
-  if (!Number.isFinite(at))
-    return { ok: false, problem: "tallied.json has no readable generatedAt." };
-  const hours = (now.getTime() - at) / 3600000;
-  if (hours < -1)
-    return { ok: false, problem: "tallied.json's generatedAt is in the future." };
-  if (hours > maxHours) {
-    return {
-      ok: false,
-      problem: `tallied.json is ${Math.floor(hours)} hours old, more than ${maxHours}: the site's daily run hasn't published since. Check its Actions tab: the Tallied workflow may be turned off, or failing.`
-    };
-  }
-  return { ok: true, hours };
 }
 
 // packages/action/src/freshness.ts
@@ -36215,7 +36215,7 @@ ${result.problem}
 `);
     throw new Error(result.problem);
   }
-  wf.info(`tallied.json was published ${Math.max(0, result.hours).toFixed(1)} hours ago, within ${MAX_HOURS}.`);
+  wf.info(`tallied.json was published ${result.hours.toFixed(1)} hours ago, within ${MAX_HOURS}.`);
 }
 function baselineInput(env, outside, now, inputs) {
   return {

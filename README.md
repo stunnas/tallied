@@ -272,7 +272,7 @@ Tallied's reading of it, changed.
 
 **The freshness alarm.** `.github/workflows/freshness.yml` runs daily at 14:23 UTC, and by hand, and fails, through
 `packages/action/scripts/freshness.ts` (with the age rule of the Action's `freshness` command, below), when the site named by the repository variable `TALLIED_FRESHNESS_URL` was
-published more than 36 hours ago (`MAX_HOURS`), or its `tallied.json` can't be read or has no usable `generatedAt`. A
+published more than 36 hours ago (`MAX_HOURS` in `packages/action/src/age.ts`), or its `tallied.json` can't be read or has no usable `generatedAt`. A
 failed scheduled run makes GitHub email whoever last changed the workflow's schedule. With a site that publishes at
 06:00 UTC, a run that stops is caught about two days after its last publish. It watches from this repo because a site's
 own workflow, once someone turns it off (a stolen sign-in token with Actions write can:
@@ -499,12 +499,19 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
 A third command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
 read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
 published more than 36 hours ago (`MAX_HOURS` in `packages/action/src/age.ts`), is dated in the future, can't be read,
-or isn't there yet (`packages/action/src/freshness.ts`). It needs no `out-dir` and writes nothing. A failed scheduled
+or isn't there yet (`packages/action/src/freshness.ts`). It needs no `out-dir` and writes no files, only the job
+summary when it fails. A failed scheduled
 run makes GitHub email whoever last changed the alarm workflow's schedule, so a daily run that stops quietly, turned off
 by hand or failing where nobody looks, gets noticed. The template will carry such a workflow; until then, a job like
 this one does it:
 
 ```yaml
+name: Freshness alarm
+on:
+  schedule:
+    - cron: "23 14 * * *" # hours after the daily run, so a late start isn't a false alarm
+  workflow_dispatch:
+permissions: {}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -519,9 +526,12 @@ jobs:
 ```
 
 Living in the same repo, it can't catch what stops both workflows: a stolen sign-in token with Actions write turning
-them off, or GitHub's 60-day pause for quiet repos, unless something keeps the alarm on. A check from another repo
-catches those: `packages/action/scripts/freshness.ts`, run on a schedule from a repo of your own and pointed at your
-site, as this repo's freshness alarm (above) does for its maintainer's site.
+them off, or GitHub's 60-day pause for quiet repos. Nothing in Tallied keeps an alarm workflow on yet; the template's
+`keepalive` job re-enables only the daily workflow, and GitHub doesn't document that re-enabling resets the pause. A
+check from another repo catches both: `packages/action/scripts/freshness.ts` with `packages/action/src/age.ts` beside it
+at the same paths (the script imports it), run on a schedule from a repo of your own and pointed at your site, as this
+repo's `.github/workflows/freshness.yml` does for its maintainer's site with a sparse checkout of those two files. That
+repo's schedule pauses after 60 quiet days too.
 
 Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
 with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`
