@@ -33,7 +33,7 @@
       "bin": {
         "create-tallied": "dist/index.js",
       },
-      "dependencies": {
+      "devDependencies": {
         "@tallied/core": "workspace:*",
       },
     },

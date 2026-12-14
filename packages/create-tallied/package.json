@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "npm create tallied: sets up a Tallied stats repo in your GitHub account through gh. Not published yet; only core's pages-site module is bundled.",
+  "description": "npm create tallied: sets up a Tallied stats repo in your GitHub account through gh. Not published yet. Its bundle carries core's pages-site module, so it has no runtime dependencies.",
   "license": "Apache-2.0",
   "bin": {
     "create-tallied": "dist/index.js"
@@ -14,7 +14,7 @@
   "engines": {
     "node": ">=22"
   },
-  "dependencies": {
+  "devDependencies": {
     "@tallied/core": "workspace:*"
   }
 }
