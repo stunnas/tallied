@@ -101,7 +101,9 @@ function madeApp(body: unknown, owner: string, spec: AppSpec): MadeApp {
     !/^[a-z0-9-]{1,100}$/.test(slug) ||
     settings !== `https://github.com/apps/${slug}`
   )
-    throw new SetupError(`GitHub's answer for the new ${spec.label} was missing its details: nothing was stored.`);
+    throw new SetupError(
+      `GitHub's answer for the new ${spec.label} was missing its details: nothing was stored. If it made the App anyway, delete it from your GitHub Apps (https://github.com/settings/apps), then run this again.`,
+    );
   const appOwner = field(field(body, "owner"), "login");
   if (typeof appOwner !== "string" || appOwner.toLowerCase() !== owner.toLowerCase())
     throw new SetupError(
@@ -133,4 +135,46 @@ export function appJwt(clientId: string, pem: string, now: Date): string {
   const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part({ iat: seconds - 60, exp: seconds + 540, iss: clientId })}`;
   const signature = createSign("RSA-SHA256").update(unsigned).sign(pem).toString("base64url");
   return `${unsigned}.${signature}`;
+}
+
+/** How a step has its App installed: what it says, and how it checks. */
+export interface InstallSpec {
+  /** The App's install page. */
+  readonly url: string;
+  /** What to pick there, said before the page opens. */
+  readonly intro: string;
+  /** Undefined once it's installed as it should be, else what's wrong. Rejects when it can't tell. */
+  readonly check: () => Promise<string | undefined>;
+  /** Said once the check passes. */
+  readonly done: string;
+  /** Said when the person moves on without a passing check. */
+  readonly reminder: string;
+}
+
+/** Opens the App's install page, then checks each time the person says it's installed, up to three times; skippable. */
+export async function awaitInstall(
+  io: AppFlowIo & { readonly ask: (question: string) => Promise<string | undefined> },
+  spec: InstallSpec,
+): Promise<boolean> {
+  io.say(spec.intro);
+  io.say(`If your browser doesn't open, go to ${spec.url}`);
+  await io.open(spec.url);
+  for (let tries = 0; tries < 3; tries++) {
+    const answer = await io.ask("Press Enter once it's installed (or type skip): ");
+    if (answer === undefined || answer.trim().toLowerCase() === "skip") break;
+    let problem: string | undefined;
+    try {
+      problem = await spec.check();
+    } catch {
+      io.say("Where it's installed couldn't be checked from here.");
+      break;
+    }
+    if (problem === undefined) {
+      io.say(spec.done);
+      return true;
+    }
+    io.say(problem);
+  }
+  io.say(spec.reminder);
+  return false;
 }

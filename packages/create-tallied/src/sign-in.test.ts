@@ -13,7 +13,10 @@ const INSTALL = "https://github.com/apps/octo-cat-tallied-sign-in/installations/
 
 interface Options {
   answers?: (string | undefined)[];
-  accounts?: (readonly Account[] | undefined)[];
+  /** Each whoami answer in turn: the accounts, undefined for signed out, or a problem. */
+  accounts?: (readonly Account[] | undefined | string)[];
+  /** Answers some App API requests instead of the installed-on-the-repo default. */
+  appAnswer?: (method: string, path: string) => Promise<Answer> | undefined;
   loginOk?: boolean;
   deploys?: Deployed[];
   secretOk?: boolean;
@@ -46,6 +49,7 @@ function setUp(options: Options = {}) {
   ];
   const pages: { manifest: Record<string, unknown>; closed: boolean }[] = [];
   const cf = {
+    closed: 0,
     logins: 0,
     deployed: [] as { account: string; name: string; vars: Record<string, string> }[],
     secrets: [] as { name: string; secret: string; value: string }[],
@@ -74,7 +78,11 @@ function setUp(options: Options = {}) {
       },
     },
     cloudflare: {
-      accounts: async () => (accounts.length > 1 ? accounts.shift() : accounts[0]),
+      accounts: async () => {
+        const answer = accounts.length > 1 ? accounts.shift() : accounts[0];
+        if (answer === undefined) return { signedOut: true };
+        return typeof answer === "string" ? { problem: answer } : { accounts: answer };
+      },
       login: async () => {
         cf.logins++;
         return options.loginOk !== false;
@@ -82,6 +90,9 @@ function setUp(options: Options = {}) {
       deploy: async (account, name, vars) => {
         cf.deployed.push({ account, name, vars: { ...vars } });
         return deploys.shift() ?? { problem: "no more deploys" };
+      },
+      close: async () => {
+        cf.closed++;
       },
       putSecret: async (_account, name, secret, value) => {
         if (options.secretOk === false) return false;
@@ -93,6 +104,8 @@ function setUp(options: Options = {}) {
       appRequests.push(
         `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`} ${token.split(".").length}`,
       );
+      const given = options.appAnswer?.(method, path);
+      if (given !== undefined) return given;
       const ok = (status: number, json?: unknown): Answer => ({ status, headers: new Map(), body: json });
       if (path === "app/installations")
         return ok(
@@ -234,9 +247,9 @@ describe("before anything is made", () => {
   });
 
   test("a Node wrangler can't run on stops before Cloudflare", async () => {
-    const t = setUp({ nodeVersion: "v23.5.0" });
+    const t = setUp({ nodeVersion: "v22.11.0" });
     const { error } = await t.run();
-    expect(error?.message).toContain("this is Node 23.5.0");
+    expect(error?.message).toContain("this is Node 22.11.0");
     expect(error?.retry).toBe(true);
     expect(t.cf.deployed).toEqual([]);
   });
@@ -373,5 +386,96 @@ describe("installing it on the repo alone", () => {
     const t = setUp({ answers: ["", "skip"] });
     expect((await t.run()).state).toBe("set");
     expect(t.variable()).toBe(WORKER);
+  });
+});
+
+describe("more ways it stops", () => {
+  test("GitHub not saying the account's ID stops it before any deploy", async () => {
+    const failed = setUp();
+    failed.github.fail = { match: /^GET user$/, status: 500 };
+    expect((await failed.run()).error?.message).toBe("GitHub didn't say your account's ID (500 Something went wrong).");
+    expect(failed.cf.deployed).toEqual([]);
+    const noId = setUp();
+    noId.github.id = Number.NaN;
+    expect((await noId.run()).error?.message).toStartWith("GitHub didn't say your account's ID");
+    expect(noId.cf.deployed).toEqual([]);
+  });
+
+  test("picking an account with no terminal stops it", async () => {
+    const other = { id: "fedcba9876543210fedcba9876543210", name: "Work" };
+    const t = setUp({ accounts: [[ACCOUNT, other]], answers: ["", undefined] });
+    expect((await t.run()).error?.message).toBe("Picking a Cloudflare account needs a terminal.");
+    expect(t.cf.deployed).toEqual([]);
+  });
+
+  test("wrangler that can't say the accounts gives its own reason, without a login", async () => {
+    const t = setUp({ accounts: ["npm couldn't install wrangler (exit 1):\nnetwork down"] });
+    expect((await t.run()).error?.message).toBe("npm couldn't install wrangler (exit 1):\nnetwork down");
+    expect(t.cf.logins).toBe(0);
+  });
+
+  test("wrangler's install is removed however the step ends", async () => {
+    const ok = setUp();
+    await ok.run();
+    expect(ok.cf.closed).toBe(1);
+    const failed = setUp({ accounts: ["broken"] });
+    await failed.run();
+    expect(failed.cf.closed).toBe(1);
+    const declined = setUp({ answers: ["n"] });
+    await declined.run();
+    expect(declined.cf.closed).toBe(0);
+  });
+
+  test("an App owned by someone else is refused before the Worker gets anything", async () => {
+    const t = setUp();
+    Object.assign(t.github.madeApp, { owner: { login: "mallory", type: "User" } });
+    const { error } = await t.run();
+    expect(error?.message).toStartWith("The App GitHub sent back isn't owned by octo-cat");
+    expect(t.cf.secrets).toEqual([]);
+  });
+
+  test("no client secret, or an empty one, says so", async () => {
+    for (const secret of [undefined, ""]) {
+      const t = setUp();
+      Object.assign(t.github.madeApp, { client_secret: secret });
+      expect((await t.run()).error?.message).toContain("had no client secret");
+      expect(t.cf.secrets).toEqual([]);
+    }
+  });
+});
+
+describe("checking the install when GitHub doesn't answer as expected", () => {
+  const answer = (status: number, body?: unknown): Promise<Answer> =>
+    Promise.resolve({ status, headers: new Map(), body });
+
+  test("each answer that isn't one is said, and asked about again", async () => {
+    for (const [method, path, said] of [
+      ["GET", "app/installations", "GitHub didn't say where it's installed (500 Oops)."],
+      ["POST", "app/installations/7/access_tokens", "GitHub didn't say which repos it's on (500 Oops)."],
+      ["GET", "installation/repositories?per_page=100", "GitHub didn't say which repos it's on (500 Oops)."],
+    ] as const) {
+      const t = setUp({
+        answers: ["", "", "skip"],
+        appAnswer: (m, p) => (m === method && p === path ? answer(500, { message: "Oops" }) : undefined),
+      });
+      expect((await t.run()).state).toBe("set");
+      expect(t.out()).toContain(said);
+    }
+  });
+
+  test("a listing that fails still revokes the token, and the install is left unchecked", async () => {
+    const t = setUp({
+      appAnswer: (_m, p) =>
+        p.startsWith("installation/repositories") ? Promise.reject(new Error("reset")) : undefined,
+    });
+    expect((await t.run()).state).toBe("set");
+    expect(t.appRequests).toContain("DELETE installation/token 1");
+    expect(t.out()).toContain("Where it's installed couldn't be checked from here.");
+  });
+
+  test("a revoke GitHub doesn't confirm is said", async () => {
+    const t = setUp({ appAnswer: (m) => (m === "DELETE" ? answer(500, { message: "Oops" }) : undefined) });
+    expect((await t.run()).state).toBe("installed");
+    expect(t.out()).toContain("GitHub didn't confirm revoking the read-only token");
   });
 });

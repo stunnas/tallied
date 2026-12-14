@@ -214,9 +214,11 @@ describe("when creating it doesn't go through, nothing is stored", () => {
     test(`an answer with ${field} ${value === undefined ? "missing" : "malformed"}`, async () => {
       const t = setUp();
       Object.assign(t.github.madeApp, { [field]: value });
-      expect((await t.run()).error?.message).toBe(
+      const { error } = await t.run();
+      expect(error?.message).toStartWith(
         "GitHub's answer for the new run App was missing its details: nothing was stored.",
       );
+      expect(error?.message).toContain("delete it from your GitHub Apps");
       nothingStored(t);
     });
 

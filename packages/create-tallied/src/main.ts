@@ -8,6 +8,7 @@
 // lines say where the guide carries on.
 
 import { createInterface } from "node:readline/promises";
+import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, ghApi, type Method, run } from "./github.ts";
 import { FIRST_RUN, INSTALL_STEP, NEXT_STEP } from "./guide.ts";
@@ -15,7 +16,6 @@ import { manifestPage } from "./manifest-page.ts";
 import type { RunAppIo } from "./run-app.ts";
 import type { SignInIo } from "./sign-in.ts";
 import { setUp } from "./steps.ts";
-import { WORKER_SOURCE } from "./worker-source.ts";
 import { realCloudflare } from "./wrangler.ts";
 
 export interface Options {
@@ -189,7 +189,11 @@ export function realIo(): Io {
     signIn: {
       open: openInBrowser,
       page: manifestPage(),
-      cloudflare: realCloudflare(WORKER_SOURCE),
+      cloudflare: realCloudflare({
+        workerSource: WORKER_SOURCE,
+        wranglerPackage: WRANGLER_PACKAGE,
+        wranglerLock: WRANGLER_LOCK,
+      }),
       appApi: appRequest,
       fetchWorker: async (url) => {
         const reply = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30_000) });

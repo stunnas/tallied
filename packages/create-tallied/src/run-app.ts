@@ -8,9 +8,9 @@
 // back (GitHub never shows a secret's value), so a stored client ID and key mean the step is done, and the install can
 // be checked only while the key is still in memory: in the run that creates the App.
 
-import { type AppApi, type AppFlowIo, appJwt, createApp } from "./app-manifest.ts";
+import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
-import { type Answer, field, reason } from "./github.ts";
+import { field, reason } from "./github.ts";
 import { DETAILS_STEP, INSTALL_STEP } from "./guide.ts";
 
 export const KEY_ENVIRONMENT = "tallied-sources";
@@ -89,7 +89,6 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
     permissionsText: "read-only permissions",
     manifest: (redirectUrl) => manifestFor(owner, `https://github.com/${repo}`, redirectUrl),
   });
-  const install = app.install;
   io.say(`Created the run App ${app.slug}.`);
   // The key first, while it's in memory: it can't be fetched again, and a key stored without its client ID is paired by
   // hand from the App's page.
@@ -97,7 +96,7 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
     throw new SetupError(
       `gh couldn't store the run App's key, and it can't be fetched again. On the App's page (${app.settings}) generate a private key; ` +
         `in ${KEY_ENVIRONMENT}, add it as ${KEY_SECRET} and the client ID ${app.clientId} as ${CLIENT_ID_VARIABLE} (Tallied's setup guide, ${DETAILS_STEP.title}); ` +
-        `then install it: ${install}. Don't run this again until both are added, or it makes a second App.`,
+        `then install it: ${app.install}. Don't run this again until both are added, or it makes a second App.`,
     );
   const added = await io.api("POST", `repos/${repo}/environments/${KEY_ENVIRONMENT}/variables`, {
     name: CLIENT_ID_VARIABLE,
@@ -106,43 +105,27 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
   if (added.status !== 201)
     throw new SetupError(
       `GitHub didn't store the run App's client ID (${reason(added)}): add ${CLIENT_ID_VARIABLE} = ${app.clientId} to ${KEY_ENVIRONMENT} by hand ` +
-        `(Tallied's setup guide, ${DETAILS_STEP.title}), then install it: ${install}`,
+        `(Tallied's setup guide, ${DETAILS_STEP.title}), then install it: ${app.install}`,
     );
   io.say(`Stored its client ID and key in ${KEY_ENVIRONMENT}.`);
-  return (await installed(io, owner, install, app.clientId, app.pem)) ? "installed" : "stored";
+  return (await installed(io, owner, app.install, app.clientId, app.pem)) ? "installed" : "stored";
 }
 
 /** Has the App installed on the owner's account, checking with a request signed by its key; skippable. */
-async function installed(io: RunAppIo, owner: string, url: string, clientId: string, pem: string): Promise<boolean> {
-  io.say(
-    "Next, install it. What you pick is what Tallied reads: all your repos, or only some, to keep private ones out.",
-  );
-  io.say(`If your browser doesn't open, go to ${url}`);
-  await io.open(url);
-  for (let tries = 0; tries < 3; tries++) {
-    const answer = await io.ask("Press Enter once it's installed (or type skip): ");
-    if (answer === undefined || answer.trim().toLowerCase() === "skip") break;
-    let listed: Answer;
-    try {
-      listed = await io.appApi(appJwt(clientId, pem, io.now()), "GET", "app/installations");
-    } catch {
-      io.say("Where it's installed couldn't be checked from here.");
-      break;
-    }
-    const installs = Array.isArray(listed.body) ? listed.body : [];
-    if (
-      listed.status === 200 &&
-      installs.some((i) => String(field(field(i, "account"), "login")).toLowerCase() === owner.toLowerCase())
-    ) {
-      io.say(`The run App is installed on ${owner}.`);
-      return true;
-    }
-    io.say(
-      listed.status === 200
-        ? `It isn't installed on ${owner} yet.`
-        : `GitHub didn't say where it's installed (${reason(listed)}).`,
-    );
-  }
-  io.say(`Install it before the first run, if you haven't: ${url}`);
-  return false;
+function installed(io: RunAppIo, owner: string, url: string, clientId: string, pem: string): Promise<boolean> {
+  return awaitInstall(io, {
+    url,
+    intro:
+      "Next, install it. What you pick is what Tallied reads: all your repos, or only some, to keep private ones out.",
+    check: async () => {
+      const listed = await io.appApi(appJwt(clientId, pem, io.now()), "GET", "app/installations");
+      if (listed.status !== 200) return `GitHub didn't say where it's installed (${reason(listed)}).`;
+      const installs = Array.isArray(listed.body) ? listed.body : [];
+      return installs.some((i) => String(field(field(i, "account"), "login")).toLowerCase() === owner.toLowerCase())
+        ? undefined
+        : `It isn't installed on ${owner} yet.`;
+    },
+    done: `The run App is installed on ${owner}.`,
+    reminder: `Install it before the first run, if you haven't: ${url}`,
+  });
 }

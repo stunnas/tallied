@@ -1,47 +1,107 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import {
   COMPATIBILITY_DATE,
   deployedUrl,
+  LOGIN_SCOPES,
   nodeProblem,
-  parseAccounts,
+  npmCommand,
+  parseWhoami,
+  pinnedVersion,
+  printable,
+  realCloudflare,
   tail,
-  WRANGLER_VERSION,
   workerConfig,
   workerName,
-  wranglerCommand,
+  wranglerEnv,
 } from "./wrangler.ts";
 
-describe("nodeProblem", () => {
-  test("takes 22.19 and later, 23.8 and later, and 24 on", () => {
-    for (const version of ["v22.19.0", "22.21.1", "v23.8.0", "v24.0.0", "v25.2.1"])
-      expect(nodeProblem(version)).toBeUndefined();
+describe("the carried wrangler project", () => {
+  test("pins one exact wrangler, which the lockfile locks with every package's integrity hash", () => {
+    const version = pinnedVersion(WRANGLER_PACKAGE);
+    const lock = JSON.parse(WRANGLER_LOCK);
+    expect(lock.lockfileVersion).toBe(3);
+    expect(lock.packages[""].dependencies).toEqual({ wrangler: version });
+    expect(lock.packages["node_modules/wrangler"].version).toBe(version);
+    for (const [path, entry] of Object.entries(lock.packages as Record<string, Record<string, string>>)) {
+      if (path === "") continue;
+      expect(entry.resolved).toStartWith("https://registry.npmjs.org/");
+      expect(entry.integrity).toStartWith("sha512-");
+    }
   });
 
-  test("refuses earlier ones, saying which this is", () => {
-    for (const version of ["v22.18.0", "v22.0.0", "v23.5.0", "v20.14.0", "v18.20.0"])
-      expect(nodeProblem(version)).toContain(`this is Node ${version.slice(1)}`);
+  test("a range, or no wrangler, isn't a pin", () => {
+    expect(() => pinnedVersion('{"dependencies":{"wrangler":"^4.0.0"}}')).toThrow();
+    expect(() => pinnedVersion("{}")).toThrow();
+  });
+
+  test("the Worker's source is packages/worker's file, with no imports, since it's deployed alone", async () => {
+    const file = await readFile(new URL("../../worker/src/worker.ts", import.meta.url), "utf8");
+    expect(WORKER_SOURCE).toBe(file);
+    expect(WORKER_SOURCE.length).toBeGreaterThan(0);
+    expect(WORKER_SOURCE).not.toMatch(/^\s*import\b/m);
+    expect(WORKER_SOURCE).not.toMatch(/^\s*export\s.*\sfrom\s/m);
   });
 });
 
-describe("wranglerCommand", () => {
-  const exec = ["--yes", `--package=wrangler@${WRANGLER_VERSION}`, "--", "wrangler", "whoami", "--json"];
+describe("nodeProblem", () => {
+  test("takes 22.12 and later", () => {
+    for (const version of ["v22.12.0", "22.21.1", "v23.5.0", "v24.0.0"]) expect(nodeProblem(version)).toBeUndefined();
+  });
 
+  test("refuses earlier ones, and ones it can't read, saying which this is", () => {
+    for (const version of ["v22.11.0", "v20.14.0", "v18.20.0"])
+      expect(nodeProblem(version)).toContain(`this is Node ${version.slice(1)}`);
+    expect(nodeProblem("")).toContain("this is Node unknown");
+    expect(nodeProblem("vX")).toContain("this is Node X");
+  });
+});
+
+describe("npmCommand", () => {
   test("through the npm that started the command, with Node, on any platform", () => {
     for (const platform of ["darwin", "linux", "win32"] as const)
-      expect(
-        wranglerCommand(["whoami", "--json"], platform, "/usr/lib/node_modules/npm/bin/npm-cli.js", "/bin/node"),
-      ).toEqual(["/bin/node", ["/usr/lib/node_modules/npm/bin/npm-cli.js", "exec", ...exec]]);
+      expect(npmCommand(["ci"], platform, "/usr/lib/node_modules/npm/bin/npm-cli.js", "/bin/node")).toEqual([
+        "/bin/node",
+        ["/usr/lib/node_modules/npm/bin/npm-cli.js", "ci"],
+      ]);
   });
 
-  test("else npx on macOS and Linux, and nothing on Windows, where npx can't start without a shell", () => {
-    expect(wranglerCommand(["whoami", "--json"], "darwin", undefined, "/bin/node")).toEqual(["npx", exec]);
-    expect(wranglerCommand(["whoami", "--json"], "linux", "/x/pnpm.cjs", "/bin/node")).toEqual(["npx", exec]);
-    expect(wranglerCommand(["whoami", "--json"], "win32", undefined, "C:\\node.exe")).toBeUndefined();
-    expect(wranglerCommand(["whoami", "--json"], "win32", "C:\\x\\yarn.js", "C:\\node.exe")).toBeUndefined();
+  test("else npm on macOS and Linux, and nothing on Windows, where npm can't start without a shell", () => {
+    expect(npmCommand(["ci"], "darwin", undefined, "/bin/node")).toEqual(["npm", ["ci"]]);
+    expect(npmCommand(["ci"], "linux", "/x/pnpm.cjs", "/bin/node")).toEqual(["npm", ["ci"]]);
+    expect(npmCommand(["ci"], "win32", undefined, "C:\\node.exe")).toBeUndefined();
+    expect(npmCommand(["ci"], "win32", "C:\\x\\yarn.js", "C:\\node.exe")).toBeUndefined();
   });
+});
 
-  test("pins one exact version", () => {
-    expect(WRANGLER_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+describe("wranglerEnv", () => {
+  test("passes on only what npm and wrangler need, never a token", () => {
+    const env = wranglerEnv(
+      {
+        PATH: "/bin",
+        HOME: "/home/x",
+        HTTPS_PROXY: "http://proxy",
+        GH_TOKEN: "t1",
+        GITHUB_TOKEN: "t2",
+        CLOUDFLARE_API_TOKEN: "t3",
+        npm_config__authToken: "t4",
+        WRANGLER_LOG: "debug",
+      },
+      "0123456789abcdef0123456789abcdef",
+    );
+    expect(env).toEqual({
+      PATH: "/bin",
+      HOME: "/home/x",
+      HTTPS_PROXY: "http://proxy",
+      WRANGLER_SEND_METRICS: "false",
+      WRANGLER_HIDE_BANNER: "true",
+      CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+    });
+    expect(wranglerEnv({}).CLOUDFLARE_ACCOUNT_ID).toBeUndefined();
   });
 });
 
@@ -57,30 +117,27 @@ describe("workerName", () => {
   });
 });
 
-describe("parseAccounts", () => {
+describe("parseWhoami", () => {
   const id = "0123456789abcdef0123456789abcdef";
 
-  test("reads whoami's accounts", () => {
-    const answer = { loggedIn: true, email: "x@example.com", accounts: [{ id, name: "Mine" }] };
-    expect(parseAccounts(JSON.stringify(answer))).toEqual([{ id, name: "Mine" }]);
+  test("reads the accounts, keeping only IDs of Cloudflare's form and printable names", () => {
+    const accounts = [{ id, name: "Mine\u001b[31m" }, { id: "../x" }, { name: "No ID" }, null];
+    expect(parseWhoami(JSON.stringify({ loggedIn: true, accounts }))).toEqual({ accounts: [{ id, name: "Mine[31m" }] });
+    expect(parseWhoami(JSON.stringify({ accounts: [{ id }] }))).toEqual({ accounts: [{ id, name: id }] });
   });
 
-  test("keeps only accounts with an ID of Cloudflare's form, naming one without a name by its ID", () => {
-    const accounts = [{ id: "../x" }, { name: "No ID" }, { id }, null];
-    expect(parseAccounts(JSON.stringify({ accounts }))).toEqual([{ id, name: id }]);
+  test("a login that isn't there", () => {
+    expect(parseWhoami('{"loggedIn":false}')).toEqual({ signedOut: true });
   });
 
-  test("undefined for anything that isn't an answer", () => {
-    for (const text of ["", "not json", "[]", "null", '{"loggedIn":false}', '{"accounts":"x"}'])
-      expect(parseAccounts(text)).toBeUndefined();
+  test("undefined for anything else", () => {
+    for (const text of ["", "not json", "[]", "null", '{"accounts":"x"}']) expect(parseWhoami(text)).toBeUndefined();
   });
 });
 
 describe("deployedUrl", () => {
   const output = [
-    "Total Upload: 9.00 KiB / gzip: 3.28 KiB",
     "Uploaded tallied-sign-in-stats (1.20 sec)",
-    "Deployed tallied-sign-in-stats triggers (0.40 sec)",
     "  https://tallied-sign-in-stats.octo-cat.workers.dev",
     "Current Version ID: 00000000-0000-0000-0000-000000000000",
   ].join("\n");
@@ -94,7 +151,6 @@ describe("deployedUrl", () => {
     expect(deployedUrl("https://tallied-sign-in-stats.x.workers.dev.evil.example", "tallied-sign-in-stats")).toBe(
       undefined,
     );
-    expect(deployedUrl("Deployed with no address", "tallied-sign-in-stats")).toBeUndefined();
   });
 });
 
@@ -111,10 +167,163 @@ describe("workerConfig", () => {
   });
 });
 
-describe("tail", () => {
-  test("the last lines of both outputs", () => {
-    const ran = { code: 1, stdout: "a\nb", stderr: "c\nd\ne" };
-    expect(tail(ran, 2)).toBe("d\ne");
-    expect(tail(ran)).toBe("a\nb\nc\nd\ne");
+describe("tail and printable", () => {
+  test("the last lines of both outputs, without control characters", () => {
+    const ran = { code: 1, stdout: "a\nb", stderr: "c\nd\u001b]0;x\u0007\ne" };
+    expect(tail(ran, 2)).toBe("d]0;x\ne");
+    expect(printable("a\tb\nc\u009b")).toBe("ab\nc");
+  });
+});
+
+/**
+ * A fake npm whose `ci` installs a fake wrangler. That wrangler records each run (its arguments, stdin, environment,
+ * the files beside it and its folder) in a log, and answers as the real one does for whoami, deploy and secret put.
+ */
+async function fakeHost(options: { npmFails?: boolean; whoami?: string; deploy?: "quiet" | "fail" } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "tallied-wrangler-test-"));
+  const log = join(dir, "log.jsonl");
+  const fakeWrangler = `
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const stdin = args[0] === "secret" ? fs.readFileSync(0, "utf8") : "";
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
+  args, stdin, cwd: process.cwd(), files: fs.readdirSync(process.cwd()).sort(), env: process.env,
+}) + "\\n");
+if (args[0] === "whoami") console.log(${JSON.stringify(options.whoami ?? '{"loggedIn":true,"accounts":[{"id":"0123456789abcdef0123456789abcdef","name":"Mine"}]}')});
+if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "fail") { console.error("✘ [ERROR] no workers.dev subdomain"); process.exit(2); }
+if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "quiet") console.log("Uploaded");
+else if (args[0] === "deploy") console.log("Uploaded\\n  https://" + JSON.parse(fs.readFileSync("wrangler.json", "utf8")).name + ".octo-cat.workers.dev");
+`;
+  const fakeNpm = join(dir, "npm.cjs");
+  await writeFile(
+    fakeNpm,
+    `
+const fs = require("node:fs");
+const path = require("node:path");
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
+  npm: process.argv.slice(2), cwd: process.cwd(), files: fs.readdirSync(process.cwd()).sort(), env: process.env,
+}) + "\\n");
+if (${options.npmFails === true}) { console.error("npm ERR! network down"); process.exit(1); }
+fs.mkdirSync(path.join("node_modules", "wrangler", "bin"), { recursive: true });
+fs.writeFileSync(path.join("node_modules", "wrangler", "bin", "wrangler.js"), ${JSON.stringify(fakeWrangler)});
+`,
+  );
+  const host = {
+    nodePath: process.execPath,
+    npm: (args: readonly string[]): [string, string[]] => [process.execPath, [fakeNpm, ...args]],
+    env: { ...process.env, GH_TOKEN: "ghp_not_for_wrangler" },
+  };
+  const entries = async () =>
+    (await readFile(log, "utf8").catch(() => ""))
+      .trim()
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => JSON.parse(line));
+  const cloudflare = realCloudflare(
+    { workerSource: WORKER_SOURCE, wranglerPackage: WRANGLER_PACKAGE, wranglerLock: WRANGLER_LOCK },
+    host,
+  );
+  return { cloudflare, entries, cleanUp: () => rm(dir, { recursive: true, force: true }) };
+}
+
+describe("realCloudflare", () => {
+  test("installs the carried project once, with install scripts off, then runs that wrangler", async () => {
+    const t = await fakeHost();
+    try {
+      expect(await t.cloudflare.accounts()).toEqual({
+        accounts: [{ id: "0123456789abcdef0123456789abcdef", name: "Mine" }],
+      });
+      await t.cloudflare.putSecret(
+        "0123456789abcdef0123456789abcdef",
+        "tallied-sign-in-stats",
+        "CLIENT_SECRET",
+        "s3cret",
+      );
+      const [install, whoami] = await t.entries();
+      expect(install.npm).toEqual(["ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
+      expect(install.files).toEqual(["package-lock.json", "package.json"]);
+      expect(whoami.args).toEqual(["whoami", "--json"]);
+      expect((await t.entries()).filter((e) => e.npm !== undefined)).toHaveLength(1);
+      await t.cloudflare.close();
+      expect(existsSync(install.cwd)).toBe(false);
+    } finally {
+      await t.cleanUp();
+    }
+  });
+
+  test("deploys from a private folder holding only the Worker and its config, removed afterwards", async () => {
+    const t = await fakeHost();
+    try {
+      const deployed = await t.cloudflare.deploy("0123456789abcdef0123456789abcdef", "tallied-sign-in-stats", {
+        OWNER_ID: "1",
+      });
+      expect(deployed).toEqual({ url: "https://tallied-sign-in-stats.octo-cat.workers.dev" });
+      const run = (await t.entries()).find((e) => e.args?.[0] === "deploy");
+      expect(run.files).toEqual(["worker.ts", "wrangler.json"]);
+      expect(existsSync(run.cwd)).toBe(false);
+      expect(run.env.CLOUDFLARE_ACCOUNT_ID).toBe("0123456789abcdef0123456789abcdef");
+      expect(run.env.WRANGLER_SEND_METRICS).toBe("false");
+    } finally {
+      await t.cloudflare.close();
+      await t.cleanUp();
+    }
+  });
+
+  test("a secret goes on stdin, never as an argument, and no GitHub token reaches npm or wrangler", async () => {
+    const t = await fakeHost();
+    try {
+      expect(await t.cloudflare.putSecret("0123456789abcdef0123456789abcdef", "w", "CLIENT_SECRET", "s3cret")).toBe(
+        true,
+      );
+      const entries = await t.entries();
+      const put = entries.find((e) => e.args?.[0] === "secret");
+      expect(put.args).toEqual(["secret", "put", "CLIENT_SECRET", "--name", "w"]);
+      expect(put.stdin).toBe("s3cret");
+      for (const entry of entries) expect(entry.env.GH_TOKEN).toBeUndefined();
+    } finally {
+      await t.cloudflare.close();
+      await t.cleanUp();
+    }
+  });
+
+  test("a login that isn't there, and an install that fails, are told apart", async () => {
+    const signedOut = await fakeHost({ whoami: '{"loggedIn":false}' });
+    const failing = await fakeHost({ npmFails: true });
+    try {
+      expect(await signedOut.cloudflare.accounts()).toEqual({ signedOut: true });
+      const answer = await failing.cloudflare.accounts();
+      expect("problem" in answer && answer.problem).toContain("npm couldn't install wrangler (exit 1):");
+      expect("problem" in answer && answer.problem).toContain("npm ERR! network down");
+      const deployed = await failing.cloudflare.deploy("0123456789abcdef0123456789abcdef", "w", {});
+      expect("problem" in deployed && deployed.problem).toContain("npm couldn't install wrangler");
+    } finally {
+      await signedOut.cloudflare.close();
+      await failing.cloudflare.close();
+      await signedOut.cleanUp();
+      await failing.cleanUp();
+    }
+  });
+
+  test("a deploy that prints no address, or fails, says which", async () => {
+    const quiet = await fakeHost({ deploy: "quiet" });
+    const failing = await fakeHost({ deploy: "fail" });
+    try {
+      expect(await quiet.cloudflare.deploy("0123456789abcdef0123456789abcdef", "w", {})).toEqual({
+        problem: "wrangler deployed the Worker but didn't print its workers.dev address.",
+      });
+      const failed = await failing.cloudflare.deploy("0123456789abcdef0123456789abcdef", "w", {});
+      expect("problem" in failed && failed.problem).toBe(
+        "wrangler couldn't deploy the Worker (exit 2):\n✘ [ERROR] no workers.dev subdomain",
+      );
+    } finally {
+      await quiet.cloudflare.close();
+      await failing.cloudflare.close();
+      await quiet.cleanUp();
+      await failing.cleanUp();
+    }
+  });
+
+  test("login asks only the scopes deploying needs", () => {
+    expect([...LOGIN_SCOPES]).toEqual(["account:read", "user:read", "workers:write", "workers_scripts:write"]);
   });
 });
