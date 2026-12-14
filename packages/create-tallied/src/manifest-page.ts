@@ -7,7 +7,7 @@
 // The code it takes still has to come back as this person's App with the permissions asked for (run-app.ts).
 
 import { createServer, type ServerResponse } from "node:http";
-import type { ManifestPage } from "./run-app.ts";
+import { CODE_SHAPE, type ManifestPage } from "./run-app.ts";
 
 /** How long to wait for the person to confirm the App in their browser. */
 export const WAIT_MS = 15 * 60_000;
@@ -76,7 +76,7 @@ export function manifestPage(waitMs = WAIT_MS): ManifestPage {
           if (url.pathname === "/") return send(res, 200, body);
           if (url.pathname !== "/callback") return send(res, 404, "");
           const given = url.searchParams.get("code");
-          if (url.searchParams.get("state") !== state || given === null || !/^[\w-]{1,100}$/.test(given))
+          if (url.searchParams.get("state") !== state || given === null || !CODE_SHAPE.test(given))
             return send(res, 400, "");
           res.on("finish", close);
           send(res, 200, DONE_PAGE);

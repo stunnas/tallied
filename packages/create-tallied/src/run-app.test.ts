@@ -164,12 +164,17 @@ describe("a half-stored run App", () => {
     });
 
   test("a lookup GitHub doesn't answer stops before anything", async () => {
-    const t = setUp();
-    t.github.fail = { match: /^GET .*\/secrets\/TALLIED_APP_KEY$/, status: 500 };
-    expect((await t.run()).error?.message).toBe(
-      "GitHub didn't say whether tallied-sources has the TALLIED_APP_KEY secret (500 Something went wrong).",
-    );
-    expect(t.pages).toEqual([]);
+    for (const [match, what] of [
+      [/^GET .*\/secrets\/TALLIED_APP_KEY$/, "the TALLIED_APP_KEY secret"],
+      [/^GET .*\/variables\/TALLIED_APP_CLIENT_ID$/, "the TALLIED_APP_CLIENT_ID variable"],
+    ] as const) {
+      const t = setUp();
+      t.github.fail = { match, status: 500 };
+      expect((await t.run()).error?.message).toBe(
+        `GitHub didn't say whether tallied-sources has ${what} (500 Something went wrong).`,
+      );
+      expect(t.pages).toEqual([]);
+    }
   });
 });
 
@@ -186,6 +191,13 @@ describe("when creating it doesn't go through, nothing is stored", () => {
     expect(error?.retry).toBe(true);
     expect(t.pages[0]?.closed).toBe(true);
     nothingStored(t);
+  });
+
+  test("a page that stops for another reason says so, not that time ran out", async () => {
+    const t = setUp({ code: new Error("listen EADDRINUSE") });
+    expect((await t.run()).error?.message).toBe(
+      "The page on this computer stopped before GitHub sent the code back: run this again to start over.",
+    );
   });
 
   test("a code that isn't one GitHub gives never reaches a request path", async () => {
@@ -215,13 +227,15 @@ describe("when creating it doesn't go through, nothing is stored", () => {
       nothingStored(t);
     });
 
-  test("an App owned by someone else", async () => {
-    const t = setUp();
-    Object.assign(t.github.madeApp, { owner: { login: "mallory", type: "User" } });
-    const { error } = await t.run();
-    expect(error?.message).toStartWith("The App GitHub sent back isn't owned by octo-cat: nothing was stored.");
-    expect(error?.retry).toBe(false);
-    nothingStored(t);
+  test("an App owned by someone else, or with no owner given", async () => {
+    for (const owner of [{ login: "mallory", type: "User" }, undefined]) {
+      const t = setUp();
+      Object.assign(t.github.madeApp, { owner });
+      const { error } = await t.run();
+      expect(error?.message).toStartWith("The App GitHub sent back isn't owned by octo-cat: nothing was stored.");
+      expect(error?.retry).toBe(false);
+      nothingStored(t);
+    }
   });
 
   test("an App with any other permissions than the four read-only ones", async () => {
@@ -248,6 +262,7 @@ describe("when storing it doesn't go through", () => {
       `add it as ${KEY_SECRET} and the client ID Iv23liClientId as ${CLIENT_ID_VARIABLE}`,
     );
     expect(error?.message).toContain(`then install it: ${INSTALL}`);
+    expect(error?.message).toContain("Don't run this again until both are added, or it makes a second App.");
     expect(error?.retry).toBe(true);
     expect(t.env()?.variables?.has(CLIENT_ID_VARIABLE) ?? false).toBe(false);
   });
@@ -274,6 +289,7 @@ describe("installing it", () => {
     const t = setUp({ answers: ["", "", "", ""], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
     expect(t.appRequests).toHaveLength(3);
+    expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
   });
 
   test("no terminal at the install prompt leaves it, saying where", async () => {

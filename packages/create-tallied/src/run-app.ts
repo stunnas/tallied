@@ -15,6 +15,7 @@
 import { createSign, randomBytes } from "node:crypto";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, field, reason } from "./github.ts";
+import { DETAILS_STEP, INSTALL_STEP } from "./guide.ts";
 
 export const KEY_ENVIRONMENT = "tallied-sources";
 export const CLIENT_ID_VARIABLE = "TALLIED_APP_CLIENT_ID";
@@ -23,11 +24,8 @@ export const KEY_SECRET = "TALLIED_APP_KEY";
 /** The run App's repository permissions: read-only, exactly the four the guide lists. */
 export const PERMISSIONS = { contents: "read", issues: "read", metadata: "read", pull_requests: "read" } as const;
 
-/** The guide's step for installing the App, which every message about a not-yet-installed App points to. */
-export const INSTALL_STEP = {
-  title: "Step 6: Install the App",
-  url: "https://github.com/stunnas/tallied/blob/main/template/README.md#step-6-install-the-app",
-} as const;
+/** The shape of a code GitHub gives back in the manifest flow: checked where it arrives and again before it's used. */
+export const CODE_SHAPE = /^[\w-]{1,100}$/;
 
 /** The manifest GitHub creates the run App from. */
 export function manifestFor(owner: string, repoUrl: string, redirectUrl: string): Record<string, unknown> {
@@ -97,7 +95,7 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
     const [has, missing] =
       variable.status === 200 ? [CLIENT_ID_VARIABLE, KEY_SECRET] : [KEY_SECRET, CLIENT_ID_VARIABLE];
     throw new SetupError(
-      `${KEY_ENVIRONMENT} has ${has} but not ${missing}: add ${missing} from the run App's page (Tallied's setup guide, Step 5), ` +
+      `${KEY_ENVIRONMENT} has ${has} but not ${missing}: add ${missing} from the run App's page (Tallied's setup guide, ${DETAILS_STEP.title}), ` +
         `install it (${INSTALL_STEP.title}), then run this again.`,
     );
   }
@@ -116,14 +114,18 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
   try {
     io.say(`If your browser doesn't open, go to ${page.url}`);
     await io.open(page.url);
-    code = await page.code.catch(() => {
-      throw new SetupError("The run App wasn't confirmed in the browser in time: run this again to start over.");
+    code = await page.code.catch((error: unknown) => {
+      throw new SetupError(
+        error instanceof Error && error.message === "timed out"
+          ? "The run App wasn't confirmed in the browser in time: run this again to start over."
+          : "The page on this computer stopped before GitHub sent the code back: run this again to start over.",
+      );
     });
   } finally {
     // The page is done once the code is in: nothing more should reach it.
     page.close();
   }
-  if (!/^[\w-]{1,100}$/.test(code)) throw new SetupError("The code GitHub sent back wasn't one it gives.");
+  if (!CODE_SHAPE.test(code)) throw new SetupError("The code GitHub sent back wasn't one it gives.");
   const made = await io.api("POST", `app-manifests/${code}/conversions`);
   if (made.status !== 201) throw new SetupError(`GitHub didn't create the run App (${reason(made)}).`);
   return store(io, owner, repo, made.body);
@@ -170,8 +172,8 @@ async function store(io: RunAppIo, owner: string, repo: string, body: unknown): 
   if (!(await io.setSecret(repo, KEY_ENVIRONMENT, KEY_SECRET, app.pem)))
     throw new SetupError(
       `gh couldn't store the run App's key, and it can't be fetched again. On the App's page (${app.settings}) generate a private key; ` +
-        `in ${KEY_ENVIRONMENT}, add it as ${KEY_SECRET} and the client ID ${app.clientId} as ${CLIENT_ID_VARIABLE} (Tallied's setup guide, Step 5); ` +
-        `then install it: ${install}`,
+        `in ${KEY_ENVIRONMENT}, add it as ${KEY_SECRET} and the client ID ${app.clientId} as ${CLIENT_ID_VARIABLE} (Tallied's setup guide, ${DETAILS_STEP.title}); ` +
+        `then install it: ${install}. Don't run this again until both are added, or it makes a second App.`,
     );
   const added = await io.api("POST", `repos/${repo}/environments/${KEY_ENVIRONMENT}/variables`, {
     name: CLIENT_ID_VARIABLE,
@@ -180,7 +182,7 @@ async function store(io: RunAppIo, owner: string, repo: string, body: unknown): 
   if (added.status !== 201)
     throw new SetupError(
       `GitHub didn't store the run App's client ID (${reason(added)}): add ${CLIENT_ID_VARIABLE} = ${app.clientId} to ${KEY_ENVIRONMENT} by hand ` +
-        `(Tallied's setup guide, Step 5), then install it: ${install}`,
+        `(Tallied's setup guide, ${DETAILS_STEP.title}), then install it: ${install}`,
     );
   io.say(`Stored its client ID and key in ${KEY_ENVIRONMENT}.`);
   return (await installed(io, owner, install, app.clientId, app.pem)) ? "installed" : "stored";

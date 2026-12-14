@@ -10,10 +10,10 @@
 import { createInterface } from "node:readline/promises";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, ghApi, run } from "./github.ts";
+import { FIRST_RUN, INSTALL_STEP, NEXT_STEP } from "./guide.ts";
 import { manifestPage } from "./manifest-page.ts";
-import { INSTALL_STEP, type RunAppIo } from "./run-app.ts";
+import type { RunAppIo } from "./run-app.ts";
 import { setUp } from "./steps.ts";
-import { FIRST_RUN, NEXT_STEP } from "./template.ts";
 
 export interface Options {
   readonly name?: string;

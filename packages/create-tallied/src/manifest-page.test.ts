@@ -75,17 +75,24 @@ describe("manifestPage", () => {
 
   test("stops itself once the code is in, so nothing more reaches it", async () => {
     const page = await manifestPage().start(STATE, manifest);
-    await fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url));
-    await page.code;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    await expect(fetch(page.url)).rejects.toThrow();
-    page.close();
+    try {
+      await fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url));
+      await page.code;
+      // The server stops once the callback's response has finished; give that a moment.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await expect(fetch(page.url)).rejects.toThrow();
+    } finally {
+      page.close();
+    }
   });
 
   test("gives up waiting for the code after its time limit, and stops", async () => {
     const page = await manifestPage(50).start(STATE, manifest);
-    await expect(page.code).rejects.toThrow("timed out");
-    await expect(fetch(page.url)).rejects.toThrow();
-    page.close();
+    try {
+      await expect(page.code).rejects.toThrow("timed out");
+      await expect(fetch(page.url)).rejects.toThrow();
+    } finally {
+      page.close();
+    }
   });
 });
