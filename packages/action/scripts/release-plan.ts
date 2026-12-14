@@ -40,12 +40,21 @@ export function latestTag(tags: readonly string[]): string | undefined {
 const SUBJECT = /^(\w+)(\([^)]*\))?(!)?: /;
 
 /**
+ * Scopes whose commits aren't the Action's: the setup command, `create-tallied`, is released on its own
+ * `create-tallied-v*` tags, so its features and fixes don't make an Action release.
+ */
+export const NOT_THE_ACTION = ["create-tallied"] as const;
+
+/**
  * The version after `current`, from the subjects of the commits since it: a feature (or anything breaking) raises the
- * minor number below 1.0 and the major from 1.0, a fix raises the patch, and nothing else is released. Undefined when
- * no commit is a feature or a fix.
+ * minor number below 1.0 and the major from 1.0, a fix raises the patch, and nothing else is released, nor a commit
+ * scoped to something released on its own (NOT_THE_ACTION). Undefined when no commit is a feature or a fix.
  */
 export function nextVersion(current: Version, subjects: readonly string[]): Version | undefined {
-  const types = subjects.map((subject) => SUBJECT.exec(subject)).filter((match) => match !== null);
+  const types = subjects
+    .map((subject) => SUBJECT.exec(subject))
+    .filter((match) => match !== null)
+    .filter((match) => !(NOT_THE_ACTION as readonly string[]).includes((match[2] ?? "").slice(1, -1)));
   const breaking = types.some((match) => match[3] === "!");
   const feature = types.some((match) => match[1] === "feat");
   const fix = types.some((match) => match[1] === "fix");
