@@ -1,0 +1,103 @@
+import { describe, expect, test } from "bun:test";
+import { FakeGitHub } from "./fake-github.ts";
+import { type Io, isTimezone, main, nameProblem, parseArgs } from "./main.ts";
+
+/** A terminal that answers from a list (undefined: no terminal), and GitHub in memory. */
+function io(answers: (string | undefined)[] = [], gh = true) {
+  const github = new FakeGitHub();
+  const asked: string[] = [];
+  const lines: string[] = [];
+  const fake: Io = {
+    ask: async (question) => {
+      asked.push(question);
+      return answers.shift();
+    },
+    say: (line) => lines.push(line),
+    api: github.api,
+    localZone: () => "America/Chicago",
+    hasGh: async () => gh,
+  };
+  return { fake, github, asked, lines, out: () => lines.join("\n") };
+}
+
+describe("parseArgs", () => {
+  test("takes a name, --timezone and --yes", () => {
+    expect(parseArgs([])).toEqual({ ok: true, options: { yes: false } });
+    expect(parseArgs(["mine", "--timezone", "Asia/Tokyo", "-y"])).toEqual({
+      ok: true,
+      options: { name: "mine", timezone: "Asia/Tokyo", yes: true },
+    });
+  });
+
+  test("refuses an unknown option, a second name and --timezone with nothing after it", () => {
+    expect(parseArgs(["--force"])).toEqual({ ok: false, problem: "Unknown option --force." });
+    expect(parseArgs(["a", "b"])).toEqual({ ok: false, problem: "One repo name only: got a and b." });
+    expect(parseArgs(["--timezone"]).ok).toBe(false);
+  });
+});
+
+describe("checks", () => {
+  test("a repo name GitHub takes", () => {
+    for (const name of ["stats", "my.stats", "a_b-c", "x".repeat(100)]) expect(nameProblem(name)).toBeUndefined();
+    for (const name of ["", "my stats", "a/b", "x".repeat(101), ".", ".."]) expect(nameProblem(name)).toBeString();
+  });
+
+  test("a time zone this computer knows", () => {
+    expect(isTimezone("Europe/Berlin")).toBe(true);
+    expect(isTimezone("UTC")).toBe(true);
+    expect(isTimezone("Mars/Olympus")).toBe(false);
+    expect(isTimezone("")).toBe(false);
+  });
+});
+
+describe("main", () => {
+  test("asks the name and the time zone, taking the defaults on blank answers, and sets up", async () => {
+    const t = io(["", ""]);
+    expect(await main([], t.fake)).toBe(0);
+    expect(t.asked).toEqual(["Repo name (stats): ", "Time zone for counting days (America/Chicago): "]);
+    expect(t.github.repos.get("octo-cat/stats")?.files.get("tallied.yml")).toContain("timezone: America/Chicago");
+    expect(t.out()).toContain(
+      "Done so far: octo-cat/stats, publishing to https://octo-cat.github.io/stats/ once it runs.",
+    );
+    expect(t.out()).toContain("#step-4-create-your-github-app");
+  });
+
+  test("asks again after a name or zone it can't use", async () => {
+    const t = io(["my stats", "tallied", "Nowhere/Here", "Asia/Tokyo"]);
+    expect(await main([], t.fake)).toBe(0);
+    expect(t.asked).toHaveLength(4);
+    expect(t.github.repos.has("octo-cat/tallied")).toBe(true);
+    expect(t.github.repos.get("octo-cat/tallied")?.files.get("tallied.yml")).toContain("timezone: Asia/Tokyo");
+  });
+
+  test("asks nothing given on the command line, or with --yes, or with no terminal", async () => {
+    for (const args of [["mine", "--timezone", "UTC"], ["--yes"], []]) {
+      const t = io([undefined, undefined]);
+      expect(await main(args, t.fake)).toBe(0);
+      expect(t.asked.length).toBe(args.length === 0 ? 2 : 0);
+    }
+  });
+
+  test("stops on a name or zone given on the command line that it can't use, without asking", async () => {
+    const t = io();
+    expect(await main(["my stats"], t.fake)).toBe(1);
+    expect(await main(["--timezone", "Mars/Olympus", "-y"], t.fake)).toBe(1);
+    expect(t.asked).toEqual([]);
+    expect(t.github.writes).toEqual([]);
+  });
+
+  test("without gh, says how to get it and does nothing else", async () => {
+    const t = io([], false);
+    expect(await main([], t.fake)).toBe(1);
+    expect(t.out()).toContain("https://cli.github.com");
+    expect(t.asked).toEqual([]);
+  });
+
+  test("a setup problem is printed with how to carry on, and exits 1", async () => {
+    const t = io(["", ""]);
+    t.github.type = "Organization";
+    expect(await main([], t.fake)).toBe(1);
+    expect(t.out()).toContain("isn't a personal account");
+    expect(t.out()).toContain("running this again picks up where it stopped");
+  });
+});
