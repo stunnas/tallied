@@ -33,6 +33,9 @@
       "bin": {
         "create-tallied": "dist/index.js",
       },
+      "dependencies": {
+        "@tallied/core": "workspace:*",
+      },
     },
     "packages/dashboard": {
       "name": "@tallied/dashboard",

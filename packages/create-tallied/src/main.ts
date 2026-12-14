@@ -1,13 +1,14 @@
 // `npm create tallied`: asks for the repo's name and the time zone, then runs the setup's steps (steps.ts).
 //
-//   npm create tallied [name] [-- --timezone <zone>] [--yes]
+//   npm create tallied [name] -- [--timezone <zone>] [--yes]
 //
-// A name given on the command line isn't asked for; --yes takes the defaults for anything not given, as does a run
-// with no terminal to ask in.
+// (npm keeps options before `--` for itself.) A name given on the command line isn't asked for; --yes takes the
+// defaults for anything not given, as does a run with no terminal to ask in. --timezone=<zone> works too.
 
 import { createInterface } from "node:readline/promises";
 import { type Api, ghApi, run } from "./github.ts";
 import { SetupError, setUp } from "./steps.ts";
+import { NEXT_STEP } from "./template.ts";
 
 export interface Options {
   readonly name?: string;
@@ -28,9 +29,10 @@ export function parseArgs(args: readonly string[]): Parsed {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
     if (arg === "--yes" || arg === "-y") yes = true;
-    else if (arg === "--timezone") {
-      timezone = args[++i];
-      if (timezone === undefined) return { ok: false, problem: "--timezone needs a zone, such as Europe/Berlin." };
+    else if (arg === "--timezone" || arg.startsWith("--timezone=")) {
+      timezone = arg === "--timezone" ? args[++i] : arg.slice("--timezone=".length);
+      if (timezone === undefined || timezone === "")
+        return { ok: false, problem: "--timezone needs a zone, such as Europe/Berlin." };
     } else if (arg.startsWith("-")) return { ok: false, problem: `Unknown option ${arg}.` };
     else if (name === undefined) name = arg;
     else return { ok: false, problem: `One repo name only: got ${name} and ${arg}.` };
@@ -95,14 +97,18 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
   try {
     const done = await setUp({ api: io.api, name, timezone: zone, say: io.say });
     io.say("");
-    io.say(`Done so far: ${done.repo}, publishing to ${done.site} once it runs.`);
-    io.say("Still by hand for now: the run App, its key and the first run (Tallied's setup guide, steps 4 to 7):");
-    io.say("https://github.com/stunnas/tallied/blob/main/template/README.md#step-4-create-your-github-app");
+    io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
+    io.say(
+      "Still by hand for now: the run App, its key, the first run and its approval, then the cards on your profile.",
+    );
+    io.say(`Carry on from Tallied's setup guide, ${NEXT_STEP.title}: ${NEXT_STEP.url}`);
+    io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
     return 0;
   } catch (error) {
     if (!(error instanceof SetupError)) throw error;
     io.say(error.message);
-    io.say("Nothing done so far is undone; running this again picks up where it stopped.");
+    if (error.retry)
+      io.say("Nothing done so far is undone; once that's fixed, running this again carries on from there.");
     return 1;
   }
 }

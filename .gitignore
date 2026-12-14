@@ -20,7 +20,7 @@ node_modules/
 .dev.vars*
 .wrangler/
 
-# The setup command's bundle, built by its publish workflow, not committed
+# The setup command's bundle, built by packages/create-tallied/scripts/build.ts, not committed
 packages/create-tallied/dist/
 
 # Playwright's output from the dashboard's browser tests (bun run e2e)

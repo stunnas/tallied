@@ -23,21 +23,55 @@ export interface Ran {
   readonly stderr: string;
 }
 
-/** Runs a program with its arguments as an array, writing input to its stdin; never through a shell. */
-export function run(program: string, args: readonly string[], input?: string): Promise<Ran> {
+/** How long one gh call may take before it's stopped: GitHub answers in seconds, so this is only for a hung gh. */
+export const RUN_TIMEOUT_MS = 120_000;
+
+/** The exit code `run` gives a program that couldn't be started, as a shell does for one it can't find. */
+export const NOT_STARTED = 127;
+
+/**
+ * Runs a program with its arguments as an array, writing input to its stdin; never through a shell. A program that
+ * can't start gives NOT_STARTED, and one that runs past the time limit is stopped and gives its signal's failure.
+ */
+export function run(
+  program: string,
+  args: readonly string[],
+  input?: string,
+  timeoutMs = RUN_TIMEOUT_MS,
+): Promise<Ran> {
   return new Promise((resolve) => {
-    const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], timeout: timeoutMs });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
+    let settled = false;
+    const settle = (ran: Ran) => {
+      if (!settled) resolve(ran);
+      settled = true;
+    };
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
-    child.on("error", (error) => resolve({ code: 127, stdout: "", stderr: error.message }));
+    child.on("error", (error) => settle({ code: NOT_STARTED, stdout: "", stderr: error.message }));
     child.on("close", (code) =>
-      resolve({ code: code ?? 1, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(err).toString() }),
+      settle({ code: code ?? 1, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(err).toString() }),
     );
+    // A program that exits (or never starts) before reading its input makes writing it fail with EPIPE; 'close' or
+    // 'error' above already settles the result, so that write error is ignored.
+    child.stdin.on("error", () => {});
     child.stdin.end(input ?? "");
   });
 }
+
+/** gh ran but gave no HTTP answer: it isn't signed in (exit 4), couldn't reach GitHub, or isn't the gh expected. */
+export class NoAnswer extends Error {
+  readonly exitCode: number;
+  constructor(exitCode: number, request: string) {
+    super(`gh api ${request} gave no HTTP answer (exit ${exitCode}).`);
+    this.exitCode = exitCode;
+  }
+}
+
+/** gh's exit code when it has no login to use. */
+export const GH_NOT_SIGNED_IN = 4;
 
 /** The Api over `gh api`. */
 export function ghApi(runner: typeof run = run): Api {
@@ -46,7 +80,7 @@ export function ghApi(runner: typeof run = run): Api {
     if (body !== undefined) args.push("--input", "-");
     const ran = await runner("gh", args, body === undefined ? undefined : JSON.stringify(body));
     const answer = parseIncluded(ran.stdout);
-    if (answer === undefined) throw new Error(`gh api ${method} ${path} gave no HTTP answer (exit ${ran.code}).`);
+    if (answer === undefined) throw new NoAnswer(ran.code, `${method} ${path}`);
     return answer;
   };
 }

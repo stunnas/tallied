@@ -1,7 +1,7 @@
-// The template every new repo gets: the four files the template's guide has a site copy (template/README.md → Step 1),
-// built into the command when it's bundled (Bun inlines each text import), so nothing is fetched at setup time and a
-// release's command carries the template pinned to that release's Action. The repo's README is written here, pointing
-// to the guide, rather than copied: the guide is for setting up by hand.
+// The template every new repo gets: the four files the guide asks a site to copy (template/README.md → Step 1), built
+// into the command when it's bundled (Bun inlines each text import), so nothing is fetched at setup time and a
+// release's command carries the template pinned to that release's Action. The repo's README is written here instead of
+// copied, since the guide is for setting up by hand.
 
 import dependabot from "../../../template/.github/dependabot.yml" with { type: "text" };
 import freshness from "../../../template/.github/workflows/freshness.yml" with { type: "text" };
@@ -16,13 +16,19 @@ export interface TemplateFile {
 /** The config file's path, the one file the command changes (its time zone). */
 export const CONFIG_PATH = "tallied.yml";
 
-/** The template's files, workflows first so the config's first commit doesn't run anything half set up. */
+/** The template's files, tallied.yml first: it marks a repo as Tallied's, so a setup that stops after it can carry on. */
 export const TEMPLATE: readonly TemplateFile[] = [
+  { path: CONFIG_PATH, text: config },
   { path: ".github/workflows/tallied.yml", text: daily },
   { path: ".github/workflows/freshness.yml", text: freshness },
   { path: ".github/dependabot.yml", text: dependabot },
-  { path: CONFIG_PATH, text: config },
 ];
+
+/** Where the guide carries on from once the command is done: the steps it doesn't do yet. */
+export const NEXT_STEP = {
+  title: "Step 4: Create your GitHub App",
+  url: "https://github.com/stunnas/tallied/blob/main/template/README.md#step-4-create-your-github-app",
+} as const;
 
 /** The repo's README: what it is, where its site is, and where the guide is. */
 export function readmeFor(owner: string, site: string): TemplateFile {
@@ -35,6 +41,9 @@ export function readmeFor(owner: string, site: string): TemplateFile {
       `activity and publishes it to ${site}, and \`.github/workflows/freshness.yml\` fails if that stops. Settings live in`,
       "[`tallied.yml`](tallied.yml); [Tallied's setup guide](https://github.com/stunnas/tallied/blob/main/template/README.md)",
       "explains approving changes, adding sources and keeping it safe.",
+      "",
+      `Not publishing yet? The setup isn't finished: carry on from the guide's [${NEXT_STEP.title}](${NEXT_STEP.url}). Until`,
+      "then the daily run fails, and so does the freshness alarm.",
       "",
     ].join("\n"),
   };

@@ -23,6 +23,7 @@ function io(answers: (string | undefined)[] = [], gh = true) {
 describe("parseArgs", () => {
   test("takes a name, --timezone and --yes", () => {
     expect(parseArgs([])).toEqual({ ok: true, options: { yes: false } });
+    expect(parseArgs(["--timezone=Asia/Tokyo"])).toEqual({ ok: true, options: { timezone: "Asia/Tokyo", yes: false } });
     expect(parseArgs(["mine", "--timezone", "Asia/Tokyo", "-y"])).toEqual({
       ok: true,
       options: { name: "mine", timezone: "Asia/Tokyo", yes: true },
@@ -33,6 +34,7 @@ describe("parseArgs", () => {
     expect(parseArgs(["--force"])).toEqual({ ok: false, problem: "Unknown option --force." });
     expect(parseArgs(["a", "b"])).toEqual({ ok: false, problem: "One repo name only: got a and b." });
     expect(parseArgs(["--timezone"]).ok).toBe(false);
+    expect(parseArgs(["--timezone="]).ok).toBe(false);
   });
 });
 
@@ -56,10 +58,11 @@ describe("main", () => {
     expect(await main([], t.fake)).toBe(0);
     expect(t.asked).toEqual(["Repo name (stats): ", "Time zone for counting days (America/Chicago): "]);
     expect(t.github.repos.get("octo-cat/stats")?.files.get("tallied.yml")).toContain("timezone: America/Chicago");
+    expect(t.out()).toContain("Done so far: octo-cat/stats, which will publish to https://octo-cat.github.io/stats/.");
     expect(t.out()).toContain(
-      "Done so far: octo-cat/stats, publishing to https://octo-cat.github.io/stats/ once it runs.",
+      "Step 4: Create your GitHub App: https://github.com/stunnas/tallied/blob/main/template/README.md#step-4-create-your-github-app",
     );
-    expect(t.out()).toContain("#step-4-create-your-github-app");
+    expect(t.out()).toContain("the daily run fails, and so does the freshness alarm");
   });
 
   test("asks again after a name or zone it can't use", async () => {
@@ -93,11 +96,25 @@ describe("main", () => {
     expect(t.asked).toEqual([]);
   });
 
-  test("a setup problem is printed with how to carry on, and exits 1", async () => {
+  test("a setup problem worth retrying is printed with how to carry on, and exits 1", async () => {
+    const t = io(["", ""]);
+    t.github.fail = { match: /^POST .*\/pages$/, status: 500 };
+    expect(await main([], t.fake)).toBe(1);
+    expect(t.out()).toContain("GitHub didn't turn on Pages");
+    expect(t.out()).toContain("once that's fixed, running this again carries on from there");
+  });
+
+  test("a refusal another run won't change says only what to do", async () => {
     const t = io(["", ""]);
     t.github.type = "Organization";
     expect(await main([], t.fake)).toBe(1);
     expect(t.out()).toContain("isn't a personal account");
-    expect(t.out()).toContain("running this again picks up where it stopped");
+    expect(t.out()).not.toContain("running this again");
+  });
+
+  test("an unexpected error isn't swallowed: the entry point reports it", async () => {
+    const t = io(["", ""]);
+    const fake = { ...t.fake, api: async () => Promise.reject(new TypeError("boom")) };
+    await expect(main([], fake)).rejects.toThrow("boom");
   });
 });

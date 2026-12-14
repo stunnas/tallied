@@ -1,5 +1,5 @@
-// Builds the command's bundle, dist/index.js: one file for Node, with the template inlined (src/template.ts) and no
-// dependencies. dist/ isn't committed; the publish workflow builds it.
+// Builds the command's bundle, dist/index.js: one file for Node, with the template inlined (src/template.ts) and, of
+// this repo's packages, only core's pages-site module. dist/ isn't committed: build it with this script.
 //
 // Usage: bun packages/create-tallied/scripts/build.ts (from the repo root)
 
