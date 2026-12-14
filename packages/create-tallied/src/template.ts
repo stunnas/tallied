@@ -30,6 +30,12 @@ export const NEXT_STEP = {
   url: "https://github.com/stunnas/tallied/blob/main/template/README.md#step-4-create-your-github-app",
 } as const;
 
+/** Where the guide carries on from once the command has made the run App too. */
+export const FIRST_RUN = {
+  title: "Step 7: Run it and approve",
+  url: "https://github.com/stunnas/tallied/blob/main/template/README.md#step-7-run-it-and-approve",
+} as const;
+
 /** The repo's README: what it is, where its site is, and where the guide is. */
 export function readmeFor(owner: string, site: string): TemplateFile {
   return {
@@ -42,7 +48,8 @@ export function readmeFor(owner: string, site: string): TemplateFile {
       "[`tallied.yml`](tallied.yml); [Tallied's setup guide](https://github.com/stunnas/tallied/blob/main/template/README.md)",
       "explains approving changes, adding sources and keeping it safe.",
       "",
-      `Not publishing yet? The setup isn't finished: carry on from the guide's [${NEXT_STEP.title}](${NEXT_STEP.url}). Until`,
+      "Not publishing yet? The setup isn't finished: run Tallied's setup command again, which carries on where it stopped and",
+      `says what's left, or follow the guide from [${NEXT_STEP.title}](${NEXT_STEP.url}) for the steps not done yet. Until`,
       "then the daily run fails, and so does the freshness alarm.",
       "",
     ].join("\n"),

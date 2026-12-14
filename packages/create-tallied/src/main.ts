@@ -6,9 +6,11 @@
 // defaults for anything not given, as does a run with no terminal to ask in. --timezone=<zone> works too.
 
 import { createInterface } from "node:readline/promises";
-import { type Api, ghApi, run } from "./github.ts";
+import { type Answer, type Api, ghApi, run } from "./github.ts";
+import { manifestPage } from "./manifest-page.ts";
+import type { RunAppIo } from "./run-app.ts";
 import { SetupError, setUp } from "./steps.ts";
-import { NEXT_STEP } from "./template.ts";
+import { FIRST_RUN, NEXT_STEP } from "./template.ts";
 
 export interface Options {
   readonly name?: string;
@@ -68,6 +70,8 @@ export interface Io {
   readonly localZone: () => string;
   /** Whether gh is installed. */
   readonly hasGh: () => Promise<boolean>;
+  /** What creating the run App needs beyond the API (run-app.ts); left out, the run App is left for by hand. */
+  readonly runApp?: Omit<RunAppIo, "api" | "say" | "ask">;
 }
 
 /** Runs the command; the exit code is 0 when set up, 1 when not. */
@@ -95,13 +99,22 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
   );
   if (zone === undefined) return 1;
   try {
-    const done = await setUp({ api: io.api, name, timezone: zone, say: io.say });
+    const done = await setUp({
+      api: io.api,
+      name,
+      timezone: zone,
+      say: io.say,
+      ...(io.runApp === undefined ? {} : { runApp: { ...io.runApp, ask: io.ask } }),
+    });
     io.say("");
     io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
+    const next = done.runApp ? FIRST_RUN : NEXT_STEP;
     io.say(
-      "Still by hand for now: the run App, its key, the first run and its approval, then the cards on your profile.",
+      done.runApp
+        ? "Still by hand for now: the first run and its approval, then the cards on your profile."
+        : "Still by hand for now: the run App, its key, the first run and its approval, then the cards on your profile.",
     );
-    io.say(`Carry on from Tallied's setup guide, ${NEXT_STEP.title}: ${NEXT_STEP.url}`);
+    io.say(`Carry on from Tallied's setup guide, ${next.title}: ${next.url}`);
     io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
     return 0;
   } catch (error) {
@@ -151,5 +164,41 @@ export function realIo(): Io {
     api: ghApi(),
     localZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     hasGh: async () => (await run("gh", ["--version"])).code === 0,
+    runApp: {
+      open: openInBrowser,
+      page: manifestPage(),
+      // The value goes to gh on stdin, never as an argument, so it isn't in the process list.
+      setSecret: async (repo, environment, name, value) =>
+        (await run("gh", ["secret", "set", name, "--env", environment, "--repo", repo], value)).code === 0,
+      appApi: appRequest,
+      now: () => new Date(),
+    },
   };
+}
+
+/** Opens a page in the default browser, best effort: the address is printed too. No shell parses it. */
+async function openInBrowser(url: string): Promise<void> {
+  if (!url.startsWith("https://") && !url.startsWith("http://127.0.0.1:")) return;
+  if (process.platform === "darwin") await run("open", [url]);
+  else if (process.platform === "win32") await run("rundll32", ["url.dll,FileProtocolHandler", url]);
+  else await run("xdg-open", [url]);
+}
+
+/** A request to GitHub's API as the App, with a token it signed; never through gh, which would send its own login. */
+async function appRequest(jwt: string, path: string): Promise<Answer> {
+  const response = await fetch(`https://api.github.com/${path}`, {
+    headers: {
+      accept: "application/vnd.github+json",
+      authorization: `Bearer ${jwt}`,
+      "x-github-api-version": "2022-11-28",
+    },
+    signal: AbortSignal.timeout(30_000),
+  });
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
+  return { status: response.status, headers: new Map(), body };
 }

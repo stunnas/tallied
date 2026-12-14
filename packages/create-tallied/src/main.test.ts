@@ -117,4 +117,29 @@ describe("main", () => {
     const fake = { ...t.fake, api: async () => Promise.reject(new TypeError("boom")) };
     await expect(main([], fake)).rejects.toThrow("boom");
   });
+
+  test("with the run App made too, the last lines carry on from the first run", async () => {
+    const t = io(["", "", "", ""]);
+    const fake: Io = {
+      ...t.fake,
+      runApp: {
+        open: async () => {},
+        page: {
+          async start(_state, manifest) {
+            manifest("http://127.0.0.1:1/callback");
+            return { url: "http://127.0.0.1:1/", code: Promise.resolve("the-code"), close: () => {} };
+          },
+        },
+        setSecret: async () => true,
+        appApi: async () => ({ status: 200, headers: new Map(), body: [{ account: { login: "octo-cat" } }] }),
+        now: () => new Date(),
+      },
+    };
+    expect(await main([], fake)).toBe(0);
+    expect(t.out()).toContain("Created the run App octo-cat-tallied.");
+    expect(t.out()).toContain("Still by hand for now: the first run and its approval, then the cards on your profile.");
+    expect(t.out()).toContain(
+      "Step 7: Run it and approve: https://github.com/stunnas/tallied/blob/main/template/README.md#step-7-run-it-and-approve",
+    );
+  });
 });
