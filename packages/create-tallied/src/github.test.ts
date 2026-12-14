@@ -84,6 +84,11 @@ describe("run", () => {
     expect(ran.code).toBe(3);
   });
 
+  test("a program killed by another signal is a plain failure, not a timeout", async () => {
+    const ran = await run(process.execPath, ["-e", "process.kill(process.pid, 'SIGKILL')"]);
+    expect(ran.code).toBe(1);
+  });
+
   test("stops a program that runs past the time limit, giving TIMED_OUT", async () => {
     const ran = await run(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], undefined, 200);
     expect(ran.code).toBe(TIMED_OUT);

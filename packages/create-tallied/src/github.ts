@@ -56,7 +56,8 @@ export function run(
     child.on("error", (error) => settle({ code: NOT_STARTED, stdout: "", stderr: error.message }));
     child.on("close", (code, signal) =>
       settle({
-        code: code ?? (signal === null ? 1 : TIMED_OUT),
+        // The time limit stops the program with SIGTERM (spawn's default killSignal); any other signal is a plain failure.
+        code: code ?? (signal === "SIGTERM" ? TIMED_OUT : 1),
         stdout: Buffer.concat(out).toString(),
         stderr: Buffer.concat(err).toString(),
       }),
