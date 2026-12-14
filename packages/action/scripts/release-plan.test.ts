@@ -162,12 +162,15 @@ describe("the template's pins of the Action", () => {
     expect(templatePinProblems((name) => files[name] ?? "", expected)).toEqual([]);
   });
 
-  test("every template workflow runs on a schedule, so each has one keepalive, which re-enables that workflow", () => {
+  test("the daily workflow's keepalive re-enables every template workflow, and no other workflow has one", () => {
     const dir = new URL("../../../template/.github/workflows/", import.meta.url);
-    for (const name of readdirSync(dir)) {
-      const enabled = [...readFileSync(new URL(name, dir), "utf8").matchAll(/actions\/workflows\/([^/\s"]+)\/enable/g)];
-      expect(enabled.map((m) => m[1])).toEqual([name]);
-    }
+    const enabled = (name: string) =>
+      [...readFileSync(new URL(name, dir), "utf8").matchAll(/actions\/workflows\/([^/\s"]+)\/enable/g)].map(
+        (m) => m[1],
+      );
+    const names = readdirSync(dir).sort();
+    expect(new Set(enabled("tallied.yml"))).toEqual(new Set(names));
+    for (const name of names.filter((name) => name !== "tallied.yml")) expect(enabled(name)).toEqual([]);
   });
 
   test("lists every template workflow that pins the Action", () => {

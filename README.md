@@ -494,7 +494,8 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
   the leak test, the card check and the data file's size limit; the job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
-- `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs.
+- `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs, and
+  the freshness alarm (below) when GitHub paused it for inactivity.
 
 A third command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
 read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
@@ -506,7 +507,7 @@ by hand or failing where nobody looks, gets noticed. The template carries one, `
 describes it under "Keeping it safe".
 
 Living in the same repo, it can't catch what stops both workflows: a stolen sign-in token with Actions write turning
-them off, or GitHub's 60-day pause for quiet repos if the keepalive jobs don't prevent it (GitHub doesn't document
+them off, or GitHub's 60-day pause for quiet repos if the keepalive doesn't prevent it (GitHub doesn't document
 that re-enabling resets the pause). A
 check from another repo catches both: `packages/action/scripts/freshness.ts` with `packages/action/src/age.ts` beside it
 at the same paths (the script imports it), run on a schedule from a repo of your own and pointed at your site, as this

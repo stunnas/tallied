@@ -2,7 +2,8 @@
 # can't be read, or isn't there yet (before your first run), so GitHub emails whoever last changed this file's
 # schedule. It catches the daily Tallied workflow stopping quietly: turned off, or failing where nobody looks. It can't
 # catch what stops both workflows, since both live in this repo: a stolen sign-in token with Actions write turning both
-# off, or GitHub pausing schedules in a quiet repo if the keepalive jobs don't prevent it.
+# off, or GitHub pausing schedules in a quiet repo if the keepalive doesn't prevent it. tallied.yml's keepalive job
+# turns this workflow back on if GitHub pauses it.
 name: Freshness alarm
 
 on:
@@ -25,20 +26,3 @@ jobs:
         with:
           command: freshness
           token: ${{ github.token }}
-
-  # Scheduled workflows pause after 60 days without repo activity. Re-enabling this workflow on each scheduled run may
-  # keep its schedule from pausing, as tallied.yml's keepalive does for that one (keep the two in step); GitHub doesn't
-  # document it.
-  keepalive:
-    name: Keep the schedule on
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write # re-enables this workflow
-    steps:
-      - name: Re-enable this workflow
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh api --method PUT "repos/$REPO/actions/workflows/freshness.yml/enable" --silent

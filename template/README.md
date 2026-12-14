@@ -280,7 +280,7 @@ level publish more (the Tallied README's "Private work" lists which versions did
   changed that file's schedule, which is you if you added the file. Set up before this file existed? Add it the same
   way as in step 1; it needs no secret and no setting. It catches the daily workflow stopping quietly, turned off or
   failing. It can't catch what stops both workflows, since both live in this repo: a stolen sign-in token with Actions
-  write turning both off, or GitHub's 60-day pause for quiet repos if the keepalive jobs don't prevent it. Before your
+  write turning both off, or GitHub's 60-day pause for quiet repos if the daily workflow's keepalive doesn't prevent it. Before your
   first run it fails, as there's nothing to check yet; run **Freshness alarm** by hand after step 7 to see it pass.
 - **Other branches.** With the branch limits from steps 2 and 3, a run started from any other branch stops before it
   reads anything. That protects your key and tokens only while none of them is also a repository secret, which a
