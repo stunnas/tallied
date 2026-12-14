@@ -269,8 +269,7 @@ environments, which it limits to that branch when it makes them; in existing one
 timer, and names any other branch or tag they also allow. Each step checks what's there first, so running it again
 finishes a setup that stopped and changes nothing that's done; it never overwrites a file, and it refuses an existing
 repo that isn't a Tallied repo, or a name GitHub follows to one renamed or moved. The template is built into the
-bundle from `template/`. What it doesn't do yet (the run App, its key, the first run) its last lines say, with a link
-to where the guide carries on.
+bundle from `template/`. Its last lines say what it doesn't do yet, with a link to where the guide carries on.
 
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
@@ -783,7 +782,7 @@ Action to a release's commit: the `uses:` comments in `template/.github/workflow
 
 A release follows every merged fix or feature, so a site is never left waiting on one; docs, tests and chores wait
 for the next. These are the Action's releases: the setup command's commits (scope `create-tallied`) don't make one,
-since the command is released on its own. While Tallied is below 1.0, a feature raises the middle number (0.6.0 to 0.7.0), a fix the last (0.6.0
+since the command will be released on its own. While Tallied is below 1.0, a feature raises the middle number (0.6.0 to 0.7.0), a fix the last (0.6.0
 to 0.6.1), and anything marked breaking with `!` (`feat!:`, `fix!:`, even `docs!:`) the middle one too. [CHANGELOG.md](CHANGELOG.md) lists each
 release's changes:
 

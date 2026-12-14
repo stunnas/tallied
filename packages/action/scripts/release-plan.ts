@@ -40,10 +40,10 @@ export function latestTag(tags: readonly string[]): string | undefined {
 const SUBJECT = /^(\w+)(\([^)]*\))?(!)?: /;
 
 /**
- * Scopes whose commits aren't the Action's: the setup command, `create-tallied`, is released on its own
- * `create-tallied-v*` tags, so its features and fixes don't make an Action release.
+ * Scopes whose commits aren't the Action's: the setup command, `create-tallied`, will be released on its own
+ * (`create-tallied-v*` tags, which latestTag already skips), so its features and fixes don't make an Action release.
  */
-export const NOT_THE_ACTION = ["create-tallied"] as const;
+const NOT_THE_ACTION = ["create-tallied"] as const;
 
 /**
  * The version after `current`, from the subjects of the commits since it: a feature (or anything breaking) raises the
