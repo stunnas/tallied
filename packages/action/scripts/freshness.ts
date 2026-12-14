@@ -7,13 +7,14 @@
 // each day, so a file more than MAX_HOURS old means at least one daily run didn't publish: the workflow is off, failing,
 // or GitHub skipped it. A file it can't read, or that has no usable `generatedAt`, fails too.
 //
-// The age rule is the Action's own (src/freshness.ts), which the template's alarm runs inside each site's repo.
+// The age rule is the one the Action's freshness command uses (src/age.ts, which imports nothing, so the workflow's
+// sparse checkout carries it beside this script).
 //
 // Usage: TALLIED_FRESHNESS_URL=https://<owner>.github.io/<repo>/tallied.json bun packages/action/scripts/freshness.ts
 
-import { type Freshness, judgeAge, MAX_HOURS } from "../src/freshness.ts";
+import { type Freshness, judgeAge, MAX_HOURS } from "../src/age.ts";
 
-export { type Freshness, MAX_HOURS };
+export { MAX_HOURS };
 
 /** The largest data file read, in bytes; a real one is a few megabytes at most. Reading stops past it. */
 export const MAX_BYTES = 16 * 1024 * 1024;

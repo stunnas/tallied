@@ -34,12 +34,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: packages/action/scripts/freshness.ts
+          sparse-checkout: |
+            packages/action/scripts/freshness.ts
+            packages/action/src/age.ts
           sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      # The script imports nothing outside Bun, so nothing is installed.
+      # The script imports only src/age.ts, which imports nothing, so nothing is installed.
       - name: Check the site's tallied.json is fresh
         env:
           TALLIED_FRESHNESS_URL: ${{ vars.TALLIED_FRESHNESS_URL }}

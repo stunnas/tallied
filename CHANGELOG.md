@@ -13,7 +13,8 @@ by `bun run release` from its commits.
 ### Added
 
 - `command: freshness`, for a freshness alarm workflow: it fails when your site's `tallied.json` was published more than
-  36 hours ago, so GitHub emails you when the daily run stops quietly
+  36 hours ago, so GitHub emails whoever last changed the alarm's schedule when the daily run stops quietly. The
+  README's "The Action" shows the job; the template's own alarm workflow follows in a later release
   ([#110](https://github.com/stunnas/tallied/pull/110))
 
 ## v0.7.0

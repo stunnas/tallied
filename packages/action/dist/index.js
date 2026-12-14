@@ -33254,7 +33254,7 @@ function signInFile(address) {
 ` } };
 }
 
-// packages/action/src/freshness.ts
+// packages/action/src/age.ts
 var MAX_HOURS = 36;
 function judgeAge(generatedAt, now, maxHours = MAX_HOURS) {
   const at = typeof generatedAt === "string" ? Date.parse(generatedAt) : Number.NaN;
@@ -33271,6 +33271,8 @@ function judgeAge(generatedAt, now, maxHours = MAX_HOURS) {
   }
   return { ok: true, hours };
 }
+
+// packages/action/src/freshness.ts
 async function checkOwnSite(input, now) {
   const baseline = await fetchBaseline(input);
   if (baseline.outcome === "failed")
@@ -36205,13 +36207,7 @@ async function main(wf = workflow(), env = process.env, outside = {}) {
 async function freshness(wf, env, outside, now, inputs) {
   if (inputs.token === "")
     throw new Error("freshness needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
-  const result = await checkOwnSite({
-    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
-    repository: inputs.repository,
-    token: inputs.token,
-    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
-    ...outside.fetch === undefined ? {} : { fetch: outside.fetch }
-  }, now);
+  const result = await checkOwnSite(baselineInput(env, outside, now, inputs), now);
   if (!result.ok) {
     wf.appendSummary(`## Tallied freshness alarm
 
@@ -36219,7 +36215,16 @@ ${result.problem}
 `);
     throw new Error(result.problem);
   }
-  wf.info(`tallied.json was published ${result.hours.toFixed(1)} hours ago, within ${MAX_HOURS}.`);
+  wf.info(`tallied.json was published ${Math.max(0, result.hours).toFixed(1)} hours ago, within ${MAX_HOURS}.`);
+}
+function baselineInput(env, outside, now, inputs) {
+  return {
+    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
+    repository: inputs.repository,
+    token: inputs.token,
+    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
+    ...outside.fetch === undefined ? {} : { fetch: outside.fetch }
+  };
 }
 async function read(wf, env, outside, now, inputs) {
   if (inputs.token === "")
@@ -36235,13 +36240,7 @@ async function read(wf, env, outside, now, inputs) {
   };
   const approveWidening = approvesWidening(approval);
   const refusal = approvalRefusal(approval);
-  const baseline = await fetchBaseline({
-    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
-    repository: inputs.repository,
-    token: inputs.token,
-    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
-    ...outside.fetch === undefined ? {} : { fetch: outside.fetch }
-  });
+  const baseline = await fetchBaseline(baselineInput(env, outside, now, inputs));
   if (baseline.outcome === "failed" && !approveWidening) {
     const ticked = refusal === undefined ? "" : `"Approve waiting changes" was ticked, but ${refusal}. `;
     wf.appendSummary(`## Tallied

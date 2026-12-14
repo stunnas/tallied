@@ -10,8 +10,8 @@
 //   private name the run learns is masked in the log before anything about the run is logged, except terms too short
 //   to mask (mask.ts).
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
-// - `freshness`: fails when this repo's Pages site last published more than a day and a half ago (freshness.ts), for
-//   the template's alarm workflow. It needs only the token, for the Pages API, and writes nothing.
+// - `freshness`: fails when this repo's Pages site last published longer ago than age.ts's MAX_HOURS (freshness.ts),
+//   for an alarm workflow beside the daily one. It needs only the token, for the Pages API, and writes nothing.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
@@ -24,7 +24,7 @@ import { readConfig } from "@tallied/core/read-config";
 import { githubSource, type RemoteSource } from "@tallied/render-cards";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
-import { fetchBaseline } from "./baseline.ts";
+import { type BaselineInput, fetchBaseline } from "./baseline.ts";
 import { dashboardFiles, signInFile } from "./dashboard.ts";
 import { errorKind } from "./error-kind.ts";
 import { checkOwnSite, MAX_HOURS } from "./freshness.ts";
@@ -83,21 +83,29 @@ async function freshness(
 ): Promise<void> {
   if (inputs.token === "")
     throw new Error("freshness needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
-  const result = await checkOwnSite(
-    {
-      apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
-      repository: inputs.repository,
-      token: inputs.token,
-      cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
-      ...(outside.fetch === undefined ? {} : { fetch: outside.fetch }),
-    },
-    now,
-  );
+  const result = await checkOwnSite(baselineInput(env, outside, now, inputs), now);
   if (!result.ok) {
     wf.appendSummary(`## Tallied freshness alarm\n\n${result.problem}\n`);
     throw new Error(result.problem);
   }
-  wf.info(`tallied.json was published ${result.hours.toFixed(1)} hours ago, within ${MAX_HOURS}.`);
+  // A file up to an hour in the future passes, for clock drift; it was published just now.
+  wf.info(`tallied.json was published ${Math.max(0, result.hours).toFixed(1)} hours ago, within ${MAX_HOURS}.`);
+}
+
+/** Where the Pages API and the site are, for both commands that read the deployed data file. */
+function baselineInput(
+  env: NodeJS.ProcessEnv,
+  outside: Outside,
+  now: Date,
+  inputs: { readonly token: string; readonly repository: string },
+): BaselineInput {
+  return {
+    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
+    repository: inputs.repository,
+    token: inputs.token,
+    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
+    ...(outside.fetch === undefined ? {} : { fetch: outside.fetch }),
+  };
 }
 
 interface ReadInputs {
@@ -121,13 +129,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
   };
   const approveWidening = approvesWidening(approval);
   const refusal = approvalRefusal(approval);
-  const baseline = await fetchBaseline({
-    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
-    repository: inputs.repository,
-    token: inputs.token,
-    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
-    ...(outside.fetch === undefined ? {} : { fetch: outside.fetch }),
-  });
+  const baseline = await fetchBaseline(baselineInput(env, outside, now, inputs));
   // A baseline that exists but can't be read must not reset what was approved, so a run without approval stops here
   // and nothing is deployed. The owner's approved run can still publish, so a broken baseline can always be replaced.
   if (baseline.outcome === "failed" && !approveWidening) {

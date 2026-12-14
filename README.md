@@ -498,11 +498,30 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
 
 A third command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
 read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
-published more than 36 hours ago, can't be read, or isn't there yet (`packages/action/src/freshness.ts`). It needs no
-`out-dir` and writes nothing. A failed scheduled run makes GitHub email whoever last changed the alarm workflow's
-schedule, so a daily run that stops quietly, such as one GitHub paused or someone turned off, gets noticed. It can't
-catch a stolen sign-in token with Actions write turning off both workflows, since both live in the same repo; only a
-check from another repo can (the freshness alarm, above).
+published more than 36 hours ago (`MAX_HOURS` in `packages/action/src/age.ts`), is dated in the future, can't be read,
+or isn't there yet (`packages/action/src/freshness.ts`). It needs no `out-dir` and writes nothing. A failed scheduled
+run makes GitHub email whoever last changed the alarm workflow's schedule, so a daily run that stops quietly, turned off
+by hand or failing where nobody looks, gets noticed. The template will carry such a workflow; until then, a job like
+this one does it:
+
+```yaml
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    steps:
+      - uses: stunnas/tallied@<commit SHA> # <release>
+        with:
+          command: freshness
+          token: ${{ github.token }}
+```
+
+Living in the same repo, it can't catch what stops both workflows: a stolen sign-in token with Actions write turning
+them off, or GitHub's 60-day pause for quiet repos, unless something keeps the alarm on. A check from another repo
+catches those: `packages/action/scripts/freshness.ts`, run on a schedule from a repo of your own and pointed at your
+site, as this repo's freshness alarm (above) does for its maintainer's site.
 
 Problems are reported by rule and place, never by the text that matched. Private names, owners and IDs are registered
 with the runner as secrets before anything about the run is logged, so the log masks them (`packages/action/src/mask.ts`

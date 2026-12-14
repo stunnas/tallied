@@ -441,6 +441,11 @@ describe("main freshness", () => {
   async function check(site: Site, now: string, env: Record<string, string> = {}) {
     const summary: string[] = [];
     const log: string[] = [];
+    const asked: string[] = [];
+    const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      asked.push(String(input));
+      return fakeFetch(site)(input, init);
+    }) as typeof fetch;
     const fullEnv = {
       INPUT_COMMAND: "freshness",
       INPUT_TOKEN: "ghs_test",
@@ -457,20 +462,27 @@ describe("main freshness", () => {
     );
     let error: Error | undefined;
     try {
-      await main(wf, fullEnv, { fetch: fakeFetch(site), now: () => new Date(now) });
+      await main(wf, fullEnv, { fetch: fetcher, now: () => new Date(now) });
     } catch (e) {
       error = e as Error;
     }
-    return { error, summary: summary.join(""), log: log.join("") };
+    return { error, summary: summary.join(""), log: log.join(""), asked };
   }
 
-  test("passes on a site that published within 36 hours, needing no out-dir, and writes nothing", async () => {
+  test("passes on a site that published within 36 hours, needing no out-dir, and adds nothing to the summary", async () => {
     // The deployed file was generated at 2026-12-01T06:00:00Z.
-    const { error, log, summary } = await check("deployed", "2026-12-02T12:00:00Z");
+    const { error, log, summary, asked } = await check("deployed", "2026-12-02T12:00:00Z", { GITHUB_RUN_ID: "77" });
     expect(error).toBeUndefined();
     expect(log).toContain("tallied.json was published 30.0 hours ago, within 36.");
     expect(summary).toBe("");
-    expect(existsSync(join(root, "out"))).toBe(false);
+    // The site is asked with the run's ID, so the Pages cache can't answer with a copy from before the last deploy.
+    expect(asked).toEqual([`${API}/repos/octo-cat/stats/pages`, `${SITE}tallied.json?run=77`]);
+  });
+
+  test("a file dated a little in the future reads as just published", async () => {
+    const { error, log } = await check("deployed", "2026-12-01T05:30:00Z");
+    expect(error).toBeUndefined();
+    expect(log).toContain("tallied.json was published 0.0 hours ago, within 36.");
   });
 
   test("fails on a stale site, with the reason in the summary", async () => {
@@ -488,8 +500,20 @@ describe("main freshness", () => {
   });
 
   test("fails without the token, before asking anything", async () => {
-    const { error } = await check("deployed", "2026-12-02T12:00:00Z", { INPUT_TOKEN: "" });
+    const { error, asked } = await check("deployed", "2026-12-02T12:00:00Z", { INPUT_TOKEN: "" });
     expect(error?.message).toBe("freshness needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+    expect(asked).toEqual([]);
+  });
+
+  test("read and write still need out-dir, now action.yml no longer requires it", async () => {
+    for (const command of ["read", "write"]) {
+      const { error, asked } = await check("deployed", "2026-12-02T12:00:00Z", {
+        INPUT_COMMAND: command,
+        INPUT_CONFIG: "tallied.yml",
+      });
+      expect(error?.message).toBe("Input required and not supplied: out-dir");
+      expect(asked).toEqual([]);
+    }
   });
 
   test("an unknown command names all three", async () => {
