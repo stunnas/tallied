@@ -148,7 +148,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh api --method PUT "repos/$REPO/actions/workflows/tallied.yml/enable" --silent
-          alarm=$(gh api "repos/$REPO/actions/workflows/freshness.yml" --jq .state 2>/dev/null || true)
-          if [ "$alarm" = "disabled_inactivity" ]; then
-            gh api --method PUT "repos/$REPO/actions/workflows/freshness.yml/enable" --silent
+          if alarm=$(gh api "repos/$REPO/actions/workflows/freshness.yml" --jq .state 2>&1); then
+            if [ "$alarm" = "disabled_inactivity" ]; then
+              gh api --method PUT "repos/$REPO/actions/workflows/freshness.yml/enable" --silent
+            fi
+          elif ! printf '%s' "$alarm" | grep -q "HTTP 404"; then
+            echo "::warning::The freshness alarm's state couldn't be read, so it wasn't turned back on if paused."
           fi
