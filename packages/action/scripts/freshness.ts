@@ -7,17 +7,17 @@
 // each day, so a file more than MAX_HOURS old means at least one daily run didn't publish: the workflow is off, failing,
 // or GitHub skipped it. A file it can't read, or that has no usable `generatedAt`, fails too.
 //
+// The age rule is the one the Action's freshness command uses (src/age.ts, which imports nothing, so the workflow's
+// sparse checkout carries it beside this script).
+//
 // Usage: TALLIED_FRESHNESS_URL=https://<owner>.github.io/<repo>/tallied.json bun packages/action/scripts/freshness.ts
 
-/** How old the data file may be: a daily run, plus room for GitHub starting one late or skipping one. */
-export const MAX_HOURS = 36;
+import { type Freshness, judgeAge, MAX_HOURS } from "../src/age.ts";
+
+export { MAX_HOURS };
 
 /** The largest data file read, in bytes; a real one is a few megabytes at most. Reading stops past it. */
 export const MAX_BYTES = 16 * 1024 * 1024;
-
-export type Freshness =
-  | { readonly ok: true; readonly hours: number }
-  | { readonly ok: false; readonly problem: string };
 
 /** Whether a data file's text was generated within maxHours of now. */
 export function freshness(text: string, now: Date, maxHours = MAX_HOURS): Freshness {
@@ -31,17 +31,7 @@ export function freshness(text: string, now: Date, maxHours = MAX_HOURS): Freshn
     typeof value === "object" && value !== null && !Array.isArray(value)
       ? (value as { generatedAt?: unknown }).generatedAt
       : undefined;
-  const at = typeof generatedAt === "string" ? Date.parse(generatedAt) : Number.NaN;
-  if (!Number.isFinite(at)) return { ok: false, problem: "tallied.json has no readable generatedAt." };
-  const hours = (now.getTime() - at) / 3_600_000;
-  if (hours < -1) return { ok: false, problem: "tallied.json's generatedAt is in the future." };
-  if (hours > maxHours) {
-    return {
-      ok: false,
-      problem: `tallied.json is ${Math.floor(hours)} hours old, more than ${maxHours}: the site's daily run hasn't published since. Check its Actions tab: the Tallied workflow may be turned off, or failing.`,
-    };
-  }
-  return { ok: true, hours };
+  return judgeAge(generatedAt, now, maxHours);
 }
 
 /** The data file's address, checked: a plain https address ending in tallied.json. */

@@ -10,6 +10,8 @@
 //   private name the run learns is masked in the log before anything about the run is logged, except terms too short
 //   to mask (mask.ts).
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
+// - `freshness`: fails when this repo's Pages site last published longer ago than age.ts's MAX_HOURS (freshness.ts),
+//   for an alarm workflow beside the daily one. It needs only the token, for the Pages API, and writes no files.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
@@ -21,10 +23,12 @@ import type { ResolvedConfig } from "@tallied/core";
 import { readConfig } from "@tallied/core/read-config";
 import { githubSource, type RemoteSource } from "@tallied/render-cards";
 import { type CollectInput, type CollectResult, collect, SourceError } from "@tallied/source-github";
+import { MAX_HOURS } from "./age.ts";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
-import { fetchBaseline } from "./baseline.ts";
+import { type BaselineInput, fetchBaseline } from "./baseline.ts";
 import { dashboardFiles, signInFile } from "./dashboard.ts";
 import { errorKind } from "./error-kind.ts";
+import { checkOwnSite } from "./freshness.ts";
 import { maskAll, privateTerms } from "./mask.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
 import { type Workflow, workflow } from "./workflow.ts";
@@ -53,16 +57,55 @@ export async function main(
   outside: Outside = {},
 ): Promise<void> {
   const command = wf.getInput("command", true);
-  const outDir = resolve(wf.getInput("out-dir", true));
   const token = wf.getInput("token");
   if (token !== "") wf.setSecret(token);
   const repository = env.GITHUB_REPOSITORY ?? "";
   if (repository === "") throw new Error("GITHUB_REPOSITORY isn't set.");
   const now = outside.now ?? (() => new Date());
+  if (command === "freshness") return freshness(wf, env, outside, now(), { token, repository });
+  const outDir = () => resolve(wf.getInput("out-dir", true));
   if (command === "read")
-    return read(wf, env, outside, now(), { configPath: wf.getInput("config", true), outDir, token, repository });
-  if (command === "write") return write(wf, env, now(), { outDir, token, repository });
-  throw new Error(`Unknown command "${command}": use read or write.`);
+    return read(wf, env, outside, now(), {
+      configPath: wf.getInput("config", true),
+      outDir: outDir(),
+      token,
+      repository,
+    });
+  if (command === "write") return write(wf, env, now(), { outDir: outDir(), token, repository });
+  throw new Error(`Unknown command "${command}": use read, write or freshness.`);
+}
+
+async function freshness(
+  wf: Workflow,
+  env: NodeJS.ProcessEnv,
+  outside: Outside,
+  now: Date,
+  inputs: { readonly token: string; readonly repository: string },
+): Promise<void> {
+  if (inputs.token === "")
+    throw new Error("freshness needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  const result = await checkOwnSite(baselineInput(env, outside, now, inputs), now);
+  if (!result.ok) {
+    wf.appendSummary(`## Tallied freshness alarm\n\n${result.problem}\n`);
+    throw new Error(result.problem);
+  }
+  wf.info(`tallied.json was published ${result.hours.toFixed(1)} hours ago, within ${MAX_HOURS}.`);
+}
+
+/** Where the Pages API and the site are, for both commands that read the deployed data file. */
+function baselineInput(
+  env: NodeJS.ProcessEnv,
+  outside: Outside,
+  now: Date,
+  inputs: { readonly token: string; readonly repository: string },
+): BaselineInput {
+  return {
+    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
+    repository: inputs.repository,
+    token: inputs.token,
+    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
+    ...(outside.fetch === undefined ? {} : { fetch: outside.fetch }),
+  };
 }
 
 interface ReadInputs {
@@ -86,13 +129,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
   };
   const approveWidening = approvesWidening(approval);
   const refusal = approvalRefusal(approval);
-  const baseline = await fetchBaseline({
-    apiUrl: env.GITHUB_API_URL ?? "https://api.github.com",
-    repository: inputs.repository,
-    token: inputs.token,
-    cacheKey: env.GITHUB_RUN_ID ?? String(now.getTime()),
-    ...(outside.fetch === undefined ? {} : { fetch: outside.fetch }),
-  });
+  const baseline = await fetchBaseline(baselineInput(env, outside, now, inputs));
   // A baseline that exists but can't be read must not reset what was approved, so a run without approval stops here
   // and nothing is deployed. The owner's approved run can still publish, so a broken baseline can always be replaced.
   if (baseline.outcome === "failed" && !approveWidening) {
