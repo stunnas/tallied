@@ -2,20 +2,22 @@
 // once a day, from tallied.yml's schedule.hour in its timezone: a wake is due when that hour has come since the site
 // last published, and came within CATCH_UP_MS, so a wake GitHub starts late or drops is caught up by the next ones.
 // Past that, wakes wait for the next day's hour, so a run that keeps failing (an expired token, a tallied.yml the run
-// refuses, a site it can't read) is tried a few times a day, not every hour. The hour comes round within a day of any
-// publish, so changing it never leaves a gap the freshness alarm (36 hours) would report.
+// refuses, a site it can't read) is tried a few times a day, not every hour. Two things can leave a longer gap than a
+// day, enough for the freshness alarm (36 hours) to report: GitHub dropping every wake in the window, and a new hour
+// that had already passed when it was merged, which starts the next day. A run started by hand publishes at once.
 //
 // With nothing to go by (nothing published, a site that can't be read, a file dated in the future), the same window
 // decides, and with a tallied.yml that can't be read or is refused, the default hour in UTC does, so the read job
 // runs and says why. A run started any other way (by hand, to approve) is always due.
 
 import { DEFAULTS, hourLabel, lastScheduled } from "@tallied/core";
+import { DRIFT_HOURS } from "./age.ts";
 
 /** How long after the hour wakes may still publish: three hourly wakes, for one GitHub starts late or skips. */
 export const CATCH_UP_MS = 3 * 3_600_000;
 
-/** How far ahead of now a published file may be dated and still count, for clock drift (as the freshness alarm). */
-const DRIFT_MS = 3_600_000;
+/** How far ahead of now a published file may be dated and still count, for clock drift, as the freshness alarm allows. */
+const DRIFT_MS = DRIFT_HOURS * 3_600_000;
 
 export interface DueInput {
   readonly eventName: string;

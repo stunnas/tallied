@@ -51,7 +51,13 @@ describe("isDue", () => {
     expect(run("2026-12-15T11:17:00Z", "2026-12-14T11:20:00Z", ny)).toBe(true);
   });
 
-  test("changing the hour never leaves more than a day between publishes", () => {
+  test("a new hour still to come today publishes today; one already past starts tomorrow", () => {
+    // Hour 20 UTC published at 20:20 on the 14th; moved to 16:00 on the 15th after 19:00, its window is past: the next
+    // publish is the 16th at 16:17, about 44 hours on, which a run started by hand closes.
+    const moved = (now: string) => run(now, "2026-12-14T20:20:00Z", { hour: 16, timezone: "UTC" });
+    expect(moved("2026-12-15T20:17:00Z")).toBe(false);
+    expect(moved("2026-12-16T15:17:00Z")).toBe(false);
+    expect(moved("2026-12-16T16:17:00Z")).toBe(true);
     // Published at 06:20; the hour then moves to 05:00 (tomorrow's comes under a day on) or to 22:00 (tonight's).
     const after = (hour: number, now: string) => run(now, "2026-12-15T06:20:00Z", { hour, timezone: "UTC" });
     expect(after(5, "2026-12-16T04:17:00Z")).toBe(false);
