@@ -205,6 +205,9 @@ async function cloudflareAccount(io: SignInIo): Promise<Account> {
   }
 }
 
+/** The statuses a redirect comes with; the Worker sends 303, and any of these would send the browser on. */
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
 /** How many times the Worker is asked, five seconds apart, before it's taken as not working. */
 export const WORKER_TRIES = 6;
 
@@ -218,7 +221,7 @@ async function workerSendsSignIns(io: SignInIo, workerUrl: string, clientId: str
       const reply = await io.fetchWorker(`${workerUrl}/login?nonce=${nonce}`);
       const location = reply.location === null ? undefined : URL.parse(reply.location);
       if (
-        reply.status === 302 &&
+        REDIRECTS.has(reply.status) &&
         location?.origin === "https://github.com" &&
         location.pathname === "/login/oauth/authorize" &&
         location.searchParams.get("client_id") === clientId

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { handle } from "../../worker/src/worker.ts";
 import type { SetupError } from "./errors.ts";
 import { FakeGitHub } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
@@ -46,7 +47,7 @@ function setUp(options: Options = {}) {
   const deploys = [...(options.deploys ?? [{ url: WORKER }, { url: WORKER }])];
   const worker = [
     ...(options.worker ?? [
-      { status: 302, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn&state=x" },
+      { status: 303, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn&state=x" },
     ]),
   ];
   const pages: { manifest: Record<string, unknown>; closed: boolean }[] = [];
@@ -194,12 +195,32 @@ describe("setting up sign-in", () => {
       worker: [
         new Error("fetch failed"),
         { status: 500, location: null },
-        { status: 302, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn" },
+        { status: 303, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn" },
       ],
     });
     expect((await t.run()).state).toBe("installed");
     expect(t.workerRequests).toHaveLength(3);
     expect(t.workerRequests[0]).toMatch(new RegExp(`^${WORKER}/login\\?nonce=[\\w-]{43}$`));
+  });
+
+  test("takes the real Worker's answer, and any redirect status", async () => {
+    const env = {
+      CLIENT_ID: "Iv23liSignIn",
+      CLIENT_SECRET: "client-secret-value-1234567890",
+      OWNER_ID: "583231",
+      DASHBOARD_URL: "https://octo-cat.github.io/stats/dashboard/",
+      STATE_KEY: "ab".repeat(32),
+    };
+    const real = async (url: string) => {
+      const reply = await handle(new Request(url), env, () => Promise.reject(new Error("no GitHub here")));
+      return { status: reply.status, location: reply.headers.get("location") };
+    };
+    const worker = await real(`${WORKER}/login?nonce=${"n".repeat(43)}`);
+    expect(worker.location).toStartWith("https://github.com/login/oauth/authorize?");
+    for (const status of [worker.status, 301, 302, 307, 308]) {
+      const each = setUp({ worker: [{ status, location: worker.location }] });
+      expect((await each.run()).state).toBe("installed");
+    }
   });
 
   test("never prints the client secret, the Worker's key or the App's private key", async () => {
@@ -321,8 +342,9 @@ describe("after the App is made, a stop says to delete it first", () => {
 
   test("a Worker that never sends sign-ins on with this client ID", async () => {
     for (const reply of [
-      { status: 302, location: "https://github.com/login/oauth/authorize?client_id=someone-else" },
-      { status: 302, location: "https://evil.example/login/oauth/authorize?client_id=Iv23liSignIn" },
+      { status: 303, location: "https://github.com/login/oauth/authorize?client_id=someone-else" },
+      { status: 303, location: "https://evil.example/login/oauth/authorize?client_id=Iv23liSignIn" },
+      { status: 200, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn" },
       { status: 500, location: null },
     ]) {
       const t = setUp({ worker: [reply] });
