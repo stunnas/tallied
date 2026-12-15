@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { appJwt, INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
-import { FakeGitHub, scriptedAsk } from "./fake-github.ts";
+import { FakeGitHub, loggedStatus, type Statuses, scriptedKey } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { CLIENT_ID_VARIABLE, KEY_ENVIRONMENT, KEY_SECRET, PERMISSIONS, type RunAppIo, runApp } from "./run-app.ts";
 
@@ -15,6 +15,7 @@ interface Options {
   installedOn?: string[];
   installAnswer?: (() => Promise<Answer>) | undefined;
   secretOk?: boolean;
+  terminal?: boolean;
 }
 
 /** A GitHub with the repo and its key environment, and a run App step with every outside piece standing in. */
@@ -23,28 +24,42 @@ function setUp(options: Options = {}) {
   github.addRepo("stats");
   github.repos.get(REPO)?.envs.set(KEY_ENVIRONMENT, { custom: true, policies: [{ name: "main", type: "branch" }] });
   const lines: string[] = [];
+  const statuses: Statuses = { running: 0 };
   const opened: string[] = [];
   const stored: { name: string; value: string }[] = [];
   const answers = [...(options.answers ?? ["", ""])];
-  const pages: { state: string; manifest: Record<string, unknown>; closed: boolean }[] = [];
+  const pages: {
+    state: string;
+    manifest: Record<string, unknown>;
+    closed: boolean;
+    closedWith?: string | undefined;
+  }[] = [];
   const appRequests: string[] = [];
   const io: RunAppIo = {
     api: github.api,
     say: (line) => lines.push(line),
-    ask: scriptedAsk(answers),
+    terminal: options.terminal ?? true,
+    key: scriptedKey(answers),
+    status: loggedStatus(lines, statuses),
     open: async (url) => {
       opened.push(url);
     },
     page: {
       async start(state, manifest) {
-        const page = { state, manifest: manifest("http://127.0.0.1:4321/callback"), closed: false };
+        const page = {
+          state,
+          manifest: manifest("http://127.0.0.1:4321/callback"),
+          closed: false,
+          closedWith: undefined as string | undefined,
+        };
         pages.push(page);
         const code = options.code ?? "the-code";
         return {
           url: "http://127.0.0.1:4321/",
           code: code instanceof Error ? Promise.reject(code) : Promise.resolve(code),
-          close: () => {
+          close: (next?: string) => {
             page.closed = true;
+            page.closedWith = next;
           },
         };
       },
@@ -76,7 +91,7 @@ function setUp(options: Options = {}) {
     }
   };
   const env = () => github.repos.get(REPO)?.envs.get(KEY_ENVIRONMENT);
-  return { github, lines, opened, stored, pages, appRequests, run, env, out: () => lines.join("\n") };
+  return { github, lines, opened, stored, pages, appRequests, statuses, run, env, out: () => lines.join("\n") };
 }
 
 describe("creating the run App", () => {
@@ -102,10 +117,12 @@ describe("creating the run App", () => {
     const { state, error } = await t.run();
     expect(error).toBeUndefined();
     expect(state).toBe("installed");
-    expect(t.pages[0]?.closed).toBe(true);
+    // The browser that brought the code goes on to the install page in the same tab: nothing else is opened.
+    expect(t.pages[0]?.closedWith).toBe(INSTALL);
+    expect(t.statuses.running).toBe(0);
     expect(t.stored).toEqual([{ name: KEY_SECRET, value: t.github.madeApp.pem }]);
     expect(t.env()?.variables?.get(CLIENT_ID_VARIABLE)).toBe("Iv23liClientId");
-    expect(t.opened).toEqual(["http://127.0.0.1:4321/", INSTALL]);
+    expect(t.opened).toEqual(["http://127.0.0.1:4321/"]);
     expect(t.appRequests).toEqual(["GET app/installations 3"]);
     expect(t.out()).toContain("The run App is installed on octo-cat.");
   });
@@ -129,12 +146,12 @@ describe("creating the run App", () => {
     expect(t.out()).toContain("already in tallied-sources");
   });
 
-  test("with no terminal to confirm in, it's left for now, before any page or browser", async () => {
-    const t = setUp({ answers: [undefined] });
+  test("with no terminal to follow its install in, it's left for now, before any page or browser", async () => {
+    const t = setUp({ terminal: false });
     expect((await t.run()).state).toBe("skipped");
     expect(t.pages).toEqual([]);
     expect(t.opened).toEqual([]);
-    expect(t.out()).toContain("needs a terminal to confirm in");
+    expect(t.out()).toContain("needs a terminal to follow its install in");
   });
 });
 
@@ -203,6 +220,9 @@ describe("when creating it doesn't go through, nothing is stored", () => {
   test("a code GitHub won't convert", async () => {
     const t = setUp({ code: "other-code" });
     expect((await t.run()).error?.message).toBe("GitHub didn't create the run App (404 Not Found).");
+    // The browser waiting on the page is sent back to the terminal, never to an install page.
+    expect(t.pages[0]?.closed).toBe(true);
+    expect(t.pages[0]?.closedWith).toBeUndefined();
     nothingStored(t);
   });
 
@@ -220,6 +240,8 @@ describe("when creating it doesn't go through, nothing is stored", () => {
         "GitHub's answer for the new run App was missing its details: nothing was stored.",
       );
       expect(error?.message).toContain("delete it from your GitHub Apps");
+      expect(t.pages[0]?.closed).toBe(true);
+      expect(t.pages[0]?.closedWith).toBeUndefined();
       nothingStored(t);
     });
 
@@ -286,35 +308,37 @@ describe("installing it", () => {
   };
 
   test("carries on by itself as soon as it's installed, saying once that it isn't yet", async () => {
-    const t = setUp({ answers: [""], installAnswer: installs([], [], [], ["octo-cat"]) });
+    const t = setUp({ answers: [], installAnswer: installs([], [], [], ["octo-cat"]) });
     expect((await t.run()).state).toBe("installed");
     expect(t.appRequests).toHaveLength(4);
     expect(t.out().split("It isn't installed on octo-cat yet.").length - 1).toBe(1);
-    expect(t.out()).toContain("Waiting for it to be installed, checking every few seconds");
+    // The keys are a line of their own, before the status, so a narrow terminal can't cut them off.
+    expect(t.out()).toContain("Press Enter to check now, or s to skip.\nWaiting for you to click Install on GitHub\n");
+    expect(t.out()).toContain("It isn't installed on octo-cat yet.\nChecking again every few seconds\n");
   });
 
   test("the first check says nothing: it comes before anything could be installed", async () => {
-    const t = setUp({ answers: [""], installAnswer: installs([], ["octo-cat"]) });
+    const t = setUp({ answers: [], installAnswer: installs([], ["octo-cat"]) });
     expect((await t.run()).state).toBe("installed");
     expect(t.out()).not.toContain("It isn't installed on octo-cat yet.");
   });
 
   test("never installed: checks until time runs out, then says where to install it", async () => {
-    const t = setUp({ answers: [""], installedOn: [] });
+    const t = setUp({ answers: [], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
     expect(t.appRequests).toHaveLength(INSTALL_POLL_TRIES);
     expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
   });
 
   test("skip moves on at once, saying where to install it", async () => {
-    const t = setUp({ answers: ["", "skip"], installedOn: [] });
+    const t = setUp({ answers: ["skip"], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
     expect(t.appRequests).toHaveLength(1);
     expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
   });
 
   test("no terminal at the install wait leaves it after one check, saying where", async () => {
-    const t = setUp({ answers: ["", undefined], installedOn: [] });
+    const t = setUp({ answers: [undefined], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
     expect(t.appRequests).toHaveLength(1);
     expect(t.out()).toContain(INSTALL);
@@ -322,7 +346,7 @@ describe("installing it", () => {
 
   test("an answer other than 200 is said once, and checked again", async () => {
     const t = setUp({
-      answers: [""],
+      answers: [],
       installAnswer: async () => ({ status: 401, headers: new Map(), body: { message: "Bad credentials" } }),
     });
     expect((await t.run()).state).toBe("stored");

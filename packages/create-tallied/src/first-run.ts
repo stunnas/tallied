@@ -19,6 +19,7 @@ import type { Ask, Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, field, reason } from "./github.ts";
 import { CONFIG_PATH } from "./template.ts";
+import { type Say, type StartStatus, type Status, withStatus } from "./ui.ts";
 import { printable } from "./wrangler.ts";
 
 /** The workflow the template sets up, whose `approve` input is "Approve waiting changes". */
@@ -41,9 +42,10 @@ const RETRYABLE = (status: number) => status === 429 || status >= 500;
 
 export interface FirstRunIo {
   readonly api: Api;
-  readonly say: (line: string) => void;
+  readonly say: Say;
   readonly ask: Ask;
   readonly wait: Wait;
+  readonly status: StartStatus;
   /** Reads a file from the site, never using an answer from off its HTTPS host: its status and text. May reject. */
   readonly fetchSite: (url: string) => Promise<{ readonly status: number; readonly text: string }>;
   readonly now: () => Date;
@@ -70,54 +72,65 @@ export async function firstRun(
   const before = await published(io, site, `before-${io.now().getTime()}`);
   const waiting = waitingChanges(text, before);
   if (before.published && waiting.length === 0) {
-    io.say("Your site is published, with nothing waiting for approval.");
+    io.say("Your site is published, with nothing waiting for approval.", "ok");
     return "published";
   }
   if (waiting.length === 0) io.say("Nothing in tallied.yml is waiting for approval.");
   else {
     io.say("Waiting for your approval, by its place in tallied.yml:");
-    for (const change of waiting) io.say(`  ${printable(change)}`);
+    for (const change of waiting) io.say(`  • ${printable(change)}`);
   }
   const answer = await io.ask("Start the run that approves everything waiting and publishes it? (y/N): ");
   if (answer === undefined) {
-    io.say("Approving needs a terminal to answer in, so the first run was left for now.");
+    io.say("Approving needs a terminal to answer in, so the first run was left for now.", "warn");
     return "skipped";
   }
   if (!/^y/i.test(answer.trim())) {
-    io.say("Nothing was approved or started.");
+    io.say("Nothing was approved or started.", "note");
     return "declined";
   }
   if ((await configText(io, repo)) !== text)
     throw new SetupError(`${CONFIG_PATH} changed on GitHub since the list was shown: run this again to see it.`);
 
   const run = await startRun(io, owner, repo, branch);
-  io.say(`Started the run: ${run.url}`);
-  io.say("Waiting for it to finish, which takes a few minutes...");
-  const conclusion = await followRun(io, repo, run);
+  io.say(`Started the run: ${run.url}`, "ok");
+  const conclusion = await withStatus(io.status, "Waiting for the run to finish, which takes a few minutes", (status) =>
+    followRun(io, repo, run, status),
+  );
   if (conclusion !== "success")
     throw new SetupError(
       `The run ${conclusion === undefined ? "didn't finish in time" : `ended: ${conclusion}`}, so nothing waiting was published. ` +
         `Its log says why (${run.url}); once that's fixed, run this again.`,
     );
+  io.say("The run passed.", "ok");
+  const shown = await withStatus(io.status, "Waiting for GitHub Pages to publish it", () =>
+    publishedAfter(io, site, text, run),
+  );
+  if (shown === undefined) {
+    io.say(`Published: ${site}`, "ok");
+    return "published";
+  }
+  throw new SetupError(
+    `The run succeeded, but ${site}tallied.json doesn't show the approved settings yet (the last read: ${shown}). ` +
+      `Open the run (${run.url}) and the site in a few minutes; run this again to check.`,
+  );
+}
+
+/** Reads the site until it shows the approved settings: undefined once it does, else what the last read found. */
+async function publishedAfter(io: FirstRunIo, site: string, text: string, run: Started): Promise<string | undefined> {
   let last = "it still showed the settings from before the run";
   for (let tries = 0; tries < PUBLISH_POLL_TRIES; tries++) {
     if (tries > 0) await io.wait(PUBLISH_POLL_MS);
     try {
       const now = await published(io, site, `${run.id}-${tries}`);
-      if (now.published && waitingChanges(text, now).length === 0) {
-        io.say(`Published: ${site}`);
-        return "published";
-      }
+      if (now.published && waitingChanges(text, now).length === 0) return undefined;
       last = now.published ? "it still showed the settings from before the run" : "it isn't published yet";
     } catch (error) {
       if (error instanceof SetupError) last = error.message;
       else throw error;
     }
   }
-  throw new SetupError(
-    `The run succeeded, but ${site}tallied.json doesn't show the approved settings yet (the last read: ${last}). ` +
-      `Open the run (${run.url}) and the site in a few minutes; run this again to check.`,
-  );
+  return last;
 }
 
 /** tallied.yml's text on the default branch. */
@@ -214,9 +227,15 @@ function runAt(repo: string, id: number): Started {
 }
 
 /** Follows the run until it ends: its conclusion, or undefined when it's still going at the time limit. */
-async function followRun(io: FirstRunIo, repo: string, run: Started): Promise<string | undefined> {
+async function followRun(io: FirstRunIo, repo: string, run: Started, status: Status): Promise<string | undefined> {
+  const started = io.now().getTime();
   for (let tries = 0; tries < RUN_POLL_TRIES; tries++) {
-    if (tries > 0) await io.wait(RUN_POLL_MS);
+    if (tries > 0) {
+      await io.wait(RUN_POLL_MS);
+      status.update(
+        `Waiting for the run to finish, which takes a few minutes · ${elapsed(io.now().getTime() - started)}`,
+      );
+    }
     const read: Answer = await io.api("GET", `repos/${repo}/actions/runs/${run.id}`);
     if (RETRYABLE(read.status)) continue;
     if (read.status !== 200)
@@ -227,4 +246,10 @@ async function followRun(io: FirstRunIo, repo: string, run: Started): Promise<st
     }
   }
   return undefined;
+}
+
+/** A time taken, as "2m 05s". */
+export function elapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }

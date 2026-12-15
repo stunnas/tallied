@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FakeGitHub, publishedFor } from "./fake-github.ts";
+import { FakeGitHub, loggedStatus, publishedFor } from "./fake-github.ts";
 import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs, staysOnSite } from "./main.ts";
 
 /** A terminal that answers from a list (undefined: no terminal), and GitHub in memory. */
@@ -58,7 +58,9 @@ describe("main", () => {
     expect(await main([], t.fake)).toBe(0);
     expect(t.asked).toEqual(["Repo name (stats): ", "Time zone for counting days (America/Chicago): "]);
     expect(t.github.repos.get("octo-cat/stats")?.files.get("tallied.yml")).toContain("timezone: America/Chicago");
-    expect(t.out()).toContain("Done so far: octo-cat/stats, which will publish to https://octo-cat.github.io/stats/.");
+    expect(t.out()).toContain(
+      "Done so far\nocto-cat/stats publishes your stats every day: https://octo-cat.github.io/stats/",
+    );
     expect(t.out()).toContain(
       "Step 4: Create your GitHub App: https://github.com/stunnas/tallied/blob/main/template/README.md#step-4-create-your-github-app",
     );
@@ -123,6 +125,9 @@ describe("main", () => {
     const fake: Io = {
       ...t.fake,
       runApp: {
+        terminal: true,
+        key: async () => "check",
+        status: loggedStatus([]),
         open: async () => {},
         page: {
           async start(_state, manifest) {
@@ -145,7 +150,13 @@ describe("main", () => {
   });
 
   /** The run App's outside pieces, standing in: the page hands back a code at once. */
-  const runAppPieces = (installedOn: string[]): NonNullable<Io["runApp"]> => ({
+  const runAppPieces = (
+    installedOn: string[],
+    { terminal = true, key = "check" as "check" | "skip" } = {},
+  ): NonNullable<Io["runApp"]> => ({
+    terminal,
+    key: async () => key,
+    status: loggedStatus([]),
     open: async () => {},
     page: {
       async start(_state, manifest) {
@@ -165,15 +176,15 @@ describe("main", () => {
 
   test("with no terminal, the run App is left and the last lines carry on from making it", async () => {
     const t = io([undefined, undefined, undefined]);
-    expect(await main(["--yes"], { ...t.fake, runApp: runAppPieces(["octo-cat"]) })).toBe(0);
-    expect(t.out()).toContain("Making the run App needs a terminal to confirm in, so it was left for now.");
+    expect(await main(["--yes"], { ...t.fake, runApp: runAppPieces(["octo-cat"], { terminal: false }) })).toBe(0);
+    expect(t.out()).toContain("Making the run App needs a terminal to follow its install in, so it was left for now.");
     expect(t.out()).toContain("Still by hand for now: the run App, its key, the first run and its approval");
     expect(t.out()).toContain("#step-4-create-your-github-app");
   });
 
   test("an App stored but not confirmed installed carries on from installing it", async () => {
-    const t = io(["", "", "", "skip"]);
-    expect(await main([], { ...t.fake, runApp: runAppPieces([]) })).toBe(0);
+    const t = io(["", "", ""]);
+    expect(await main([], { ...t.fake, runApp: runAppPieces([], { key: "skip" }) })).toBe(0);
     expect(t.out()).toContain("Still by hand for now: installing the run App if you haven't, then the first run");
     expect(t.out()).toContain(
       "Step 6: Install the App: https://github.com/stunnas/tallied/blob/main/template/README.md#step-6-install-the-app",
@@ -192,6 +203,8 @@ describe("main", () => {
 describe("main with sign-in", () => {
   /** Sign-in's outside pieces, none of which these tests reach: the step ends before Cloudflare. */
   const signInPieces: NonNullable<Io["signIn"]> = {
+    key: async () => "check",
+    status: loggedStatus([]),
     open: async () => {},
     page: { start: () => Promise.reject(new Error("not reached")) },
     cloudflare: {
@@ -221,21 +234,40 @@ describe("main with sign-in", () => {
     t.github.addRepo("stats", { variables: new Map([["TALLIED_SIGN_IN_URL", "https://w.x.workers.dev"]]) });
     expect(await main([], { ...t.fake, signIn: signInPieces })).toBe(0);
     expect(t.out()).toContain("Sign-in is already set up");
-    expect(t.out()).toContain("Settings offers Sign in once a run has published the dashboard.");
+    expect(t.out()).toContain("Your dashboard's Settings offers Sign in once a run has published it.");
   });
 
-  test("left out of the run (no pieces): nothing said about it", async () => {
+  test("left out of the run (no pieces): only its step heading and a left-for-later note", async () => {
     const t = io(["", ""]);
     expect(await main([], t.fake)).toBe(0);
-    expect(t.out()).not.toContain("Sign-in");
+    expect(t.out()).toContain("[3/4] Sign-in\nLeft for later.\n");
+    expect(t.out()).not.toContain("Settings");
     expect(t.out()).not.toContain("Sign in");
+  });
+
+  test("the four steps' headings, in order, each part left for by hand noted under its own", async () => {
+    const t = io(["", ""]);
+    expect(await main([], t.fake)).toBe(0);
+    const out = t.out();
+    const at = ["[1/4] Your repo", "[2/4] The run App", "[3/4] Sign-in", "[4/4] The first run"].map((h) =>
+      out.indexOf(`${h}\n`),
+    );
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const left = "Left for by hand: see the setup guide at the end.";
+    expect(out).toContain(`[2/4] The run App\n${left}\n`);
+    expect(out).toContain(`[4/4] The first run\n${left}\n`);
+    expect(out).toContain("Done so far\n");
   });
 });
 
 describe("main with the first run", () => {
   test("published: the last lines carry on from the cards, with no warning about failing runs", async () => {
     const t = io(["", "", "", ""]);
-    const pieces = {
+    const pieces: NonNullable<Io["runApp"]> = {
+      terminal: true,
+      key: async () => "check",
+      status: loggedStatus([]),
       open: async () => {},
       page: {
         async start(_state: string, manifest: (redirectUrl: string) => Record<string, unknown>) {
@@ -257,13 +289,16 @@ describe("main with the first run", () => {
       await main([], {
         ...t.fake,
         runApp: pieces,
-        firstRun: { wait: async () => {}, now: () => new Date(), fetchSite },
+        firstRun: { wait: async () => {}, status: loggedStatus([]), now: () => new Date(), fetchSite },
       }),
     ).toBe(0);
     expect(t.out()).toContain("Your site is published, with nothing waiting for approval.");
     expect(t.out()).toContain("Still by hand for now: the cards on your profile.");
     expect(t.out()).toContain("#step-8-put-the-cards-on-your-profile");
     expect(t.out()).not.toContain("the daily run fails");
+    // Every part ran: the ending is Done, and no step says it was left for by hand.
+    expect(t.out()).toContain("\nDone\n");
+    expect(t.out()).not.toContain("Left for by hand");
   });
 
   test("not started when the run App was left: the first run is left too", async () => {
@@ -272,7 +307,10 @@ describe("main with the first run", () => {
       throw new Error("not reached");
     };
     expect(
-      await main(["--yes"], { ...t.fake, firstRun: { wait: async () => {}, now: () => new Date(), fetchSite } }),
+      await main(["--yes"], {
+        ...t.fake,
+        firstRun: { wait: async () => {}, status: loggedStatus([]), now: () => new Date(), fetchSite },
+      }),
     ).toBe(0);
     expect(t.out()).toContain("the first run and its approval");
   });

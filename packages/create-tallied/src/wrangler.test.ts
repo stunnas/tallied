@@ -228,6 +228,9 @@ describe("colourOn", () => {
     expect(colourOn(true, {})).toBe(true);
     expect(colourOn(true, { NO_COLOR: "" })).toBe(true);
     expect(colourOn(true, { NO_COLOR: "1" })).toBe(false);
+    // A terminal that can't read escape codes, such as Emacs' shell.
+    expect(colourOn(true, { TERM: "dumb" })).toBe(false);
+    expect(colourOn(true, { TERM: "xterm-256color" })).toBe(true);
     for (const isTTY of [false, undefined]) {
       expect(colourOn(isTTY, {})).toBe(false);
       expect(colourOn(isTTY, { NO_COLOR: "1" })).toBe(false);

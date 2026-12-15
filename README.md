@@ -269,16 +269,20 @@ environments, which it limits to that branch when it makes them; in existing one
 timer, and names any other branch or tag they also allow. Each step checks what's there first, so running it again
 finishes a setup that stopped and changes nothing that's done; it never overwrites a file, and it refuses an existing
 repo that isn't a Tallied repo, or a name GitHub follows to one renamed or moved. The template is built into the
-bundle from `template/`. It then makes the run App through GitHub's App manifest flow, which needs a terminal to
-confirm in and your browser (with no terminal, it leaves this step): a page on 127.0.0.1 only, answering only requests
-addressed to it, sends GitHub the App's settings (the four read-only permissions, no webhook, installable only on your
-account); you confirm in your browser, and GitHub sends a one-time code back to that page, taken only with the random
-state it was given, after which the page stops. The App GitHub hands back must be yours, with exactly those
+bundle from `template/`. It then makes the run App through GitHub's App manifest flow, which needs your browser and a
+terminal for the install wait's keys (with no terminal, it leaves this step): a page on 127.0.0.1 only, answering only
+requests addressed to it, sends GitHub the App's settings (the four read-only permissions, no webhook, installable only
+on your account); you confirm in your browser, and GitHub sends a one-time code back to that page, taken only with the
+random state it was given. The page keeps that tab waiting until the App is made, then sends it on to the App's install
+page, so the whole step stays in one tab (if that takes over a minute, or no App came of it, the tab says to go back to
+the terminal), and then stops. The App GitHub hands back must be yours, with exactly those
 permissions, or nothing is stored. The command stores its private key as `TALLIED_APP_KEY` (through `gh secret set`, on
 stdin, never printed or written to a file) and its client ID as `TALLIED_APP_CLIENT_ID` in `tallied-sources`, drops
-the App's other secrets, and opens its install page, checking every few seconds, with a request the key signs, until it's installed (for about 15 minutes; Enter checks at once, `skip` moves on). A run that
-finds both names stored skips this. Its last lines say what it doesn't do yet, with a link to where the guide carries
-on.
+the App's other secrets, and waits while you install it in that tab, checking every few seconds, with a request the key
+signs, until it's installed (for about 15 minutes; Enter checks at once, s moves on). A run that finds both names stored
+skips this. While it waits, a spinner shows; where `NO_COLOR`, `TERM=dumb` or `CI` is set, it holds still, and under
+`TERM=dumb` (Emacs' shell, for one) the output has no colour or redrawn lines, only plain ones. Its last lines say
+what it doesn't do yet, with a link to where the guide carries on.
 
 Then it offers to set up sign-in ([The sign-in Worker](#the-sign-in-worker)), which needs a free Cloudflare account and
 Node 22.12 or later:
@@ -291,7 +295,7 @@ Node 22.12 or later:
 | The sign-in App       | Made the same way as the run App, with the Worker's callback, Contents and Pull requests write (for Save), Actions write (for Approve and run) and Metadata read. To approve only from the Actions tab, remove Actions write on the App's permissions page afterwards                                                                                                                                                                                                                                                               |
 | The Worker's settings | The App's client ID, its client secret and a random key of the Worker's own, the secrets to wrangler on stdin, never printed or written to a file; then it checks the Worker sends sign-ins on to GitHub                                                                                                                                                                                                                                                                                                                            |
 | `TALLIED_SIGN_IN_URL` | Set to the Worker's address, which each run then publishes with the dashboard, so the address, your `workers.dev` subdomain included, is public                                                                                                                                                                                                                                                                                                                                                                                     |
-| The install           | Opens the App's install page and checks every few seconds, as for the run App, that it's on this repo alone, listing its repos with a token that can only read metadata, which it then revokes. The App's private key is used only for this check and never stored                                                                                                                                                                                                                                                                  |
+| The install           | Sends the browser on to the App's install page, as for the run App, and checks every few seconds that it's on this repo alone, listing its repos with a token that can only read metadata, which it then revokes. The App's private key is used only for this check and never stored                                                                                                                                                                                                                                                |
 
 A run that finds `TALLIED_SIGN_IN_URL` set skips sign-in. One that stops after making the App says what to do with it:
 usually to delete it before running the command again, since a new run makes a new App.
