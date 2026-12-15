@@ -127,7 +127,7 @@ export function npmCommand(
   return ["npm", [...args]];
 }
 
-/** The environment npm and wrangler get: only PASSED_ON from this one, with wrangler's telemetry and banner off. */
+/** The environment npm and wrangler get: only PASSED_ON from this one, with wrangler's telemetry, banner and colour off. */
 export function wranglerEnv(from: NodeJS.ProcessEnv, account?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const name of PASSED_ON) if (from[name] !== undefined) env[name] = from[name];
@@ -195,9 +195,9 @@ export function workerConfig(name: string, vars: Readonly<Record<string, string>
 /** An ANSI escape sequence: ESC, then a CSI (`[` parameters, a final letter) or a single character. */
 const ESCAPE_SEQUENCE = new RegExp(`${String.fromCharCode(27)}(?:\\[[0-?]*[ -/]*[@-~]|[@-Z\\\\-_])`, "g");
 
-/** Text without escape sequences or control characters (line breaks kept), for printing what another program named. */
+/** Text without colour codes or control characters (line breaks kept), for printing what wrangler or a Cloudflare account named. */
 export function printable(text: string): string {
-  // Colour and other escape sequences go whole (ESC [ ... letter), not leaving "[31m" behind; then any control character.
+  // Colour codes (ESC [ ... letter) go whole, not leaving "[31m" behind; any other control character goes on its own.
   text = text.replace(ESCAPE_SEQUENCE, "");
   const control = (code: number) => code < 0x20 || (code >= 0x7f && code <= 0x9f);
   return [...text].filter((char) => char === "\n" || !control(char.codePointAt(0) ?? 0)).join("");
@@ -268,6 +268,12 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
     return installed;
   }
 
+  /** The deploy folder's files: the Worker and its config, nothing else. */
+  const workerFiles = (name: string, vars: Readonly<Record<string, string>>) => ({
+    "worker.ts": carried.workerSource,
+    "wrangler.json": workerConfig(name, vars),
+  });
+
   /** Runs the installed wrangler in a new private folder holding `files`, then removes that folder. */
   async function wrangler(
     args: readonly string[],
@@ -300,7 +306,7 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
     async deploy(account, name, vars) {
       const ran = await wrangler(["deploy"], {
         account,
-        files: { "worker.ts": carried.workerSource, "wrangler.json": workerConfig(name, vars) },
+        files: workerFiles(name, vars),
       });
       const url = ran.code === 0 ? deployedUrl(ran.stdout, name) : undefined;
       if (url !== undefined) return { url };
@@ -316,7 +322,7 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
     async deployInTerminal(account, name, vars) {
       const ran = await wrangler(["deploy"], {
         account,
-        files: { "worker.ts": carried.workerSource, "wrangler.json": workerConfig(name, vars) },
+        files: workerFiles(name, vars),
         terminal: true,
       });
       return ran.code === 0;

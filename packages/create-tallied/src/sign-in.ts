@@ -126,6 +126,10 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     if (!(await io.cloudflare.deployInTerminal(account.id, name, vars)))
       throw new SetupError("wrangler didn't register a workers.dev subdomain: run this again to try again.");
     first = await io.cloudflare.deploy(account.id, name, vars);
+    if ("noSubdomain" in first)
+      throw new SetupError(
+        `${first.problem} Register one in Cloudflare's dashboard (Workers & Pages), then run this again.`,
+      );
   }
   if ("problem" in first) throw new SetupError(first.problem);
   const workerUrl = first.url;

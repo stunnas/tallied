@@ -362,6 +362,16 @@ describe("realCloudflare", () => {
     }
   });
 
+  test("a deploy with the terminal that goes through gives true", async () => {
+    const t = await fakeHost();
+    try {
+      expect(await t.cloudflare.deployInTerminal("0123456789abcdef0123456789abcdef", "w", {})).toBe(true);
+    } finally {
+      await t.cloudflare.close();
+      await t.cleanUp();
+    }
+  });
+
   test("login asks only the scopes deploying needs, with the same narrow environment", async () => {
     const t = await fakeHost();
     const refused = await fakeHost({ loginExit: 1 });

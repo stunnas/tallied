@@ -503,11 +503,14 @@ describe("an account with no workers.dev subdomain", () => {
       "wrangler didn't register a workers.dev subdomain: run this again to try again.",
     );
     expect(t.pages).toEqual([]);
+    expect(t.cf.deployed).toHaveLength(1);
   });
 
   test("still none after it stops, with the reason", async () => {
     const t = setUp({ deploys: [noSubdomain, noSubdomain] });
-    expect((await t.run()).error?.message).toBe("Your Cloudflare account has no workers.dev subdomain yet.");
+    expect((await t.run()).error?.message).toBe(
+      "Your Cloudflare account has no workers.dev subdomain yet. Register one in Cloudflare's dashboard (Workers & Pages), then run this again.",
+    );
     expect(t.pages).toEqual([]);
   });
 });
