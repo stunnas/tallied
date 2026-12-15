@@ -104,6 +104,7 @@ describe("tailwindTheme", () => {
       "--thumb-dimmed: 0.55;",
       "--backdrop-scrim: 82%;",
       "--action-divider: 30%;",
+      "--removed-fill: 8%;",
       "--backdrop-glass-fill: 88%;",
       "--preset-chosen: 1.5;",
       "--preset-angle: 10deg;",
@@ -312,10 +313,10 @@ test("over an animated background, quiet text keeps 4.5:1 and a dimmed layout an
 });
 
 test("Review and save's marks keep their text at 4.5:1 in both modes", () => {
-  // Removed words and values: the text color on the text color at the track's share over the card. Added lines: the
+  // Removed words and values: the text color on the text color at removed-fill's share over the card. Added lines: the
   // text color, and their numbers the muted one, on the accent's soft fill; an added word, the page color on the
   // accent; a setting's new value, the accent ink on the soft fill.
-  const share = dashboardTokens().studio["segment-fill"] / 100;
+  const share = dashboardTokens().studio["removed-fill"] / 100;
   for (const mode of ["dark", "light"] as const) {
     const c = colors("signal", mode);
     const pairs = {

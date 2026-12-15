@@ -208,6 +208,7 @@ export function dashboardTokens() {
       "thumb-dimmed",
       "backdrop-scrim",
       "action-divider",
+      "removed-fill",
       "backdrop-glass-fill",
     ] as const),
     // The chosen preset's size on the wheel, a percent of the heading style's: larger, so it's past 100.
@@ -360,6 +361,7 @@ export function tailwindTheme(): string {
     `  --preset-chosen: ${t.presetChosen / 100};`,
     `  --preset-angle: ${t.presetAngle}deg;`,
     `  --action-divider: ${t.studio["action-divider"]}%;`,
+    `  --removed-fill: ${t.studio["removed-fill"]}%;`,
     `  --backdrop-glass-fill: ${t.studio["backdrop-glass-fill"]}%;`,
     ...MOTION_DURATIONS.map((step) => `  --duration-${step}: ${milliseconds(`duration.${step}`)}ms;`),
     ...MOTION_EASES.map((name) => `  --ease-${name}: cubic-bezier(${cubicBezier(`ease.${name}`).join(", ")});`),
