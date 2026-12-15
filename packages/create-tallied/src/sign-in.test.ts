@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { handle } from "../../worker/src/worker.ts";
 import { INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import type { SetupError } from "./errors.ts";
-import { FakeGitHub, scriptedAsk } from "./fake-github.ts";
+import { FakeGitHub, loggedStatus, type Statuses, scriptedAsk, scriptedKey } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { SIGN_IN_PERMISSIONS, SIGN_IN_VARIABLE, type SignInIo, signIn, signInManifestFor } from "./sign-in.ts";
 import type { Account, Deployed } from "./wrangler.ts";
@@ -42,6 +42,7 @@ function setUp(options: Options = {}) {
     permissions: { ...SIGN_IN_PERMISSIONS },
   });
   const lines: string[] = [];
+  const statuses: Statuses = { running: 0 };
   const opened: string[] = [];
   const answers = [...(options.answers ?? ["", "", ""])];
   const accounts = [...(options.accounts ?? [[ACCOUNT]])];
@@ -51,7 +52,7 @@ function setUp(options: Options = {}) {
       { status: 303, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn&state=x" },
     ]),
   ];
-  const pages: { manifest: Record<string, unknown>; closed: boolean }[] = [];
+  const pages: { manifest: Record<string, unknown>; closed: boolean; closedWith?: string | undefined }[] = [];
   const cf = {
     closed: 0,
     inTerminal: [] as { account: string; name: string; vars: Record<string, string> }[],
@@ -66,18 +67,25 @@ function setUp(options: Options = {}) {
     api: github.api,
     say: (line) => lines.push(line),
     ask: scriptedAsk(answers),
+    key: scriptedKey(answers),
+    status: loggedStatus(lines, statuses),
     open: async (url) => {
       opened.push(url);
     },
     page: {
       async start(_state, manifest) {
-        const page = { manifest: manifest("http://127.0.0.1:4321/callback"), closed: false };
+        const page = {
+          manifest: manifest("http://127.0.0.1:4321/callback"),
+          closed: false,
+          closedWith: undefined as string | undefined,
+        };
         pages.push(page);
         return {
           url: "http://127.0.0.1:4321/",
           code: Promise.resolve("the-code"),
-          close: () => {
+          close: (next?: string) => {
             page.closed = true;
+            page.closedWith = next;
           },
         };
       },
@@ -147,7 +155,19 @@ function setUp(options: Options = {}) {
     }
   };
   const variable = () => github.repos.get(REPO)?.variables?.get(SIGN_IN_VARIABLE);
-  return { github, lines, opened, pages, cf, appRequests, workerRequests, run, variable, out: () => lines.join("\n") };
+  return {
+    github,
+    lines,
+    opened,
+    pages,
+    cf,
+    appRequests,
+    workerRequests,
+    statuses,
+    run,
+    variable,
+    out: () => lines.join("\n"),
+  };
 }
 
 describe("setting up sign-in", () => {
@@ -164,13 +184,16 @@ describe("setting up sign-in", () => {
     expect(t.pages[0]?.manifest).toEqual(
       signInManifestFor("octo-cat", "https://github.com/octo-cat/stats", WORKER, "http://127.0.0.1:4321/callback"),
     );
-    expect(t.pages[0]?.closed).toBe(true);
+    // The browser that brought the code goes on to the install page in the same tab: nothing else is opened.
+    expect(t.pages[0]?.closedWith).toBe(INSTALL);
     expect(t.cf.secrets.map((s) => s.secret)).toEqual(["CLIENT_SECRET", "STATE_KEY"]);
     expect(t.cf.secrets[0]?.value).toBe("client-secret-value-1234567890");
     expect(t.cf.secrets[1]?.value).toMatch(/^[0-9a-f]{64}$/);
     expect(t.variable()).toBe(WORKER);
-    expect(t.opened).toEqual(["http://127.0.0.1:4321/", INSTALL]);
+    expect(t.opened).toEqual(["http://127.0.0.1:4321/"]);
     expect(t.out()).toContain("The sign-in App is installed on octo-cat/stats alone.");
+    expect(t.out()).toContain("Deploying the sign-in Worker tallied-sign-in-stats to Cloudflare");
+    expect(t.out()).toContain("Checking the Worker sends sign-ins on to GitHub");
   });
 
   test("the manifest: private, no webhook, never Workflows, Administration, Secrets or Environments", () => {
@@ -249,7 +272,7 @@ describe("before anything is made", () => {
     const t = setUp();
     t.github.addRepo("stats", { variables: new Map([[SIGN_IN_VARIABLE, WORKER]]) });
     expect((await t.run()).state).toBe("set");
-    expect(t.out()).toContain(`Sign-in is already set up: ${SIGN_IN_VARIABLE} is ${WORKER}.`);
+    expect(t.out()).toContain(`Sign-in is already set up: ${SIGN_IN_VARIABLE} is ${WORKER}`);
     expect(t.cf.deployed).toEqual([]);
     expect(t.pages).toEqual([]);
   });
@@ -352,6 +375,8 @@ describe("after the App is made, a stop says to delete it first", () => {
       expect((await t.run()).error?.message).toContain(deleteIt);
       expect(t.workerRequests).toHaveLength(6);
       expect(t.variable()).toBeUndefined();
+      // The deploys' and the check's status lines are stopped though the step threw.
+      expect(t.statuses.running).toBe(0);
     }
   });
 
@@ -362,6 +387,8 @@ describe("after the App is made, a stop says to delete it first", () => {
     expect(error?.message).toStartWith("The App GitHub sent back doesn't have exactly the permissions asked for");
     expect(error?.retry).toBe(false);
     expect(t.cf.secrets).toEqual([]);
+    expect(t.pages[0]?.closed).toBe(true);
+    expect(t.pages[0]?.closedWith).toBeUndefined();
   });
 
   test("a variable GitHub didn't store names it, and the install", async () => {
@@ -377,7 +404,7 @@ describe("installing it on the repo alone", () => {
   test("on all repos: says to change it, and keeps checking", async () => {
     const t = setUp({ installation: { selection: "all", repos: [REPO] }, answers: [""] });
     expect((await t.run()).state).toBe("set");
-    expect(t.out()).toContain("It's installed on all your repos: change it to only octo-cat/stats");
+    expect(t.out()).toContain("It's installed on all your repos. Change it to only octo-cat/stats in its settings: ");
     expect(t.out()).toContain(`Install it on octo-cat/stats alone before signing in, if you haven't: ${INSTALL}`);
   });
 
@@ -396,10 +423,10 @@ describe("installing it on the repo alone", () => {
       answers: [""],
     });
     await elsewhere.run();
-    expect(elsewhere.out()).toContain("It's installed on octo-cat/other, not octo-cat/stats: change it to only");
+    expect(elsewhere.out()).toContain("It's installed on octo-cat/other, not octo-cat/stats. Change it to only");
     const empty = setUp({ installation: { selection: "selected", repos: [] }, answers: [""] });
     await empty.run();
-    expect(empty.out()).toContain("It isn't installed on octo-cat/stats yet: add it at");
+    expect(empty.out()).toContain("It isn't installed on octo-cat/stats yet. Add it in its settings: ");
     const none = setUp({ installation: undefined, answers: [""] });
     expect((await none.run()).state).toBe("set");
     expect(none.out()).toContain("It isn't installed on octo-cat yet.");
