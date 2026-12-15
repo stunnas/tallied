@@ -195,7 +195,7 @@ describe("the template's pins of the Action", () => {
       needs?: string | string[];
       if?: string;
       environment?: unknown;
-      permissions?: Record<string, string>;
+      permissions?: Record<string, string> | string;
       steps?: unknown[];
     };
     const workflow = Bun.YAML.parse(
@@ -212,7 +212,14 @@ describe("the template's pins of the Action", () => {
     const gated = (name: string): boolean => {
       const job = rest[name];
       if (job === undefined) return false;
-      if (needsOf(job).includes("due") && (job.if ?? "").includes("needs.due.outputs.due == 'true'")) return true;
+      // The condition must hold only when due is true: no always() or || that could let the job run without it.
+      const condition = job.if ?? "";
+      if (
+        needsOf(job).includes("due") &&
+        condition.includes("needs.due.outputs.due == 'true'") &&
+        !/always\(\)|\|\|/.test(condition)
+      )
+        return true;
       // A job that only follows gated jobs is skipped with them.
       return needsOf(job).length > 0 && needsOf(job).every(gated);
     };
@@ -220,17 +227,19 @@ describe("the template's pins of the Action", () => {
       const holds =
         job.environment !== undefined ||
         JSON.stringify(job).includes("secrets.") ||
-        Object.values(job.permissions ?? {}).includes("write");
+        job.permissions === "write-all" ||
+        (typeof job.permissions === "object" && Object.values(job.permissions).includes("write"));
       if (holds) expect([name, gated(name)]).toEqual([name, true]);
     }
   });
 
-  test("the template's commented schedule, uncommented, is a schedule the run takes", () => {
+  test("the template's commented schedule names the default hour, and uncommented, the run reads its hour", () => {
     const text = readFileSync(new URL("../../../template/tallied.yml", import.meta.url), "utf8");
-    const uncommented = text.replace(/^# schedule:\n# {3}hour: (\d+)$/m, "schedule:\n  hour: $1");
-    expect(uncommented).not.toBe(text);
-    const read = readConfig(uncommented);
-    expect(read.ok && read.value.scheduleHour).toBe(DEFAULTS.scheduleHour);
+    const example = /^# schedule:\n# {3}hour: (\d+)$/m;
+    expect(Number(example.exec(text)?.[1])).toBe(DEFAULTS.scheduleHour);
+    // Another hour than the default, so an hour that was read can't pass for one that was ignored.
+    const read = readConfig(text.replace(example, "schedule:\n  hour: 7"));
+    expect(read.ok && read.value.scheduleHour).toBe(7);
   });
 
   test("lists every template workflow that pins the Action", () => {
