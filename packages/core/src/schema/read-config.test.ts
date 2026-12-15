@@ -33,6 +33,7 @@ describe("readConfig accepts", () => {
       value: {
         schemaVersion: "0.9.0",
         timezone: undefined,
+        scheduleHour: 6,
         sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
         groups: [{ label: "All", sources: ["s1"], repos: [], countReposYouDontOwn: true }],
         private: { default: "totals", anonymousRows: [], showCount: false },
@@ -79,6 +80,7 @@ named:
   repos: [${LEGACY_REPO_ID}]
   owners: [octo-cat]
 firstReviewTimes: true
+schedule: { hour: 22 }
 countReposYouDontOwn: false
 coAuthoredLines: split
 exclude: ["docs/**", "*.snap"]
@@ -90,6 +92,7 @@ cards: { layout: ledger, preset: deep-sea, mode: dark, languageColors: preset, l
       value: {
         schemaVersion: "0.9.0",
         timezone: "Europe/Berlin",
+        scheduleHour: 22,
         sources: [
           { label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" },
           { label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" },
@@ -577,5 +580,26 @@ describe("readConfig and what anonymous rows show", () => {
     ],
   ])("refuses %s", (_, extra, path) => {
     expect(pathsOf(withSource(extra))).toContain(path);
+  });
+});
+
+describe("readConfig and the schedule", () => {
+  test.each([
+    ["an hour of 24", "schedule: { hour: 24 }\n", "/schedule/hour"],
+    ["a negative hour", "schedule: { hour: -1 }\n", "/schedule/hour"],
+    ["an hour that isn't whole", "schedule: { hour: 6.5 }\n", "/schedule/hour"],
+    ["an hour as text", 'schedule: { hour: "06:00" }\n', "/schedule/hour"],
+    ["an extra key", "schedule: { hour: 6, minute: 30 }\n", "/schedule"],
+  ])("refuses %s", (_, extra, path) => {
+    expect(pathsOf(withSource(extra))).toContain(path);
+  });
+
+  test("takes 0 and 23, and an empty schedule falls back to the default hour", () => {
+    for (const hour of [0, 23]) {
+      const read = readConfig(withSource(`schedule: { hour: ${hour} }\n`));
+      expect(read.ok && read.value.scheduleHour).toBe(hour);
+    }
+    const empty = readConfig(withSource("schedule: {}\n"));
+    expect(empty.ok && empty.value.scheduleHour).toBe(6);
   });
 });

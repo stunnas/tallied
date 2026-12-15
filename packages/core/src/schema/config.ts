@@ -86,6 +86,8 @@ export const DEFAULTS = {
   countReposYouDontOwn: true,
   /** The time zone days are counted in until the config sets one. */
   timezone: "UTC",
+  /** The hour of the day, in the config's time zone, a scheduled run publishes at or after: 06:00. */
+  scheduleHour: 6,
   coAuthoredLines: "none",
   languagesTop: 5,
   languagesMinShare: 0.01,
@@ -138,6 +140,11 @@ export const CardLanguageMarks = Type.Enum(CARD_LANGUAGE_MARKS, {
 export const CardLanguageLogos = Type.Enum(CARD_LANGUAGE_LOGOS, {
   description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`,
 });
+export const ScheduleHour = Type.Integer({
+  minimum: 0,
+  maximum: 23,
+  description: `The hour of the day, 0 to 23 in your timezone, from which a scheduled run publishes, once a day; a workflow that wakes every hour runs at the first wake after it. Default ${DEFAULTS.scheduleHour}.`,
+});
 export const LanguagesTop = Type.Integer({
   minimum: 3,
   maximum: 8,
@@ -184,6 +191,12 @@ export const ConfigSchema = Type.Object(
   {
     schemaVersion: SchemaVersion,
     timezone: Type.Optional(TimeZone),
+    schedule: Type.Optional(
+      Type.Object(
+        { hour: Type.Optional(ScheduleHour) },
+        { additionalProperties: false, description: "When a scheduled run publishes." },
+      ),
+    ),
     sources: Type.Array(Source, { minItems: 1, maxItems: 99 }),
     groups: Type.Optional(Type.Array(Group, { minItems: 1, maxItems: 20 })),
     private: Type.Optional(
@@ -316,6 +329,8 @@ export interface ResolvedConfig {
   readonly schemaVersion: string;
   /** Undefined means UTC. */
   readonly timezone: string | undefined;
+  /** The hour, in the time zone, a scheduled run publishes at or after. */
+  readonly scheduleHour: number;
   readonly sources: Config["sources"];
   readonly groups: readonly {
     readonly label: string;
@@ -381,6 +396,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
   return {
     schemaVersion: config.schemaVersion,
     timezone: config.timezone,
+    scheduleHour: config.schedule?.hour ?? DEFAULTS.scheduleHour,
     sources: config.sources,
     groups: groups.map((group) => ({
       label: group.label,

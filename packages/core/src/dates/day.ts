@@ -83,3 +83,25 @@ export function filledMonths<T>(byMonth: ReadonlyMap<string, T>, empty: () => T)
   if (first === undefined || last === undefined) return [];
   return monthsBetween(first, last).map((month) => ({ month, value: byMonth.get(month) ?? empty() }));
 }
+
+/** The step the scheduled moment is looked for in: every zone's offset is a whole number of quarter hours. */
+const QUARTER_HOUR_MS = 15 * 60_000;
+
+/**
+ * The latest moment, at or before `now`, a schedule at `hour` (0 to 23, in `timezone`) came due: the first quarter hour
+ * of a local day whose hour is `hour` or later. On a day that skips that hour (a clock change), the first one after it
+ * counts, so no day goes without one. Looked for over the last two days, which always hold one.
+ */
+export function lastScheduled(now: Date, hour: number, timezone: string): Date {
+  const dayOf = dayFormatter(timezone);
+  const hourOf = hourFormatter(timezone);
+  let at = Math.floor(now.getTime() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
+  for (let steps = 0; steps < 2 * 24 * 4 + 8; steps++, at -= QUARTER_HOUR_MS) {
+    const here = new Date(at).toISOString();
+    const before = new Date(at - QUARTER_HOUR_MS).toISOString();
+    const reached = (hourOf(here) ?? -1) >= hour;
+    const newly = (hourOf(before) ?? -1) < hour || dayOf(before) !== dayOf(here);
+    if (reached && newly) return new Date(at);
+  }
+  throw new Error(`no ${hour}:00 in ${timezone} in the last two days`);
+}
