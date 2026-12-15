@@ -153,30 +153,70 @@ export interface InstallSpec {
   readonly reminder: string;
 }
 
-/** Opens the App's install page, then checks each time the person says it's installed, up to three times; skippable. */
+/** Asks in the terminal and waits; undefined when there's no terminal. The signal stops the question. */
+export type Ask = (question: string, signal?: AbortSignal) => Promise<string | undefined>;
+
+/** Waits; the signal ends the wait early, and at once when it's already aborted. */
+export type Wait = (ms: number, signal?: AbortSignal) => Promise<void>;
+
+/** How often the install is checked while waiting, and for how long. */
+export const INSTALL_POLL_MS = 5_000;
+export const INSTALL_POLL_TRIES = 180;
+
+/**
+ * Opens the App's install page, then checks every INSTALL_POLL_MS, INSTALL_POLL_TRIES times (about 15 minutes, more when
+ * GitHub is slow), until it's installed as it should be, so nothing needs pressing once it is. Enter checks at once and
+ * `skip` moves on. A problem the check finds is said when it changes, from the second check on: the first comes before
+ * the person can have installed anything.
+ */
 export async function awaitInstall(
-  io: AppFlowIo & { readonly ask: (question: string) => Promise<string | undefined> },
+  io: AppFlowIo & { readonly ask: Ask; readonly wait: Wait },
   spec: InstallSpec,
 ): Promise<boolean> {
   io.say(spec.intro);
   io.say(`If your browser doesn't open, go to ${spec.url}`);
   await io.open(spec.url);
-  for (let tries = 0; tries < 3; tries++) {
-    const answer = await io.ask("Press Enter once it's installed (or type skip): ");
-    if (answer === undefined || answer.trim().toLowerCase() === "skip") break;
-    let problem: string | undefined;
-    try {
-      problem = await spec.check();
-    } catch {
-      io.say("Where it's installed couldn't be checked from here.");
-      break;
+  io.say("Waiting for it to be installed, checking every few seconds: press Enter to check now, or type skip.");
+  const done = new AbortController();
+  let nudge = new AbortController();
+  let skipped = false;
+  const typing = (async () => {
+    for (;;) {
+      const answer = await io.ask("", done.signal).catch(() => undefined);
+      if (done.signal.aborted) return;
+      if (answer === undefined || answer.trim().toLowerCase() === "skip") skipped = true;
+      nudge.abort();
+      if (skipped) return;
     }
-    if (problem === undefined) {
-      io.say(spec.done);
-      return true;
+  })();
+  let installed = false;
+  let said: string | undefined;
+  try {
+    for (let tries = 0; tries < INSTALL_POLL_TRIES && !skipped; tries++) {
+      let problem: string | undefined;
+      try {
+        problem = await spec.check();
+      } catch {
+        io.say("Where it's installed couldn't be checked from here.");
+        break;
+      }
+      if (problem === undefined) {
+        installed = true;
+        break;
+      }
+      if (tries > 0) {
+        if (problem !== said) io.say(problem);
+        said = problem;
+      }
+      if (skipped) break;
+      // Enter pressed during the check already asked for the next one: no pause then.
+      if (!nudge.signal.aborted) await io.wait(INSTALL_POLL_MS, nudge.signal);
+      nudge = new AbortController();
     }
-    io.say(problem);
+  } finally {
+    done.abort();
+    await typing;
   }
-  io.say(spec.reminder);
-  return false;
+  io.say(installed ? spec.done : spec.reminder);
+  return installed;
 }

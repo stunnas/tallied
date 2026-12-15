@@ -13,7 +13,16 @@
 // it before running this again (a new run makes a new one), or, once the Worker is set up, add the variable by hand.
 
 import { randomBytes } from "node:crypto";
-import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp, type MadeApp } from "./app-manifest.ts";
+import {
+  type AppApi,
+  type AppFlowIo,
+  type Ask,
+  appJwt,
+  awaitInstall,
+  createApp,
+  type MadeApp,
+  type Wait,
+} from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, field, reason } from "./github.ts";
 import { type Account, type Cloudflare, nodeProblem, printable, workerName } from "./wrangler.ts";
@@ -55,7 +64,7 @@ export function signInManifestFor(
 /** Everything the sign-in step reaches outside the process, so tests can stand in for each. */
 export interface SignInIo extends AppFlowIo {
   /** Asks and waits; undefined when there's no terminal. */
-  readonly ask: (question: string) => Promise<string | undefined>;
+  readonly ask: Ask;
   readonly cloudflare: Cloudflare;
   /** Requests as the App, or as an installation of it: for checking where it's installed. */
   readonly appApi: AppApi;
@@ -63,7 +72,7 @@ export interface SignInIo extends AppFlowIo {
   readonly fetchWorker: (url: string) => Promise<{ readonly status: number; readonly location: string | null }>;
   readonly nodeVersion: string;
   readonly now: () => Date;
-  readonly wait: (ms: number) => Promise<void>;
+  readonly wait: Wait;
 }
 
 /**
@@ -169,10 +178,12 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     );
   io.say(`Set ${SIGN_IN_VARIABLE} to ${workerUrl}: the next run publishes it for the dashboard.`);
   const settings = (id: number) => `https://github.com/settings/installations/${id}`;
+  // Said once at most, however many checks the wait makes.
+  const revokes = { unconfirmedSaid: false };
   const installed = await awaitInstall(io, {
     url: app.install,
     intro: `Next, install the sign-in App on ${repo} alone: pick "Only select repositories" and choose it. It can write there, so nowhere else.`,
-    check: () => installProblem(io, owner, repo, app, settings),
+    check: () => installProblem(io, owner, repo, app, settings, revokes),
     done: `The sign-in App is installed on ${repo} alone.`,
     reminder: `Install it on ${repo} alone before signing in, if you haven't: ${app.install}`,
   });
@@ -244,6 +255,7 @@ async function installProblem(
   repo: string,
   app: MadeApp,
   settings: (id: number) => string,
+  revokes: { unconfirmedSaid: boolean },
 ): Promise<string | undefined> {
   const jwt = appJwt(app.clientId, app.pem, io.now());
   const listed = await io.appApi(jwt, "GET", "app/installations");
@@ -266,8 +278,10 @@ async function installProblem(
     repos = await io.appApi(token, "GET", "installation/repositories?per_page=100");
   } finally {
     const revoked = await io.appApi(token, "DELETE", "installation/token").catch(() => undefined);
-    if (revoked?.status !== 204)
+    if (revoked?.status !== 204 && !revokes.unconfirmedSaid) {
+      revokes.unconfirmedSaid = true;
       io.say("GitHub didn't confirm revoking the read-only token used to check this; it expires within the hour.");
+    }
   }
   if (repos.status !== 200) return `GitHub didn't say which repos it's on (${reason(repos)}).`;
   const onRepos = field(repos.body, "repositories");

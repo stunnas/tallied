@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createVerify, generateKeyPairSync } from "node:crypto";
-import { appJwt } from "./app-manifest.ts";
+import { appJwt, INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
-import { FakeGitHub } from "./fake-github.ts";
+import { FakeGitHub, scriptedAsk } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { CLIENT_ID_VARIABLE, KEY_ENVIRONMENT, KEY_SECRET, PERMISSIONS, type RunAppIo, runApp } from "./run-app.ts";
 
@@ -31,7 +31,7 @@ function setUp(options: Options = {}) {
   const io: RunAppIo = {
     api: github.api,
     say: (line) => lines.push(line),
-    ask: async () => answers.shift(),
+    ask: scriptedAsk(answers),
     open: async (url) => {
       opened.push(url);
     },
@@ -66,6 +66,7 @@ function setUp(options: Options = {}) {
       return { status: 200, headers: new Map(), body: logins.map((login) => ({ account: { login } })) };
     },
     now: () => new Date("2026-12-14T12:00:00Z"),
+    wait: async () => {},
   };
   const run = async () => {
     try {
@@ -275,34 +276,57 @@ describe("when storing it doesn't go through", () => {
 });
 
 describe("installing it", () => {
-  test("not found is asked about again; skipping says where to install it", async () => {
-    const t = setUp({ answers: ["", "", "skip"], installedOn: ["someone-else"] });
+  /** Install answers in turn, the last repeating: an account it's installed on, or none. */
+  const installs = (...seq: string[][]) => {
+    let i = 0;
+    return async (): Promise<Answer> => {
+      const logins = seq[Math.min(i++, seq.length - 1)] ?? [];
+      return { status: 200, headers: new Map(), body: logins.map((login) => ({ account: { login } })) };
+    };
+  };
+
+  test("carries on by itself as soon as it's installed, saying once that it isn't yet", async () => {
+    const t = setUp({ answers: [""], installAnswer: installs([], [], [], ["octo-cat"]) });
+    expect((await t.run()).state).toBe("installed");
+    expect(t.appRequests).toHaveLength(4);
+    expect(t.out().split("It isn't installed on octo-cat yet.").length - 1).toBe(1);
+    expect(t.out()).toContain("Waiting for it to be installed, checking every few seconds");
+  });
+
+  test("the first check says nothing: it comes before anything could be installed", async () => {
+    const t = setUp({ answers: [""], installAnswer: installs([], ["octo-cat"]) });
+    expect((await t.run()).state).toBe("installed");
+    expect(t.out()).not.toContain("It isn't installed on octo-cat yet.");
+  });
+
+  test("never installed: checks until time runs out, then says where to install it", async () => {
+    const t = setUp({ answers: [""], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
-    expect(t.out()).toContain("It isn't installed on octo-cat yet.");
+    expect(t.appRequests).toHaveLength(INSTALL_POLL_TRIES);
     expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
   });
 
-  test("three tries not found end with where to install it", async () => {
-    const t = setUp({ answers: ["", "", "", ""], installedOn: [] });
+  test("skip moves on at once, saying where to install it", async () => {
+    const t = setUp({ answers: ["", "skip"], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
-    expect(t.appRequests).toHaveLength(3);
+    expect(t.appRequests).toHaveLength(1);
     expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
   });
 
-  test("no terminal at the install prompt leaves it, saying where", async () => {
-    const t = setUp({ answers: ["", undefined] });
+  test("no terminal at the install wait leaves it after one check, saying where", async () => {
+    const t = setUp({ answers: ["", undefined], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
-    expect(t.appRequests).toEqual([]);
+    expect(t.appRequests).toHaveLength(1);
     expect(t.out()).toContain(INSTALL);
   });
 
-  test("an answer other than 200 is said, then asked again", async () => {
+  test("an answer other than 200 is said once, and checked again", async () => {
     const t = setUp({
-      answers: ["", "", "skip"],
+      answers: [""],
       installAnswer: async () => ({ status: 401, headers: new Map(), body: { message: "Bad credentials" } }),
     });
     expect((await t.run()).state).toBe("stored");
-    expect(t.out()).toContain("GitHub didn't say where it's installed (401 Bad credentials).");
+    expect(t.out().split("GitHub didn't say where it's installed (401 Bad credentials).").length - 1).toBe(1);
   });
 
   test("a request that fails, or a key that can't sign, leaves the install unchecked, with the key already stored", async () => {

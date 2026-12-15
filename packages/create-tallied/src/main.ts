@@ -8,6 +8,7 @@
 // lines say where the guide carries on.
 
 import { createInterface } from "node:readline/promises";
+import type { Ask } from "./app-manifest.ts";
 import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, ghApi, type Method, run } from "./github.ts";
@@ -70,7 +71,7 @@ export function isTimezone(zone: string): boolean {
 
 export interface Io {
   /** Asks a question and returns the answer, or undefined when there's no terminal to ask in. */
-  readonly ask: (question: string) => Promise<string | undefined>;
+  readonly ask: Ask;
   readonly say: (line: string) => void;
   readonly api: Api;
   readonly localZone: () => string;
@@ -164,11 +165,11 @@ async function choose(
 /** The real terminal and GitHub. */
 export function realIo(): Io {
   return {
-    async ask(question) {
+    async ask(question, signal) {
       if (!process.stdin.isTTY) return undefined;
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try {
-        return await rl.question(question);
+        return await rl.question(question, signal === undefined ? {} : { signal });
       } finally {
         rl.close();
       }
@@ -185,6 +186,7 @@ export function realIo(): Io {
         (await run("gh", ["secret", "set", name, "--env", environment, "--repo", repo], value)).code === 0,
       appApi: appRequest,
       now: () => new Date(),
+      wait,
     },
     signIn: {
       open: openInBrowser,
@@ -201,9 +203,25 @@ export function realIo(): Io {
       },
       nodeVersion: process.version,
       now: () => new Date(),
-      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      wait,
     },
   };
+}
+
+/** Waits, ending early when the signal is aborted. */
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted === true) return resolve();
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 }
 
 /**

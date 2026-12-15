@@ -223,3 +223,15 @@ export class FakeGitHub {
     return ok(200, {});
   }
 }
+
+/**
+ * A terminal that answers from a list (undefined: no terminal). Once the list is used up, a question asked with a
+ * signal waits like a person who types nothing, until the signal stops it; one without a signal gets no answer.
+ */
+export function scriptedAsk(answers: (string | undefined)[]) {
+  return (_question: string, signal?: AbortSignal): Promise<string | undefined> => {
+    if (answers.length > 0) return Promise.resolve(answers.shift());
+    if (signal === undefined) return Promise.resolve(undefined);
+    return new Promise((resolve) => signal.addEventListener("abort", () => resolve(undefined), { once: true }));
+  };
+}

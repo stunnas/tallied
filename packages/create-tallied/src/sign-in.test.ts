@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { handle } from "../../worker/src/worker.ts";
+import { INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import type { SetupError } from "./errors.ts";
-import { FakeGitHub } from "./fake-github.ts";
+import { FakeGitHub, scriptedAsk } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { SIGN_IN_PERMISSIONS, SIGN_IN_VARIABLE, type SignInIo, signIn, signInManifestFor } from "./sign-in.ts";
 import type { Account, Deployed } from "./wrangler.ts";
@@ -64,7 +65,7 @@ function setUp(options: Options = {}) {
   const io: SignInIo = {
     api: github.api,
     say: (line) => lines.push(line),
-    ask: async () => answers.shift(),
+    ask: scriptedAsk(answers),
     open: async (url) => {
       opened.push(url);
     },
@@ -373,8 +374,8 @@ describe("after the App is made, a stop says to delete it first", () => {
 });
 
 describe("installing it on the repo alone", () => {
-  test("on all repos: says to change it, and asks again", async () => {
-    const t = setUp({ installation: { selection: "all", repos: [REPO] }, answers: ["", "", "skip"] });
+  test("on all repos: says to change it, and keeps checking", async () => {
+    const t = setUp({ installation: { selection: "all", repos: [REPO] }, answers: [""] });
     expect((await t.run()).state).toBe("set");
     expect(t.out()).toContain("It's installed on all your repos: change it to only octo-cat/stats");
     expect(t.out()).toContain(`Install it on octo-cat/stats alone before signing in, if you haven't: ${INSTALL}`);
@@ -383,7 +384,7 @@ describe("installing it on the repo alone", () => {
   test("on other repos too: names them", async () => {
     const t = setUp({
       installation: { selection: "selected", repos: [REPO, "octo-cat/secret"] },
-      answers: ["", "", "skip"],
+      answers: [""],
     });
     expect((await t.run()).state).toBe("set");
     expect(t.out()).toContain("It's installed on other repos too (octo-cat/secret)");
@@ -392,20 +393,20 @@ describe("installing it on the repo alone", () => {
   test("not on this repo, or not installed at all", async () => {
     const elsewhere = setUp({
       installation: { selection: "selected", repos: ["octo-cat/other"] },
-      answers: ["", "", "skip"],
+      answers: [""],
     });
     await elsewhere.run();
     expect(elsewhere.out()).toContain("It's installed on octo-cat/other, not octo-cat/stats: change it to only");
-    const empty = setUp({ installation: { selection: "selected", repos: [] }, answers: ["", "", "skip"] });
+    const empty = setUp({ installation: { selection: "selected", repos: [] }, answers: [""] });
     await empty.run();
     expect(empty.out()).toContain("It isn't installed on octo-cat/stats yet: add it at");
-    const none = setUp({ installation: undefined, answers: ["", "", "", ""] });
+    const none = setUp({ installation: undefined, answers: [""] });
     expect((await none.run()).state).toBe("set");
     expect(none.out()).toContain("It isn't installed on octo-cat yet.");
   });
 
   test("the variable is set even when the install isn't confirmed", async () => {
-    const t = setUp({ answers: ["", "skip"] });
+    const t = setUp({ answers: ["", "skip"], installation: undefined });
     expect((await t.run()).state).toBe("set");
     expect(t.variable()).toBe(WORKER);
   });
@@ -477,7 +478,7 @@ describe("checking the install when GitHub doesn't answer as expected", () => {
       ["GET", "installation/repositories?per_page=100", "GitHub didn't say which repos it's on (500 Oops)."],
     ] as const) {
       const t = setUp({
-        answers: ["", "", "skip"],
+        answers: [""],
         appAnswer: (m, p) => (m === method && p === path ? answer(500, { message: "Oops" }) : undefined),
       });
       expect((await t.run()).state).toBe("set");
@@ -499,6 +500,18 @@ describe("checking the install when GitHub doesn't answer as expected", () => {
     const t = setUp({ appAnswer: (m) => (m === "DELETE" ? answer(500, { message: "Oops" }) : undefined) });
     expect((await t.run()).state).toBe("installed");
     expect(t.out()).toContain("GitHub didn't confirm revoking the read-only token");
+    expect(t.out().split("GitHub didn't confirm revoking").length - 1).toBe(1);
+  });
+
+  test("over many checks, an unconfirmed revoke is said only once", async () => {
+    const t = setUp({
+      answers: [""],
+      installation: { selection: "selected", repos: [REPO, "octo-cat/secret"] },
+      appAnswer: (m) => (m === "DELETE" ? answer(500, { message: "Oops" }) : undefined),
+    });
+    expect((await t.run()).state).toBe("set");
+    expect(t.appRequests.filter((r) => r.startsWith("DELETE")).length).toBe(INSTALL_POLL_TRIES);
+    expect(t.out().split("GitHub didn't confirm revoking").length - 1).toBe(1);
   });
 });
 
