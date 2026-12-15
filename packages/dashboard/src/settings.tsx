@@ -11,7 +11,7 @@ import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
-import { diffParts, lineDiff } from "./settings-diff.ts";
+import { lineDiff } from "./settings-diff.ts";
 import {
   changed,
   type Draft,
@@ -24,9 +24,10 @@ import {
   type Shown,
 } from "./settings-draft.ts";
 import { remoteConfig } from "./settings-remote.ts";
-import { Diff } from "./settings-review.tsx";
+import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
 import { Advanced, hourText, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { changesBetween } from "./settings-summary.ts";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
 
@@ -220,9 +221,20 @@ export default function Settings({
   const reviewing = saving === "review" || saving === "saving";
   const original = draft?.original;
   const text = draft?.text;
-  const changes = useMemo(
-    () => (reviewing && original !== undefined && text !== undefined ? diffParts(lineDiff(original, text)) : undefined),
+  const lines = useMemo(
+    () => (reviewing && original !== undefined && text !== undefined ? lineDiff(original, text) : undefined),
     [reviewing, original, text],
+  );
+  // The changes in words: the settings as opened against the draft's.
+  const changes = useMemo(
+    () =>
+      reviewing && draft !== undefined
+        ? changesBetween(
+            draftShown({ ...draft, text: draft.original, config: draft.opened, issues: [] }),
+            draftShown(draft),
+          )
+        : [],
+    [reviewing, draft],
   );
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
   const edit: OnEdit = (edits) => onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
@@ -255,8 +267,9 @@ export default function Settings({
               Review and save
             </button>
           ) : null}
-          {draft === undefined ? null : (
-            // Discard reads tallied.yml from GitHub again; not while saving, which would drop the PR it opens.
+          {draft === undefined || !changed(draft) ? null : (
+            // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (an edit,
+            // or a problem); not while saving, which would drop the PR it opens.
             <button
               type="button"
               className={BUTTON}
@@ -328,7 +341,7 @@ export default function Settings({
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
-          <Diff parts={changes ?? []} />
+          <Review lines={lines ?? []} changes={changes} other={changes.length === 0} />
           <div className="flex flex-wrap gap-3">
             {/* aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving. */}
             <button

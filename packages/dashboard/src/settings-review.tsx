@@ -1,43 +1,237 @@
-// The changes Settings shows before saving: tallied.yml's removed and added lines (settings-diff.ts), marked by sign
-// and by name, not by colour alone, with unchanged lines folded away. The box is a named region a keyboard can reach,
-// so a long line that runs past its edge can be scrolled to.
-import type { DiffPart } from "./settings-diff.ts";
+// What Review and save shows before saving: the changes in words first (settings-summary.ts), then tallied.yml's
+// lines (settings-diff.ts), in one column or side by side, with only the changes and a few lines around them or the
+// whole file. Within a changed line only the words that changed are marked. Every change is marked by sign and by name,
+// not by colour alone. Side by side needs a tablet's width: on a phone the lines stay in one column whichever is
+// chosen, and a long line wraps. From a tablet's width up, the lines' box is a named region a keyboard can reach, so a
+// long line that runs past its edge can be scrolled to.
+import { useMemo, useState } from "react";
+import {
+  type Cell,
+  type DiffLine,
+  diffParts,
+  type Segment,
+  splitRows,
+  type UnifiedRow,
+  unifiedRows,
+} from "./settings-diff.ts";
+import type { Change } from "./settings-summary.ts";
+import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
-export function Diff({ parts }: { readonly parts: readonly DiffPart[] }) {
+type Layout = "unified" | "split";
+type Scope = "changes" | "whole";
+
+const KIND_NAME = { added: "Added: ", removed: "Removed: ", same: "" } as const;
+const SIGN = { added: "+", removed: "−", same: "" } as const;
+const ROW = { added: "bg-accent-soft text-text", removed: "text-text", same: "text-muted" } as const;
+
+/** A line's text: the words that changed marked, and a removed line with nothing marked struck through whole. */
+function Text({ kind, segments }: { readonly kind: DiffLine["kind"]; readonly segments: readonly Segment[] }) {
+  const marked = segments.some((segment) => segment.changed);
+  return (
+    <span className={`min-w-0 break-words ${kind === "removed" && !marked ? "line-through" : ""}`}>
+      <span className="sr-only">{KIND_NAME[kind]}</span>
+      {segments.length === 0 || (segments.length === 1 && segments[0]?.text === "") ? " " : null}
+      {segments.map((segment, index) =>
+        segment.changed ? (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: a line's segments are rebuilt whole each time.
+            key={index}
+            className={`rounded-sm ${kind === "added" ? "bg-accent text-page" : "bg-border line-through"}`}
+          >
+            {segment.text}
+          </span>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a line's segments are rebuilt whole each time.
+          <span key={index}>{segment.text}</span>
+        ),
+      )}
+    </span>
+  );
+}
+
+const LineNumber = ({ value }: { readonly value: number | undefined }) => (
+  <span aria-hidden="true" className="w-7 shrink-0 text-right text-muted">
+    {value ?? ""}
+  </span>
+);
+
+function UnifiedLine({ row }: { readonly row: UnifiedRow }) {
+  return (
+    <li className={`flex gap-3 whitespace-pre-wrap px-5 wide:whitespace-pre ${ROW[row.kind]}`}>
+      <LineNumber value={row.before} />
+      <LineNumber value={row.after} />
+      <span aria-hidden="true" className="w-4 shrink-0">
+        {SIGN[row.kind]}
+      </span>
+      <Text kind={row.kind} segments={row.segments} />
+    </li>
+  );
+}
+
+function Side({ cell, label }: { readonly cell: Cell | undefined; readonly label: string }) {
+  if (cell === undefined)
+    return (
+      <div className="bg-page px-5">
+        <span className="sr-only">{label}: nothing</span>
+      </div>
+    );
+  return (
+    <div className={`flex gap-3 whitespace-pre px-5 ${ROW[cell.kind]}`}>
+      <LineNumber value={cell.number} />
+      <span aria-hidden="true" className="w-4 shrink-0">
+        {SIGN[cell.kind]}
+      </span>
+      <Text kind={cell.kind} segments={cell.segments} />
+    </div>
+  );
+}
+
+const foldedText = (count: number) => (count === 1 ? "1 unchanged line" : `${count} unchanged lines`);
+
+function Summary({ changes, other }: { readonly changes: readonly Change[]; readonly other: boolean }) {
+  const count = changes.length + (other ? 1 : 0);
   return (
     <section
-      aria-label="Changed lines of tallied.yml"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways is reachable by Tab, so a keyboard can scroll it.
-      tabIndex={0}
-      className="overflow-x-auto rounded-lg border border-border bg-card p-5"
+      aria-labelledby="review-summary"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
     >
-      <ol className="flex min-w-max flex-col type-label-mono">
-        {parts.map((part, index) =>
-          "folded" in part ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: parts are rebuilt whole from the same text each time.
-            <li key={index} className="py-2 text-muted">
-              {part.folded === 1 ? "1 unchanged line" : `${part.folded} unchanged lines`}
-            </li>
-          ) : (
-            part.lines.map((line) => (
-              <li
-                key={`${line.kind} ${line.line}`}
-                className={`flex gap-3 whitespace-pre ${line.kind === "same" ? "text-muted" : "text-text"}`}
-              >
-                <span aria-hidden="true" className="w-4 shrink-0">
-                  {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
-                </span>
-                <span className="sr-only">
-                  {line.kind === "added" ? "Added: " : line.kind === "removed" ? "Removed: " : ""}
-                </span>
-                <span className={line.kind === "removed" ? "line-through" : ""}>
-                  {line.text === "" ? " " : line.text}
-                </span>
-              </li>
-            ))
-          ),
-        )}
-      </ol>
+      <h3 id="review-summary" className="type-label text-muted">
+        {count === 1 ? "1 change" : `${count} changes`}
+      </h3>
+      <ul className="flex flex-col gap-3">
+        {changes.map((change, index) => (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list is rebuilt whole from the draft each time.
+            key={index}
+            className="flex flex-wrap items-center gap-3 type-body"
+          >
+            <span className="min-w-0">{change.name}</span>
+            {change.from === undefined ? <span className="text-muted">Added</span> : null}
+            {change.from !== undefined ? (
+              <span className="rounded-sm bg-border px-2 type-label-mono line-through">
+                <span className="sr-only">was </span>
+                {change.from}
+              </span>
+            ) : null}
+            {change.from !== undefined && change.to !== undefined ? (
+              <span aria-hidden="true" className="text-muted">
+                →
+              </span>
+            ) : null}
+            {change.to !== undefined ? (
+              <span className="rounded-sm bg-accent-soft px-2 type-label-mono text-accent-ink">
+                <span className="sr-only">{change.from === undefined ? "" : "now "}</span>
+                {change.to}
+              </span>
+            ) : (
+              <span className="text-muted">Removed</span>
+            )}
+          </li>
+        ))}
+        {other ? (
+          <li className="type-body text-muted">No setting Settings shows changes: the lines below show what does.</li>
+        ) : null}
+      </ul>
     </section>
+  );
+}
+
+export function Review({
+  lines,
+  changes,
+  other,
+}: {
+  /** tallied.yml as opened against the draft, line by line. */
+  readonly lines: readonly DiffLine[];
+  readonly changes: readonly Change[];
+  /** Whether the text changes with no setting in `changes`: a comment, or a setting Settings doesn't show. */
+  readonly other: boolean;
+}) {
+  const [layout, setLayout] = useState<Layout>("unified");
+  const [scope, setScope] = useState<Scope>("changes");
+  const parts = useMemo(
+    () => diffParts(lines, scope === "whole" ? Number.POSITIVE_INFINITY : undefined),
+    [lines, scope],
+  );
+  const unified = (
+    <ol className="flex flex-col type-label-mono wide:min-w-max">
+      {parts.map((part, index) =>
+        "folded" in part ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: parts are rebuilt whole from the same text each time.
+          <li key={index} className="px-5 py-2 text-muted">
+            {foldedText(part.folded)}
+          </li>
+        ) : (
+          unifiedRows(part.lines).map((row, rowIndex) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows are rebuilt whole from the same text each time.
+            <UnifiedLine key={`${index} ${rowIndex}`} row={row} />
+          ))
+        ),
+      )}
+    </ol>
+  );
+  const split = (
+    <ol className="flex min-w-max flex-col type-label-mono">
+      {parts.map((part, index) =>
+        "folded" in part ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: parts are rebuilt whole from the same text each time.
+          <li key={index} className="px-5 py-2 text-muted">
+            {foldedText(part.folded)}
+          </li>
+        ) : (
+          splitRows(part.lines).map((row, rowIndex) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows are rebuilt whole from the same text each time.
+            <li key={`${index} ${rowIndex}`} className="grid grid-cols-2">
+              <Side cell={row.before} label="As opened" />
+              <Side cell={row.after} label="Your draft" />
+            </li>
+          ))
+        ),
+      )}
+    </ol>
+  );
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <Summary changes={changes} other={other} />
+      <div className="flex flex-wrap gap-3">
+        <div className="hidden wide:flex">
+          <ToggleGroup
+            label="Show the lines"
+            value={layout}
+            options={["unified", "split"] as const}
+            onChange={setLayout}
+            className="segment-track inline-flex gap-1 rounded-full p-1"
+          >
+            <TogglePill value="unified">Unified</TogglePill>
+            <TogglePill value="split">Split</TogglePill>
+          </ToggleGroup>
+        </div>
+        <ToggleGroup
+          label="How much of the file"
+          value={scope}
+          options={["changes", "whole"] as const}
+          onChange={setScope}
+          className="segment-track inline-flex gap-1 rounded-full p-1"
+        >
+          <TogglePill value="changes">Changes only</TogglePill>
+          <TogglePill value="whole">Whole file</TogglePill>
+        </ToggleGroup>
+      </div>
+      <section
+        aria-label="Changed lines of tallied.yml"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways is reachable by Tab, so a keyboard can scroll it.
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg border border-border bg-card py-3"
+      >
+        {layout === "split" ? (
+          <>
+            <div className="wide:hidden">{unified}</div>
+            <div className="hidden wide:block">{split}</div>
+          </>
+        ) : (
+          unified
+        )}
+      </section>
+    </div>
   );
 }
