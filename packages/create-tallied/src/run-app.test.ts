@@ -243,6 +243,7 @@ describe("when creating it doesn't go through, nothing is stored", () => {
       Object.assign(t.github.madeApp, { permissions });
       const { error } = await t.run();
       expect(error?.message).toStartWith("The App GitHub sent back doesn't have exactly the read-only permissions");
+      expect(error?.message).toContain("(https://github.com/settings/apps/octo-cat-tallied/advanced)");
       nothingStored(t);
     }
   });
@@ -253,6 +254,7 @@ describe("when storing it doesn't go through", () => {
     const t = setUp({ secretOk: false });
     const { error } = await t.run();
     expect(error?.message).toContain("generate a private key");
+    expect(error?.message).toContain("In the App's settings (https://github.com/settings/apps/octo-cat-tallied)");
     expect(error?.message).toContain(
       `add it as ${KEY_SECRET} and the client ID Iv23liClientId as ${CLIENT_ID_VARIABLE}`,
     );

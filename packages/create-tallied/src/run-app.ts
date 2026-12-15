@@ -94,7 +94,7 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
   // hand from the App's page.
   if (!(await io.setSecret(repo, KEY_ENVIRONMENT, KEY_SECRET, app.pem)))
     throw new SetupError(
-      `gh couldn't store the run App's key, and it can't be fetched again. On the App's page (${app.settings}) generate a private key; ` +
+      `gh couldn't store the run App's key, and it can't be fetched again. In the App's settings (${app.settings}) generate a private key; ` +
         `in ${KEY_ENVIRONMENT}, add it as ${KEY_SECRET} and the client ID ${app.clientId} as ${CLIENT_ID_VARIABLE} (Tallied's setup guide, ${DETAILS_STEP.title}); ` +
         `then install it: ${app.install}. Don't run this again until both are added, or it makes a second App.`,
     );

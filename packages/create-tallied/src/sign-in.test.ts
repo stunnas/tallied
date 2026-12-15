@@ -321,7 +321,7 @@ describe("before anything is made", () => {
 
 describe("after the App is made, a stop says to delete it first", () => {
   const deleteIt =
-    "Delete the App on its page (https://github.com/apps/octo-cat-tallied-sign-in/advanced), then run this again.";
+    "Delete the App in its settings (https://github.com/settings/apps/octo-cat-tallied-sign-in/advanced), then run this again.";
 
   test("a secret wrangler couldn't store", async () => {
     const t = setUp({ secretOk: false });

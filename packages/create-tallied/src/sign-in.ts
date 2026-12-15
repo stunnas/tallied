@@ -142,7 +142,7 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     manifest: (redirectUrl) => signInManifestFor(owner, `https://github.com/${repo}`, workerUrl, redirectUrl),
   });
   io.say(`Created the sign-in App ${app.slug}.`);
-  const startOver = `Delete the App on its page (${app.settings}/advanced), then run this again.`;
+  const startOver = `Delete the App in its settings (${app.settings}/advanced), then run this again.`;
   if (app.clientSecret === undefined)
     throw new SetupError(`GitHub's answer for the sign-in App had no client secret. ${startOver}`);
 
