@@ -129,9 +129,9 @@ and for three hours after it a wake GitHub starts late or skips is caught up by 
 one short job. A run that keeps failing is tried on those wakes, then again the next day. The wakes cost nothing on a
 public repo; on a private one GitHub counts each job as at least a minute, about 700 minutes a month. To spend less,
 make the workflow wake once a day: set its `cron` line (in UTC) and remove its `due` job and the lines that wait on it,
-and it runs at that time, without the hour. A new hour that has already passed when you merge it starts the next day,
-which can leave more than 36 hours since the last publish, so the freshness alarm emails you; a run started by hand
-publishes at once. Settings changes the hour; it can't change the workflow file, by design. A workflow from before
+and it runs at that time, without the hour. A new hour or time zone whose time passed more than three hours before you
+merge it starts the next day, which can leave more than 36 hours since the last publish, so the freshness alarm may
+email you; a run started by hand publishes at once. Settings changes the hour; it can't change the workflow file, by design. A workflow from before
 v0.9.0 runs once a day at its own time whatever the hour says, until you move it to the template's (the CHANGELOG's
 v0.9.0 "Update").
 
