@@ -13,9 +13,9 @@ by `bun run release` from its commits.
 
 ### Added
 
-- Settings' **Review and save** says what changes in words before the lines, such as "Publishes from: 06:00 →
-  22:00", and shows the lines in one column or side by side (from a tablet's width up), only the changes or the whole
-  file, with only the words that changed marked within a changed line
+- Settings' **Review and save** says what changes in words before the lines, such as "Publishes from 06:00 →
+  22:00", and shows the lines in one column or side by side (on a wide screen), only the changes or the whole file,
+  with only the words that changed marked within a changed line
   ([#129](https://github.com/stunnas/tallied/pull/129))
 
 ### Fixed
