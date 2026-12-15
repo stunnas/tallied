@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import {
   COMPATIBILITY_DATE,
+  colourOn,
   deployedUrl,
   nodeProblem,
   npmCommand,
@@ -178,7 +179,7 @@ describe("printable with colour", () => {
     );
   });
 
-  test("removes whole whatever moves the cursor, clears, titles the window or links", () => {
+  test("removes whole, text included, whatever moves the cursor, clears, titles the window, links, resets, hides text or uses extended colours", () => {
     const steering = [
       `${esc}[2A`,
       `${esc}[2K`,
@@ -187,18 +188,25 @@ describe("printable with colour", () => {
       `${esc}]8;;https://evil.example${esc}\\`,
       `${esc}c`,
     ];
-    for (const sequence of steering) {
-      const out = printable(`a${sequence}b`, true);
-      expect(out).not.toContain(`${esc}[2A`);
-      expect(out).not.toContain(`${esc}]`);
-      expect(out.startsWith("a")).toBe(true);
-      expect([...out].filter((c) => c === esc).length).toBe(0);
-    }
+    for (const sequence of [...steering, `${esc}[8m`, `${esc}[38;5;200m`, `${esc}[?25l`])
+      expect(printable(`a${sequence}b`, true)).toBe("ab");
   });
 
   test("plain text gets no reset, and without colour every code goes", () => {
     expect(printable("plain", true)).toBe("plain");
     expect(printable(`${esc}[31mred${esc}[0m`)).toBe("red");
+  });
+});
+
+describe("colourOn", () => {
+  test("only in a terminal, and only while NO_COLOR is unset or empty", () => {
+    expect(colourOn(true, {})).toBe(true);
+    expect(colourOn(true, { NO_COLOR: "" })).toBe(true);
+    expect(colourOn(true, { NO_COLOR: "1" })).toBe(false);
+    for (const isTTY of [false, undefined]) {
+      expect(colourOn(isTTY, {})).toBe(false);
+      expect(colourOn(isTTY, { NO_COLOR: "1" })).toBe(false);
+    }
   });
 });
 
@@ -212,7 +220,7 @@ describe("saysNoSubdomain", () => {
 describe("tail and printable", () => {
   test("the last lines of both outputs, without control characters", () => {
     const ran = { code: 1, stdout: "a\nb", stderr: "c\nd\u001b]0;x\u0007\ne" };
-    expect(tail(ran, 2)).toBe("d0;x\ne");
+    expect(tail(ran, 2)).toBe("d\ne");
     expect(printable("a\tb\nc\u009b")).toBe("ab\nc");
     expect(printable("\u001b[31m✘ \u001b[41;31m[\u001b[41;97mERROR\u001b[41;31m]\u001b[0m \u001b[1mYou\u001b[0m")).toBe(
       "✘ [ERROR] You",
@@ -245,9 +253,9 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
 if (args[0] === "login") process.exit(${options.loginExit ?? 0});
 if (args[0] === "whoami") console.log(${JSON.stringify(options.whoami ?? '{"loggedIn":true,"accounts":[{"id":"0123456789abcdef0123456789abcdef","name":"Mine"}]}')});
 if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "fail") { console.error("\\u001b[31m✘ [ERROR]\\u001b[0m no workers.dev subdomain"); process.exit(2); }
-if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "no-subdomain") { console.error("\\u001b[31m✘ [ERROR]\\u001b[0m You can either deploy your worker to one or more routes by specifying them in your wrangler.json file, or register a workers.dev subdomain here:"); process.exit(1); }
+if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "no-subdomain") { console.error("\\u001b[31m✘ [ERROR]\\u001b[0m You can either deploy your worker to one or more routes by specifying them in your wrangler.json file, or register a \\u001b[1mworkers.dev\\u001b[22m subdomain here:"); process.exit(1); }
 if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "quiet") console.log("Uploaded");
-else if (args[0] === "deploy") console.log("Uploaded\\n  https://" + JSON.parse(fs.readFileSync("wrangler.json", "utf8")).name + ".octo-cat.workers.dev");
+else if (args[0] === "deploy") console.log("Uploaded\\n  " + (process.env.FORCE_COLOR === "1" ? "\\u001b[4mhttps://\\u001b[1m" : "https://") + JSON.parse(fs.readFileSync("wrangler.json", "utf8")).name + (process.env.FORCE_COLOR === "1" ? "\\u001b[22m" : "") + ".octo-cat.workers.dev" + (process.env.FORCE_COLOR === "1" ? "\\u001b[24m" : ""));
 `;
   const fakeNpm = join(dir, "npm.cjs");
   await writeFile(
@@ -408,11 +416,31 @@ describe("realCloudflare", () => {
     try {
       const failed = await t.cloudflare.deploy("0123456789abcdef0123456789abcdef", "w", {});
       expect("problem" in failed && failed.problem.endsWith(`${String.fromCharCode(27)}[0m`)).toBe(true);
+      expect("problem" in failed && failed.problem).toContain(
+        `${String.fromCharCode(27)}[31m✘ [ERROR]${String.fromCharCode(27)}[0m`,
+      );
       const run = (await t.entries()).find((e) => e.args?.[0] === "deploy");
       expect(run.env.FORCE_COLOR).toBe("1");
     } finally {
       await t.cloudflare.close();
       await t.cleanUp();
+    }
+  });
+
+  test("styled output still gives the address and the missing subdomain", async () => {
+    const t = await fakeHost({ colour: true });
+    const none = await fakeHost({ colour: true, deploy: "no-subdomain" });
+    try {
+      expect(await t.cloudflare.deploy("0123456789abcdef0123456789abcdef", "tallied-sign-in-stats", {})).toEqual({
+        url: "https://tallied-sign-in-stats.octo-cat.workers.dev",
+      });
+      const missing = await none.cloudflare.deploy("0123456789abcdef0123456789abcdef", "w", {});
+      expect("noSubdomain" in missing).toBe(true);
+    } finally {
+      await t.cloudflare.close();
+      await none.cloudflare.close();
+      await t.cleanUp();
+      await none.cleanUp();
     }
   });
 

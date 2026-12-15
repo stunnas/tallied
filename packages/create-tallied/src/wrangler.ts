@@ -197,16 +197,50 @@ export function workerConfig(name: string, vars: Readonly<Record<string, string>
 
 const ESC = String.fromCharCode(27);
 
-/** An ANSI escape sequence: ESC, then a CSI (`[` parameters, a final letter) or a single character. */
-const ESCAPE_SEQUENCE = new RegExp(`${ESC}(?:\\[[0-?]*[ -/]*[@-~]|[@-Z\\\\-_])`, "g");
+const BEL = String.fromCharCode(7);
+
+/**
+ * An ANSI escape sequence, matched whole: an OSC (ESC ] text, ended by BEL or ESC \: window titles, links), a CSI
+ * (ESC [ parameters, a final letter: colour, cursor moves, clears) or ESC and one character (such as ESC c, a reset).
+ */
+const ESCAPE_SEQUENCE = new RegExp(
+  `${ESC}(?:\\][^${BEL}${ESC}]*(?:${BEL}|${ESC}\\\\)?|\\[[0-?]*[ -/]*[@-~]|[ -~])`,
+  "g",
+);
 
 /** A colour or style code (SGR: ESC [ numbers m), which changes how text looks and never where it goes. */
-const STYLE = new RegExp(`^${ESC}\\[[0-9;]*m$`);
+const STYLE = new RegExp(`^${ESC}\\[([0-9;]*)m$`);
+
+/** The SGR numbers kept: reset, bold, dim, italic, underline, blink, reverse, their undoing, and the plain colours. */
+function keptStyle(sequence: string): boolean {
+  const numbers = STYLE.exec(sequence)?.[1];
+  if (numbers === undefined) return false;
+  return numbers
+    .split(";")
+    .map((n) => (n === "" ? 0 : Number(n)))
+    .every(
+      (n) =>
+        n <= 7 ||
+        (n >= 22 && n <= 27) ||
+        (n >= 30 && n <= 37) ||
+        n === 39 ||
+        (n >= 40 && n <= 47) ||
+        n === 49 ||
+        (n >= 90 && n <= 97) ||
+        (n >= 100 && n <= 107),
+    );
+}
+
+/** Whether output can show colour: it goes to a terminal, and NO_COLOR isn't set to anything. */
+export function colourOn(isTTY: boolean | undefined, env: NodeJS.ProcessEnv): boolean {
+  return isTTY === true && (env.NO_COLOR ?? "") === "";
+}
 
 /**
  * Text that can't steer the terminal, for printing what wrangler or a Cloudflare account named: escape sequences go
- * whole (cursor moves, window titles, links and the rest, not leaving "[31m" behind) and any other control character
- * on its own, line breaks kept. With `colour`, colour and style codes stay, and the text ends by resetting them.
+ * whole, their text included (cursor moves, clears, window titles, links and the rest, not leaving "[31m" behind), and
+ * any other control character on its own, line breaks kept. With `colour`, colour and style codes stay (not hidden
+ * text), and the text ends by resetting them.
  */
 export function printable(text: string, colour = false): string {
   const control = (code: number) => code < 0x20 || (code >= 0x7f && code <= 0x9f);
@@ -217,7 +251,7 @@ export function printable(text: string, colour = false): string {
   let last = 0;
   for (const match of text.matchAll(ESCAPE_SEQUENCE)) {
     result += plain(text.slice(last, match.index));
-    if (colour && STYLE.test(match[0])) {
+    if (colour && keptStyle(match[0])) {
       result += match[0];
       styled = true;
     }
@@ -260,7 +294,7 @@ export function thisHost(): WranglerHost {
     nodePath: process.execPath,
     npm: (args) => npmCommand(args, process.platform, process.env.npm_execpath, process.execPath),
     env: process.env,
-    colour: process.stdout.isTTY === true && (process.env.NO_COLOR ?? "") === "",
+    colour: colourOn(process.stdout.isTTY, process.env),
   };
 }
 
@@ -324,7 +358,7 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
   return {
     async accounts() {
       const ran = await wrangler(["whoami", "--json"]);
-      const answer = parseWhoami(ran.stdout);
+      const answer = parseWhoami(printable(ran.stdout));
       if (answer !== undefined && ("signedOut" in answer || ran.code === 0)) return answer;
       return {
         problem: `wrangler couldn't say which Cloudflare accounts you have (exit ${ran.code}):\n${tail(ran, 8, host.colour)}`,
@@ -338,9 +372,10 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
         account,
         files: workerFiles(name, vars),
       });
-      const url = ran.code === 0 ? deployedUrl(ran.stdout, name) : undefined;
+      // Matched without colour, so styling around or inside the words can't hide them.
+      const url = ran.code === 0 ? deployedUrl(printable(ran.stdout), name) : undefined;
       if (url !== undefined) return { url };
-      if (ran.code !== 0 && saysNoSubdomain(`${ran.stdout}\n${ran.stderr}`))
+      if (ran.code !== 0 && saysNoSubdomain(printable(`${ran.stdout}\n${ran.stderr}`)))
         return { problem: "Your Cloudflare account has no workers.dev subdomain yet.", noSubdomain: true };
       return {
         problem:
