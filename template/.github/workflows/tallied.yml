@@ -13,8 +13,9 @@ on:
     # lets through the first wake after tallied.yml's schedule.hour (06:00 in your timezone until you set it), and
     # for three hours after it a wake GitHub starts late or skips is caught up; the other wakes stop after that one
     # short job. On a private repo each counts as at least a minute of Actions time, about 700 a month. To wake once a
-    # day instead, set a daily cron such as "17 6 * * *" (in UTC) and remove the `due` job and the lines in the other
-    # jobs that wait on it. If runs stop, freshness.yml fails within about two days and GitHub emails you.
+    # day instead, set a daily cron such as "17 6 * * *" (in UTC), remove the `due` job, remove `needs: due` and read's
+    # `if:` line, and cut keepalive's `if:` back to `github.event_name == 'schedule'`. If runs stop, freshness.yml
+    # fails within about two days and GitHub emails you.
     - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
@@ -25,7 +26,8 @@ on:
 
 permissions: {}
 
-# One run at a time, and a new run waits rather than cancelling one that's publishing.
+# One run at a time, and a new run waits rather than cancelling one that's publishing. GitHub keeps only one run
+# waiting: a run you start while another is going can be dropped by the next hourly wake, so start it again after.
 concurrency:
   group: tallied
   cancel-in-progress: false
@@ -163,8 +165,8 @@ jobs:
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
-  # Scheduled workflows pause after 60 days without repo activity. Re-enabling this workflow on the day's scheduled run
-  # may keep its schedule from pausing; GitHub doesn't document it, so freshness.yml checks the data file's generatedAt daily.
+  # Scheduled workflows pause after 60 days without repo activity. Re-enabling this workflow on each scheduled wake
+  # that publishes may keep its schedule from pausing; GitHub doesn't document it, so freshness.yml checks the data file's generatedAt daily.
   # The same job keeps the alarm on: it turns freshness.yml back on only when GitHub paused it for inactivity, never
   # when someone turned it off, and skips a repo that doesn't have it.
   keepalive:
