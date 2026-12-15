@@ -187,6 +187,48 @@ describe("main", () => {
   });
 });
 
+describe("main with sign-in", () => {
+  /** Sign-in's outside pieces, none of which these tests reach: the step ends before Cloudflare. */
+  const signInPieces: NonNullable<Io["signIn"]> = {
+    open: async () => {},
+    page: { start: () => Promise.reject(new Error("not reached")) },
+    cloudflare: {
+      accounts: () => Promise.reject(new Error("not reached")),
+      login: () => Promise.reject(new Error("not reached")),
+      deploy: () => Promise.reject(new Error("not reached")),
+      putSecret: () => Promise.reject(new Error("not reached")),
+      close: async () => {},
+    },
+    appApi: () => Promise.reject(new Error("not reached")),
+    fetchWorker: () => Promise.reject(new Error("not reached")),
+    nodeVersion: "v22.21.1",
+    now: () => new Date(),
+    wait: async () => {},
+  };
+
+  test("declined: the last lines say Settings stays read-only until a rerun", async () => {
+    const t = io(["", "", "n"]);
+    expect(await main([], { ...t.fake, signIn: signInPieces })).toBe(0);
+    expect(t.out()).toContain("Sign-in left out: Settings stays read-only.");
+    expect(t.out()).toContain("Sign-in isn't set up, so Settings stays read-only: running this again offers it.");
+  });
+
+  test("already set: the last lines say Settings offers it once a run has published", async () => {
+    const t = io(["", ""]);
+    t.github.addRepo("stats", { variables: new Map([["TALLIED_SIGN_IN_URL", "https://w.x.workers.dev"]]) });
+    expect(await main([], { ...t.fake, signIn: signInPieces })).toBe(0);
+    expect(t.out()).toContain("Sign-in is already set up");
+    expect(t.out()).toContain("Settings offers Sign in once a run has published the dashboard.");
+  });
+
+  test("left out of the run (no pieces): nothing said about it", async () => {
+    const t = io(["", ""]);
+    expect(await main([], t.fake)).toBe(0);
+    expect(t.out()).not.toContain("Sign-in");
+    expect(t.out()).not.toContain("Sign in");
+  });
+});
+
 describe("browserCommand", () => {
   test("opens https and the page on 127.0.0.1, with the address as one argument, by platform", () => {
     const url = "https://github.com/apps/x/installations/new";

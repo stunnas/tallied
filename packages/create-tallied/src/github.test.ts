@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { field, ghApi, NOT_STARTED, NoAnswer, parseIncluded, type Ran, reason, run, TIMED_OUT } from "./github.ts";
 
 describe("parseIncluded", () => {
@@ -77,6 +80,20 @@ describe("run", () => {
     const script = "process.stdout.write(process.argv[1] + '|'); process.stdin.pipe(process.stdout)";
     const ran = await run(process.execPath, ["-e", script, "a b;$(echo no)"], "in");
     expect(ran).toEqual({ code: 0, stdout: "a b;$(echo no)|in", stderr: "" });
+  });
+
+  test("runs in the folder and with only the environment it's given", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "tallied-run-")));
+    try {
+      const script = "process.stdout.write(process.cwd() + '|' + process.env.X + '|' + process.env.GH_TOKEN)";
+      const ran = await run(process.execPath, ["-e", script], undefined, undefined, {
+        cwd: dir,
+        env: { PATH: process.env.PATH, X: "y" },
+      });
+      expect(ran.stdout).toBe(`${dir}|y|undefined`);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test("a program that exits before reading its input settles, without an unhandled pipe error", async () => {

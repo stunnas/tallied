@@ -8,12 +8,15 @@
 // lines say where the guide carries on.
 
 import { createInterface } from "node:readline/promises";
+import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
-import { type Answer, type Api, ghApi, run } from "./github.ts";
+import { type Answer, type Api, ghApi, type Method, run } from "./github.ts";
 import { FIRST_RUN, INSTALL_STEP, NEXT_STEP } from "./guide.ts";
 import { manifestPage } from "./manifest-page.ts";
 import type { RunAppIo } from "./run-app.ts";
+import type { SignInIo } from "./sign-in.ts";
 import { setUp } from "./steps.ts";
+import { realCloudflare } from "./wrangler.ts";
 
 export interface Options {
   readonly name?: string;
@@ -75,6 +78,8 @@ export interface Io {
   readonly hasGh: () => Promise<boolean>;
   /** What creating the run App needs beyond the API (run-app.ts); left out, the run App is left for by hand. */
   readonly runApp?: Omit<RunAppIo, "api" | "say" | "ask">;
+  /** What setting up sign-in needs beyond the API (sign-in.ts); left out, sign-in is left for later. */
+  readonly signIn?: Omit<SignInIo, "api" | "say" | "ask">;
 }
 
 /** Runs the command; the exit code is 0 when set up, 1 when not. */
@@ -108,6 +113,7 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
       timezone: zone,
       say: io.say,
       ...(io.runApp === undefined ? {} : { runApp: { ...io.runApp, ask: io.ask } }),
+      ...(io.signIn === undefined ? {} : { signIn: { ...io.signIn, ask: io.ask } }),
     });
     io.say("");
     io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
@@ -119,6 +125,9 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
           : ["the run App, its key, the first run and its approval", NEXT_STEP];
     io.say(`Still by hand for now: ${left}, then the cards on your profile.`);
     io.say(`Carry on from Tallied's setup guide, ${next.title}: ${next.url}`);
+    if (done.signIn === "declined" || done.signIn === "skipped")
+      io.say("Sign-in isn't set up, so Settings stays read-only: running this again offers it.");
+    else if (done.signIn !== "left") io.say("Settings offers Sign in once a run has published the dashboard.");
     io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
     return 0;
   } catch (error) {
@@ -177,6 +186,23 @@ export function realIo(): Io {
       appApi: appRequest,
       now: () => new Date(),
     },
+    signIn: {
+      open: openInBrowser,
+      page: manifestPage(),
+      cloudflare: realCloudflare({
+        workerSource: WORKER_SOURCE,
+        wranglerPackage: WRANGLER_PACKAGE,
+        wranglerLock: WRANGLER_LOCK,
+      }),
+      appApi: appRequest,
+      fetchWorker: async (url) => {
+        const reply = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30_000) });
+        return { status: reply.status, location: reply.headers.get("location") };
+      },
+      nodeVersion: process.version,
+      now: () => new Date(),
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    },
   };
 }
 
@@ -197,21 +223,27 @@ async function openInBrowser(url: string): Promise<void> {
   if (command !== undefined) await run(...command);
 }
 
-/** A request to GitHub's API as the App, with a token it signed; never through gh, which would send its own login. */
-async function appRequest(jwt: string, path: string): Promise<Answer> {
+/**
+ * A request to GitHub's API as the App or an installation of it, with a token Tallied made; never through gh, which
+ * would send its own login.
+ */
+async function appRequest(token: string, method: Method, path: string, body?: unknown): Promise<Answer> {
   const response = await fetch(`https://api.github.com/${path}`, {
+    method,
     headers: {
       accept: "application/vnd.github+json",
-      authorization: `Bearer ${jwt}`,
+      authorization: `Bearer ${token}`,
       "x-github-api-version": "2022-11-28",
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(30_000),
   });
-  let body: unknown;
+  let answer: unknown;
   try {
-    body = await response.json();
+    answer = await response.json();
   } catch {
-    body = undefined;
+    answer = undefined;
   }
-  return { status: response.status, headers: new Map(), body };
+  return { status: response.status, headers: new Map(), body: answer };
 }

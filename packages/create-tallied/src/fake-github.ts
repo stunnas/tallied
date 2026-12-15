@@ -3,7 +3,8 @@
 // branch; 404 for an empty repo's root and a missing file; 422 for a file that's already there; Pages' 201 and 204;
 // an environment's protection rules; and branch policies that need custom policies on (404 otherwise) and refuse a
 // duplicate (303); environment variables (GET 200/404, POST 201, 409 when there) and secrets (GET 200/404, never a
-// value); and an App manifest conversion (POST 201 with the App, its key and secrets, for the code "the-code").
+// value); repository variables (GET 200/404, POST 201, 409 when there); and an App manifest conversion (POST 201 with
+// the App, its key and secrets, for the code "the-code").
 // `fail` makes one request answer with an error instead, for the failure paths.
 
 import { generateKeyPairSync } from "node:crypto";
@@ -31,6 +32,8 @@ export interface FakeRepo {
   pages?: { build_type: string; html_url: string };
   envs: Map<string, FakeEnv>;
   archived?: boolean;
+  /** Repository variables (Actions), by name. */
+  variables?: Map<string, string>;
 }
 
 export class FakeGitHub {
@@ -42,6 +45,7 @@ export class FakeGitHub {
   /** Leaves default_branch out of repo answers, as a broken answer might. */
   noDefaultBranch = false;
   login = "octo-cat";
+  id = 583231;
   type = "User";
   scopes: string | undefined = "gist, read:org, repo, workflow";
   signedIn = true;
@@ -108,7 +112,7 @@ export class FakeGitHub {
       if (!this.signedIn) return ok(401, { message: "Bad credentials" });
       return ok(
         200,
-        { login: this.login, type: this.type },
+        { login: this.login, id: this.id, type: this.type },
         this.scopes === undefined ? [] : [["x-oauth-scopes", this.scopes]],
       );
     }
@@ -149,6 +153,15 @@ export class FakeGitHub {
       }
       if (repo.pages !== undefined) repo.pages.build_type = String(b.build_type);
       return ok(204);
+    }
+    if (rest === "actions/variables" || rest.startsWith("actions/variables/")) {
+      repo.variables ??= new Map();
+      const name = rest.slice("actions/variables/".length);
+      if (method === "GET")
+        return repo.variables.has(name) ? ok(200, { name, value: repo.variables.get(name) }) : notFound;
+      if (repo.variables.has(String(b.name))) return ok(409, { message: "Already exists" });
+      repo.variables.set(String(b.name), String(b.value));
+      return ok(201, {});
     }
     const stored = /^environments\/([^/]+)\/(variables|secrets)(?:\/([^/]+))?$/.exec(rest);
     if (stored !== null) {

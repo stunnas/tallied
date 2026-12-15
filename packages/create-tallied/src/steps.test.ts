@@ -25,7 +25,12 @@ describe("a first setup", () => {
     const github = new FakeGitHub();
     const { error, done, out } = await runSetup(github);
     expect(error).toBeUndefined();
-    expect(done).toEqual({ repo: "octo-cat/stats", site: "https://octo-cat.github.io/stats/", runApp: "left" });
+    expect(done).toEqual({
+      repo: "octo-cat/stats",
+      site: "https://octo-cat.github.io/stats/",
+      runApp: "left",
+      signIn: "left",
+    });
     const repo = github.repos.get("octo-cat/stats");
     expect(repo?.private).toBe(false);
     expect([...(repo?.files.keys() ?? [])]).toEqual(PATHS);

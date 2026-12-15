@@ -1,7 +1,8 @@
-// The dashboard's sign-in Worker. Each user will deploy their own to Cloudflare (`workers.dev`), with their own sign-in
-// GitHub App installed only on their Tallied repo; deploying it comes with Tallied's setup command, which isn't built
-// yet. A browser can't swap GitHub's sign-in code for a token itself, since GitHub's token endpoint doesn't answer
-// browsers, so this does, and gives the token only to the repo's owner. This header is where the flow is described.
+// The dashboard's sign-in Worker. Each user deploys their own to Cloudflare (`workers.dev`), with their own sign-in
+// GitHub App installed only on their Tallied repo; Tallied's setup command (packages/create-tallied) deploys this file
+// as it is. A browser can't swap GitHub's sign-in code for a token itself, since GitHub's token endpoint doesn't
+// answer browsers, so this does, and gives the token only to the repo's owner. This header is where the flow is
+// described.
 //
 // - /login takes the dashboard's `nonce`, a one-time code the dashboard keeps in its tab, and sends the browser to
 //   GitHub with a one-time `state` and a PKCE challenge. The state, the PKCE verifier and the nonce stay in a cookie the

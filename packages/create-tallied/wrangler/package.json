@@ -1,0 +1,9 @@
+{
+  "name": "tallied-wrangler",
+  "private": true,
+  "description": "The one wrangler version Tallied's setup command runs to deploy the sign-in Worker, with its whole tree locked.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "wrangler": "4.169.1"
+  }
+}
