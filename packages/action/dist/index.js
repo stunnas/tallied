@@ -16403,7 +16403,7 @@ var CardLanguageLogos = Enum(CARD_LANGUAGE_LOGOS, {
 var ScheduleHour = Integer({
   minimum: 0,
   maximum: 23,
-  description: `The hour of the day, 0 to 23 in your timezone, from which a scheduled run publishes, once a day; a workflow that wakes every hour runs at the first wake after it. Default ${DEFAULTS.scheduleHour}.`
+  description: `The hour of the day, 0 to 23 in your timezone, from which a scheduled run publishes, once a day; a workflow that wakes every hour publishes at the first wake after it, within three hours of it. Default ${DEFAULTS.scheduleHour}.`
 });
 var LanguagesTop = Integer({
   minimum: 3,
@@ -32838,12 +32838,13 @@ function leakTerms(input, owners, shownOwners, user) {
 }
 // packages/action/src/age.ts
 var MAX_HOURS = 36;
+var DRIFT_HOURS = 1;
 function judgeAge(generatedAt, now, maxHours = MAX_HOURS) {
   const at = typeof generatedAt === "string" ? Date.parse(generatedAt) : Number.NaN;
   if (!Number.isFinite(at))
     return { ok: false, problem: "tallied.json has no readable generatedAt." };
   const hours = (now.getTime() - at) / 3600000;
-  if (hours < -1)
+  if (hours < -DRIFT_HOURS)
     return { ok: false, problem: "tallied.json's generatedAt is in the future." };
   if (hours > maxHours) {
     return {
@@ -32978,9 +32979,9 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "3881d212cfe44544e57af69460a5e0695a89d7102f052cfb27639c7cdc139a9a",
-  "app.js": "6126f6e243ecc4c05de7e73492cecc4dc7353b606c4452f603c8e59f70368090",
+  "app.js": "42919013db7a9ba314fd9e7cb06e86f38d65fe8984a73d81c1462d68d56550c5",
   "backdrop.js": "975bdcde0e04aebfe4fcc9c8d9866379255f60af047ac0723fa23a1d120353df",
-  "controls.js": "7a486b12c329e7e8c8aafc800eb53af64dc0a07bd6750d4bcc5822a009b1e61c",
+  "controls.js": "b1730894367ffd7ee9a82142e1fd308626ff868eef7472cda0209a3eb3bbeb9b",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33105,10 +33106,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "81f323fe932804f0843611ad71b5572048f251c45a5d3e1f10e498994e619c38",
-  "shared.js": "4af946f7c40ba750dbac691a76c2e6aa50b6459cb3c7f5d280dbe0d35f932222",
+  "settings.js": "1e22e695eca7a7fa43353c4f6aec1b58643733d8dad3a09ccf04f51447eeb10e",
+  "shared.js": "734c85ac7ef442aff9c3390a01160d6c51584defece21614c9ce53a1b506fe23",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "b0c5c33449a8545118e54f3b23f718b4d7167324b7b9c5c677f95a61eda499ec",
+  "studio.js": "43365c9d836c0959991d7c390eac721431887ee150cd794704c5d156b0939134",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };
@@ -33311,7 +33312,7 @@ function signInFile(address) {
 
 // packages/action/src/due.ts
 var CATCH_UP_MS = 3 * 3600000;
-var DRIFT_MS = 3600000;
+var DRIFT_MS = DRIFT_HOURS * 3600000;
 function isDue(input) {
   if (input.eventName !== "schedule")
     return { due: true, why: "it wasn't started by the schedule" };

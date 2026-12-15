@@ -159,14 +159,17 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
             value={shownZone}
             list="time zones"
             one="time zone"
-            chosen={zone ?? "UTC"}
+            chosen={zone ?? "not set"}
             onEdit={onEdit}
           >
             {(pick) => (
               <>
-                {zone === undefined ? null : (
-                  <ListItem value="not set" label="Not set (UTC)" onPick={() => pick([{ path: ["timezone"] }])} />
-                )}
+                <ListItem
+                  value="not set"
+                  label="Not set (UTC)"
+                  chosen={zone === undefined}
+                  onPick={() => pick([{ path: ["timezone"] }])}
+                />
                 {list.map((name) => (
                   <ListItem
                     key={name}

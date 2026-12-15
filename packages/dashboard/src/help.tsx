@@ -94,9 +94,15 @@ export function Help({ focusHeading }: { readonly focusHeading: boolean }) {
               Edit the workflow, <Code>.github/workflows/tallied.yml</Code>. Its <Code>cron</Code> line says when it
               wakes, in UTC: <Code>"17 * * * *"</Code> is every hour. To run once a day at a set time, such as{" "}
               <Code>"17 6 * * *"</Code> for 06:17 UTC, also remove its <Code>due</Code> job and the lines that wait on
-              it; the hour in tallied.yml then no longer applies.
+              it; the hour in tallied.yml then no longer applies. With the <Code>due</Code> job kept, a daily wake
+              publishes only when it falls within three hours after your hour.
             </li>
           </ul>
+          <p>
+            A new hour that has already passed today starts tomorrow. If that's more than a day and a half since the
+            last publish, the freshness alarm will email you: to publish at once, run the workflow by hand from your
+            repo's Actions tab after merging.
+          </p>
           <p>
             Settings can't change the workflow file, by design: the sign-in App has no Workflows permission, so a
             sign-in that ever leaked couldn't change your workflow's steps or the Action it runs. It could still change
@@ -106,9 +112,10 @@ export function Help({ focusHeading }: { readonly focusHeading: boolean }) {
         <Question id="help-late" question="Why didn't today's update come?">
           <p>
             GitHub starts scheduled runs late when it's busy and sometimes skips one; the next wake catches up, for
-            three hours after your hour. Open your repo's Actions tab: a wake that wasn't due shows its other jobs as
-            skipped, and its summary says why. A run that failed shows why in its log. If nothing publishes for more
-            than 36 hours, the freshness alarm's next daily run fails, so GitHub emails you within about two days.
+            three hours after your hour; if it skips them all, that day is missed. Open your repo's Actions tab: a wake
+            that wasn't due shows its other jobs as skipped, and its summary says why. A run that failed shows why in
+            its log. If nothing publishes for more than 36 hours, the freshness alarm's next daily run fails, so GitHub
+            emails you within about two days, after a missed day too; running the workflow by hand publishes at once.
           </p>
         </Question>
         <Question id="help-settings" question="When do changes in Settings take effect?">

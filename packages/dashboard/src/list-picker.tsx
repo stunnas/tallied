@@ -8,7 +8,6 @@ import type { ConfigEdit } from "@tallied/core/edit-config";
 import { Command } from "cmdk";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
-import type { OnEdit } from "./settings-sections.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 
 export function ListPicker({
@@ -30,7 +29,8 @@ export function ListPicker({
   readonly one: string;
   /** The value of the item already chosen, highlighted when the list opens. */
   readonly chosen: string;
-  readonly onEdit: OnEdit;
+  /** Applies the edits an item makes. */
+  readonly onEdit: (edits: readonly ConfigEdit[]) => void;
   /** The list's items, given the function that applies the edits and closes the list. */
   readonly children: (pick: (edits: readonly ConfigEdit[]) => void) => ReactNode;
 }) {

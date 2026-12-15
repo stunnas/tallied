@@ -1600,6 +1600,12 @@ test.describe("Settings", () => {
     await page.getByPlaceholder("Search time zones").fill("not set");
     await page.keyboard.press("Enter");
     await expect(zoneButton(page, "UTC (not set)")).toBeVisible();
+    // With no zone set, it opens on Not set, so Enter straight away doesn't write UTC into the file.
+    await zoneButton(page, "UTC (not set)").click();
+    await expect(page.getByPlaceholder("Search time zones")).toBeFocused();
+    await expect(page.getByRole("option", { name: /^Not set \(UTC\)/ })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(zoneButton(page, "UTC (not set)")).toBeVisible();
   });
 
   test("picks the hour it publishes from, from a searchable list, and can unset it", async ({ page }) => {
