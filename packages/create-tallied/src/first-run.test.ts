@@ -160,7 +160,9 @@ describe("when it doesn't go through", () => {
 
   test("a run that succeeded but whose site doesn't show the settings yet", async () => {
     const t = setUp({ site: [{ status: 404, text: "" }] });
-    expect((await t.run()).error?.message).toContain("doesn't show the approved settings yet");
+    const { error } = await t.run();
+    expect(error?.message).toContain("doesn't show the approved settings yet");
+    expect(error?.message).toContain("(the last read: it isn't published yet)");
   });
 
   test("GitHub refusing to start the run", async () => {
@@ -250,5 +252,19 @@ describe("more of how it goes", () => {
   test("printed problems drop control characters", async () => {
     const t = setUp({ configs: ["version: 1\nsources: \u001b[2Jnot a list\n"] });
     expect((await t.run()).error?.message).not.toContain("\u001b");
+  });
+});
+
+describe("the reason given when the site never catches up", () => {
+  test("a site still on the settings from before the run says so", async () => {
+    // Published before with another source than tallied.yml's: its source stays waiting after the run.
+    const t = setUp({ site: [{ status: 200, text: publishedFor(CONFIG.replace("label: s1", "label: s2")) }] });
+    const { error } = await t.run();
+    expect(error?.message).toContain("(the last read: it still showed the settings from before the run)");
+  });
+
+  test("a file over the run's size limit is refused by core's reader", async () => {
+    const t = setUp({ site: [{ status: 200, text: `${"x".repeat(64 * 1024 * 1024 + 1)}` }] });
+    expect((await t.run()).error?.message).toContain("isn't a tallied.json this version of Tallied can read");
   });
 });

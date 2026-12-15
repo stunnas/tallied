@@ -13,7 +13,7 @@
 // name the run it started, it's the newest one started by hand since, by the owner, on the default branch.
 
 import { readConfig } from "@tallied/core/read-config";
-import { MAX_DATA_FILE_BYTES, readDataFile } from "@tallied/core/read-data-file";
+import { readDataFile } from "@tallied/core/read-data-file";
 import { type ApprovedSettings, describeChange, wideningChanges } from "@tallied/core/widening";
 import type { Ask, Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
@@ -145,9 +145,7 @@ async function published(io: FirstRunIo, site: string, cacheKey: string): Promis
   }
   if (reply.status === 404) return { published: false };
   if (reply.status !== 200) throw new SetupError(`${shown} answered ${reply.status}: run this again in a minute.`);
-  // The run's baseline refuses a file over this size, so a reply that large isn't one it would read.
-  if (reply.text.length > MAX_DATA_FILE_BYTES)
-    throw new SetupError(`${shown} is over ${MAX_DATA_FILE_BYTES} bytes, more than a run reads.`);
+  // Core's reader refuses a file over the run's size limit (in bytes) as well as one it can't read.
   const read = readDataFile(reply.text);
   if (!read.ok)
     throw new SetupError(
