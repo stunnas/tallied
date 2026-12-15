@@ -204,7 +204,7 @@ const BEL = String.fromCharCode(7);
  * (ESC [ parameters, a final letter: colour, cursor moves, clears) or ESC and one character (such as ESC c, a reset).
  */
 const ESCAPE_SEQUENCE = new RegExp(
-  `${ESC}(?:\\][^${BEL}${ESC}]*(?:${BEL}|${ESC}\\\\)?|\\[[0-?]*[ -/]*[@-~]|[ -~])`,
+  `${ESC}(?:\\][^${BEL}${ESC}\\n]*(?:${BEL}|${ESC}\\\\)?|\\[[0-?]*[ -/]*[@-~]|[ -~])`,
   "g",
 );
 

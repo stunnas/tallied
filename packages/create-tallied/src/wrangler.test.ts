@@ -192,6 +192,10 @@ describe("printable with colour", () => {
       expect(printable(`a${sequence}b`, true)).toBe("ab");
   });
 
+  test("an unfinished title stops at its line, so the rest still shows", () => {
+    expect(printable(`a${esc}]0;title\nnext line`, true)).toBe("a\nnext line");
+  });
+
   test("plain text gets no reset, and without colour every code goes", () => {
     expect(printable("plain", true)).toBe("plain");
     expect(printable(`${esc}[31mred${esc}[0m`)).toBe("red");
