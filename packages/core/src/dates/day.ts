@@ -105,3 +105,8 @@ export function lastScheduled(now: Date, hour: number, timezone: string): Date {
   }
   throw new Error(`no ${hour}:00 in ${timezone} in the last two days`);
 }
+
+/** An hour of the day as a time: 6 reads "06:00". */
+export function hourLabel(hour: number): string {
+  return `${String(hour).padStart(2, "0")}:00`;
+}

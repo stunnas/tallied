@@ -7,6 +7,7 @@ import {
   filledMonths,
   generatedDay,
   hourFormatter,
+  hourLabel,
   lastScheduled,
   monthsBetween,
   requireDate,
@@ -150,6 +151,17 @@ describe("lastScheduled", () => {
   test("a day whose clock skips the hour still has one, at the first hour after it", () => {
     // New York springs forward at 02:00 on 2027-03-14: 02:00 to 02:59 doesn't happen; 03:00 EDT is 07:00 UTC.
     expect(last("2027-03-14T08:00:00Z", 2, "America/New_York")).toBe("2027-03-14T07:00:00.000Z");
+  });
+
+  test("the last hour of the day, and a day whose clock skips midnight", () => {
+    expect(last("2026-12-15T23:30:00Z", 23, "UTC")).toBe("2026-12-15T23:00:00.000Z");
+    expect(last("2026-12-15T22:59:00Z", 23, "UTC")).toBe("2026-12-14T23:00:00.000Z");
+    // Santiago springs forward at midnight on 2026-09-06: the day starts at 01:00, 04:00 UTC.
+    expect(last("2026-09-06T06:00:00Z", 0, "America/Santiago")).toBe("2026-09-06T04:00:00.000Z");
+  });
+
+  test("hourLabel writes an hour as a time", () => {
+    expect([hourLabel(0), hourLabel(6), hourLabel(23)]).toEqual(["00:00", "06:00", "23:00"]);
   });
 
   test("a day whose clock repeats the hour has one, the first time", () => {
