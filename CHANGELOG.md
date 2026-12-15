@@ -9,6 +9,22 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.10.0
+
+### Added
+
+- Settings' **Review and save** says what changes in words before the lines, such as "Publishes from: 06:00 →
+  22:00", and shows the lines in one column or side by side (from a tablet's width up), only the changes or the whole
+  file, with only the words that changed marked within a changed line
+  ([#129](https://github.com/stunnas/tallied/pull/129))
+
+### Fixed
+
+- Settings shows **Discard** only once there's something to discard
+  ([#129](https://github.com/stunnas/tallied/pull/129))
+- Help's steps for waking once a day name each line of the workflow to change, keepalive's condition included
+  ([#129](https://github.com/stunnas/tallied/pull/129))
+
 ## v0.9.0
 
 ### Added
