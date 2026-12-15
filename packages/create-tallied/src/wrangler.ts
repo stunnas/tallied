@@ -67,8 +67,16 @@ export type Accounts =
   | { readonly signedOut: true }
   | { readonly problem: string };
 
-/** What a deploy gave: the Worker's address, or why there's none. */
-export type Deployed = { readonly url: string } | { readonly problem: string };
+/**
+ * What a deploy gave: the Worker's address, or why there's none; `noSubdomain` when the account has no workers.dev
+ * subdomain yet, which wrangler registers only when it can ask in a terminal.
+ */
+export type Deployed = { readonly url: string } | { readonly problem: string; readonly noSubdomain?: true };
+
+/** Whether wrangler's output says the account has no workers.dev subdomain to deploy to. */
+export function saysNoSubdomain(output: string): boolean {
+  return /register a workers\.dev subdomain/i.test(output);
+}
 
 /** Cloudflare as the sign-in step uses it; tests stand in with their own. */
 export interface Cloudflare {
@@ -77,6 +85,11 @@ export interface Cloudflare {
   login(): Promise<boolean>;
   /** Deploys the Worker under this name with these settings, to its workers.dev address. */
   deploy(account: string, name: string, vars: Readonly<Record<string, string>>): Promise<Deployed>;
+  /**
+   * Deploys with the terminal, so wrangler can ask for the account's workers.dev subdomain and register it; true when
+   * that deploy went through.
+   */
+  deployInTerminal(account: string, name: string, vars: Readonly<Record<string, string>>): Promise<boolean>;
   /** Stores a Worker secret, the value on stdin; false when wrangler couldn't. */
   putSecret(account: string, name: string, secret: string, value: string): Promise<boolean>;
   /** Removes the installed wrangler; harmless when there's none. */
@@ -114,12 +127,16 @@ export function npmCommand(
   return ["npm", [...args]];
 }
 
-/** The environment npm and wrangler get: only PASSED_ON from this one, with wrangler's telemetry and banner off. */
-export function wranglerEnv(from: NodeJS.ProcessEnv, account?: string): NodeJS.ProcessEnv {
+/**
+ * The environment npm and wrangler get: only PASSED_ON from this one, with wrangler's telemetry and banner off, and its
+ * colour on only when it can be shown (colour).
+ */
+export function wranglerEnv(from: NodeJS.ProcessEnv, account?: string, colour = false): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const name of PASSED_ON) if (from[name] !== undefined) env[name] = from[name];
   env.WRANGLER_SEND_METRICS = "false";
   env.WRANGLER_HIDE_BANNER = "true";
+  env.FORCE_COLOR = colour ? "1" : "0";
   if (account !== undefined) env.CLOUDFLARE_ACCOUNT_ID = account;
   return env;
 }
@@ -178,18 +195,78 @@ export function workerConfig(name: string, vars: Readonly<Record<string, string>
   )}\n`;
 }
 
-/** Text without control characters (line breaks kept), for printing what another program or account named. */
-export function printable(text: string): string {
+const ESC = String.fromCharCode(27);
+
+const BEL = String.fromCharCode(7);
+
+/**
+ * An ANSI escape sequence, matched whole: an OSC (ESC ] text, ended by BEL or ESC \: window titles, links), a CSI
+ * (ESC [ parameters, a final letter: colour, cursor moves, clears) or ESC and one character (such as ESC c, a reset).
+ */
+const ESCAPE_SEQUENCE = new RegExp(
+  `${ESC}(?:\\][^${BEL}${ESC}\\n]*(?:${BEL}|${ESC}\\\\)?|\\[[0-?]*[ -/]*[@-~]|[ -~])`,
+  "g",
+);
+
+/** A colour or style code (SGR: ESC [ numbers m), which changes how text looks and never where it goes. */
+const STYLE = new RegExp(`^${ESC}\\[([0-9;]*)m$`);
+
+/** The SGR numbers kept: reset, bold, dim, italic, underline, blink, reverse, their undoing, and the plain colours. */
+function keptStyle(sequence: string): boolean {
+  const numbers = STYLE.exec(sequence)?.[1];
+  if (numbers === undefined) return false;
+  return numbers
+    .split(";")
+    .map((n) => (n === "" ? 0 : Number(n)))
+    .every(
+      (n) =>
+        n <= 7 ||
+        (n >= 22 && n <= 27) ||
+        (n >= 30 && n <= 37) ||
+        n === 39 ||
+        (n >= 40 && n <= 47) ||
+        n === 49 ||
+        (n >= 90 && n <= 97) ||
+        (n >= 100 && n <= 107),
+    );
+}
+
+/** Whether output can show colour: it goes to a terminal, and NO_COLOR isn't set to anything. */
+export function colourOn(isTTY: boolean | undefined, env: NodeJS.ProcessEnv): boolean {
+  return isTTY === true && (env.NO_COLOR ?? "") === "";
+}
+
+/**
+ * Text that can't steer the terminal, for printing what wrangler or a Cloudflare account named: escape sequences go
+ * whole, their text included (cursor moves, clears, window titles, links and the rest, not leaving "[31m" behind), and
+ * any other control character on its own, line breaks kept. With `colour`, colour and style codes stay (not hidden
+ * text), and the text ends by resetting them.
+ */
+export function printable(text: string, colour = false): string {
   const control = (code: number) => code < 0x20 || (code >= 0x7f && code <= 0x9f);
-  return [...text].filter((char) => char === "\n" || !control(char.codePointAt(0) ?? 0)).join("");
+  const plain = (part: string) =>
+    [...part].filter((char) => char === "\n" || !control(char.codePointAt(0) ?? 0)).join("");
+  let result = "";
+  let styled = false;
+  let last = 0;
+  for (const match of text.matchAll(ESCAPE_SEQUENCE)) {
+    result += plain(text.slice(last, match.index));
+    if (colour && keptStyle(match[0])) {
+      result += match[0];
+      styled = true;
+    }
+    last = match.index + match[0].length;
+  }
+  result += plain(text.slice(last));
+  return styled ? `${result}${ESC}[0m` : result;
 }
 
 /**
  * The last lines of what a program printed, to show when it fails. Only npm's install and wrangler's deploy and whoami
  * are shown this way, and none of them is given a secret.
  */
-export function tail(ran: Ran, lines = 8): string {
-  return printable(`${ran.stdout}\n${ran.stderr}`.trim().split("\n").slice(-lines).join("\n"));
+export function tail(ran: Ran, lines = 8, colour = false): string {
+  return printable(`${ran.stdout}\n${ran.stderr}`.trim().split("\n").slice(-lines).join("\n"), colour);
 }
 
 /** Runs a program with the terminal, for `wrangler login`: it prints the sign-in address and opens the browser. */
@@ -207,6 +284,8 @@ export interface WranglerHost {
   /** How to run npm with these arguments, or undefined when it can't start here. */
   readonly npm: (args: readonly string[]) => [string, string[]] | undefined;
   readonly env: NodeJS.ProcessEnv;
+  /** Whether what's printed can show colour: a terminal, and NO_COLOR not set. */
+  readonly colour: boolean;
 }
 
 /** This process's Node, npm and environment. */
@@ -215,6 +294,7 @@ export function thisHost(): WranglerHost {
     nodePath: process.execPath,
     npm: (args) => npmCommand(args, process.platform, process.env.npm_execpath, process.execPath),
     env: process.env,
+    colour: colourOn(process.stdout.isTTY, process.env),
   };
 }
 
@@ -243,11 +323,18 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
         cwd: installDir,
         env: wranglerEnv(host.env),
       });
-      if (ran.code !== 0) return { problem: `npm couldn't install wrangler (exit ${ran.code}):\n${tail(ran)}` };
+      if (ran.code !== 0)
+        return { problem: `npm couldn't install wrangler (exit ${ran.code}):\n${tail(ran, 8, host.colour)}` };
       return { dir: installDir, bin: join(installDir, "node_modules", "wrangler", "bin", "wrangler.js") };
     })();
     return installed;
   }
+
+  /** The deploy folder's files: the Worker and its config, nothing else. */
+  const workerFiles = (name: string, vars: Readonly<Record<string, string>>) => ({
+    "worker.ts": carried.workerSource,
+    "wrangler.json": workerConfig(name, vars),
+  });
 
   /** Runs the installed wrangler in a new private folder holding `files`, then removes that folder. */
   async function wrangler(
@@ -259,7 +346,7 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
     const dir = await mkdtemp(join(tmpdir(), "tallied-sign-in-"));
     try {
       for (const [file, text] of Object.entries(options.files ?? {})) await writeFile(join(dir, file), text);
-      const env = wranglerEnv(host.env, options.account);
+      const env = wranglerEnv(host.env, options.account, host.colour);
       if (options.terminal === true)
         return { code: await runInTerminal(host.nodePath, [ready.bin, ...args], dir, env), stdout: "", stderr: "" };
       return await run(host.nodePath, [ready.bin, ...args], options.input, WRANGLER_TIMEOUT_MS, { cwd: dir, env });
@@ -271,9 +358,11 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
   return {
     async accounts() {
       const ran = await wrangler(["whoami", "--json"]);
-      const answer = parseWhoami(ran.stdout);
+      const answer = parseWhoami(printable(ran.stdout));
       if (answer !== undefined && ("signedOut" in answer || ran.code === 0)) return answer;
-      return { problem: `wrangler couldn't say which Cloudflare accounts you have (exit ${ran.code}):\n${tail(ran)}` };
+      return {
+        problem: `wrangler couldn't say which Cloudflare accounts you have (exit ${ran.code}):\n${tail(ran, 8, host.colour)}`,
+      };
     },
     async login() {
       return (await wrangler(["login", "--scopes", ...LOGIN_SCOPES], { terminal: true })).code === 0;
@@ -281,16 +370,27 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
     async deploy(account, name, vars) {
       const ran = await wrangler(["deploy"], {
         account,
-        files: { "worker.ts": carried.workerSource, "wrangler.json": workerConfig(name, vars) },
+        files: workerFiles(name, vars),
       });
-      const url = ran.code === 0 ? deployedUrl(ran.stdout, name) : undefined;
+      // Matched without colour, so styling around or inside the words can't hide them.
+      const url = ran.code === 0 ? deployedUrl(printable(ran.stdout), name) : undefined;
       if (url !== undefined) return { url };
+      if (ran.code !== 0 && saysNoSubdomain(printable(`${ran.stdout}\n${ran.stderr}`)))
+        return { problem: "Your Cloudflare account has no workers.dev subdomain yet.", noSubdomain: true };
       return {
         problem:
           ran.code === 0
             ? "wrangler deployed the Worker but didn't print its workers.dev address."
-            : `wrangler couldn't deploy the Worker (exit ${ran.code}):\n${tail(ran)}`,
+            : `wrangler couldn't deploy the Worker (exit ${ran.code}):\n${tail(ran, 8, host.colour)}`,
       };
+    },
+    async deployInTerminal(account, name, vars) {
+      const ran = await wrangler(["deploy"], {
+        account,
+        files: workerFiles(name, vars),
+        terminal: true,
+      });
+      return ran.code === 0;
     },
     async putSecret(account, name, secret, value) {
       return (await wrangler(["secret", "put", secret, "--name", name], { account, input: value })).code === 0;

@@ -117,7 +117,20 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   io.say(`Deploying the sign-in Worker ${name} to Cloudflare...`);
   // Deployed before the App exists, to learn its address for the App's callback; until it has the App's details it
   // refuses every sign-in, as it does with any setting missing.
-  const first = await io.cloudflare.deploy(account.id, name, vars);
+  let first = await io.cloudflare.deploy(account.id, name, vars);
+  if ("noSubdomain" in first) {
+    io.say(
+      "Your Cloudflare account has no workers.dev subdomain yet, so wrangler will ask you for one now. It becomes part of " +
+        "the Worker's public address (<name>.<subdomain>.workers.dev), which your site publishes, so pick one you're happy to show.",
+    );
+    if (!(await io.cloudflare.deployInTerminal(account.id, name, vars)))
+      throw new SetupError("wrangler didn't register a workers.dev subdomain: run this again to try again.");
+    first = await io.cloudflare.deploy(account.id, name, vars);
+    if ("noSubdomain" in first)
+      throw new SetupError(
+        `${first.problem} Register one in Cloudflare's dashboard (Workers & Pages), then run this again.`,
+      );
+  }
   if ("problem" in first) throw new SetupError(first.problem);
   const workerUrl = first.url;
   io.say(`Deployed it at ${workerUrl}.`);
@@ -129,7 +142,7 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     manifest: (redirectUrl) => signInManifestFor(owner, `https://github.com/${repo}`, workerUrl, redirectUrl),
   });
   io.say(`Created the sign-in App ${app.slug}.`);
-  const startOver = `Delete the App on its page (${app.settings}/advanced), then run this again.`;
+  const startOver = `Delete the App in its settings (${app.settings}/advanced), then run this again.`;
   if (app.clientSecret === undefined)
     throw new SetupError(`GitHub's answer for the sign-in App had no client secret. ${startOver}`);
 
@@ -192,6 +205,9 @@ async function cloudflareAccount(io: SignInIo): Promise<Account> {
   }
 }
 
+/** The statuses a redirect comes with; the Worker sends 303, and any of these would send the browser on. */
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
 /** How many times the Worker is asked, five seconds apart, before it's taken as not working. */
 export const WORKER_TRIES = 6;
 
@@ -205,7 +221,7 @@ async function workerSendsSignIns(io: SignInIo, workerUrl: string, clientId: str
       const reply = await io.fetchWorker(`${workerUrl}/login?nonce=${nonce}`);
       const location = reply.location === null ? undefined : URL.parse(reply.location);
       if (
-        reply.status === 302 &&
+        REDIRECTS.has(reply.status) &&
         location?.origin === "https://github.com" &&
         location.pathname === "/login/oauth/authorize" &&
         location.searchParams.get("client_id") === clientId

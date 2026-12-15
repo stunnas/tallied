@@ -55,7 +55,7 @@ export interface MadeApp {
   readonly clientSecret: string | undefined;
   readonly pem: string;
   readonly slug: string;
-  /** The App's page on GitHub. */
+  /** The App's settings page on GitHub, where it's deleted or given a new key. */
   readonly settings: string;
   /** Where it's installed from. */
   readonly install: string;
@@ -92,14 +92,14 @@ function madeApp(body: unknown, owner: string, spec: AppSpec): MadeApp {
   const clientSecret = field(body, "client_secret");
   const pem = field(body, "pem");
   const slug = field(body, "slug");
-  const settings = field(body, "html_url");
+  const page = field(body, "html_url");
   if (
     typeof clientId !== "string" ||
     !/^[\w.-]{1,100}$/.test(clientId) ||
     typeof pem !== "string" ||
     typeof slug !== "string" ||
     !/^[a-z0-9-]{1,100}$/.test(slug) ||
-    settings !== `https://github.com/apps/${slug}`
+    page !== `https://github.com/apps/${slug}`
   )
     throw new SetupError(
       `GitHub's answer for the new ${spec.label} was missing its details: nothing was stored. If it made the App anyway, delete it from your GitHub Apps (https://github.com/settings/apps), then run this again.`,
@@ -110,12 +110,14 @@ function madeApp(body: unknown, owner: string, spec: AppSpec): MadeApp {
       `The App GitHub sent back isn't owned by ${owner}: nothing was stored. Delete it from your GitHub Apps if you don't know it, then run this again.`,
       false,
     );
+  // The App's settings, where it's deleted or given a new key: its public page (html_url) has neither.
+  const settings = `https://github.com/settings/apps/${slug}`;
   const permissions = field(body, "permissions");
   const granted = typeof permissions === "object" && permissions !== null ? Object.entries(permissions) : [];
   const asked = Object.entries(spec.permissions);
   if (granted.length !== asked.length || asked.some(([name, level]) => field(permissions, name) !== level))
     throw new SetupError(
-      `The App GitHub sent back doesn't have exactly the ${spec.permissionsText} asked for: nothing was stored. Delete it on its page (${settings}), then run this again.`,
+      `The App GitHub sent back doesn't have exactly the ${spec.permissionsText} asked for: nothing was stored. Delete it in its settings (${settings}/advanced), then run this again.`,
       false,
     );
   return {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { handle } from "../../worker/src/worker.ts";
 import type { SetupError } from "./errors.ts";
 import { FakeGitHub } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
@@ -19,6 +20,8 @@ interface Options {
   appAnswer?: (method: string, path: string) => Promise<Answer> | undefined;
   loginOk?: boolean;
   deploys?: Deployed[];
+  /** Whether the deploy with the terminal (to register a workers.dev subdomain) goes through. */
+  terminalOk?: boolean;
   secretOk?: boolean;
   /** What the Worker's /login answers with, by try. */
   worker?: ({ status: number; location: string | null } | Error)[];
@@ -44,12 +47,13 @@ function setUp(options: Options = {}) {
   const deploys = [...(options.deploys ?? [{ url: WORKER }, { url: WORKER }])];
   const worker = [
     ...(options.worker ?? [
-      { status: 302, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn&state=x" },
+      { status: 303, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn&state=x" },
     ]),
   ];
   const pages: { manifest: Record<string, unknown>; closed: boolean }[] = [];
   const cf = {
     closed: 0,
+    inTerminal: [] as { account: string; name: string; vars: Record<string, string> }[],
     logins: 0,
     deployed: [] as { account: string; name: string; vars: Record<string, string> }[],
     secrets: [] as { name: string; secret: string; value: string }[],
@@ -93,6 +97,10 @@ function setUp(options: Options = {}) {
       },
       close: async () => {
         cf.closed++;
+      },
+      deployInTerminal: async (account, name, vars) => {
+        cf.inTerminal.push({ account, name, vars: { ...vars } });
+        return options.terminalOk !== false;
       },
       putSecret: async (_account, name, secret, value) => {
         if (options.secretOk === false) return false;
@@ -187,12 +195,32 @@ describe("setting up sign-in", () => {
       worker: [
         new Error("fetch failed"),
         { status: 500, location: null },
-        { status: 302, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn" },
+        { status: 303, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn" },
       ],
     });
     expect((await t.run()).state).toBe("installed");
     expect(t.workerRequests).toHaveLength(3);
     expect(t.workerRequests[0]).toMatch(new RegExp(`^${WORKER}/login\\?nonce=[\\w-]{43}$`));
+  });
+
+  test("takes the real Worker's answer, and any redirect status", async () => {
+    const env = {
+      CLIENT_ID: "Iv23liSignIn",
+      CLIENT_SECRET: "client-secret-value-1234567890",
+      OWNER_ID: "583231",
+      DASHBOARD_URL: "https://octo-cat.github.io/stats/dashboard/",
+      STATE_KEY: "ab".repeat(32),
+    };
+    const real = async (url: string) => {
+      const reply = await handle(new Request(url), env, () => Promise.reject(new Error("no GitHub here")));
+      return { status: reply.status, location: reply.headers.get("location") };
+    };
+    const worker = await real(`${WORKER}/login?nonce=${"n".repeat(43)}`);
+    expect(worker.location).toStartWith("https://github.com/login/oauth/authorize?");
+    for (const status of [worker.status, 301, 302, 307, 308]) {
+      const each = setUp({ worker: [{ status, location: worker.location }] });
+      expect((await each.run()).state).toBe("installed");
+    }
   });
 
   test("never prints the client secret, the Worker's key or the App's private key", async () => {
@@ -293,7 +321,7 @@ describe("before anything is made", () => {
 
 describe("after the App is made, a stop says to delete it first", () => {
   const deleteIt =
-    "Delete the App on its page (https://github.com/apps/octo-cat-tallied-sign-in/advanced), then run this again.";
+    "Delete the App in its settings (https://github.com/settings/apps/octo-cat-tallied-sign-in/advanced), then run this again.";
 
   test("a secret wrangler couldn't store", async () => {
     const t = setUp({ secretOk: false });
@@ -314,8 +342,9 @@ describe("after the App is made, a stop says to delete it first", () => {
 
   test("a Worker that never sends sign-ins on with this client ID", async () => {
     for (const reply of [
-      { status: 302, location: "https://github.com/login/oauth/authorize?client_id=someone-else" },
-      { status: 302, location: "https://evil.example/login/oauth/authorize?client_id=Iv23liSignIn" },
+      { status: 303, location: "https://github.com/login/oauth/authorize?client_id=someone-else" },
+      { status: 303, location: "https://evil.example/login/oauth/authorize?client_id=Iv23liSignIn" },
+      { status: 200, location: "https://github.com/login/oauth/authorize?client_id=Iv23liSignIn" },
       { status: 500, location: null },
     ]) {
       const t = setUp({ worker: [reply] });
@@ -470,5 +499,40 @@ describe("checking the install when GitHub doesn't answer as expected", () => {
     const t = setUp({ appAnswer: (m) => (m === "DELETE" ? answer(500, { message: "Oops" }) : undefined) });
     expect((await t.run()).state).toBe("installed");
     expect(t.out()).toContain("GitHub didn't confirm revoking the read-only token");
+  });
+});
+
+describe("an account with no workers.dev subdomain", () => {
+  const noSubdomain = {
+    problem: "Your Cloudflare account has no workers.dev subdomain yet.",
+    noSubdomain: true as const,
+  };
+
+  test("hands over to wrangler in the terminal to register one, then deploys as usual", async () => {
+    const t = setUp({ deploys: [noSubdomain, { url: WORKER }, { url: WORKER }] });
+    expect((await t.run()).state).toBe("installed");
+    expect(t.cf.inTerminal).toHaveLength(1);
+    expect(t.cf.inTerminal[0]?.name).toBe("tallied-sign-in-stats");
+    expect(t.cf.inTerminal[0]?.vars).toEqual(t.cf.deployed[0]?.vars ?? {});
+    expect(t.out()).toContain("has no workers.dev subdomain yet, so wrangler will ask you for one now");
+    expect(t.out()).toContain("pick one you're happy to show");
+    expect(t.variable()).toBe(WORKER);
+  });
+
+  test("a registration that doesn't go through stops before any App", async () => {
+    const t = setUp({ deploys: [noSubdomain], terminalOk: false });
+    expect((await t.run()).error?.message).toBe(
+      "wrangler didn't register a workers.dev subdomain: run this again to try again.",
+    );
+    expect(t.pages).toEqual([]);
+    expect(t.cf.deployed).toHaveLength(1);
+  });
+
+  test("still none after it stops, with the reason", async () => {
+    const t = setUp({ deploys: [noSubdomain, noSubdomain] });
+    expect((await t.run()).error?.message).toBe(
+      "Your Cloudflare account has no workers.dev subdomain yet. Register one in Cloudflare's dashboard (Workers & Pages), then run this again.",
+    );
+    expect(t.pages).toEqual([]);
   });
 });
