@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { DEFAULTS } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
 import {
   changelogSection,
   ciRunOf,
@@ -186,6 +188,49 @@ describe("the template's pins of the Action", () => {
     const names = readdirSync(dir).sort();
     expect(new Set(enabled("tallied.yml"))).toEqual(new Set(names));
     for (const name of names.filter((name) => name !== "tallied.yml")) expect(enabled(name)).toEqual([]);
+  });
+
+  test("an hourly workflow publishes only after due: every job with a secret or write access waits on it", () => {
+    type Job = {
+      needs?: string | string[];
+      if?: string;
+      environment?: unknown;
+      permissions?: Record<string, string>;
+      steps?: unknown[];
+    };
+    const workflow = Bun.YAML.parse(
+      readFileSync(new URL("../../../template/.github/workflows/tallied.yml", import.meta.url), "utf8"),
+    ) as { on: { schedule?: { cron: string }[] }; jobs: Record<string, Job> };
+    const hourly = (workflow.on.schedule ?? []).some(({ cron }) => cron.split(" ")[1] === "*");
+    expect(hourly).toBe(true);
+    const { due, ...rest } = workflow.jobs;
+    // due reads tallied.yml and the site with the workflow's own token, and holds nothing else.
+    expect(due?.environment).toBeUndefined();
+    expect(due?.permissions).toEqual({ contents: "read", pages: "read" });
+    expect(JSON.stringify(due)).not.toContain("secrets.");
+    const needsOf = (job: Job) => (job.needs === undefined ? [] : [job.needs].flat());
+    const gated = (name: string): boolean => {
+      const job = rest[name];
+      if (job === undefined) return false;
+      if (needsOf(job).includes("due") && (job.if ?? "").includes("needs.due.outputs.due == 'true'")) return true;
+      // A job that only follows gated jobs is skipped with them.
+      return needsOf(job).length > 0 && needsOf(job).every(gated);
+    };
+    for (const [name, job] of Object.entries(rest)) {
+      const holds =
+        job.environment !== undefined ||
+        JSON.stringify(job).includes("secrets.") ||
+        Object.values(job.permissions ?? {}).includes("write");
+      if (holds) expect([name, gated(name)]).toEqual([name, true]);
+    }
+  });
+
+  test("the template's commented schedule, uncommented, is a schedule the run takes", () => {
+    const text = readFileSync(new URL("../../../template/tallied.yml", import.meta.url), "utf8");
+    const uncommented = text.replace(/^# schedule:\n# {3}hour: (\d+)$/m, "schedule:\n  hour: $1");
+    expect(uncommented).not.toBe(text);
+    const read = readConfig(uncommented);
+    expect(read.ok && read.value.scheduleHour).toBe(DEFAULTS.scheduleHour);
   });
 
   test("lists every template workflow that pins the Action", () => {
