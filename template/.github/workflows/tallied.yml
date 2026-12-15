@@ -1,17 +1,22 @@
 # Tallied: counts your activity once a day and publishes your stats to GitHub Pages and the tallied branch.
 # Every action is pinned to a full commit SHA (its tag in the comment), and Dependabot keeps the pins current.
 #
-# Each job gets only what it needs. `read` holds the run App's key and the source tokens and can only read; it checks everything with the
-# leak test before uploading anything, except the dashboard's own files, published only as exact copies of the Action's build.
-# `write` and `pages` publish what `read` checked and see no tokens.
+# Each job gets only what it needs. `due` decides whether this wake publishes, with no token but the workflow's. `read`
+# holds the run App's key and the source tokens and can only read; it checks everything with the leak test before
+# uploading anything, except the dashboard's own files, published only as exact copies of the Action's build. `write`
+# and `pages` publish what `read` checked and see no tokens.
 name: Tallied
 
 on:
   schedule:
-    # Daily at 06:00 UTC. The top of the hour is GitHub's busiest time, so a run can start late or, rarely, be skipped;
-    # if yours often start late, move it to half past ("30 6 * * *"). If runs stop, freshness.yml fails within about
-    # two days and GitHub emails you. `timezone` in your settings sets how days count, not when this runs.
-    - cron: "0 6 * * *"
+    # Every hour, at 17 past (off the top of the hour, GitHub's busiest time). It publishes once a day: the `due` job
+    # lets through the first wake after tallied.yml's schedule.hour (06:00 in your timezone until you set it), and
+    # for three hours after it a wake GitHub starts late or skips is caught up; the other wakes stop after that one
+    # short job. On a private repo each counts as at least a minute of Actions time, about 700 a month. To wake once a
+    # day instead, set a daily cron such as "17 6 * * *" (in UTC), remove the `due` job, remove `needs: due` and read's
+    # `if:` line, and cut keepalive's `if:` back to `github.event_name == 'schedule'`. If runs stop, freshness.yml
+    # fails within about two days and GitHub emails you.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       approve:
@@ -21,14 +26,43 @@ on:
 
 permissions: {}
 
-# One run at a time, and a new run waits rather than cancelling one that's publishing.
+# One run at a time, and a new run waits rather than cancelling one that's publishing. GitHub keeps only one run
+# waiting: a run you start while another is going can be dropped by the next hourly wake, so start it again after.
 concurrency:
   group: tallied
   cancel-in-progress: false
 
 jobs:
+  # Whether this wake publishes: a scheduled one only once schedule.hour has come, within three hours, since the site
+  # last published; one started by hand always. It reads only tallied.yml and the site, so a wake that isn't due never
+  # makes a source token.
+  due:
+    name: Check it's time
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read # reads tallied.yml's schedule
+      pages: read # finds this repo's Pages site, to see when it last published
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tallied.yml
+          sparse-checkout-cone-mode: false
+      - name: Check it's time
+        id: due
+        uses: stunnas/tallied@e657ca0292bb9fb0265e1715c57f7150c02ca316 # v0.9.0
+        with:
+          command: due
+          config: tallied.yml
+          token: ${{ github.token }}
+
   read:
     name: Read and check
+    needs: due
+    if: needs.due.outputs.due == 'true'
     runs-on: ubuntu-latest
     # The run App's key and any source tokens are secrets of this environment. Limit its deployments to the default
     # branch (Tallied's setup guide, step 3) so a run started from any other branch can't read them.
@@ -64,7 +98,7 @@ jobs:
           permission-metadata: read
           permission-pull-requests: read
       - name: Read, publish and run the leak test
-        uses: stunnas/tallied@800dc8541950bedbacb44b544526bfa1a5cc20b8 # v0.8.1
+        uses: stunnas/tallied@e657ca0292bb9fb0265e1715c57f7150c02ca316 # v0.9.0
         with:
           command: read
           config: tallied.yml
@@ -107,7 +141,7 @@ jobs:
           name: tallied-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tallied
       - name: Commit, only if something changed
-        uses: stunnas/tallied@800dc8541950bedbacb44b544526bfa1a5cc20b8 # v0.8.1
+        uses: stunnas/tallied@e657ca0292bb9fb0265e1715c57f7150c02ca316 # v0.9.0
         with:
           command: write
           out-dir: ${{ runner.temp }}/tallied
@@ -131,13 +165,14 @@ jobs:
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
-  # Scheduled workflows pause after 60 days without repo activity. Re-enabling this workflow on each scheduled run may
-  # keep its schedule from pausing; GitHub doesn't document it, so freshness.yml checks the data file's generatedAt daily.
+  # Scheduled workflows pause after 60 days without repo activity. Re-enabling this workflow on each scheduled wake
+  # that publishes may keep its schedule from pausing; GitHub doesn't document it, so freshness.yml checks the data file's generatedAt daily.
   # The same job keeps the alarm on: it turns freshness.yml back on only when GitHub paused it for inactivity, never
   # when someone turned it off, and skips a repo that doesn't have it.
   keepalive:
     name: Keep the schedules on
-    if: github.event_name == 'schedule'
+    needs: due
+    if: github.event_name == 'schedule' && needs.due.outputs.due == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

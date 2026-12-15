@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { DEFAULTS } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
 import {
   changelogSection,
   ciRunOf,
@@ -154,8 +156,8 @@ describe("the template's pins of the Action", () => {
     const pins = TEMPLATE_WORKFLOWS.flatMap((name) =>
       pinsIn(readFileSync(new URL(`../../../template/.github/workflows/${name}`, import.meta.url), "utf8")),
     );
-    // read and write in tallied.yml, and check in freshness.yml.
-    expect(pins).toHaveLength(3);
+    // due, read and write in tallied.yml, and check in freshness.yml.
+    expect(pins).toHaveLength(4);
     expect(new Set(pins.map((pin) => `${pin.ref} ${pin.tag}`)).size).toBe(1);
   });
 
@@ -186,6 +188,55 @@ describe("the template's pins of the Action", () => {
     const names = readdirSync(dir).sort();
     expect(new Set(enabled("tallied.yml"))).toEqual(new Set(names));
     for (const name of names.filter((name) => name !== "tallied.yml")) expect(enabled(name)).toEqual([]);
+  });
+
+  test("an hourly workflow publishes only after due: every job with a secret or write access waits on it", () => {
+    type Job = {
+      needs?: string | string[];
+      if?: string;
+      environment?: unknown;
+      permissions?: Record<string, string> | string;
+      steps?: unknown[];
+    };
+    const workflow = Bun.YAML.parse(
+      readFileSync(new URL("../../../template/.github/workflows/tallied.yml", import.meta.url), "utf8"),
+    ) as { on: { schedule?: { cron: string }[] }; jobs: Record<string, Job> };
+    const hourly = (workflow.on.schedule ?? []).some(({ cron }) => cron.split(" ")[1] === "*");
+    expect(hourly).toBe(true);
+    const { due, ...rest } = workflow.jobs;
+    // due reads tallied.yml and the site with the workflow's own token, and holds nothing else.
+    expect(due?.environment).toBeUndefined();
+    expect(due?.permissions).toEqual({ contents: "read", pages: "read" });
+    expect(JSON.stringify(due)).not.toContain("secrets.");
+    const needsOf = (job: Job) => (job.needs === undefined ? [] : [job.needs].flat());
+    const gated = (name: string): boolean => {
+      const job = rest[name];
+      if (job === undefined) return false;
+      // No job's condition may let it run past a skipped or failed job it needs: no status function that overrides
+      // the implicit success() (always(), failure(), cancelled()), and no ||.
+      const condition = job.if ?? "";
+      if (/\b(?:always|failure|cancelled)\(\)|\|\|/.test(condition)) return false;
+      if (needsOf(job).includes("due") && condition.includes("needs.due.outputs.due == 'true'")) return true;
+      // A job that only follows gated jobs is skipped with them.
+      return needsOf(job).length > 0 && needsOf(job).every(gated);
+    };
+    for (const [name, job] of Object.entries(rest)) {
+      const holds =
+        job.environment !== undefined ||
+        JSON.stringify(job).includes("secrets.") ||
+        job.permissions === "write-all" ||
+        (typeof job.permissions === "object" && Object.values(job.permissions).includes("write"));
+      if (holds) expect([name, gated(name)]).toEqual([name, true]);
+    }
+  });
+
+  test("the template's commented schedule names the default hour, and uncommented, the run reads its hour", () => {
+    const text = readFileSync(new URL("../../../template/tallied.yml", import.meta.url), "utf8");
+    const example = /^# schedule:\n# {3}hour: (\d+)$/m;
+    expect(Number(example.exec(text)?.[1])).toBe(DEFAULTS.scheduleHour);
+    // Another hour than the default, so an hour that was read can't pass for one that was ignored.
+    const read = readConfig(text.replace(example, "schedule:\n  hour: 7"));
+    expect(read.ok && read.value.scheduleHour).toBe(7);
   });
 
   test("lists every template workflow that pins the Action", () => {

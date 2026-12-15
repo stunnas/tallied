@@ -8,8 +8,8 @@ name: Freshness alarm
 
 on:
   schedule:
-    # Hours after tallied.yml's daily run (06:00 UTC, or 06:30 if you moved it), so a run that starts late isn't a
-    # false alarm.
+    # Once a day, at a fixed time: its 36 hours leave room for the day's publish at whatever hour tallied.yml sets, and
+    # for a run that starts late.
     - cron: "30 14 * * *"
   workflow_dispatch:
 
@@ -23,7 +23,7 @@ jobs:
     permissions:
       pages: read # finds this repo's Pages site; the site itself is read with no token
     steps:
-      - uses: stunnas/tallied@800dc8541950bedbacb44b544526bfa1a5cc20b8 # v0.8.1
+      - uses: stunnas/tallied@e657ca0292bb9fb0265e1715c57f7150c02ca316 # v0.9.0
         with:
           command: freshness
           token: ${{ github.token }}

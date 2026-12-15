@@ -10,7 +10,8 @@ name: Freshness alarm
 
 on:
   schedule:
-    # Daily, well after the template's 06:00 UTC run would have published, and off the top of the hour.
+    # Daily at a fixed time, off the top of the hour: its 36 hours leave room for a site's publish at any hour, and for
+    # a late start.
     - cron: "30 14 * * *"
   workflow_dispatch:
 

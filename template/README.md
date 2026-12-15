@@ -22,12 +22,12 @@ Settings tab unless it says otherwise.
 
 ### What's in this folder
 
-| File                              | What it does                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/tallied.yml`   | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it |
-| `.github/workflows/freshness.yml` | Checks daily that your site published in the last 36 hours; if not, it fails and GitHub emails you       |
-| `tallied.yml`                     | Your settings: where to read from, how the cards look, and what private work shows                       |
-| `.github/dependabot.yml`          | Keeps the pinned actions up to date each week, waiting 14 days after each release                        |
+| File                              | What it does                                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `.github/workflows/tallied.yml`   | Publishes once a day, from 06:00 in your time zone or the hour you set, and whenever you start it  |
+| `.github/workflows/freshness.yml` | Checks daily that your site published in the last 36 hours; if not, it fails and GitHub emails you |
+| `tallied.yml`                     | Your settings: where to read from, how the cards look, and what private work shows                 |
+| `.github/dependabot.yml`          | Keeps the pinned actions up to date each week, waiting 14 days after each release                  |
 
 ## Step 1: Make your repo
 
@@ -43,7 +43,8 @@ Settings tab unless it says otherwise.
    Or, with git, clone the Tallied repo and copy the contents of its `template` folder into your repo.
 
 Optional now, easy later: open `tallied.yml` and set your time zone, so days and hours count in yours instead of UTC.
-Remove the `#` before `timezone:` and give your zone, such as `America/New_York` or `Europe/Berlin`.
+Remove the `#` before `timezone:` and give your zone, such as `America/New_York` or `Europe/Berlin`. Your stats
+publish from 06:00 in that zone each day; to pick another hour, uncomment `schedule:` and its `hour:` below it.
 
 ## Step 2: Turn on GitHub Pages
 
@@ -147,6 +148,15 @@ Your numbers won't match GitHub's contribution count exactly, because the two co
 README's ["Why your numbers differ from GitHub's"](https://github.com/stunnas/tallied#why-your-numbers-differ-from-githubs)
 explains how.
 
+### When it publishes
+
+The workflow wakes every hour and publishes at the first wake after `schedule.hour` in `tallied.yml` (06:00 in your
+time zone until you set it); for three hours after it, a wake GitHub starts late or skips is caught up, and the other
+wakes stop after one short job. That costs nothing on a public repo, and about 700 Actions minutes a month on a private
+one. A new hour or time zone whose time passed more than three hours before you merge it starts the next day; to
+publish at once, start a run by hand. Your dashboard's Settings changes the hour, and its Help page
+(`dashboard/#help`) says more, including how to have the workflow wake once a day instead.
+
 ## Optional extras
 
 ### Add your other email addresses
@@ -247,7 +257,11 @@ Worker" says what else. Without it, approve from the Actions tab.
 Only a new run you start yourself approves. The box does nothing on a re-run (which keeps the first attempt's
 `tallied.yml`, possibly out of date), a scheduled run, a run on another branch, or a run someone else starts.
 Re-running only failed jobs never publishes an earlier attempt's files: if `read` passed before, nothing is published,
-and if `read` runs again it approves nothing.
+and if `read` runs again it approves nothing. Re-running a whole scheduled run after its time has passed publishes
+nothing either: start a new run instead.
+
+A run you start while another is going waits for it, but GitHub keeps only one run waiting, so the next hourly wake can
+replace it. If your approving run shows as cancelled, start it again once the other has finished.
 
 **How approval is remembered.** Tallied reads what you approved back from your published `tallied.json`. If it can't
 (GitHub is down, the site isn't HTTPS, or the file is damaged or from an older version of Tallied), a run without
