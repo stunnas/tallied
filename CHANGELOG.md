@@ -15,7 +15,7 @@ by `bun run release` from its commits.
 
 - Settings' **Save as pull request** names its branch `tallied-settings-…` instead of `tallied/settings-…`, which GitHub
   refused (422) beside the run's `tallied` branch, so saving never made its branch
-  ([#PR](https://github.com/stunnas/tallied/pull/PR))
+  ([#123](https://github.com/stunnas/tallied/pull/123))
 
 ## v0.8.0
 
