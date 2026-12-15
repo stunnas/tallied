@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readConfig } from "@tallied/core/read-config";
 import { FakeGitHub } from "./fake-github.ts";
 import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs } from "./main.ts";
 
@@ -229,6 +230,58 @@ describe("main with sign-in", () => {
     expect(await main([], t.fake)).toBe(0);
     expect(t.out()).not.toContain("Sign-in");
     expect(t.out()).not.toContain("Sign in");
+  });
+});
+
+describe("main with the first run", () => {
+  test("published: the last lines carry on from the cards, with no warning about failing runs", async () => {
+    const t = io(["", "", "", ""]);
+    const pieces = {
+      open: async () => {},
+      page: {
+        async start(_state: string, manifest: (redirectUrl: string) => Record<string, unknown>) {
+          manifest("http://127.0.0.1:1/callback");
+          return { url: "http://127.0.0.1:1/", code: Promise.resolve("the-code"), close: () => {} };
+        },
+      },
+      setSecret: async () => true,
+      appApi: async () => ({ status: 200, headers: new Map(), body: [{ account: { login: "octo-cat" } }] }),
+      now: () => new Date(),
+      wait: async () => {},
+    };
+    // The site already has the settings everything in the new tallied.yml needs: nothing waits, nothing is started.
+    const fetchSite = async () => {
+      const text = t.github.repos.get("octo-cat/stats")?.files.get("tallied.yml") ?? "";
+      const parsed = readConfig(text);
+      if (!parsed.ok) throw new Error("unreadable");
+      const c = parsed.value;
+      const settings = {
+        sources: c.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
+        groups: c.groups.map((g) => ({ label: g.label })),
+        anonymousRows: [],
+        namedRepos: [...c.named.repos],
+        namedOwners: [...c.named.owners],
+        showCount: c.private.showCount,
+        firstReviewTimes: c.firstReviewTimes,
+        splitCard: c.splitCard,
+        contributionsElsewhere: c.contributionsElsewhere,
+      };
+      return { status: 200, text: JSON.stringify({ settings }) };
+    };
+    expect(await main([], { ...t.fake, runApp: pieces, firstRun: { wait: async () => {}, fetchSite } })).toBe(0);
+    expect(t.out()).toContain("Your site is published, with nothing waiting for approval.");
+    expect(t.out()).toContain("Still by hand for now: the cards on your profile.");
+    expect(t.out()).toContain("#step-8-put-the-cards-on-your-profile");
+    expect(t.out()).not.toContain("the daily run fails");
+  });
+
+  test("not started when the run App was left: the first run is left too", async () => {
+    const t = io([undefined, undefined, undefined]);
+    const fetchSite = async () => {
+      throw new Error("not reached");
+    };
+    expect(await main(["--yes"], { ...t.fake, firstRun: { wait: async () => {}, fetchSite } })).toBe(0);
+    expect(t.out()).toContain("the first run and its approval");
   });
 });
 

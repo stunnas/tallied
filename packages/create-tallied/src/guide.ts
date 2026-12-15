@@ -25,5 +25,8 @@ export const INSTALL_STEP = step("Step 6: Install the App", "step-6-install-the-
 /** Where the guide carries on from once the command has made and installed the run App. */
 export const FIRST_RUN = step("Step 7: Run it and approve", "step-7-run-it-and-approve");
 
+/** Where the guide carries on from once the first run has published. */
+export const CARDS_STEP = step("Step 8: Put the cards on your profile", "step-8-put-the-cards-on-your-profile");
+
 /** The guide itself. */
 export const GUIDE_URL = GUIDE;

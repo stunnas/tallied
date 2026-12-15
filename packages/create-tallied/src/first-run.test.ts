@@ -1,0 +1,187 @@
+import { describe, expect, test } from "bun:test";
+import { readConfig } from "@tallied/core/read-config";
+import type { SetupError } from "./errors.ts";
+import { scriptedAsk } from "./fake-github.ts";
+import { type FirstRunIo, firstRun, RUN_POLL_TRIES } from "./first-run.ts";
+import type { Answer, Method } from "./github.ts";
+import { configFor, TEMPLATE } from "./template.ts";
+
+const REPO = "octo-cat/stats";
+const SITE = "https://octo-cat.github.io/stats/";
+const CONFIG = configFor(TEMPLATE[0]?.text ?? "", "America/New_York");
+
+/** The settings a run publishes once everything in the text is approved, as core's publish writes them. */
+function approvedSettings(text: string) {
+  const parsed = readConfig(text);
+  if (!parsed.ok) throw new Error("the template's tallied.yml doesn't read");
+  const config = parsed.value;
+  return {
+    sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
+    groups: config.groups.map((g) => ({ label: g.label })),
+    anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
+    namedRepos: [...config.named.repos],
+    namedOwners: [...config.named.owners],
+    showCount: config.private.showCount,
+    firstReviewTimes: config.firstReviewTimes,
+    splitCard: config.splitCard,
+    contributionsElsewhere: config.contributionsElsewhere,
+  };
+}
+
+interface Options {
+  answers?: (string | undefined)[];
+  /** tallied.yml's text, by read; the last repeats. */
+  configs?: string[];
+  /** What the site answers for tallied.json, by read; the last repeats. */
+  site?: ({ status: number; text: string } | Error)[];
+  /** The run's status reads; the last repeats. */
+  runs?: { status: string; conclusion?: string }[];
+  /** Whether the dispatch gives the run's details. */
+  details?: boolean;
+  dispatchStatus?: number;
+}
+
+function setUp(options: Options = {}) {
+  const lines: string[] = [];
+  const requests: { method: Method; path: string; body?: unknown }[] = [];
+  const configs = [...(options.configs ?? [CONFIG])];
+  const site = [...(options.site ?? [{ status: 404, text: "" }])];
+  const runs = [...(options.runs ?? [{ status: "in_progress" }, { status: "completed", conclusion: "success" }])];
+  let dispatched = false;
+  const ok = (status: number, body?: unknown): Answer => ({ status, headers: new Map(), body });
+  const io: FirstRunIo = {
+    api: async (method, path, body) => {
+      requests.push({ method, path, body });
+      if (path === `repos/${REPO}/contents/tallied.yml`) {
+        const text = configs.length > 1 ? (configs.shift() ?? "") : (configs[0] ?? "");
+        return ok(200, { content: Buffer.from(text).toString("base64") });
+      }
+      if (path === `repos/${REPO}/actions/workflows/tallied.yml/dispatches`) {
+        dispatched = true;
+        if (options.dispatchStatus !== undefined) return ok(options.dispatchStatus, { message: "Nope" });
+        return options.details === false ? ok(204) : ok(200, { workflow_run_id: 42, html_url: "x" });
+      }
+      if (path.startsWith(`repos/${REPO}/actions/workflows/tallied.yml/runs`))
+        return ok(200, {
+          workflow_runs: [
+            { id: 41, status: "completed", triggering_actor: { login: "octo-cat" } },
+            { id: 42, status: "queued", triggering_actor: { login: "octo-cat" } },
+          ],
+        });
+      if (path === `repos/${REPO}/actions/runs/42`) {
+        const run = runs.length > 1 ? runs.shift() : runs[0];
+        return ok(200, run);
+      }
+      return ok(404, { message: "Not Found" });
+    },
+    say: (line) => lines.push(line),
+    ask: scriptedAsk([...(options.answers ?? ["y"])]),
+    wait: async () => {},
+    fetchSite: async (url) => {
+      expect(url).toBe(`${SITE}tallied.json`);
+      // Before the run: the first answer; after it, published once the run has been dispatched.
+      const next = site.length > 1 ? site.shift() : site[0];
+      if (next instanceof Error) throw next;
+      if (dispatched && options.site === undefined)
+        return { status: 200, text: JSON.stringify({ settings: approvedSettings(CONFIG) }) };
+      return next ?? { status: 404, text: "" };
+    },
+  };
+  const run = async () => {
+    try {
+      return { state: await firstRun(io, "octo-cat", REPO, SITE, "main"), error: undefined };
+    } catch (error) {
+      return { state: undefined, error: error as SetupError };
+    }
+  };
+  return { lines, requests, run, out: () => lines.join("\n") };
+}
+
+describe("the first run", () => {
+  test("lists what's waiting, by its place in tallied.yml, and asks before anything", async () => {
+    const t = setUp({ answers: ["n"] });
+    expect((await t.run()).state).toBe("declined");
+    expect(t.out()).toContain("Waiting for your approval, by its place in tallied.yml:");
+    expect(t.out()).toContain("  /sources/0: a new source");
+    expect(t.requests.some((r) => r.path.endsWith("/dispatches"))).toBe(false);
+  });
+
+  test("on a yes, starts one approving run on the default branch, follows it, and confirms it published", async () => {
+    const t = setUp();
+    const { state, error } = await t.run();
+    expect(error).toBeUndefined();
+    expect(state).toBe("published");
+    const dispatch = t.requests.find((r) => r.path.endsWith("/dispatches"));
+    expect(dispatch?.body).toEqual({ ref: "main", inputs: { approve: "true" }, return_run_details: true });
+    expect(t.out()).toContain("Started the run: https://github.com/octo-cat/stats/actions/runs/42");
+    expect(t.out()).toContain(`Published: ${SITE}`);
+  });
+
+  test("finds the run when GitHub gives no details", async () => {
+    const t = setUp({ details: false });
+    expect((await t.run()).state).toBe("published");
+    expect(t.out()).toContain("actions/runs/42");
+  });
+
+  test("no terminal: nothing is started", async () => {
+    const t = setUp({ answers: [undefined] });
+    expect((await t.run()).state).toBe("skipped");
+    expect(t.requests.some((r) => r.method === "POST")).toBe(false);
+  });
+
+  test("already published with nothing waiting: says so and asks nothing", async () => {
+    const t = setUp({
+      answers: [],
+      site: [{ status: 200, text: JSON.stringify({ settings: approvedSettings(CONFIG) }) }],
+    });
+    expect((await t.run()).state).toBe("published");
+    expect(t.out()).toContain("Your site is published, with nothing waiting for approval.");
+    expect(t.requests.some((r) => r.method === "POST")).toBe(false);
+  });
+});
+
+describe("when it doesn't go through", () => {
+  test("tallied.yml changed between the list and the yes: nothing is started", async () => {
+    const t = setUp({ configs: [CONFIG, `${CONFIG}\n# edited\n`] });
+    expect((await t.run()).error?.message).toContain("changed on GitHub since the list was shown");
+    expect(t.requests.some((r) => r.path.endsWith("/dispatches"))).toBe(false);
+  });
+
+  test("a run that fails says nothing was published, with its link", async () => {
+    const t = setUp({ runs: [{ status: "completed", conclusion: "failure" }] });
+    const { error } = await t.run();
+    expect(error?.message).toContain("The run ended: failure, so nothing waiting was published.");
+    expect(error?.message).toContain("https://github.com/octo-cat/stats/actions/runs/42");
+    expect(error?.retry).toBe(true);
+  });
+
+  test("a run still going at the time limit says so", async () => {
+    const t = setUp({ runs: [{ status: "in_progress" }] });
+    expect((await t.run()).error?.message).toContain("didn't finish in time");
+    expect(t.requests.filter((r) => r.path.endsWith("/runs/42"))).toHaveLength(RUN_POLL_TRIES);
+  });
+
+  test("a run that succeeded but whose site doesn't show the settings yet", async () => {
+    const t = setUp({ site: [{ status: 404, text: "" }] });
+    expect((await t.run()).error?.message).toContain("doesn't show the approved settings yet");
+  });
+
+  test("GitHub refusing to start the run", async () => {
+    const t = setUp({ dispatchStatus: 403 });
+    expect((await t.run()).error?.message).toBe("GitHub didn't start the run (403 Nope).");
+  });
+
+  test("a tallied.yml the run would refuse is named, before anything is asked", async () => {
+    const t = setUp({ configs: ["version: 1\nsources: not a list\n"] });
+    expect((await t.run()).error?.message).toContain("tallied.yml has problems the run would refuse");
+  });
+
+  test("a site that can't be read, or answers oddly, stops it", async () => {
+    const unreachable = setUp({ site: [new Error("offline")] });
+    expect((await unreachable.run()).error?.message).toContain("couldn't be read from here");
+    const odd = setUp({ site: [{ status: 500, text: "" }] });
+    expect((await odd.run()).error?.message).toContain("answered 500");
+    const notOurs = setUp({ site: [{ status: 200, text: "<html>" }] });
+    expect((await notOurs.run()).error?.message).toContain("isn't a tallied.json Tallied can read");
+  });
+});

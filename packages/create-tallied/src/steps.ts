@@ -8,6 +8,7 @@
 
 import { NO_HTTPS_SITE_SENTENCE, pagesSite } from "@tallied/core/pages-site";
 import { SetupError } from "./errors.ts";
+import { type FirstRunIo, type FirstRunState, firstRun } from "./first-run.ts";
 import { type Answer, type Api, field, GH_NOT_SIGNED_IN, NoAnswer, reason, TIMED_OUT } from "./github.ts";
 import { KEY_ENVIRONMENT, type RunAppIo, type RunAppState, runApp } from "./run-app.ts";
 import { type SignInIo, type SignInState, signIn } from "./sign-in.ts";
@@ -31,6 +32,8 @@ export interface Setup {
   readonly runApp?: Omit<RunAppIo, "api" | "say">;
   /** What setting up sign-in needs beyond the API: Cloudflare, the browser, the local page. Left out, it's skipped. */
   readonly signIn?: Omit<SignInIo, "api" | "say">;
+  /** What the first run needs beyond the API: the terminal, a wait and the site. Left out, it's left for by hand. */
+  readonly firstRun?: Omit<FirstRunIo, "api" | "say">;
 }
 
 export interface Done {
@@ -40,6 +43,8 @@ export interface Done {
   readonly runApp: RunAppState | "left";
   /** How the sign-in step ended, or `left` when this run didn't do it. */
   readonly signIn: SignInState | "left";
+  /** How the first run ended, or `left` when this run didn't do it (no run App made, or no pieces given). */
+  readonly firstRun: FirstRunState | "left";
 }
 
 export async function setUp(setup: Setup): Promise<Done> {
@@ -62,7 +67,12 @@ export async function setUp(setup: Setup): Promise<Done> {
       setup.signIn === undefined
         ? "left"
         : await signIn({ ...setup.signIn, api: setup.api, say: setup.say }, owner, repo, site);
-    return { repo, site, runApp: made, signIn: signedIn };
+    // The run reads through the run App, so it's started only once the App's key is stored.
+    const ran =
+      setup.firstRun === undefined || (made !== "installed" && made !== "stored")
+        ? "left"
+        : await firstRun({ ...setup.firstRun, api: setup.api, say: setup.say }, owner, repo, site, branch);
+    return { repo, site, runApp: made, signIn: signedIn, firstRun: ran };
   } catch (error) {
     if (!(error instanceof NoAnswer)) throw error;
     throw new SetupError(

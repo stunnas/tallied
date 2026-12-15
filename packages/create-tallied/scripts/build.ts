@@ -1,6 +1,7 @@
 // Builds the command's bundle, dist/index.js: one file for Node, with the template inlined (src/template.ts), the
 // sign-in Worker's source and the wrangler project's package.json and lockfile carried as text (src/carried.ts), and,
-// of this repo's packages' code, only core's pages-site module. dist/ isn't committed: build it with this script.
+// of this repo's packages' code, only core's pages-site, read-config and widening modules (and the yaml and typebox they
+// use). dist/ isn't committed: build it with this script.
 //
 // Usage: bun packages/create-tallied/scripts/build.ts (from the repo root)
 

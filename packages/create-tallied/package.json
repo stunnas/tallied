@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "npm create tallied: sets up a Tallied stats repo in your GitHub account through gh. Not published yet. Its bundle carries core's pages-site module and the sign-in Worker's source, so it has no runtime dependencies; to set up sign-in it installs wrangler from the lockfile in wrangler/, with install scripts off.",
+  "description": "npm create tallied: sets up a Tallied stats repo in your GitHub account through gh. Not published yet. Its bundle carries core's pages-site, config-reading and widening modules (with the yaml and typebox packages they use) and the sign-in Worker's source, so it has no runtime dependencies; to set up sign-in it installs wrangler from the lockfile in wrangler/, with install scripts off.",
   "license": "Apache-2.0",
   "bin": {
     "create-tallied": "dist/index.js"
