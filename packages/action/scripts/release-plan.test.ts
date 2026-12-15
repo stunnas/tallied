@@ -154,8 +154,8 @@ describe("the template's pins of the Action", () => {
     const pins = TEMPLATE_WORKFLOWS.flatMap((name) =>
       pinsIn(readFileSync(new URL(`../../../template/.github/workflows/${name}`, import.meta.url), "utf8")),
     );
-    // read and write in tallied.yml, and check in freshness.yml.
-    expect(pins).toHaveLength(3);
+    // due, read and write in tallied.yml, and check in freshness.yml.
+    expect(pins).toHaveLength(4);
     expect(new Set(pins.map((pin) => `${pin.ref} ${pin.tag}`)).size).toBe(1);
   });
 

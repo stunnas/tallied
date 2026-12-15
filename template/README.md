@@ -22,12 +22,12 @@ Settings tab unless it says otherwise.
 
 ### What's in this folder
 
-| File                              | What it does                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/tallied.yml`   | Runs every day at 06:00 UTC and whenever you start it: reads and checks your activity, then publishes it |
-| `.github/workflows/freshness.yml` | Checks daily that your site published in the last 36 hours; if not, it fails and GitHub emails you       |
-| `tallied.yml`                     | Your settings: where to read from, how the cards look, and what private work shows                       |
-| `.github/dependabot.yml`          | Keeps the pinned actions up to date each week, waiting 14 days after each release                        |
+| File                              | What it does                                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `.github/workflows/tallied.yml`   | Publishes once a day, from 06:00 in your time zone or the hour you set, and whenever you start it  |
+| `.github/workflows/freshness.yml` | Checks daily that your site published in the last 36 hours; if not, it fails and GitHub emails you |
+| `tallied.yml`                     | Your settings: where to read from, how the cards look, and what private work shows                 |
+| `.github/dependabot.yml`          | Keeps the pinned actions up to date each week, waiting 14 days after each release                  |
 
 ## Step 1: Make your repo
 
@@ -43,7 +43,8 @@ Settings tab unless it says otherwise.
    Or, with git, clone the Tallied repo and copy the contents of its `template` folder into your repo.
 
 Optional now, easy later: open `tallied.yml` and set your time zone, so days and hours count in yours instead of UTC.
-Remove the `#` before `timezone:` and give your zone, such as `America/New_York` or `Europe/Berlin`.
+Remove the `#` before `timezone:` and give your zone, such as `America/New_York` or `Europe/Berlin`. Your stats
+publish from 06:00 in that zone each day; to pick another hour, uncomment `schedule:` and its `hour:` below it.
 
 ## Step 2: Turn on GitHub Pages
 
@@ -142,6 +143,13 @@ next run draws the new look. To try looks on your own cards first, open your das
 (`https://<your-login>.github.io/<repo-name>/dashboard/#studio`): pick a layout, preset, mode and language marks (and a
 width to preview), then **Copy settings**, in the menu beside **Copy snippet**, gives the lines that change, to put
 under `cards:` in `tallied.yml`.
+
+### When it publishes
+
+The workflow wakes every hour and publishes at the first wake after `schedule.hour` in `tallied.yml` (06:00 in your
+time zone until you set it); the other wakes stop after one short job. That costs nothing on a public repo, and about
+700 Actions minutes a month on a private one. Your dashboard's Settings changes the hour, and its Help page
+(`dashboard/#help`) says more, including how to have the workflow wake once a day instead.
 
 Your numbers won't match GitHub's contribution count exactly, because the two count different things. The Tallied
 README's ["Why your numbers differ from GitHub's"](https://github.com/stunnas/tallied#why-your-numbers-differ-from-githubs)
