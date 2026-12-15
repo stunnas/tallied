@@ -16359,6 +16359,7 @@ var MAX_LANGUAGE_COLOR_OVERRIDES = 100;
 var DEFAULTS = {
   countReposYouDontOwn: true,
   timezone: "UTC",
+  scheduleHour: 6,
   coAuthoredLines: "none",
   languagesTop: 5,
   languagesMinShare: 0.01,
@@ -16399,6 +16400,11 @@ var CardLanguageMarks = Enum(CARD_LANGUAGE_MARKS, {
 var CardLanguageLogos = Enum(CARD_LANGUAGE_LOGOS, {
   description: `respect to draw a logo whose owner asks that it not be recolored in its own colors, except on a card that takes the preset's colors, which draws it in black or white, against some owners' rules; recolor to tint every logo in its language's color, against some owners' rules. Either way, a logo whose licence forbids recoloring draws the three-dot mark wherever it would be recolored. Default ${DEFAULTS.cardLanguageLogos}.`
 });
+var ScheduleHour = Integer({
+  minimum: 0,
+  maximum: 23,
+  description: `The hour of the day, 0 to 23 in your timezone, from which a scheduled run publishes, once a day; a workflow that wakes every hour runs at the first wake after it. Default ${DEFAULTS.scheduleHour}.`
+});
 var LanguagesTop = Integer({
   minimum: 3,
   maximum: 8,
@@ -16428,6 +16434,7 @@ var Group = _Object_({
 var ConfigSchema = _Object_({
   schemaVersion: SchemaVersion,
   timezone: Optional(TimeZone),
+  schedule: Optional(_Object_({ hour: Optional(ScheduleHour) }, { additionalProperties: false, description: "When a scheduled run publishes." })),
   sources: _Array_(Source, { minItems: 1, maxItems: 99 }),
   groups: Optional(_Array_(Group, { minItems: 1, maxItems: 20 })),
   private: Optional(_Object_({
@@ -16498,6 +16505,7 @@ function resolveConfig(config) {
   return {
     schemaVersion: config.schemaVersion,
     timezone: config.timezone,
+    scheduleHour: config.schedule?.hour ?? DEFAULTS.scheduleHour,
     sources: config.sources,
     groups: groups.map((group) => ({
       label: group.label,
@@ -19483,6 +19491,21 @@ function filledMonths(byMonth, empty) {
   if (first === undefined || last === undefined)
     return [];
   return monthsBetween(first, last).map((month) => ({ month, value: byMonth.get(month) ?? empty() }));
+}
+var QUARTER_HOUR_MS = 15 * 60000;
+function lastScheduled(now, hour, timezone) {
+  const dayOf = dayFormatter(timezone);
+  const hourOf = hourFormatter(timezone);
+  let at = Math.floor(now.getTime() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
+  for (let steps = 0;steps < 2 * 24 * 4 + 8; steps++, at -= QUARTER_HOUR_MS) {
+    const here = new Date(at).toISOString();
+    const before = new Date(at - QUARTER_HOUR_MS).toISOString();
+    const reached = (hourOf(here) ?? -1) >= hour;
+    const newly = (hourOf(before) ?? -1) < hour || dayOf(before) !== dayOf(here);
+    if (reached && newly)
+      return new Date(at);
+  }
+  throw new Error(`no ${hour}:00 in ${timezone} in the last two days`);
 }
 
 // packages/core/src/bins.ts
@@ -32951,10 +32974,10 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "085b3d20e295690ba4617d7d4a20cc3f0a705f527896d168dbd601ba4405277f",
-  "app.js": "f7a75417ca8e85fa09743ea42b95a90c9e9f05434d8900d1b12552c2f8f78e35",
+  "app.css": "0ab06bf77e98df943da823f2172a220dec9cc610f7f51eacb3a9b0d8379d5c54",
+  "app.js": "6147030c944137fe15f4dedbd3871f321e4fd0f2e78579d36755781fa5b823f0",
   "backdrop.js": "975bdcde0e04aebfe4fcc9c8d9866379255f60af047ac0723fa23a1d120353df",
-  "controls.js": "4171029dc258f4419c39d5b1d31cb6c4901bef3d28b410f07b3ba8778a8fdbd0",
+  "controls.js": "092c67878a4de6a2f54243cd3ede81c1388991efd652c3fc94a868fba434e3cf",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33079,10 +33102,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "61c5fbb28b3230b3119398c7ae4e6faa728642bc8cd84ff8663b275031a76522",
-  "shared.js": "2ad59cc774033a9bac785c574e684f1d7b67837f0e4325be7c5b688fa49b28b8",
+  "settings.js": "297e0b8dcfe26eb6a665f4a70d04faca00aa96d3a96dc79ad97a1b9c6ab306c1",
+  "shared.js": "7aad0062cf9154c73da786325c71597047bbf98caf4221d44329d186306a9596",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "03681d1c38ef334708d96ff07e36add63a9567d216282e58553226d82a89373c",
+  "studio.js": "8f265b305f2259d9023e351545506897e61ab71b6ac2f71d564fb678dee8a256",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };
@@ -33281,6 +33304,26 @@ function signInFile(address) {
   }
   return { file: { path: SIGN_IN_FILE, text: `${JSON.stringify({ url: url.origin })}
 ` } };
+}
+
+// packages/action/src/due.ts
+var hhmm = (hour) => `${String(hour).padStart(2, "0")}:00`;
+function isDue(input) {
+  if (input.eventName !== "schedule")
+    return { due: true, why: "it wasn't started by the schedule" };
+  if (input.schedule === undefined)
+    return { due: true, why: "tallied.yml's schedule couldn't be read" };
+  const published = input.lastPublished === undefined ? Number.NaN : Date.parse(input.lastPublished);
+  if (!Number.isFinite(published))
+    return { due: true, why: "the site has no publish to go by" };
+  const { hour, timezone } = input.schedule;
+  const scheduled = lastScheduled(input.now, hour, timezone);
+  if (scheduled.getTime() > published)
+    return { due: true, why: `${hhmm(hour)} ${timezone} has come since the site last published` };
+  return {
+    due: false,
+    why: `the site published at ${input.lastPublished}, after ${hhmm(hour)} ${timezone} came at ${scheduled.toISOString()}`
+  };
 }
 
 // packages/action/src/freshness.ts
@@ -36109,6 +36152,14 @@ function workflow(env = process.env, write = (text) => process.stdout.write(text
         append(path, markdown.endsWith(`
 `) ? markdown : `${markdown}
 `);
+    },
+    setOutput(name, value) {
+      if (!/^[a-z][a-z0-9-]*$/.test(name) || /[\r\n]/.test(value))
+        throw new Error(`Output ${name} isn't one line.`);
+      const path = env.GITHUB_OUTPUT ?? "";
+      if (path !== "")
+        append(path, `${name}=${value}
+`);
     }
   };
 }
@@ -36203,6 +36254,8 @@ async function main(wf = workflow(), env = process.env, outside = {}) {
   const now = outside.now ?? (() => new Date);
   if (command === "freshness")
     return freshness(wf, env, outside, now(), { token, repository });
+  if (command === "due")
+    return due(wf, env, outside, now(), { configPath: wf.getInput("config", true), token, repository });
   const outDir = () => resolve2(wf.getInput("out-dir", true));
   if (command === "read")
     return read(wf, env, outside, now(), {
@@ -36213,7 +36266,30 @@ async function main(wf = workflow(), env = process.env, outside = {}) {
     });
   if (command === "write")
     return write2(wf, env, now(), { outDir: outDir(), token, repository });
-  throw new Error(`Unknown command "${command}": use read, write or freshness.`);
+  throw new Error(`Unknown command "${command}": use read, write, freshness or due.`);
+}
+async function due(wf, env, outside, now, inputs) {
+  if (inputs.token === "")
+    throw new Error("due needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  const eventName = env.GITHUB_EVENT_NAME ?? "";
+  let result = isDue({ eventName, now, schedule: undefined, lastPublished: undefined });
+  if (eventName === "schedule") {
+    const text = await readFile4(inputs.configPath, "utf8").catch(() => {
+      return;
+    });
+    const parsed = text === undefined ? undefined : readConfig(text);
+    const schedule = parsed?.ok === true ? { hour: parsed.value.scheduleHour, timezone: parsed.value.timezone ?? "UTC" } : undefined;
+    const baseline = schedule === undefined ? undefined : await fetchBaseline(baselineInput(env, outside, now, inputs));
+    const lastPublished = baseline?.outcome === "found" ? baseline.file.generatedAt : undefined;
+    result = isDue({ eventName, now, schedule, lastPublished });
+  }
+  wf.setOutput("due", String(result.due));
+  wf.info(result.due ? `Due: ${result.why}.` : `Not due: ${result.why}. The next wake checks again.`);
+  if (!result.due)
+    wf.appendSummary(`## Tallied
+
+Not due, so nothing ran: ${result.why}.
+`);
 }
 async function freshness(wf, env, outside, now, inputs) {
   if (inputs.token === "")

@@ -125,10 +125,114 @@ function zones(current: string | undefined): readonly string[] {
   return ["UTC", ...new Set(rest)];
 }
 
+/** The hour a run publishes from, as a time: 6 reads "06:00", and tallied.yml's default says so. */
+export function hourText(hour: number | "default"): string {
+  return hour === "default" ? "06:00 (default)" : `${String(hour).padStart(2, "0")}:00`;
+}
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
 export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly onEdit: OnEdit }) {
+  const zone = shown.timezone;
+  const list = useMemo(() => zones(zone), [zone]);
+  const shownZone = zone ?? "UTC (not set)";
+  const hour = shown.scheduleHour;
+  return (
+    <>
+      <Lead>
+        The time zone your days count in, and the hour your stats publish from each day.{" "}
+        <a href="#help" className="underline underline-offset-(--spacing-2)">
+          How the run time works
+        </a>
+      </Lead>
+      <Row
+        name="Time zone"
+        about="Days, hours, streaks and the Rhythm card follow it. Until you set one, everything counts in UTC."
+        yaml="timezone"
+      >
+        {shown.editable ? (
+          <ListPicker name="Time zone" value={shownZone} list="time zones" onEdit={onEdit}>
+            {(pick) => (
+              <>
+                {zone === undefined ? null : (
+                  <ListItem value="not set" label="Not set (UTC)" onPick={() => pick([{ path: ["timezone"] }])} />
+                )}
+                {list.map((name) => (
+                  <ListItem
+                    key={name}
+                    value={name}
+                    label={name}
+                    chosen={name === zone}
+                    onPick={() => pick([{ path: ["timezone"], value: name }])}
+                  />
+                ))}
+              </>
+            )}
+          </ListPicker>
+        ) : (
+          <span className="type-label">{shownZone}</span>
+        )}
+      </Row>
+      <Row
+        name="Publishes from"
+        about="Each day's run publishes at the first hourly check after this hour, in your time zone. It needs the workflow that checks every hour: one that runs once a day keeps its own time."
+        yaml="schedule.hour"
+      >
+        {hour === undefined ? (
+          <Unknown />
+        ) : shown.editable ? (
+          <ListPicker name="Publishes from" value={hourText(hour)} list="hours" onEdit={onEdit}>
+            {(pick) => (
+              <>
+                <ListItem
+                  value="not set 06:00"
+                  label="Not set (06:00)"
+                  chosen={hour === "default"}
+                  onPick={() => pick([{ path: ["schedule", "hour"] }])}
+                />
+                {HOURS.map((each) => (
+                  <ListItem
+                    key={each}
+                    value={hourText(each)}
+                    label={hourText(each)}
+                    chosen={each === hour}
+                    onPick={() => pick([{ path: ["schedule", "hour"], value: each }])}
+                  />
+                ))}
+              </>
+            )}
+          </ListPicker>
+        ) : (
+          <span className="type-label">{hourText(hour)}</span>
+        )}
+      </Row>
+    </>
+  );
+}
+
+/** A searchable list in a popover, opened from a button that names the setting and shows its value. */
+function ListPicker({
+  name,
+  value,
+  list,
+  onEdit,
+  children,
+}: {
+  /** The setting's name, for the button's label: "Time zone". */
+  readonly name: string;
+  /** The value the button shows. */
+  readonly value: string;
+  /** What the list holds, in lower case and plural: "time zones". */
+  readonly list: string;
+  readonly onEdit: OnEdit;
+  /** The list's items, given the function that applies the edits and closes the list. */
+  readonly children: (pick: (edits: readonly ConfigEdit[]) => void) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
-  // The search starts empty each time the list opens.
+  // The search starts empty each time the list opens. The list itself starts afresh too, in its own order on its first
+  // item: a search reorders it, best matches first, and it would otherwise keep that order once the search is cleared.
   const [query, setQuery] = useState("");
+  const [opening, setOpening] = useState(0);
   // The list opens to its search, so typing and the arrow keys work at once: on each opening, even one while the last
   // closing still plays, when the list is still there and no autofocus would run again.
   const search = useRef<HTMLInputElement>(null);
@@ -137,76 +241,48 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
     const frame = requestAnimationFrame(() => search.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [open]);
-  const zone = shown.timezone;
-  const list = useMemo(() => zones(zone), [zone]);
-  const shownZone = zone ?? "UTC (not set)";
-  const pick = (edit: ConfigEdit) => {
+  const pick = (edits: readonly ConfigEdit[]) => {
     setOpen(false);
-    onEdit([edit]);
+    onEdit(edits);
   };
+  const title = list.charAt(0).toUpperCase() + list.slice(1);
   return (
-    <>
-      <Lead>The time zone your days count in. The daily run's time is set in your workflow file.</Lead>
-      <Row
-        name="Time zone"
-        about="Days, hours, streaks and the Rhythm card follow it. Until you set one, everything counts in UTC."
-        yaml="timezone"
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setQuery("");
+          setOpening((count) => count + 1);
+        }
+      }}
+    >
+      <PopoverTrigger
+        aria-label={`${name}: ${value}`}
+        className={`${TOUCH} glass cursor-pointer justify-between gap-3 justify-self-start rounded-md px-4 type-label wide:h-tab`}
       >
-        {shown.editable ? (
-          <Popover
-            open={open}
-            onOpenChange={(next) => {
-              setOpen(next);
-              if (next) setQuery("");
-            }}
-          >
-            <PopoverTrigger
-              aria-label={`Time zone: ${shownZone}`}
-              className={`${TOUCH} glass cursor-pointer justify-between gap-3 justify-self-start rounded-md px-4 type-label wide:h-tab`}
-            >
-              {shownZone}
-            </PopoverTrigger>
-            <PopoverContent label="Time zones">
-              <Command label="Search time zones" loop className="flex flex-col gap-3">
-                <Command.Input
-                  ref={search}
-                  value={query}
-                  onValueChange={setQuery}
-                  placeholder="Search time zones"
-                  className="h-touch rounded-md border border-border bg-page px-4 type-label text-text placeholder:text-muted wide:h-tab"
-                />
-                <Command.List label="Time zones" className="max-h-preset-list overflow-y-auto p-1">
-                  <Command.Empty className="p-3 type-caption text-muted">No time zone matches.</Command.Empty>
-                  {zone === undefined ? null : (
-                    <ZoneItem value="not set" label="Not set (UTC)" onPick={() => pick({ path: ["timezone"] })} />
-                  )}
-                  {list.map((name) => (
-                    <ZoneItem
-                      key={name}
-                      value={name}
-                      label={name}
-                      chosen={name === zone}
-                      onPick={() => pick({ path: ["timezone"], value: name })}
-                    />
-                  ))}
-                </Command.List>
-              </Command>
-            </PopoverContent>
-          </Popover>
-        ) : (
-          <span className="type-label">{shownZone}</span>
-        )}
-      </Row>
-      <Row
-        name="When it runs"
-        about="Once a day, at the time in your workflow file's schedule. Settings can't change workflows, by design."
-        yaml=".github/workflows · on.schedule"
-      />
-    </>
+        {value}
+      </PopoverTrigger>
+      <PopoverContent label={title}>
+        <Command key={opening} label={`Search ${list}`} loop className="flex flex-col gap-3">
+          <Command.Input
+            ref={search}
+            value={query}
+            onValueChange={setQuery}
+            placeholder={`Search ${list}`}
+            className="h-touch rounded-md border border-border bg-page px-4 type-label text-text placeholder:text-muted wide:h-tab"
+          />
+          <Command.List label={title} className="max-h-preset-list overflow-y-auto p-1">
+            <Command.Empty className="p-3 type-caption text-muted">No {list.replace(/s$/, "")} matches.</Command.Empty>
+            {children(pick)}
+          </Command.List>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 
-function ZoneItem({
+function ListItem({
   value,
   label,
   chosen = false,

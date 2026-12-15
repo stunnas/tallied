@@ -26,7 +26,7 @@ import {
 import { remoteConfig } from "./settings-remote.ts";
 import { Diff } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
-import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { Advanced, hourText, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
 
@@ -71,8 +71,10 @@ function summary(section: Section, shown: Shown): string {
   switch (section) {
     case "sources":
       return shown.sources.length === 1 ? "1 source" : `${shown.sources.length} sources`;
-    case "schedule":
-      return shown.timezone ?? "UTC";
+    case "schedule": {
+      const zone = shown.timezone ?? "UTC";
+      return shown.scheduleHour === undefined ? zone : `${zone} · from ${hourText(shown.scheduleHour)}`;
+    }
     case "advanced":
       return shown.exclude === undefined
         ? NOT_PUBLISHED

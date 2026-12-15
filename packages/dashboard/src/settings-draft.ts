@@ -71,6 +71,11 @@ export interface Shown {
   readonly sources: readonly { readonly label: string; readonly secret: string }[];
   /** Undefined while the config counts in UTC, its default. */
   readonly timezone: string | undefined;
+  /**
+   * The hour a scheduled run publishes from: a number when tallied.yml sets it, "default" when it doesn't (06:00), and
+   * undefined on published settings, as tallied.json doesn't carry it.
+   */
+  readonly scheduleHour: number | "default" | undefined;
   readonly countReposYouDontOwn: boolean | undefined;
   readonly coAuthoredLines: ResolvedConfig["coAuthoredLines"] | undefined;
   readonly exclude: readonly string[] | undefined;
@@ -82,6 +87,7 @@ export function publishedShown(file: DataFile): Shown {
     editable: false,
     sources: file.settings.sources.map(({ label, secret }) => ({ label, secret })),
     timezone: file.timezoneSet ? file.timezone : undefined,
+    scheduleHour: undefined,
     countReposYouDontOwn: undefined,
     coAuthoredLines: undefined,
     exclude: undefined,
@@ -100,10 +106,21 @@ export function draftShown(draft: Draft): Shown {
     editable: true,
     sources: config.sources.map(({ label, secret }) => ({ label, secret })),
     timezone: config.timezone,
+    scheduleHour: hourIn(draft),
     countReposYouDontOwn: config.countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines,
     exclude: listed === undefined ? [] : strings ? (listed as string[]) : config.exclude,
   };
+}
+
+/**
+ * The hour tallied.yml sets for its schedule: the text's own while it's a whole hour, "default" while it sets none, and
+ * the resolved one (the default) while it's something the run would refuse, which the draft's issues name.
+ */
+function hourIn(draft: Draft): number | "default" {
+  const set = valueAt(draft.text, ["schedule", "hour"]);
+  if (set === undefined) return "default";
+  return typeof set === "number" && Number.isInteger(set) && set >= 0 && set <= 23 ? set : draft.config.scheduleHour;
 }
 
 /** Where an issue is, in words: `/groups/0/sources/1` reads "groups › item 1 › sources › item 2". */

@@ -1268,6 +1268,8 @@ test.describe("Settings", () => {
     await expect(page.getByRole("switch")).toHaveCount(0);
     await section(page, "Schedule").click();
     await expect(page.getByText("UTC (not set)")).toBeVisible();
+    // The hour isn't in tallied.json either.
+    await expect(shown("Schedule")).toHaveCount(1);
     await section(page, "Advanced").click();
     await expect(shown("Advanced")).toHaveCount(1);
     expect(problems).toEqual([]);
@@ -1597,6 +1599,30 @@ test.describe("Settings", () => {
     await expect(page.getByRole("option", { name: "Not set (UTC)" })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(zoneButton(page, "UTC (not set)")).toBeVisible();
+  });
+
+  test("picks the hour it publishes from, from a searchable list, and can unset it", async ({ page }) => {
+    await signIn(page);
+    await section(page, "Schedule").click();
+    const hour = (text: string) => page.getByRole("button", { name: `Publishes from: ${text}` });
+    await expect(section(page, "Schedule")).toContainText("America/New_York · from 06:00 (default)");
+    await hour("06:00 (default)").click();
+    await expect(page.getByPlaceholder("Search hours")).toBeFocused();
+    await page.getByPlaceholder("Search hours").fill("22");
+    await page.keyboard.press("Enter");
+    await expect(hour("22:00")).toBeVisible();
+    await expect(section(page, "Schedule")).toContainText("America/New_York · from 22:00");
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    // Not set is first, and takes the file back to how it was.
+    await hour("22:00").click();
+    await expect(page.getByRole("option", { name: "Not set (06:00)" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByPlaceholder("Search hours")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(hour("06:00 (default)")).toBeVisible();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    // The section links to how the run time works.
+    await page.getByRole("link", { name: "How the run time works" }).click();
+    await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
   });
 
   test("keeps a path being typed that the run would refuse, names where it's wrong, and still edits the list", async ({
@@ -2256,5 +2282,44 @@ test.describe("Approve and run", () => {
       await expect(page.getByRole("status").filter({ hasText: "the run would refuse" })).toBeVisible();
       expect([width, "refused", await page.evaluate(overflowing)]).toEqual([width, "refused", []]);
     }
+  });
+});
+
+test.describe("Help", () => {
+  test("opens from the header, with its first answer open and the rest one key away, and no console errors", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await open(page, "full");
+    await page.getByRole("link", { name: "Help" }).click();
+    await expect(page).toHaveURL(/#help$/);
+    await expect(page).toHaveTitle("Help · Tallied");
+    await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Help" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("Once a day. The workflow wakes every hour")).toBeVisible();
+    const cost = page.getByText("What do the hourly wakes cost?");
+    await expect(page.getByText(/On a public repo, nothing/)).toBeHidden();
+    await cost.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/On a public repo, nothing/)).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("fits every width from a phone to a desktop, every answer open", async ({ page }) => {
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/full/dashboard/#help");
+      await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
+      await page.locator("details").evaluateAll((all) => {
+        for (const each of all) (each as HTMLDetailsElement).open = true;
+      });
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+    }
+  });
+
+  test("opens even when tallied.json can't be read", async ({ page }) => {
+    await page.route("**/tallied.json*", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.goto("/full/dashboard/#help");
+    await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
   });
 });
