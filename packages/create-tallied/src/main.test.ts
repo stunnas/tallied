@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readConfig } from "@tallied/core/read-config";
-import { FakeGitHub } from "./fake-github.ts";
+import { FakeGitHub, publishedFor } from "./fake-github.ts";
 import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs } from "./main.ts";
 
 /** A terminal that answers from a list (undefined: no terminal), and GitHub in memory. */
@@ -250,25 +249,17 @@ describe("main with the first run", () => {
       wait: async () => {},
     };
     // The site already has the settings everything in the new tallied.yml needs: nothing waits, nothing is started.
-    const fetchSite = async () => {
-      const text = t.github.repos.get("octo-cat/stats")?.files.get("tallied.yml") ?? "";
-      const parsed = readConfig(text);
-      if (!parsed.ok) throw new Error("unreadable");
-      const c = parsed.value;
-      const settings = {
-        sources: c.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
-        groups: c.groups.map((g) => ({ label: g.label })),
-        anonymousRows: [],
-        namedRepos: [...c.named.repos],
-        namedOwners: [...c.named.owners],
-        showCount: c.private.showCount,
-        firstReviewTimes: c.firstReviewTimes,
-        splitCard: c.splitCard,
-        contributionsElsewhere: c.contributionsElsewhere,
-      };
-      return { status: 200, text: JSON.stringify({ settings }) };
-    };
-    expect(await main([], { ...t.fake, runApp: pieces, firstRun: { wait: async () => {}, fetchSite } })).toBe(0);
+    const fetchSite = async () => ({
+      status: 200,
+      text: publishedFor(t.github.repos.get("octo-cat/stats")?.files.get("tallied.yml") ?? ""),
+    });
+    expect(
+      await main([], {
+        ...t.fake,
+        runApp: pieces,
+        firstRun: { wait: async () => {}, now: () => new Date(), fetchSite },
+      }),
+    ).toBe(0);
     expect(t.out()).toContain("Your site is published, with nothing waiting for approval.");
     expect(t.out()).toContain("Still by hand for now: the cards on your profile.");
     expect(t.out()).toContain("#step-8-put-the-cards-on-your-profile");
@@ -280,7 +271,9 @@ describe("main with the first run", () => {
     const fetchSite = async () => {
       throw new Error("not reached");
     };
-    expect(await main(["--yes"], { ...t.fake, firstRun: { wait: async () => {}, fetchSite } })).toBe(0);
+    expect(
+      await main(["--yes"], { ...t.fake, firstRun: { wait: async () => {}, now: () => new Date(), fetchSite } }),
+    ).toBe(0);
     expect(t.out()).toContain("the first run and its approval");
   });
 });

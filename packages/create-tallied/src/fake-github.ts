@@ -8,6 +8,9 @@
 // `fail` makes one request answer with an error instead, for the failure paths.
 
 import { generateKeyPairSync } from "node:crypto";
+import { publish } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
+import { collected } from "@tallied/core/test-data";
 import type { Answer, Api, Method } from "./github.ts";
 
 export interface FakeEnv {
@@ -237,4 +240,11 @@ export function scriptedAsk(answers: (string | undefined)[]) {
     if (signal === undefined) return Promise.resolve(undefined);
     return new Promise((resolve) => signal.addEventListener("abort", () => resolve(undefined), { once: true }));
   };
+}
+
+/** The tallied.json a run publishes once everything in this tallied.yml text is approved, as core writes it. */
+export function publishedFor(configText: string): string {
+  const parsed = readConfig(configText);
+  if (!parsed.ok) throw new Error("tallied.yml doesn't read");
+  return JSON.stringify(publish(collected([], []), parsed.value));
 }

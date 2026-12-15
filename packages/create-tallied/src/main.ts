@@ -124,16 +124,13 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
     io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
     const ran = done.firstRun === "published";
     const [left, next] = ran
-      ? ["the cards on your profile", CARDS_STEP]
+      ? [undefined, CARDS_STEP]
       : done.runApp === "installed"
-        ? ["the first run and its approval, then the cards on your profile", FIRST_RUN]
+        ? ["the first run and its approval", FIRST_RUN]
         : done.runApp === "stored"
-          ? [
-              "installing the run App if you haven't, then the first run and its approval, then the cards on your profile",
-              INSTALL_STEP,
-            ]
-          : ["the run App, its key, the first run and its approval, then the cards on your profile", NEXT_STEP];
-    io.say(`Still by hand for now: ${left}.`);
+          ? ["installing the run App if you haven't, then the first run and its approval", INSTALL_STEP]
+          : ["the run App, its key, the first run and its approval", NEXT_STEP];
+    io.say(`Still by hand for now: ${left === undefined ? "" : `${left}, then `}the cards on your profile.`);
     io.say(`Carry on from Tallied's setup guide, ${next.title}: ${next.url}`);
     if (done.signIn === "declined" || done.signIn === "skipped")
       io.say("Sign-in isn't set up, so Settings stays read-only: running this again offers it.");
@@ -200,8 +197,16 @@ export function realIo(): Io {
     },
     firstRun: {
       wait,
+      now: () => new Date(),
       fetchSite: async (url) => {
         const reply = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+        // A redirect may move within the site, never off its host or off HTTPS, as the run's own read refuses.
+        const asked = new URL(url);
+        const landed = new URL(reply.url === "" ? url : reply.url);
+        if (landed.protocol !== "https:" || landed.host !== asked.host) {
+          await reply.body?.cancel();
+          throw new Error("redirected off the site");
+        }
         return { status: reply.status, text: await reply.text() };
       },
     },
