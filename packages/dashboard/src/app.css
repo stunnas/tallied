@@ -6,9 +6,9 @@
    breakpoints, and the rest the token file's dashboard group describes (tailwindTheme in scripts/build.ts lists what
    it makes of each).
 
-   Glass is on the nav, the tab chips, the round buttons, the header's Background and Theme buttons, the Card
-   studio's preset button and Settings' buttons and time zone button (and, over an animated background, the toggle
-   tracks). Behind the content is the glow, or an
+   Glass is on the nav, the tab chips, the round buttons, the header's Help link and Background and Theme buttons, the
+   Card studio's preset button and Settings' buttons and list pickers (time zone and hour) (and, over an animated
+   background, the toggle tracks). Behind the content is the glow, or an
    animated background (backdrop-layer.tsx); menus, popovers and toasts float on the raised shadow (shadow-2). What
    moves: the preset wheel's rows, toasts, menus and popovers, and the animated backgrounds, each with the token file's
    timing and each still with reduced motion. Some values below are shapes, not scales, as the glow's gradients are:
@@ -216,6 +216,14 @@
 :root[data-backdrop] .glass {
   backdrop-filter: none;
   background: color-mix(in srgb, var(--card) var(--backdrop-glass-fill), transparent);
+}
+
+/* The current page on a glass button (the header's Help link): the selected tint laid over the glass's own fill, over an
+   animated background too, so it reads as the selected nav link does. */
+.glass[aria-current="page"],
+:root[data-backdrop] .glass[aria-current="page"] {
+  background-image: linear-gradient(var(--selected-fill, transparent), var(--selected-fill, transparent));
+  color: var(--text);
 }
 
 :root[data-backdrop] .segment-track {

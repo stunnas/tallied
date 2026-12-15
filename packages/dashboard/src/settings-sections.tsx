@@ -3,12 +3,12 @@
 // controls take `disabled` for read-only values to come, which keeps them announced. Every change is a ConfigEdit for
 // the draft (settings-draft.ts), which keeps the rest of the file as written; the draft opens once the owner signs
 // in, and the controls show only on a draft.
+import { DEFAULTS, hourLabel } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
-import { Command } from "cmdk";
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
+import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 import { Switch } from "./ui/switch.tsx";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -125,109 +125,108 @@ function zones(current: string | undefined): readonly string[] {
   return ["UTC", ...new Set(rest)];
 }
 
+/** The hour a run publishes from, as a time: 6 reads "06:00", and tallied.yml's default says so. */
+export function hourText(hour: number | "default"): string {
+  return hour === "default" ? `${hourLabel(DEFAULTS.scheduleHour)} (default)` : hourLabel(hour);
+}
+
+/** The hour list's first item, which unsets the hour. */
+const UNSET_HOUR = `Not set (${hourLabel(DEFAULTS.scheduleHour)})`;
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
 export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly onEdit: OnEdit }) {
-  const [open, setOpen] = useState(false);
-  // The search starts empty each time the list opens.
-  const [query, setQuery] = useState("");
-  // The list opens to its search, so typing and the arrow keys work at once: on each opening, even one while the last
-  // closing still plays, when the list is still there and no autofocus would run again.
-  const search = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => search.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
   const zone = shown.timezone;
   const list = useMemo(() => zones(zone), [zone]);
   const shownZone = zone ?? "UTC (not set)";
-  const pick = (edit: ConfigEdit) => {
-    setOpen(false);
-    onEdit([edit]);
-  };
+  const hour = shown.scheduleHour;
   return (
     <>
-      <Lead>The time zone your days count in. The daily run's time is set in your workflow file.</Lead>
+      <Lead>
+        The time zone your days count in, and the hour your stats publish from each day.{" "}
+        <a href="#help" className="underline underline-offset-(--spacing-2)">
+          How the run time works
+        </a>
+      </Lead>
       <Row
         name="Time zone"
         about="Days, hours, streaks and the Rhythm card follow it. Until you set one, everything counts in UTC."
         yaml="timezone"
       >
         {shown.editable ? (
-          <Popover
-            open={open}
-            onOpenChange={(next) => {
-              setOpen(next);
-              if (next) setQuery("");
-            }}
+          <ListPicker
+            name="Time zone"
+            value={shownZone}
+            list="time zones"
+            one="time zone"
+            chosen={zone ?? "not set"}
+            onEdit={onEdit}
           >
-            <PopoverTrigger
-              aria-label={`Time zone: ${shownZone}`}
-              className={`${TOUCH} glass cursor-pointer justify-between gap-3 justify-self-start rounded-md px-4 type-label wide:h-tab`}
-            >
-              {shownZone}
-            </PopoverTrigger>
-            <PopoverContent label="Time zones">
-              <Command label="Search time zones" loop className="flex flex-col gap-3">
-                <Command.Input
-                  ref={search}
-                  value={query}
-                  onValueChange={setQuery}
-                  placeholder="Search time zones"
-                  className="h-touch rounded-md border border-border bg-page px-4 type-label text-text placeholder:text-muted wide:h-tab"
+            {(pick) => (
+              <>
+                <ListItem
+                  value="not set"
+                  label="Not set (UTC)"
+                  chosen={zone === undefined}
+                  onPick={() => pick([{ path: ["timezone"] }])}
                 />
-                <Command.List label="Time zones" className="max-h-preset-list overflow-y-auto p-1">
-                  <Command.Empty className="p-3 type-caption text-muted">No time zone matches.</Command.Empty>
-                  {zone === undefined ? null : (
-                    <ZoneItem value="not set" label="Not set (UTC)" onPick={() => pick({ path: ["timezone"] })} />
-                  )}
-                  {list.map((name) => (
-                    <ZoneItem
-                      key={name}
-                      value={name}
-                      label={name}
-                      chosen={name === zone}
-                      onPick={() => pick({ path: ["timezone"], value: name })}
-                    />
-                  ))}
-                </Command.List>
-              </Command>
-            </PopoverContent>
-          </Popover>
+                {list.map((name) => (
+                  <ListItem
+                    key={name}
+                    value={name}
+                    label={name}
+                    chosen={name === zone}
+                    onPick={() => pick([{ path: ["timezone"], value: name }])}
+                  />
+                ))}
+              </>
+            )}
+          </ListPicker>
         ) : (
           <span className="type-label">{shownZone}</span>
         )}
       </Row>
       <Row
-        name="When it runs"
-        about="Once a day, at the time in your workflow file's schedule. Settings can't change workflows, by design."
-        yaml=".github/workflows · on.schedule"
-      />
+        name="Publishes from"
+        about="Each day's run publishes at the first hourly wake after this hour, in your time zone. That needs a workflow that wakes every hour, as the template's does from v0.9.0: one that runs once a day keeps its own time."
+        yaml="schedule.hour"
+      >
+        {hour === undefined ? (
+          <Unknown />
+        ) : shown.editable ? (
+          <ListPicker
+            name="Publishes from"
+            value={hourText(hour)}
+            list="hours"
+            one="hour"
+            chosen={hour === "default" ? UNSET_HOUR : hourLabel(hour)}
+            onEdit={onEdit}
+          >
+            {(pick) => (
+              <>
+                <ListItem
+                  value={UNSET_HOUR}
+                  label={UNSET_HOUR}
+                  chosen={hour === "default"}
+                  onPick={() => pick([{ path: ["schedule", "hour"] }])}
+                />
+                {HOURS.map((each) => (
+                  <ListItem
+                    key={each}
+                    value={hourLabel(each)}
+                    label={hourLabel(each)}
+                    chosen={each === hour}
+                    onPick={() => pick([{ path: ["schedule", "hour"], value: each }])}
+                  />
+                ))}
+              </>
+            )}
+          </ListPicker>
+        ) : (
+          <span className="type-label">{hourText(hour)}</span>
+        )}
+      </Row>
     </>
-  );
-}
-
-function ZoneItem({
-  value,
-  label,
-  chosen = false,
-  onPick,
-}: {
-  readonly value: string;
-  readonly label: string;
-  readonly chosen?: boolean;
-  readonly onPick: () => void;
-}) {
-  return (
-    // The row the arrow keys are on is drawn as the Card studio's preset menu draws it: filled, with the accent's
-    // outline, so it stands out on the popover's card.
-    <Command.Item
-      value={value}
-      onSelect={onPick}
-      className="flex min-h-touch cursor-pointer items-center justify-between gap-3 rounded-md px-3 type-label data-[selected=true]:bg-accent-soft data-[selected=true]:outline-2 data-[selected=true]:outline-accent data-[selected=true]:outline-offset-[calc(var(--spacing-1)*-1)] wide:min-h-tab"
-    >
-      {label}
-      {chosen ? <span className="type-label-mono text-muted">Chosen</span> : null}
-    </Command.Item>
   );
 }
 

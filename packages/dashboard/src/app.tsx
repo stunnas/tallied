@@ -1,7 +1,8 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; and Settings at #settings (settings.tsx), loaded when it opens or for Approve and run. Every page is
+// when it opens; Settings at #settings (settings.tsx), loaded when it opens or for Approve and run; and Help at #help
+// (help.tsx), questions and answers about how the site runs. Every page is
 // public and read-only, except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it
 // as a pull request, and, once signed in, sees on the Overview what's waiting for approval and can start the approving
 // run (approval.tsx).
@@ -30,6 +31,7 @@ import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type 
 import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
+import { Help } from "./help.tsx";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
@@ -93,11 +95,12 @@ function Mark() {
 }
 
 /**
- * The page the dashboard shows: the Overview, the Card studio at #studio, or Settings at #settings (a static site
- * routes by its hash).
+ * The page the dashboard shows: the Overview, the Card studio at #studio, Settings at #settings or Help at #help (a
+ * static site routes by its hash).
  */
-type Page = "overview" | "studio" | "settings";
-const pageOf = (hash: string): Page => (hash === "#studio" ? "studio" : hash === "#settings" ? "settings" : "overview");
+type Page = "overview" | "studio" | "settings" | "help";
+const pageOf = (hash: string): Page =>
+  hash === "#studio" ? "studio" : hash === "#settings" ? "settings" : hash === "#help" ? "help" : "overview";
 
 /** The classes that make the studio's page the window's height, with nothing to scroll, where it fits. */
 const FITS = {
@@ -111,6 +114,7 @@ const TITLES: Readonly<Record<Page, string>> = {
   overview: "Tallied",
   studio: "Card studio · Tallied",
   settings: "Settings · Tallied",
+  help: "Help · Tallied",
 };
 
 // The Card studio's code (the card renderer and HarfBuzz) is its own file, studio.js, loaded when it opens:
@@ -200,6 +204,25 @@ function Header({
         </a>
       </nav>
       <span className="flex justify-end gap-3 wide:col-start-3 wide:row-start-1">
+        <a
+          href="#help"
+          title="Help"
+          aria-current={page === "help" ? "page" : undefined}
+          className="glass flex size-touch items-center justify-center rounded-full text-text no-underline"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+            className="size-5"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="sr-only">Help</span>
+        </a>
         <BackgroundMenu value={backdrop} onChange={onBackdrop} />
         <ThemeMenu />
       </span>
@@ -592,9 +615,12 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
         <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
           className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
-          aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
+          aria-busy={page !== "help" && (loaded === undefined || (page === "studio" && look === undefined))}
         >
-          {loaded === undefined ? (
+          {page === "help" ? (
+            // Help reads nothing, so it opens even when tallied.json can't be read.
+            <Help focusHeading={moved} />
+          ) : loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
           ) : !loaded.ok ? (
             <Problem problem={loaded.problem} hint={loaded.hint} />

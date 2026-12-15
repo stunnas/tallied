@@ -116,6 +116,25 @@ timezone: America/New_York
 Days, hours, streaks and the Rhythm card follow it. Until you set one, everything counts in UTC. (Contributions
 elsewhere, work GitHub counts that no source reads, always count by UTC day, since that's how GitHub gives them.)
 
+### When it publishes
+
+```yaml
+schedule:
+  hour: 22
+```
+
+Your stats publish once a day, from this hour in your time zone (06:00 until you set one), with a workflow that wakes
+every hour, as the template's does once it's pinned to v0.9.0 or later: it publishes at the first wake after the hour,
+and for three hours after it a wake GitHub starts late or skips is caught up by the next; the other wakes stop after
+one short job. A run that keeps failing is tried on those wakes, then again the next day. The wakes cost nothing on a
+public repo; on a private one GitHub counts each job as at least a minute, about 700 minutes a month. To spend less,
+make the workflow wake once a day: set its `cron` line (in UTC) and remove its `due` job and the lines that wait on it,
+and it runs at that time, without the hour. A new hour or time zone whose time passed more than three hours before you
+merge it starts the next day, which can leave more than 36 hours since the last publish, so the freshness alarm may
+email you; a run started by hand publishes at once. Settings changes the hour; it can't change the workflow file, by design. A workflow from before
+v0.9.0 runs once a day at its own time whatever the hour says, until you move it to the template's (the CHANGELOG's
+v0.9.0 "Update").
+
 ### More than one account
 
 Add an organization's repos as a second source, by your App or by a token ([the setup
@@ -551,7 +570,15 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs, and
   the freshness alarm (below) when GitHub paused it for inactivity.
 
-A third command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
+From its v0.9.0 pin, the template's workflow wakes every hour, and a first job decides whether this wake publishes:
+`command: due` sets the step output `due` to `true` when `tallied.yml`'s `schedule.hour` (in its `timezone`) came
+within the last three hours and the site hasn't published since, and on any run not started by the schedule
+(`packages/action/src/due.ts`). With nothing published, a site it can't read or a file dated in the future, the same
+three hours decide, and with a `tallied.yml` it can't read or would refuse, the default hour in UTC does, so the read
+job runs and says why, a few times a day rather than every hour. The job checks out only `tallied.yml` and has the
+workflow's token (`pages: read`), no source token, so a wake that isn't due never makes one.
+
+Another command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
 read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
 published more than 36 hours ago (`MAX_HOURS` in `packages/action/src/age.ts`), is dated in the future, can't be read,
 or isn't there yet (`packages/action/src/freshness.ts`). It needs no `out-dir` and writes no files, only the job
@@ -666,7 +693,9 @@ your published look's). CRT warp, Pixel blast and Faulty terminal come from [Rea
 Bits](https://github.com/DavidHDev/react-bits), vendored unchanged below a header naming their source, under its MIT +
 Commons Clause license in `packages/dashboard/src/backgrounds/react-bits/`. None follows the pointer, and each keeps
 still with reduced motion. Beside it, the Theme menu shows the page in the system's scheme, or always light or dark. The
-browser remembers both picks. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
+browser remembers both picks. Before them, the `?` opens Help (`dashboard/#help`): when the site updates, what the hourly
+wakes cost, the ways to change the time, and why an update might not come. It reads nothing, so it opens even when
+`tallied.json` can't be read. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
 is shown, so never with the glow picked from the start.
 
 The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz

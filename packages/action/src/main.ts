@@ -12,6 +12,10 @@
 // - `write`: commits the files in `out-dir`, downloaded from the `read` job, to the `tallied` branch.
 // - `freshness`: fails when this repo's Pages site last published longer ago than age.ts's MAX_HOURS (freshness.ts),
 //   for an alarm workflow beside the daily one. It needs only the token, for the Pages API, and writes no files.
+// - `due`: sets the step output `due` to "true" when this run should publish, else "false" (due.ts: a scheduled run
+//   is due once tallied.yml's schedule.hour has come, within a few hours, since the site last published), so a
+//   workflow that wakes every hour skips the rest. It needs the config and the token, for the Pages API, and no
+//   source token.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
@@ -27,6 +31,7 @@ import { MAX_HOURS } from "./age.ts";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { type BaselineInput, fetchBaseline } from "./baseline.ts";
 import { dashboardFiles, signInFile } from "./dashboard.ts";
+import { type DueInput, isDue } from "./due.ts";
 import { errorKind } from "./error-kind.ts";
 import { checkOwnSite } from "./freshness.ts";
 import { maskAll, privateTerms } from "./mask.ts";
@@ -63,6 +68,8 @@ export async function main(
   if (repository === "") throw new Error("GITHUB_REPOSITORY isn't set.");
   const now = outside.now ?? (() => new Date());
   if (command === "freshness") return freshness(wf, env, outside, now(), { token, repository });
+  if (command === "due")
+    return due(wf, env, outside, now(), { configPath: wf.getInput("config", true), token, repository });
   const outDir = () => resolve(wf.getInput("out-dir", true));
   if (command === "read")
     return read(wf, env, outside, now(), {
@@ -72,7 +79,61 @@ export async function main(
       repository,
     });
   if (command === "write") return write(wf, env, now(), { outDir: outDir(), token, repository });
-  throw new Error(`Unknown command "${command}": use read, write or freshness.`);
+  throw new Error(`Unknown command "${command}": use read, write, freshness or due.`);
+}
+
+async function due(
+  wf: Workflow,
+  env: NodeJS.ProcessEnv,
+  outside: Outside,
+  now: Date,
+  inputs: { readonly configPath: string; readonly token: string; readonly repository: string },
+): Promise<void> {
+  if (inputs.token === "")
+    throw new Error("due needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  const eventName = env.GITHUB_EVENT_NAME ?? "";
+  // Only a scheduled run reads the config and the site, and only to decide whether to skip.
+  const result =
+    eventName === "schedule"
+      ? isDue({ eventName, now, ...(await scheduleAndSite(env, outside, now, inputs)) })
+      : isDue({ eventName, now, schedule: undefined, lastPublished: undefined });
+  wf.setOutput("due", String(result.due));
+  // The reason can hold a path from tallied.yml, whose keys may hold line breaks: kept to one line, so no part of it
+  // starts a line of its own, where the runner would read a workflow command.
+  const why = result.why.replace(/[\r\n\u2028\u2029]+/g, " ");
+  wf.info(result.due ? `Due: ${why}.` : `Not due: ${why}.`);
+  if (!result.due) wf.appendSummary(`## Tallied\n\nNot due, so nothing ran: ${why}.\n`);
+}
+
+/** The config's schedule and when the site last published, each with why it couldn't be read when it couldn't. */
+async function scheduleAndSite(
+  env: NodeJS.ProcessEnv,
+  outside: Outside,
+  now: Date,
+  inputs: { readonly configPath: string; readonly token: string; readonly repository: string },
+): Promise<Pick<DueInput, "schedule" | "lastPublished" | "problem">> {
+  const problems: string[] = [];
+  let schedule: DueInput["schedule"];
+  try {
+    const parsed = readConfig(await readFile(inputs.configPath, "utf8"));
+    if (parsed.ok) schedule = { hour: parsed.value.scheduleHour, timezone: parsed.value.timezone ?? "UTC" };
+    else
+      problems.push(
+        `${inputs.configPath} has problems the run would refuse, first at ${parsed.issues[0]?.path || "/"}`,
+      );
+  } catch (error) {
+    const code = (error as { readonly code?: unknown } | undefined)?.code;
+    problems.push(
+      `${inputs.configPath} couldn't be read${typeof code === "string" && /^E[A-Z]+$/.test(code) ? ` (${code})` : errorKind(error)}`,
+    );
+  }
+  const baseline = await fetchBaseline(baselineInput(env, outside, now, inputs));
+  if (baseline.outcome !== "found") problems.push(`the site's tallied.json: ${baseline.reason}`);
+  return {
+    schedule,
+    lastPublished: baseline.outcome === "found" ? baseline.file.generatedAt : undefined,
+    ...(problems.length === 0 ? {} : { problem: problems.join("; ") }),
+  };
 }
 
 async function freshness(

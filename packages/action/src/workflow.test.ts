@@ -77,6 +77,24 @@ describe("workflow", () => {
     expect(appended).toEqual([]);
   });
 
+  test("setOutput adds name=value to the GITHUB_OUTPUT file, and does nothing without one", () => {
+    const { wf, appended, lines } = capture({ GITHUB_OUTPUT: "/runner/output" });
+    wf.setOutput("due", "true");
+    expect(appended).toEqual([["/runner/output", "due=true\n"]]);
+    expect(lines).toEqual([]);
+    const none = capture();
+    none.wf.setOutput("due", "false");
+    expect(none.appended).toEqual([]);
+  });
+
+  test("setOutput refuses a value or name that could start another output", () => {
+    const { wf, appended } = capture({ GITHUB_OUTPUT: "/runner/output" });
+    expect(() => wf.setOutput("due", "true\nother=x")).toThrow();
+    expect(() => wf.setOutput("due", "true\r")).toThrow();
+    expect(() => wf.setOutput("du=e", "true")).toThrow();
+    expect(appended).toEqual([]);
+  });
+
   test("a required input that's missing or blank throws", () => {
     const { wf } = capture({ INPUT_COMMAND: "   " });
     expect(() => wf.getInput("command", true)).toThrow("Input required and not supplied: command");

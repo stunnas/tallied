@@ -520,8 +520,110 @@ describe("main freshness", () => {
     }
   });
 
-  test("an unknown command names all three", async () => {
+  test("an unknown command names them all", async () => {
     const { error } = await check("deployed", "2026-12-02T12:00:00Z", { INPUT_COMMAND: "fresh" });
-    expect(error?.message).toBe('Unknown command "fresh": use read, write or freshness.');
+    expect(error?.message).toBe('Unknown command "fresh": use read, write, freshness or due.');
+  });
+});
+
+describe("main due", () => {
+  async function due(site: Site, now: string, env: Record<string, string> = {}, config = CONFIG) {
+    await writeFile(join(root, "tallied.yml"), config);
+    const outputs: string[] = [];
+    const summary: string[] = [];
+    const log: string[] = [];
+    const asked: string[] = [];
+    const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      asked.push(String(input));
+      return fakeFetch(site)(input, init);
+    }) as typeof fetch;
+    const fullEnv = {
+      INPUT_COMMAND: "due",
+      INPUT_TOKEN: "ghs_test",
+      INPUT_CONFIG: join(root, "tallied.yml"),
+      GITHUB_REPOSITORY: "octo-cat/stats",
+      GITHUB_API_URL: API,
+      GITHUB_EVENT_NAME: "schedule",
+      GITHUB_STEP_SUMMARY: "summary.md",
+      GITHUB_OUTPUT: "output.txt",
+      ...env,
+    };
+    const wf = workflow(
+      fullEnv,
+      (text) => log.push(text),
+      () => {},
+      (path, text) => (path === "output.txt" ? outputs : summary).push(text),
+    );
+    let error: Error | undefined;
+    try {
+      await main(wf, fullEnv, { fetch: fetcher, now: () => new Date(now) });
+    } catch (e) {
+      error = e as Error;
+    }
+    return { error, outputs: outputs.join(""), summary: summary.join(""), log: log.join(""), asked };
+  }
+
+  // The deployed file was generated at 2026-12-01T06:00:00Z; the config's hour is the default, 06:00 UTC.
+  test("a scheduled wake after the site published that day isn't due, and says so in the summary", async () => {
+    const { error, outputs, log, summary } = await due("deployed", "2026-12-01T09:17:00Z");
+    expect(error).toBeUndefined();
+    expect(outputs).toBe("due=false\n");
+    expect(log).toContain("Not due: the site published at 2026-12-01T06:00:00Z");
+    expect(summary).toContain("Not due, so nothing ran");
+  });
+
+  test("the next day's hour makes it due", async () => {
+    const { outputs, log } = await due("deployed", "2026-12-02T06:17:00Z");
+    expect(outputs).toBe("due=true\n");
+    expect(log).toContain("Due: 06:00 UTC came at 2026-12-02T06:00:00.000Z, since the site last published.");
+  });
+
+  test("the config's hour and time zone count", async () => {
+    const config = `${CONFIG}timezone: Asia/Tokyo\nschedule: { hour: 22 }\n`;
+    // 22:00 in Tokyo is 13:00 UTC.
+    expect((await due("deployed", "2026-12-01T12:17:00Z", {}, config)).outputs).toBe("due=false\n");
+    expect((await due("deployed", "2026-12-01T13:17:00Z", {}, config)).outputs).toBe("due=true\n");
+  });
+
+  test("a run started by hand is due without reading the config or the site", async () => {
+    const { outputs, asked } = await due("deployed", "2026-12-01T09:17:00Z", {
+      GITHUB_EVENT_NAME: "workflow_dispatch",
+    });
+    expect(outputs).toBe("due=true\n");
+    expect(asked).toEqual([]);
+  });
+
+  test("nothing published or a site that can't be read: due in the hours after 06:00, with the reason logged", async () => {
+    const none = await due("no-pages", "2026-12-02T07:17:00Z");
+    expect(none.outputs).toBe("due=true\n");
+    expect(none.log).toContain("the site's tallied.json:");
+    expect((await due("broken", "2026-12-02T07:17:00Z")).outputs).toBe("due=true\n");
+    // Later in the day it waits for tomorrow, so a site that stays broken isn't run every hour.
+    expect((await due("broken", "2026-12-02T15:17:00Z")).outputs).toBe("due=false\n");
+  });
+
+  test("a refused or missing tallied.yml goes by the default hour, naming why", async () => {
+    // 06:00 UTC on the 2nd has come since the 1st's publish.
+    const refused = await due("deployed", "2026-12-02T06:17:00Z", {}, `${CONFIG}schedule: { hour: 24 }\n`);
+    expect(refused.outputs).toBe("due=true\n");
+    expect(refused.log).toContain("has problems the run would refuse, first at /schedule/hour");
+    const missing = await due("deployed", "2026-12-02T06:17:00Z", { INPUT_CONFIG: join(root, "nowhere.yml") });
+    expect(missing.outputs).toBe("due=true\n");
+    expect(missing.log).toContain("nowhere.yml couldn't be read (ENOENT)");
+  });
+
+  test("a reason holding a line break from tallied.yml is logged on one line", async () => {
+    // A map's keys are the file's own, and an issue's path names them.
+    const config = `${CONFIG}cards: { languageColorOverrides: { "x\\n::error::y": "bad" } }\n`;
+    const { log } = await due("deployed", "2026-12-02T06:17:00Z", {}, config);
+    expect(log).toContain("first at /cards/languageColorOverrides/x ::error::y");
+    const lines = log.split("\n").filter((line) => line.includes("Due:"));
+    expect(lines).toHaveLength(1);
+    expect(log).not.toMatch(/^::error::y/m);
+  });
+
+  test("needs the token", async () => {
+    const { error } = await due("deployed", "2026-12-01T09:17:00Z", { INPUT_TOKEN: "" });
+    expect(error?.message).toBe("due needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
   });
 });

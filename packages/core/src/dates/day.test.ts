@@ -7,6 +7,8 @@ import {
   filledMonths,
   generatedDay,
   hourFormatter,
+  hourLabel,
+  lastScheduled,
   monthsBetween,
   requireDate,
   weekdayOf,
@@ -121,5 +123,49 @@ describe("monthsBetween and filledMonths", () => {
       { month: "2026-02", value: 3 },
     ]);
     expect(filledMonths(new Map(), () => 0)).toEqual([]);
+  });
+});
+
+describe("lastScheduled", () => {
+  const at = (iso: string) => new Date(iso);
+  const last = (now: string, hour: number, zone: string) => lastScheduled(at(now), hour, zone).toISOString();
+
+  test("today's hour once it has come, else yesterday's", () => {
+    expect(last("2026-12-15T06:00:00Z", 6, "UTC")).toBe("2026-12-15T06:00:00.000Z");
+    expect(last("2026-12-15T06:59:59Z", 6, "UTC")).toBe("2026-12-15T06:00:00.000Z");
+    expect(last("2026-12-15T05:59:59Z", 6, "UTC")).toBe("2026-12-14T06:00:00.000Z");
+    expect(last("2026-12-15T23:10:00Z", 0, "UTC")).toBe("2026-12-15T00:00:00.000Z");
+  });
+
+  test("in the config's zone, whole-hour, half-hour and three-quarter offsets alike", () => {
+    // 06:00 in New York (UTC-5 in December) is 11:00 UTC.
+    expect(last("2026-12-15T12:00:00Z", 6, "America/New_York")).toBe("2026-12-15T11:00:00.000Z");
+    expect(last("2026-12-15T10:59:00Z", 6, "America/New_York")).toBe("2026-12-14T11:00:00.000Z");
+    // 06:00 in Tokyo (UTC+9) is 21:00 UTC the day before.
+    expect(last("2026-12-15T06:00:00Z", 6, "Asia/Tokyo")).toBe("2026-12-14T21:00:00.000Z");
+    // India is UTC+5:30, Nepal UTC+5:45.
+    expect(last("2026-12-15T02:00:00Z", 6, "Asia/Kolkata")).toBe("2026-12-15T00:30:00.000Z");
+    expect(last("2026-12-15T02:00:00Z", 6, "Asia/Kathmandu")).toBe("2026-12-15T00:15:00.000Z");
+  });
+
+  test("a day whose clock skips the hour still has one, at the first hour after it", () => {
+    // New York springs forward at 02:00 on 2027-03-14: 02:00 to 02:59 doesn't happen; 03:00 EDT is 07:00 UTC.
+    expect(last("2027-03-14T08:00:00Z", 2, "America/New_York")).toBe("2027-03-14T07:00:00.000Z");
+  });
+
+  test("the last hour of the day, and a day whose clock skips midnight", () => {
+    expect(last("2026-12-15T23:30:00Z", 23, "UTC")).toBe("2026-12-15T23:00:00.000Z");
+    expect(last("2026-12-15T22:59:00Z", 23, "UTC")).toBe("2026-12-14T23:00:00.000Z");
+    // Santiago springs forward at midnight on 2026-09-06: the day starts at 01:00, 04:00 UTC.
+    expect(last("2026-09-06T06:00:00Z", 0, "America/Santiago")).toBe("2026-09-06T04:00:00.000Z");
+  });
+
+  test("hourLabel writes an hour as a time", () => {
+    expect([hourLabel(0), hourLabel(6), hourLabel(23)]).toEqual(["00:00", "06:00", "23:00"]);
+  });
+
+  test("a day whose clock repeats the hour has one, the first time", () => {
+    // New York falls back at 02:00 EDT on 2026-11-01: 01:00 happens at 05:00 UTC and again at 06:00 UTC.
+    expect(last("2026-11-01T06:30:00Z", 1, "America/New_York")).toBe("2026-11-01T05:00:00.000Z");
   });
 });

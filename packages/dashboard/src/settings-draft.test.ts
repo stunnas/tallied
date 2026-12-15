@@ -109,7 +109,8 @@ describe("what the page shows", () => {
     const shown = publishedShown(published());
     expect(shown.editable).toBe(false);
     expect(shown.sources).toEqual([{ label: "s1", secret: "TALLIED_SOURCE_1" }]);
-    expect([shown.exclude, shown.coAuthoredLines, shown.countReposYouDontOwn]).toEqual([
+    expect([shown.exclude, shown.coAuthoredLines, shown.countReposYouDontOwn, shown.scheduleHour]).toEqual([
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -123,11 +124,34 @@ describe("what the page shows", () => {
     expect(publishedShown({ ...file, timezone: "Europe/Berlin", timezoneSet: true }).timezone).toBe("Europe/Berlin");
   });
 
+  test("the schedule's hour: the default until set, then the set hour, and back again when unset", () => {
+    const set = editDraft(opened(), [{ path: ["schedule", "hour"], value: 22 }]);
+    expect(draftShown(set).scheduleHour).toBe(22);
+    expect(set.text).toContain("schedule:\n  hour: 22");
+    expect(set.issues).toEqual([]);
+    const unset = editDraft(set, [{ path: ["schedule", "hour"] }]);
+    expect(draftShown(unset).scheduleHour).toBe("default");
+    // The emptied schedule map goes with it, so the file reads as it did.
+    expect(unset.text).not.toContain("schedule");
+    expect(changed(unset)).toBe(false);
+  });
+
+  test("an hour the run would refuse shows the last one it would take, with the issue named", () => {
+    const wrong = editDraft(opened(), [{ path: ["schedule", "hour"], value: 24 }]);
+    expect(draftShown(wrong).scheduleHour).toBe(6);
+    expect(wrong.issues.map((issue) => issue.path)).toContain("/schedule/hour");
+    const set = editDraft(opened(), [{ path: ["schedule", "hour"], value: 22 }]);
+    const thenWrong = editDraft(set, [{ path: ["schedule", "hour"], value: 24 }]);
+    expect(draftShown(thenWrong).scheduleHour).toBe(22);
+    expect(draftShown(editDraft(set, [{ path: ["schedule", "hour"], value: "22" }])).scheduleHour).toBe(22);
+  });
+
   test("a draft shows every setting, and can change", () => {
     expect(draftShown(opened())).toEqual({
       editable: true,
       sources: [{ label: "s1", secret: "TALLIED_SOURCE_1" }],
       timezone: "America/New_York",
+      scheduleHour: "default",
       countReposYouDontOwn: true,
       coAuthoredLines: "split",
       exclude: ["docs/**", "*.snap"],

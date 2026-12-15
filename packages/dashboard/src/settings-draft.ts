@@ -71,6 +71,11 @@ export interface Shown {
   readonly sources: readonly { readonly label: string; readonly secret: string }[];
   /** Undefined while the config counts in UTC, its default. */
   readonly timezone: string | undefined;
+  /**
+   * The hour a scheduled run publishes from: a number when tallied.yml sets it, "default" when it doesn't (06:00), and
+   * undefined on published settings, as tallied.json doesn't carry it.
+   */
+  readonly scheduleHour: number | "default" | undefined;
   readonly countReposYouDontOwn: boolean | undefined;
   readonly coAuthoredLines: ResolvedConfig["coAuthoredLines"] | undefined;
   readonly exclude: readonly string[] | undefined;
@@ -82,6 +87,7 @@ export function publishedShown(file: DataFile): Shown {
     editable: false,
     sources: file.settings.sources.map(({ label, secret }) => ({ label, secret })),
     timezone: file.timezoneSet ? file.timezone : undefined,
+    scheduleHour: undefined,
     countReposYouDontOwn: undefined,
     coAuthoredLines: undefined,
     exclude: undefined,
@@ -100,10 +106,22 @@ export function draftShown(draft: Draft): Shown {
     editable: true,
     sources: config.sources.map(({ label, secret }) => ({ label, secret })),
     timezone: config.timezone,
+    scheduleHour: hourIn(draft),
     countReposYouDontOwn: config.countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines,
     exclude: listed === undefined ? [] : strings ? (listed as string[]) : config.exclude,
   };
+}
+
+/**
+ * The hour tallied.yml sets for its schedule: "default" while it sets none, the text's own while the run would take it,
+ * and, while the run would refuse it (the draft's issues name it), the last one it would take, the draft's config.
+ */
+function hourIn(draft: Draft): number | "default" {
+  const set = valueAt(draft.text, ["schedule", "hour"]);
+  if (set === undefined) return "default";
+  const refused = draft.issues.some((issue) => issue.path === "/schedule" || issue.path.startsWith("/schedule/"));
+  return !refused && typeof set === "number" ? set : draft.config.scheduleHour;
 }
 
 /** Where an issue is, in words: `/groups/0/sources/1` reads "groups › item 1 › sources › item 2". */

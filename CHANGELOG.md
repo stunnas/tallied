@@ -9,6 +9,27 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.9.0
+
+### Added
+
+- `schedule.hour` in `tallied.yml`: the hour, in your time zone, your stats publish from each day (06:00 by default),
+  and `command: due`, which tells a workflow that wakes every hour whether this wake should publish: when that hour came
+  in the last three hours and the site hasn't published since, so a wake GitHub starts late or skips is caught up, and
+  a run that keeps failing is tried a few times a day, not every hour. Settings' Schedule section changes the hour
+  ([#127](https://github.com/stunnas/tallied/pull/127))
+- A Help page in the dashboard (the ? in the header, beside the Background and Theme menus): when the site updates,
+  what the hourly wakes cost, three ways to change the time, and why an update might not come
+  ([#127](https://github.com/stunnas/tallied/pull/127))
+
+### Update
+
+- Nothing changes until you move your workflow: one from before v0.9.0 still runs once a day at its own time, whatever
+  `schedule.hour` says. To publish at your hour, copy the template's `.github/workflows/tallied.yml` once it's pinned to
+  v0.9.0 (the template pin that follows this release): it wakes every hour, and its first job, `due`, runs
+  `command: due` and skips the rest when it isn't time. On a private repo that's about 700 Actions minutes a month;
+  the README's "When it publishes" says how to keep a daily workflow instead.
+
 ## v0.8.1
 
 ### Fixed

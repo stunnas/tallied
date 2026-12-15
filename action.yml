@@ -18,18 +18,21 @@ inputs:
       the data file's size limit, writing the files to out-dir only if every check passes. write: commit the files in
       out-dir to the tallied branch, only when something changed. freshness: fail when this repo's Pages site last
       published its tallied.json more than 36 hours ago, or it's dated in the future, can't be read or isn't there yet,
-      for an alarm workflow; it writes no files, only the job summary when it fails.
+      for an alarm workflow; it writes no files, only the job summary when it fails. due: set the output `due` to
+      "true" when this run should publish, else "false", for a workflow that wakes every hour: a scheduled run is due
+      when tallied.yml's schedule.hour (in its timezone) came in the last three hours and the site hasn't published
+      since, going by the default hour in UTC when tallied.yml can't be read or is refused; any other run always.
     required: true
   out-dir:
     description: The folder the read command writes the files to, and the write command commits from. read and write need it.
     required: false
   config:
-    description: The path to the config file (used by read only).
+    description: The path to the config file (used by read and due).
     required: false
     default: tallied.yml
   token:
     description: >-
-      The workflow's own GITHUB_TOKEN. read and freshness need it, only to find this repo's Pages site (pages: read),
+      The workflow's own GITHUB_TOKEN. read, freshness and due need it, only to find this repo's Pages site (pages: read),
       and fail without it; write uses it to push the tallied branch (contents: write, on the write job alone).
     required: false
     default: ""
@@ -40,6 +43,10 @@ inputs:
       box here.
     required: false
     default: "false"
+
+outputs:
+  due:
+    description: Set by the due command, "true" or "false".
 
 runs:
   using: node24

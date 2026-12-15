@@ -5,6 +5,9 @@
 /** How old the data file may be: a daily run, plus room for GitHub starting one late or skipping one. */
 export const MAX_HOURS = 36;
 
+/** How far ahead of now a data file may be dated and still count as just published, for clock drift. */
+export const DRIFT_HOURS = 1;
+
 export type Freshness =
   | { readonly ok: true; readonly hours: number }
   | { readonly ok: false; readonly problem: string };
@@ -14,7 +17,7 @@ export function judgeAge(generatedAt: unknown, now: Date, maxHours = MAX_HOURS):
   const at = typeof generatedAt === "string" ? Date.parse(generatedAt) : Number.NaN;
   if (!Number.isFinite(at)) return { ok: false, problem: "tallied.json has no readable generatedAt." };
   const hours = (now.getTime() - at) / 3_600_000;
-  if (hours < -1) return { ok: false, problem: "tallied.json's generatedAt is in the future." };
+  if (hours < -DRIFT_HOURS) return { ok: false, problem: "tallied.json's generatedAt is in the future." };
   if (hours > maxHours) {
     return {
       ok: false,
