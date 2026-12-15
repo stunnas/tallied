@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { handle } from "../../worker/src/worker.ts";
+import { INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import type { SetupError } from "./errors.ts";
 import { FakeGitHub, scriptedAsk } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
@@ -373,7 +374,7 @@ describe("after the App is made, a stop says to delete it first", () => {
 });
 
 describe("installing it on the repo alone", () => {
-  test("on all repos: says to change it, and asks again", async () => {
+  test("on all repos: says to change it, and keeps checking", async () => {
     const t = setUp({ installation: { selection: "all", repos: [REPO] }, answers: [""] });
     expect((await t.run()).state).toBe("set");
     expect(t.out()).toContain("It's installed on all your repos: change it to only octo-cat/stats");
@@ -499,6 +500,18 @@ describe("checking the install when GitHub doesn't answer as expected", () => {
     const t = setUp({ appAnswer: (m) => (m === "DELETE" ? answer(500, { message: "Oops" }) : undefined) });
     expect((await t.run()).state).toBe("installed");
     expect(t.out()).toContain("GitHub didn't confirm revoking the read-only token");
+    expect(t.out().split("GitHub didn't confirm revoking").length - 1).toBe(1);
+  });
+
+  test("over many checks, an unconfirmed revoke is said only once", async () => {
+    const t = setUp({
+      answers: [""],
+      installation: { selection: "selected", repos: [REPO, "octo-cat/secret"] },
+      appAnswer: (m) => (m === "DELETE" ? answer(500, { message: "Oops" }) : undefined),
+    });
+    expect((await t.run()).state).toBe("set");
+    expect(t.appRequests.filter((r) => r.startsWith("DELETE")).length).toBe(INSTALL_POLL_TRIES);
+    expect(t.out().split("GitHub didn't confirm revoking").length - 1).toBe(1);
   });
 });
 

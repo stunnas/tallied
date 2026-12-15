@@ -156,7 +156,7 @@ export interface InstallSpec {
 /** Asks in the terminal and waits; undefined when there's no terminal. The signal stops the question. */
 export type Ask = (question: string, signal?: AbortSignal) => Promise<string | undefined>;
 
-/** Waits; the signal ends the wait early. */
+/** Waits; the signal ends the wait early, and at once when it's already aborted. */
 export type Wait = (ms: number, signal?: AbortSignal) => Promise<void>;
 
 /** How often the install is checked while waiting, and for how long. */
@@ -164,9 +164,10 @@ export const INSTALL_POLL_MS = 5_000;
 export const INSTALL_POLL_TRIES = 180;
 
 /**
- * Opens the App's install page, then checks every INSTALL_POLL_MS, for 15 minutes at most, until it's installed as it
- * should be, so nothing needs pressing once it is. Enter checks at once and `skip` moves on. Each problem the check
- * finds is said once, from the second check on: the first comes before the person can have installed anything.
+ * Opens the App's install page, then checks every INSTALL_POLL_MS, INSTALL_POLL_TRIES times (about 15 minutes, more when
+ * GitHub is slow), until it's installed as it should be, so nothing needs pressing once it is. Enter checks at once and
+ * `skip` moves on. A problem the check finds is said when it changes, from the second check on: the first comes before
+ * the person can have installed anything.
  */
 export async function awaitInstall(
   io: AppFlowIo & { readonly ask: Ask; readonly wait: Wait },
@@ -203,10 +204,13 @@ export async function awaitInstall(
         installed = true;
         break;
       }
-      if (tries > 0 && problem !== said) io.say(problem);
-      if (tries > 0) said = problem;
+      if (tries > 0) {
+        if (problem !== said) io.say(problem);
+        said = problem;
+      }
       if (skipped) break;
-      await io.wait(INSTALL_POLL_MS, nudge.signal);
+      // Enter pressed during the check already asked for the next one: no pause then.
+      if (!nudge.signal.aborted) await io.wait(INSTALL_POLL_MS, nudge.signal);
       nudge = new AbortController();
     }
   } finally {

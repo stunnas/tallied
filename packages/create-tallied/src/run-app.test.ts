@@ -293,6 +293,12 @@ describe("installing it", () => {
     expect(t.out()).toContain("Waiting for it to be installed, checking every few seconds");
   });
 
+  test("the first check says nothing: it comes before anything could be installed", async () => {
+    const t = setUp({ answers: [""], installAnswer: installs([], ["octo-cat"]) });
+    expect((await t.run()).state).toBe("installed");
+    expect(t.out()).not.toContain("It isn't installed on octo-cat yet.");
+  });
+
   test("never installed: checks until time runs out, then says where to install it", async () => {
     const t = setUp({ answers: [""], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
@@ -303,14 +309,14 @@ describe("installing it", () => {
   test("skip moves on at once, saying where to install it", async () => {
     const t = setUp({ answers: ["", "skip"], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
-    expect(t.appRequests.length).toBeLessThanOrEqual(2);
+    expect(t.appRequests).toHaveLength(1);
     expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
   });
 
   test("no terminal at the install wait leaves it after one check, saying where", async () => {
     const t = setUp({ answers: ["", undefined], installedOn: [] });
     expect((await t.run()).state).toBe("stored");
-    expect(t.appRequests.length).toBeLessThanOrEqual(2);
+    expect(t.appRequests).toHaveLength(1);
     expect(t.out()).toContain(INSTALL);
   });
 

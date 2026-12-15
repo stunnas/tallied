@@ -276,7 +276,7 @@ account); you confirm in your browser, and GitHub sends a one-time code back to 
 state it was given, after which the page stops. The App GitHub hands back must be yours, with exactly those
 permissions, or nothing is stored. The command stores its private key as `TALLIED_APP_KEY` (through `gh secret set`, on
 stdin, never printed or written to a file) and its client ID as `TALLIED_APP_CLIENT_ID` in `tallied-sources`, drops
-the App's other secrets, and opens its install page, checking the install with a request the key signs every few seconds until it's there (for up to 15 minutes; Enter checks at once, `skip` moves on). A run that
+the App's other secrets, and opens its install page, checking every few seconds, with a request the key signs, until it's installed (for about 15 minutes; Enter checks at once, `skip` moves on). A run that
 finds both names stored skips this. Its last lines say what it doesn't do yet, with a link to where the guide carries
 on.
 

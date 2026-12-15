@@ -178,10 +178,12 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     );
   io.say(`Set ${SIGN_IN_VARIABLE} to ${workerUrl}: the next run publishes it for the dashboard.`);
   const settings = (id: number) => `https://github.com/settings/installations/${id}`;
+  // Said once at most, however many checks the wait makes.
+  const revokes = { unconfirmedSaid: false };
   const installed = await awaitInstall(io, {
     url: app.install,
     intro: `Next, install the sign-in App on ${repo} alone: pick "Only select repositories" and choose it. It can write there, so nowhere else.`,
-    check: () => installProblem(io, owner, repo, app, settings),
+    check: () => installProblem(io, owner, repo, app, settings, revokes),
     done: `The sign-in App is installed on ${repo} alone.`,
     reminder: `Install it on ${repo} alone before signing in, if you haven't: ${app.install}`,
   });
@@ -253,6 +255,7 @@ async function installProblem(
   repo: string,
   app: MadeApp,
   settings: (id: number) => string,
+  revokes: { unconfirmedSaid: boolean },
 ): Promise<string | undefined> {
   const jwt = appJwt(app.clientId, app.pem, io.now());
   const listed = await io.appApi(jwt, "GET", "app/installations");
@@ -275,8 +278,10 @@ async function installProblem(
     repos = await io.appApi(token, "GET", "installation/repositories?per_page=100");
   } finally {
     const revoked = await io.appApi(token, "DELETE", "installation/token").catch(() => undefined);
-    if (revoked?.status !== 204)
+    if (revoked?.status !== 204 && !revokes.unconfirmedSaid) {
+      revokes.unconfirmedSaid = true;
       io.say("GitHub didn't confirm revoking the read-only token used to check this; it expires within the hour.");
+    }
   }
   if (repos.status !== 200) return `GitHub didn't say which repos it's on (${reason(repos)}).`;
   const onRepos = field(repos.body, "repositories");
