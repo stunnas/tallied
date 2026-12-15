@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { request } from "node:http";
-import { escapeHtml, GITHUB_NEW_APP, manifestPage, startPage } from "./manifest-page.ts";
+import { escapeHtml, GITHUB_NEW_APP, INSTALL_PAGE, manifestPage, startPage } from "./manifest-page.ts";
 
 const STATE = "a".repeat(48);
 const manifest = (redirect: string) => ({ name: `x"<y>'&`, redirect_url: redirect });
@@ -66,18 +66,85 @@ describe("manifestPage", () => {
       expect(await at(`/callback?state=${STATE}`)).toBe(400);
       expect(await at("/favicon.ico")).toBe(404);
       expect(await at("/", { method: "POST" })).toBe(405);
-      expect(await at(`/callback?code=abc-123&state=${STATE}`)).toBe(200);
+      // The browser that brings the code waits until the page is closed.
+      const answered = at(`/callback?code=abc-123&state=${STATE}`);
       expect(await page.code).toBe("abc-123");
+      page.close();
+      expect(await answered).toBe(200);
     } finally {
       page.close();
     }
   });
 
-  test("stops itself once the code is in, so nothing more reaches it", async () => {
+  test("takes the code once: a second callback, even with the state, is refused", async () => {
     const page = await manifestPage().start(STATE, manifest);
     try {
-      await fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url));
+      const first = fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url));
       await page.code;
+      const second = await fetch(new URL(`/callback?code=def&state=${STATE}`, page.url));
+      expect(second.status).toBe(400);
+      page.close();
+      expect((await first).status).toBe(200);
+    } finally {
+      page.close();
+    }
+  });
+
+  test("sends the waiting browser on to the install page it's closed with, in the same tab", async () => {
+    const page = await manifestPage().start(STATE, manifest);
+    const install = "https://github.com/apps/someone-tallied/installations/new";
+    try {
+      const answered = fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url), { redirect: "manual" });
+      await page.code;
+      page.close(install);
+      const response = await answered;
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe(install);
+      expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    } finally {
+      page.close();
+    }
+  });
+
+  test("sends it nowhere but an install page: anything else gets the go-back page", async () => {
+    for (const next of [
+      "https://evil.example/apps/x/installations/new",
+      "https://github.com/settings/apps",
+      "javascript:x",
+    ]) {
+      expect(INSTALL_PAGE.test(next)).toBe(false);
+      const page = await manifestPage().start(STATE, manifest);
+      try {
+        const answered = fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url), { redirect: "manual" });
+        await page.code;
+        page.close(next);
+        const response = await answered;
+        expect(response.status).toBe(200);
+        expect(await response.text()).toContain("Go back to your terminal");
+      } finally {
+        page.close();
+      }
+    }
+  });
+
+  test("stops waiting on the browser after its hold time, saying to go back to the terminal", async () => {
+    const page = await manifestPage(60_000, 50).start(STATE, manifest);
+    try {
+      const response = await fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url));
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("Go back to your terminal");
+    } finally {
+      page.close();
+    }
+  });
+
+  test("stops once the browser has its answer, so nothing more reaches it", async () => {
+    const page = await manifestPage().start(STATE, manifest);
+    try {
+      const answered = fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url));
+      await page.code;
+      page.close();
+      await answered;
       // The server stops once the callback's response has finished; give that a moment.
       await new Promise((resolve) => setTimeout(resolve, 50));
       await expect(fetch(page.url)).rejects.toThrow();
