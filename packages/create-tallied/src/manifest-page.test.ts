@@ -84,7 +84,7 @@ describe("manifestPage", () => {
       const second = await fetch(new URL(`/callback?code=def&state=${STATE}`, page.url));
       expect(second.status).toBe(400);
       // A reload or a link already used gets a page saying so, not a blank one.
-      expect(await second.text()).toContain("This link was already used");
+      expect(await second.text()).toContain("This link can't be used");
       page.close();
       expect((await first).status).toBe(200);
     } finally {

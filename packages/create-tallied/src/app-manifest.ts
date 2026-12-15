@@ -166,7 +166,7 @@ export interface InstallSpec {
 export type Ask = (question: string, signal?: AbortSignal) => Promise<string | undefined>;
 
 /**
- * Waits for one key in the terminal, without echoing it: `check` for Enter, `skip` for s, undefined when there's no
+ * Waits for one key in the terminal, without echoing it: `check` for Enter, `skip` for s or Ctrl-D, undefined when there's no
  * terminal or the signal stopped it.
  */
 export type Key = (signal: AbortSignal) => Promise<"check" | "skip" | undefined>;

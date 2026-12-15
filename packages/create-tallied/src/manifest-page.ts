@@ -69,8 +69,8 @@ const DONE_PAGE = shell(
 
 /** For a callback that came again (a reload, a link already used) or without its state. */
 const USED_PAGE = shell(
-  "Tallied: link already used",
-  "<h1>This link was already used</h1><p>Go back to your terminal: it says what happens next.</p>",
+  "Tallied: link can't be used",
+  "<h1>This link can't be used</h1><p>It was used already, or isn't one this setup gave. Go back to your terminal: it says what happens next.</p>",
 );
 
 const HEADERS = {

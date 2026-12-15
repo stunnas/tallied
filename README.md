@@ -280,8 +280,9 @@ permissions, or nothing is stored. The command stores its private key as `TALLIE
 stdin, never printed or written to a file) and its client ID as `TALLIED_APP_CLIENT_ID` in `tallied-sources`, drops
 the App's other secrets, and waits while you install it in that tab, checking every few seconds, with a request the key
 signs, until it's installed (for about 15 minutes; Enter checks at once, s moves on). A run that finds both names stored
-skips this. While it waits, a spinner shows; where `NO_COLOR`, `TERM=dumb` or `CI` is set, it holds still. Its last lines say what it doesn't do yet, with a link to where the guide carries
-on.
+skips this. While it waits, a spinner shows; where `NO_COLOR`, `TERM=dumb` or `CI` is set, it holds still, and under
+`TERM=dumb` (Emacs' shell, for one) the output has no colour or redrawn lines, only plain ones. Its last lines say
+what it doesn't do yet, with a link to where the guide carries on.
 
 Then it offers to set up sign-in ([The sign-in Worker](#the-sign-in-worker)), which needs a free Cloudflare account and
 Node 22.12 or later:

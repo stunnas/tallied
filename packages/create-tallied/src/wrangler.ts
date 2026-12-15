@@ -231,9 +231,12 @@ function keptStyle(sequence: string): boolean {
     );
 }
 
-/** Whether output can show colour: it goes to a terminal, and NO_COLOR isn't set to anything. */
+/**
+ * Whether output can show colour: it goes to a terminal that reads escape codes (not TERM=dumb, such as Emacs' shell),
+ * and NO_COLOR isn't set to anything.
+ */
 export function colourOn(isTTY: boolean | undefined, env: NodeJS.ProcessEnv): boolean {
-  return isTTY === true && (env.NO_COLOR ?? "") === "";
+  return isTTY === true && env.TERM !== "dumb" && (env.NO_COLOR ?? "") === "";
 }
 
 /**

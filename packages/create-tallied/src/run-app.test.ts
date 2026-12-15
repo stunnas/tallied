@@ -146,7 +146,7 @@ describe("creating the run App", () => {
     expect(t.out()).toContain("already in tallied-sources");
   });
 
-  test("with no terminal to confirm in, it's left for now, before any page or browser", async () => {
+  test("with no terminal to follow its install in, it's left for now, before any page or browser", async () => {
     const t = setUp({ terminal: false });
     expect((await t.run()).state).toBe("skipped");
     expect(t.pages).toEqual([]);

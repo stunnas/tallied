@@ -182,7 +182,8 @@ export function realIo(): Io {
   const colour = colourOn(process.stdout.isTTY, process.env);
   const screen = terminal({
     write: (text) => process.stdout.write(text),
-    isTTY: process.stdout.isTTY === true,
+    // A TERM=dumb terminal can't redraw a line in place either: it gets status lines as plain lines, as a log does.
+    isTTY: process.stdout.isTTY === true && process.env.TERM !== "dumb",
     colour,
     motion: motionOn(process.env),
     columns: () => process.stdout.columns || 80,
