@@ -114,13 +114,14 @@ export function draftShown(draft: Draft): Shown {
 }
 
 /**
- * The hour tallied.yml sets for its schedule: the text's own while it's a whole hour, "default" while it sets none, and
- * the resolved one (the default) while it's something the run would refuse, which the draft's issues name.
+ * The hour tallied.yml sets for its schedule: "default" while it sets none, the text's own while the run would take it,
+ * and, while the run would refuse it (the draft's issues name it), the last one it would take, the draft's config.
  */
 function hourIn(draft: Draft): number | "default" {
   const set = valueAt(draft.text, ["schedule", "hour"]);
   if (set === undefined) return "default";
-  return typeof set === "number" && Number.isInteger(set) && set >= 0 && set <= 23 ? set : draft.config.scheduleHour;
+  const refused = draft.issues.some((issue) => issue.path === "/schedule" || issue.path.startsWith("/schedule/"));
+  return !refused && typeof set === "number" ? set : draft.config.scheduleHour;
 }
 
 /** Where an issue is, in words: `/groups/0/sources/1` reads "groups › item 1 › sources › item 2". */

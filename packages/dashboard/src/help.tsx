@@ -17,7 +17,7 @@ function Question({
   readonly children: ReactNode;
 }) {
   return (
-    <details id={id} open={open} className="group border-t border-border py-5">
+    <details id={id} open={open} className="group border-t border-border py-5 last:border-b">
       <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 type-title wide:min-h-tab [&::-webkit-details-marker]:hidden">
         {question}
         <svg
@@ -60,49 +60,55 @@ export function Help({ focusHeading }: { readonly focusHeading: boolean }) {
       <div className="flex flex-col">
         <Question id="help-when" question="When does my stats page update?" open>
           <p>
-            Once a day. The workflow wakes every hour, and a wake publishes only once your hour has come since the last
-            publish: Settings › Schedule › Publishes from, 06:00 in your time zone until you change it. A wake that
-            isn't due stops after its first short job, and one GitHub starts late or skips is caught up by the next.
+            Once a day, when your workflow says. The template's workflow, from v0.9.0, wakes every hour and publishes at
+            the first wake after your hour: Settings › Schedule › Publishes from, 06:00 in your time zone until you
+            change it. A wake that isn't due stops after one short job, and for three hours after your hour a wake
+            GitHub starts late or skips is caught up by the next.
+          </p>
+          <p>
+            A workflow from before v0.9.0 runs once a day at its own <Code>cron</Code> time instead, and the hour in
+            Settings doesn't apply until you move to the template's.
           </p>
         </Question>
         <Question id="help-cost" question="What do the hourly wakes cost?">
           <p>
             On a public repo, nothing: GitHub Actions minutes are free there. On a private repo they count against your
             account's minutes. GitHub counts each job as at least a minute, so the wakes that aren't due use about 23
-            minutes a day, roughly 700 a month, about a third of GitHub Free's 2,000.
+            minutes a day, roughly 700 a month, about a third of GitHub Free's 2,000. While a run keeps failing, it's
+            tried on the wakes in the three hours after your hour, then again the next day.
           </p>
-          <p>
-            To spend less, have the workflow wake once a day instead (below): it then runs at that one time, whatever
-            the hour in Settings says.
-          </p>
+          <p>To spend less, have the workflow wake once a day instead (below).</p>
         </Question>
         <Question id="help-change-time" question="How do I change when it publishes?">
           <p>Three ways, from the simplest:</p>
           <ul className="flex list-disc flex-col gap-2 pl-6">
             <li>
-              In Settings › Schedule, pick the hour under Publishes from, then save. That opens a pull request changing
-              tallied.yml; once you merge it, the next wake uses it.
+              Signed in, in Settings › Schedule, pick the hour under Publishes from, then save. That opens a pull
+              request changing tallied.yml; once you merge it, the next wake uses it.
             </li>
             <li>
               Edit <Code>tallied.yml</Code> yourself, on GitHub or in a clone:
               <Block>{"schedule:\n  hour: 22"}</Block>
             </li>
             <li>
-              Edit the workflow, <Code>.github/workflows/tallied.yml</Code>: its <Code>cron</Code> line says when it
-              wakes, in UTC. <Code>"17 * * * *"</Code> wakes every hour; <Code>"17 6 * * *"</Code> wakes once a day at
-              06:17 UTC, and then the hour in Settings no longer matters.
+              Edit the workflow, <Code>.github/workflows/tallied.yml</Code>. Its <Code>cron</Code> line says when it
+              wakes, in UTC: <Code>"17 * * * *"</Code> is every hour. To run once a day at a set time, such as{" "}
+              <Code>"17 6 * * *"</Code> for 06:17 UTC, also remove its <Code>due</Code> job and the lines that wait on
+              it; the hour in tallied.yml then no longer applies.
             </li>
           </ul>
           <p>
             Settings can't change the workflow file, by design: the sign-in App has no Workflows permission, so a
-            sign-in that ever leaked couldn't change what your runs do with your keys.
+            sign-in that ever leaked couldn't change your workflow's steps or the Action it runs. It could still change
+            tallied.yml; Tallied's README, under "The sign-in Worker", says what that allows.
           </p>
         </Question>
         <Question id="help-late" question="Why didn't today's update come?">
           <p>
-            GitHub starts scheduled runs late when it's busy and sometimes skips one; the next hourly wake catches up.
-            Open your repo's Actions tab: a wake that wasn't due shows its other jobs as skipped, and its summary says
-            why. If nothing publishes for 36 hours, the freshness alarm's run fails and GitHub emails you.
+            GitHub starts scheduled runs late when it's busy and sometimes skips one; the next wake catches up, for
+            three hours after your hour. Open your repo's Actions tab: a wake that wasn't due shows its other jobs as
+            skipped, and its summary says why. A run that failed shows why in its log. If nothing publishes for more
+            than 36 hours, the freshness alarm's next daily run fails, so GitHub emails you within about two days.
           </p>
         </Question>
         <Question id="help-settings" question="When do changes in Settings take effect?">

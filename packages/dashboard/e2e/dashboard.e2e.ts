@@ -1592,11 +1592,12 @@ test.describe("Settings", () => {
     await page.keyboard.press("Enter");
     await expect(zoneButton(page, "Europe/Berlin")).toBeVisible();
     await expect(section(page, "Schedule")).toContainText("Europe/Berlin");
-    // The search starts empty again, so the first row, Not set, is the one Enter picks.
+    // The search starts empty again, on the zone already chosen, so Enter straight away changes nothing.
     await zoneButton(page, "Europe/Berlin").click();
     await expect(page.getByPlaceholder("Search time zones")).toHaveValue("");
     await expect(page.getByPlaceholder("Search time zones")).toBeFocused();
-    await expect(page.getByRole("option", { name: "Not set (UTC)" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("option", { name: /^Europe\/Berlin/ })).toHaveAttribute("aria-selected", "true");
+    await page.getByPlaceholder("Search time zones").fill("not set");
     await page.keyboard.press("Enter");
     await expect(zoneButton(page, "UTC (not set)")).toBeVisible();
   });
@@ -1613,10 +1614,11 @@ test.describe("Settings", () => {
     await expect(hour("22:00")).toBeVisible();
     await expect(section(page, "Schedule")).toContainText("America/New_York · from 22:00");
     await expect(draftStatus(page)).toHaveText(/Changed/);
-    // Not set is first, and takes the file back to how it was.
+    // It opens on the hour chosen; Not set takes the file back to how it was.
     await hour("22:00").click();
-    await expect(page.getByRole("option", { name: "Not set (06:00)" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByPlaceholder("Search hours")).toBeFocused();
+    await expect(page.getByRole("option", { name: /^22:00/ })).toHaveAttribute("aria-selected", "true");
+    await page.getByPlaceholder("Search hours").fill("not set");
     await page.keyboard.press("Enter");
     await expect(hour("06:00 (default)")).toBeVisible();
     await expect(draftStatus(page)).toHaveText(/No changes/);
@@ -2296,7 +2298,7 @@ test.describe("Help", () => {
     await expect(page).toHaveTitle("Help · Tallied");
     await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeFocused();
     await expect(page.getByRole("link", { name: "Help" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("Once a day. The workflow wakes every hour")).toBeVisible();
+    await expect(page.getByText(/^Once a day, when your workflow says\./)).toBeVisible();
     const cost = page.getByText("What do the hourly wakes cost?");
     await expect(page.getByText(/On a public repo, nothing/)).toBeHidden();
     await cost.focus();

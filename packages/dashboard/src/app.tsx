@@ -206,10 +206,21 @@ function Header({
       <span className="flex justify-end gap-3 wide:col-start-3 wide:row-start-1">
         <a
           href="#help"
+          title="Help"
           aria-current={page === "help" ? "page" : undefined}
-          className="glass flex size-touch items-center justify-center rounded-full type-label text-text no-underline aria-[current=page]:selected"
+          className="glass flex size-touch items-center justify-center rounded-full text-text no-underline"
         >
-          <span aria-hidden="true">?</span>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+            className="size-5"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           <span className="sr-only">Help</span>
         </a>
         <BackgroundMenu value={backdrop} onChange={onBackdrop} />
@@ -604,7 +615,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
         <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
           className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
-          aria-busy={loaded === undefined || (page === "studio" && look === undefined)}
+          aria-busy={page !== "help" && (loaded === undefined || (page === "studio" && look === undefined))}
         >
           {page === "help" ? (
             // Help reads nothing, so it opens even when tallied.json can't be read.

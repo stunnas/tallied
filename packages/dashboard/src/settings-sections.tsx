@@ -3,12 +3,12 @@
 // controls take `disabled` for read-only values to come, which keeps them announced. Every change is a ConfigEdit for
 // the draft (settings-draft.ts), which keeps the rest of the file as written; the draft opens once the owner signs
 // in, and the controls show only on a draft.
+import { DEFAULTS, hourLabel } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
-import { Command } from "cmdk";
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
+import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 import { Switch } from "./ui/switch.tsx";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -127,8 +127,11 @@ function zones(current: string | undefined): readonly string[] {
 
 /** The hour a run publishes from, as a time: 6 reads "06:00", and tallied.yml's default says so. */
 export function hourText(hour: number | "default"): string {
-  return hour === "default" ? "06:00 (default)" : `${String(hour).padStart(2, "0")}:00`;
+  return hour === "default" ? `${hourLabel(DEFAULTS.scheduleHour)} (default)` : hourLabel(hour);
 }
+
+/** The hour list's first item, which unsets the hour. */
+const UNSET_HOUR = `Not set (${hourLabel(DEFAULTS.scheduleHour)})`;
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
@@ -151,7 +154,14 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
         yaml="timezone"
       >
         {shown.editable ? (
-          <ListPicker name="Time zone" value={shownZone} list="time zones" onEdit={onEdit}>
+          <ListPicker
+            name="Time zone"
+            value={shownZone}
+            list="time zones"
+            one="time zone"
+            chosen={zone ?? "UTC"}
+            onEdit={onEdit}
+          >
             {(pick) => (
               <>
                 {zone === undefined ? null : (
@@ -175,26 +185,33 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
       </Row>
       <Row
         name="Publishes from"
-        about="Each day's run publishes at the first hourly check after this hour, in your time zone. It needs the workflow that checks every hour: one that runs once a day keeps its own time."
+        about="Each day's run publishes at the first hourly wake after this hour, in your time zone. That needs a workflow that wakes every hour, as the template's does from v0.9.0: one that runs once a day keeps its own time."
         yaml="schedule.hour"
       >
         {hour === undefined ? (
           <Unknown />
         ) : shown.editable ? (
-          <ListPicker name="Publishes from" value={hourText(hour)} list="hours" onEdit={onEdit}>
+          <ListPicker
+            name="Publishes from"
+            value={hourText(hour)}
+            list="hours"
+            one="hour"
+            chosen={hour === "default" ? UNSET_HOUR : hourLabel(hour)}
+            onEdit={onEdit}
+          >
             {(pick) => (
               <>
                 <ListItem
-                  value="not set 06:00"
-                  label="Not set (06:00)"
+                  value={UNSET_HOUR}
+                  label={UNSET_HOUR}
                   chosen={hour === "default"}
                   onPick={() => pick([{ path: ["schedule", "hour"] }])}
                 />
                 {HOURS.map((each) => (
                   <ListItem
                     key={each}
-                    value={hourText(each)}
-                    label={hourText(each)}
+                    value={hourLabel(each)}
+                    label={hourLabel(each)}
                     chosen={each === hour}
                     onPick={() => pick([{ path: ["schedule", "hour"], value: each }])}
                   />
@@ -207,103 +224,6 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
         )}
       </Row>
     </>
-  );
-}
-
-/** A searchable list in a popover, opened from a button that names the setting and shows its value. */
-function ListPicker({
-  name,
-  value,
-  list,
-  onEdit,
-  children,
-}: {
-  /** The setting's name, for the button's label: "Time zone". */
-  readonly name: string;
-  /** The value the button shows. */
-  readonly value: string;
-  /** What the list holds, in lower case and plural: "time zones". */
-  readonly list: string;
-  readonly onEdit: OnEdit;
-  /** The list's items, given the function that applies the edits and closes the list. */
-  readonly children: (pick: (edits: readonly ConfigEdit[]) => void) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  // The search starts empty each time the list opens. The list itself starts afresh too, in its own order on its first
-  // item: a search reorders it, best matches first, and it would otherwise keep that order once the search is cleared.
-  const [query, setQuery] = useState("");
-  const [opening, setOpening] = useState(0);
-  // The list opens to its search, so typing and the arrow keys work at once: on each opening, even one while the last
-  // closing still plays, when the list is still there and no autofocus would run again.
-  const search = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => search.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-  const pick = (edits: readonly ConfigEdit[]) => {
-    setOpen(false);
-    onEdit(edits);
-  };
-  const title = list.charAt(0).toUpperCase() + list.slice(1);
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setQuery("");
-          setOpening((count) => count + 1);
-        }
-      }}
-    >
-      <PopoverTrigger
-        aria-label={`${name}: ${value}`}
-        className={`${TOUCH} glass cursor-pointer justify-between gap-3 justify-self-start rounded-md px-4 type-label wide:h-tab`}
-      >
-        {value}
-      </PopoverTrigger>
-      <PopoverContent label={title}>
-        <Command key={opening} label={`Search ${list}`} loop className="flex flex-col gap-3">
-          <Command.Input
-            ref={search}
-            value={query}
-            onValueChange={setQuery}
-            placeholder={`Search ${list}`}
-            className="h-touch rounded-md border border-border bg-page px-4 type-label text-text placeholder:text-muted wide:h-tab"
-          />
-          <Command.List label={title} className="max-h-preset-list overflow-y-auto p-1">
-            <Command.Empty className="p-3 type-caption text-muted">No {list.replace(/s$/, "")} matches.</Command.Empty>
-            {children(pick)}
-          </Command.List>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function ListItem({
-  value,
-  label,
-  chosen = false,
-  onPick,
-}: {
-  readonly value: string;
-  readonly label: string;
-  readonly chosen?: boolean;
-  readonly onPick: () => void;
-}) {
-  return (
-    // The row the arrow keys are on is drawn as the Card studio's preset menu draws it: filled, with the accent's
-    // outline, so it stands out on the popover's card.
-    <Command.Item
-      value={value}
-      onSelect={onPick}
-      className="flex min-h-touch cursor-pointer items-center justify-between gap-3 rounded-md px-3 type-label data-[selected=true]:bg-accent-soft data-[selected=true]:outline-2 data-[selected=true]:outline-accent data-[selected=true]:outline-offset-[calc(var(--spacing-1)*-1)] wide:min-h-tab"
-    >
-      {label}
-      {chosen ? <span className="type-label-mono text-muted">Chosen</span> : null}
-    </Command.Item>
   );
 }
 

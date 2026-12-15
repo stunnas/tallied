@@ -136,10 +136,14 @@ describe("what the page shows", () => {
     expect(changed(unset)).toBe(false);
   });
 
-  test("an hour the run would refuse shows the default, with the issue named", () => {
+  test("an hour the run would refuse shows the last one it would take, with the issue named", () => {
     const wrong = editDraft(opened(), [{ path: ["schedule", "hour"], value: 24 }]);
     expect(draftShown(wrong).scheduleHour).toBe(6);
     expect(wrong.issues.map((issue) => issue.path)).toContain("/schedule/hour");
+    const set = editDraft(opened(), [{ path: ["schedule", "hour"], value: 22 }]);
+    const thenWrong = editDraft(set, [{ path: ["schedule", "hour"], value: 24 }]);
+    expect(draftShown(thenWrong).scheduleHour).toBe(22);
+    expect(draftShown(editDraft(set, [{ path: ["schedule", "hour"], value: "22" }])).scheduleHour).toBe(22);
   });
 
   test("a draft shows every setting, and can change", () => {
