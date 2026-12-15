@@ -143,7 +143,7 @@ export const CardLanguageLogos = Type.Enum(CARD_LANGUAGE_LOGOS, {
 export const ScheduleHour = Type.Integer({
   minimum: 0,
   maximum: 23,
-  description: `The hour of the day, 0 to 23 in your timezone, from which a scheduled run publishes, once a day; a workflow that wakes every hour runs at the first wake after it. Default ${DEFAULTS.scheduleHour}.`,
+  description: `The hour of the day, 0 to 23 in your timezone, from which a scheduled run publishes, once a day; a workflow that wakes every hour publishes at the first wake after it, within three hours of it. Default ${DEFAULTS.scheduleHour}.`,
 });
 export const LanguagesTop = Type.Integer({
   minimum: 3,
