@@ -35,6 +35,21 @@ describe("the carried wrangler project", () => {
     }
   });
 
+  test("each override replaces one exact request that something in the tree still makes, with one exact version", () => {
+    const overrides = (JSON.parse(WRANGLER_PACKAGE).overrides ?? {}) as Record<string, unknown>;
+    const lock = JSON.parse(WRANGLER_LOCK) as { packages: Record<string, { dependencies?: Record<string, string> }> };
+    for (const [selector, to] of Object.entries(overrides)) {
+      // "name@x.y.z": "x.y.z", so it does nothing once that exact version stops being asked for.
+      const [, name, from] = /^((?:@[a-z0-9-]+\/)?[a-z0-9.-]+)@(\d+\.\d+\.\d+)$/.exec(selector) ?? [];
+      expect(name, `override ${selector} names one package at one exact version`).toBeDefined();
+      expect(String(to), `override ${selector} gives one exact version`).toMatch(/^\d+\.\d+\.\d+$/);
+      expect((lock.packages[`node_modules/${name}`] as { version?: string } | undefined)?.version).toBe(String(to));
+      // Stale once no package asks for the overridden version: remove the override then (src/wrangler.ts says why).
+      const asked = Object.values(lock.packages).some((entry) => entry.dependencies?.[name ?? ""] === from);
+      expect(asked, `nothing asks for ${selector} any more: remove its override`).toBe(true);
+    }
+  });
+
   test("a range, or no wrangler, isn't a pin", () => {
     expect(() => pinnedVersion('{"dependencies":{"wrangler":"^4.0.0"}}')).toThrow();
     expect(() => pinnedVersion("{}")).toThrow();
