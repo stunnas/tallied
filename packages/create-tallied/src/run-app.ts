@@ -37,7 +37,7 @@ export function manifestFor(owner: string, repoUrl: string, redirectUrl: string)
 
 /** Everything the run App step reaches outside the process, so tests can stand in for each. */
 export interface RunAppIo extends AppFlowIo {
-  /** Whether there's a terminal to answer in: without one the App isn't made, as nobody is there to confirm it. */
+  /** Whether there's a terminal: without one the App isn't made, as nobody could follow its install wait. */
   readonly terminal: boolean;
   readonly key: Key;
   readonly status: StartStatus;
@@ -50,7 +50,7 @@ export interface RunAppIo extends AppFlowIo {
 }
 
 /**
- * How the step ended: `skipped` (no terminal to confirm in, so nothing was made), `stored` (the client ID and key are
+ * How the step ended: `skipped` (no terminal to follow it in, so nothing was made), `stored` (the client ID and key are
  * in tallied-sources, the install not confirmed: made before, or installing was skipped or couldn't be checked), or
  * `installed` (made now and its install confirmed).
  */
@@ -81,7 +81,7 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
   }
 
   if (!io.terminal) {
-    io.say("Making the run App needs a terminal to confirm in, so it was left for now.", "warn");
+    io.say("Making the run App needs a terminal to follow its install in, so it was left for now.", "warn");
     return "skipped";
   }
   io.say("Opening your browser to create the run App: read-only, and only on your account.");

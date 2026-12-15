@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { handle } from "../../worker/src/worker.ts";
 import { INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import type { SetupError } from "./errors.ts";
-import { FakeGitHub, loggedStatus, scriptedAsk, scriptedKey } from "./fake-github.ts";
+import { FakeGitHub, loggedStatus, type Statuses, scriptedAsk, scriptedKey } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { SIGN_IN_PERMISSIONS, SIGN_IN_VARIABLE, type SignInIo, signIn, signInManifestFor } from "./sign-in.ts";
 import type { Account, Deployed } from "./wrangler.ts";
@@ -42,6 +42,7 @@ function setUp(options: Options = {}) {
     permissions: { ...SIGN_IN_PERMISSIONS },
   });
   const lines: string[] = [];
+  const statuses: Statuses = { running: 0 };
   const opened: string[] = [];
   const answers = [...(options.answers ?? ["", "", ""])];
   const accounts = [...(options.accounts ?? [[ACCOUNT]])];
@@ -67,7 +68,7 @@ function setUp(options: Options = {}) {
     say: (line) => lines.push(line),
     ask: scriptedAsk(answers),
     key: scriptedKey(answers),
-    status: loggedStatus(lines),
+    status: loggedStatus(lines, statuses),
     open: async (url) => {
       opened.push(url);
     },
@@ -154,7 +155,19 @@ function setUp(options: Options = {}) {
     }
   };
   const variable = () => github.repos.get(REPO)?.variables?.get(SIGN_IN_VARIABLE);
-  return { github, lines, opened, pages, cf, appRequests, workerRequests, run, variable, out: () => lines.join("\n") };
+  return {
+    github,
+    lines,
+    opened,
+    pages,
+    cf,
+    appRequests,
+    workerRequests,
+    statuses,
+    run,
+    variable,
+    out: () => lines.join("\n"),
+  };
 }
 
 describe("setting up sign-in", () => {
@@ -362,6 +375,8 @@ describe("after the App is made, a stop says to delete it first", () => {
       expect((await t.run()).error?.message).toContain(deleteIt);
       expect(t.workerRequests).toHaveLength(6);
       expect(t.variable()).toBeUndefined();
+      // The deploys' and the check's status lines are stopped though the step threw.
+      expect(t.statuses.running).toBe(0);
     }
   });
 
@@ -372,6 +387,8 @@ describe("after the App is made, a stop says to delete it first", () => {
     expect(error?.message).toStartWith("The App GitHub sent back doesn't have exactly the permissions asked for");
     expect(error?.retry).toBe(false);
     expect(t.cf.secrets).toEqual([]);
+    expect(t.pages[0]?.closed).toBe(true);
+    expect(t.pages[0]?.closedWith).toBeUndefined();
   });
 
   test("a variable GitHub didn't store names it, and the install", async () => {

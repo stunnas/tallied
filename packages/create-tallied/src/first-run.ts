@@ -19,7 +19,7 @@ import type { Ask, Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, type Api, field, reason } from "./github.ts";
 import { CONFIG_PATH } from "./template.ts";
-import type { Say, StartStatus, Status } from "./ui.ts";
+import { type Say, type StartStatus, type Status, withStatus } from "./ui.ts";
 import { printable } from "./wrangler.ts";
 
 /** The workflow the template sets up, whose `approve` input is "Approve waiting changes". */
@@ -94,7 +94,7 @@ export async function firstRun(
 
   const run = await startRun(io, owner, repo, branch);
   io.say(`Started the run: ${run.url}`, "ok");
-  const conclusion = await withStatus(io, "Waiting for the run to finish, which takes a few minutes", (status) =>
+  const conclusion = await withStatus(io.status, "Waiting for the run to finish, which takes a few minutes", (status) =>
     followRun(io, repo, run, status),
   );
   if (conclusion !== "success")
@@ -103,7 +103,7 @@ export async function firstRun(
         `Its log says why (${run.url}); once that's fixed, run this again.`,
     );
   io.say("The run passed.", "ok");
-  const shown = await withStatus(io, "Waiting for GitHub Pages to publish it", () =>
+  const shown = await withStatus(io.status, "Waiting for GitHub Pages to publish it", () =>
     publishedAfter(io, site, text, run),
   );
   if (shown === undefined) {
@@ -114,16 +114,6 @@ export async function firstRun(
     `The run succeeded, but ${site}tallied.json doesn't show the approved settings yet (the last read: ${shown}). ` +
       `Open the run (${run.url}) and the site in a few minutes; run this again to check.`,
   );
-}
-
-/** Runs one slow part with a status line showing, stopped however it ends. */
-async function withStatus<T>(io: FirstRunIo, text: string, part: (status: Status) => Promise<T>): Promise<T> {
-  const status = io.status(text);
-  try {
-    return await part(status);
-  } finally {
-    status.stop();
-  }
 }
 
 /** Reads the site until it shows the approved settings: undefined once it does, else what the last read found. */

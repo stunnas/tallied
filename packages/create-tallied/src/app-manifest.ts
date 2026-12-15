@@ -181,9 +181,10 @@ export const INSTALL_POLL_TRIES = 180;
 /**
  * Opens the App's install page (unless the browser is already there), then checks every INSTALL_POLL_MS,
  * INSTALL_POLL_TRIES times (about 15 minutes, more when GitHub is slow), until it's installed as it should be, so
- * nothing needs pressing once it is. A status line shows it's waiting; Enter checks at once and s moves on. A problem
- * the check finds is said when it changes, from the second check on: the first comes before the person can have
- * installed anything.
+ * nothing needs pressing once it is. A status line shows it's waiting; Enter checks at once (the status says so until
+ * that check ends) and s moves on, said as a line of its own so a narrow terminal can't cut it off. A problem the check
+ * finds is said when it changes, from the second check on: the first comes before the person can have installed
+ * anything.
  */
 export async function awaitInstall(
   io: AppFlowIo & { readonly key: Key; readonly wait: Wait; readonly status: StartStatus },
@@ -194,12 +195,12 @@ export async function awaitInstall(
     spec.opened === true
       ? "Your browser went on to the install page. If it didn't, go to:"
       : "If your browser doesn't open, go to:",
-    "note",
   );
   io.say(spec.url, "link");
   if (spec.opened !== true) await io.open(spec.url);
-  const hint = "Enter checks now · s skips";
-  const status = io.status(`Waiting for you to click Install on GitHub · ${hint}`);
+  io.say("Press Enter to check now, or s to skip.");
+  let waiting = "Waiting for you to click Install on GitHub";
+  const status = io.status(waiting);
   const done = new AbortController();
   let nudge = new AbortController();
   let skipped = false;
@@ -208,6 +209,7 @@ export async function awaitInstall(
       const key = await io.key(done.signal).catch(() => undefined);
       if (done.signal.aborted) return;
       if (key !== "check") skipped = true;
+      else status.update("Checking now");
       nudge.abort();
       if (skipped) return;
     }
@@ -231,9 +233,10 @@ export async function awaitInstall(
       if (tries > 0 && problem !== said) {
         // Said as a line above the status, since it may carry a link to follow.
         io.say(problem, "warn");
-        status.update(`Checking again every few seconds · ${hint}`);
+        waiting = "Checking again every few seconds";
         said = problem;
       }
+      status.update(waiting);
       if (skipped) break;
       // Enter pressed during the check already asked for the next one: no pause then.
       if (!nudge.signal.aborted) await io.wait(INSTALL_POLL_MS, nudge.signal);

@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { elapsed } from "./first-run.ts";
-import { keyMeaning } from "./main.ts";
-import { FRAMES, liftLinks, question, render, type Screen, terminal } from "./ui.ts";
+import { FRAMES, liftLinks, motionOn, question, render, type Screen, STILL, terminal } from "./ui.ts";
 
 const ESC = "\u001b";
 
@@ -72,6 +70,22 @@ describe("render", () => {
     expect(failed).toContain(`${ESC}[31mStopped.${ESC}[0m`);
   });
 
+  test("with colour, nothing to act on is in a colour a light theme washes out: links underlined, warnings bold", () => {
+    expect(render("https://x.example/", "link", true)).toEqual([`    ${ESC}[4mhttps://x.example/${ESC}[0m`]);
+    const [warned, link] = render("Check it: https://x.example/", "warn", true);
+    expect(warned).toBe(`  ${ESC}[1m!${ESC}[0m Check it:`);
+    expect(link).toBe(`    ${ESC}[4mhttps://x.example/${ESC}[0m`);
+    for (const tone of ["title", "step", "ok", "warn", "fail", "note", "link", "plain"] as const)
+      for (const line of render("x https://x.example/", tone, true)) {
+        expect(line).not.toContain(`${ESC}[33m`);
+        expect(line).not.toContain(`${ESC}[36m`);
+      }
+  });
+
+  test("an empty plain line prints nothing", () => {
+    expect(render("", "plain", false)).toEqual([]);
+  });
+
   test("questions are marked, and an empty one stays empty", () => {
     expect(question("Repo name (stats): ", false)).toBe("  ? Repo name (stats): ");
     expect(question("", true)).toBe("");
@@ -79,7 +93,7 @@ describe("render", () => {
 });
 
 /** A screen that records what's written to it. */
-function screen(isTTY: boolean, columns = 80): Screen & { readonly out: () => string } {
+function screen(isTTY: boolean, columns = 80, motion = true): Screen & { readonly out: () => string } {
   let written = "";
   return {
     write: (text) => {
@@ -87,12 +101,49 @@ function screen(isTTY: boolean, columns = 80): Screen & { readonly out: () => st
     },
     isTTY,
     colour: false,
+    motion,
     columns: () => columns,
     out: () => written,
   };
 }
 
 describe("terminal", () => {
+  test("what's said and shown can't steer the terminal: control sequences from outside text are dropped", () => {
+    const s = screen(true);
+    const t = terminal(s);
+    const hostile = `Bad credentials${ESC}]8;;https://evil.example${ESC}\\click${ESC}]8;;${ESC}\\${ESC}]0;title\u0007${ESC}[2J`;
+    t.say(`GitHub said: ${hostile}`, "fail");
+    const status = t.status(`Waiting ${hostile}`);
+    status.update(`Still ${hostile}`);
+    status.stop();
+    const out = s.out().replaceAll(`\r${ESC}[2K`, "");
+    expect(out).not.toContain(`${ESC}]`);
+    expect(out).not.toContain(`${ESC}[2J`);
+    expect(out).not.toContain("\u0007");
+    expect(out).toContain("GitHub said: Bad credentialsclick");
+  });
+
+  test("with motion off, the status shows a fixed marker, drawn again only when its text changes", async () => {
+    const s = screen(true, 80, false);
+    const t = terminal(s);
+    const status = t.status("Waiting");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(s.out()).toBe(`\r${ESC}[2K  ${STILL} Waiting`);
+    status.update("Checking now");
+    expect(s.out()).toEndWith(`\r${ESC}[2K  ${STILL} Checking now`);
+    for (const frame of FRAMES) expect(s.out()).not.toContain(frame);
+    status.stop();
+  });
+
+  test("motion is off where NO_COLOR, TERM=dumb or CI asks for plain output", () => {
+    expect(motionOn({})).toBe(true);
+    expect(motionOn({ TERM: "xterm-256color" })).toBe(true);
+    expect(motionOn({ NO_COLOR: "1" })).toBe(false);
+    expect(motionOn({ TERM: "dumb" })).toBe(false);
+    expect(motionOn({ CI: "true" })).toBe(false);
+    expect(motionOn({ NO_COLOR: "", CI: "" })).toBe(true);
+  });
+
   test("outside a terminal, a status line is a plain line for each new text, and nothing is redrawn", () => {
     const s = screen(false);
     const t = terminal(s);
@@ -144,25 +195,5 @@ describe("terminal", () => {
     first.stop();
     expect(s.out()).not.toContain("Ignored");
     second.stop();
-  });
-});
-
-describe("keyMeaning", () => {
-  test("Enter checks, s skips, Ctrl-C interrupts, anything else is ignored", () => {
-    expect(keyMeaning("\r")).toBe("check");
-    expect(keyMeaning("\n")).toBe("check");
-    expect(keyMeaning("s")).toBe("skip");
-    expect(keyMeaning("S")).toBe("skip");
-    expect(keyMeaning("\u0003")).toBe("interrupt");
-    expect(keyMeaning("x")).toBeUndefined();
-    expect(keyMeaning(`${ESC}[A`)).toBeUndefined();
-  });
-});
-
-describe("elapsed", () => {
-  test("minutes and zero-padded seconds", () => {
-    expect(elapsed(0)).toBe("0m 00s");
-    expect(elapsed(125_400)).toBe("2m 05s");
-    expect(elapsed(-5)).toBe("0m 00s");
   });
 });

@@ -83,6 +83,8 @@ describe("manifestPage", () => {
       await page.code;
       const second = await fetch(new URL(`/callback?code=def&state=${STATE}`, page.url));
       expect(second.status).toBe(400);
+      // A reload or a link already used gets a page saying so, not a blank one.
+      expect(await second.text()).toContain("This link was already used");
       page.close();
       expect((await first).status).toBe(200);
     } finally {
@@ -111,6 +113,11 @@ describe("manifestPage", () => {
       "https://evil.example/apps/x/installations/new",
       "https://github.com/settings/apps",
       "javascript:x",
+      "http://github.com/apps/x/installations/new",
+      "https://github.com/apps/x/installations/new?x=1",
+      "https://github.com/apps/x/installations/new/",
+      "https://github.com/apps/X/installations/new",
+      "https://github.com/apps/x/installations/new\nhttps://evil.example",
     ]) {
       expect(INSTALL_PAGE.test(next)).toBe(false);
       const page = await manifestPage().start(STATE, manifest);
@@ -150,6 +157,33 @@ describe("manifestPage", () => {
       await expect(fetch(page.url)).rejects.toThrow();
     } finally {
       page.close();
+    }
+  });
+
+  test("stops when the browser gives up waiting, whether before or after it's closed", async () => {
+    for (const order of ["drop, then close", "close, then drop"] as const) {
+      const page = await manifestPage(60_000, 60_000).start(STATE, manifest);
+      const browser = new AbortController();
+      try {
+        const answered = fetch(new URL(`/callback?code=abc&state=${STATE}`, page.url), {
+          signal: browser.signal,
+        }).catch(() => undefined);
+        await page.code;
+        if (order === "drop, then close") {
+          browser.abort();
+          await answered;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          page.close("https://github.com/apps/x/installations/new");
+        } else {
+          page.close("https://github.com/apps/x/installations/new");
+          browser.abort();
+          await answered;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await expect(fetch(page.url)).rejects.toThrow();
+      } finally {
+        page.close();
+      }
     }
   });
 

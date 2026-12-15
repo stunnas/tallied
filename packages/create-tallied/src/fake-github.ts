@@ -265,17 +265,30 @@ export function scriptedKey(answers: (string | undefined)[]): Key {
   };
 }
 
-/** A status line as a log shows it: each new text once, in `lines`, as said outside a terminal. */
-export function loggedStatus(lines: string[]): StartStatus {
+/** How many status lines are showing: started and not yet stopped. */
+export interface Statuses {
+  running: number;
+}
+
+/**
+ * A status line as a log shows it: each new text once, in `lines`, as said outside a terminal. `statuses` counts the
+ * ones still showing, so a test can check every status is stopped however the step ended.
+ */
+export function loggedStatus(lines: string[], statuses: Statuses = { running: 0 }): StartStatus {
   return (text) => {
     let last = text;
+    let stopped = false;
+    statuses.running++;
     lines.push(text);
     return {
       update: (next) => {
         if (next !== last) lines.push(next);
         last = next;
       },
-      stop: () => {},
+      stop: () => {
+        if (!stopped) statuses.running--;
+        stopped = true;
+      },
     };
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { SetupError } from "./errors.ts";
-import { loggedStatus, publishedFor, scriptedAsk } from "./fake-github.ts";
-import { type FirstRunIo, firstRun, RUN_POLL_TRIES } from "./first-run.ts";
+import { loggedStatus, publishedFor, type Statuses, scriptedAsk } from "./fake-github.ts";
+import { elapsed, type FirstRunIo, firstRun, RUN_POLL_TRIES } from "./first-run.ts";
 import type { Answer, Method } from "./github.ts";
 import { configFor, TEMPLATE } from "./template.ts";
 
@@ -28,6 +28,7 @@ interface Options {
 
 function setUp(options: Options = {}) {
   const lines: string[] = [];
+  const statuses: Statuses = { running: 0 };
   const requests: { method: Method; path: string; body?: unknown }[] = [];
   const configs = [...(options.configs ?? [CONFIG])];
   const site = [...(options.site ?? [{ status: 404, text: "" }])];
@@ -36,7 +37,7 @@ function setUp(options: Options = {}) {
   const siteReads: string[] = [];
   const ok = (status: number, body?: unknown): Answer => ({ status, headers: new Map(), body });
   const io: FirstRunIo = {
-    status: loggedStatus(lines),
+    status: loggedStatus(lines, statuses),
     api: async (method, path, body) => {
       requests.push({ method, path, body });
       if (path === `repos/${REPO}/contents/tallied.yml` && options.configStatus !== undefined)
@@ -92,7 +93,7 @@ function setUp(options: Options = {}) {
       return { state: undefined, error: error as SetupError };
     }
   };
-  return { lines, requests, siteReads, run, out: () => lines.join("\n") };
+  return { lines, requests, siteReads, statuses, run, out: () => lines.join("\n") };
 }
 
 describe("the first run", () => {
@@ -117,6 +118,7 @@ describe("the first run", () => {
     expect(t.out()).toContain("Waiting for the run to finish, which takes a few minutes\n");
     expect(t.out()).toMatch(/Waiting for the run to finish, which takes a few minutes · \dm \d\ds/);
     expect(t.out()).toContain("Waiting for GitHub Pages to publish it");
+    expect(t.statuses.running).toBe(0);
   });
 
   test("finds the run when GitHub gives no details", async () => {
@@ -155,6 +157,8 @@ describe("when it doesn't go through", () => {
     expect(error?.message).toContain("The run ended: failure, so nothing waiting was published.");
     expect(error?.message).toContain("https://github.com/octo-cat/stats/actions/runs/42");
     expect(error?.retry).toBe(true);
+    // Its status line is stopped though the step threw.
+    expect(t.statuses.running).toBe(0);
   });
 
   test("a run still going at the time limit says so", async () => {
@@ -168,6 +172,7 @@ describe("when it doesn't go through", () => {
     const { error } = await t.run();
     expect(error?.message).toContain("doesn't show the approved settings yet");
     expect(error?.message).toContain("(the last read: it isn't published yet)");
+    expect(t.statuses.running).toBe(0);
   });
 
   test("GitHub refusing to start the run", async () => {
@@ -271,5 +276,13 @@ describe("the reason given when the site never catches up", () => {
   test("a file over the run's size limit is refused by core's reader", async () => {
     const t = setUp({ site: [{ status: 200, text: `${"x".repeat(64 * 1024 * 1024 + 1)}` }] });
     expect((await t.run()).error?.message).toContain("isn't a tallied.json this version of Tallied can read");
+  });
+});
+
+describe("elapsed", () => {
+  test("minutes and zero-padded seconds", () => {
+    expect(elapsed(0)).toBe("0m 00s");
+    expect(elapsed(125_400)).toBe("2m 05s");
+    expect(elapsed(-5)).toBe("0m 00s");
   });
 });

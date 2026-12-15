@@ -4,8 +4,9 @@
 //
 // (npm keeps options before `--` for itself.) A name given on the command line isn't asked for; --yes takes the
 // defaults for anything not given, as does a run with no terminal to ask in. --timezone=<zone> works too. Making the
-// run App needs a terminal to confirm in and a browser, --yes or not; with no terminal that step is left, and the last
-// lines say where the guide carries on.
+// run App needs a browser, and a terminal for its install wait's keys, --yes or not; with no terminal that step is
+// left, and the last lines say where the guide carries on. Where NO_COLOR, TERM=dumb or CI is set, the wait's spinner
+// holds still (ui.ts).
 
 import { createInterface } from "node:readline/promises";
 import type { Ask, Key } from "./app-manifest.ts";
@@ -14,11 +15,12 @@ import { SetupError } from "./errors.ts";
 import type { FirstRunIo } from "./first-run.ts";
 import { type Answer, type Api, ghApi, type Method, run } from "./github.ts";
 import { CARDS_STEP, FIRST_RUN, INSTALL_STEP, NEXT_STEP } from "./guide.ts";
+import { readKey } from "./keys.ts";
 import { manifestPage } from "./manifest-page.ts";
 import type { RunAppIo } from "./run-app.ts";
 import type { SignInIo } from "./sign-in.ts";
 import { setUp } from "./steps.ts";
-import { question, type Say, type StartStatus, terminal } from "./ui.ts";
+import { motionOn, question, type Say, type StartStatus, terminal } from "./ui.ts";
 import { colourOn, realCloudflare } from "./wrangler.ts";
 
 export interface Options {
@@ -80,7 +82,7 @@ export interface Io {
   /** Whether gh is installed. */
   readonly hasGh: () => Promise<boolean>;
   /** What creating the run App needs beyond the API (run-app.ts); left out, the run App is left for by hand. */
-  readonly runApp?: Omit<RunAppIo, "api" | "say" | "ask">;
+  readonly runApp?: Omit<RunAppIo, "api" | "say">;
   /** What setting up sign-in needs beyond the API (sign-in.ts); left out, sign-in is left for later. */
   readonly signIn?: Omit<SignInIo, "api" | "say" | "ask">;
   /** What the first run needs beyond the API (first-run.ts); left out, the first run is left for by hand. */
@@ -148,7 +150,7 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
     if (!(error instanceof SetupError)) throw error;
     io.say(error.message, "fail");
     if (error.retry)
-      io.say("Nothing done so far is undone; once that's fixed, running this again carries on from there.", "note");
+      io.say("Nothing done so far is undone; once that's fixed, running this again carries on from there.");
     return 1;
   }
 }
@@ -182,10 +184,16 @@ export function realIo(): Io {
     write: (text) => process.stdout.write(text),
     isTTY: process.stdout.isTTY === true,
     colour,
+    motion: motionOn(process.env),
     columns: () => process.stdout.columns || 80,
   });
   const status: StartStatus = screen.status;
-  const key: Key = (signal) => readKey(signal);
+  // Ctrl-C during a key read: end the status line's row, so the shell's prompt starts on its own, then stop.
+  const key: Key = (signal) =>
+    readKey(process.stdin, signal, () => {
+      process.stdout.write("\n");
+      process.kill(process.pid, "SIGINT");
+    });
   const isTerminal = process.stdin.isTTY === true;
   return {
     async ask(text, signal) {
@@ -247,44 +255,6 @@ export function realIo(): Io {
       wait,
     },
   };
-}
-
-/** What a key read in raw mode means: Enter checks, s skips, Ctrl-C stops the command, anything else is ignored. */
-export function keyMeaning(data: string): "check" | "skip" | "interrupt" | undefined {
-  if (data === "\u0003") return "interrupt";
-  if (data === "\r" || data === "\n") return "check";
-  if (data === "s" || data === "S") return "skip";
-  return undefined;
-}
-
-/**
- * One key from the terminal, unechoed (raw mode), so a status line above it isn't disturbed. Ctrl-C still stops the
- * command, as raw mode would otherwise swallow it. Undefined without a terminal, or once the signal stops it.
- */
-function readKey(signal: AbortSignal): Promise<"check" | "skip" | undefined> {
-  const input = process.stdin;
-  if (!input.isTTY || signal.aborted) return Promise.resolve(undefined);
-  return new Promise((resolve) => {
-    const finish = (answer: "check" | "skip" | undefined) => {
-      input.removeListener("data", onData);
-      signal.removeEventListener("abort", onAbort);
-      input.setRawMode(false);
-      input.pause();
-      resolve(answer);
-    };
-    const onData = (data: Buffer) => {
-      const meaning = keyMeaning(data.toString("utf8"));
-      if (meaning === "interrupt") {
-        finish(undefined);
-        process.kill(process.pid, "SIGINT");
-      } else if (meaning !== undefined) finish(meaning);
-    };
-    const onAbort = () => finish(undefined);
-    signal.addEventListener("abort", onAbort, { once: true });
-    input.setRawMode(true);
-    input.resume();
-    input.on("data", onData);
-  });
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { awaitInstall, type InstallSpec, type Key } from "./app-manifest.ts";
-import { FakeGitHub, loggedStatus } from "./fake-github.ts";
+import { FakeGitHub, loggedStatus, type Statuses } from "./fake-github.ts";
 
 /** A wait that ends only when its signal does: so a check can happen again only because Enter was pressed. */
 const untilNudged = (_ms: number, signal?: AbortSignal) =>
@@ -29,9 +29,11 @@ function keys() {
 
 function io(key: Key, opened: string[] = []) {
   const lines: string[] = [];
+  const statuses: Statuses = { running: 0 };
   return {
     lines,
     opened,
+    statuses,
     io: {
       api: new FakeGitHub().api,
       say: (line: string) => lines.push(line),
@@ -41,7 +43,7 @@ function io(key: Key, opened: string[] = []) {
       page: { start: () => Promise.reject(new Error("not used")) },
       key,
       wait: untilNudged,
-      status: loggedStatus(lines),
+      status: loggedStatus(lines, statuses),
     },
   };
 }
@@ -69,7 +71,17 @@ describe("awaitInstall", () => {
     k.press("check");
     expect(await pending).toBe(true);
     expect(checks).toBe(2);
-    expect(t.lines).toContain("Installed.");
+    // The key is answered: the status says it's checking, as raw mode echoes nothing.
+    expect(t.lines).toEqual([
+      "Install it.",
+      "If your browser doesn't open, go to:",
+      "https://github.com/apps/x/installations/new",
+      "Press Enter to check now, or s to skip.",
+      "Waiting for you to click Install on GitHub",
+      "Checking now",
+      "Installed.",
+    ]);
+    expect(t.statuses.running).toBe(0);
   });
 
   test("Enter pressed while a check is running still skips the next pause", async () => {
@@ -102,7 +114,7 @@ describe("awaitInstall", () => {
     expect(t.lines).toContain("Install it later.");
   });
 
-  test("once it's installed, the question is stopped", async () => {
+  test("once it's installed, the key read is stopped", async () => {
     let stopped = false;
     const t = io(
       (signal) =>
@@ -161,5 +173,8 @@ describe("awaitInstall", () => {
     expect(t.lines.filter((line) => line === "Second.")).toHaveLength(1);
     expect(t.lines).toContain("Where it's installed couldn't be checked from here.");
     expect(t.lines).toContain("Install it later.");
+    // After a problem is said, the status says it keeps checking; a check that throws still stops it.
+    expect(t.lines).toContain("Checking again every few seconds");
+    expect(t.statuses.running).toBe(0);
   });
 });

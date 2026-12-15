@@ -1,14 +1,19 @@
 // How the command's lines look in a terminal. The steps say plain text with a tone (what kind of line it is); this
 // turns it into the line printed: step headings, ✔ for what's done, ! for what needs a look, ✖ for what stopped the
-// setup, grey for side notes. Colour only where colourOn allows it (a terminal, NO_COLOR unset); the symbols and
-// layout stay without it.
+// setup, faint for side notes only (never for something to act on). Colour only where colourOn allows it (a terminal,
+// NO_COLOR unset); the symbols and layout stay without it, and nothing that matters is in a colour a light theme can
+// wash out: addresses are underlined, warnings bold. Every line is made printable first, so text from GitHub or
+// Cloudflare can't steer the terminal.
 //
 // Every web address goes on a line of its own, so a terminal that finds links by itself (⌘-double-click in macOS
 // Terminal) takes the whole address and nothing after it: one that ends a line after ": " moves down as it is, and any
 // other is marked [1], [2]... in the sentence and listed below it.
 //
 // A status line is one line redrawn in place with a spinner, for a wait; outside a terminal it prints each new text once
-// as a plain line instead, so a log shows the same changes.
+// as a plain line instead, so a log shows the same changes. Where motion is off (still: NO_COLOR, TERM=dumb or CI set)
+// the spinner is a fixed marker, redrawn only when the text changes.
+
+import { printable } from "./wrangler.ts";
 
 /** What kind of line it is. */
 export type Tone = "title" | "step" | "ok" | "warn" | "fail" | "note" | "link" | "plain";
@@ -29,12 +34,11 @@ export type StartStatus = (text: string) => Status;
 
 const ESC = "\u001b";
 const style = (codes: string, text: string, colour: boolean) => (colour ? `${ESC}[${codes}m${text}${ESC}[0m` : text);
-export const bold = (text: string, colour: boolean) => style("1", text, colour);
-export const dim = (text: string, colour: boolean) => style("2", text, colour);
+const bold = (text: string, colour: boolean) => style("1", text, colour);
+const dim = (text: string, colour: boolean) => style("2", text, colour);
+const underline = (text: string, colour: boolean) => style("4", text, colour);
 const green = (text: string, colour: boolean) => style("32", text, colour);
-const yellow = (text: string, colour: boolean) => style("33", text, colour);
 const red = (text: string, colour: boolean) => style("31", text, colour);
-const cyan = (text: string, colour: boolean) => style("36", text, colour);
 
 /** A web address in a line, without the punctuation that ends a sentence after it. */
 const ADDRESS = /https?:\/\/[^\s()<>"']+?(?=[.,;:!?]*(?:[\s()<>"']|$))/g;
@@ -56,17 +60,17 @@ export function liftLinks(text: string): { readonly text: string; readonly links
 const INDENT = "  ";
 const SYMBOL: Partial<Record<Tone, (colour: boolean) => string>> = {
   ok: (colour) => green("✔", colour),
-  warn: (colour) => yellow("!", colour),
+  warn: (colour) => bold("!", colour),
   fail: (colour) => red("✖", colour),
 };
 
 /** The printed lines for one said line. */
 export function render(line: string, tone: Tone, colour: boolean): string[] {
-  if (tone === "link") return [`${INDENT}${INDENT}${cyan(line, colour)}`];
+  if (tone === "link") return [`${INDENT}${INDENT}${underline(line, colour)}`];
   if (tone === "title") return [bold(line, colour)];
-  if (tone === "step") return ["", bold(cyan(line, colour), colour)];
+  if (tone === "step") return ["", bold(line, colour)];
   const { text, links } = liftLinks(line);
-  const below = links.map((link) => `${INDENT}${INDENT}${cyan(link, colour)}`);
+  const below = links.map((link) => `${INDENT}${INDENT}${underline(link, colour)}`);
   if (text === "") return below;
   const symbol = SYMBOL[tone];
   const body = tone === "note" ? dim(text, colour) : tone === "fail" ? red(text, colour) : text;
@@ -79,12 +83,20 @@ export function render(line: string, tone: Tone, colour: boolean): string[] {
 
 /** A question as it's asked: marked, so it stands out from the lines around it. */
 export function question(text: string, colour: boolean): string {
-  return text === "" ? "" : `${INDENT}${cyan("?", colour)} ${bold(text, colour)}`;
+  return text === "" ? "" : `${INDENT}${bold("?", colour)} ${bold(text, colour)}`;
 }
 
 /** The spinner's frames. */
 export const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const FRAME_MS = 80;
+
+/** The marker a status line shows where motion is off. */
+export const STILL = "…";
+
+/** Whether the spinner may move: not where NO_COLOR, TERM=dumb or CI asks for plain output. */
+export function motionOn(env: NodeJS.ProcessEnv): boolean {
+  return (env.NO_COLOR ?? "") === "" && env.TERM !== "dumb" && (env.CI ?? "") === "";
+}
 
 /** Where a terminal is written: tests give their own. */
 export interface Screen {
@@ -92,6 +104,8 @@ export interface Screen {
   /** Whether it's a terminal, so a line can be redrawn in place. */
   readonly isTTY: boolean;
   readonly colour: boolean;
+  /** Whether the spinner moves; a fixed marker when not. */
+  readonly motion: boolean;
   /** How many columns wide it is, so a status line fits on one line. */
   readonly columns: () => number;
 }
@@ -100,26 +114,28 @@ export interface Screen {
 export function terminal(screen: Screen): { readonly say: Say; readonly status: StartStatus } {
   let active: { text: string; frame: number } | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
-  const clear = "\r\u001b[2K";
+  const clear = `\r${ESC}[2K`;
   const draw = () => {
     if (active === undefined) return;
-    const frame = cyan(FRAMES[active.frame % FRAMES.length] ?? "", screen.colour);
+    const frame = screen.motion ? (FRAMES[active.frame % FRAMES.length] ?? "") : STILL;
     // Cut to fit: a line that wrapped couldn't be redrawn in place.
     const room = Math.max(10, screen.columns() - INDENT.length - 3);
     const text = [...active.text].length > room ? `${[...active.text].slice(0, room - 1).join("")}…` : active.text;
-    screen.write(`${clear}${INDENT}${frame} ${dim(text, screen.colour)}`);
+    screen.write(`${clear}${INDENT}${bold(frame, screen.colour)} ${text}`);
   };
   const say: Say = (line, tone = "plain") => {
     if (active !== undefined && screen.isTTY) screen.write(clear);
-    for (const printed of render(line, tone, screen.colour)) screen.write(`${printed}\n`);
+    for (const printed of render(printable(line), tone, screen.colour)) screen.write(`${printed}\n`);
     if (screen.isTTY) draw();
   };
-  const status: StartStatus = (text) => {
+  const status: StartStatus = (shown) => {
+    const text = printable(shown);
     if (!screen.isTTY) {
       let last = text;
       say(text, "note");
       return {
-        update: (next) => {
+        update: (shown) => {
+          const next = printable(shown);
           if (next !== last) say(next, "note");
           last = next;
         },
@@ -131,20 +147,22 @@ export function terminal(screen: Screen): { readonly say: Say; readonly status: 
     const mine = { text, frame: 0 };
     active = mine;
     draw();
-    timer = setInterval(() => {
-      mine.frame++;
-      draw();
-    }, FRAME_MS);
-    timer.unref?.();
+    if (screen.motion) {
+      timer = setInterval(() => {
+        mine.frame++;
+        draw();
+      }, FRAME_MS);
+      timer.unref?.();
+    }
     return {
-      update: (next) => {
+      update: (shown) => {
         if (active !== mine) return;
-        mine.text = next;
+        mine.text = printable(shown);
         draw();
       },
       stop: () => {
         if (active !== mine) return;
-        clearInterval(timer);
+        if (timer !== undefined) clearInterval(timer);
         timer = undefined;
         active = undefined;
         screen.write(clear);
@@ -152,4 +170,18 @@ export function terminal(screen: Screen): { readonly say: Say; readonly status: 
     };
   };
   return { say, status };
+}
+
+/** Runs a part with a status line showing, stopping it however the part ends. */
+export async function withStatus<T>(
+  start: StartStatus,
+  text: string,
+  part: (status: Status) => Promise<T>,
+): Promise<T> {
+  const status = start(text);
+  try {
+    return await part(status);
+  } finally {
+    status.stop();
+  }
 }

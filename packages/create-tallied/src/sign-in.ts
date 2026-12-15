@@ -26,7 +26,7 @@ import {
 } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, field, reason } from "./github.ts";
-import type { StartStatus } from "./ui.ts";
+import { type StartStatus, withStatus } from "./ui.ts";
 import { type Account, type Cloudflare, nodeProblem, printable, workerName } from "./wrangler.ts";
 
 export const SIGN_IN_VARIABLE = "TALLIED_SIGN_IN_URL";
@@ -132,7 +132,7 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
 
   // Deployed before the App exists, to learn its address for the App's callback; until it has the App's details it
   // refuses every sign-in, as it does with any setting missing.
-  let first = await withStatus(io, `Deploying the sign-in Worker ${name} to Cloudflare`, () =>
+  let first = await withStatus(io.status, `Deploying the sign-in Worker ${name} to Cloudflare`, () =>
     io.cloudflare.deploy(account.id, name, vars),
   );
   if ("noSubdomain" in first) {
@@ -143,7 +143,7 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     );
     if (!(await io.cloudflare.deployInTerminal(account.id, name, vars)))
       throw new SetupError("wrangler didn't register a workers.dev subdomain: run this again to try again.");
-    first = await withStatus(io, `Deploying the sign-in Worker ${name} to Cloudflare`, () =>
+    first = await withStatus(io.status, `Deploying the sign-in Worker ${name} to Cloudflare`, () =>
       io.cloudflare.deploy(account.id, name, vars),
     );
     if ("noSubdomain" in first)
@@ -163,7 +163,10 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     manifest: (redirectUrl) => signInManifestFor(owner, `https://github.com/${repo}`, workerUrl, redirectUrl),
   });
   io.say(`Created the sign-in App ${app.slug}.`, "ok");
-  io.say(`Your browser is on its install page: pick "Only select repositories" and choose ${repo} alone.`, "warn");
+  io.say(
+    `Your browser should be on its install page: pick "Only select repositories" and choose ${repo} alone.`,
+    "warn",
+  );
   const startOver = `Delete the App in its settings (${app.settings}/advanced), then run this again.`;
   if (app.clientSecret === undefined)
     throw new SetupError(`GitHub's answer for the sign-in App had no client secret. ${startOver}`);
@@ -174,14 +177,14 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   ] as const)
     if (!(await io.cloudflare.putSecret(account.id, name, secret, value)))
       throw new SetupError(`wrangler couldn't give the Worker its ${secret}. ${startOver}`);
-  const second = await withStatus(io, "Giving the Worker the App's details", () =>
+  const second = await withStatus(io.status, "Giving the Worker the App's details", () =>
     io.cloudflare.deploy(account.id, name, { ...vars, CLIENT_ID: app.clientId }),
   );
   if ("problem" in second) throw new SetupError(`${second.problem}\n${startOver}`);
   if (second.url !== workerUrl)
     throw new SetupError(`The Worker moved from ${workerUrl} to ${second.url} between deploys. ${startOver}`);
   if (
-    !(await withStatus(io, "Checking the Worker sends sign-ins on to GitHub", () =>
+    !(await withStatus(io.status, "Checking the Worker sends sign-ins on to GitHub", () =>
       workerSendsSignIns(io, workerUrl, app.clientId),
     ))
   )
@@ -201,23 +204,13 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   const revokes = { unconfirmedSaid: false };
   const installed = await awaitInstall(io, {
     url: app.install,
-    intro: `Install the sign-in App on ${repo} alone: pick "Only select repositories" and choose it. It can write there, so nowhere else.`,
+    intro: `Waiting for the sign-in App's install on ${repo} alone: it can write there, so nowhere else.`,
     opened: true,
     check: () => installProblem(io, owner, repo, app, settings, revokes),
     done: `The sign-in App is installed on ${repo} alone.`,
     reminder: `Install it on ${repo} alone before signing in, if you haven't: ${app.install}`,
   });
   return installed ? "installed" : "set";
-}
-
-/** Runs one slow part with a status line showing, stopped however it ends. */
-async function withStatus<T>(io: SignInIo, text: string, part: () => Promise<T>): Promise<T> {
-  const status = io.status(text);
-  try {
-    return await part();
-  } finally {
-    status.stop();
-  }
 }
 
 /** The Cloudflare account to deploy to, signing wrangler in first if it isn't. */

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { appJwt, INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
-import { FakeGitHub, loggedStatus, scriptedKey } from "./fake-github.ts";
+import { FakeGitHub, loggedStatus, type Statuses, scriptedKey } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { CLIENT_ID_VARIABLE, KEY_ENVIRONMENT, KEY_SECRET, PERMISSIONS, type RunAppIo, runApp } from "./run-app.ts";
 
@@ -24,6 +24,7 @@ function setUp(options: Options = {}) {
   github.addRepo("stats");
   github.repos.get(REPO)?.envs.set(KEY_ENVIRONMENT, { custom: true, policies: [{ name: "main", type: "branch" }] });
   const lines: string[] = [];
+  const statuses: Statuses = { running: 0 };
   const opened: string[] = [];
   const stored: { name: string; value: string }[] = [];
   const answers = [...(options.answers ?? ["", ""])];
@@ -39,7 +40,7 @@ function setUp(options: Options = {}) {
     say: (line) => lines.push(line),
     terminal: options.terminal ?? true,
     key: scriptedKey(answers),
-    status: loggedStatus(lines),
+    status: loggedStatus(lines, statuses),
     open: async (url) => {
       opened.push(url);
     },
@@ -90,7 +91,7 @@ function setUp(options: Options = {}) {
     }
   };
   const env = () => github.repos.get(REPO)?.envs.get(KEY_ENVIRONMENT);
-  return { github, lines, opened, stored, pages, appRequests, run, env, out: () => lines.join("\n") };
+  return { github, lines, opened, stored, pages, appRequests, statuses, run, env, out: () => lines.join("\n") };
 }
 
 describe("creating the run App", () => {
@@ -118,6 +119,7 @@ describe("creating the run App", () => {
     expect(state).toBe("installed");
     // The browser that brought the code goes on to the install page in the same tab: nothing else is opened.
     expect(t.pages[0]?.closedWith).toBe(INSTALL);
+    expect(t.statuses.running).toBe(0);
     expect(t.stored).toEqual([{ name: KEY_SECRET, value: t.github.madeApp.pem }]);
     expect(t.env()?.variables?.get(CLIENT_ID_VARIABLE)).toBe("Iv23liClientId");
     expect(t.opened).toEqual(["http://127.0.0.1:4321/"]);
@@ -149,7 +151,7 @@ describe("creating the run App", () => {
     expect((await t.run()).state).toBe("skipped");
     expect(t.pages).toEqual([]);
     expect(t.opened).toEqual([]);
-    expect(t.out()).toContain("needs a terminal to confirm in");
+    expect(t.out()).toContain("needs a terminal to follow its install in");
   });
 });
 
@@ -218,6 +220,9 @@ describe("when creating it doesn't go through, nothing is stored", () => {
   test("a code GitHub won't convert", async () => {
     const t = setUp({ code: "other-code" });
     expect((await t.run()).error?.message).toBe("GitHub didn't create the run App (404 Not Found).");
+    // The browser waiting on the page is sent back to the terminal, never to an install page.
+    expect(t.pages[0]?.closed).toBe(true);
+    expect(t.pages[0]?.closedWith).toBeUndefined();
     nothingStored(t);
   });
 
@@ -235,6 +240,8 @@ describe("when creating it doesn't go through, nothing is stored", () => {
         "GitHub's answer for the new run App was missing its details: nothing was stored.",
       );
       expect(error?.message).toContain("delete it from your GitHub Apps");
+      expect(t.pages[0]?.closed).toBe(true);
+      expect(t.pages[0]?.closedWith).toBeUndefined();
       nothingStored(t);
     });
 
@@ -305,7 +312,9 @@ describe("installing it", () => {
     expect((await t.run()).state).toBe("installed");
     expect(t.appRequests).toHaveLength(4);
     expect(t.out().split("It isn't installed on octo-cat yet.").length - 1).toBe(1);
-    expect(t.out()).toContain("Waiting for you to click Install on GitHub · Enter checks now · s skips");
+    // The keys are a line of their own, before the status, so a narrow terminal can't cut them off.
+    expect(t.out()).toContain("Press Enter to check now, or s to skip.\nWaiting for you to click Install on GitHub\n");
+    expect(t.out()).toContain("It isn't installed on octo-cat yet.\nChecking again every few seconds\n");
   });
 
   test("the first check says nothing: it comes before anything could be installed", async () => {

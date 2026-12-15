@@ -177,7 +177,7 @@ describe("main", () => {
   test("with no terminal, the run App is left and the last lines carry on from making it", async () => {
     const t = io([undefined, undefined, undefined]);
     expect(await main(["--yes"], { ...t.fake, runApp: runAppPieces(["octo-cat"], { terminal: false }) })).toBe(0);
-    expect(t.out()).toContain("Making the run App needs a terminal to confirm in, so it was left for now.");
+    expect(t.out()).toContain("Making the run App needs a terminal to follow its install in, so it was left for now.");
     expect(t.out()).toContain("Still by hand for now: the run App, its key, the first run and its approval");
     expect(t.out()).toContain("#step-4-create-your-github-app");
   });
@@ -237,11 +237,27 @@ describe("main with sign-in", () => {
     expect(t.out()).toContain("Your dashboard's Settings offers Sign in once a run has published it.");
   });
 
-  test("left out of the run (no pieces): nothing said about it", async () => {
+  test("left out of the run (no pieces): only its step heading and a left-for-later note", async () => {
     const t = io(["", ""]);
     expect(await main([], t.fake)).toBe(0);
+    expect(t.out()).toContain("[3/4] Sign-in\nLeft for later.\n");
     expect(t.out()).not.toContain("Settings");
     expect(t.out()).not.toContain("Sign in");
+  });
+
+  test("the four steps' headings, in order, each part left for by hand noted under its own", async () => {
+    const t = io(["", ""]);
+    expect(await main([], t.fake)).toBe(0);
+    const out = t.out();
+    const at = ["[1/4] Your repo", "[2/4] The run App", "[3/4] Sign-in", "[4/4] The first run"].map((h) =>
+      out.indexOf(`${h}\n`),
+    );
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const left = "Left for by hand: see the setup guide at the end.";
+    expect(out).toContain(`[2/4] The run App\n${left}\n`);
+    expect(out).toContain(`[4/4] The first run\n${left}\n`);
+    expect(out).toContain("Done so far\n");
   });
 });
 
@@ -280,6 +296,9 @@ describe("main with the first run", () => {
     expect(t.out()).toContain("Still by hand for now: the cards on your profile.");
     expect(t.out()).toContain("#step-8-put-the-cards-on-your-profile");
     expect(t.out()).not.toContain("the daily run fails");
+    // Every part ran: the ending is Done, and no step says it was left for by hand.
+    expect(t.out()).toContain("\nDone\n");
+    expect(t.out()).not.toContain("Left for by hand");
   });
 
   test("not started when the run App was left: the first run is left too", async () => {

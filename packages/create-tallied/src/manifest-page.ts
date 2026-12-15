@@ -5,11 +5,13 @@
 // and the state it was given, and the code is taken only with that state, once. Nothing else is served. The browser that
 // brought the code waits for the answer until the caller closes the page, which sends it on to the new App's install
 // page (only an address of that shape) or says to go back to the terminal, so the flow stays in one tab; the wait is
-// cut short after HOLD_MS. The server stops once that answer is sent or the time runs out (closing twice is harmless).
+// cut short after HOLD_MS. The server stops once that answer is sent, the browser gives up waiting, or the time runs
+// out (closing twice is harmless). The pages' look comes from Tallied's tokens (page-style.ts).
 // The code it takes still has to come back as this person's App with the permissions asked for (app-manifest.ts).
 
 import { createServer, type ServerResponse } from "node:http";
 import { CODE_SHAPE, type ManifestPage } from "./app-manifest.ts";
+import { pageStyle } from "./page-style.ts" with { type: "macro" };
 
 /** How long to wait for the person to confirm the App in their browser. */
 export const WAIT_MS = 15 * 60_000;
@@ -32,16 +34,8 @@ export function escapeHtml(text: string): string {
     .replaceAll(">", "&gt;");
 }
 
-/** The pages' look: a small centred card, light or dark as the system is. */
-const STYLE = [
-  "<style>",
-  ":root{color-scheme:light dark;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}",
-  "body{margin:0;min-height:100vh;display:grid;place-items:center;background:Canvas;color:CanvasText}",
-  "main{max-width:26rem;padding:2rem;border:1px solid color-mix(in srgb,CanvasText 15%,transparent);border-radius:12px;text-align:center}",
-  "h1{font-size:1.1rem;margin:0 0 .5rem}p{margin:.5rem 0;line-height:1.5;opacity:.8}",
-  "button{margin-top:1rem;font:inherit;padding:.5rem 1rem;border-radius:8px;border:0;background:#1f883d;color:#fff;cursor:pointer}",
-  "</style>",
-].join("");
+/** The pages' look, from the token file at build time. */
+const STYLE = pageStyle();
 
 function shell(title: string, content: string): string {
   return [
@@ -71,6 +65,12 @@ export function startPage(manifest: Record<string, unknown>, state: string): str
 const DONE_PAGE = shell(
   "Tallied: back to your terminal",
   "<h1>Done here</h1><p>Go back to your terminal to carry on. You can close this tab.</p>",
+);
+
+/** For a callback that came again (a reload, a link already used) or without its state. */
+const USED_PAGE = shell(
+  "Tallied: link already used",
+  "<h1>This link was already used</h1><p>Go back to your terminal: it says what happens next.</p>",
 );
 
 const HEADERS = {
@@ -111,10 +111,17 @@ export function manifestPage(waitMs = WAIT_MS, holdMs = HOLD_MS): ManifestPage {
           if (url.pathname !== "/callback") return send(res, 404, "");
           const given = url.searchParams.get("code");
           if (taken || url.searchParams.get("state") !== state || given === null || !CODE_SHAPE.test(given))
-            return send(res, 400, "");
+            return send(res, 400, USED_PAGE);
           taken = true;
           clearTimeout(timer);
           held = res;
+          // A browser that gives up on the wait (its tab closed or reloaded) leaves nothing to answer: the server stops
+          // as soon as the page is closed, or now if it already was.
+          res.once("close", () => {
+            if (held !== res) return;
+            held = undefined;
+            if (closed) stop();
+          });
           holdTimer = setTimeout(() => close(), holdMs);
           resolveCode(given);
         });
@@ -122,18 +129,18 @@ export function manifestPage(waitMs = WAIT_MS, holdMs = HOLD_MS): ManifestPage {
           rejectCode(new Error("timed out"));
           close();
         }, waitMs);
+        function stop() {
+          server.close();
+          server.closeAllConnections();
+        }
         function close(next?: string) {
           if (closed) return;
           closed = true;
           clearTimeout(timer);
           clearTimeout(holdTimer);
-          const stop = () => {
-            server.close();
-            server.closeAllConnections();
-          };
           const res = held;
           held = undefined;
-          if (res === undefined || res.writableEnded) return stop();
+          if (res === undefined || res.writableEnded || res.destroyed) return stop();
           res.on("finish", stop);
           res.on("close", stop);
           if (next !== undefined && INSTALL_PAGE.test(next)) {
