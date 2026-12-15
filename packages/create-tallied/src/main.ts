@@ -4,21 +4,24 @@
 //
 // (npm keeps options before `--` for itself.) A name given on the command line isn't asked for; --yes takes the
 // defaults for anything not given, as does a run with no terminal to ask in. --timezone=<zone> works too. Making the
-// run App needs a terminal to confirm in and a browser, --yes or not; with no terminal that step is left, and the last
-// lines say where the guide carries on.
+// run App needs a browser, and a terminal for its install wait's keys, --yes or not; with no terminal that step is
+// left, and the last lines say where the guide carries on. Where NO_COLOR, TERM=dumb or CI is set, the wait's spinner
+// holds still (ui.ts).
 
 import { createInterface } from "node:readline/promises";
-import type { Ask } from "./app-manifest.ts";
+import type { Ask, Key } from "./app-manifest.ts";
 import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
 import type { FirstRunIo } from "./first-run.ts";
 import { type Answer, type Api, ghApi, type Method, run } from "./github.ts";
 import { CARDS_STEP, FIRST_RUN, INSTALL_STEP, NEXT_STEP } from "./guide.ts";
+import { readKey } from "./keys.ts";
 import { manifestPage } from "./manifest-page.ts";
 import type { RunAppIo } from "./run-app.ts";
 import type { SignInIo } from "./sign-in.ts";
 import { setUp } from "./steps.ts";
-import { realCloudflare } from "./wrangler.ts";
+import { motionOn, question, type Say, type StartStatus, terminal } from "./ui.ts";
+import { colourOn, realCloudflare } from "./wrangler.ts";
 
 export interface Options {
   readonly name?: string;
@@ -73,13 +76,13 @@ export function isTimezone(zone: string): boolean {
 export interface Io {
   /** Asks a question and returns the answer, or undefined when there's no terminal to ask in. */
   readonly ask: Ask;
-  readonly say: (line: string) => void;
+  readonly say: Say;
   readonly api: Api;
   readonly localZone: () => string;
   /** Whether gh is installed. */
   readonly hasGh: () => Promise<boolean>;
   /** What creating the run App needs beyond the API (run-app.ts); left out, the run App is left for by hand. */
-  readonly runApp?: Omit<RunAppIo, "api" | "say" | "ask">;
+  readonly runApp?: Omit<RunAppIo, "api" | "say">;
   /** What setting up sign-in needs beyond the API (sign-in.ts); left out, sign-in is left for later. */
   readonly signIn?: Omit<SignInIo, "api" | "say" | "ask">;
   /** What the first run needs beyond the API (first-run.ts); left out, the first run is left for by hand. */
@@ -90,17 +93,18 @@ export interface Io {
 export async function main(args: readonly string[], io: Io): Promise<number> {
   const parsed = parseArgs(args);
   if (!parsed.ok) {
-    io.say(parsed.problem);
+    io.say(parsed.problem, "fail");
     return 1;
   }
   const { options } = parsed;
   if (!(await io.hasGh())) {
     io.say(
       "Tallied sets up through GitHub's CLI, gh. Install it (https://cli.github.com), run `gh auth login`, then run this again.",
+      "fail",
     );
     return 1;
   }
-  io.say("Tallied: sets up a repo in your GitHub account that publishes your stats every day.");
+  io.say("Tallied · sets up a repo in your GitHub account that publishes your stats every day", "title");
   const name = await choose(io, options, options.name, `Repo name (${DEFAULT_NAME}): `, DEFAULT_NAME, nameProblem);
   if (name === undefined) return 1;
   const local = io.localZone();
@@ -116,13 +120,13 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
       name,
       timezone: zone,
       say: io.say,
-      ...(io.runApp === undefined ? {} : { runApp: { ...io.runApp, ask: io.ask } }),
+      ...(io.runApp === undefined ? {} : { runApp: io.runApp }),
       ...(io.signIn === undefined ? {} : { signIn: { ...io.signIn, ask: io.ask } }),
       ...(io.firstRun === undefined ? {} : { firstRun: { ...io.firstRun, ask: io.ask } }),
     });
-    io.say("");
-    io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
     const ran = done.firstRun === "published";
+    io.say(ran ? "Done" : "Done so far", "step");
+    io.say(`${done.repo} publishes your stats every day: ${done.site}`, "ok");
     const [left, next] = ran
       ? [undefined, CARDS_STEP]
       : done.runApp === "installed"
@@ -130,17 +134,21 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
         : done.runApp === "stored"
           ? ["installing the run App if you haven't, then the first run and its approval", INSTALL_STEP]
           : ["the run App, its key, the first run and its approval", NEXT_STEP];
+    if (done.signIn === "declined" || done.signIn === "skipped")
+      io.say("Sign-in isn't set up, so Settings stays read-only: running this again offers it.", "note");
+    else if (done.signIn !== "left")
+      io.say("Your dashboard's Settings offers Sign in once a run has published it.", "ok");
+    if (!ran)
+      io.say(
+        "Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.",
+        "warn",
+      );
     io.say(`Still by hand for now: ${left === undefined ? "" : `${left}, then `}the cards on your profile.`);
     io.say(`Carry on from Tallied's setup guide, ${next.title}: ${next.url}`);
-    if (done.signIn === "declined" || done.signIn === "skipped")
-      io.say("Sign-in isn't set up, so Settings stays read-only: running this again offers it.");
-    else if (done.signIn !== "left") io.say("Settings offers Sign in once a run has published the dashboard.");
-    if (!ran)
-      io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
     return 0;
   } catch (error) {
     if (!(error instanceof SetupError)) throw error;
-    io.say(error.message);
+    io.say(error.message, "fail");
     if (error.retry)
       io.say("Nothing done so far is undone; once that's fixed, running this again carries on from there.");
     return 1;
@@ -164,28 +172,48 @@ async function choose(
     }
     const wrong = problem(value);
     if (wrong === undefined) return value;
-    io.say(wrong);
+    io.say(wrong, "warn");
     if (given !== undefined || options.yes) return undefined;
   }
 }
 
 /** The real terminal and GitHub. */
 export function realIo(): Io {
+  const colour = colourOn(process.stdout.isTTY, process.env);
+  const screen = terminal({
+    write: (text) => process.stdout.write(text),
+    // A TERM=dumb terminal can't redraw a line in place either: it gets status lines as plain lines, as a log does.
+    isTTY: process.stdout.isTTY === true && process.env.TERM !== "dumb",
+    colour,
+    motion: motionOn(process.env),
+    columns: () => process.stdout.columns || 80,
+  });
+  const status: StartStatus = screen.status;
+  // Ctrl-C during a key read: end the status line's row, so the shell's prompt starts on its own, then stop.
+  const key: Key = (signal) =>
+    readKey(process.stdin, signal, () => {
+      process.stdout.write("\n");
+      process.kill(process.pid, "SIGINT");
+    });
+  const isTerminal = process.stdin.isTTY === true;
   return {
-    async ask(question, signal) {
+    async ask(text, signal) {
       if (!process.stdin.isTTY) return undefined;
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try {
-        return await rl.question(question, signal === undefined ? {} : { signal });
+        return await rl.question(question(text, colour), signal === undefined ? {} : { signal });
       } finally {
         rl.close();
       }
     },
-    say: (line) => process.stdout.write(`${line}\n`),
+    say: screen.say,
     api: ghApi(),
     localZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     hasGh: async () => (await run("gh", ["--version"])).code === 0,
     runApp: {
+      terminal: isTerminal,
+      key,
+      status,
       open: openInBrowser,
       page: manifestPage(),
       // The value goes to gh on stdin, never as an argument, so it isn't in the process list.
@@ -197,6 +225,7 @@ export function realIo(): Io {
     },
     firstRun: {
       wait,
+      status,
       now: () => new Date(),
       fetchSite: async (url) => {
         const reply = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
@@ -208,6 +237,8 @@ export function realIo(): Io {
       },
     },
     signIn: {
+      key,
+      status,
       open: openInBrowser,
       page: manifestPage(),
       cloudflare: realCloudflare({

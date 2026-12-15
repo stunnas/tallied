@@ -4,6 +4,11 @@
 // it current), and only when someone sets up sign-in is it installed, with `npm ci --ignore-scripts` into a new private
 // folder that's removed at the end, so no install script runs and a setup without sign-in downloads nothing.
 //
+// One package in that tree is overridden: wrangler 4.169.1's miniflare asks for ws 8.21.0 exactly, which has a memory
+// exhaustion advisory (unbounded automatic pongs, fixed in 8.23.0), and every wrangler whose miniflare has the fix was
+// under two weeks old. The override, "ws@8.21.0": "8.23.1", replaces only that exact request, so it does nothing once a
+// newer wrangler asks for another ws; a test then fails, saying to remove it.
+//
 // Each run of wrangler starts in another new private folder holding only the Worker's source and its config, so no
 // .env or wrangler config from wherever the command was started can change what it does. npm and wrangler get only the
 // environment variables in PASSED_ON (paths, temp folders, locale, proxies, CA certificates; wranglerEnv): never a
@@ -231,9 +236,12 @@ function keptStyle(sequence: string): boolean {
     );
 }
 
-/** Whether output can show colour: it goes to a terminal, and NO_COLOR isn't set to anything. */
+/**
+ * Whether output can show colour: it goes to a terminal that reads escape codes (not TERM=dumb, such as Emacs' shell),
+ * and NO_COLOR isn't set to anything.
+ */
 export function colourOn(isTTY: boolean | undefined, env: NodeJS.ProcessEnv): boolean {
-  return isTTY === true && (env.NO_COLOR ?? "") === "";
+  return isTTY === true && env.TERM !== "dumb" && (env.NO_COLOR ?? "") === "";
 }
 
 /**
@@ -284,7 +292,7 @@ export interface WranglerHost {
   /** How to run npm with these arguments, or undefined when it can't start here. */
   readonly npm: (args: readonly string[]) => [string, string[]] | undefined;
   readonly env: NodeJS.ProcessEnv;
-  /** Whether what's printed can show colour: a terminal, and NO_COLOR not set. */
+  /** Whether what's printed can show colour, as colourOn decides: a terminal, not TERM=dumb, NO_COLOR not set. */
   readonly colour: boolean;
 }
 

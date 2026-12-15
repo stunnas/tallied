@@ -11,7 +11,9 @@ import { generateKeyPairSync } from "node:crypto";
 import { publish } from "@tallied/core";
 import { readConfig } from "@tallied/core/read-config";
 import { collected } from "@tallied/core/test-data";
+import type { Key } from "./app-manifest.ts";
 import type { Answer, Api, Method } from "./github.ts";
+import type { StartStatus } from "./ui.ts";
 
 export interface FakeEnv {
   custom: boolean;
@@ -247,4 +249,46 @@ export function publishedFor(configText: string): string {
   const parsed = readConfig(configText);
   if (!parsed.ok) throw new Error("tallied.yml doesn't read");
   return JSON.stringify(publish(collected([], []), parsed.value));
+}
+
+/**
+ * Keys from a script, as awaitInstall reads them: "skip" skips, undefined is no terminal, anything else is Enter. Once
+ * the script runs out, it waits until its signal stops it, as a terminal nobody types in does.
+ */
+export function scriptedKey(answers: (string | undefined)[]): Key {
+  return (signal) => {
+    if (answers.length > 0) {
+      const answer = answers.shift();
+      return Promise.resolve(answer === undefined ? undefined : answer.trim() === "skip" ? "skip" : "check");
+    }
+    return new Promise((resolve) => signal.addEventListener("abort", () => resolve(undefined), { once: true }));
+  };
+}
+
+/** How many status lines are showing: started and not yet stopped. */
+export interface Statuses {
+  running: number;
+}
+
+/**
+ * A status line as a log shows it: each new text once, in `lines`, as said outside a terminal. `statuses` counts the
+ * ones still showing, so a test can check every status is stopped however the step ended.
+ */
+export function loggedStatus(lines: string[], statuses: Statuses = { running: 0 }): StartStatus {
+  return (text) => {
+    let last = text;
+    let stopped = false;
+    statuses.running++;
+    lines.push(text);
+    return {
+      update: (next) => {
+        if (next !== last) lines.push(next);
+        last = next;
+      },
+      stop: () => {
+        if (!stopped) statuses.running--;
+        stopped = true;
+      },
+    };
+  };
 }
