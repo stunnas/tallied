@@ -9,6 +9,7 @@
     "./read-config": "./src/schema/read-config.ts",
     "./edit-config": "./src/schema/edit-config.ts",
     "./pages-site": "./src/pages-site.ts",
+    "./read-data-file": "./src/schema/read-data-file.ts",
     "./widening": "./src/publish/widening.ts"
   },
   "dependencies": {
