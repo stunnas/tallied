@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { FakeGitHub, publishedFor } from "./fake-github.ts";
-import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs } from "./main.ts";
+import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs, staysOnSite } from "./main.ts";
 
 /** A terminal that answers from a list (undefined: no terminal), and GitHub in memory. */
 function io(answers: (string | undefined)[] = [], gh = true) {
@@ -296,5 +296,22 @@ describe("browserCommand", () => {
       "-x",
     ])
       expect(browserCommand(url, "linux")).toBeUndefined();
+  });
+});
+
+describe("staysOnSite", () => {
+  const asked = "https://octo-cat.github.io/stats/tallied.json?run=1";
+
+  test("an answer not redirected, or redirected within the site over HTTPS, is used", () => {
+    expect(staysOnSite(asked, "")).toBe(true);
+    expect(staysOnSite(asked, asked)).toBe(true);
+    expect(staysOnSite(asked, "https://octo-cat.github.io/stats/other/tallied.json")).toBe(true);
+  });
+
+  test("one that ended on another host, or off HTTPS, isn't", () => {
+    expect(staysOnSite(asked, "https://evil.example/tallied.json")).toBe(false);
+    expect(staysOnSite(asked, "https://other.github.io/stats/tallied.json")).toBe(false);
+    expect(staysOnSite(asked, "http://octo-cat.github.io/stats/tallied.json")).toBe(false);
+    expect(staysOnSite("http://octo-cat.github.io/stats/tallied.json", "")).toBe(false);
   });
 });

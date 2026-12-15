@@ -200,10 +200,7 @@ export function realIo(): Io {
       now: () => new Date(),
       fetchSite: async (url) => {
         const reply = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
-        // A redirect may move within the site, never off its host or off HTTPS, as the run's own read refuses.
-        const asked = new URL(url);
-        const landed = new URL(reply.url === "" ? url : reply.url);
-        if (landed.protocol !== "https:" || landed.host !== asked.host) {
+        if (!staysOnSite(url, reply.url)) {
           await reply.body?.cancel();
           throw new Error("redirected off the site");
         }
@@ -228,6 +225,16 @@ export function realIo(): Io {
       wait,
     },
   };
+}
+
+/**
+ * Whether an answer for `asked` that ended at `landed` (empty when it wasn't redirected) can be used: only from the
+ * same host, over HTTPS, as the run's own read of the site refuses anything else.
+ */
+export function staysOnSite(asked: string, landed: string): boolean {
+  const from = new URL(asked);
+  const to = new URL(landed === "" ? asked : landed);
+  return to.protocol === "https:" && from.protocol === "https:" && to.host === from.host;
 }
 
 /** Waits, ending early when the signal is aborted. */

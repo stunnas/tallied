@@ -13,7 +13,7 @@
 // name the run it started, it's the newest one started by hand since, by the owner, on the default branch.
 
 import { readConfig } from "@tallied/core/read-config";
-import { readDataFile } from "@tallied/core/read-data-file";
+import { MAX_DATA_FILE_BYTES, readDataFile } from "@tallied/core/read-data-file";
 import { type ApprovedSettings, describeChange, wideningChanges } from "@tallied/core/widening";
 import type { Ask, Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
@@ -37,14 +37,14 @@ export const FIND_RUN_MS = 5_000;
 export const FIND_RUN_TRIES = 6;
 
 /** Statuses worth asking again for: GitHub busy or limiting. */
-const PASSING = (status: number) => status === 429 || status >= 500;
+const RETRYABLE = (status: number) => status === 429 || status >= 500;
 
 export interface FirstRunIo {
   readonly api: Api;
   readonly say: (line: string) => void;
   readonly ask: Ask;
   readonly wait: Wait;
-  /** Reads a file from the site, refusing a redirect off its HTTPS host: its status and text. May reject. */
+  /** Reads a file from the site, never using an answer from off its HTTPS host: its status and text. May reject. */
   readonly fetchSite: (url: string) => Promise<{ readonly status: number; readonly text: string }>;
   readonly now: () => Date;
 }
@@ -108,6 +108,7 @@ export async function firstRun(
         io.say(`Published: ${site}`);
         return "published";
       }
+      last = now.published ? "it still showed the settings from before the run" : "it isn't published yet";
     } catch (error) {
       if (error instanceof SetupError) last = error.message;
       else throw error;
@@ -144,6 +145,9 @@ async function published(io: FirstRunIo, site: string, cacheKey: string): Promis
   }
   if (reply.status === 404) return { published: false };
   if (reply.status !== 200) throw new SetupError(`${shown} answered ${reply.status}: run this again in a minute.`);
+  // The run's baseline refuses a file over this size, so a reply that large isn't one it would read.
+  if (reply.text.length > MAX_DATA_FILE_BYTES)
+    throw new SetupError(`${shown} is over ${MAX_DATA_FILE_BYTES} bytes, more than a run reads.`);
   const read = readDataFile(reply.text);
   if (!read.ok)
     throw new SetupError(
@@ -216,7 +220,7 @@ async function followRun(io: FirstRunIo, repo: string, run: Started): Promise<st
   for (let tries = 0; tries < RUN_POLL_TRIES; tries++) {
     if (tries > 0) await io.wait(RUN_POLL_MS);
     const read: Answer = await io.api("GET", `repos/${repo}/actions/runs/${run.id}`);
-    if (PASSING(read.status)) continue;
+    if (RETRYABLE(read.status)) continue;
     if (read.status !== 200)
       throw new SetupError(`GitHub didn't say how the run is going (${reason(read)}): follow it at ${run.url}`);
     if (field(read.body, "status") === "completed") {

@@ -9,7 +9,7 @@
 // Usage: bun packages/create-tallied/scripts/build.ts (from the repo root)
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { packageNotices } from "../../action/scripts/notices.ts";
+import { INLINED, packageNotices, VENDORED } from "../../action/scripts/notices.ts";
 import { WORKER_SOURCE } from "../src/carried.ts";
 
 const result = await Bun.build({
@@ -33,21 +33,25 @@ const { notices, packages } = packageNotices(
   bundle,
   (path) => /^(packages|template)\//.test(path) || workerLines.has(path),
 );
-/** Third-party files kept in this repo that the bundle may hold, each with the license file that covers it. */
-const VENDORED = [
-  {
-    file: "packages/core/src/languages/linguist-languages.json",
-    name: "GitHub Linguist language data",
-    license: "packages/core/src/languages/LINGUIST-LICENSE",
-  },
-];
+// Every third-party file kept in this repo that the bundle holds, from the same lists the Action's build credits, so a
+// future import of one can't ship without its notice; and inlined wasm without its module means the comments changed.
 const vendored = VENDORED.filter((v) => bundle.includes(`\n// ${v.file}\n`)).map(
   (v) => `${v.name} (${v.file})\n\n${readFileSync(v.license, "utf8").trim()}\n`,
 );
+const inlined = INLINED.filter((i) => bundle.includes(`\n// ${i.module}\n`)).map(
+  (i) => `${i.name} (inlined into ${i.module})\n\n${readFileSync(i.license, "utf8").trim()}\n`,
+);
+if (bundle.includes("AGFzbQ") && inlined.length === 0) {
+  console.error("The bundle holds inlined wasm but no INLINED module: check Bun's module comments.");
+  process.exit(1);
+}
 writeFileSync(
   "packages/create-tallied/dist/THIRD-PARTY-LICENSES.txt",
-  ["Third-party code bundled into dist/index.js, with each part's license.\n", ...notices, ...vendored].join(
-    `\n${"-".repeat(80)}\n\n`,
-  ),
+  [
+    "Third-party code bundled into dist/index.js, with each part's license.\n",
+    ...notices,
+    ...vendored,
+    ...inlined,
+  ].join(`\n${"-".repeat(80)}\n\n`),
 );
-console.log(`Wrote its license notices: ${packages} package(s) and ${vendored.length} vendored file(s).`);
+console.log(`Wrote its license notices: ${packages} package(s) and ${vendored.length + inlined.length} other part(s).`);
