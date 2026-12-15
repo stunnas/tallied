@@ -116,6 +116,21 @@ timezone: America/New_York
 Days, hours, streaks and the Rhythm card follow it. Until you set one, everything counts in UTC. (Contributions
 elsewhere, work GitHub counts that no source reads, always count by UTC day, since that's how GitHub gives them.)
 
+### When it publishes
+
+```yaml
+schedule:
+  hour: 22
+```
+
+Your stats publish once a day, from this hour in your time zone (06:00 until you set one). The template's workflow
+wakes every hour and publishes at the first wake after the hour that hasn't published since, so a wake GitHub starts
+late or skips is caught up by the next; the others stop after one short job. That costs nothing on a public repo; on a
+private one GitHub counts each job as at least a minute, about 700 minutes a month. To spend less, make the workflow
+wake once a day (its `cron` line, in UTC): it then runs at that time, and the hour here no longer matters. Settings
+changes the hour; it can't change the workflow file, by design. A workflow from before v0.9.0 runs once a day at its own
+time whatever the hour says, until you move it to the template's (the CHANGELOG's v0.9.0 "Update").
+
 ### More than one account
 
 Add an organization's repos as a second source, by your App or by a token ([the setup
@@ -546,6 +561,12 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
   with the Actions bot's address.
 - `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs, and
   the freshness alarm (below) when GitHub paused it for inactivity.
+
+The workflow wakes every hour, and a first job decides whether this wake publishes: `command: due` sets the step output
+`due` to `true` once `tallied.yml`'s `schedule.hour` (in its `timezone`) has come since the site last published, and
+to `true` on any run not started by the schedule, with nothing published yet, or with a `tallied.yml` or site it can't
+read, so the read job says why (`packages/action/src/due.ts`). It needs the config and the workflow's token (`pages:
+read`), no source token, so a wake that isn't due never makes one; the other jobs run only when it's `true`.
 
 A third command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
 read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
