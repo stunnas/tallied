@@ -1667,7 +1667,7 @@ test.describe("Settings", () => {
     expect(saved).toContain("coAuthoredLines: split");
     // The file's own comment, kept as written.
     expect(saved.startsWith("# My Tallied settings.")).toBe(true);
-    expect(commit.branch).toMatch(/^tallied\/settings-\d{8}-\d{6}$/);
+    expect(commit.branch).toMatch(/^tallied-settings-\d{8}-\d{6}$/);
     // Saved: nothing new to save until the draft changes again.
     await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
     await page.getByRole("radio", { name: "Full" }).click();
