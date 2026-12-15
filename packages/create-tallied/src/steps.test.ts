@@ -30,6 +30,7 @@ describe("a first setup", () => {
       site: "https://octo-cat.github.io/stats/",
       runApp: "left",
       signIn: "left",
+      firstRun: "left",
     });
     const repo = github.repos.get("octo-cat/stats");
     expect(repo?.private).toBe(false);

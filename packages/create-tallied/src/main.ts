@@ -11,8 +11,9 @@ import { createInterface } from "node:readline/promises";
 import type { Ask } from "./app-manifest.ts";
 import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
+import type { FirstRunIo } from "./first-run.ts";
 import { type Answer, type Api, ghApi, type Method, run } from "./github.ts";
-import { FIRST_RUN, INSTALL_STEP, NEXT_STEP } from "./guide.ts";
+import { CARDS_STEP, FIRST_RUN, INSTALL_STEP, NEXT_STEP } from "./guide.ts";
 import { manifestPage } from "./manifest-page.ts";
 import type { RunAppIo } from "./run-app.ts";
 import type { SignInIo } from "./sign-in.ts";
@@ -81,6 +82,8 @@ export interface Io {
   readonly runApp?: Omit<RunAppIo, "api" | "say" | "ask">;
   /** What setting up sign-in needs beyond the API (sign-in.ts); left out, sign-in is left for later. */
   readonly signIn?: Omit<SignInIo, "api" | "say" | "ask">;
+  /** What the first run needs beyond the API (first-run.ts); left out, the first run is left for by hand. */
+  readonly firstRun?: Omit<FirstRunIo, "api" | "say" | "ask">;
 }
 
 /** Runs the command; the exit code is 0 when set up, 1 when not. */
@@ -115,21 +118,25 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
       say: io.say,
       ...(io.runApp === undefined ? {} : { runApp: { ...io.runApp, ask: io.ask } }),
       ...(io.signIn === undefined ? {} : { signIn: { ...io.signIn, ask: io.ask } }),
+      ...(io.firstRun === undefined ? {} : { firstRun: { ...io.firstRun, ask: io.ask } }),
     });
     io.say("");
     io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
-    const [left, next] =
-      done.runApp === "installed"
+    const ran = done.firstRun === "published";
+    const [left, next] = ran
+      ? [undefined, CARDS_STEP]
+      : done.runApp === "installed"
         ? ["the first run and its approval", FIRST_RUN]
         : done.runApp === "stored"
           ? ["installing the run App if you haven't, then the first run and its approval", INSTALL_STEP]
           : ["the run App, its key, the first run and its approval", NEXT_STEP];
-    io.say(`Still by hand for now: ${left}, then the cards on your profile.`);
+    io.say(`Still by hand for now: ${left === undefined ? "" : `${left}, then `}the cards on your profile.`);
     io.say(`Carry on from Tallied's setup guide, ${next.title}: ${next.url}`);
     if (done.signIn === "declined" || done.signIn === "skipped")
       io.say("Sign-in isn't set up, so Settings stays read-only: running this again offers it.");
     else if (done.signIn !== "left") io.say("Settings offers Sign in once a run has published the dashboard.");
-    io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
+    if (!ran)
+      io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
     return 0;
   } catch (error) {
     if (!(error instanceof SetupError)) throw error;
@@ -188,6 +195,18 @@ export function realIo(): Io {
       now: () => new Date(),
       wait,
     },
+    firstRun: {
+      wait,
+      now: () => new Date(),
+      fetchSite: async (url) => {
+        const reply = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+        if (!staysOnSite(url, reply.url)) {
+          await reply.body?.cancel();
+          throw new Error("redirected off the site");
+        }
+        return { status: reply.status, text: await reply.text() };
+      },
+    },
     signIn: {
       open: openInBrowser,
       page: manifestPage(),
@@ -206,6 +225,16 @@ export function realIo(): Io {
       wait,
     },
   };
+}
+
+/**
+ * Whether an answer for `asked` that ended at `landed` (empty when it wasn't redirected) can be used: only from the
+ * same host, over HTTPS, as the run's own read of the site refuses anything else.
+ */
+export function staysOnSite(asked: string, landed: string): boolean {
+  const from = new URL(asked);
+  const to = new URL(landed === "" ? asked : landed);
+  return to.protocol === "https:" && from.protocol === "https:" && to.host === from.host;
 }
 
 /** Waits, ending early when the signal is aborted. */

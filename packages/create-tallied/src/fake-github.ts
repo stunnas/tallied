@@ -1,6 +1,6 @@
 // GitHub in memory, for the setup's tests: one account, its repos, and every write made. It answers the requests the
 // setup makes the way GitHub's REST API does, as far as the setup reads them: a repo's full_name, owner and default
-// branch; 404 for an empty repo's root and a missing file; 422 for a file that's already there; Pages' 201 and 204;
+// branch; a file's content (base64), 404 for an empty repo's root and a missing file; 422 for a file that's already there; Pages' 201 and 204;
 // an environment's protection rules; and branch policies that need custom policies on (404 otherwise) and refuse a
 // duplicate (303); environment variables (GET 200/404, POST 201, 409 when there) and secrets (GET 200/404, never a
 // value); repository variables (GET 200/404, POST 201, 409 when there); and an App manifest conversion (POST 201 with
@@ -8,6 +8,9 @@
 // `fail` makes one request answer with an error instead, for the failure paths.
 
 import { generateKeyPairSync } from "node:crypto";
+import { publish } from "@tallied/core";
+import { readConfig } from "@tallied/core/read-config";
+import { collected } from "@tallied/core/test-data";
 import type { Answer, Api, Method } from "./github.ts";
 
 export interface FakeEnv {
@@ -137,7 +140,10 @@ export class FakeGitHub {
     }
     if (rest.startsWith("contents/")) {
       const file = rest.slice("contents/".length);
-      if (method === "GET") return repo.files.has(file) ? ok(200, {}) : notFound;
+      if (method === "GET") {
+        const text = repo.files.get(file);
+        return text === undefined ? notFound : ok(200, { content: Buffer.from(text).toString("base64") });
+      }
       if (repo.files.has(file)) return ok(422, { message: 'Invalid request.\n\n"sha" wasn\'t supplied.' });
       repo.files.set(file, Buffer.from(String(b.content), "base64").toString());
       return ok(201, {});
@@ -234,4 +240,11 @@ export function scriptedAsk(answers: (string | undefined)[]) {
     if (signal === undefined) return Promise.resolve(undefined);
     return new Promise((resolve) => signal.addEventListener("abort", () => resolve(undefined), { once: true }));
   };
+}
+
+/** The tallied.json a run publishes once everything in this tallied.yml text is approved, as core writes it. */
+export function publishedFor(configText: string): string {
+  const parsed = readConfig(configText);
+  if (!parsed.ok) throw new Error("tallied.yml doesn't read");
+  return JSON.stringify(publish(collected([], []), parsed.value));
 }

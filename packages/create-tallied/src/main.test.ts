@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { FakeGitHub } from "./fake-github.ts";
-import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs } from "./main.ts";
+import { FakeGitHub, publishedFor } from "./fake-github.ts";
+import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs, staysOnSite } from "./main.ts";
 
 /** A terminal that answers from a list (undefined: no terminal), and GitHub in memory. */
 function io(answers: (string | undefined)[] = [], gh = true) {
@@ -232,6 +232,52 @@ describe("main with sign-in", () => {
   });
 });
 
+describe("main with the first run", () => {
+  test("published: the last lines carry on from the cards, with no warning about failing runs", async () => {
+    const t = io(["", "", "", ""]);
+    const pieces = {
+      open: async () => {},
+      page: {
+        async start(_state: string, manifest: (redirectUrl: string) => Record<string, unknown>) {
+          manifest("http://127.0.0.1:1/callback");
+          return { url: "http://127.0.0.1:1/", code: Promise.resolve("the-code"), close: () => {} };
+        },
+      },
+      setSecret: async () => true,
+      appApi: async () => ({ status: 200, headers: new Map(), body: [{ account: { login: "octo-cat" } }] }),
+      now: () => new Date(),
+      wait: async () => {},
+    };
+    // The site already has the settings everything in the new tallied.yml needs: nothing waits, nothing is started.
+    const fetchSite = async () => ({
+      status: 200,
+      text: publishedFor(t.github.repos.get("octo-cat/stats")?.files.get("tallied.yml") ?? ""),
+    });
+    expect(
+      await main([], {
+        ...t.fake,
+        runApp: pieces,
+        firstRun: { wait: async () => {}, now: () => new Date(), fetchSite },
+      }),
+    ).toBe(0);
+    expect(t.out()).toContain("Your site is published, with nothing waiting for approval.");
+    expect(t.out()).toContain("Still by hand for now: the cards on your profile.");
+    expect(t.out()).toContain("#step-8-put-the-cards-on-your-profile");
+    expect(t.out()).not.toContain("the daily run fails");
+  });
+
+  test("not started when the run App was left: the first run is left too", async () => {
+    const t = io([undefined, undefined, undefined]);
+    const fetchSite = async () => {
+      throw new Error("not reached");
+    };
+    expect(
+      await main(["--yes"], { ...t.fake, firstRun: { wait: async () => {}, now: () => new Date(), fetchSite } }),
+    ).toBe(0);
+    expect(t.out()).toContain("the first run and its approval");
+  });
+});
+
 describe("browserCommand", () => {
   test("opens https and the page on 127.0.0.1, with the address as one argument, by platform", () => {
     const url = "https://github.com/apps/x/installations/new";
@@ -250,5 +296,22 @@ describe("browserCommand", () => {
       "-x",
     ])
       expect(browserCommand(url, "linux")).toBeUndefined();
+  });
+});
+
+describe("staysOnSite", () => {
+  const asked = "https://octo-cat.github.io/stats/tallied.json?run=1";
+
+  test("an answer not redirected, or redirected within the site over HTTPS, is used", () => {
+    expect(staysOnSite(asked, "")).toBe(true);
+    expect(staysOnSite(asked, asked)).toBe(true);
+    expect(staysOnSite(asked, "https://octo-cat.github.io/stats/other/tallied.json")).toBe(true);
+  });
+
+  test("one that ended on another host, or off HTTPS, isn't", () => {
+    expect(staysOnSite(asked, "https://evil.example/tallied.json")).toBe(false);
+    expect(staysOnSite(asked, "https://other.github.io/stats/tallied.json")).toBe(false);
+    expect(staysOnSite(asked, "http://octo-cat.github.io/stats/tallied.json")).toBe(false);
+    expect(staysOnSite("http://octo-cat.github.io/stats/tallied.json", "")).toBe(false);
   });
 });

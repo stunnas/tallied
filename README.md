@@ -296,6 +296,18 @@ Node 22.12 or later:
 A run that finds `TALLIED_SIGN_IN_URL` set skips sign-in. One that stops after making the App says what to do with it:
 usually to delete it before running the command again, since a new run makes a new App.
 
+Last, once the run App's key is stored, it does the first run and its approval in one run, not the guide's two. It
+works out what's waiting for approval with the core it was built with, as the run and the dashboard do
+(`tallied.yml` against the approved settings in the site's published `tallied.json`, read with the run's own
+data-file reader, none on a first run), lists it by its place in `tallied.yml`, and on a yes starts the workflow with
+**Approve waiting changes** ticked, through your `gh` login, so the run approves as the repo's owner. The run approves
+everything waiting by the rule of the Action version your workflow pins, which may count differently from the
+command's list, so the question asks to approve everything waiting. The run is also the end-to-end check: if the run App or a source
+doesn't work, it fails before publishing anything, and the command says so with the run's link. It follows the run
+until it ends (for up to 45 minutes), then reads `tallied.json` again, past Pages' cache, to confirm what it listed is
+now approved. It starts nothing if `tallied.yml` changed after the list was shown, and a site already published with
+nothing waiting is left as it is.
+
 **The live check.** Tests replay saved GitHub answers, so they can't see GitHub change.
 `.github/workflows/live-check.yml` runs every Monday on `main`, and by hand on the branch it's started on, never on a PR
 or a push. It runs the Action's read path against GitHub's real API for one public account (`stunnas`), with the
