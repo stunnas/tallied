@@ -1,7 +1,7 @@
 // How the command's lines look in a terminal. The steps say plain text with a tone (what kind of line it is); this
 // turns it into the line printed: step headings, ✔ for what's done, ! for what needs a look, ✖ for what stopped the
 // setup, faint for side notes only (never for something to act on). Colour only where colourOn allows it (a terminal,
-// NO_COLOR unset); the symbols and layout stay without it, and nothing that matters is in a colour a light theme can
+// not TERM=dumb, NO_COLOR unset); the symbols and layout stay without it, and nothing that matters is in a colour a light theme can
 // wash out: addresses are underlined, warnings bold. Every line is made printable first, so text from GitHub or
 // Cloudflare can't steer the terminal.
 //

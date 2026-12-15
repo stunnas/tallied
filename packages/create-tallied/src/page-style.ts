@@ -3,6 +3,7 @@
 // and card scales, in rem as the dashboard has them. manifest-page.ts imports it as a Bun macro, so the bundle carries
 // only the finished CSS, not the token file or the reader.
 
+// Run only by the build-time macro, so none of render-cards reaches the bundle: never import this file at runtime.
 import { CARD, colors, faceFamilies, type Mode, px, RADIUS, SPACE, STYLES } from "../../render-cards/src/card/theme.ts";
 
 /** A px value in rem, as the dashboard writes it (16px = 1rem). */

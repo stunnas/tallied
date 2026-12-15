@@ -287,7 +287,7 @@ export interface WranglerHost {
   /** How to run npm with these arguments, or undefined when it can't start here. */
   readonly npm: (args: readonly string[]) => [string, string[]] | undefined;
   readonly env: NodeJS.ProcessEnv;
-  /** Whether what's printed can show colour: a terminal, and NO_COLOR not set. */
+  /** Whether what's printed can show colour, as colourOn decides: a terminal, not TERM=dumb, NO_COLOR not set. */
   readonly colour: boolean;
 }
 
