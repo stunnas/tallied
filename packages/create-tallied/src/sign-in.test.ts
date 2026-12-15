@@ -549,38 +549,3 @@ describe("an account with no workers.dev subdomain", () => {
     expect(t.pages).toEqual([]);
   });
 });
-
-describe("an account with no workers.dev subdomain", () => {
-  const noSubdomain = {
-    problem: "Your Cloudflare account has no workers.dev subdomain yet.",
-    noSubdomain: true as const,
-  };
-
-  test("hands over to wrangler in the terminal to register one, then deploys as usual", async () => {
-    const t = setUp({ deploys: [noSubdomain, { url: WORKER }, { url: WORKER }] });
-    expect((await t.run()).state).toBe("installed");
-    expect(t.cf.inTerminal).toHaveLength(1);
-    expect(t.cf.inTerminal[0]?.name).toBe("tallied-sign-in-stats");
-    expect(t.cf.inTerminal[0]?.vars).toEqual(t.cf.deployed[0]?.vars ?? {});
-    expect(t.out()).toContain("has no workers.dev subdomain yet, so wrangler will ask you for one now");
-    expect(t.out()).toContain("pick one you're happy to show");
-    expect(t.variable()).toBe(WORKER);
-  });
-
-  test("a registration that doesn't go through stops before any App", async () => {
-    const t = setUp({ deploys: [noSubdomain], terminalOk: false });
-    expect((await t.run()).error?.message).toBe(
-      "wrangler didn't register a workers.dev subdomain: run this again to try again.",
-    );
-    expect(t.pages).toEqual([]);
-    expect(t.cf.deployed).toHaveLength(1);
-  });
-
-  test("still none after it stops, with the reason", async () => {
-    const t = setUp({ deploys: [noSubdomain, noSubdomain] });
-    expect((await t.run()).error?.message).toBe(
-      "Your Cloudflare account has no workers.dev subdomain yet. Register one in Cloudflare's dashboard (Workers & Pages), then run this again.",
-    );
-    expect(t.pages).toEqual([]);
-  });
-});
