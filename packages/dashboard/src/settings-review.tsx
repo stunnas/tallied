@@ -1,19 +1,13 @@
 // What Review and save shows before saving: the changes in words first (settings-summary.ts), then tallied.yml's
-// lines (settings-diff.ts), in one column or side by side, with only the changes and a few lines around them or the
-// whole file. Within a changed line only the words that changed are marked. Every change is marked by sign and by name,
-// not by colour alone. Side by side needs a tablet's width: on a phone the lines stay in one column whichever is
-// chosen, and a long line wraps. From a tablet's width up, the lines' box is a named region a keyboard can reach, so a
-// long line that runs past its edge can be scrolled to.
+// lines (settings-diff.ts, laid out by settings-diff-rows.ts), in one column or side by side, with only the changes and
+// a few lines around them or the whole file. Within a changed line only the words that changed are marked, as deleted
+// or inserted text. Every change is marked by sign and by name, not by colour alone. Side by side needs a wide screen
+// (the wide breakpoint): narrower, the lines stay in one column whichever is chosen, and a long line wraps. The lines'
+// box is a named region a keyboard can reach at every width, so on a wide screen, where long lines don't wrap, one
+// that runs past its edge can be scrolled to.
 import { useMemo, useState } from "react";
-import {
-  type Cell,
-  type DiffLine,
-  diffParts,
-  type Segment,
-  splitRows,
-  type UnifiedRow,
-  unifiedRows,
-} from "./settings-diff.ts";
+import { type DiffLine, diffParts } from "./settings-diff.ts";
+import { type Cell, type Segment, splitRows, type UnifiedRow, unifiedRows } from "./settings-diff-rows.ts";
 import type { Change } from "./settings-summary.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -32,14 +26,16 @@ function Text({ kind, segments }: { readonly kind: DiffLine["kind"]; readonly se
       <span className="sr-only">{KIND_NAME[kind]}</span>
       {segments.length === 0 || (segments.length === 1 && segments[0]?.text === "") ? " " : null}
       {segments.map((segment, index) =>
-        segment.changed ? (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: a line's segments are rebuilt whole each time.
-            key={index}
-            className={`rounded-sm ${kind === "added" ? "bg-accent text-page" : "bg-border line-through"}`}
-          >
+        segment.changed && kind === "added" ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a line's segments are rebuilt whole each time.
+          <ins key={index} className="rounded-sm bg-accent text-page no-underline">
             {segment.text}
-          </span>
+          </ins>
+        ) : segment.changed ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a line's segments are rebuilt whole each time.
+          <del key={index} className="mark-removed rounded-sm">
+            {segment.text}
+          </del>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: a line's segments are rebuilt whole each time.
           <span key={index}>{segment.text}</span>
@@ -68,7 +64,16 @@ function UnifiedLine({ row }: { readonly row: UnifiedRow }) {
   );
 }
 
-function Side({ cell, label }: { readonly cell: Cell | undefined; readonly label: string }) {
+function Side({
+  cell,
+  label,
+  echo = false,
+}: {
+  readonly cell: Cell | undefined;
+  readonly label: string;
+  /** The same kept line the other side shows: hidden from a screen reader, so it isn't read twice. */
+  readonly echo?: boolean;
+}) {
   if (cell === undefined)
     return (
       <div className="bg-page px-5">
@@ -76,7 +81,7 @@ function Side({ cell, label }: { readonly cell: Cell | undefined; readonly label
       </div>
     );
   return (
-    <div className={`flex gap-3 whitespace-pre px-5 ${ROW[cell.kind]}`}>
+    <div aria-hidden={echo || undefined} className={`flex gap-3 whitespace-pre px-5 ${ROW[cell.kind]}`}>
       <LineNumber value={cell.number} />
       <span aria-hidden="true" className="w-4 shrink-0">
         {SIGN[cell.kind]}
@@ -88,8 +93,9 @@ function Side({ cell, label }: { readonly cell: Cell | undefined; readonly label
 
 const foldedText = (count: number) => (count === 1 ? "1 unchanged line" : `${count} unchanged lines`);
 
-function Summary({ changes, other }: { readonly changes: readonly Change[]; readonly other: boolean }) {
-  const count = changes.length + (other ? 1 : 0);
+function Summary({ changes }: { readonly changes: readonly Change[] }) {
+  // A draft that changes nothing Settings shows still changes the file: that's one change, which the lines show.
+  const count = Math.max(changes.length, 1);
   return (
     <section
       aria-labelledby="review-summary"
@@ -108,10 +114,10 @@ function Summary({ changes, other }: { readonly changes: readonly Change[]; read
             <span className="min-w-0">{change.name}</span>
             {change.from === undefined ? <span className="text-muted">Added</span> : null}
             {change.from !== undefined ? (
-              <span className="rounded-sm bg-border px-2 type-label-mono line-through">
+              <del className="mark-removed rounded-sm px-2 type-label-mono">
                 <span className="sr-only">was </span>
                 {change.from}
-              </span>
+              </del>
             ) : null}
             {change.from !== undefined && change.to !== undefined ? (
               <span aria-hidden="true" className="text-muted">
@@ -128,8 +134,10 @@ function Summary({ changes, other }: { readonly changes: readonly Change[]; read
             )}
           </li>
         ))}
-        {other ? (
-          <li className="type-body text-muted">No setting Settings shows changes: the lines below show what does.</li>
+        {changes.length === 0 ? (
+          <li className="type-body text-muted">
+            This changes nothing Settings shows, such as a comment. The lines below show what changes.
+          </li>
         ) : null}
       </ul>
     </section>
@@ -139,18 +147,21 @@ function Summary({ changes, other }: { readonly changes: readonly Change[]; read
 export function Review({
   lines,
   changes,
-  other,
 }: {
   /** tallied.yml as opened against the draft, line by line. */
   readonly lines: readonly DiffLine[];
+  /** The settings Settings shows that the draft changes, in words; empty when it changes none of them. */
   readonly changes: readonly Change[];
-  /** Whether the text changes with no setting in `changes`: a comment, or a setting Settings doesn't show. */
-  readonly other: boolean;
 }) {
   const [layout, setLayout] = useState<Layout>("unified");
   const [scope, setScope] = useState<Scope>("changes");
+  // Each run's rows, both layouts, worked out once per run and scope rather than on every render: a narrow screen
+  // shows one column even with Split chosen, so Split needs both.
   const parts = useMemo(
-    () => diffParts(lines, scope === "whole" ? Number.POSITIVE_INFINITY : undefined),
+    () =>
+      diffParts(lines, scope === "whole" ? Number.POSITIVE_INFINITY : undefined).map((part) =>
+        "folded" in part ? part : { unified: unifiedRows(part.lines), split: splitRows(part.lines) },
+      ),
     [lines, scope],
   );
   const unified = (
@@ -162,7 +173,7 @@ export function Review({
             {foldedText(part.folded)}
           </li>
         ) : (
-          unifiedRows(part.lines).map((row, rowIndex) => (
+          part.unified.map((row, rowIndex) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are rebuilt whole from the same text each time.
             <UnifiedLine key={`${index} ${rowIndex}`} row={row} />
           ))
@@ -179,11 +190,11 @@ export function Review({
             {foldedText(part.folded)}
           </li>
         ) : (
-          splitRows(part.lines).map((row, rowIndex) => (
+          part.split.map((row, rowIndex) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are rebuilt whole from the same text each time.
             <li key={`${index} ${rowIndex}`} className="grid grid-cols-2">
               <Side cell={row.before} label="As opened" />
-              <Side cell={row.after} label="Your draft" />
+              <Side cell={row.after} label="Your draft" echo={row.after?.kind === "same"} />
             </li>
           ))
         ),
@@ -192,7 +203,7 @@ export function Review({
   );
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <Summary changes={changes} other={other} />
+      <Summary changes={changes} />
       <div className="flex flex-wrap gap-3">
         <div className="hidden wide:flex">
           <ToggleGroup

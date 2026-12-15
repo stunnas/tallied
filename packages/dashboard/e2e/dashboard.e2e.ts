@@ -1926,9 +1926,9 @@ test.describe("Settings", () => {
     await expect(summary).toContainText("Lines in shared commitswas None→now Split");
     await expect(summary).toContainText("Time zonewas America/New_York→now Europe/Berlin");
     const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
-    // In the changed line, the shared "timezone: " and "/" aren't marked; the zone's words are.
-    await expect(lines.locator(".bg-border")).toHaveText(["America", "New_York"]);
-    await expect(lines.locator(".bg-accent")).toHaveText(["Europe", "Berlin"]);
+    // In the changed line, the shared "timezone: " and "/" aren't marked; the zone's words are, as deleted and inserted.
+    await expect(lines.locator("del")).toHaveText(["America", "New_York"]);
+    await expect(lines.locator("ins")).toHaveText(["Europe", "Berlin"]);
   });
 
   test("shows only the changes, or the whole file, in one column or side by side", async ({ page }) => {
@@ -1954,13 +1954,28 @@ test.describe("Settings", () => {
     await expect(lines).toContainText("6 unchanged lines");
   });
 
-  test("on a phone, keeps the lines in one column, wrapped", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
+  test("on a phone, keeps the lines in one column, wrapped, even with Split chosen on a wide screen", async ({
+    page,
+  }) => {
     await signIn(page);
     await page.getByRole("radio", { name: "Split" }).click();
+    // A path long enough to run past a phone's width.
+    await section(page, "Advanced").click();
+    await page.getByLabel("A path to exclude").fill(`${"very-long-folder-name/".repeat(6)}**`);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await section(page, "Sources").click();
     await page.getByRole("button", { name: "Review and save" }).click();
-    await expect(page.getByRole("radiogroup", { name: "How much of the file" })).toBeVisible();
+    await page.getByRole("radiogroup", { name: "Show the lines" }).getByRole("radio", { name: "Split" }).click();
+    const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
+    const splitRow = lines.getByRole("listitem").filter({ hasText: "As opened: nothing" }).last();
+    await expect(splitRow).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 900 });
     await expect(page.getByRole("radiogroup", { name: "Show the lines" })).toBeHidden();
+    // One column: the side-by-side rows are hidden, and an added line is its own row.
+    await expect(splitRow).toBeHidden();
+    await expect(lines.getByRole("listitem").filter({ hasText: "Added: coAuthoredLines: split" })).toBeVisible();
+    // Wrapped: nothing in the box runs past its edge, so it doesn't scroll sideways.
+    expect(await lines.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
   });
 
   test("lets a keyboard reach the changed lines, to scroll a long one", async ({ page }) => {

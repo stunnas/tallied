@@ -76,6 +76,12 @@
   background: color-mix(in srgb, var(--text) var(--segment-fill), transparent);
 }
 
+/* What Review and save marks as removed (a word in a line, the value a setting had): a little of the text color, as
+   the toggles' track, so it shows in both modes with the text color on it. */
+@utility mark-removed {
+  background: color-mix(in srgb, var(--text) var(--segment-fill), transparent);
+}
+
 /* A layout not chosen: the text color mixed into the page, by the token file's amount, which keeps 3:1 for its large
    text with the preset's glow behind it. */
 @utility dimmed {

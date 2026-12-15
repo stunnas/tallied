@@ -162,6 +162,7 @@ describe("the built app.css", () => {
       ".type-layout-word{",
       ".dimmed{",
       ".segment-track{",
+      ".mark-removed{",
       ".thumb-dimmed{",
       ".fade-ends{",
       ".shadow-2{",
@@ -306,6 +307,26 @@ test("over an animated background, quiet text keeps 4.5:1 and a dimmed layout an
     expect([mode, contrastRatio(dimmed, behind) >= 3]).toEqual([mode, true]);
     for (const preset of PRESETS) {
       expect([mode, preset, contrastRatio(colors(preset, mode).accent, behind) >= 3]).toEqual([mode, preset, true]);
+    }
+  }
+});
+
+test("Review and save's marks keep their text at 4.5:1 in both modes", () => {
+  // Removed words and values: the text color on the text color at the track's share over the card. Added lines: the
+  // text color, and their numbers the muted one, on the accent's soft fill; an added word, the page color on the
+  // accent; a setting's new value, the accent ink on the soft fill.
+  const share = dashboardTokens().studio["segment-fill"] / 100;
+  for (const mode of ["dark", "light"] as const) {
+    const c = colors("signal", mode);
+    const pairs = {
+      removed: [c["text.default"], mix(c["text.default"], c["surface.card"], share)],
+      "added line": [c["text.default"], c["accent-soft"]],
+      "added line's number": [c["text.muted"], c["accent-soft"]],
+      "added word": [c["surface.page"], c.accent],
+      "new value": [c["accent-ink"], c["accent-soft"]],
+    } as const;
+    for (const [name, [text, fill]] of Object.entries(pairs)) {
+      expect([mode, name, contrastRatio(text, fill) >= 4.5]).toEqual([mode, name, true]);
     }
   }
 });

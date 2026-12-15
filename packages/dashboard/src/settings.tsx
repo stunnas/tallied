@@ -19,14 +19,16 @@ import {
   editDraft,
   messageOf,
   openDraft,
+  openedShown,
   placeOf,
   publishedShown,
   type Shown,
 } from "./settings-draft.ts";
+import { hourText } from "./settings-labels.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
-import { Advanced, hourText, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
 import { changesBetween } from "./settings-summary.ts";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
@@ -227,13 +229,7 @@ export default function Settings({
   );
   // The changes in words: the settings as opened against the draft's.
   const changes = useMemo(
-    () =>
-      reviewing && draft !== undefined
-        ? changesBetween(
-            draftShown({ ...draft, text: draft.original, config: draft.opened, issues: [] }),
-            draftShown(draft),
-          )
-        : [],
+    () => (reviewing && draft !== undefined ? changesBetween(openedShown(draft), draftShown(draft)) : []),
     [reviewing, draft],
   );
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
@@ -268,8 +264,8 @@ export default function Settings({
             </button>
           ) : null}
           {draft === undefined || !changed(draft) ? null : (
-            // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (an edit,
-            // or a problem); not while saving, which would drop the PR it opens.
+            // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (a change
+            // to the settings, or a problem); not while saving, which would drop the PR it opens.
             <button
               type="button"
               className={BUTTON}
@@ -341,7 +337,7 @@ export default function Settings({
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
-          <Review lines={lines ?? []} changes={changes} other={changes.length === 0} />
+          <Review lines={lines ?? []} changes={changes} />
           <div className="flex flex-wrap gap-3">
             {/* aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving. */}
             <button

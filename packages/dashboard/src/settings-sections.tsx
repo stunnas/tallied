@@ -3,12 +3,13 @@
 // controls take `disabled` for read-only values to come, which keeps them announced. Every change is a ConfigEdit for
 // the draft (settings-draft.ts), which keeps the rest of the file as written; the draft opens once the owner signs
 // in, and the controls show only on a draft.
-import { DEFAULTS, hourLabel } from "@tallied/core";
+import { hourLabel } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
 import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
+import { COAUTHORED_LABELS, hourText, NAMES, UNSET_HOUR, UNSET_ZONE } from "./settings-labels.ts";
 import { Switch } from "./ui/switch.tsx";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -74,7 +75,7 @@ export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onE
         A new source also needs a step in your workflow, which Settings can't change. The setup guide shows it.
       </p>
       <Row
-        name="Count repos you don't own"
+        name={NAMES.countReposYouDontOwn}
         about="Your PRs, reviews and issues in repos no source owns, and your commits where you have a merged PR."
         yaml="countReposYouDontOwn"
       >
@@ -82,7 +83,7 @@ export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onE
           <Unknown />
         ) : (
           <Switch
-            label="Count repos you don't own"
+            label={NAMES.countReposYouDontOwn}
             checked={others}
             disabled={!shown.editable}
             onChange={(on) => onEdit([{ path: ["countReposYouDontOwn"], value: on }])}
@@ -90,7 +91,7 @@ export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onE
         )}
       </Row>
       <Row
-        name="Lines in shared commits"
+        name={NAMES.coAuthoredLines}
         about="Lines from a commit someone else is also on: none of them, split equally, or all. Such commits still count as commits."
         yaml="coAuthoredLines"
       >
@@ -98,16 +99,16 @@ export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onE
           <Unknown />
         ) : (
           <ToggleGroup
-            label="Lines in shared commits"
+            label={NAMES.coAuthoredLines}
             value={coAuthored}
             options={["none", "split", "full"] as const}
             disabled={!shown.editable}
             onChange={(value) => onEdit([{ path: ["coAuthoredLines"], value }])}
             className="segment-track inline-flex gap-1 justify-self-start rounded-full p-1"
           >
-            <TogglePill value="none">None</TogglePill>
-            <TogglePill value="split">Split</TogglePill>
-            <TogglePill value="full">Full</TogglePill>
+            <TogglePill value="none">{COAUTHORED_LABELS.none}</TogglePill>
+            <TogglePill value="split">{COAUTHORED_LABELS.split}</TogglePill>
+            <TogglePill value="full">{COAUTHORED_LABELS.full}</TogglePill>
           </ToggleGroup>
         )}
       </Row>
@@ -125,14 +126,6 @@ function zones(current: string | undefined): readonly string[] {
   return ["UTC", ...new Set(rest)];
 }
 
-/** The hour a run publishes from, as a time: 6 reads "06:00", and tallied.yml's default says so. */
-export function hourText(hour: number | "default"): string {
-  return hour === "default" ? `${hourLabel(DEFAULTS.scheduleHour)} (default)` : hourLabel(hour);
-}
-
-/** The hour list's first item, which unsets the hour. */
-const UNSET_HOUR = `Not set (${hourLabel(DEFAULTS.scheduleHour)})`;
-
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly onEdit: OnEdit }) {
@@ -149,13 +142,13 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
         </a>
       </Lead>
       <Row
-        name="Time zone"
+        name={NAMES.timezone}
         about="Days, hours, streaks and the Rhythm card follow it. Until you set one, everything counts in UTC."
         yaml="timezone"
       >
         {shown.editable ? (
           <ListPicker
-            name="Time zone"
+            name={NAMES.timezone}
             value={shownZone}
             list="time zones"
             one="time zone"
@@ -166,7 +159,7 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
               <>
                 <ListItem
                   value="not set"
-                  label="Not set (UTC)"
+                  label={UNSET_ZONE}
                   chosen={zone === undefined}
                   onPick={() => pick([{ path: ["timezone"] }])}
                 />
@@ -187,7 +180,7 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
         )}
       </Row>
       <Row
-        name="Publishes from"
+        name={NAMES.scheduleHour}
         about="Each day's run publishes at the first hourly wake after this hour, in your time zone. That needs a workflow that wakes every hour, as the template's does from v0.9.0: one that runs once a day keeps its own time."
         yaml="schedule.hour"
       >
@@ -195,7 +188,7 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
           <Unknown />
         ) : shown.editable ? (
           <ListPicker
-            name="Publishes from"
+            name={NAMES.scheduleHour}
             value={hourText(hour)}
             list="hours"
             one="hour"

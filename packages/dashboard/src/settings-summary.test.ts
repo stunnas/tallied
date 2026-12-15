@@ -30,7 +30,7 @@ describe("changesBetween", () => {
       { name: "Source 1's label", from: "s1", to: "Personal" },
       { name: "Count repos you don't own", from: "Counted", to: "Not counted" },
       { name: "Lines in shared commits", from: "None", to: "Split" },
-      { name: "Time zone", from: "UTC (not set)", to: "Europe/Berlin" },
+      { name: "Time zone", from: "Not set (UTC)", to: "Europe/Berlin" },
       { name: "Publishes from", from: "06:00 (default)", to: "22:00" },
     ]);
   });
@@ -51,6 +51,25 @@ describe("changesBetween", () => {
     expect(changesBetween(two, base).map((change) => [change.from, change.to])).toEqual([
       ["s2", undefined],
       ["TALLIED_SOURCE_2", undefined],
+    ]);
+  });
+
+  test("a value going back to unset, and published settings that don't carry one, in Settings' words", () => {
+    const set: Shown = { ...base, timezone: "Europe/Berlin", scheduleHour: 22 };
+    expect(changesBetween(set, base)).toEqual([
+      { name: "Time zone", from: "Europe/Berlin", to: "Not set (UTC)" },
+      { name: "Publishes from", from: "22:00", to: "06:00 (default)" },
+    ]);
+    expect(changesBetween({ ...base, countReposYouDontOwn: undefined, coAuthoredLines: undefined }, base)).toEqual([
+      { name: "Count repos you don't own", from: undefined, to: "Counted" },
+      { name: "Lines in shared commits", from: undefined, to: "None" },
+    ]);
+  });
+
+  test("a source's secret changing on its own", () => {
+    const renamed: Shown = { ...base, sources: [{ label: "s1", secret: "TALLIED_SOURCE_9" }] };
+    expect(changesBetween(base, renamed)).toEqual([
+      { name: "Source 1's secret", from: "TALLIED_SOURCE_1", to: "TALLIED_SOURCE_9" },
     ]);
   });
 });

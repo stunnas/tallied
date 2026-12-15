@@ -1,0 +1,29 @@
+// The words Settings shows its settings in, shared by its sections (settings-sections.tsx) and Review and save's
+// summary of what changes (settings-summary.ts), so the two always say the same.
+import { DEFAULTS, hourLabel, type ResolvedConfig } from "@tallied/core";
+
+/** Each setting's name, as its row in Settings shows it. */
+export const NAMES = {
+  countReposYouDontOwn: "Count repos you don't own",
+  coAuthoredLines: "Lines in shared commits",
+  timezone: "Time zone",
+  scheduleHour: "Publishes from",
+} as const;
+
+/** Each way of counting lines in shared commits, as its pill shows it. */
+export const COAUTHORED_LABELS: Readonly<Record<ResolvedConfig["coAuthoredLines"], string>> = {
+  none: "None",
+  split: "Split",
+  full: "Full",
+};
+
+/** The time zone list's first item, which unsets the zone. */
+export const UNSET_ZONE = "Not set (UTC)";
+
+/** The hour list's first item, which unsets the hour. */
+export const UNSET_HOUR = `Not set (${hourLabel(DEFAULTS.scheduleHour)})`;
+
+/** The hour a run publishes from, as a time: 6 reads "06:00", and tallied.yml's default says so. */
+export function hourText(hour: number | "default"): string {
+  return hour === "default" ? `${hourLabel(DEFAULTS.scheduleHour)} (default)` : hourLabel(hour);
+}
