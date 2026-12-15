@@ -212,14 +212,11 @@ describe("the template's pins of the Action", () => {
     const gated = (name: string): boolean => {
       const job = rest[name];
       if (job === undefined) return false;
-      // The condition must hold only when due is true: no always() or || that could let the job run without it.
+      // No job's condition may let it run past a skipped or failed job it needs: no status function that overrides
+      // the implicit success() (always(), failure(), cancelled()), and no ||.
       const condition = job.if ?? "";
-      if (
-        needsOf(job).includes("due") &&
-        condition.includes("needs.due.outputs.due == 'true'") &&
-        !/always\(\)|\|\|/.test(condition)
-      )
-        return true;
+      if (/\b(?:always|failure|cancelled)\(\)|\|\|/.test(condition)) return false;
+      if (needsOf(job).includes("due") && condition.includes("needs.due.outputs.due == 'true'")) return true;
       // A job that only follows gated jobs is skipped with them.
       return needsOf(job).length > 0 && needsOf(job).every(gated);
     };
