@@ -1,10 +1,60 @@
-// The license notices for the npm packages Bun bundles, shared by the Action's build (scripts/build.ts) and the setup
-// command's (packages/create-tallied/scripts/build.ts). Bun marks each bundled module with a `// <path>` comment; a
+// The license notices for the npm packages Bun bundles and the third-party files kept in this repo (VENDORED, INLINED),
+// shared by the Action's build (scripts/build.ts) and the setup command's (packages/create-tallied/scripts/build.ts). Bun marks each bundled module with a `// <path>` comment; a
 // package's path starts with its folder in node_modules, and each folder's license file goes into the notices. A
 // bundle with a module that's neither a package nor the bundle's own stops the build, so nothing ships uncredited.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
+/**
+ * Third-party files kept in this repo rather than installed, each with the license file that covers it. Each must be in
+ * the bundle it's for (the Action's, unless `dashboard` says the dashboard's), so its notice is never left out.
+ */
+export const VENDORED: readonly {
+  readonly file: string;
+  readonly name: string;
+  readonly license: string;
+  readonly dashboard?: true;
+}[] = [
+  {
+    file: "packages/core/src/languages/linguist-languages.json",
+    name: "GitHub Linguist language data and vendored-path patterns",
+    license: "packages/core/src/languages/LINGUIST-LICENSE",
+  },
+  {
+    file: "packages/core/src/languages/paths.ts",
+    name: "GitHub Linguist generated.rb path rules",
+    license: "packages/core/src/languages/LINGUIST-LICENSE",
+  },
+  {
+    file: "packages/render-cards/src/cards/language-logos.ts",
+    name: "Language logos from Simple Icons, devicon and dotnet/brand, each its owner's trademark",
+    license: "packages/render-cards/logos/LOGO-CREDITS.txt",
+  },
+  ...(["CRTWarp", "PixelBlast", "FaultyTerminal"] as const).map((component) => ({
+    file: `packages/dashboard/src/backgrounds/react-bits/${component}.tsx`,
+    name: `React Bits' ${component}, by David Haz, used as part of the dashboard's backgrounds`,
+    license: "packages/dashboard/src/backgrounds/react-bits/LICENSE.md",
+    dashboard: true as const,
+  })),
+];
+
+/**
+ * Third-party code inlined into a module's source at build time rather than imported, so it has no node_modules
+ * comment of its own: when the module is in the bundle, its license file goes into the notices.
+ */
+export const INLINED = [
+  {
+    module: "packages/render-cards/src/fonts/subset.ts",
+    name: "HarfBuzz's subsetter, as harfbuzzjs 1.6.4's harfbuzz-subset.wasm",
+    license: "packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt",
+  },
+  {
+    module: "packages/render-cards/src/text/shape.ts",
+    name: "HarfBuzz's shaper, as harfbuzzjs 1.6.4's harfbuzz.wasm",
+    license: "packages/render-cards/src/fonts/HARFBUZZ-LICENSES.txt",
+  },
+];
 
 /**
  * License files for npm packages that publish none, kept in this repo from each package's own repository, by package
