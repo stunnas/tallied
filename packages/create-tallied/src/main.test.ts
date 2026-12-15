@@ -133,6 +133,7 @@ describe("main", () => {
         setSecret: async () => true,
         appApi: async () => ({ status: 200, headers: new Map(), body: [{ account: { login: "octo-cat" } }] }),
         now: () => new Date(),
+        wait: async () => {},
       },
     };
     expect(await main([], fake)).toBe(0);
@@ -159,6 +160,7 @@ describe("main", () => {
       body: installedOn.map((login) => ({ account: { login } })),
     }),
     now: () => new Date(),
+    wait: async () => {},
   });
 
   test("with no terminal, the run App is left and the last lines carry on from making it", async () => {

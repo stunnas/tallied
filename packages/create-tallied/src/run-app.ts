@@ -8,7 +8,7 @@
 // back (GitHub never shows a secret's value), so a stored client ID and key mean the step is done, and the install can
 // be checked only while the key is still in memory: in the run that creates the App.
 
-import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp } from "./app-manifest.ts";
+import { type AppApi, type AppFlowIo, type Ask, appJwt, awaitInstall, createApp, type Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { field, reason } from "./github.ts";
 import { DETAILS_STEP, INSTALL_STEP } from "./guide.ts";
@@ -37,12 +37,13 @@ export function manifestFor(owner: string, repoUrl: string, redirectUrl: string)
 /** Everything the run App step reaches outside the process, so tests can stand in for each. */
 export interface RunAppIo extends AppFlowIo {
   /** Asks and waits; undefined when there's no terminal. */
-  readonly ask: (question: string) => Promise<string | undefined>;
+  readonly ask: Ask;
   /** Stores an environment secret through gh, the value on stdin; false when gh couldn't. */
   readonly setSecret: (repo: string, environment: string, name: string, value: string) => Promise<boolean>;
   /** Requests as the App itself, signed with its key: for checking where it's installed. */
   readonly appApi: AppApi;
   readonly now: () => Date;
+  readonly wait: Wait;
 }
 
 /**

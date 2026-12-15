@@ -13,7 +13,16 @@
 // it before running this again (a new run makes a new one), or, once the Worker is set up, add the variable by hand.
 
 import { randomBytes } from "node:crypto";
-import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp, type MadeApp } from "./app-manifest.ts";
+import {
+  type AppApi,
+  type AppFlowIo,
+  type Ask,
+  appJwt,
+  awaitInstall,
+  createApp,
+  type MadeApp,
+  type Wait,
+} from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, field, reason } from "./github.ts";
 import { type Account, type Cloudflare, nodeProblem, printable, workerName } from "./wrangler.ts";
@@ -55,7 +64,7 @@ export function signInManifestFor(
 /** Everything the sign-in step reaches outside the process, so tests can stand in for each. */
 export interface SignInIo extends AppFlowIo {
   /** Asks and waits; undefined when there's no terminal. */
-  readonly ask: (question: string) => Promise<string | undefined>;
+  readonly ask: Ask;
   readonly cloudflare: Cloudflare;
   /** Requests as the App, or as an installation of it: for checking where it's installed. */
   readonly appApi: AppApi;
@@ -63,7 +72,7 @@ export interface SignInIo extends AppFlowIo {
   readonly fetchWorker: (url: string) => Promise<{ readonly status: number; readonly location: string | null }>;
   readonly nodeVersion: string;
   readonly now: () => Date;
-  readonly wait: (ms: number) => Promise<void>;
+  readonly wait: Wait;
 }
 
 /**
