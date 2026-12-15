@@ -8,10 +8,11 @@
 // back (GitHub never shows a secret's value), so a stored client ID and key mean the step is done, and the install can
 // be checked only while the key is still in memory: in the run that creates the App.
 
-import { type AppApi, type AppFlowIo, type Ask, appJwt, awaitInstall, createApp, type Wait } from "./app-manifest.ts";
+import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp, type Key, type Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { field, reason } from "./github.ts";
 import { DETAILS_STEP, INSTALL_STEP } from "./guide.ts";
+import type { StartStatus } from "./ui.ts";
 
 export const KEY_ENVIRONMENT = "tallied-sources";
 export const CLIENT_ID_VARIABLE = "TALLIED_APP_CLIENT_ID";
@@ -36,8 +37,10 @@ export function manifestFor(owner: string, repoUrl: string, redirectUrl: string)
 
 /** Everything the run App step reaches outside the process, so tests can stand in for each. */
 export interface RunAppIo extends AppFlowIo {
-  /** Asks and waits; undefined when there's no terminal. */
-  readonly ask: Ask;
+  /** Whether there's a terminal to answer in: without one the App isn't made, as nobody is there to confirm it. */
+  readonly terminal: boolean;
+  readonly key: Key;
+  readonly status: StartStatus;
   /** Stores an environment secret through gh, the value on stdin; false when gh couldn't. */
   readonly setSecret: (repo: string, environment: string, name: string, value: string) => Promise<boolean>;
   /** Requests as the App itself, signed with its key: for checking where it's installed. */
@@ -65,7 +68,7 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
     if (answer.status !== 200 && answer.status !== 404)
       throw new SetupError(`GitHub didn't say whether ${KEY_ENVIRONMENT} has ${what} (${reason(answer)}).`);
   if (variable.status === 200 && secret.status === 200) {
-    io.say(`The run App's client ID and key are already in ${KEY_ENVIRONMENT}.`);
+    io.say(`The run App's client ID and key are already in ${KEY_ENVIRONMENT}.`, "ok");
     return "stored";
   }
   if (variable.status === 200 || secret.status === 200) {
@@ -77,20 +80,18 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
     );
   }
 
-  if (
-    (await io.ask("Press Enter to create the run App in your browser (read-only, only on your account): ")) ===
-    undefined
-  ) {
-    io.say("Making the run App needs a terminal to confirm in, so it was left for now.");
+  if (!io.terminal) {
+    io.say("Making the run App needs a terminal to confirm in, so it was left for now.", "warn");
     return "skipped";
   }
+  io.say("Opening your browser to create the run App: read-only, and only on your account.");
   const app = await createApp(io, owner, {
     label: "run App",
     permissions: PERMISSIONS,
     permissionsText: "read-only permissions",
     manifest: (redirectUrl) => manifestFor(owner, `https://github.com/${repo}`, redirectUrl),
   });
-  io.say(`Created the run App ${app.slug}.`);
+  io.say(`Created the run App ${app.slug}.`, "ok");
   // The key first, while it's in memory: it can't be fetched again, and a key stored without its client ID is paired by
   // hand from the App's page.
   if (!(await io.setSecret(repo, KEY_ENVIRONMENT, KEY_SECRET, app.pem)))
@@ -108,7 +109,7 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
       `GitHub didn't store the run App's client ID (${reason(added)}): add ${CLIENT_ID_VARIABLE} = ${app.clientId} to ${KEY_ENVIRONMENT} by hand ` +
         `(Tallied's setup guide, ${DETAILS_STEP.title}), then install it: ${app.install}`,
     );
-  io.say(`Stored its client ID and key in ${KEY_ENVIRONMENT}.`);
+  io.say(`Stored its client ID and key in ${KEY_ENVIRONMENT}.`, "ok");
   return (await installed(io, owner, app.install, app.clientId, app.pem)) ? "installed" : "stored";
 }
 
@@ -117,7 +118,8 @@ function installed(io: RunAppIo, owner: string, url: string, clientId: string, p
   return awaitInstall(io, {
     url,
     intro:
-      "Next, install it. What you pick is what Tallied reads: all your repos, or only some, to keep private ones out.",
+      "Now install it. What you pick is what Tallied reads: all your repos, or only some, to keep private ones out.",
+    opened: true,
     check: async () => {
       const listed = await io.appApi(appJwt(clientId, pem, io.now()), "GET", "app/installations");
       if (listed.status !== 200) return `GitHub didn't say where it's installed (${reason(listed)}).`;

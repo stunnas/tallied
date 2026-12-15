@@ -20,11 +20,13 @@ import {
   appJwt,
   awaitInstall,
   createApp,
+  type Key,
   type MadeApp,
   type Wait,
 } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { type Answer, field, reason } from "./github.ts";
+import type { StartStatus } from "./ui.ts";
 import { type Account, type Cloudflare, nodeProblem, printable, workerName } from "./wrangler.ts";
 
 export const SIGN_IN_VARIABLE = "TALLIED_SIGN_IN_URL";
@@ -65,6 +67,8 @@ export function signInManifestFor(
 export interface SignInIo extends AppFlowIo {
   /** Asks and waits; undefined when there's no terminal. */
   readonly ask: Ask;
+  readonly key: Key;
+  readonly status: StartStatus;
   readonly cloudflare: Cloudflare;
   /** Requests as the App, or as an installation of it: for checking where it's installed. */
   readonly appApi: AppApi;
@@ -86,7 +90,10 @@ export type SignInState = "declined" | "skipped" | "set" | "installed";
 export async function signIn(io: SignInIo, owner: string, repo: string, site: string): Promise<SignInState> {
   const existing = await io.api("GET", `repos/${repo}/actions/variables/${SIGN_IN_VARIABLE}`);
   if (existing.status === 200) {
-    io.say(`Sign-in is already set up: ${SIGN_IN_VARIABLE} is ${printable(String(field(existing.body, "value")))}.`);
+    io.say(
+      `Sign-in is already set up: ${SIGN_IN_VARIABLE} is ${printable(String(field(existing.body, "value")))}`,
+      "ok",
+    );
     return "set";
   }
   if (existing.status !== 404)
@@ -96,11 +103,11 @@ export async function signIn(io: SignInIo, owner: string, repo: string, site: st
     "Set up sign-in, so your dashboard's Settings can edit tallied.yml and approve runs? It needs a free Cloudflare account. (Y/n): ",
   );
   if (answer === undefined) {
-    io.say("Setting up sign-in needs a terminal to confirm in, so it was left for now.");
+    io.say("Setting up sign-in needs a terminal to confirm in, so it was left for now.", "warn");
     return "skipped";
   }
   if (/^n/i.test(answer.trim())) {
-    io.say("Sign-in left out: Settings stays read-only. Run this again to add it.");
+    io.say("Sign-in left out: Settings stays read-only. Run this again to add it.", "note");
     return "declined";
   }
   const problem = nodeProblem(io.nodeVersion);
@@ -123,18 +130,22 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   const name = workerName(repo.slice(repo.indexOf("/") + 1));
   const vars = { OWNER_ID: String(ownerId), DASHBOARD_URL: `${site}dashboard/` };
 
-  io.say(`Deploying the sign-in Worker ${name} to Cloudflare...`);
   // Deployed before the App exists, to learn its address for the App's callback; until it has the App's details it
   // refuses every sign-in, as it does with any setting missing.
-  let first = await io.cloudflare.deploy(account.id, name, vars);
+  let first = await withStatus(io, `Deploying the sign-in Worker ${name} to Cloudflare`, () =>
+    io.cloudflare.deploy(account.id, name, vars),
+  );
   if ("noSubdomain" in first) {
     io.say(
       "Your Cloudflare account has no workers.dev subdomain yet, so wrangler will ask you for one now. It becomes part of " +
         "the Worker's public address (<name>.<subdomain>.workers.dev), which your site publishes, so pick one you're happy to show.",
+      "warn",
     );
     if (!(await io.cloudflare.deployInTerminal(account.id, name, vars)))
       throw new SetupError("wrangler didn't register a workers.dev subdomain: run this again to try again.");
-    first = await io.cloudflare.deploy(account.id, name, vars);
+    first = await withStatus(io, `Deploying the sign-in Worker ${name} to Cloudflare`, () =>
+      io.cloudflare.deploy(account.id, name, vars),
+    );
     if ("noSubdomain" in first)
       throw new SetupError(
         `${first.problem} Register one in Cloudflare's dashboard (Workers & Pages), then run this again.`,
@@ -142,7 +153,8 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   }
   if ("problem" in first) throw new SetupError(first.problem);
   const workerUrl = first.url;
-  io.say(`Deployed it at ${workerUrl}.`);
+  io.say(`Deployed the sign-in Worker: ${workerUrl}`, "ok");
+  io.say("Opening your browser to create the sign-in App: it can write only to the repos it's installed on.");
 
   const app = await createApp(io, owner, {
     label: "sign-in App",
@@ -150,7 +162,8 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     permissionsText: "permissions",
     manifest: (redirectUrl) => signInManifestFor(owner, `https://github.com/${repo}`, workerUrl, redirectUrl),
   });
-  io.say(`Created the sign-in App ${app.slug}.`);
+  io.say(`Created the sign-in App ${app.slug}.`, "ok");
+  io.say(`Your browser is on its install page: pick "Only select repositories" and choose ${repo} alone.`, "warn");
   const startOver = `Delete the App in its settings (${app.settings}/advanced), then run this again.`;
   if (app.clientSecret === undefined)
     throw new SetupError(`GitHub's answer for the sign-in App had no client secret. ${startOver}`);
@@ -161,11 +174,17 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   ] as const)
     if (!(await io.cloudflare.putSecret(account.id, name, secret, value)))
       throw new SetupError(`wrangler couldn't give the Worker its ${secret}. ${startOver}`);
-  const second = await io.cloudflare.deploy(account.id, name, { ...vars, CLIENT_ID: app.clientId });
+  const second = await withStatus(io, "Giving the Worker the App's details", () =>
+    io.cloudflare.deploy(account.id, name, { ...vars, CLIENT_ID: app.clientId }),
+  );
   if ("problem" in second) throw new SetupError(`${second.problem}\n${startOver}`);
   if (second.url !== workerUrl)
     throw new SetupError(`The Worker moved from ${workerUrl} to ${second.url} between deploys. ${startOver}`);
-  if (!(await workerSendsSignIns(io, workerUrl, app.clientId)))
+  if (
+    !(await withStatus(io, "Checking the Worker sends sign-ins on to GitHub", () =>
+      workerSendsSignIns(io, workerUrl, app.clientId),
+    ))
+  )
     throw new SetupError(
       `The Worker at ${workerUrl} didn't send sign-ins on to GitHub after ${WORKER_TRIES} tries. ${startOver}`,
     );
@@ -176,13 +195,14 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
       `GitHub didn't store ${SIGN_IN_VARIABLE} (${reason(added)}): add the repository variable ${SIGN_IN_VARIABLE} = ${workerUrl} by hand ` +
         `(Settings → Secrets and variables → Actions → Variables), then install the App on ${repo} alone: ${app.install}`,
     );
-  io.say(`Set ${SIGN_IN_VARIABLE} to ${workerUrl}: the next run publishes it for the dashboard.`);
+  io.say(`Set ${SIGN_IN_VARIABLE}, which the next run publishes for the dashboard.`, "ok");
   const settings = (id: number) => `https://github.com/settings/installations/${id}`;
   // Said once at most, however many checks the wait makes.
   const revokes = { unconfirmedSaid: false };
   const installed = await awaitInstall(io, {
     url: app.install,
-    intro: `Next, install the sign-in App on ${repo} alone: pick "Only select repositories" and choose it. It can write there, so nowhere else.`,
+    intro: `Install the sign-in App on ${repo} alone: pick "Only select repositories" and choose it. It can write there, so nowhere else.`,
+    opened: true,
     check: () => installProblem(io, owner, repo, app, settings, revokes),
     done: `The sign-in App is installed on ${repo} alone.`,
     reminder: `Install it on ${repo} alone before signing in, if you haven't: ${app.install}`,
@@ -190,11 +210,24 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   return installed ? "installed" : "set";
 }
 
+/** Runs one slow part with a status line showing, stopped however it ends. */
+async function withStatus<T>(io: SignInIo, text: string, part: () => Promise<T>): Promise<T> {
+  const status = io.status(text);
+  try {
+    return await part();
+  } finally {
+    status.stop();
+  }
+}
+
 /** The Cloudflare account to deploy to, signing wrangler in first if it isn't. */
 async function cloudflareAccount(io: SignInIo): Promise<Account> {
   let answer = await io.cloudflare.accounts();
   if ("signedOut" in answer) {
-    io.say("Sign in to Cloudflare in your browser (wrangler login): make a free account there if you have none.");
+    io.say(
+      "Sign in to Cloudflare in your browser (wrangler login): make a free account there if you have none.",
+      "warn",
+    );
     if (!(await io.cloudflare.login()))
       throw new SetupError("Signing in to Cloudflare didn't finish: run this again to try again.");
     answer = await io.cloudflare.accounts();
@@ -212,7 +245,7 @@ async function cloudflareAccount(io: SignInIo): Promise<Account> {
     if (picked === undefined) throw new SetupError("Picking a Cloudflare account needs a terminal.");
     const account = /^\d+$/.test(picked) ? accounts[Number(picked) - 1] : undefined;
     if (account !== undefined) return account;
-    io.say(`Type a number from 1 to ${accounts.length}.`);
+    io.say(`Type a number from 1 to ${accounts.length}.`, "warn");
   }
 }
 
@@ -266,7 +299,7 @@ async function installProblem(
   const id = field(mine, "id");
   if (typeof id !== "number") return `It isn't installed on ${owner} yet.`;
   if (field(mine, "repository_selection") !== "selected")
-    return `It's installed on all your repos: change it to only ${repo} at ${settings(id)}`;
+    return `It's installed on all your repos. Change it to only ${repo} in its settings: ${settings(id)}`;
   const made = await io.appApi(jwt, "POST", `app/installations/${id}/access_tokens`, {
     permissions: { metadata: "read" },
   });
@@ -280,7 +313,10 @@ async function installProblem(
     const revoked = await io.appApi(token, "DELETE", "installation/token").catch(() => undefined);
     if (revoked?.status !== 204 && !revokes.unconfirmedSaid) {
       revokes.unconfirmedSaid = true;
-      io.say("GitHub didn't confirm revoking the read-only token used to check this; it expires within the hour.");
+      io.say(
+        "GitHub didn't confirm revoking the read-only token used to check this; it expires within the hour.",
+        "note",
+      );
     }
   }
   if (repos.status !== 200) return `GitHub didn't say which repos it's on (${reason(repos)}).`;
@@ -291,8 +327,8 @@ async function installProblem(
   const same = (name: string) => name.toLowerCase() === repo.toLowerCase();
   const others = names.filter((name) => !same(name));
   if (others.length === 0)
-    return names.some(same) ? undefined : `It isn't installed on ${repo} yet: add it at ${settings(id)}`;
+    return names.some(same) ? undefined : `It isn't installed on ${repo} yet. Add it in its settings: ${settings(id)}`;
   return names.some(same)
-    ? `It's installed on other repos too (${others.join(", ")}): change it to only ${repo} at ${settings(id)}`
-    : `It's installed on ${others.join(", ")}, not ${repo}: change it to only ${repo} at ${settings(id)}`;
+    ? `It's installed on other repos too (${others.join(", ")}). Change it to only ${repo} in its settings: ${settings(id)}`
+    : `It's installed on ${others.join(", ")}, not ${repo}. Change it to only ${repo} in its settings: ${settings(id)}`;
 }

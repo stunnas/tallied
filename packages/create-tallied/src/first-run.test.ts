@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SetupError } from "./errors.ts";
-import { publishedFor, scriptedAsk } from "./fake-github.ts";
+import { loggedStatus, publishedFor, scriptedAsk } from "./fake-github.ts";
 import { type FirstRunIo, firstRun, RUN_POLL_TRIES } from "./first-run.ts";
 import type { Answer, Method } from "./github.ts";
 import { configFor, TEMPLATE } from "./template.ts";
@@ -36,6 +36,7 @@ function setUp(options: Options = {}) {
   const siteReads: string[] = [];
   const ok = (status: number, body?: unknown): Answer => ({ status, headers: new Map(), body });
   const io: FirstRunIo = {
+    status: loggedStatus(lines),
     api: async (method, path, body) => {
       requests.push({ method, path, body });
       if (path === `repos/${REPO}/contents/tallied.yml` && options.configStatus !== undefined)
@@ -99,7 +100,7 @@ describe("the first run", () => {
     const t = setUp({ answers: ["n"] });
     expect((await t.run()).state).toBe("declined");
     expect(t.out()).toContain("Waiting for your approval, by its place in tallied.yml:");
-    expect(t.out()).toContain("  /sources/0: a new source");
+    expect(t.out()).toContain("  • /sources/0: a new source");
     expect(t.requests.some((r) => r.path.endsWith("/dispatches"))).toBe(false);
   });
 
@@ -112,6 +113,10 @@ describe("the first run", () => {
     expect(dispatch?.body).toEqual({ ref: "main", inputs: { approve: "true" }, return_run_details: true });
     expect(t.out()).toContain("Started the run: https://github.com/octo-cat/stats/actions/runs/42");
     expect(t.out()).toContain(`Published: ${SITE}`);
+    // The waits show as status lines: the run's with the time it has taken, then Pages'.
+    expect(t.out()).toContain("Waiting for the run to finish, which takes a few minutes\n");
+    expect(t.out()).toMatch(/Waiting for the run to finish, which takes a few minutes · \dm \d\ds/);
+    expect(t.out()).toContain("Waiting for GitHub Pages to publish it");
   });
 
   test("finds the run when GitHub gives no details", async () => {
@@ -201,9 +206,9 @@ describe("more of how it goes", () => {
     );
     const t = setUp({ answers: ["n"], configs: [withTwo], site: [{ status: 200, text: publishedFor(CONFIG) }] });
     await t.run();
-    const listed = t.lines.filter((l) => l.startsWith("  /"));
+    const listed = t.lines.filter((l) => l.startsWith("  • /"));
     expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatch(/^ {2}\/sources\/\d: a new source$/);
+    expect(listed[0]).toMatch(/^ {2}• \/sources\/\d: a new source$/);
   });
 
   test("a published file the run's reader refuses is named, not crashed on", async () => {

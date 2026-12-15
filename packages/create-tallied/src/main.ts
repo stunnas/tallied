@@ -8,7 +8,7 @@
 // lines say where the guide carries on.
 
 import { createInterface } from "node:readline/promises";
-import type { Ask } from "./app-manifest.ts";
+import type { Ask, Key } from "./app-manifest.ts";
 import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
 import type { FirstRunIo } from "./first-run.ts";
@@ -18,7 +18,8 @@ import { manifestPage } from "./manifest-page.ts";
 import type { RunAppIo } from "./run-app.ts";
 import type { SignInIo } from "./sign-in.ts";
 import { setUp } from "./steps.ts";
-import { realCloudflare } from "./wrangler.ts";
+import { question, type Say, type StartStatus, terminal } from "./ui.ts";
+import { colourOn, realCloudflare } from "./wrangler.ts";
 
 export interface Options {
   readonly name?: string;
@@ -73,7 +74,7 @@ export function isTimezone(zone: string): boolean {
 export interface Io {
   /** Asks a question and returns the answer, or undefined when there's no terminal to ask in. */
   readonly ask: Ask;
-  readonly say: (line: string) => void;
+  readonly say: Say;
   readonly api: Api;
   readonly localZone: () => string;
   /** Whether gh is installed. */
@@ -90,17 +91,18 @@ export interface Io {
 export async function main(args: readonly string[], io: Io): Promise<number> {
   const parsed = parseArgs(args);
   if (!parsed.ok) {
-    io.say(parsed.problem);
+    io.say(parsed.problem, "fail");
     return 1;
   }
   const { options } = parsed;
   if (!(await io.hasGh())) {
     io.say(
       "Tallied sets up through GitHub's CLI, gh. Install it (https://cli.github.com), run `gh auth login`, then run this again.",
+      "fail",
     );
     return 1;
   }
-  io.say("Tallied: sets up a repo in your GitHub account that publishes your stats every day.");
+  io.say("Tallied · sets up a repo in your GitHub account that publishes your stats every day", "title");
   const name = await choose(io, options, options.name, `Repo name (${DEFAULT_NAME}): `, DEFAULT_NAME, nameProblem);
   if (name === undefined) return 1;
   const local = io.localZone();
@@ -116,13 +118,13 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
       name,
       timezone: zone,
       say: io.say,
-      ...(io.runApp === undefined ? {} : { runApp: { ...io.runApp, ask: io.ask } }),
+      ...(io.runApp === undefined ? {} : { runApp: io.runApp }),
       ...(io.signIn === undefined ? {} : { signIn: { ...io.signIn, ask: io.ask } }),
       ...(io.firstRun === undefined ? {} : { firstRun: { ...io.firstRun, ask: io.ask } }),
     });
-    io.say("");
-    io.say(`Done so far: ${done.repo}, which will publish to ${done.site}.`);
     const ran = done.firstRun === "published";
+    io.say(ran ? "Done" : "Done so far", "step");
+    io.say(`${done.repo} publishes your stats every day: ${done.site}`, "ok");
     const [left, next] = ran
       ? [undefined, CARDS_STEP]
       : done.runApp === "installed"
@@ -130,19 +132,23 @@ export async function main(args: readonly string[], io: Io): Promise<number> {
         : done.runApp === "stored"
           ? ["installing the run App if you haven't, then the first run and its approval", INSTALL_STEP]
           : ["the run App, its key, the first run and its approval", NEXT_STEP];
+    if (done.signIn === "declined" || done.signIn === "skipped")
+      io.say("Sign-in isn't set up, so Settings stays read-only: running this again offers it.", "note");
+    else if (done.signIn !== "left")
+      io.say("Your dashboard's Settings offers Sign in once a run has published it.", "ok");
+    if (!ran)
+      io.say(
+        "Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.",
+        "warn",
+      );
     io.say(`Still by hand for now: ${left === undefined ? "" : `${left}, then `}the cards on your profile.`);
     io.say(`Carry on from Tallied's setup guide, ${next.title}: ${next.url}`);
-    if (done.signIn === "declined" || done.signIn === "skipped")
-      io.say("Sign-in isn't set up, so Settings stays read-only: running this again offers it.");
-    else if (done.signIn !== "left") io.say("Settings offers Sign in once a run has published the dashboard.");
-    if (!ran)
-      io.say("Until the first run is set up, the daily run fails, and so does the freshness alarm, which emails you.");
     return 0;
   } catch (error) {
     if (!(error instanceof SetupError)) throw error;
-    io.say(error.message);
+    io.say(error.message, "fail");
     if (error.retry)
-      io.say("Nothing done so far is undone; once that's fixed, running this again carries on from there.");
+      io.say("Nothing done so far is undone; once that's fixed, running this again carries on from there.", "note");
     return 1;
   }
 }
@@ -164,28 +170,41 @@ async function choose(
     }
     const wrong = problem(value);
     if (wrong === undefined) return value;
-    io.say(wrong);
+    io.say(wrong, "warn");
     if (given !== undefined || options.yes) return undefined;
   }
 }
 
 /** The real terminal and GitHub. */
 export function realIo(): Io {
+  const colour = colourOn(process.stdout.isTTY, process.env);
+  const screen = terminal({
+    write: (text) => process.stdout.write(text),
+    isTTY: process.stdout.isTTY === true,
+    colour,
+    columns: () => process.stdout.columns || 80,
+  });
+  const status: StartStatus = screen.status;
+  const key: Key = (signal) => readKey(signal);
+  const isTerminal = process.stdin.isTTY === true;
   return {
-    async ask(question, signal) {
+    async ask(text, signal) {
       if (!process.stdin.isTTY) return undefined;
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try {
-        return await rl.question(question, signal === undefined ? {} : { signal });
+        return await rl.question(question(text, colour), signal === undefined ? {} : { signal });
       } finally {
         rl.close();
       }
     },
-    say: (line) => process.stdout.write(`${line}\n`),
+    say: screen.say,
     api: ghApi(),
     localZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     hasGh: async () => (await run("gh", ["--version"])).code === 0,
     runApp: {
+      terminal: isTerminal,
+      key,
+      status,
       open: openInBrowser,
       page: manifestPage(),
       // The value goes to gh on stdin, never as an argument, so it isn't in the process list.
@@ -197,6 +216,7 @@ export function realIo(): Io {
     },
     firstRun: {
       wait,
+      status,
       now: () => new Date(),
       fetchSite: async (url) => {
         const reply = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
@@ -208,6 +228,8 @@ export function realIo(): Io {
       },
     },
     signIn: {
+      key,
+      status,
       open: openInBrowser,
       page: manifestPage(),
       cloudflare: realCloudflare({
@@ -225,6 +247,44 @@ export function realIo(): Io {
       wait,
     },
   };
+}
+
+/** What a key read in raw mode means: Enter checks, s skips, Ctrl-C stops the command, anything else is ignored. */
+export function keyMeaning(data: string): "check" | "skip" | "interrupt" | undefined {
+  if (data === "\u0003") return "interrupt";
+  if (data === "\r" || data === "\n") return "check";
+  if (data === "s" || data === "S") return "skip";
+  return undefined;
+}
+
+/**
+ * One key from the terminal, unechoed (raw mode), so a status line above it isn't disturbed. Ctrl-C still stops the
+ * command, as raw mode would otherwise swallow it. Undefined without a terminal, or once the signal stops it.
+ */
+function readKey(signal: AbortSignal): Promise<"check" | "skip" | undefined> {
+  const input = process.stdin;
+  if (!input.isTTY || signal.aborted) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const finish = (answer: "check" | "skip" | undefined) => {
+      input.removeListener("data", onData);
+      signal.removeEventListener("abort", onAbort);
+      input.setRawMode(false);
+      input.pause();
+      resolve(answer);
+    };
+    const onData = (data: Buffer) => {
+      const meaning = keyMeaning(data.toString("utf8"));
+      if (meaning === "interrupt") {
+        finish(undefined);
+        process.kill(process.pid, "SIGINT");
+      } else if (meaning !== undefined) finish(meaning);
+    };
+    const onAbort = () => finish(undefined);
+    signal.addEventListener("abort", onAbort, { once: true });
+    input.setRawMode(true);
+    input.resume();
+    input.on("data", onData);
+  });
 }
 
 /**

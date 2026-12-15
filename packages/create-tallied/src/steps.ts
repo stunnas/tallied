@@ -13,12 +13,16 @@ import { type Answer, type Api, field, GH_NOT_SIGNED_IN, NoAnswer, reason, TIMED
 import { KEY_ENVIRONMENT, type RunAppIo, type RunAppState, runApp } from "./run-app.ts";
 import { type SignInIo, type SignInState, signIn } from "./sign-in.ts";
 import { CONFIG_PATH, configFor, readmeFor, TEMPLATE, type TemplateFile } from "./template.ts";
+import type { Say } from "./ui.ts";
 
 /**
  * The environments a Tallied repo needs, Pages' and the one holding the key: each one the default branch may deploy to,
  * and limited to it when the command makes it.
  */
 export const ENVIRONMENTS = ["github-pages", KEY_ENVIRONMENT] as const;
+
+/** The setup's parts, as their headings show them. */
+export const STEPS = ["[1/4] Your repo", "[2/4] The run App", "[3/4] Sign-in", "[4/4] The first run"] as const;
 
 export interface Setup {
   readonly api: Api;
@@ -27,7 +31,7 @@ export interface Setup {
   /** An IANA time zone, written into tallied.yml when the command creates it. */
   readonly timezone: string;
   /** Writes one line of progress for the person running the command. */
-  readonly say: (line: string) => void;
+  readonly say: Say;
   /** What creating the run App needs beyond the API: the browser, the local page, gh's secrets. Left out, it's skipped. */
   readonly runApp?: Omit<RunAppIo, "api" | "say">;
   /** What setting up sign-in needs beyond the API: Cloudflare, the browser, the local page. Left out, it's skipped. */
@@ -51,6 +55,7 @@ export async function setUp(setup: Setup): Promise<Done> {
   try {
     const owner = await account(setup);
     const repo = `${owner}/${setup.name}`;
+    setup.say(STEPS[0], "step");
     const branch = await repository(setup, repo);
     for (const file of TEMPLATE) {
       const text = file.path === CONFIG_PATH ? configFor(file.text, setup.timezone) : file.text;
@@ -59,19 +64,25 @@ export async function setUp(setup: Setup): Promise<Done> {
     const site = await pages(setup, repo);
     for (const name of ENVIRONMENTS) await environment(setup, repo, name, branch);
     await addFile(setup, repo, readmeFor(owner, site));
+    setup.say(STEPS[1], "step");
     const made =
       setup.runApp === undefined
         ? "left"
         : await runApp({ ...setup.runApp, api: setup.api, say: setup.say }, owner, repo);
+    if (made === "left") setup.say("Left for by hand: see the setup guide at the end.", "note");
+    setup.say(STEPS[2], "step");
     const signedIn =
       setup.signIn === undefined
         ? "left"
         : await signIn({ ...setup.signIn, api: setup.api, say: setup.say }, owner, repo, site);
     // The run reads through the run App, so it's started only once the App's key is stored.
+    if (signedIn === "left") setup.say("Left for later.", "note");
+    setup.say(STEPS[3], "step");
     const ran =
       setup.firstRun === undefined || (made !== "installed" && made !== "stored")
         ? "left"
         : await firstRun({ ...setup.firstRun, api: setup.api, say: setup.say }, owner, repo, site, branch);
+    if (ran === "left") setup.say("Left for by hand: see the setup guide at the end.", "note");
     return { repo, site, runApp: made, signIn: signedIn, firstRun: ran };
   } catch (error) {
     if (!(error instanceof NoAnswer)) throw error;
@@ -109,7 +120,7 @@ async function account({ api, say }: Setup): Promise<string> {
         `gh's login is missing the ${missing.join(" and ")} scope. Run \`gh auth refresh -s ${missing.join(",")}\`, then run this again.`,
       );
   }
-  say(`Signed in to GitHub as ${login}.`);
+  say(`Signed in to GitHub as ${login}.`, "ok");
   return login;
 }
 
@@ -129,7 +140,7 @@ async function repository({ api, say }: Setup, repo: string): Promise<string> {
       has_wiki: false,
     });
     if (made.status !== 201) throw new SetupError(`GitHub didn't create ${repo} (${reason(made)}).`);
-    say(`Created ${repo} (public).`);
+    say(`Created ${repo} (public).`, "ok");
     return branchOf(made, repo);
   }
   if (found.status !== 200) throw new SetupError(`GitHub didn't say whether ${repo} exists (${reason(found)}).`);
@@ -146,7 +157,7 @@ async function repository({ api, say }: Setup, repo: string): Promise<string> {
   const visibility = field(found.body, "private") === true ? "private" : "public";
   const config = await api("GET", `repos/${repo}/contents/${CONFIG_PATH}`);
   if (config.status === 200) {
-    say(`${repo} (${visibility}) already exists and has a tallied.yml: finishing its setup.`);
+    say(`${repo} (${visibility}) already exists and has a tallied.yml: finishing its setup.`, "ok");
     return branchOf(found, repo);
   }
   if (config.status !== 404)
@@ -156,7 +167,7 @@ async function repository({ api, say }: Setup, repo: string): Promise<string> {
       `${repo} already exists and isn't a Tallied repo. Pick another name, or set it up by hand.`,
       false,
     );
-  say(`${repo} (${visibility}) already exists and is empty: setting it up.`);
+  say(`${repo} (${visibility}) already exists and is empty: setting it up.`, "ok");
   return branchOf(found, repo);
 }
 
@@ -177,7 +188,7 @@ function isEmpty(root: Answer, repo: string): boolean {
 async function addFile({ api, say }: Setup, repo: string, file: TemplateFile): Promise<void> {
   const found = await api("GET", `repos/${repo}/contents/${file.path}`);
   if (found.status === 200) {
-    say(`${file.path} is already there: kept as it is.`);
+    say(`${file.path} is already there: kept as it is.`, "ok");
     return;
   }
   if (found.status !== 404) throw new SetupError(`GitHub didn't say whether ${file.path} exists (${reason(found)}).`);
@@ -186,7 +197,7 @@ async function addFile({ api, say }: Setup, repo: string, file: TemplateFile): P
     content: Buffer.from(file.text).toString("base64"),
   });
   if (put.status === 201) {
-    say(`Added ${file.path}.`);
+    say(`Added ${file.path}.`, "ok");
     return;
   }
   if ((put.status === 403 || put.status === 404) && file.path.startsWith(".github/workflows/"))
@@ -202,14 +213,14 @@ async function pages({ api, say }: Setup, repo: string): Promise<string> {
   if (site.status === 404) {
     site = await api("POST", `repos/${repo}/pages`, { build_type: "workflow" });
     if (site.status !== 201) throw new SetupError(`GitHub didn't turn on Pages for ${repo} (${reason(site)}).`);
-    say("Turned on GitHub Pages, published by the workflow.");
+    say("Turned on GitHub Pages, published by the workflow.", "ok");
   } else if (site.status === 200) {
     if (field(site.body, "build_type") !== "workflow") {
       const changed = await api("PUT", `repos/${repo}/pages`, { build_type: "workflow" });
       if (changed.status !== 204)
         throw new SetupError(`GitHub didn't switch Pages to the workflow (${reason(changed)}).`);
-      say("Switched GitHub Pages to publish from the workflow.");
-    } else say("GitHub Pages is already on.");
+      say("Switched GitHub Pages to publish from the workflow.", "ok");
+    } else say("GitHub Pages is already on.", "ok");
   } else throw new SetupError(`GitHub didn't say whether Pages is on (${reason(site)}).`);
   const address = pagesSite(site.body);
   if (address === undefined) throw new SetupError(`${NO_HTTPS_SITE_SENTENCE}, then run this again.`);
@@ -257,10 +268,11 @@ async function environment({ api, say }: Setup, repo: string, name: string, bran
   }
   const others = policies.filter((p) => p.tag || p.name !== branch).map((p) => (p.tag ? `tag ${p.name}` : p.name));
   if (others.length === 0)
-    say(`The ${name} environment ${limited && hasBranch ? "is already" : "is now"} limited to ${branch}.`);
+    say(`The ${name} environment ${limited && hasBranch ? "is already" : "is now"} limited to ${branch}.`, "ok");
   else
     say(
       `The ${name} environment lets ${branch} deploy, and also ${others.join(", ")}: remove ${others.length === 1 ? "that" : "those"} in Settings → Environments → ${name} unless you meant it.`,
+      "warn",
     );
 }
 
