@@ -135,9 +135,12 @@ async function removeBranch(send: Send, branch: string): Promise<boolean> {
   }
 }
 
-/** The branch a save makes: `tallied/settings-` and the time, to the second, in UTC. */
+/**
+ * The branch a save makes: `tallied-settings-` and the time, to the second, in UTC. Not under `tallied/`: the run's data
+ * branch is `tallied`, and git can't hold a branch and branches under its name side by side.
+ */
 export function branchName(now: Date): string {
-  return `tallied/settings-${now.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}`;
+  return `tallied-settings-${now.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}`;
 }
 
 /** UTF-8 text as base64, in pieces so a large file doesn't overflow the call stack. */

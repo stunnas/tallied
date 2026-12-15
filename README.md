@@ -193,7 +193,7 @@ library, are counted apart, so one big paste doesn't swamp your languages.
 
 - Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo: its
   `tallied` branch and Pages site, on scheduled runs re-enabling its own workflow so the daily schedule is less
-  likely to pause, and, when you save from the dashboard's Settings, a `tallied/settings-…` branch and a pull request
+  likely to pause, and, when you save from the dashboard's Settings, a `tallied-settings-…` branch and a pull request
   for you to merge. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
   lasts until it expires.
 - The names and IDs of private repos you haven't listed, and your sources' owners you haven't named (other than the
@@ -649,7 +649,7 @@ shared commits, excluded paths) marked so, and nothing a visitor brings can chan
 ([The sign-in Worker](#the-sign-in-worker)), it reads your real `tallied.yml` from GitHub into a draft: each edit goes
 through core's `editConfig`, which changes a field and keeps the rest of the file's comments, key order, quoting,
 indentation and line endings, and is checked by `readConfig`, the reader the run uses. **Review and save** shows the
-lines that change, and **Save as pull request** commits the draft to a new `tallied/settings-…` branch and opens a pull
+lines that change, and **Save as pull request** commits the draft to a new `tallied-settings-…` branch and opens a pull
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
 library, loaded only when it opens or when the Overview opens while you're signed in (it also holds the Overview's
 Approve and run), and

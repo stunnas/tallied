@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
+import { BRANCH as DATA_BRANCH } from "../../action/src/write-branch.ts";
 import { branchName, fromBase64, SAVE_READ_LIMIT, saveAsPullRequest, toBase64 } from "./settings-save.ts";
 
 const SITE = { owner: "octo-cat", repo: "stats" };
@@ -9,7 +10,7 @@ const REPO = "https://api.github.com/repos/octo-cat/stats";
 const ORIGINAL = "# My settings ✓\nschemaVersion: 0.9.0\n";
 const NOW = new Date(Date.UTC(2026, 11, 10, 9, 8, 7));
 const COMMIT = "c0ffee".padEnd(40, "0");
-const BRANCH = "tallied/settings-20261210-090807";
+const BRANCH = "tallied-settings-20261210-090807";
 
 interface Call {
   readonly method: string;
@@ -210,6 +211,12 @@ describe("saving Settings' draft", () => {
 describe("the helpers", () => {
   test("a branch named by the time, in UTC", () => {
     expect(branchName(NOW)).toBe(BRANCH);
+  });
+
+  test("never a branch under the run's data branch, which git can't hold beside it", () => {
+    // Every Tallied repo has the run's `tallied` branch (packages/action/src/write-branch.ts), and git refuses
+    // `tallied/...` next to it: GitHub answers 422, so a save there could never make its branch.
+    expect(branchName(NOW).startsWith(`${DATA_BRANCH}/`)).toBe(false);
   });
 
   test("base64 that keeps UTF-8 both ways, GitHub's line breaks included, and refuses what isn't", () => {
