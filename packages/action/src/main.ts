@@ -13,8 +13,9 @@
 // - `freshness`: fails when this repo's Pages site last published longer ago than age.ts's MAX_HOURS (freshness.ts),
 //   for an alarm workflow beside the daily one. It needs only the token, for the Pages API, and writes no files.
 // - `due`: sets the step output `due` to "true" when this run should publish, else "false" (due.ts: a scheduled run
-//   is due once tallied.yml's schedule.hour has come since the site last published), so a workflow that wakes every
-//   hour skips the rest. It needs the config and the token, for the Pages API, and no source token.
+//   is due once tallied.yml's schedule.hour has come, within a few hours, since the site last published), so a
+//   workflow that wakes every hour skips the rest. It needs the config and the token, for the Pages API, and no
+//   source token.
 //
 // It uses Node's built-in modules only, no Bun APIs, so the bundle runs on the runner's own Node.
 
@@ -30,7 +31,7 @@ import { MAX_HOURS } from "./age.ts";
 import { type ApprovalInput, approvalRefusal, approvesWidening, defaultBranchOf } from "./approval.ts";
 import { type BaselineInput, fetchBaseline } from "./baseline.ts";
 import { dashboardFiles, signInFile } from "./dashboard.ts";
-import { isDue } from "./due.ts";
+import { type DueInput, isDue } from "./due.ts";
 import { errorKind } from "./error-kind.ts";
 import { checkOwnSite } from "./freshness.ts";
 import { maskAll, privateTerms } from "./mask.ts";
@@ -91,20 +92,48 @@ async function due(
   if (inputs.token === "")
     throw new Error("due needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
   const eventName = env.GITHUB_EVENT_NAME ?? "";
-  let result = isDue({ eventName, now, schedule: undefined, lastPublished: undefined });
-  // Only a scheduled run looks further: the config and the site are read only to decide whether to skip.
-  if (eventName === "schedule") {
-    const text = await readFile(inputs.configPath, "utf8").catch(() => undefined);
-    const parsed = text === undefined ? undefined : readConfig(text);
-    const schedule =
-      parsed?.ok === true ? { hour: parsed.value.scheduleHour, timezone: parsed.value.timezone ?? "UTC" } : undefined;
-    const baseline = schedule === undefined ? undefined : await fetchBaseline(baselineInput(env, outside, now, inputs));
-    const lastPublished = baseline?.outcome === "found" ? baseline.file.generatedAt : undefined;
-    result = isDue({ eventName, now, schedule, lastPublished });
-  }
+  // Only a scheduled run reads the config and the site, and only to decide whether to skip.
+  const result =
+    eventName === "schedule"
+      ? isDue({ eventName, now, ...(await scheduleAndSite(env, outside, now, inputs)) })
+      : isDue({ eventName, now, schedule: undefined, lastPublished: undefined });
   wf.setOutput("due", String(result.due));
-  wf.info(result.due ? `Due: ${result.why}.` : `Not due: ${result.why}. The next wake checks again.`);
-  if (!result.due) wf.appendSummary(`## Tallied\n\nNot due, so nothing ran: ${result.why}.\n`);
+  // The reason can hold a path from tallied.yml, whose keys may hold line breaks: kept to one line, so no part of it
+  // starts a line of its own, where the runner would read a workflow command.
+  const why = result.why.replace(/[\r\n\u2028\u2029]+/g, " ");
+  wf.info(result.due ? `Due: ${why}.` : `Not due: ${why}.`);
+  if (!result.due) wf.appendSummary(`## Tallied\n\nNot due, so nothing ran: ${why}.\n`);
+}
+
+/** The config's schedule and when the site last published, each with why it couldn't be read when it couldn't. */
+async function scheduleAndSite(
+  env: NodeJS.ProcessEnv,
+  outside: Outside,
+  now: Date,
+  inputs: { readonly configPath: string; readonly token: string; readonly repository: string },
+): Promise<Pick<DueInput, "schedule" | "lastPublished" | "problem">> {
+  const problems: string[] = [];
+  let schedule: DueInput["schedule"];
+  try {
+    const parsed = readConfig(await readFile(inputs.configPath, "utf8"));
+    if (parsed.ok) schedule = { hour: parsed.value.scheduleHour, timezone: parsed.value.timezone ?? "UTC" };
+    else
+      problems.push(
+        `${inputs.configPath} has problems the run would refuse, first at ${parsed.issues[0]?.path || "/"}`,
+      );
+  } catch (error) {
+    const code = (error as { readonly code?: unknown } | undefined)?.code;
+    problems.push(
+      `${inputs.configPath} couldn't be read${typeof code === "string" && /^E[A-Z]+$/.test(code) ? ` (${code})` : errorKind(error)}`,
+    );
+  }
+  const baseline = await fetchBaseline(baselineInput(env, outside, now, inputs));
+  if (baseline.outcome !== "found") problems.push(`the site's tallied.json: ${baseline.reason}`);
+  return {
+    schedule,
+    lastPublished: baseline.outcome === "found" ? baseline.file.generatedAt : undefined,
+    ...(problems.length === 0 ? {} : { problem: problems.join("; ") }),
+  };
 }
 
 async function freshness(

@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { isDue } from "./due.ts";
+import { CATCH_UP_MS, isDue } from "./due.ts";
 
 const UTC6 = { hour: 6, timezone: "UTC" };
 const at = (iso: string) => new Date(iso);
+/** Whether a scheduled wake at `now` is due, with the hour at 06:00 UTC unless given. */
+const run = (
+  now: string,
+  lastPublished: string | undefined,
+  schedule: { hour: number; timezone: string } | undefined = UTC6,
+) => isDue({ eventName: "schedule", now: at(now), schedule, lastPublished }).due;
 
 describe("isDue", () => {
   test("a run started any way but the schedule is always due", () => {
@@ -14,8 +20,6 @@ describe("isDue", () => {
   });
 
   test("due once the hour has come since the last publish, and not again until the next day's", () => {
-    const run = (now: string, lastPublished: string) =>
-      isDue({ eventName: "schedule", now: at(now), schedule: UTC6, lastPublished }).due;
     // The day's 06:00 hasn't come yet, and yesterday's was published.
     expect(run("2026-12-15T05:17:00Z", "2026-12-14T06:20:00Z")).toBe(false);
     // It has, and the last publish was before it.
@@ -25,49 +29,71 @@ describe("isDue", () => {
     expect(run("2026-12-15T23:17:00Z", "2026-12-15T06:20:00Z")).toBe(false);
   });
 
-  test("a dropped or late wake is caught up by the next one", () => {
-    // The 06:17 wake never ran: the 07:17 one publishes.
-    expect(
-      isDue({
-        eventName: "schedule",
-        now: at("2026-12-15T07:17:00Z"),
-        schedule: UTC6,
-        lastPublished: "2026-12-14T06:20:00Z",
-      }).due,
-    ).toBe(true);
+  test("a publish exactly at the hour counts as after it; a millisecond before doesn't", () => {
+    expect(run("2026-12-15T06:17:00Z", "2026-12-15T06:00:00.000Z")).toBe(false);
+    expect(run("2026-12-15T06:17:00Z", "2026-12-15T05:59:59.999Z")).toBe(true);
+  });
+
+  test("late or dropped wakes are caught up for three hours after the hour, then wait for the next day", () => {
+    expect(CATCH_UP_MS).toBe(3 * 3_600_000);
+    expect(run("2026-12-15T07:17:00Z", "2026-12-14T06:20:00Z")).toBe(true);
+    expect(run("2026-12-15T08:17:00Z", "2026-12-14T06:20:00Z")).toBe(true);
+    expect(run("2026-12-15T08:59:59Z", "2026-12-14T06:20:00Z")).toBe(true);
+    // A run that keeps failing (nothing published since) is tried on those wakes only, not every hour.
+    expect(run("2026-12-15T09:00:00Z", "2026-12-14T06:20:00Z")).toBe(false);
+    expect(run("2026-12-15T23:17:00Z", "2026-12-14T06:20:00Z")).toBe(false);
+    expect(run("2026-12-16T06:17:00Z", "2026-12-14T06:20:00Z")).toBe(true);
   });
 
   test("in the config's time zone", () => {
     const ny = { hour: 6, timezone: "America/New_York" };
-    const run = (now: string) =>
-      isDue({ eventName: "schedule", now: at(now), schedule: ny, lastPublished: "2026-12-14T11:20:00Z" }).due;
-    expect(run("2026-12-15T10:17:00Z")).toBe(false);
-    expect(run("2026-12-15T11:17:00Z")).toBe(true);
+    expect(run("2026-12-15T10:17:00Z", "2026-12-14T11:20:00Z", ny)).toBe(false);
+    expect(run("2026-12-15T11:17:00Z", "2026-12-14T11:20:00Z", ny)).toBe(true);
   });
 
   test("changing the hour never leaves more than a day between publishes", () => {
-    // Published at 06:20; the hour then moves to 05:00 (the next comes at 05:00 tomorrow, under a day on) or to 22:00
-    // (tonight's).
-    const run = (hour: number, now: string) =>
+    // Published at 06:20; the hour then moves to 05:00 (tomorrow's comes under a day on) or to 22:00 (tonight's).
+    const after = (hour: number, now: string) => run(now, "2026-12-15T06:20:00Z", { hour, timezone: "UTC" });
+    expect(after(5, "2026-12-16T04:17:00Z")).toBe(false);
+    expect(after(5, "2026-12-16T05:17:00Z")).toBe(true);
+    expect(after(22, "2026-12-15T21:17:00Z")).toBe(false);
+    expect(after(22, "2026-12-15T22:17:00Z")).toBe(true);
+  });
+
+  test("nothing published, or a file dated in the future: due in the window after the hour, then not", () => {
+    for (const lastPublished of [undefined, "not a date", "2099-01-01T00:00:00Z"]) {
+      expect(run("2026-12-15T06:17:00Z", lastPublished)).toBe(true);
+      expect(run("2026-12-15T10:17:00Z", lastPublished)).toBe(false);
+    }
+    // Up to an hour ahead is clock drift: it counts as published.
+    expect(run("2026-12-15T07:17:00Z", "2026-12-15T08:00:00Z")).toBe(false);
+    expect(
+      isDue({
+        eventName: "schedule",
+        now: at("2026-12-15T06:17:00Z"),
+        schedule: UTC6,
+        lastPublished: "2099-01-01T00:00:00Z",
+      }).why,
+    ).toBe("06:00 UTC came at 2026-12-15T06:00:00.000Z, and the site's tallied.json is dated in the future");
+  });
+
+  test("a tallied.yml it can't use goes by the default hour in UTC, and the reason is given", () => {
+    const refused = (now: string) =>
       isDue({
         eventName: "schedule",
         now: at(now),
-        schedule: { hour, timezone: "UTC" },
-        lastPublished: "2026-12-15T06:20:00Z",
-      }).due;
-    expect(run(5, "2026-12-16T04:17:00Z")).toBe(false);
-    expect(run(5, "2026-12-16T05:17:00Z")).toBe(true);
-    expect(run(22, "2026-12-15T21:17:00Z")).toBe(false);
-    expect(run(22, "2026-12-15T22:17:00Z")).toBe(true);
-  });
-
-  test("nothing to go by: due, so the read job publishes or says why", () => {
-    const now = at("2026-12-15T03:00:00Z");
-    expect(isDue({ eventName: "schedule", now, schedule: UTC6, lastPublished: undefined }).due).toBe(true);
-    expect(isDue({ eventName: "schedule", now, schedule: UTC6, lastPublished: "not a date" }).due).toBe(true);
-    expect(isDue({ eventName: "schedule", now, schedule: undefined, lastPublished: "2026-12-15T02:00:00Z" }).due).toBe(
-      true,
-    );
+        schedule: undefined,
+        lastPublished: "2026-12-14T06:20:00Z",
+        problem: "tallied.yml has problems the run would refuse, first at /schedule/hour",
+      });
+    expect(refused("2026-12-15T06:17:00Z")).toEqual({
+      due: true,
+      why: "06:00 UTC came at 2026-12-15T06:00:00.000Z, and tallied.yml has problems the run would refuse, first at /schedule/hour",
+    });
+    expect(refused("2026-12-15T12:17:00Z")).toEqual({
+      due: false,
+      why: "06:00 UTC came at 2026-12-15T06:00:00.000Z, over 3 hours ago, so the next wake after it tomorrow publishes (tallied.yml has problems the run would refuse, first at /schedule/hour)",
+    });
   });
 
   test("not due says when it last published and when the hour came", () => {

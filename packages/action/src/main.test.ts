@@ -575,7 +575,7 @@ describe("main due", () => {
   test("the next day's hour makes it due", async () => {
     const { outputs, log } = await due("deployed", "2026-12-02T06:17:00Z");
     expect(outputs).toBe("due=true\n");
-    expect(log).toContain("Due: 06:00 UTC has come since the site last published.");
+    expect(log).toContain("Due: 06:00 UTC came at 2026-12-02T06:00:00.000Z, since the site last published.");
   });
 
   test("the config's hour and time zone count", async () => {
@@ -593,12 +593,33 @@ describe("main due", () => {
     expect(asked).toEqual([]);
   });
 
-  test("nothing published, a site that can't be read, or a refused config: due, so the read job says why", async () => {
-    expect((await due("no-pages", "2026-12-01T09:17:00Z")).outputs).toBe("due=true\n");
-    expect((await due("broken", "2026-12-01T09:17:00Z")).outputs).toBe("due=true\n");
-    const refused = await due("deployed", "2026-12-01T09:17:00Z", {}, `${CONFIG}schedule: { hour: 24 }\n`);
+  test("nothing published or a site that can't be read: due in the hours after 06:00, with the reason logged", async () => {
+    const none = await due("no-pages", "2026-12-02T07:17:00Z");
+    expect(none.outputs).toBe("due=true\n");
+    expect(none.log).toContain("the site's tallied.json:");
+    expect((await due("broken", "2026-12-02T07:17:00Z")).outputs).toBe("due=true\n");
+    // Later in the day it waits for tomorrow, so a site that stays broken isn't run every hour.
+    expect((await due("broken", "2026-12-02T15:17:00Z")).outputs).toBe("due=false\n");
+  });
+
+  test("a refused or missing tallied.yml goes by the default hour, naming why", async () => {
+    // 06:00 UTC on the 2nd has come since the 1st's publish.
+    const refused = await due("deployed", "2026-12-02T06:17:00Z", {}, `${CONFIG}schedule: { hour: 24 }\n`);
     expect(refused.outputs).toBe("due=true\n");
-    expect(refused.asked).toEqual([]);
+    expect(refused.log).toContain("has problems the run would refuse, first at /schedule/hour");
+    const missing = await due("deployed", "2026-12-02T06:17:00Z", { INPUT_CONFIG: join(root, "nowhere.yml") });
+    expect(missing.outputs).toBe("due=true\n");
+    expect(missing.log).toContain("nowhere.yml couldn't be read (ENOENT)");
+  });
+
+  test("a reason holding a line break from tallied.yml is logged on one line", async () => {
+    // A map's keys are the file's own, and an issue's path names them.
+    const config = `${CONFIG}cards: { languageColorOverrides: { "x\\n::error::y": "bad" } }\n`;
+    const { log } = await due("deployed", "2026-12-02T06:17:00Z", {}, config);
+    expect(log).toContain("first at /cards/languageColorOverrides/x ::error::y");
+    const lines = log.split("\n").filter((line) => line.includes("Due:"));
+    expect(lines).toHaveLength(1);
+    expect(log).not.toMatch(/^::error::y/m);
   });
 
   test("needs the token", async () => {

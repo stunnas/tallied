@@ -46,7 +46,8 @@ export function workflow(
       return value;
     },
     setSecret: (value) => command("add-mask", value),
-    // A plain log line is written as it is, as the toolkit's info() does; only Tallied's own text goes through it.
+    // A plain log line is written as it is, as the toolkit's info() does: only Tallied's own text goes through it, with
+    // any outside value in it checked against a pattern first or kept to one line, so it can't start a command.
     info: (message) => write(`${message}${EOL}`),
     warning: (message) => command("warning", message),
     error: (message) => command("error", message),
