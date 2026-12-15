@@ -99,9 +99,9 @@ export function Help({ focusHeading }: { readonly focusHeading: boolean }) {
             </li>
           </ul>
           <p>
-            A new hour that has already passed today starts tomorrow. If that's more than a day and a half since the
-            last publish, the freshness alarm will email you: to publish at once, run the workflow by hand from your
-            repo's Actions tab after merging.
+            A new hour or time zone whose time passed more than three hours ago starts tomorrow. If that's more than a
+            day and a half since the last publish, the freshness alarm may email you: to publish at once, run the
+            workflow by hand from your repo's Actions tab after merging.
           </p>
           <p>
             Settings can't change the workflow file, by design: the sign-in App has no Workflows permission, so a
