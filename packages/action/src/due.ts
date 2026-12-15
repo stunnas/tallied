@@ -2,9 +2,10 @@
 // once a day, from tallied.yml's schedule.hour in its timezone: a wake is due when that hour has come since the site
 // last published, and came within CATCH_UP_MS, so a wake GitHub starts late or drops is caught up by the next ones.
 // Past that, wakes wait for the next day's hour, so a run that keeps failing (an expired token, a tallied.yml the run
-// refuses, a site it can't read) is tried a few times a day, not every hour. Two things can leave a longer gap than a
-// day, enough for the freshness alarm (36 hours) to report: GitHub dropping every wake in the window, and a new hour
-// that had already passed when it was merged, which starts the next day. A run started by hand publishes at once.
+// refuses, a site it can't read) is tried a few times a day, not every hour. Two things can leave more than 36 hours
+// between publishes, which the freshness alarm can report: GitHub dropping every wake in the window, and a new hour or
+// time zone whose time had passed more than three hours before it was merged, which starts the next day. A run
+// started by hand publishes at once.
 //
 // With nothing to go by (nothing published, a site that can't be read, a file dated in the future), the same window
 // decides, and with a tallied.yml that can't be read or is refused, the default hour in UTC does, so the read job

@@ -58,6 +58,13 @@ describe("isDue", () => {
     expect(moved("2026-12-15T20:17:00Z")).toBe(false);
     expect(moved("2026-12-16T15:17:00Z")).toBe(false);
     expect(moved("2026-12-16T16:17:00Z")).toBe(true);
+    // A time zone changes the same way: 06:00 Tokyo (21:00 UTC) published on the 14th; moved to New York (11:00 UTC)
+    // at 15:00 on the 15th, its window is past, so the next publish is the 16th.
+    const zone = (now: string) => run(now, "2026-12-14T21:20:00Z", { hour: 6, timezone: "America/New_York" });
+    expect(zone("2026-12-15T15:17:00Z")).toBe(false);
+    expect(zone("2026-12-16T11:17:00Z")).toBe(true);
+    // Passed less than three hours ago, it publishes today.
+    expect(moved("2026-12-15T18:17:00Z")).toBe(true);
     // Published at 06:20; the hour then moves to 05:00 (tomorrow's comes under a day on) or to 22:00 (tonight's).
     const after = (hour: number, now: string) => run(now, "2026-12-15T06:20:00Z", { hour, timezone: "UTC" });
     expect(after(5, "2026-12-16T04:17:00Z")).toBe(false);
