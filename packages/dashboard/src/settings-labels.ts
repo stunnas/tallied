@@ -8,7 +8,11 @@ export const NAMES = {
   coAuthoredLines: "Lines in shared commits",
   timezone: "Time zone",
   scheduleHour: "Publishes from",
+  exclude: "Excluded paths",
 } as const;
+
+/** One excluded path, as the summary names it; `n` numbers it, as its field in Settings is named. */
+export const excludedPath = (n?: number) => (n === undefined ? "Excluded path" : `Excluded path ${n}`);
 
 /** Each way of counting lines in shared commits, as its pill shows it. */
 export const COAUTHORED_LABELS: Readonly<Record<ResolvedConfig["coAuthoredLines"], string>> = {

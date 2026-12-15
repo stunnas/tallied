@@ -2,7 +2,7 @@
 // (tallied.json), and nothing a visitor brings can change it; where the run published a sign-in Worker, Sign in goes
 // to it. Signed in (sign-in.ts), it reads the owner's real tallied.yml from GitHub (settings-remote.ts) into a draft
 // that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
-// shows what changed (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
+// shows what changed, in words (settings-summary.ts) and line by line (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
 // GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
 // only when Settings opens, or when the Overview opens while someone is signed in, for its Approve and run
 // (approval.tsx), which rides in this file's chunk with tallied.yml's reader; so the reader stays out of the other

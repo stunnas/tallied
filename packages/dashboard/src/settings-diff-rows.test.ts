@@ -103,6 +103,7 @@ describe("rows: edge cases", () => {
   });
 
   test("words in any script are compared whole", () => {
-    expect(markedIn(wordDiff("label: Über", "label: Ärger").after)).toEqual(["Ärger"]);
+    // Compared by ASCII letters, "Ü" would be a word of its own, and only "ben" would be marked.
+    expect(markedIn(wordDiff("label: Über", "label: Üben").after)).toEqual(["Üben"]);
   });
 });

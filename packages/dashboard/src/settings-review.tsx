@@ -28,7 +28,7 @@ function Text({ kind, segments }: { readonly kind: DiffLine["kind"]; readonly se
       {segments.map((segment, index) =>
         segment.changed && kind === "added" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: a line's segments are rebuilt whole each time.
-          <ins key={index} className="rounded-sm bg-accent text-page no-underline">
+          <ins key={index} className="rounded-sm bg-accent text-page">
             {segment.text}
           </ins>
         ) : segment.changed ? (
@@ -111,10 +111,10 @@ function Summary({ changes }: { readonly changes: readonly Change[] }) {
             key={index}
             className="flex flex-wrap items-center gap-3 type-body"
           >
-            <span className="min-w-0">{change.name}</span>
+            <span className="min-w-0 break-words">{change.name}</span>
             {change.from === undefined ? <span className="text-muted">Added</span> : null}
             {change.from !== undefined ? (
-              <del className="mark-removed rounded-sm px-2 type-label-mono">
+              <del className="mark-removed min-w-0 break-all rounded-sm px-2 type-label-mono">
                 <span className="sr-only">was </span>
                 {change.from}
               </del>
@@ -125,7 +125,7 @@ function Summary({ changes }: { readonly changes: readonly Change[] }) {
               </span>
             ) : null}
             {change.to !== undefined ? (
-              <span className="rounded-sm bg-accent-soft px-2 type-label-mono text-accent-ink">
+              <span className="min-w-0 break-all rounded-sm bg-accent-soft px-2 type-label-mono text-accent-ink">
                 <span className="sr-only">{change.from === undefined ? "" : "now "}</span>
                 {change.to}
               </span>
@@ -136,7 +136,7 @@ function Summary({ changes }: { readonly changes: readonly Change[] }) {
         ))}
         {changes.length === 0 ? (
           <li className="type-body text-muted">
-            This changes nothing Settings shows, such as a comment. The lines below show what changes.
+            This changes nothing Settings shows. The lines below show what changes.
           </li>
         ) : null}
       </ul>
@@ -230,7 +230,7 @@ export function Review({
       </div>
       <section
         aria-label="Changed lines of tallied.yml"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways is reachable by Tab, so a keyboard can scroll it.
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the lines' box is reachable by Tab, so a keyboard can scroll it where long lines don't wrap.
         tabIndex={0}
         className="overflow-x-auto rounded-lg border border-border bg-card py-3"
       >

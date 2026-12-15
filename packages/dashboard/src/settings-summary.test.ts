@@ -66,6 +66,12 @@ describe("changesBetween", () => {
     ]);
   });
 
+  test("a path added again, or one of two copies removed, is a change", () => {
+    const twice: Shown = { ...base, exclude: ["docs/**", "docs/**"] };
+    expect(changesBetween(base, twice)).toEqual([{ name: "Excluded path", from: undefined, to: "docs/**" }]);
+    expect(changesBetween(twice, base)).toEqual([{ name: "Excluded path", from: "docs/**", to: undefined }]);
+  });
+
   test("a source's secret changing on its own", () => {
     const renamed: Shown = { ...base, sources: [{ label: "s1", secret: "TALLIED_SOURCE_9" }] };
     expect(changesBetween(base, renamed)).toEqual([

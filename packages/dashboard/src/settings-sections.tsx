@@ -9,7 +9,7 @@ import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react
 import { TOUCH } from "./classes.ts";
 import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
-import { COAUTHORED_LABELS, hourText, NAMES, UNSET_HOUR, UNSET_ZONE } from "./settings-labels.ts";
+import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, UNSET_HOUR, UNSET_ZONE } from "./settings-labels.ts";
 import { Switch } from "./ui/switch.tsx";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -230,7 +230,7 @@ export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly on
     <>
       <Lead>Paths whose lines don't count, in any repo.</Lead>
       <Row
-        name="Excluded paths"
+        name={NAMES.exclude}
         about="With a slash, a path matches from the repo's root (docs/**); without one, a file name anywhere (*.snap)."
         yaml="exclude"
       >
@@ -242,7 +242,7 @@ export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly on
             // biome-ignore lint/suspicious/noArrayIndexKey: a path is edited by its place in the list, which is its key
             <li key={i} className="flex items-center gap-3">
               <PathInput
-                label={`Excluded path ${i + 1}`}
+                label={excludedPath(i + 1)}
                 value={glob}
                 editable={shown.editable}
                 onChange={(value) => onEdit([{ path: ["exclude", i], value }])}

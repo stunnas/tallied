@@ -1,14 +1,19 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-// Help's steps for waking once a day, the template workflow's comment on its cron line, and the workflow itself each
-// name what to change; this keeps the three in step.
+// Help's steps for waking once a day, the template workflow's comment above its cron line, the README's "When it
+// publishes", and the workflow itself each name what to change; this keeps the four in step.
 const HELP = readFileSync(new URL("./help.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
 const WORKFLOW = readFileSync(new URL("../../../template/.github/workflows/tallied.yml", import.meta.url), "utf8");
-const COMMENT = WORKFLOW.split("\n")
-  .filter((line) => /^\s+#/.test(line))
-  .map((line) => line.replace(/^\s+#\s?/, ""))
-  .join(" ");
+const README = readFileSync(new URL("../../../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+/** The comment block straight above the cron line. */
+const COMMENT = (() => {
+  const lines = WORKFLOW.split("\n");
+  const cron = lines.findIndex((line) => line.trim().startsWith("- cron:"));
+  const block: string[] = [];
+  for (let i = cron - 1; i >= 0 && /^\s+#/.test(lines[i] ?? ""); i--) block.unshift(lines[i] ?? "");
+  return block.map((line) => line.replace(/^\s+#\s?/, "")).join(" ");
+})();
 
 /** The lines of the workflow's job `name`, up to the next job. */
 function job(name: string): string {
@@ -25,9 +30,20 @@ test("the workflow has what Help's once-a-day steps change: the due job, and rea
   expect(job("keepalive")).toContain("if: github.event_name == 'schedule' && needs.due.outputs.due == 'true'");
 });
 
-test("Help and the workflow's comment name the same steps", () => {
-  for (const step of [/remove (its|the) `?due`? job/, /needs: due/, /read'?s?.{0,40}if:/, /keepalive.{0,40}if:/]) {
-    expect([String(step), step.test(COMMENT)]).toEqual([String(step), true]);
+test("Help, the workflow's comment and the README name the same steps", () => {
+  for (const [where, text] of [
+    ["comment", COMMENT],
+    ["README", README],
+  ] as const) {
+    for (const step of [
+      /remove (its|the) `?due`? job/,
+      /needs: due/,
+      /read`?'?s?.{0,40}if:/,
+      /keepalive`?.{0,40}if:/,
+    ]) {
+      expect([where, String(step), step.test(text)]).toEqual([where, String(step), true]);
+    }
+    expect([where, text.includes("`github.event_name == 'schedule'`")]).toEqual([where, true]);
   }
   for (const words of [
     "<Code>due</Code> job",

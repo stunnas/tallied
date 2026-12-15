@@ -94,10 +94,7 @@ export function publishedShown(file: DataFile): Shown {
   };
 }
 
-/**
- * A draft's settings, which the page can change. The excluded paths are the text's own, even while it has problems,
- * so a path being typed shows as typed and each path's place is its place in the text, which edits go by.
- */
+/** A draft's settings, which the page can change. */
 export function draftShown(draft: Draft): Shown {
   return shownIn(draft);
 }
@@ -107,9 +104,13 @@ export function openedShown(draft: Draft): Shown {
   return shownIn({ text: draft.original, config: draft.opened, issues: [] });
 }
 
-/** A text's settings, with the config it resolves to (its last valid one while it has problems) and its problems. */
+/** A text, with the config it resolves to (its last valid one while it has problems) and its problems. */
 type Read = Pick<Draft, "text" | "config" | "issues">;
 
+/**
+ * A text's settings. The excluded paths are the text's own, even while it has problems, so a path being typed shows
+ * as typed and each path's place is its place in the text, which edits go by.
+ */
 function shownIn(draft: Read): Shown {
   const { config } = draft;
   const listed = valueAt(draft.text, ["exclude"]);

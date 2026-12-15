@@ -1642,6 +1642,8 @@ test.describe("Settings", () => {
     await first.fill("");
     await expect(page.getByRole("alert")).toContainText("exclude › item 1: isn't in a form this setting takes");
     await expect(draftStatus(page)).toHaveText(/1 problem/);
+    // A problem is something to discard too.
+    await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();
     await expect(first).toHaveValue("");
     // While the draft has the problem, a removal and an add still go by the file's own list.
     await page.getByRole("button", { name: "Remove excluded path 2" }).click();
