@@ -117,7 +117,16 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
   io.say(`Deploying the sign-in Worker ${name} to Cloudflare...`);
   // Deployed before the App exists, to learn its address for the App's callback; until it has the App's details it
   // refuses every sign-in, as it does with any setting missing.
-  const first = await io.cloudflare.deploy(account.id, name, vars);
+  let first = await io.cloudflare.deploy(account.id, name, vars);
+  if ("noSubdomain" in first) {
+    io.say(
+      "Your Cloudflare account has no workers.dev subdomain yet, so wrangler will ask you for one now. It becomes part of " +
+        "the Worker's public address (<name>.<subdomain>.workers.dev), which your site publishes, so pick one you're happy to show.",
+    );
+    if (!(await io.cloudflare.deployInTerminal(account.id, name, vars)))
+      throw new SetupError("wrangler didn't register a workers.dev subdomain: run this again to try again.");
+    first = await io.cloudflare.deploy(account.id, name, vars);
+  }
   if ("problem" in first) throw new SetupError(first.problem);
   const workerUrl = first.url;
   io.say(`Deployed it at ${workerUrl}.`);

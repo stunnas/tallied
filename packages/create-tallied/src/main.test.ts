@@ -196,6 +196,7 @@ describe("main with sign-in", () => {
       accounts: () => Promise.reject(new Error("not reached")),
       login: () => Promise.reject(new Error("not reached")),
       deploy: () => Promise.reject(new Error("not reached")),
+      deployInTerminal: () => Promise.reject(new Error("not reached")),
       putSecret: () => Promise.reject(new Error("not reached")),
       close: async () => {},
     },

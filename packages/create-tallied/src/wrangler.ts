@@ -67,8 +67,16 @@ export type Accounts =
   | { readonly signedOut: true }
   | { readonly problem: string };
 
-/** What a deploy gave: the Worker's address, or why there's none. */
-export type Deployed = { readonly url: string } | { readonly problem: string };
+/**
+ * What a deploy gave: the Worker's address, or why there's none; `noSubdomain` when the account has no workers.dev
+ * subdomain yet, which wrangler registers only when it can ask in a terminal.
+ */
+export type Deployed = { readonly url: string } | { readonly problem: string; readonly noSubdomain?: true };
+
+/** Whether wrangler's output says the account has no workers.dev subdomain to deploy to. */
+export function saysNoSubdomain(output: string): boolean {
+  return /register a workers\.dev subdomain/i.test(output);
+}
 
 /** Cloudflare as the sign-in step uses it; tests stand in with their own. */
 export interface Cloudflare {
@@ -77,6 +85,11 @@ export interface Cloudflare {
   login(): Promise<boolean>;
   /** Deploys the Worker under this name with these settings, to its workers.dev address. */
   deploy(account: string, name: string, vars: Readonly<Record<string, string>>): Promise<Deployed>;
+  /**
+   * Deploys with the terminal, so wrangler can ask for the account's workers.dev subdomain and register it; true when
+   * that deploy went through.
+   */
+  deployInTerminal(account: string, name: string, vars: Readonly<Record<string, string>>): Promise<boolean>;
   /** Stores a Worker secret, the value on stdin; false when wrangler couldn't. */
   putSecret(account: string, name: string, secret: string, value: string): Promise<boolean>;
   /** Removes the installed wrangler; harmless when there's none. */
@@ -120,6 +133,7 @@ export function wranglerEnv(from: NodeJS.ProcessEnv, account?: string): NodeJS.P
   for (const name of PASSED_ON) if (from[name] !== undefined) env[name] = from[name];
   env.WRANGLER_SEND_METRICS = "false";
   env.WRANGLER_HIDE_BANNER = "true";
+  env.FORCE_COLOR = "0";
   if (account !== undefined) env.CLOUDFLARE_ACCOUNT_ID = account;
   return env;
 }
@@ -178,8 +192,13 @@ export function workerConfig(name: string, vars: Readonly<Record<string, string>
   )}\n`;
 }
 
-/** Text without control characters (line breaks kept), for printing what another program or account named. */
+/** An ANSI escape sequence: ESC, then a CSI (`[` parameters, a final letter) or a single character. */
+const ESCAPE_SEQUENCE = new RegExp(`${String.fromCharCode(27)}(?:\\[[0-?]*[ -/]*[@-~]|[@-Z\\\\-_])`, "g");
+
+/** Text without escape sequences or control characters (line breaks kept), for printing what another program named. */
 export function printable(text: string): string {
+  // Colour and other escape sequences go whole (ESC [ ... letter), not leaving "[31m" behind; then any control character.
+  text = text.replace(ESCAPE_SEQUENCE, "");
   const control = (code: number) => code < 0x20 || (code >= 0x7f && code <= 0x9f);
   return [...text].filter((char) => char === "\n" || !control(char.codePointAt(0) ?? 0)).join("");
 }
@@ -285,12 +304,22 @@ export function realCloudflare(carried: Carried, host: WranglerHost = thisHost()
       });
       const url = ran.code === 0 ? deployedUrl(ran.stdout, name) : undefined;
       if (url !== undefined) return { url };
+      if (ran.code !== 0 && saysNoSubdomain(`${ran.stdout}\n${ran.stderr}`))
+        return { problem: "Your Cloudflare account has no workers.dev subdomain yet.", noSubdomain: true };
       return {
         problem:
           ran.code === 0
             ? "wrangler deployed the Worker but didn't print its workers.dev address."
             : `wrangler couldn't deploy the Worker (exit ${ran.code}):\n${tail(ran)}`,
       };
+    },
+    async deployInTerminal(account, name, vars) {
+      const ran = await wrangler(["deploy"], {
+        account,
+        files: { "worker.ts": carried.workerSource, "wrangler.json": workerConfig(name, vars) },
+        terminal: true,
+      });
+      return ran.code === 0;
     },
     async putSecret(account, name, secret, value) {
       return (await wrangler(["secret", "put", secret, "--name", name], { account, input: value })).code === 0;
