@@ -102,6 +102,7 @@ describe("wranglerEnv", () => {
       FORCE_COLOR: "0",
       CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
     });
+    expect(wranglerEnv({}, undefined, true).FORCE_COLOR).toBe("1");
     expect(wranglerEnv({}).CLOUDFLARE_ACCOUNT_ID).toBeUndefined();
   });
 });
@@ -168,6 +169,39 @@ describe("workerConfig", () => {
   });
 });
 
+describe("printable with colour", () => {
+  const esc = String.fromCharCode(27);
+
+  test("keeps colour and style codes, and resets them at the end", () => {
+    expect(printable(`${esc}[31m✘ ${esc}[1;4mERROR${esc}[0m done`, true)).toBe(
+      `${esc}[31m✘ ${esc}[1;4mERROR${esc}[0m done${esc}[0m`,
+    );
+  });
+
+  test("removes whole whatever moves the cursor, clears, titles the window or links", () => {
+    const steering = [
+      `${esc}[2A`,
+      `${esc}[2K`,
+      `${esc}[H`,
+      `${esc}]0;fake title${String.fromCharCode(7)}`,
+      `${esc}]8;;https://evil.example${esc}\\`,
+      `${esc}c`,
+    ];
+    for (const sequence of steering) {
+      const out = printable(`a${sequence}b`, true);
+      expect(out).not.toContain(`${esc}[2A`);
+      expect(out).not.toContain(`${esc}]`);
+      expect(out.startsWith("a")).toBe(true);
+      expect([...out].filter((c) => c === esc).length).toBe(0);
+    }
+  });
+
+  test("plain text gets no reset, and without colour every code goes", () => {
+    expect(printable("plain", true)).toBe("plain");
+    expect(printable(`${esc}[31mred${esc}[0m`)).toBe("red");
+  });
+});
+
 describe("saysNoSubdomain", () => {
   test("knows wrangler's message for an account without one", () => {
     expect(saysNoSubdomain("...or register a workers.dev subdomain here:\nhttps://dash.cloudflare.com/x")).toBe(true);
@@ -191,7 +225,13 @@ describe("tail and printable", () => {
  * the files beside it and its folder) in a log, and answers as the real one does for whoami, deploy and secret put.
  */
 async function fakeHost(
-  options: { npmFails?: boolean; whoami?: string; deploy?: "quiet" | "fail" | "no-subdomain"; loginExit?: number } = {},
+  options: {
+    npmFails?: boolean;
+    whoami?: string;
+    deploy?: "quiet" | "fail" | "no-subdomain";
+    loginExit?: number;
+    colour?: boolean;
+  } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "tallied-wrangler-test-"));
   const log = join(dir, "log.jsonl");
@@ -204,7 +244,7 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
 }) + "\\n");
 if (args[0] === "login") process.exit(${options.loginExit ?? 0});
 if (args[0] === "whoami") console.log(${JSON.stringify(options.whoami ?? '{"loggedIn":true,"accounts":[{"id":"0123456789abcdef0123456789abcdef","name":"Mine"}]}')});
-if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "fail") { console.error("✘ [ERROR] no workers.dev subdomain"); process.exit(2); }
+if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "fail") { console.error("\\u001b[31m✘ [ERROR]\\u001b[0m no workers.dev subdomain"); process.exit(2); }
 if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "no-subdomain") { console.error("\\u001b[31m✘ [ERROR]\\u001b[0m You can either deploy your worker to one or more routes by specifying them in your wrangler.json file, or register a workers.dev subdomain here:"); process.exit(1); }
 if (args[0] === "deploy" && ${JSON.stringify(options.deploy ?? "")} === "quiet") console.log("Uploaded");
 else if (args[0] === "deploy") console.log("Uploaded\\n  https://" + JSON.parse(fs.readFileSync("wrangler.json", "utf8")).name + ".octo-cat.workers.dev");
@@ -227,6 +267,7 @@ fs.writeFileSync(path.join("node_modules", "wrangler", "bin", "wrangler.js"), ${
     nodePath: process.execPath,
     npm: (args: readonly string[]): [string, string[]] => [process.execPath, [fakeNpm, ...args]],
     env: { ...process.env, GH_TOKEN: "ghp_not_for_wrangler" },
+    colour: options.colour === true,
   };
   const entries = async () =>
     (await readFile(log, "utf8").catch(() => ""))
@@ -356,6 +397,19 @@ describe("realCloudflare", () => {
       expect(runs[1].files).toEqual(["worker.ts", "wrangler.json"]);
       expect(runs[1].env.CLOUDFLARE_ACCOUNT_ID).toBe("0123456789abcdef0123456789abcdef");
       expect(runs[1].env.FORCE_COLOR).toBe("0");
+    } finally {
+      await t.cloudflare.close();
+      await t.cleanUp();
+    }
+  });
+
+  test("in a terminal that shows colour, wrangler is asked for colour and its failure keeps it", async () => {
+    const t = await fakeHost({ deploy: "fail", colour: true });
+    try {
+      const failed = await t.cloudflare.deploy("0123456789abcdef0123456789abcdef", "w", {});
+      expect("problem" in failed && failed.problem.endsWith(`${String.fromCharCode(27)}[0m`)).toBe(true);
+      const run = (await t.entries()).find((e) => e.args?.[0] === "deploy");
+      expect(run.env.FORCE_COLOR).toBe("1");
     } finally {
       await t.cloudflare.close();
       await t.cleanUp();
