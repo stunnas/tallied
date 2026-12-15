@@ -124,12 +124,13 @@ schedule:
 ```
 
 Your stats publish once a day, from this hour in your time zone (06:00 until you set one), with a workflow that wakes
-every hour, as the template's does once it's pinned to v0.9.0 or later: it publishes at the first wake after the hour,
+every hour, as the template's does from its v0.9.0 pin: it publishes at the first wake after the hour,
 and for three hours after it a wake GitHub starts late or skips is caught up by the next; the other wakes stop after
 one short job. A run that keeps failing is tried on those wakes, then again the next day. The wakes cost nothing on a
 public repo; on a private one GitHub counts each job as at least a minute, about 700 minutes a month. To spend less,
-make the workflow wake once a day: set its `cron` line (in UTC) and remove its `due` job and the lines that wait on it,
-and it runs at that time, without the hour. A new hour or time zone whose time passed more than three hours before you
+make the workflow wake once a day: set its `cron` line (in UTC), remove its `due` job, remove `needs: due` and `read`'s
+`if:` line, and cut `keepalive`'s `if:` back to `github.event_name == 'schedule'`; it then runs at that time, without
+the hour. A new hour or time zone whose time passed more than three hours before you
 merge it starts the next day, which can leave more than 36 hours since the last publish, so the freshness alarm may
 email you; a run started by hand publishes at once. Settings changes the hour; it can't change the workflow file, by design. A workflow from before
 v0.9.0 runs once a day at its own time whatever the hour says, until you move it to the template's (the CHANGELOG's
@@ -567,8 +568,8 @@ each job's permissions) calls it pinned to a commit SHA, once per job, so each j
   the leak test, the card check and the data file's size limit; the job uploads the files only if all pass.
 - `write` commits the checked files to the orphan `tallied` branch (`command: write`), only when something changed,
   with the Actions bot's address.
-- `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on scheduled runs, and
-  the freshness alarm (below) when GitHub paused it for inactivity.
+- `pages` deploys the checked files to GitHub Pages, and `keepalive` re-enables the workflow on each scheduled wake that
+  publishes, and the freshness alarm (below) when GitHub paused it for inactivity.
 
 From its v0.9.0 pin, the template's workflow wakes every hour, and a first job decides whether this wake publishes:
 `command: due` sets the step output `due` to `true` when `tallied.yml`'s `schedule.hour` (in its `timezone`) came
@@ -576,7 +577,8 @@ within the last three hours and the site hasn't published since, and on any run 
 (`packages/action/src/due.ts`). With nothing published, a site it can't read or a file dated in the future, the same
 three hours decide, and with a `tallied.yml` it can't read or would refuse, the default hour in UTC does, so the read
 job runs and says why, a few times a day rather than every hour. The job checks out only `tallied.yml` and has the
-workflow's token (`pages: read`), no source token, so a wake that isn't due never makes one.
+workflow's token (`contents: read` for `tallied.yml` and `pages: read`), no source token, so a wake that isn't due
+never makes one.
 
 Another command, `command: freshness`, is for an alarm workflow beside that one: with the workflow's token (`pages:
 read` only), it finds the repo's Pages site as `read` finds its baseline, and fails when the site's `tallied.json` was
