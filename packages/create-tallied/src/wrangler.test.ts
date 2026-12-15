@@ -35,6 +35,27 @@ describe("the carried wrangler project", () => {
     }
   });
 
+  test("each override replaces one exact request that something in the tree still makes, with one exact version", () => {
+    const overrides = (JSON.parse(WRANGLER_PACKAGE).overrides ?? {}) as Record<string, unknown>;
+    const lock = JSON.parse(WRANGLER_LOCK) as { packages: Record<string, { dependencies?: Record<string, string> }> };
+    for (const [selector, to] of Object.entries(overrides)) {
+      // "name@x.y.z": "x.y.z", so it does nothing once that exact version stops being asked for.
+      const [, name, from] = /^((?:@[a-z0-9-]+\/)?[a-z0-9.-]+)@(\d+\.\d+\.\d+)$/.exec(selector) ?? [];
+      expect(name, `override ${selector} names one package at one exact version`).toBeDefined();
+      expect(String(to), `override ${selector} gives one exact version`).toMatch(/^\d+\.\d+\.\d+$/);
+      // Stale once no package asks for the overridden version: remove the override then (src/wrangler.ts says why).
+      // Checked first, so a newer wrangler asking for any other version fails with this, whatever it installs.
+      const asked = Object.values(lock.packages).some((entry) => entry.dependencies?.[name ?? ""] === from);
+      expect(asked, `nothing asks for ${selector} any more: remove its override`).toBe(true);
+      // Every locked copy of the package, top level or nested: the override's version, and none at the one replaced.
+      const copies = Object.entries(lock.packages as Record<string, { version?: string }>)
+        .filter(([path]) => path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`))
+        .map(([, entry]) => entry.version);
+      expect(copies, `override ${selector}: the lock has no ${name} at ${String(to)}`).toContain(String(to));
+      expect(copies, `override ${selector}: the lock still has ${name} ${from}`).not.toContain(from);
+    }
+  });
+
   test("a range, or no wrangler, isn't a pin", () => {
     expect(() => pinnedVersion('{"dependencies":{"wrangler":"^4.0.0"}}')).toThrow();
     expect(() => pinnedVersion("{}")).toThrow();
