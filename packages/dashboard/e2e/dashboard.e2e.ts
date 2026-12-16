@@ -1933,6 +1933,17 @@ test.describe("Settings", () => {
     await expect(lines.locator("ins")).toHaveText(["Europe", "Berlin"]);
   });
 
+  test("names a new order of the excluded paths as a change", async ({ page }) => {
+    await signIn(page);
+    await section(page, "Advanced").click();
+    await page.getByRole("button", { name: "Remove excluded path 1" }).click();
+    await page.getByLabel("A path to exclude").fill("docs/**");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: "1 change" });
+    await expect(summary).toContainText("Excluded pathswas docs/**, *.snap→now *.snap, docs/**");
+  });
+
   test("shows only the changes, or the whole file, in one column or side by side", async ({ page }) => {
     await signIn(page);
     await page.getByRole("radio", { name: "Split" }).click();

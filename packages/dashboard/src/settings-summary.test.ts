@@ -72,6 +72,12 @@ describe("changesBetween", () => {
     expect(changesBetween(twice, base)).toEqual([{ name: "Excluded path", from: "docs/**", to: undefined }]);
   });
 
+  test("the same paths in another order are one change, the list before and after", () => {
+    expect(changesBetween({ ...base, exclude: ["a", "b"] }, { ...base, exclude: ["b", "a"] })).toEqual([
+      { name: "Excluded paths", from: "a, b", to: "b, a" },
+    ]);
+  });
+
   test("a source's secret changing on its own", () => {
     const renamed: Shown = { ...base, sources: [{ label: "s1", secret: "TALLIED_SOURCE_9" }] };
     expect(changesBetween(base, renamed)).toEqual([

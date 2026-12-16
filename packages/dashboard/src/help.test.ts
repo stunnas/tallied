@@ -5,7 +5,13 @@ import { readFileSync } from "node:fs";
 // publishes", and the workflow itself each name what to change; this keeps the four in step.
 const HELP = readFileSync(new URL("./help.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
 const WORKFLOW = readFileSync(new URL("../../../template/.github/workflows/tallied.yml", import.meta.url), "utf8");
-const README = readFileSync(new URL("../../../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+/** The README's "When it publishes" section, from its heading to the next. */
+const README = (() => {
+  const text = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
+  const start = text.indexOf("### When it publishes");
+  const end = text.slice(start + 1).search(/\n#{1,3} /);
+  return text.slice(start, end === -1 ? undefined : start + 1 + end).replace(/\s+/g, " ");
+})();
 /** The comment block straight above the cron line. */
 const COMMENT = (() => {
   const lines = WORKFLOW.split("\n");

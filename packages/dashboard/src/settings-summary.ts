@@ -1,7 +1,7 @@
 // What Review and save says in words before the lines: each setting Settings shows that the draft changes, as it was
 // and as it will be, by Settings' own names and values (settings-labels.ts). Settings it doesn't show aren't named: a
-// draft that changes only those has an empty list here, and the review says the lines show what changes. Settings'
-// own controls change only settings it shows, so that's a guard, not a case they reach today.
+// draft that changes only those has an empty list here, and the review says the lines show what changes. Every change
+// Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
 import type { Shown } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, UNSET_ZONE } from "./settings-labels.ts";
 
@@ -57,5 +57,10 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
     for (let n = was.get(path) ?? 0; n < count; n++) changes.push({ name: excludedPath(), from: undefined, to: path });
   for (const [path, count] of was)
     for (let n = is.get(path) ?? 0; n < count; n++) changes.push({ name: excludedPath(), from: path, to: undefined });
+  // The same paths in another order (one removed and added back goes last): the order is a change Settings shows too.
+  const listed = (paths: readonly string[] | undefined) => (paths ?? []).join(", ");
+  const same = [...was].every(([path, count]) => is.get(path) === count) && was.size === is.size;
+  if (same && listed(before.exclude) !== listed(after.exclude))
+    changes.push({ name: NAMES.exclude, from: listed(before.exclude), to: listed(after.exclude) });
   return changes;
 }

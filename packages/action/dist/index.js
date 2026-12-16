@@ -32980,7 +32980,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "9fe38cc68cda845e468f2dadecc194a9658f7728acebb21d6df43bb4d232ee93",
-  "app.js": "8ed2285a8252aca1673e28eb4608e4065b5af03ec0da8485b256b9acd34ede2a",
+  "app.js": "e530d4e2e2311ce67e51a68f620814695178fe62696736d55c045945078f5bae",
   "backdrop.js": "f910693f4ecde2c0eafed2f9fd7ed9067552250af0ec6fb88a92d0e37cbdba99",
   "controls.js": "c231be6df6f1762cce183c982bd9d25e3cb107a02a59a7b08fea93c330173ce7",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
@@ -33107,7 +33107,7 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "f4b0b9d3a6e9abe1ba8280cbdd80137ee45becaaa046e6a953a306846c7ac01a",
+  "settings.js": "6beb08b4d0159abadf405c3d2151b66e1ba7205a7f4cf6bcae173bf2e4e636f9",
   "shared.js": "0899593a97dde27195962a66ffcb4c43b01ae7b2878c194cd78f7733b82ac5fe",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
   "studio.js": "b3dcdca92d61b43e52a56dbb5f7cd28e44ad707a80973056af6a82ca33178499",
