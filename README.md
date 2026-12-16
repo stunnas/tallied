@@ -299,8 +299,11 @@ the terminal), and then stops. The App GitHub hands back must be yours, with exa
 permissions, or nothing is stored. The command stores its private key as `TALLIED_APP_KEY` (through `gh secret set`, on
 stdin, never printed or written to a file) and its client ID as `TALLIED_APP_CLIENT_ID` in `tallied-sources`, drops
 the App's other secrets, and waits while you install it in that tab, checking every few seconds, with a request the key
-signs, until it's installed (for about 15 minutes; Enter checks at once, s moves on). A run that finds both names stored
-skips this. While it waits, a spinner shows; where `NO_COLOR`, `TERM=dumb` or `CI` is set, it holds still, and under
+signs, until it's installed (for about 15 minutes; Enter checks at once, s moves on). Then it saves the App's logo, the
+Tallied mark as a 512 by 512 PNG the command draws itself, to a new folder in the system's temporary folder, shows it in
+your file manager and links to the App's settings page, where Display information → Upload a logo takes it: GitHub sets
+an App's logo only there, never from its manifest or the API. One it can't save is only a note. A run that finds both
+names stored skips this. While it waits, a spinner shows; where `NO_COLOR`, `TERM=dumb` or `CI` is set, it holds still, and under
 `TERM=dumb` (Emacs' shell, for one) the output has no colour or redrawn lines, only plain ones. Its last lines say
 what it doesn't do yet, with a link to where the guide carries on.
 
@@ -316,6 +319,7 @@ Node 22.12 or later:
 | The Worker's settings | The App's client ID, its client secret and a random key of the Worker's own, the secrets to wrangler on stdin, never printed or written to a file; then it checks the Worker sends sign-ins on to GitHub                                                                                                                                                                                                                                                                                                                            |
 | `TALLIED_SIGN_IN_URL` | Set to the Worker's address, which each run then publishes with the dashboard, so the address, your `workers.dev` subdomain included, is public                                                                                                                                                                                                                                                                                                                                                                                     |
 | The install           | Sends the browser on to the App's install page, as for the run App, and checks every few seconds that it's on this repo alone, listing its repos with a token that can only read metadata, which it then revokes. The App's private key is used only for this check and never stored                                                                                                                                                                                                                                                |
+| The logo              | The sign-in App's own logo, the mark with a key badge, saved, shown and linked as the run App's                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 A run that finds `TALLIED_SIGN_IN_URL` set skips sign-in. One that stops after making the App says what to do with it:
 usually to delete it before running the command again, since a new run makes a new App.
