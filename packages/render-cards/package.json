@@ -13,7 +13,8 @@
     "./titles": "./src/cards/shared/titles.ts",
     "./trophy-figures": "./src/cards/shared/trophy-figures.ts",
     "./spec": "./src/cards/shared/spec.ts",
-    "./snippet": "./src/cards/shared/snippet.ts"
+    "./snippet": "./src/cards/shared/snippet.ts",
+    "./mark-colors": "./src/card/mark-colors.ts"
   },
   "sideEffects": false,
   "dependencies": {
