@@ -2,9 +2,10 @@
 // and the full stop after the t. This is the mark's full cut: the design draws it from 32px up, a heavier
 // two-stroke cut at 24px and under, and either between. The header draws it at the token file's dashboard.mark-size,
 // which build.test.ts keeps above 24px; the tab icon is this cut too, as the design's icon.svg is.
-// The header (app.tsx) and the tab icon (scripts/build.ts) share this geometry, so their shapes can't drift; each
-// paints it itself in the dashboard mark colors: the strokes and the t in mark-stroke, the strike and the stop in
-// mark-strike. build.test.ts checks the icon's paint and that the header's color classes are built.
+// The header (app.tsx), the tab icon (scripts/build.ts) and the setup command's App logos
+// (packages/create-tallied/src/logo.ts, which refuses a t of any other shape than this one) share this geometry, so
+// their shapes can't drift; each paints it itself in the dashboard mark colors: the strokes and the t in mark-stroke,
+// the strike and the stop in mark-strike. build.test.ts checks the icon's paint and that the header's color classes are built.
 
 export const MARK = {
   viewBox: "0 0 64 64",
