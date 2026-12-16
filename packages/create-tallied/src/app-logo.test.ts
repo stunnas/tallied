@@ -59,7 +59,7 @@ describe("saveLogoIn", () => {
     }
   });
 
-  test("a root it can't write in gives the reason, not a throw", async () => {
+  test("a missing root gives the reason, not a throw", async () => {
     const saved = await saveLogoIn(join(tmpdir(), "tallied-no-such-folder", "deeper"), "logo.png", new Uint8Array(1));
     expect("problem" in saved && saved.problem).toContain("ENOENT");
   });

@@ -302,7 +302,7 @@ export function browserCommand(url: string, platform: NodeJS.Platform): [string,
 /** The Apps' logos: each saved in a new folder of its own in the system's temporary folder, then shown there. */
 const logoIo: LogoIo = {
   saveLogo: (name, png) => saveLogoIn(tmpdir(), name, png),
-  // A file manager that keeps its pipes open can't hold up the setup for more than a few seconds.
+  // A file manager that keeps its pipes open can't hold up the setup for more than REVEAL_TIMEOUT_MS.
   reveal: async (path) => {
     await run(...revealCommand(path, process.platform), undefined, REVEAL_TIMEOUT_MS);
   },

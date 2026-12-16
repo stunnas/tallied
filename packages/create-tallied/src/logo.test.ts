@@ -82,6 +82,8 @@ describe("the Apps' logos", () => {
     // The mark around the badge is the run App's: the strike's round end is whole.
     expect(at(png, 14.98, 20)).toEqual(stroke);
     expect(at(png, 44.58, 22.9)).toEqual(strike);
+    // Nearer the badge too, where the gap between them is narrowest.
+    expect(at(png, 45.6, 22.8)).toEqual(strike);
     expect(at(decode(logoPng("run")), 44.58, 22.9)).toEqual(strike);
   });
 
