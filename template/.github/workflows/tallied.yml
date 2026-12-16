@@ -53,7 +53,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Check it's time
         id: due
-        uses: stunnas/tallied@e657ca0292bb9fb0265e1715c57f7150c02ca316 # v0.9.0
+        uses: stunnas/tallied@387fde5d1d30d553992f82d6871ef3f1201fe915 # v0.10.0
         with:
           command: due
           config: tallied.yml
@@ -98,7 +98,7 @@ jobs:
           permission-metadata: read
           permission-pull-requests: read
       - name: Read, publish and run the leak test
-        uses: stunnas/tallied@e657ca0292bb9fb0265e1715c57f7150c02ca316 # v0.9.0
+        uses: stunnas/tallied@387fde5d1d30d553992f82d6871ef3f1201fe915 # v0.10.0
         with:
           command: read
           config: tallied.yml
@@ -141,7 +141,7 @@ jobs:
           name: tallied-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tallied
       - name: Commit, only if something changed
-        uses: stunnas/tallied@e657ca0292bb9fb0265e1715c57f7150c02ca316 # v0.9.0
+        uses: stunnas/tallied@387fde5d1d30d553992f82d6871ef3f1201fe915 # v0.10.0
         with:
           command: write
           out-dir: ${{ runner.temp }}/tallied
