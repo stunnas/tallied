@@ -60,7 +60,7 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   // The same paths in another order (one removed and added back goes last): the order is a change Settings shows too.
   const listed = (paths: readonly string[] | undefined) => (paths ?? []).join(", ");
   const same = [...was].every(([path, count]) => is.get(path) === count) && was.size === is.size;
-  if (same && listed(before.exclude) !== listed(after.exclude))
-    changes.push({ name: NAMES.exclude, from: listed(before.exclude), to: listed(after.exclude) });
+  const moved = (before.exclude ?? []).some((path, i) => path !== after.exclude?.[i]);
+  if (same && moved) changes.push({ name: NAMES.exclude, from: listed(before.exclude), to: listed(after.exclude) });
   return changes;
 }

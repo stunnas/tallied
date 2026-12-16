@@ -102,6 +102,13 @@ describe("rows: edge cases", () => {
     expect(unifiedRows(lines).every((r) => r.segments.every((s) => !s.changed))).toBe(true);
   });
 
+  test("an empty line on either side shows whole, unmarked", () => {
+    expect(wordDiff("", "x: 1")).toEqual({
+      before: [{ text: "", changed: false }],
+      after: [{ text: "x: 1", changed: false }],
+    });
+  });
+
   test("words in any script are compared whole", () => {
     // Compared by ASCII letters, "Ü" would be a word of its own, and only "ben" would be marked.
     expect(markedIn(wordDiff("label: Über", "label: Üben").after)).toEqual(["Üben"]);

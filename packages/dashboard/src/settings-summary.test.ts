@@ -76,6 +76,8 @@ describe("changesBetween", () => {
     expect(changesBetween({ ...base, exclude: ["a", "b"] }, { ...base, exclude: ["b", "a"] })).toEqual([
       { name: "Excluded paths", from: "a, b", to: "b, a" },
     ]);
+    // Compared path by path, not as the text it's shown as, which a path with ", " in it could make the same.
+    expect(changesBetween({ ...base, exclude: ["x, x", "x"] }, { ...base, exclude: ["x", "x, x"] })).toHaveLength(1);
   });
 
   test("a source's secret changing on its own", () => {
