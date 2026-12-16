@@ -47,6 +47,7 @@ import {
   tokenPx,
   tokenValue,
 } from "@tallied/render-cards";
+import { markColors } from "@tallied/render-cards/mark-colors";
 import { MARK } from "../src/mark.ts";
 import { bundle, FONTS, fontManifest, shippedFonts, shippedLogos } from "./bundle.ts";
 
@@ -225,11 +226,7 @@ export function dashboardTokens() {
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
     glow: percents("tallied.glow", ext["tallied.glow"], ["accent", "play", "total"] as const),
     selected: number("tallied.selected", ext["tallied.selected"]),
-    mark: {
-      square: tokenColor("dashboard.mark-square"),
-      stroke: tokenColor("dashboard.mark-stroke"),
-      strike: tokenColor("dashboard.mark-strike"),
-    },
+    mark: markColors(),
     markSize: d("mark-size"),
     action: {
       fill: tokenColor("dashboard.action-fill"),

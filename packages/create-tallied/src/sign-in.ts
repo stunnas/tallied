@@ -4,7 +4,7 @@
 // flow (app-manifest.ts) with the Worker's callback, gives the Worker the App's client ID and client secret and a key
 // of its own, checks the Worker sends sign-ins on to GitHub, sets the repository variable TALLIED_SIGN_IN_URL (which
 // each run publishes for the dashboard to find, in `dashboard/sign-in.json`), then has the App installed on the
-// Tallied repo only.
+// Tallied repo only, and offers its logo for its page (app-logo.ts).
 //
 // The variable is set last of the Worker's parts, so it marks the step done: a later run that finds it changes nothing.
 // The App's private key, which the manifest flow also returns, is used in memory only to check where the App is
@@ -13,6 +13,7 @@
 // it before running this again (a new run makes a new one), or, once the Worker is set up, add the variable by hand.
 
 import { randomBytes } from "node:crypto";
+import { type LogoIo, offerLogo } from "./app-logo.ts";
 import {
   type AppApi,
   type AppFlowIo,
@@ -64,7 +65,7 @@ export function signInManifestFor(
 }
 
 /** Everything the sign-in step reaches outside the process, so tests can stand in for each. */
-export interface SignInIo extends AppFlowIo {
+export interface SignInIo extends AppFlowIo, LogoIo {
   /** Asks and waits; undefined when there's no terminal. */
   readonly ask: Ask;
   readonly key: Key;
@@ -120,7 +121,7 @@ export async function signIn(io: SignInIo, owner: string, repo: string, site: st
   }
 }
 
-/** The step past the question: Cloudflare, the App, the Worker's settings, the variable and the install. */
+/** The step past the question: Cloudflare, the App, the Worker's settings, the variable, the install and the logo. */
 async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: string): Promise<SignInState> {
   const account = await cloudflareAccount(io);
   const user = await io.api("GET", "user");
@@ -210,6 +211,7 @@ async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: stri
     done: `The sign-in App is installed on ${repo} alone.`,
     reminder: `Install it on ${repo} alone before signing in, if you haven't: ${app.install}`,
   });
+  await offerLogo(io, "sign-in", app.settings);
   return installed ? "installed" : "set";
 }
 

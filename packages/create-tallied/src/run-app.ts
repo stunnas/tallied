@@ -1,6 +1,7 @@
 // The run App: the GitHub App each run reads activity through (template/README.md → Step 4 to Step 6, which this does).
 // It's made through GitHub's App manifest flow (app-manifest.ts). Then the private key goes into `tallied-sources` as a
-// secret (through gh, on stdin) and the client ID as a variable, and the person installs the App.
+// secret (through gh, on stdin) and the client ID as a variable, the person installs the App, and its logo is offered
+// for its page (app-logo.ts).
 //
 // The private key passes through this process's memory once: it's never printed and never written to a file; only gh
 // (which fetches it in the swap and stores it) and the App's own signing see it. The App's client secret and webhook
@@ -8,6 +9,7 @@
 // back (GitHub never shows a secret's value), so a stored client ID and key mean the step is done, and the install can
 // be checked only while the key is still in memory: in the run that creates the App.
 
+import { type LogoIo, offerLogo } from "./app-logo.ts";
 import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp, type Key, type Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { field, reason } from "./github.ts";
@@ -36,7 +38,7 @@ export function manifestFor(owner: string, repoUrl: string, redirectUrl: string)
 }
 
 /** Everything the run App step reaches outside the process, so tests can stand in for each. */
-export interface RunAppIo extends AppFlowIo {
+export interface RunAppIo extends AppFlowIo, LogoIo {
   /** Whether there's a terminal: without one the App isn't made, as nobody could follow its install wait. */
   readonly terminal: boolean;
   readonly key: Key;
@@ -110,7 +112,9 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
         `(Tallied's setup guide, ${DETAILS_STEP.title}), then install it: ${app.install}`,
     );
   io.say(`Stored its client ID and key in ${KEY_ENVIRONMENT}.`, "ok");
-  return (await installed(io, owner, app.install, app.clientId, app.pem)) ? "installed" : "stored";
+  const state = (await installed(io, owner, app.install, app.clientId, app.pem)) ? "installed" : "stored";
+  await offerLogo(io, "run", app.settings);
+  return state;
 }
 
 /** Has the App installed on the owner's account, checking with a request signed by its key; skippable. */
