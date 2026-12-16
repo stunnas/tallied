@@ -1,6 +1,7 @@
 // The run App: the GitHub App each run reads activity through (template/README.md → Step 4 to Step 6, which this does).
 // It's made through GitHub's App manifest flow (app-manifest.ts). Then the private key goes into `tallied-sources` as a
-// secret (through gh, on stdin) and the client ID as a variable, and the person installs the App.
+// secret (through gh, on stdin) and the client ID as a variable, the person installs the App, and its logo is offered
+// for its page (app-logo.ts).
 //
 // The private key passes through this process's memory once: it's never printed and never written to a file; only gh
 // (which fetches it in the swap and stores it) and the App's own signing see it. The App's client secret and webhook

@@ -20,6 +20,8 @@ interface Options {
   /** Answers some App API requests instead of the installed-on-the-repo default. */
   appAnswer?: (method: string, path: string) => Promise<Answer> | undefined;
   loginOk?: boolean;
+  /** Saving the logo fails. */
+  logoFails?: boolean;
   deploys?: Deployed[];
   /** Whether the deploy with the terminal (to register a workers.dev subdomain) goes through. */
   terminalOk?: boolean;
@@ -62,7 +64,7 @@ function setUp(options: Options = {}) {
   };
   const appRequests: string[] = [];
   const workerRequests: string[] = [];
-  const logo = fakeLogo();
+  const logo = fakeLogo({ fails: options.logoFails ?? false });
   const installation = "installation" in options ? options.installation : { selection: "selected", repos: [REPO] };
   const io: SignInIo = {
     ...logo.io,
@@ -444,6 +446,14 @@ describe("installing it on the repo alone", () => {
     const t = setUp({ answers: ["", "skip"], installation: undefined });
     expect((await t.run()).state).toBe("set");
     expect(t.variable()).toBe(WORKER);
+    // Installed or not, its logo is offered.
+    expect(t.logo.saved.map((s) => s.name)).toEqual(["tallied-sign-in-app-logo.png"]);
+  });
+
+  test("a logo that can't be saved is a note: sign-in is still set up and installed", async () => {
+    const t = setUp({ logoFails: true });
+    expect(await t.run()).toEqual({ state: "installed", error: undefined });
+    expect(t.out()).toContain("The sign-in App's logo couldn't be saved (no space left on device)");
   });
 });
 

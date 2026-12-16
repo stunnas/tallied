@@ -4,7 +4,7 @@
 // flow (app-manifest.ts) with the Worker's callback, gives the Worker the App's client ID and client secret and a key
 // of its own, checks the Worker sends sign-ins on to GitHub, sets the repository variable TALLIED_SIGN_IN_URL (which
 // each run publishes for the dashboard to find, in `dashboard/sign-in.json`), then has the App installed on the
-// Tallied repo only.
+// Tallied repo only, and offers its logo for its page (app-logo.ts).
 //
 // The variable is set last of the Worker's parts, so it marks the step done: a later run that finds it changes nothing.
 // The App's private key, which the manifest flow also returns, is used in memory only to check where the App is
@@ -121,7 +121,7 @@ export async function signIn(io: SignInIo, owner: string, repo: string, site: st
   }
 }
 
-/** The step past the question: Cloudflare, the App, the Worker's settings, the variable and the install. */
+/** The step past the question: Cloudflare, the App, the Worker's settings, the variable, the install and the logo. */
 async function setUpSignIn(io: SignInIo, owner: string, repo: string, site: string): Promise<SignInState> {
   const account = await cloudflareAccount(io);
   const user = await io.api("GET", "user");

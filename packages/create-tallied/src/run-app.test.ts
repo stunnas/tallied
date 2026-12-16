@@ -138,7 +138,7 @@ describe("creating the run App", () => {
   test("a logo that can't be saved is a note: the App is still made and installed", async () => {
     const t = setUp({ logoFails: true });
     expect(await t.run()).toEqual({ state: "installed", error: undefined });
-    expect(t.out()).toContain("The run App's logo couldn't be saved");
+    expect(t.out()).toContain("The run App's logo couldn't be saved (no space left on device)");
   });
 
   test("never prints the key or the App's other secrets", async () => {
@@ -350,6 +350,8 @@ describe("installing it", () => {
     expect((await t.run()).state).toBe("stored");
     expect(t.appRequests).toHaveLength(1);
     expect(t.out()).toContain(`Install it before the first run, if you haven't: ${INSTALL}`);
+    // Installed or not, its logo is offered.
+    expect(t.logo.saved.map((s) => s.name)).toEqual(["tallied-run-app-logo.png"]);
   });
 
   test("no terminal at the install wait leaves it after one check, saying where", async () => {

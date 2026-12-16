@@ -300,9 +300,9 @@ export function fakeLogo(options: { readonly fails?: boolean } = {}) {
   const revealed: string[] = [];
   const io: LogoIo = {
     saveLogo: async (name, png) => {
-      if (options.fails) return undefined;
+      if (options.fails) return { problem: "no space left on device" };
       saved.push({ name, png });
-      return `/tmp/tallied-logo-test/${name}`;
+      return { path: `/tmp/tallied-logo-test/${name}` };
     },
     reveal: async (path) => {
       revealed.push(path);

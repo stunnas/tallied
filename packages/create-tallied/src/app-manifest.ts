@@ -58,7 +58,7 @@ export interface MadeApp {
   readonly clientSecret: string | undefined;
   readonly pem: string;
   readonly slug: string;
-  /** The App's settings page on GitHub, where it's deleted or given a new key. */
+  /** The App's settings page on GitHub, where it's deleted, given a new key or given a logo. */
   readonly settings: string;
   /** Where it's installed from. */
   readonly install: string;

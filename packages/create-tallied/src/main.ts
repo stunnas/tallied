@@ -8,11 +8,9 @@
 // left, and the last lines say where the guide carries on. Where NO_COLOR, TERM=dumb or CI is set, the wait's spinner
 // holds still (ui.ts).
 
-import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { type LogoIo, revealCommand } from "./app-logo.ts";
+import { type LogoIo, revealCommand, saveLogoIn } from "./app-logo.ts";
 import type { Ask, Key } from "./app-manifest.ts";
 import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
@@ -303,19 +301,15 @@ export function browserCommand(url: string, platform: NodeJS.Platform): [string,
 
 /** The Apps' logos: each saved in a new folder of its own in the system's temporary folder, then shown there. */
 const logoIo: LogoIo = {
-  saveLogo: async (name, png) => {
-    try {
-      const path = join(await mkdtemp(join(tmpdir(), "tallied-logo-")), name);
-      await writeFile(path, png);
-      return path;
-    } catch {
-      return undefined;
-    }
-  },
+  saveLogo: (name, png) => saveLogoIn(tmpdir(), name, png),
+  // A file manager that keeps its pipes open can't hold up the setup for more than a few seconds.
   reveal: async (path) => {
-    await run(...revealCommand(path, process.platform));
+    await run(...revealCommand(path, process.platform), undefined, REVEAL_TIMEOUT_MS);
   },
 };
+
+/** How long showing a logo may take before the setup carries on. */
+const REVEAL_TIMEOUT_MS = 10_000;
 
 /** Opens a page in the default browser, best effort: the address is printed too. */
 async function openInBrowser(url: string): Promise<void> {

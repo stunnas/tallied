@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { inflateSync } from "node:zlib";
+import { crc32, inflateSync } from "node:zlib";
 import { tokenColor } from "../../render-cards/src/card/theme.ts";
 import { encodePng, LOGO_SIZE, logoPixels, logoPng, tShape } from "./logo.ts";
-import { logoColors } from "./logo-colors.ts";
 
-/** A PNG's size and its pixels, read back the way a viewer would: chunks checked, IDAT inflated, filters undone (0). */
+/**
+ * A PNG's size and its pixels, read back the way a viewer would: each chunk's CRC checked with zlib's own (not logo.ts's),
+ * IDAT inflated, filters undone (0).
+ */
 function decode(png: Uint8Array) {
   expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
@@ -15,6 +17,7 @@ function decode(png: Uint8Array) {
     const length = view.getUint32(at);
     const type = new TextDecoder().decode(png.subarray(at + 4, at + 8));
     const body = png.subarray(at + 8, at + 8 + length);
+    expect([type, view.getUint32(at + 8 + length)]).toEqual([type, crc32(png.subarray(at + 4, at + 8 + length))]);
     types.push(type);
     if (type === "IHDR") {
       size = view.getUint32(at + 8);
@@ -40,18 +43,10 @@ const at = (png: ReturnType<typeof decode>, x: number, y: number) =>
   png.pixel(Math.floor((x / 64) * png.size), Math.floor((y / 64) * png.size));
 
 describe("the Apps' logos", () => {
-  const colors = logoColors();
-  const square = [...hex(colors.square), 255];
-  const stroke = [...hex(colors.stroke), 255];
-  const strike = [...hex(colors.strike), 255];
-
-  test("take the mark's colors from the token file", () => {
-    expect(colors).toEqual({
-      square: tokenColor("dashboard.mark-square"),
-      stroke: tokenColor("dashboard.mark-stroke"),
-      strike: tokenColor("dashboard.mark-strike"),
-    });
-  });
+  // The token file's colors, read here directly: the pixels below show the drawing uses them.
+  const square = [...hex(tokenColor("dashboard.mark-square")), 255];
+  const stroke = [...hex(tokenColor("dashboard.mark-stroke")), 255];
+  const strike = [...hex(tokenColor("dashboard.mark-strike")), 255];
 
   test("are PNGs GitHub takes: square, at least 200 px, under 1 MB", () => {
     for (const kind of ["run", "sign-in"] as const) {
@@ -68,8 +63,9 @@ describe("the Apps' logos", () => {
     expect(at(png, 5, 32)).toEqual(square);
     expect(at(png, 14.98, 20)).toEqual(stroke);
     expect(at(png, 34.22, 20)).toEqual(stroke);
-    // The t's quarter turn, on its circle between the stem and the run.
+    // The t's quarter turn, on its circle between the stem and the run, and nowhere else on that circle.
     expect(at(png, 40.88 - 6.66 * Math.SQRT1_2, 37.92 + 6.66 * Math.SQRT1_2)).toEqual(stroke);
+    expect(at(png, 40.88 + 6.66 * Math.SQRT1_2, 37.92 - 6.66 * Math.SQRT1_2)).toEqual(square);
     expect(at(png, 21.27, 35.97)).toEqual(strike);
     expect(at(png, 49.02, 42.73)).toEqual(strike);
     // No badge on the run App's.
@@ -78,12 +74,15 @@ describe("the Apps' logos", () => {
 
   test("the sign-in App's adds the key badge at the top right: a white disc with a keyhole", () => {
     const png = decode(logoPng("sign-in"));
-    expect(at(png, 51, 4)).toEqual(stroke);
+    expect(at(png, 51, 6)).toEqual(stroke);
     expect(at(png, 51, 11)).toEqual(square);
     expect(at(png, 51, 16)).toEqual(square);
-    // The ring, in the square's color, and the mark around the badge as the run App's.
-    expect(at(png, 51 + 11, 13)).toEqual(square);
+    // The disc stops inside its ring, in the square's color.
+    expect(at(png, 51 + 9.5, 13)).toEqual(square);
+    // The mark around the badge is the run App's: the strike's round end is whole.
     expect(at(png, 14.98, 20)).toEqual(stroke);
+    expect(at(png, 44.58, 22.9)).toEqual(strike);
+    expect(at(decode(logoPng("run")), 44.58, 22.9)).toEqual(strike);
   });
 
   test("smooth their edges: a pixel across one is partly covered", () => {
@@ -93,6 +92,10 @@ describe("the Apps' logos", () => {
     const alphas = Array.from({ length: 64 }, (_, col) => pixels[col * 4 + 3] ?? 0);
     expect(alphas.some((a) => a > 0 && a < 255)).toBe(true);
     expect(alphas[32]).toBe(255);
+  });
+
+  test("end with the standard IEND chunk, CRC included", () => {
+    expect([...logoPng("run").subarray(-12)]).toEqual([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
   });
 
   test("encode any pixels as a PNG that reads back the same", () => {

@@ -50,7 +50,7 @@ const disc =
   (x, y) =>
     distance(x, y, center) - r;
 
-/** A square with rounded corners, from (x, y), `size` wide. */
+/** A square with rounded corners, from (x0, y0), `size` wide. */
 function roundedSquare(x0: number, y0: number, size: number, radius: number): Shape {
   const half = size / 2;
   const cx = x0 + half;
@@ -113,6 +113,27 @@ export function tShape(d: string, width: number): Shape {
   return (px, py) => Math.min(stem(px, py), turn(px, py), run(px, py));
 }
 
+/**
+ * The sign-in App's key badge, in the view box: a disc of `r` at `center` ringed `ring` wide (on its edge, half in and
+ * half out), and in it a keyhole: a round top and a foot widening downward. The chosen design's disc was r 11; at 9.5
+ * its ring clears the strike's round end and stays inside the square's corner.
+ */
+export const BADGE = {
+  center: [51, 13] as Point,
+  r: 9.5,
+  ring: 2.5,
+  keyhole: {
+    top: [51, 11] as Point,
+    r: 3,
+    foot: [
+      [49.6, 12.5],
+      [52.4, 12.5],
+      [53.2, 18],
+      [48.8, 18],
+    ] as readonly Point[],
+  },
+} as const;
+
 /** The shapes to paint, in order, each with its color. */
 function layers(kind: LogoKind): readonly { readonly shape: Shape; readonly color: Rgb }[] {
   const square = rgb(COLORS.square);
@@ -128,23 +149,13 @@ function layers(kind: LogoKind): readonly { readonly shape: Shape; readonly colo
     { shape: disc([stop.cx, stop.cy], stop.r), color: strike },
   ];
   if (kind === "run") return mark;
-  // The key badge, as the chosen design draws it: a disc of r 11 at (51, 13) ringed 2.5 wide, a keyhole's round top of
-  // r 3 at (51, 11), and its foot widening from 2.8 to 4.4 across, 5.5 down.
-  const ring = 2.5;
+  const { center, r, ring, keyhole } = BADGE;
   return [
     ...mark,
-    { shape: disc([51, 13], 11 + ring / 2), color: square },
-    { shape: disc([51, 13], 11 - ring / 2), color: stroke },
-    { shape: disc([51, 11], 3), color: square },
-    {
-      shape: convex([
-        [49.6, 12.5],
-        [52.4, 12.5],
-        [53.2, 18],
-        [48.8, 18],
-      ]),
-      color: square,
-    },
+    { shape: disc(center, r + ring / 2), color: square },
+    { shape: disc(center, r - ring / 2), color: stroke },
+    { shape: disc(keyhole.top, keyhole.r), color: square },
+    { shape: convex(keyhole.foot), color: square },
   ];
 }
 
