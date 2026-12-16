@@ -93,9 +93,11 @@ export function Help({ focusHeading }: { readonly focusHeading: boolean }) {
             <li>
               Edit the workflow, <Code>.github/workflows/tallied.yml</Code>. Its <Code>cron</Code> line says when it
               wakes, in UTC: <Code>"17 * * * *"</Code> is every hour. To run once a day at a set time, such as{" "}
-              <Code>"17 6 * * *"</Code> for 06:17 UTC, also remove its <Code>due</Code> job and the lines that wait on
-              it; the hour in tallied.yml then no longer applies. With the <Code>due</Code> job kept, a daily wake
-              publishes only when it falls within three hours after your hour.
+              <Code>"17 6 * * *"</Code> for 06:17 UTC, also remove its <Code>due</Code> job, the <Code>needs: due</Code>{" "}
+              lines and <Code>read</Code>'s <Code>if:</Code> line, and cut <Code>keepalive</Code>'s <Code>if:</Code>{" "}
+              back to <Code>github.event_name == 'schedule'</Code>; the hour in tallied.yml then no longer applies. With
+              the <Code>due</Code> job kept, a daily wake publishes only when it falls within three hours after your
+              hour.
             </li>
           </ul>
           <p>

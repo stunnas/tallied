@@ -2,7 +2,7 @@
 // (tallied.json), and nothing a visitor brings can change it; where the run published a sign-in Worker, Sign in goes
 // to it. Signed in (sign-in.ts), it reads the owner's real tallied.yml from GitHub (settings-remote.ts) into a draft
 // that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
-// shows what changed (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
+// shows what changed, in words (settings-summary.ts) and line by line (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
 // GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages. app.tsx loads this file
 // only when Settings opens, or when the Overview opens while someone is signed in, for its Approve and run
 // (approval.tsx), which rides in this file's chunk with tallied.yml's reader; so the reader stays out of the other
@@ -11,7 +11,7 @@ import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
-import { diffParts, lineDiff } from "./settings-diff.ts";
+import { lineDiff } from "./settings-diff.ts";
 import {
   changed,
   type Draft,
@@ -19,14 +19,17 @@ import {
   editDraft,
   messageOf,
   openDraft,
+  openedShown,
   placeOf,
   publishedShown,
   type Shown,
 } from "./settings-draft.ts";
+import { hourText } from "./settings-labels.ts";
 import { remoteConfig } from "./settings-remote.ts";
-import { Diff } from "./settings-review.tsx";
+import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
-import { Advanced, hourText, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { changesBetween } from "./settings-summary.ts";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
 
@@ -220,9 +223,14 @@ export default function Settings({
   const reviewing = saving === "review" || saving === "saving";
   const original = draft?.original;
   const text = draft?.text;
-  const changes = useMemo(
-    () => (reviewing && original !== undefined && text !== undefined ? diffParts(lineDiff(original, text)) : undefined),
+  const lines = useMemo(
+    () => (reviewing && original !== undefined && text !== undefined ? lineDiff(original, text) : undefined),
     [reviewing, original, text],
+  );
+  // The changes in words: the settings as opened against the draft's.
+  const changes = useMemo(
+    () => (reviewing && draft !== undefined ? changesBetween(openedShown(draft), draftShown(draft)) : []),
+    [reviewing, draft],
   );
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
   const edit: OnEdit = (edits) => onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
@@ -255,8 +263,9 @@ export default function Settings({
               Review and save
             </button>
           ) : null}
-          {draft === undefined ? null : (
-            // Discard reads tallied.yml from GitHub again; not while saving, which would drop the PR it opens.
+          {draft === undefined || !changed(draft) ? null : (
+            // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (a change
+            // to the settings, or a problem); not while saving, which would drop the PR it opens.
             <button
               type="button"
               className={BUTTON}
@@ -328,7 +337,7 @@ export default function Settings({
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
-          <Diff parts={changes ?? []} />
+          <Review lines={lines ?? []} changes={changes} />
           <div className="flex flex-wrap gap-3">
             {/* aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving. */}
             <button

@@ -94,11 +94,24 @@ export function publishedShown(file: DataFile): Shown {
   };
 }
 
-/**
- * A draft's settings, which the page can change. The excluded paths are the text's own, even while it has problems,
- * so a path being typed shows as typed and each path's place is its place in the text, which edits go by.
- */
+/** A draft's settings, which the page can change. */
 export function draftShown(draft: Draft): Shown {
+  return shownIn(draft);
+}
+
+/** The settings as the file was opened: what Review and save's summary compares the draft's with. */
+export function openedShown(draft: Draft): Shown {
+  return shownIn({ text: draft.original, config: draft.opened, issues: [] });
+}
+
+/** A text, with the config it resolves to (its last valid one while it has problems) and its problems. */
+type Read = Pick<Draft, "text" | "config" | "issues">;
+
+/**
+ * A text's settings. The excluded paths are the text's own, even while it has problems, so a path being typed shows
+ * as typed and each path's place is its place in the text, which edits go by.
+ */
+function shownIn(draft: Read): Shown {
   const { config } = draft;
   const listed = valueAt(draft.text, ["exclude"]);
   const strings = Array.isArray(listed) && listed.every((glob) => typeof glob === "string");
@@ -117,7 +130,7 @@ export function draftShown(draft: Draft): Shown {
  * The hour tallied.yml sets for its schedule: "default" while it sets none, the text's own while the run would take it,
  * and, while the run would refuse it (the draft's issues name it), the last one it would take, the draft's config.
  */
-function hourIn(draft: Draft): number | "default" {
+function hourIn(draft: Read): number | "default" {
   const set = valueAt(draft.text, ["schedule", "hour"]);
   if (set === undefined) return "default";
   const refused = draft.issues.some((issue) => issue.path === "/schedule" || issue.path.startsWith("/schedule/"));

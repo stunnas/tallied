@@ -1,0 +1,89 @@
+import { describe, expect, test } from "bun:test";
+import type { Shown } from "./settings-draft.ts";
+import { changesBetween } from "./settings-summary.ts";
+
+const base: Shown = {
+  editable: true,
+  sources: [{ label: "s1", secret: "TALLIED_SOURCE_1" }],
+  timezone: undefined,
+  scheduleHour: "default",
+  countReposYouDontOwn: true,
+  coAuthoredLines: "none",
+  exclude: ["docs/**"],
+};
+
+describe("changesBetween", () => {
+  test("nothing changed: nothing listed", () => {
+    expect(changesBetween(base, { ...base })).toEqual([]);
+  });
+
+  test("each setting in Settings' own words, in the order Settings lists them", () => {
+    const after: Shown = {
+      ...base,
+      sources: [{ label: "Personal", secret: "TALLIED_SOURCE_1" }],
+      countReposYouDontOwn: false,
+      coAuthoredLines: "split",
+      timezone: "Europe/Berlin",
+      scheduleHour: 22,
+    };
+    expect(changesBetween(base, after)).toEqual([
+      { name: "Source 1's label", from: "s1", to: "Personal" },
+      { name: "Count repos you don't own", from: "Counted", to: "Not counted" },
+      { name: "Lines in shared commits", from: "None", to: "Split" },
+      { name: "Time zone", from: "Not set (UTC)", to: "Europe/Berlin" },
+      { name: "Publishes from", from: "06:00 (default)", to: "22:00" },
+    ]);
+  });
+
+  test("excluded paths added and removed, one change each", () => {
+    expect(changesBetween(base, { ...base, exclude: ["dist/**"] })).toEqual([
+      { name: "Excluded path", from: undefined, to: "dist/**" },
+      { name: "Excluded path", from: "docs/**", to: undefined },
+    ]);
+  });
+
+  test("a source added or taken away names the side it's on", () => {
+    const two: Shown = { ...base, sources: [...base.sources, { label: "s2", secret: "TALLIED_SOURCE_2" }] };
+    expect(changesBetween(base, two)).toEqual([
+      { name: "Source 2's label", from: undefined, to: "s2" },
+      { name: "Source 2's secret", from: undefined, to: "TALLIED_SOURCE_2" },
+    ]);
+    expect(changesBetween(two, base).map((change) => [change.from, change.to])).toEqual([
+      ["s2", undefined],
+      ["TALLIED_SOURCE_2", undefined],
+    ]);
+  });
+
+  test("a value going back to unset, and published settings that don't carry one, in Settings' words", () => {
+    const set: Shown = { ...base, timezone: "Europe/Berlin", scheduleHour: 22 };
+    expect(changesBetween(set, base)).toEqual([
+      { name: "Time zone", from: "Europe/Berlin", to: "Not set (UTC)" },
+      { name: "Publishes from", from: "22:00", to: "06:00 (default)" },
+    ]);
+    expect(changesBetween({ ...base, countReposYouDontOwn: undefined, coAuthoredLines: undefined }, base)).toEqual([
+      { name: "Count repos you don't own", from: undefined, to: "Counted" },
+      { name: "Lines in shared commits", from: undefined, to: "None" },
+    ]);
+  });
+
+  test("a path added again, or one of two copies removed, is a change", () => {
+    const twice: Shown = { ...base, exclude: ["docs/**", "docs/**"] };
+    expect(changesBetween(base, twice)).toEqual([{ name: "Excluded path", from: undefined, to: "docs/**" }]);
+    expect(changesBetween(twice, base)).toEqual([{ name: "Excluded path", from: "docs/**", to: undefined }]);
+  });
+
+  test("the same paths in another order are one change, the list before and after", () => {
+    expect(changesBetween({ ...base, exclude: ["a", "b"] }, { ...base, exclude: ["b", "a"] })).toEqual([
+      { name: "Excluded paths", from: "a, b", to: "b, a" },
+    ]);
+    // Compared path by path, not as the text it's shown as, which a path with ", " in it could make the same.
+    expect(changesBetween({ ...base, exclude: ["x, x", "x"] }, { ...base, exclude: ["x", "x, x"] })).toHaveLength(1);
+  });
+
+  test("a source's secret changing on its own", () => {
+    const renamed: Shown = { ...base, sources: [{ label: "s1", secret: "TALLIED_SOURCE_9" }] };
+    expect(changesBetween(base, renamed)).toEqual([
+      { name: "Source 1's secret", from: "TALLIED_SOURCE_1", to: "TALLIED_SOURCE_9" },
+    ]);
+  });
+});

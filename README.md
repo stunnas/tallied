@@ -681,8 +681,11 @@ Signed out, it's read-only: what your site publishes, with what it doesn't publi
 shared commits, excluded paths) marked so, and nothing a visitor brings can change it. Signed in
 ([The sign-in Worker](#the-sign-in-worker)), it reads your real `tallied.yml` from GitHub into a draft: each edit goes
 through core's `editConfig`, which changes a field and keeps the rest of the file's comments, key order, quoting,
-indentation and line endings, and is checked by `readConfig`, the reader the run uses. **Review and save** shows the
-lines that change, and **Save as pull request** commits the draft to a new `tallied-settings-…` branch and opens a pull
+indentation and line endings, and is checked by `readConfig`, the reader the run uses. **Discard** shows once there's something to discard, and
+reads the file again. **Review and save** says what changes in words first, by Settings' own names ("Time zone America/New_York →
+Europe/Berlin"), then shows the lines: only the changes with a few lines around them, or the whole file; in one column
+or, on a wide screen, side by side; with only the words that changed marked within a changed line. **Save as pull
+request** commits the draft to a new `tallied-settings-…` branch and opens a pull
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
 library, loaded only when it opens or when the Overview opens while you're signed in (it also holds the Overview's
 Approve and run), and
@@ -732,7 +735,8 @@ paste, the widths, its script loaded only there and a fallback when it can't loa
 another or a browser that blocks storage (which says why it can't sign in), Sign in leaving with a one-time code the
 tab keeps, no token taken from a sign-in the tab didn't start, the draft, its edits,
 GitHub's failures, Sign out with the answers that come back after it, and Review and save: offered only for a changed
-draft the run would take, the changes, saving as a pull request on a new branch, refusing a file changed on GitHub
+draft the run would take, Discard only with something to discard, the changes in words and marked word by word, the
+whole file and side by side, one column and wrapped on a phone, saving as a pull request on a new branch, refusing a file changed on GitHub
 since it opened, a sign-in that ends while saving, a step that fails (removing the branch it made), one save at a time,
 the saved pull request and a save under way kept across pages, a save that fails after Sign out, Discard while
 reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), Approve and run on the

@@ -1,14 +1,13 @@
 // What Save shows before it saves: tallied.yml's lines as opened against the draft's, as runs of lines kept, removed
-// and added, with a few kept lines around each change and the rest folded away. Lines are compared whole, so a changed
-// line shows as one removed and one added.
+// and added, with a few kept lines around each change and the rest folded away (or none folded, for the whole file).
+// Lines are compared whole, so a changed line shows as one removed and one added; settings-diff-rows.ts then pairs
+// them and lays the rows out.
 
-/** A line of the diff: kept, removed from the file as opened, or added by the draft. */
-export interface DiffLine {
-  readonly kind: "same" | "removed" | "added";
-  readonly text: string;
-  /** Its line number in the file as opened (kept, removed) or in the draft (added). */
-  readonly line: number;
-}
+/** A line of the diff, with its number in each file it's in: kept, removed from the file as opened, or added. */
+export type DiffLine =
+  | { readonly kind: "same"; readonly text: string; readonly before: number; readonly after: number }
+  | { readonly kind: "removed"; readonly text: string; readonly before: number }
+  | { readonly kind: "added"; readonly text: string; readonly after: number };
 
 /** A run of the diff to show: lines, or a count of kept lines folded away. */
 export type DiffPart = { readonly lines: readonly DiffLine[] } | { readonly folded: number };
@@ -21,36 +20,14 @@ const CONTEXT = 2;
  */
 const MAX_CELLS = 4_000_000;
 
-const linesOf = (text: string) => text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
+/** One step of a longest-common-subsequence diff: an item both share, or one only the first or second has. */
+export type Step = "same" | "removed" | "added";
 
-/** Every line of `before` and `after`, in order, each kept, removed or added (a longest-common-subsequence diff). */
-export function lineDiff(before: string, after: string): DiffLine[] {
-  const all = { a: linesOf(before), b: linesOf(after) };
-  // The lines both share at the start and the end, which an edit in Settings leaves alone: only the middle is compared.
-  let start = 0;
-  while (start < all.a.length && start < all.b.length && all.a[start] === all.b[start]) start++;
-  let end = 0;
-  while (
-    end < all.a.length - start &&
-    end < all.b.length - start &&
-    all.a[all.a.length - 1 - end] === all.b[all.b.length - 1 - end]
-  ) {
-    end++;
-  }
-  const kept = (from: number, count: number) =>
-    all.a.slice(from, from + count).map((text, i) => ({ kind: "same" as const, text, line: from + i + 1 }));
-  const middle = middleDiff(all.a.slice(start, all.a.length - end), all.b.slice(start, all.b.length - end), start);
-  return [...kept(0, start), ...middle, ...kept(all.a.length - end, end)];
-}
-
-/** The diff of the changed middle, whose first line is line `offset + 1` of each text. */
-function middleDiff(a: readonly string[], b: readonly string[], offset: number): DiffLine[] {
-  if (a.length * b.length > MAX_CELLS) {
-    return [
-      ...a.map((text, i) => ({ kind: "removed" as const, text, line: offset + i + 1 })),
-      ...b.map((text, i) => ({ kind: "added" as const, text, line: offset + i + 1 })),
-    ];
-  }
+/**
+ * The steps that turn `a` into `b` keeping the most items in common. On a tie the removed item goes first, so a
+ * changed line or word reads old then new. The caller keeps `a.length * b.length` bounded.
+ */
+export function lcsSteps<T>(a: readonly T[], b: readonly T[]): Step[] {
   // lengths[i][j]: the longest common run of a[i..] and b[j..].
   const width = b.length + 1;
   const lengths = new Uint32Array((a.length + 1) * width);
@@ -62,33 +39,77 @@ function middleDiff(a: readonly string[], b: readonly string[], offset: number):
           : Math.max(lengths[(i + 1) * width + j] ?? 0, lengths[i * width + j + 1] ?? 0);
     }
   }
-  const out: DiffLine[] = [];
+  const steps: Step[] = [];
   let i = 0;
   let j = 0;
   while (i < a.length || j < b.length) {
     if (i < a.length && j < b.length && a[i] === b[j]) {
-      out.push({ kind: "same", text: a[i] ?? "", line: offset + i + 1 });
+      steps.push("same");
       i++;
       j++;
     } else if (
       j < b.length &&
       (i === a.length || (lengths[i * width + j + 1] ?? 0) > (lengths[(i + 1) * width + j] ?? 0))
     ) {
-      out.push({ kind: "added", text: b[j] ?? "", line: offset + j + 1 });
+      steps.push("added");
       j++;
     } else {
-      // On a tie the removed line goes first, so a changed line reads old then new.
-      out.push({ kind: "removed", text: a[i] ?? "", line: offset + i + 1 });
+      steps.push("removed");
       i++;
     }
   }
-  return out;
+  return steps;
 }
 
-/** The diff to show: changed lines with CONTEXT kept lines around each, and the kept lines between folded away. */
-export function diffParts(lines: readonly DiffLine[]): DiffPart[] {
-  const near = lines.map((_, index) =>
-    lines.slice(Math.max(0, index - CONTEXT), index + CONTEXT + 1).some((line) => line.kind !== "same"),
+const linesOf = (text: string) => text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
+
+/** Every line of `before` and `after`, in order, each kept, removed or added (a longest-common-subsequence diff). */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = linesOf(before);
+  const b = linesOf(after);
+  // The lines both share at the start and the end, which an edit in Settings leaves alone: only the middle is compared.
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  const kept = (from: number, fromAfter: number, count: number): DiffLine[] =>
+    a
+      .slice(from, from + count)
+      .map((text, k) => ({ kind: "same", text, before: from + k + 1, after: fromAfter + k + 1 }));
+  const middleA = a.slice(start, a.length - end);
+  const middleB = b.slice(start, b.length - end);
+  const steps: Step[] =
+    middleA.length * middleB.length > MAX_CELLS
+      ? [...middleA.map(() => "removed" as const), ...middleB.map(() => "added" as const)]
+      : lcsSteps(middleA, middleB);
+  const middle: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  for (const step of steps) {
+    if (step === "same") {
+      middle.push({ kind: "same", text: middleA[i] ?? "", before: start + i + 1, after: start + j + 1 });
+      i++;
+      j++;
+    } else if (step === "removed") {
+      middle.push({ kind: "removed", text: middleA[i] ?? "", before: start + i + 1 });
+      i++;
+    } else {
+      middle.push({ kind: "added", text: middleB[j] ?? "", after: start + j + 1 });
+      j++;
+    }
+  }
+  return [...kept(0, 0, start), ...middle, ...kept(a.length - end, b.length - end, end)];
+}
+
+/**
+ * The diff to show: changed lines with `context` kept lines around each, and the kept lines between folded away. With
+ * `context` Infinity, the whole file, nothing folded.
+ */
+export function diffParts(lines: readonly DiffLine[], context = CONTEXT): DiffPart[] {
+  const near = lines.map(
+    (_, index) =>
+      context === Number.POSITIVE_INFINITY ||
+      lines.slice(Math.max(0, index - context), index + context + 1).some((line) => line.kind !== "same"),
   );
   const parts: DiffPart[] = [];
   let run: DiffLine[] = [];

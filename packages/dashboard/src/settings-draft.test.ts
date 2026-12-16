@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { publish, SCHEMA_VERSION } from "@tallied/core";
 import { collected, config } from "@tallied/core/test-data";
-import { changed, draftShown, editDraft, messageOf, openDraft, placeOf, publishedShown } from "./settings-draft.ts";
+import {
+  changed,
+  draftShown,
+  editDraft,
+  messageOf,
+  openDraft,
+  openedShown,
+  placeOf,
+  publishedShown,
+} from "./settings-draft.ts";
 
 // A tallied.yml as an owner keeps it: a comment, a time zone, shared-commit lines and two excluded paths.
 const FILE = `# My Tallied settings.
@@ -25,6 +34,17 @@ const opened = () => {
 
 /** The data file a site would publish for core's test config. */
 const published = () => publish(collected([], []), config());
+
+describe("openedShown", () => {
+  test("shows the settings as the file was opened, whatever the draft has since", () => {
+    const draft = editDraft(opened(), [
+      { path: ["timezone"], value: "Europe/Berlin" },
+      { path: ["exclude"], value: ["dist/**"] },
+    ]);
+    expect(draftShown(draft)).toMatchObject({ timezone: "Europe/Berlin", exclude: ["dist/**"] });
+    expect(openedShown(draft)).toEqual({ ...draftShown(opened()) });
+  });
+});
 
 describe("openDraft", () => {
   test("a valid tallied.yml opens as a draft with no changes", () => {

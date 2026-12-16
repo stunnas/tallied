@@ -1642,6 +1642,8 @@ test.describe("Settings", () => {
     await first.fill("");
     await expect(page.getByRole("alert")).toContainText("exclude › item 1: isn't in a form this setting takes");
     await expect(draftStatus(page)).toHaveText(/1 problem/);
+    // A problem is something to discard too.
+    await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();
     await expect(first).toHaveValue("");
     // While the draft has the problem, a removal and an add still go by the file's own list.
     await page.getByRole("button", { name: "Remove excluded path 2" }).click();
@@ -1899,11 +1901,106 @@ test.describe("Settings", () => {
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
   });
 
+  test("offers Discard only once there's something to discard", async ({ page }) => {
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    const discard = page.getByRole("button", { name: "Discard" });
+    await expect(discard).toHaveCount(0);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await expect(discard).toBeVisible();
+    // Back to the file as opened (None is the default, spelled out or not): nothing to discard again.
+    await page.getByRole("radio", { name: "None" }).click();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(discard).toHaveCount(0);
+  });
+
+  test("says the changes in words, then marks only the words that changed in each line", async ({ page }) => {
+    await signIn(page);
+    await section(page, "Schedule").click();
+    await zoneButton(page, "America/New_York").click();
+    await page.getByPlaceholder("Search time zones").fill("berlin");
+    await page.keyboard.press("Enter");
+    await expect(zoneButton(page, "Europe/Berlin")).toBeVisible();
+    await section(page, "Sources").click();
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: "2 changes" });
+    await expect(summary).toContainText("Lines in shared commitswas None→now Split");
+    await expect(summary).toContainText("Time zonewas America/New_York→now Europe/Berlin");
+    const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
+    // In the changed line, the shared "timezone: " and "/" aren't marked; the zone's words are, as deleted and inserted.
+    await expect(lines.locator("del")).toHaveText(["America", "New_York"]);
+    await expect(lines.locator("ins")).toHaveText(["Europe", "Berlin"]);
+  });
+
+  test("names a new order of the excluded paths as a change", async ({ page }) => {
+    await signIn(page);
+    await section(page, "Advanced").click();
+    await page.getByRole("button", { name: "Remove excluded path 1" }).click();
+    await page.getByLabel("A path to exclude").fill("docs/**");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: "1 change" });
+    await expect(summary).toContainText("Excluded pathswas docs/**, *.snap→now *.snap, docs/**");
+  });
+
+  test("shows only the changes, or the whole file, in one column or side by side", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
+    await expect(lines).toContainText("6 unchanged lines");
+    await page
+      .getByRole("radiogroup", { name: "How much of the file" })
+      .getByRole("radio", { name: "Whole file" })
+      .click();
+    await expect(lines).not.toContainText("unchanged line");
+    await expect(lines).toContainText("secret: TALLIED_SOURCE_1");
+    await page.getByRole("radiogroup", { name: "Show the lines" }).getByRole("radio", { name: "Split" }).click();
+    // The added line has nothing beside it on the left, said so for a screen reader.
+    await expect(lines).toContainText("As opened: nothing");
+    await expect(lines.getByRole("listitem").filter({ hasText: "coAuthoredLines" })).toHaveCount(1);
+    await page
+      .getByRole("radiogroup", { name: "How much of the file" })
+      .getByRole("radio", { name: "Changes only" })
+      .click();
+    await expect(lines).toContainText("6 unchanged lines");
+  });
+
+  test("on a phone, keeps the lines in one column, wrapped, even with Split chosen on a wide screen", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    // A path long enough to run past a phone's width.
+    await section(page, "Advanced").click();
+    await page.getByLabel("A path to exclude").fill(`${"very-long-folder-name/".repeat(6)}**`);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await section(page, "Sources").click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await page.getByRole("radiogroup", { name: "Show the lines" }).getByRole("radio", { name: "Split" }).click();
+    const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
+    const splitRow = lines.getByRole("listitem").filter({ hasText: "As opened: nothing" }).last();
+    await expect(splitRow).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 900 });
+    await expect(page.getByRole("radiogroup", { name: "Show the lines" })).toBeHidden();
+    // One column: the side-by-side rows are hidden, and an added line is its own row.
+    await expect(splitRow).toBeHidden();
+    await expect(lines.getByRole("listitem").filter({ hasText: "Added: coAuthoredLines: split" })).toBeVisible();
+    // Wrapped: nothing in the box runs past its edge, so it doesn't scroll sideways.
+    expect(await lines.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
+  });
+
   test("lets a keyboard reach the changed lines, to scroll a long one", async ({ page }) => {
     await signIn(page);
     await page.getByRole("radio", { name: "Split" }).click();
     await page.getByRole("button", { name: "Review and save" }).click();
     await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeFocused();
+    // The two toggles come first, one Tab stop each (the arrow keys move within one), then the lines.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("radio", { name: "Unified" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("radio", { name: "Changes only" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("region", { name: "Changed lines of tallied.yml" })).toBeFocused();
   });
