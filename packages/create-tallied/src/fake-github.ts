@@ -11,6 +11,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { publish } from "@tallied/core";
 import { readConfig } from "@tallied/core/read-config";
 import { collected } from "@tallied/core/test-data";
+import type { LogoIo } from "./app-logo.ts";
 import type { Key } from "./app-manifest.ts";
 import type { Answer, Api, Method } from "./github.ts";
 import type { StartStatus } from "./ui.ts";
@@ -291,4 +292,21 @@ export function loggedStatus(lines: string[], statuses: Statuses = { running: 0 
       },
     };
   };
+}
+
+/** The Apps' logos in memory: what was saved, under which name, and what was shown; `fails` saves nothing. */
+export function fakeLogo(options: { readonly fails?: boolean } = {}) {
+  const saved: { name: string; png: Uint8Array }[] = [];
+  const revealed: string[] = [];
+  const io: LogoIo = {
+    saveLogo: async (name, png) => {
+      if (options.fails) return undefined;
+      saved.push({ name, png });
+      return `/tmp/tallied-logo-test/${name}`;
+    },
+    reveal: async (path) => {
+      revealed.push(path);
+    },
+  };
+  return { io, saved, revealed };
 }

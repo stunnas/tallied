@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { handle } from "../../worker/src/worker.ts";
 import { INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import type { SetupError } from "./errors.ts";
-import { FakeGitHub, loggedStatus, type Statuses, scriptedAsk, scriptedKey } from "./fake-github.ts";
+import { FakeGitHub, fakeLogo, loggedStatus, type Statuses, scriptedAsk, scriptedKey } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { SIGN_IN_PERMISSIONS, SIGN_IN_VARIABLE, type SignInIo, signIn, signInManifestFor } from "./sign-in.ts";
 import type { Account, Deployed } from "./wrangler.ts";
@@ -62,8 +62,10 @@ function setUp(options: Options = {}) {
   };
   const appRequests: string[] = [];
   const workerRequests: string[] = [];
+  const logo = fakeLogo();
   const installation = "installation" in options ? options.installation : { selection: "selected", repos: [REPO] };
   const io: SignInIo = {
+    ...logo.io,
     api: github.api,
     say: (line) => lines.push(line),
     ask: scriptedAsk(answers),
@@ -161,6 +163,7 @@ function setUp(options: Options = {}) {
     opened,
     pages,
     cf,
+    logo,
     appRequests,
     workerRequests,
     statuses,
@@ -194,6 +197,10 @@ describe("setting up sign-in", () => {
     expect(t.out()).toContain("The sign-in App is installed on octo-cat/stats alone.");
     expect(t.out()).toContain("Deploying the sign-in Worker tallied-sign-in-stats to Cloudflare");
     expect(t.out()).toContain("Checking the Worker sends sign-ins on to GitHub");
+    // Its logo, with the key badge, last.
+    expect(t.logo.saved.map((s) => s.name)).toEqual(["tallied-sign-in-app-logo.png"]);
+    expect(t.logo.revealed).toEqual(["/tmp/tallied-logo-test/tallied-sign-in-app-logo.png"]);
+    expect(t.lines.at(-1)).toContain("Upload a logo: https://github.com/settings/apps/");
   });
 
   test("the manifest: private, no webhook, never Workflows, Administration, Secrets or Environments", () => {
@@ -275,6 +282,7 @@ describe("before anything is made", () => {
     expect(t.out()).toContain(`Sign-in is already set up: ${SIGN_IN_VARIABLE} is ${WORKER}`);
     expect(t.cf.deployed).toEqual([]);
     expect(t.pages).toEqual([]);
+    expect(t.logo.saved).toEqual([]);
   });
 
   test("a lookup GitHub doesn't answer stops it", async () => {

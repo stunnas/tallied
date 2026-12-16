@@ -8,7 +8,11 @@
 // left, and the last lines say where the guide carries on. Where NO_COLOR, TERM=dumb or CI is set, the wait's spinner
 // holds still (ui.ts).
 
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { type LogoIo, revealCommand } from "./app-logo.ts";
 import type { Ask, Key } from "./app-manifest.ts";
 import { WORKER_SOURCE, WRANGLER_LOCK, WRANGLER_PACKAGE } from "./carried.ts";
 import { SetupError } from "./errors.ts";
@@ -215,6 +219,7 @@ export function realIo(): Io {
       key,
       status,
       open: openInBrowser,
+      ...logoIo,
       page: manifestPage(),
       // The value goes to gh on stdin, never as an argument, so it isn't in the process list.
       setSecret: async (repo, environment, name, value) =>
@@ -240,6 +245,7 @@ export function realIo(): Io {
       key,
       status,
       open: openInBrowser,
+      ...logoIo,
       page: manifestPage(),
       cloudflare: realCloudflare({
         workerSource: WORKER_SOURCE,
@@ -294,6 +300,22 @@ export function browserCommand(url: string, platform: NodeJS.Platform): [string,
   if (platform === "win32") return ["rundll32", ["url.dll,FileProtocolHandler", url]];
   return ["xdg-open", [url]];
 }
+
+/** The Apps' logos: each saved in a new folder of its own in the system's temporary folder, then shown there. */
+const logoIo: LogoIo = {
+  saveLogo: async (name, png) => {
+    try {
+      const path = join(await mkdtemp(join(tmpdir(), "tallied-logo-")), name);
+      await writeFile(path, png);
+      return path;
+    } catch {
+      return undefined;
+    }
+  },
+  reveal: async (path) => {
+    await run(...revealCommand(path, process.platform));
+  },
+};
 
 /** Opens a page in the default browser, best effort: the address is printed too. */
 async function openInBrowser(url: string): Promise<void> {

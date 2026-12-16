@@ -8,6 +8,7 @@
 // back (GitHub never shows a secret's value), so a stored client ID and key mean the step is done, and the install can
 // be checked only while the key is still in memory: in the run that creates the App.
 
+import { type LogoIo, offerLogo } from "./app-logo.ts";
 import { type AppApi, type AppFlowIo, appJwt, awaitInstall, createApp, type Key, type Wait } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
 import { field, reason } from "./github.ts";
@@ -36,7 +37,7 @@ export function manifestFor(owner: string, repoUrl: string, redirectUrl: string)
 }
 
 /** Everything the run App step reaches outside the process, so tests can stand in for each. */
-export interface RunAppIo extends AppFlowIo {
+export interface RunAppIo extends AppFlowIo, LogoIo {
   /** Whether there's a terminal: without one the App isn't made, as nobody could follow its install wait. */
   readonly terminal: boolean;
   readonly key: Key;
@@ -110,7 +111,9 @@ export async function runApp(io: RunAppIo, owner: string, repo: string): Promise
         `(Tallied's setup guide, ${DETAILS_STEP.title}), then install it: ${app.install}`,
     );
   io.say(`Stored its client ID and key in ${KEY_ENVIRONMENT}.`, "ok");
-  return (await installed(io, owner, app.install, app.clientId, app.pem)) ? "installed" : "stored";
+  const state = (await installed(io, owner, app.install, app.clientId, app.pem)) ? "installed" : "stored";
+  await offerLogo(io, "run", app.settings);
+  return state;
 }
 
 /** Has the App installed on the owner's account, checking with a request signed by its key; skippable. */

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { appJwt, INSTALL_POLL_TRIES } from "./app-manifest.ts";
 import { SetupError } from "./errors.ts";
-import { FakeGitHub, loggedStatus, type Statuses, scriptedKey } from "./fake-github.ts";
+import { FakeGitHub, fakeLogo, loggedStatus, type Statuses, scriptedKey } from "./fake-github.ts";
 import type { Answer } from "./github.ts";
 import { CLIENT_ID_VARIABLE, KEY_ENVIRONMENT, KEY_SECRET, PERMISSIONS, type RunAppIo, runApp } from "./run-app.ts";
 
@@ -16,6 +16,8 @@ interface Options {
   installAnswer?: (() => Promise<Answer>) | undefined;
   secretOk?: boolean;
   terminal?: boolean;
+  /** Saving the logo fails. */
+  logoFails?: boolean;
 }
 
 /** A GitHub with the repo and its key environment, and a run App step with every outside piece standing in. */
@@ -35,7 +37,9 @@ function setUp(options: Options = {}) {
     closedWith?: string | undefined;
   }[] = [];
   const appRequests: string[] = [];
+  const logo = fakeLogo({ fails: options.logoFails ?? false });
   const io: RunAppIo = {
+    ...logo.io,
     api: github.api,
     say: (line) => lines.push(line),
     terminal: options.terminal ?? true,
@@ -91,7 +95,7 @@ function setUp(options: Options = {}) {
     }
   };
   const env = () => github.repos.get(REPO)?.envs.get(KEY_ENVIRONMENT);
-  return { github, lines, opened, stored, pages, appRequests, statuses, run, env, out: () => lines.join("\n") };
+  return { github, lines, opened, stored, pages, appRequests, statuses, run, env, logo, out: () => lines.join("\n") };
 }
 
 describe("creating the run App", () => {
@@ -125,6 +129,16 @@ describe("creating the run App", () => {
     expect(t.opened).toEqual(["http://127.0.0.1:4321/"]);
     expect(t.appRequests).toEqual(["GET app/installations 3"]);
     expect(t.out()).toContain("The run App is installed on octo-cat.");
+    // Its logo last, once it's installed: saved, shown, and where to upload it.
+    expect(t.logo.saved.map((s) => s.name)).toEqual(["tallied-run-app-logo.png"]);
+    expect(t.logo.revealed).toEqual(["/tmp/tallied-logo-test/tallied-run-app-logo.png"]);
+    expect(t.lines.at(-1)).toContain(`Upload a logo: https://github.com/settings/apps/${t.github.madeApp.slug}`);
+  });
+
+  test("a logo that can't be saved is a note: the App is still made and installed", async () => {
+    const t = setUp({ logoFails: true });
+    expect(await t.run()).toEqual({ state: "installed", error: undefined });
+    expect(t.out()).toContain("The run App's logo couldn't be saved");
   });
 
   test("never prints the key or the App's other secrets", async () => {
@@ -143,6 +157,7 @@ describe("creating the run App", () => {
     env.secrets = new Set([KEY_SECRET]);
     expect((await t.run()).state).toBe("stored");
     expect(t.pages).toEqual([]);
+    expect(t.logo.saved).toEqual([]);
     expect(t.out()).toContain("already in tallied-sources");
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FakeGitHub, loggedStatus, publishedFor } from "./fake-github.ts";
+import { FakeGitHub, fakeLogo, loggedStatus, publishedFor } from "./fake-github.ts";
 import { browserCommand, type Io, isTimezone, main, nameProblem, parseArgs, staysOnSite } from "./main.ts";
 
 /** A terminal that answers from a list (undefined: no terminal), and GitHub in memory. */
@@ -129,6 +129,7 @@ describe("main", () => {
         key: async () => "check",
         status: loggedStatus([]),
         open: async () => {},
+        ...fakeLogo().io,
         page: {
           async start(_state, manifest) {
             manifest("http://127.0.0.1:1/callback");
@@ -158,6 +159,7 @@ describe("main", () => {
     key: async () => key,
     status: loggedStatus([]),
     open: async () => {},
+    ...fakeLogo().io,
     page: {
       async start(_state, manifest) {
         manifest("http://127.0.0.1:1/callback");
@@ -206,6 +208,7 @@ describe("main with sign-in", () => {
     key: async () => "check",
     status: loggedStatus([]),
     open: async () => {},
+    ...fakeLogo().io,
     page: { start: () => Promise.reject(new Error("not reached")) },
     cloudflare: {
       accounts: () => Promise.reject(new Error("not reached")),
@@ -269,6 +272,7 @@ describe("main with the first run", () => {
       key: async () => "check",
       status: loggedStatus([]),
       open: async () => {},
+      ...fakeLogo().io,
       page: {
         async start(_state: string, manifest: (redirectUrl: string) => Record<string, unknown>) {
           manifest("http://127.0.0.1:1/callback");
