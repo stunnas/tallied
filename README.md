@@ -299,12 +299,13 @@ the terminal), and then stops. The App GitHub hands back must be yours, with exa
 permissions, or nothing is stored. The command stores its private key as `TALLIED_APP_KEY` (through `gh secret set`, on
 stdin, never printed or written to a file) and its client ID as `TALLIED_APP_CLIENT_ID` in `tallied-sources`, drops
 the App's other secrets, and waits while you install it in that tab, checking every few seconds, with a request the key
-signs, until it's installed (for about 15 minutes; Enter checks at once, s moves on). Then it saves the App's logo, the
-Tallied mark as a 512 by 512 PNG the command draws itself, to a new folder in the system's temporary folder, shows it in
-your file manager and links to the App's settings page, where Display information → Upload a logo takes it: GitHub sets
-an App's logo only there, never from its manifest or the API. One it can't save is only a note. A run that finds both
-names stored skips this. While it waits, a spinner shows; where `NO_COLOR`, `TERM=dumb` or `CI` is set, it holds still, and under
-`TERM=dumb` (Emacs' shell, for one) the output has no colour or redrawn lines, only plain ones. Its last lines say
+signs, until it's installed (for about 15 minutes; Enter checks at once, s moves on). While it waits, a spinner shows;
+where `NO_COLOR`, `TERM=dumb` or `CI` is set, it holds still, and under `TERM=dumb` (Emacs' shell, for one) the output
+has no colour or redrawn lines, only plain ones. Then, installed or not, it saves the App's logo, the Tallied mark as a
+512 by 512 PNG the command draws itself, to a new folder in the system's temporary folder, shows it in your file
+manager and links to the App's settings page, where Display information → Upload a logo takes it: GitHub sets an App's
+logo only there, never from its manifest or the API. One it can't draw or save is a note saying why. A run that finds
+both names stored skips the whole run App step. Its last lines say
 what it doesn't do yet, with a link to where the guide carries on.
 
 Then it offers to set up sign-in ([The sign-in Worker](#the-sign-in-worker)), which needs a free Cloudflare account and
