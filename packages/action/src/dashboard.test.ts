@@ -36,6 +36,7 @@ describe("the built dashboard", () => {
         "backdrop.js",
         "controls.js",
         "fonts.css",
+        "help.js",
         "icon.svg",
         "index.html",
         "settings.js",
@@ -73,18 +74,25 @@ describe("the built dashboard", () => {
     }
   });
 
+  test("only help.js carries Help's topics, so a visitor who never opens Help doesn't download them", () => {
+    const holding = ["app.js", "shared.js", "studio.js", "settings.js", "help.js", "controls.js", "backdrop.js"].filter(
+      (name) => readFileSync(new URL(name, DIST), "utf8").includes("You were looking for this"),
+    );
+    expect(holding).toEqual(["help.js"]);
+  });
+
   test("only settings.js carries tallied.yml's reader and the YAML library", () => {
     // A message the YAML library's parser keeps in its minified code, which no other code has.
     const yaml = "Implicit keys need to be on a single line";
-    const holding = ["app.js", "shared.js", "studio.js", "settings.js", "controls.js", "backdrop.js"].filter((name) =>
-      readFileSync(new URL(name, DIST), "utf8").includes(yaml),
+    const holding = ["app.js", "shared.js", "studio.js", "settings.js", "help.js", "controls.js", "backdrop.js"].filter(
+      (name) => readFileSync(new URL(name, DIST), "utf8").includes(yaml),
     );
     expect(holding).toEqual(["settings.js"]);
   });
 
   test("its scripts carry no logo: every logo's drawing stays in logos/", () => {
-    const scripts = ["app.js", "shared.js", "studio.js", "settings.js", "controls.js", "backdrop.js"].map((name) =>
-      readFileSync(new URL(name, DIST), "utf8"),
+    const scripts = ["app.js", "shared.js", "studio.js", "settings.js", "help.js", "controls.js", "backdrop.js"].map(
+      (name) => readFileSync(new URL(name, DIST), "utf8"),
     );
     // Every path a logo draws, long enough not to turn up by chance.
     const drawings = Object.values(LANGUAGE_LOGOS).flatMap((logo) => {

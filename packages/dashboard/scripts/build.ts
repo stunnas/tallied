@@ -5,10 +5,11 @@
 // - index.html: the page, as written in packages/dashboard/index.html.
 // - app.js: src/main.tsx and what it imports, minified, for the browser, in production mode; studio.js, the Card
 //   studio's code (the card renderer and HarfBuzz), which app.js loads only when the studio opens; settings.js,
-//   Settings with tallied.yml's reader and the Overview's Approve and run, loaded when Settings opens or the
-//   Overview opens while someone is signed in; backdrop.js, the animated backgrounds, fetched the
-//   first time one is shown (CRT warp, by default); shared.js, the code app.js shares with them; and controls.js, the
-//   menus and popovers the studio and Settings share (scripts/bundle.ts says how each is told apart).
+//   Settings with tallied.yml's reader, the Overview's Approve and run and Help's read of tallied.yml, loaded when
+//   Settings opens or the Overview or Help opens while someone is signed in; help.js, Help's topics, loaded when Help opens; backdrop.js,
+//   the animated backgrounds, fetched the first time one is shown (CRT warp, by default); shared.js, the code app.js
+//   shares with them; and controls.js, the menus and popovers the studio and Settings share (scripts/bundle.ts says
+//   how each is told apart).
 // - fonts/<sha256>.txt: every font file render-cards ships, in base64, for the Card studio to draw any preset with.
 // - logos/<sha256>.json: every language logo render-cards ships, one file each, for the Card studio; a run publishes
 //   only those of its data file's languages. The page's scripts carry none of them.
@@ -175,6 +176,7 @@ export function dashboardTokens() {
   const ext = tokenExtensions("dashboard");
   const total = tokenExtensions("dashboard.total");
   const status = ext["tallied.status"] as Readonly<Record<string, unknown>> | undefined;
+  const help = ext["tallied.help"] as Readonly<Record<string, unknown>> | undefined;
   const studioExt = (ext["tallied.studio"] ?? {}) as Readonly<Record<string, unknown>>;
   return {
     layout: {
@@ -223,6 +225,7 @@ export function dashboardTokens() {
     breakpoints: { wide: d("breakpoint-wide"), roomy: d("breakpoint-roomy") },
     studioMinHeight: d("studio-min-height"),
     studioMinHeightWide: d("studio-min-height-wide"),
+    helpMinHeight: d("help-min-height"),
     presetWheelStep: d("preset-wheel-step"),
     presetPop: cubicBezier("dashboard.preset-pop"),
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
@@ -237,6 +240,10 @@ export function dashboardTokens() {
     status: {
       fresh: colorRole("tallied.status.fresh", status?.fresh),
       stale: colorRole("tallied.status.stale", status?.stale),
+    },
+    help: {
+      warn: colorRole("tallied.help.warn", help?.warn),
+      ...percents("tallied.help", help, ["catch-up-fill"] as const),
     },
     total: {
       face: faceRoleOf("dashboard.total.font-family"),
@@ -306,7 +313,7 @@ function cubicBezier(path: string): readonly number[] {
   return value;
 }
 
-/** The media query from the roomy breakpoint, where the Card studio shows its preset column. */
+/** The media query from the roomy breakpoint, where the Card studio shows its preset column and Help its three columns. */
 export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.roomy)})`;
 
 /**
@@ -320,7 +327,8 @@ export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.r
  * colors (bg-action-fill, text-action-text), the glass, glow, selected-link, unearned-trophy, studio and background
  * amounts, the motion tokens' durations and easings (--duration-*, --ease-*, and the wheel's --ease-preset-pop), and
  * type-total, type-wordmark and type-layout-word; shadow-1 to shadow-3 are Signal's shadow steps, as theme.css
- * variables that follow light and dark; and the studio-fit variant applies where the Card studio fits the window.
+ * variables that follow light and dark; Help's warning color (border-help-warn) and catch-up fill; and the studio-fit
+ * and help-fit variants apply where the Card studio and Help fit the window.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);
@@ -333,6 +341,7 @@ export function tailwindTheme(): string {
     ...Object.entries(t.action).map(([part, value]) => `  --color-action-${part}: ${value};`),
     ...SHADOWS.map((step) => `  --shadow-${step}: var(--elevation-${step});`),
     ...Object.entries(t.status).map(([state, role]) => `  --color-status-${state}: var(${variable(role)});`),
+    `  --color-help-warn: var(${variable(t.help.warn)});`,
     "  --spacing-0: 0;",
     ...Object.entries(SPACE).map(([step, px]) => `  --spacing-${step}: ${rem(px)};`),
     ...Object.entries(t.controls).map(([name, px]) => `  --spacing-${kebab(name)}: ${rem(px)};`),
@@ -362,6 +371,7 @@ export function tailwindTheme(): string {
     `  --action-divider: ${t.studio["action-divider"]}%;`,
     `  --removed-fill: ${t.studio["removed-fill"]}%;`,
     `  --backdrop-glass-fill: ${t.studio["backdrop-glass-fill"]}%;`,
+    `  --help-catch-up-fill: ${t.help["catch-up-fill"]}%;`,
     ...MOTION_DURATIONS.map((step) => `  --duration-${step}: ${milliseconds(`duration.${step}`)}ms;`),
     ...MOTION_EASES.map((name) => `  --ease-${name}: cubic-bezier(${cubicBezier(`ease.${name}`).join(", ")});`),
     `  --ease-preset-pop: cubic-bezier(${t.presetPop.join(", ")});`,
@@ -373,6 +383,12 @@ export function tailwindTheme(): string {
     "    @slot;",
     "  }",
     `  @media (width >= ${rem(t.breakpoints.wide)}) and (width < ${rem(t.breakpoints.roomy)}) and (height >= ${rem(t.studioMinHeightWide)}) {`,
+    "    @slot;",
+    "  }",
+    "}",
+    // Help fits the window, its columns scrolling on their own, where it's roomy and tall enough for them.
+    "@custom-variant help-fit {",
+    `  @media (width >= ${rem(t.breakpoints.roomy)}) and (height >= ${rem(t.helpMinHeight)}) {`,
     "    @slot;",
     "  }",
     "}",

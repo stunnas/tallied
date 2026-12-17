@@ -3,21 +3,24 @@
 // page" lines say how each answer applies to theirs (help-setup.ts). Search, "I want to" and "Only my setup" narrow it
 // (help-search.ts).
 //
-// Where the screen is roomy, the page fits the window and its three columns scroll on their own: the contents and
-// filters, the topic being read, and its "On this page" outline. Picking a section glides the reading column to it
-// (straight there with reduced motion), moves focus to its heading and marks it "You were looking for this". Below
+// Where the screen is roomy and tall enough, the page fits the window and its three columns scroll on their own: the contents and
+// filters, the topic being read, and its "On this page" outline. Picking a section glides the reading column to it at
+// the motion tokens' duration.slow and ease.standard (straight there with reduced motion), moves focus to its heading and marks it "You were looking for this". Below
 // roomy, the columns stack and the window scrolls.
 //
-// It's part of app.js: it needs only tallied.json, which the Overview loads anyway, and opens with its general text
-// when that can't be read. Once the owner signs in, it also reads tallied.yml (help-live.ts, in Settings' chunk).
+// It's its own file, help.js, loaded when it opens. It needs only tallied.json, which the Overview loads anyway, and
+// opens with its general text when that can't be read. Once the owner signs in, it also reads tallied.yml
+// (help-live.ts, in Settings' chunk). Where the screen is roomy but short, the columns sit side by side and the window
+// scrolls, as below roomy.
 
-import type { DataFile } from "@tallied/core";
+import { CATCH_UP_MS, type DataFile, DEFAULTS, hourLabel } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
+import { glide } from "./glide.ts";
 import type { LiveRead } from "./help-live.ts";
 import { type Filter, needCounts, pieces, search, shownSections, termOf } from "./help-search.ts";
-import { type Live, nextPublish, placeOf, type Setup, setupOf } from "./help-setup.ts";
-import { type Badge, type Block, type Need, TOPICS } from "./help-topics.ts";
+import { placeOf, type Setup, setupOf } from "./help-setup.ts";
+import { type Badge, type Block, MINUTES, type Need, TOPICS } from "./help-topics.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 
@@ -32,6 +35,9 @@ const NEED_TAG: Readonly<Record<Need, string>> = { fix: "Fix", change: "Change",
 /** A section's element ID, which the outline and the glide find it by. */
 const sectionId = (topic: string, section: string) => `help-${topic}-${section}`;
 const ARTICLE = "help-article";
+
+/** The name app.js tells this file's chunk by (scripts/bundle.ts). */
+export const CHUNK = "tallied:help";
 
 const BOX = "rounded-lg border border-border bg-card p-5";
 const SMALL_LABEL = "type-label-mono text-muted uppercase";
@@ -70,7 +76,7 @@ function BadgeTag({ badge }: { readonly badge: Badge }) {
   return (
     <span
       className={`shrink-0 rounded-full border px-3 type-caption ${
-        badge.tone === "warn" ? "border-status-stale text-text" : "border-border text-muted"
+        badge.tone === "warn" ? "border-help-warn text-text" : "border-border text-muted"
       }`}
     >
       {badge.text}
@@ -81,19 +87,24 @@ function BadgeTag({ badge }: { readonly badge: Badge }) {
 /** The day's hours, 0 to 23. */
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
+/** The hourly wakes after the one that publishes that may still catch up: those inside the run's catch-up window. */
+const CATCH_UPS = CATCH_UP_MS / 3_600_000 - 1;
+/** The hours the chart labels under its bars. */
+const LABELLED = [0, 6, 12, 18, 23];
+
 /** A day's 24 wakes: the one that publishes, the catch-up wakes after it, and the rest, which stop at once. */
 function Wakes({ setup }: { readonly setup: Setup }) {
-  const hour = setup.live?.hour ?? 6;
+  const hour = setup.live?.hour ?? DEFAULTS.scheduleHour;
   const kind = (h: number) => {
     const after = (h - hour + 24) % 24;
-    return after === 0 ? "publish" : after <= 2 ? "catch" : "rest";
+    return after === 0 ? "publish" : after <= CATCH_UPS ? "catch" : "rest";
   };
-  const where = setup.live === undefined ? "06:00, the default hour" : `your hour, ${String(hour).padStart(2, "0")}:00`;
+  const where = setup.live === undefined ? `${hourLabel(hour)}, the default hour` : `your hour, ${hourLabel(hour)}`;
   return (
     <figure className="flex flex-col gap-3">
       <div
         role="img"
-        aria-label={`24 wakes a day, one an hour. The first after ${where} publishes; the next two catch up if GitHub ran it late or skipped it; the rest stop after one short job.`}
+        aria-label={`24 wakes a day, one an hour. The first after ${where} publishes; the next ${CATCH_UPS} catch up if GitHub ran it late or skipped it; the rest stop after one short job.`}
         className="grid grid-cols-[repeat(24,minmax(0,1fr))] items-end gap-1"
       >
         {HOURS.map((h) => {
@@ -102,18 +113,18 @@ function Wakes({ setup }: { readonly setup: Setup }) {
             <span
               key={h}
               className={`block rounded-sm ${
-                k === "publish" ? "h-7 bg-accent" : k === "catch" ? "h-6 bg-accent/45" : "h-4 bg-border"
+                k === "publish" ? "h-7 bg-accent" : k === "catch" ? "h-6 catch-up-fill" : "h-4 bg-border"
               }`}
             />
           );
         })}
       </div>
-      <div className="flex justify-between type-caption text-muted" aria-hidden="true">
-        <span>00</span>
-        <span>06</span>
-        <span>12</span>
-        <span>18</span>
-        <span>23</span>
+      <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1 type-caption text-muted" aria-hidden="true">
+        {HOURS.map((h) => (
+          <span key={h} className="overflow-visible text-center whitespace-nowrap">
+            {LABELLED.includes(h) ? String(h).padStart(2, "0") : ""}
+          </span>
+        ))}
       </div>
       <figcaption className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-muted">
         <span className="flex items-center gap-2">
@@ -121,7 +132,7 @@ function Wakes({ setup }: { readonly setup: Setup }) {
           Publishes
         </span>
         <span className="flex items-center gap-2">
-          <span className="size-3 rounded-sm bg-accent/45" aria-hidden="true" />
+          <span className="size-3 rounded-sm catch-up-fill" aria-hidden="true" />
           Catches up if needed
         </span>
         <span className="flex items-center gap-2">
@@ -140,8 +151,10 @@ function Flow() {
     <ol className="flex flex-col gap-2 wide:flex-row wide:flex-wrap wide:items-center">
       {FLOW.map((step, i) => (
         <li key={step} className="flex items-center gap-2">
-          <span className="glass flex min-h-touch items-center gap-2 rounded-full px-4 type-label wide:min-h-tab">
-            <span className="type-label-mono text-muted">{i + 1}</span>
+          <span className="flex items-center gap-2 type-label text-text">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border type-label-mono text-muted">
+              {i + 1}
+            </span>
             {step}
           </span>
           {i < FLOW.length - 1 ? (
@@ -155,20 +168,21 @@ function Flow() {
   );
 }
 
-/** About 700 of GitHub Free's 2,000 minutes a month. */
+/** About 700 of GitHub Free's 2,000 minutes a month (help-topics.ts' MINUTES). */
 function Meter() {
+  const free = MINUTES.free.toLocaleString("en-US");
   return (
     <figure className="flex flex-col gap-2">
       <div
         role="img"
-        aria-label="About 700 of GitHub Free's 2,000 minutes a month, about a third"
+        aria-label={`About ${MINUTES.used} of GitHub Free's ${free} minutes a month, about a third`}
         className="h-4 overflow-hidden rounded-full bg-border"
       >
-        <div className="h-full rounded-full bg-accent" style={{ width: "35%" }} />
+        <div className="h-full rounded-full bg-accent" style={{ width: `${(MINUTES.used / MINUTES.free) * 100}%` }} />
       </div>
       <figcaption className="flex justify-between type-caption text-muted">
-        <span>About 700 minutes a month</span>
-        <span>GitHub Free: 2,000</span>
+        <span>About {MINUTES.used} minutes a month</span>
+        <span>GitHub Free: {free}</span>
       </figcaption>
     </figure>
   );
@@ -204,7 +218,7 @@ function BlockView({
     case "warn": {
       const text = block.say(setup);
       return text === undefined ? null : (
-        <p className="flex flex-col gap-1 rounded-lg border border-status-stale bg-card p-4 text-text">
+        <p className="flex flex-col gap-1 rounded-lg border border-help-warn bg-card p-4 text-text">
           <span className="type-label-mono uppercase">To do</span>
           <span className="type-body">{text}</span>
         </p>
@@ -214,9 +228,17 @@ function BlockView({
       return (
         <figure className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
           <figcaption className="border-b border-border px-4 py-2 type-caption text-muted">{block.file}</figcaption>
-          <pre data-scrolls-sideways className="overflow-x-auto p-4 type-label-mono text-text">
-            <Rich text={block.text} query={query} />
-          </pre>
+          <section
+            aria-label={block.file}
+            data-scrolls-sideways
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: the box is reachable by Tab, so a keyboard can scroll it where long lines don't wrap.
+            tabIndex={0}
+            className="overflow-x-auto"
+          >
+            <pre className="p-4 type-label-mono text-text">
+              <Rich text={block.text} query={query} />
+            </pre>
+          </section>
         </figure>
       );
     case "steps":
@@ -231,7 +253,13 @@ function BlockView({
       );
     case "table":
       return (
-        <div data-scrolls-sideways className="overflow-x-auto">
+        <section
+          aria-label={block.label}
+          data-scrolls-sideways
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: the box is reachable by Tab, so a keyboard can scroll it where the table doesn't fit.
+          tabIndex={0}
+          className="overflow-x-auto"
+        >
           <table className="w-full border-collapse text-left type-label">
             <thead>
               <tr>
@@ -259,7 +287,7 @@ function BlockView({
               ))}
             </tbody>
           </table>
-        </div>
+        </section>
       );
     case "cards":
       return (
@@ -285,7 +313,7 @@ function BlockView({
     case "link":
       return (
         <button type="button" className={LINK_BUTTON} onClick={() => onOpen(block.topic, block.section)}>
-          {block.text} →
+          {block.text} <span aria-hidden="true">→</span>
         </button>
       );
   }
@@ -296,16 +324,18 @@ function Status({
   setup,
   loading,
   signedIn,
-  now,
+  liveFailed,
   onOpen,
 }: {
   readonly setup: Setup;
   readonly loading: boolean;
   readonly signedIn: boolean;
-  readonly now: Date;
+  /** Whether reading tallied.yml with the sign-in failed. */
+  readonly liveFailed: boolean;
   readonly onOpen: (topic: string, section?: string) => void;
 }) {
-  const next = nextPublish(setup, now);
+  const next = setup.next;
+  const refused = setup.live?.refused === true;
   const waiting = setup.live?.waiting?.length ?? 0;
   const stale = setup.published?.stale === true;
   return (
@@ -330,7 +360,9 @@ function Status({
         {next !== undefined
           ? `Next: ${next}`
           : signedIn
-            ? "Reading tallied.yml"
+            ? liveFailed
+              ? "tallied.yml couldn't be read"
+              : "Reading tallied.yml"
             : "Publishes once a day, from your hour"}
       </span>
       {setup.timezone === undefined ? null : (
@@ -338,15 +370,16 @@ function Status({
           {setup.timezone.set ? `Days in ${placeOf(setup.timezone.name)}` : "Days in UTC"}
         </span>
       )}
-      {waiting > 0 || setup.live?.refused === true || stale ? (
+      {waiting > 0 || refused || stale ? (
         <button
           type="button"
-          className={`${TOUCH} cursor-pointer gap-3 rounded-full border border-status-stale px-4 type-label text-text wide:ml-auto wide:h-tab`}
-          onClick={() => (waiting > 0 ? onOpen("trouble", "waiting") : onOpen("trouble", stale ? "alarm" : "missing"))}
+          className={`${TOUCH} cursor-pointer gap-3 rounded-full border border-help-warn px-4 type-label text-text wide:ml-auto wide:h-tab`}
+          // Each opens the section about what it says, in the same order.
+          onClick={() => onOpen("trouble", waiting > 0 ? "waiting" : refused ? "missing" : "alarm")}
         >
           {waiting > 0
             ? `${waiting === 1 ? "1 change waits" : `${waiting} changes wait`} for your approval`
-            : setup.live?.refused === true
+            : refused
               ? "The run would refuse tallied.yml"
               : "Your page is late"}
           <span className="text-accent underline underline-offset-(--spacing-2)">What is it?</span>
@@ -356,13 +389,17 @@ function Status({
   );
 }
 
-/** Where to glide to: a section, or the top of the topic. `n` makes a second pick of the same place glide again. */
+/**
+ * Where to glide to: a section, or the top of the topic, and whether its heading then takes focus (not after a filter
+ * changes, which keeps focus on the filter). `n` makes a second pick of the same place glide again.
+ */
 interface Jump {
   readonly id: string;
+  readonly focus: boolean;
   readonly n: number;
 }
 
-export function Help({
+export default function Help({
   focusHeading,
   file,
   loading,
@@ -382,20 +419,21 @@ export function Help({
     if (focusHeading) heading.current?.focus();
   }, [focusHeading]);
 
-  const [live, setLive] = useState<Live | undefined>(undefined);
+  // tallied.yml's answer: undefined while it's read (or for a visitor), then its facts or why it couldn't be read.
+  const [read, setRead] = useState<LiveRead | undefined>(undefined);
   useEffect(() => {
-    setLive(undefined);
+    setRead(undefined);
     if (readLive === undefined) return;
     let current = true;
     void readLive(file)
       .catch((error: unknown): LiveRead => {
         console.error(error);
-        return { ok: false, signedOut: false };
+        return { ok: false, signedOut: false, problem: "tallied.yml couldn't be read." };
       })
-      .then((read) => {
+      .then((answer) => {
         if (!current) return;
-        if (read.ok) setLive(read.live);
-        else if (read.signedOut) onSignOut();
+        setRead(answer);
+        if (!answer.ok && answer.signedOut) onSignOut();
       });
     return () => {
       current = false;
@@ -403,6 +441,7 @@ export function Help({
   }, [readLive, file, onSignOut]);
 
   const now = useMemo(() => new Date(), []);
+  const live = read?.ok === true ? read.live : undefined;
   const setup = useMemo(() => setupOf(file, live, now), [file, live, now]);
 
   const [topicId, setTopicId] = useState(TOPICS[0]?.id ?? "");
@@ -431,16 +470,18 @@ export function Help({
   const topic = TOPICS.find((t) => t.id === topicId) ?? TOPICS[0];
   const sections = topic === undefined ? [] : shownSections(topic, filter, setup);
 
-  // Glides to the picked place once it's drawn, and moves focus to its heading, so a keyboard or screen reader follows.
+  // Glides to the picked place once it's drawn (glide.ts), and moves focus to its heading, so a keyboard or screen
+  // reader follows.
   useEffect(() => {
     if (jump === undefined) return;
     const target = document.getElementById(jump.id);
     if (target === null) return;
-    target.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
-    target.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true });
+    const stop = glide(target, reader.current, still);
+    if (jump.focus) target.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true });
+    return stop;
   }, [jump, still]);
 
-  const go = (id: string) => setJump((was) => ({ id, n: (was?.n ?? 0) + 1 }));
+  const go = (id: string, focus = true) => setJump((was) => ({ id, focus, n: (was?.n ?? 0) + 1 }));
   const open = (next: string, section?: string) => {
     setTopicId(next);
     setQuery("");
@@ -466,14 +507,17 @@ export function Help({
             <li key={t.id} className="flex flex-col">
               <button
                 type="button"
-                aria-current={active ? "page" : undefined}
-                className={`${TOUCH} cursor-pointer justify-between gap-3 rounded-md px-3 py-2 text-left type-label text-text aria-[current=page]:selected wide:min-h-tab`}
+                aria-current={active ? "true" : undefined}
+                className={`${TOUCH} cursor-pointer justify-between gap-3 rounded-md px-3 py-2 text-left type-label text-text aria-[current=true]:selected wide:min-h-tab`}
                 onClick={() => open(t.id)}
               >
                 <span>{t.title}</span>
                 <span className="flex items-center gap-2">
                   {badge === undefined ? null : <BadgeTag badge={badge} />}
-                  <span className="type-caption text-muted">{shown.length}</span>
+                  <span className="type-caption text-muted">
+                    {shown.length}
+                    <span className="sr-only"> {shown.length === 1 ? "section" : "sections"}</span>
+                  </span>
                 </span>
               </button>
               {active && roomy ? (
@@ -500,7 +544,7 @@ export function Help({
 
   const filters = (
     <div className="flex flex-col gap-4">
-      <label className="glass flex min-h-touch items-center gap-3 rounded-lg px-4">
+      <label className="glass flex min-h-touch items-center gap-3 rounded-lg px-4 focus-within:outline-2 focus-within:outline-accent focus-within:outline-offset-(--spacing-1)">
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -521,7 +565,8 @@ export function Help({
           onKeyDown={(event) => {
             if (event.key === "Escape") setQuery("");
           }}
-          className="min-w-0 flex-1 bg-transparent py-3 type-body text-text outline-none"
+          // The ring is the box's, around the whole field.
+          className="min-w-0 flex-1 bg-transparent py-3 type-body text-text outline-none placeholder:text-muted"
         />
       </label>
       <fieldset className="flex min-w-0 flex-col gap-2">
@@ -539,11 +584,13 @@ export function Help({
               onClick={() => {
                 setNeed(n.id);
                 setFound(undefined);
-                // Beside the reading column, it starts again from the top; on a phone the filters stay in view.
-                if (roomy) go(ARTICLE);
+                // Beside the reading column, it starts again from the top, and focus stays on the filter; on a phone
+                // the filters stay in view.
+                if (roomy) go(ARTICLE, false);
               }}
             >
               {n.label} {counts[n.id]}
+              <span className="sr-only"> {counts[n.id] === 1 ? "section" : "sections"}</span>
             </button>
           ))}
         </div>
@@ -559,20 +606,24 @@ export function Help({
           Only my setup
           <span className="type-caption text-muted">Hides what doesn't apply to your page</span>
         </span>
+        {/* Drawn as ui/switch.tsx's, which Settings uses, without its Radix code in this file. */}
         <span
-          className={`flex h-6 w-8 shrink-0 items-center rounded-full p-1 ${mine ? "justify-end bg-accent" : "justify-start bg-border"}`}
+          data-state={mine ? "checked" : "unchecked"}
+          className="segment-track flex h-7 w-8 shrink-0 justify-start rounded-full p-1 data-[state=checked]:justify-end data-[state=checked]:bg-accent"
           aria-hidden="true"
         >
-          <span className="size-4 rounded-full bg-page" />
+          <span className={`block aspect-square h-full rounded-full ${mine ? "bg-page" : "bg-text"}`} />
         </span>
       </button>
     </div>
   );
 
+  const foundText =
+    hits.length === 0 ? `Nothing found for “${query.trim()}”` : `${hits.length} found for “${query.trim()}”`;
   const results = (
     <section aria-labelledby="help-results" className="flex flex-col gap-5">
       <h2 id="help-results" tabIndex={-1} className="type-heading">
-        {hits.length === 0 ? `Nothing found for “${query.trim()}”` : `${hits.length} found for “${query.trim()}”`}
+        {foundText}
       </h2>
       {hits.length === 0 ? (
         <p className="type-body text-muted">
@@ -671,12 +722,12 @@ export function Help({
             <span />
           ) : (
             <button type="button" className={LINK_BUTTON} onClick={() => open(previous.id)}>
-              ← {previous.title}
+              <span aria-hidden="true">←</span> {previous.title}
             </button>
           )}
           {next === undefined ? null : (
             <button type="button" className={LINK_BUTTON} onClick={() => open(next.id)}>
-              {next.title} →
+              {next.title} <span aria-hidden="true">→</span>
             </button>
           )}
         </nav>
@@ -687,13 +738,13 @@ export function Help({
     topic === undefined || term !== "" ? null : (
       <nav aria-label="On this page" className="flex flex-col gap-2">
         <h2 className={SMALL_LABEL}>On this page</h2>
-        <ul className="flex flex-col border-l border-border">
+        <ul className="flex flex-col">
           {sections.map((s) => (
             <li key={s.id}>
               <button
                 type="button"
                 aria-current={found === s.id ? "location" : undefined}
-                className={`${TOUCH} -ml-px w-full cursor-pointer border-l-2 border-transparent py-1 pl-3 text-left type-label text-muted hover:text-text aria-[current=location]:border-accent aria-[current=location]:text-text`}
+                className={`${TOUCH} w-full cursor-pointer border-l border-border py-1 pl-3 text-left type-label text-muted hover:text-text aria-[current=location]:border-accent aria-[current=location]:text-text`}
                 onClick={() => open(topic.id, s.id)}
               >
                 {s.title}
@@ -705,26 +756,37 @@ export function Help({
     );
 
   return (
-    <div className="flex flex-col gap-5 roomy:min-h-0 roomy:flex-1">
+    <div className="flex flex-col gap-5 help-fit:min-h-0 help-fit:flex-1">
       <div className="flex flex-col gap-2">
         <h1 ref={heading} tabIndex={-1} className="type-heading">
           Help
         </h1>
         <p className="type-body text-muted">How your stats page runs, and where to change it.</p>
       </div>
-      <Status setup={setup} loading={loading} signedIn={readLive !== undefined} now={now} onOpen={open} />
-      <div className="flex flex-col gap-6 roomy:grid roomy:min-h-0 roomy:flex-1 roomy:grid-cols-[var(--container-help-contents)_minmax(0,1fr)_var(--container-help-outline)] roomy:gap-7">
-        <div className="flex flex-col gap-6 roomy:min-h-0 roomy:overflow-y-auto roomy:pr-2">
+      <Status
+        setup={setup}
+        loading={loading}
+        signedIn={readLive !== undefined}
+        liveFailed={read?.ok === false}
+        onOpen={open}
+      />
+      {/* What a search found, said to a screen reader as it changes. */}
+      <p role="status" className="sr-only">
+        {searching ? foundText : ""}
+      </p>
+      <div className="flex flex-col gap-6 roomy:grid roomy:grid-cols-[var(--container-help-contents)_minmax(0,1fr)_var(--container-help-outline)] roomy:items-start roomy:gap-7 help-fit:min-h-0 help-fit:flex-1 help-fit:items-stretch">
+        {/* Room inside the scrolling column, kept out of the layout, for the search box's focus ring. */}
+        <div className="flex flex-col gap-6 help-fit:-m-2 help-fit:min-h-0 help-fit:overflow-y-auto help-fit:p-2">
           {filters}
           {/* On a phone a search's results come straight after the filters. */}
           <div className={term === "" ? "contents" : "hidden roomy:contents"}>{contents}</div>
         </div>
-        <div ref={reader} className="roomy:min-h-0 roomy:overflow-y-auto roomy:pr-3">
+        <div ref={reader} className="help-fit:min-h-0 help-fit:overflow-y-auto help-fit:pr-3">
           {term === "" ? article : results}
           {/* Room after the last section, so it too can glide to the top of the column. */}
-          <div aria-hidden="true" className="hidden roomy:block roomy:h-full" />
+          <div aria-hidden="true" className="hidden help-fit:block help-fit:h-full" />
         </div>
-        {roomy ? <div className="roomy:min-h-0 roomy:overflow-y-auto">{outline}</div> : null}
+        {roomy ? <div className="help-fit:min-h-0 help-fit:overflow-y-auto">{outline}</div> : null}
       </div>
     </div>
   );

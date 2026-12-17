@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type DataFile, publish, SCHEMA_VERSION } from "@tallied/core";
 import { collected, config } from "@tallied/core/test-data";
-import { liveOf } from "./help-live.ts";
+import { liveOf, readLive } from "./help-live.ts";
 import { nextPublish, placeOf, type Setup, setupOf, toDo } from "./help-setup.ts";
 import { TOPICS } from "./help-topics.ts";
 
@@ -44,9 +44,15 @@ describe("Help's facts about the reader's page", () => {
     expect(nextPublish(at(6, "2026-12-16T11:18:00Z"), NOW)).toBe("Tomorrow, from 06:00");
     // 22:00 hasn't come yet today, and it last published yesterday after 22:00.
     expect(nextPublish(at(22, "2026-12-16T03:18:00Z"), NOW)).toBe("Today, from 22:00");
-    // Today's 06:00 came and nothing has published since.
-    expect(nextPublish(at(6, "2026-12-15T11:18:00Z"), NOW)).toBe("Due now, from 06:00");
+    // Today's 08:00 came two hours ago and nothing has published since: the catch-up wakes still can.
+    expect(nextPublish(at(8, "2026-12-15T13:18:00Z"), NOW)).toBe("Due now, from 08:00");
+    // Today's 06:00 came four hours ago with nothing since: past the catch-up window, so the run waits for tomorrow's.
+    expect(nextPublish(at(6, "2026-12-15T11:18:00Z"), NOW)).toBe("Tomorrow, from 06:00");
     expect(nextPublish(setupOf(file(), undefined, NOW), NOW)).toBeUndefined();
+  });
+
+  test("leave out when it published if tallied.json's date can't be read", () => {
+    expect(setupOf(file({ generatedAt: "not a date" }), undefined, NOW).published).toBeUndefined();
   });
 
   test("name a time zone by its place", () => {
@@ -78,6 +84,41 @@ describe("Help's facts from tallied.yml", () => {
 
   test("mark a tallied.yml the run would refuse, with the default hour in UTC", () => {
     expect(liveOf("sources: 3\n", approved)).toEqual({ hour: 6, timezone: "UTC", refused: true, waiting: undefined });
+  });
+});
+
+describe("Reading tallied.yml with the sign-in", () => {
+  const site = { owner: "octo", repo: "stats" };
+  const session = { token: "made-up" } as unknown as Parameters<typeof readLive>[1];
+  const answer = (status: number, body: string) =>
+    (async () => new Response(body, { status })) as unknown as typeof fetch;
+
+  test("gives the facts when GitHub answers", async () => {
+    const text = `schemaVersion: ${SCHEMA_VERSION}\nsources:\n  - { label: s1, kind: github, secret: TALLIED_SOURCE_1 }\nschedule: { hour: 9 }\n`;
+    const read = await readLive(site, session, undefined, answer(200, text));
+    expect(read.ok && read.live.hour).toBe(9);
+  });
+
+  test("signs out when GitHub refuses the token, and carries on without it, saying why, on any other failure", async () => {
+    expect(await readLive(site, session, undefined, answer(401, "{}"))).toMatchObject({ ok: false, signedOut: true });
+    const failed = await readLive(site, session, undefined, answer(500, "{}"));
+    expect(failed).toMatchObject({ ok: false, signedOut: false });
+    expect(failed.ok ? "" : failed.problem).not.toBe("");
+  });
+});
+
+describe("Contents badges", () => {
+  const badge = (topic: string, setup: Setup) => TOPICS.find((t) => t.id === topic)?.badge?.(setup);
+
+  test("mark a late page, private names and things to do, and say nothing while the setup is unknown", () => {
+    const late = setupOf(file({ generatedAt: "2026-12-13T11:18:00Z" }), undefined, NOW);
+    expect(badge("schedule", late)).toEqual({ text: "Late", tone: "warn" });
+    expect(badge("schedule", setupOf(file(), undefined, NOW))).toEqual({ text: "On time", tone: "ok" });
+    expect(badge("privacy", setupOf(file(), undefined, NOW))?.text).toBe("Names hidden");
+    const named = file({ settings: { sources: [{}], namedRepos: [{}, {}] } } as unknown as Partial<DataFile>);
+    expect(badge("privacy", setupOf(named, undefined, NOW))?.text).toBe("2 named");
+    expect(badge("trouble", late)).toEqual({ text: "1 to do", tone: "warn" });
+    for (const topic of TOPICS) expect([topic.id, topic.badge?.({})]).toEqual([topic.id, undefined]);
   });
 });
 

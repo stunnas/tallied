@@ -1,11 +1,14 @@
 // Help's content: seven topics, each a reading page of sections. It's the README's user sections ("Make it yours", "Why
-// your numbers differ from GitHub's", "Your privacy") told for the dashboard; help.test.ts checks the two agree on the
-// facts both state. Text is plain, with `backticks` around code. "On your page" lines and warnings are worked out from
+// your numbers differ from GitHub's", "Your privacy") told for the dashboard; help.test.ts checks that the facts it
+// lists, the numbers table and the cards' lines say the same in both. Text is plain, with `backticks` around code. "On your page" lines and warnings are worked out from
 // the reader's setup (help-setup.ts) and left out while it's unknown.
 
 import { hourLabel } from "@tallied/core";
 import { CARD_TITLES } from "@tallied/render-cards/titles";
 import { placeOf, type Setup, toDo } from "./help-setup.ts";
+
+/** About how many Actions minutes a month the hourly wakes use on a private repo, and GitHub Free's allowance. */
+export const MINUTES = { used: 700, free: 2000 } as const;
 
 /** What a section helps with: the "I want to" filter's three choices. */
 export type Need = "fix" | "change" | "understand";
@@ -23,6 +26,8 @@ export type Block =
   | { readonly kind: "steps"; readonly items: readonly string[] }
   | {
       readonly kind: "table";
+      /** What the table is about, for a screen reader reaching it to scroll it. */
+      readonly label: string;
       readonly head: readonly [string, string, string];
       readonly rows: readonly (readonly [string, string, string])[];
     }
@@ -224,7 +229,7 @@ export const TOPICS: readonly Topic[] = [
           { kind: "meter" },
           {
             kind: "p",
-            text: "GitHub counts each job as at least a minute. The 23 wakes a day that aren't due run one short job each, about 700 minutes a month: about a third of GitHub Free's 2,000. The publish adds its own minutes once a day.",
+            text: `GitHub counts each job as at least a minute. The 23 wakes a day that aren't due run one short job each, about ${MINUTES.used} minutes a month: about a third of GitHub Free's ${MINUTES.free.toLocaleString("en-US")}. The publish adds its own minutes once a day.`,
           },
         ],
       },
@@ -284,7 +289,7 @@ export const TOPICS: readonly Topic[] = [
         blocks: [
           {
             kind: "p",
-            text: "Signed out, Settings is read-only. Sign in with GitHub to edit; only people who can write to your Tallied repo can.",
+            text: "Signed out, Settings is read-only. Sign in with GitHub to edit. The sign-in Worker gives the token only to the repo's owner, matched by numeric user ID, so no one else can.",
           },
           {
             kind: "p",
@@ -318,6 +323,7 @@ export const TOPICS: readonly Topic[] = [
         blocks: [
           {
             kind: "table",
+            label: "How Tallied's numbers differ from GitHub's",
             head: ["", "GitHub's contribution count", "Tallied"],
             rows: [
               [
@@ -443,14 +449,26 @@ export const TOPICS: readonly Topic[] = [
           {
             kind: "cards",
             rows: [
-              { name: CARD_TITLES.profile, about: "Commits, PRs merged, reviews, streak, top languages and trophies" },
+              {
+                name: CARD_TITLES.profile,
+                about: "Commits in the past year, PRs merged, reviews, your streak, top languages and trophies",
+              },
               { name: CARD_TITLES.languages, about: "Your top languages by lines you changed" },
               { name: CARD_TITLES.activity, about: "Your year as tally marks, with active days and streaks" },
-              { name: CARD_TITLES.rhythm, about: "Your busiest hour and weekday, and your sessions" },
-              { name: CARD_TITLES["pull-requests"], about: "PRs merged and closed, reviews given, how fast they move" },
+              { name: CARD_TITLES.rhythm, about: "When you work: busiest hour and weekday, and your coding sessions" },
+              {
+                name: CARD_TITLES["pull-requests"],
+                about: "PRs merged and closed, reviews given, and how fast they move",
+              },
               { name: CARD_TITLES["commit-style"], about: "Typical commit size, commit types and message habits" },
-              { name: CARD_TITLES.projects, about: "Active and quiet projects, stars, releases and tests" },
-              { name: CARD_TITLES.split, about: "How your work splits, with no private names" },
+              {
+                name: CARD_TITLES.projects,
+                about: "Active and quiet projects, stars, followers, releases and how much of your work is tests",
+              },
+              {
+                name: CARD_TITLES.split,
+                about: "How your work splits between public and private repos, with no private names",
+              },
             ],
           },
         ],
@@ -509,7 +527,7 @@ export const TOPICS: readonly Topic[] = [
                 ? undefined
                 : s.published.stale
                   ? `Your page is late: ${s.published.text.toLowerCase()}.`
-                  : `Nothing is missing: ${s.published.text.toLowerCase()}.`,
+                  : `Not late yet: ${s.published.text.toLowerCase()}.${s.next === undefined ? "" : ` Next: ${s.next}.`}`,
           },
           { kind: "warn", say: refusedLine },
           {

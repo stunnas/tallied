@@ -2497,10 +2497,32 @@ test.describe("Help", () => {
 
   test("narrows each topic to what the reader wants to do", async ({ page }) => {
     await page.goto("/full/dashboard/#help");
-    await page.getByRole("button", { name: /^Make a change \d+$/ }).click();
-    await expect(page.getByRole("button", { name: /^Make a change \d+$/ })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /^Make a change \d+ sections?$/ }).click();
+    const pill = page.getByRole("button", { name: /^Make a change \d+ sections?$/ });
+    await expect(pill).toHaveAttribute("aria-pressed", "true");
+    // Focus stays on the filter.
+    await expect(pill).toBeFocused();
     const titles = page.locator("main article section h3");
     await expect(titles).toHaveText(["Change the hour", "Wake once a day instead"]);
+  });
+
+  test("a link to a section the filters hide clears them, so it shows", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#help");
+    await page.getByRole("navigation", { name: "Help topics" }).getByRole("button", { name: /^Cost/ }).click();
+    // Only "Fix a problem": Cost's link to Schedule's "Wake once a day instead", a change, is hidden by it.
+    await page.getByRole("button", { name: /^Make a change \d+ sections?$/ }).click();
+    await page.getByRole("button", { name: "Wake once a day instead" }).first().click();
+    await expect(page.getByRole("heading", { name: "Wake once a day instead", level: 3 })).toBeFocused();
+    await page.getByRole("button", { name: /^Fix a problem \d+ sections?$/ }).click();
+    await page
+      .getByRole("navigation", { name: "Help topics" })
+      .getByRole("button", { name: /^Troubleshooting/ })
+      .click();
+    await page.getByRole("button", { name: "Changes that wait for approval" }).last().click();
+    await expect(page.getByRole("heading", { name: "Changes that wait for approval", level: 3 })).toBeFocused();
+    // Its need is shown again under All, and Only my setup is off.
+    await expect(page.getByRole("button", { name: /^All \d+ sections?$/ })).toHaveAttribute("aria-pressed", "false");
   });
 
   test("fits every width from a phone to a desktop, and where it's roomy only its columns scroll", async ({ page }) => {
@@ -2508,7 +2530,15 @@ test.describe("Help", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/full/dashboard/#help");
       await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
-      for (const topic of ["Schedule", "Cost", "Settings and approvals", "Your numbers", "Privacy", "Cards"]) {
+      for (const topic of [
+        "Schedule",
+        "Cost",
+        "Settings and approvals",
+        "Your numbers",
+        "Privacy",
+        "Cards",
+        "Troubleshooting",
+      ]) {
         await page
           .getByRole("navigation", { name: "Help topics" })
           .getByRole("button", { name: new RegExp(`^${topic}`) })
@@ -2519,7 +2549,29 @@ test.describe("Help", () => {
       if (width >= 1152) {
         expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
       }
+      // A search's results fit too.
+      await page.getByRole("searchbox", { name: "Search help" }).fill("tallied.yml");
+      await expect(page.locator("#help-results")).toBeVisible();
+      expect([width, "search", await page.evaluate(overflowing)]).toEqual([width, "search", []]);
+      await page.getByRole("searchbox", { name: "Search help" }).fill("");
     }
+  });
+
+  test("on a roomy window too short for its columns, sits them side by side and the window scrolls", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await page.goto("/full/dashboard/#help");
+    await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+    expect(await page.evaluate(overflowing)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+    // Picking a section scrolls the window to it.
+    await page
+      .getByRole("navigation", { name: "On this page" })
+      .getByRole("button", { name: "Workflows from before v0.9.0" })
+      .click();
+    await expect(page.getByRole("heading", { name: "Workflows from before v0.9.0", level: 3 })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
   test("opens even when tallied.json can't be read, and says so", async ({ page }) => {
@@ -2544,5 +2596,32 @@ test.describe("Help", () => {
     await status.getByRole("button", { name: /1 change waits for your approval/ }).click();
     await expect(page.getByRole("heading", { name: "A change is waiting", level: 3 })).toBeFocused();
     await expect(page.locator("main article")).toContainText("/sources/1: a new source");
+  });
+
+  test("signed in, signs out when GitHub refuses the sign-in, with no console errors", async ({ page }) => {
+    const problems = watch(page);
+    let refused = false;
+    // The page the sign-in lands on reads tallied.yml as GitHub answers it; from Help on, GitHub refuses the token.
+    await signIn(page, { status: () => (refused ? 401 : 200) });
+    await page.waitForLoadState("networkidle");
+    refused = true;
+    await page.getByRole("link", { name: "Help" }).click();
+    const status = page.getByRole("region", { name: "Your page right now" });
+    await expect(status).toContainText("Publishes once a day, from your hour");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("button", { name: "Sign in to edit" })).toBeVisible();
+    expect(problems.filter((p) => !p.includes("401"))).toEqual([]);
+  });
+
+  test("signed in, says so when tallied.yml can't be read, and keeps its general text", async ({ page }) => {
+    let failing = false;
+    await signIn(page, { status: () => (failing ? 500 : 200) });
+    await page.waitForLoadState("networkidle");
+    failing = true;
+    await page.getByRole("link", { name: "Help" }).click();
+    const status = page.getByRole("region", { name: "Your page right now" });
+    await expect(status).toContainText("tallied.yml couldn't be read");
+    await expect(status).not.toContainText("Next:");
+    await expect(page.getByRole("heading", { name: "Schedule", level: 2 })).toBeVisible();
   });
 });

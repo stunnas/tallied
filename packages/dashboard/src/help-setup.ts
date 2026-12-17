@@ -3,7 +3,7 @@
 // approval, help-live.ts). Each fact is undefined while it's unknown: tallied.json didn't load, or nobody is signed in.
 // Help then falls back to its general text, so it always opens.
 
-import { type DataFile, hourLabel, lastScheduled } from "@tallied/core";
+import { CATCH_UP_MS, type DataFile, hourLabel, lastScheduled } from "@tallied/core";
 import { freshness } from "./stats.ts";
 
 /** What tallied.yml says, read with the owner's sign-in: the schedule, and the changes waiting for approval. */
@@ -30,10 +30,18 @@ export interface Setup {
   readonly sources?: number;
   /** tallied.yml, once the owner is signed in and it's been read. */
   readonly live?: Live;
+  /** When the page next publishes (nextPublish), once tallied.yml gives the hour. */
+  readonly next?: string;
 }
 
 /** Help's facts from tallied.json, if it loaded, and tallied.yml, if it's been read. */
 export function setupOf(file: DataFile | undefined, live: Live | undefined, now: Date): Setup {
+  const facts = factsOf(file, live, now);
+  const next = nextPublish(facts, now);
+  return next === undefined ? facts : { ...facts, next };
+}
+
+function factsOf(file: DataFile | undefined, live: Live | undefined, now: Date): Setup {
   if (file === undefined) return live === undefined ? {} : { live };
   const at = new Date(file.generatedAt);
   const fresh = freshness(file.generatedAt, now);
@@ -52,8 +60,9 @@ export function toDo(setup: Setup): number {
 }
 
 /**
- * When the page next publishes: the first wake from the hour, today or tomorrow in the schedule's time zone. Undefined
- * without the schedule. Today's hour counts as still to come while nothing has published since it.
+ * When the page next publishes, as the run decides it (the Action's due.ts): due now while today's hour has come,
+ * nothing has published since, and the catch-up window after it is still open; otherwise from the next day's hour, or
+ * today's when it hasn't come yet. Undefined without the schedule.
  */
 export function nextPublish(setup: Setup, now: Date): string | undefined {
   const live = setup.live;
@@ -61,7 +70,7 @@ export function nextPublish(setup: Setup, now: Date): string | undefined {
   const last = lastScheduled(now, live.hour, live.timezone);
   const publishedSince = setup.published !== undefined && setup.published.at.getTime() >= last.getTime();
   const from = hourLabel(live.hour);
-  if (!publishedSince) return `Due now, from ${from}`;
+  if (!publishedSince && now.getTime() - last.getTime() < CATCH_UP_MS) return `Due now, from ${from}`;
   // The next scheduled moment is the last one a day on: the latest at or before this time tomorrow.
   const next = lastScheduled(new Date(now.getTime() + 24 * 3_600_000), live.hour, live.timezone);
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: live.timezone, dateStyle: "short" });

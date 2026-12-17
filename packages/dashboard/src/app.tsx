@@ -31,7 +31,6 @@ import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type 
 import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
-import { Help } from "./help.tsx";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
@@ -109,11 +108,11 @@ const FITS = {
   main: "studio-fit:min-h-0 studio-fit:flex-1",
 } as const;
 
-/** The same for Help where it's roomy, whose columns then scroll on their own (help.tsx). */
+/** The same for Help where it's roomy and tall enough, whose columns then scroll on their own (help.tsx). */
 const HELP_FITS = {
-  page: "roomy:h-dvh",
-  frame: "roomy:h-full",
-  main: "roomy:min-h-0 roomy:flex-1",
+  page: "help-fit:h-dvh",
+  frame: "help-fit:h-full",
+  main: "help-fit:min-h-0 help-fit:flex-1",
 } as const;
 
 /** The classes that fit `page` to the window, for the pages that do. */
@@ -132,8 +131,14 @@ const TITLES: Readonly<Record<Page, string>> = {
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
-// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or when the Overview opens
-// while someone is signed in (for its Approve and run, which rides in it).
+// Help is its own file too, help.js, its seven topics' text loaded when it opens, so a visitor who never opens it
+// doesn't download it.
+const loadHelp = () => import("./help.tsx");
+const Help = lazy(loadHelp);
+
+// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or when the Overview or
+// Help opens while someone is signed in (for the Overview's Approve and run and Help's read of tallied.yml, which ride
+// in it).
 const loadSettings = () => import("./settings.tsx");
 const Settings = lazy(loadSettings);
 /**
@@ -585,6 +590,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     // The boundaries show a failure when the page renders; this only starts the download early.
     if (page === "studio") loadStudio().catch(() => undefined);
     if (page === "settings") loadSettings().catch(() => undefined);
+    if (page === "help") loadHelp().catch(() => undefined);
     // The look is for the studio, and for an animated background, which takes its preset's colors elsewhere.
     if ((page !== "studio" && backdrop === "glow") || look !== undefined) return;
     // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
@@ -638,13 +644,24 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
         >
           {page === "help" ? (
             // Help opens even when tallied.json can't be read, with its general text.
-            <Help
-              focusHeading={moved}
-              file={loaded?.ok === true ? loaded.file : undefined}
-              loading={loaded === undefined}
-              readLive={readLive}
-              onSignOut={signOut}
-            />
+            <Boundary
+              fallback={
+                <Problem
+                  problem="Help couldn't be loaded."
+                  hint="Reload the page: a run may have published a new dashboard since it opened."
+                />
+              }
+            >
+              <Suspense fallback={<p className="type-label-mono text-muted">Loading Help</p>}>
+                <Help
+                  focusHeading={moved}
+                  file={loaded?.ok === true ? loaded.file : undefined}
+                  loading={loaded === undefined}
+                  readLive={readLive}
+                  onSignOut={signOut}
+                />
+              </Suspense>
+            </Boundary>
           ) : loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
           ) : !loaded.ok ? (

@@ -57,6 +57,7 @@ test("Help and the README state the same facts, in the same words", () => {
     "Before each publish, a leak test checks every file and stops the run",
     "on scheduled runs re-enabling its own workflow so the daily schedule is less likely to pause",
     "Any layout works with any preset",
+    "only to the repo's owner, matched by numeric user ID",
   ]) {
     const help = HELP.toLowerCase().includes(fact.replaceAll("`", "").toLowerCase());
     const readme = README_ALL.toLowerCase().includes(fact.toLowerCase());
@@ -76,6 +77,19 @@ test("Help's table of how its numbers differ from GitHub's is the README's", () 
       .slice(1, -1)
       .map((cell) => cell.trim());
     expect(cells).toEqual([...row]);
+  }
+});
+
+test("Help's line for each card is the README's", () => {
+  const cards = TOPICS.flatMap((t) => t.sections).flatMap((s) => s.blocks.filter((b) => b.kind === "cards"));
+  expect(cards.length).toBe(1);
+  const block = cards[0];
+  if (block?.kind !== "cards") throw new Error("no cards");
+  expect(block.rows.length).toBe(8);
+  for (const row of block.rows) {
+    const line = README_TEXT.split("\n").find((l) => l.trimStart().startsWith(`| ${row.name} `));
+    const shows = (line ?? "").split("|").at(-2)?.trim();
+    expect([row.name, shows]).toEqual([row.name, row.about]);
   }
 });
 

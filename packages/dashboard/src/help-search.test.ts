@@ -48,6 +48,8 @@ describe("Help's search", () => {
     expect(cut.endsWith("…")).toBe(true);
     expect(cut).toContain("needle");
     expect(around("short", "x", 40)).toBe("short");
+    // A long line without the word is cut from its start.
+    expect(around(`${"a".repeat(100)}`, "needle", 40).startsWith("a")).toBe(true);
   });
 
   test("splits text at the search's words for highlighting, ignoring case", () => {
@@ -59,6 +61,12 @@ describe("Help's search", () => {
     ]);
     expect(pieces("nothing", "")).toEqual([{ text: "nothing", hit: false }]);
     expect(termOf("  Two   Words ")).toBe("two words");
+    // Overlapping words: the longer match wins.
+    expect(
+      pieces("the workflow", "work workflow")
+        .filter((p) => p.hit)
+        .map((p) => p.text),
+    ).toEqual(["workflow"]);
   });
 });
 

@@ -15,9 +15,9 @@ by `bun run release` from its commits.
 
 - **Help** is a reference in seven topics tied to your page: a status strip with when it last published, and, signed
   in, when it next does and what waits for your approval; badges in its contents; "On your page" lines in its
-  answers; search with highlighted matches; an "I want to" filter and "Only my setup". Where the screen is roomy, the
-  contents, the topic and its outline each scroll on their own, and picking a section glides to it
-  ([#132](https://github.com/stunnas/tallied/pull/132))
+  answers; search with highlighted matches; an "I want to" filter and "Only my setup". Where the screen is roomy and
+  tall enough, the contents, the topic and its outline each scroll on their own, and picking a section glides to it.
+  Help is its own script, `help.js`, loaded when it opens ([#132](https://github.com/stunnas/tallied/pull/132))
 
 ## v0.10.0
 

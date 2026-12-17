@@ -12,7 +12,9 @@ import type { Session } from "./sign-in.ts";
 import type { Site } from "./site.ts";
 
 /** What Help does with an answer: use it, sign out (GitHub refused the token), or carry on without it. */
-export type LiveRead = { readonly ok: true; readonly live: Live } | { readonly ok: false; readonly signedOut: boolean };
+export type LiveRead =
+  | { readonly ok: true; readonly live: Live }
+  | { readonly ok: false; readonly signedOut: boolean; readonly problem: string };
 
 /** tallied.yml's text as Help's facts: the schedule, and what's waiting against the approved settings, if known. */
 export function liveOf(text: string, approved: ApprovedSettings | undefined): Live {
@@ -37,6 +39,6 @@ export async function readLive(
   fetcher: typeof fetch = fetch,
 ): Promise<LiveRead> {
   const remote = await remoteConfig(site, session.token, fetcher);
-  if (!remote.ok) return { ok: false, signedOut: remote.signedOut };
+  if (!remote.ok) return { ok: false, signedOut: remote.signedOut, problem: remote.problem };
   return { ok: true, live: liveOf(remote.text, approved) };
 }

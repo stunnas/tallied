@@ -692,8 +692,8 @@ Europe/Berlin"), then shows the lines: only the changes with a few lines around 
 or, on a wide screen, side by side; with only the words that changed marked within a changed line. **Save as pull
 request** commits the draft to a new `tallied-settings-…` branch and opens a pull
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
-library, loaded only when it opens or when the Overview opens while you're signed in (it also holds the Overview's
-Approve and run), and
+library, loaded only when it opens or when the Overview or Help opens while you're signed in (it also holds the
+Overview's Approve and run and Help's read of `tallied.yml`), and
 `controls.js` holds the menus and popovers it shares with the Card studio.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
@@ -708,7 +708,8 @@ browser remembers both picks. Before them, the `?` opens Help (`dashboard/#help`
 filter and "Only my setup". It's tied to your page: a status strip says when it last published and, once you're signed
 in, when it next does and what waits for your approval, and "On your page" lines say how an answer applies to yours.
 It reads `tallied.json`, and `tallied.yml` once you sign in, but opens with its general text when it can't. Where
-the screen is roomy, its contents, the topic and its outline each scroll on their own. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
+the screen is roomy and tall enough, its contents, the topic and its outline each scroll on their own. Help is its own
+script, `help.js`, loaded when it opens. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
 is shown, so never with the glow picked from the start.
 
 The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
@@ -723,7 +724,7 @@ and the ™ some logos ask for), which every preset's faces draw.
 
 The dashboard loads nothing from anywhere but the site itself: its fonts are embedded or fetched from the site, and
 its Content-Security-Policy allows only the site's own files, plus requests to `https://api.github.com`, where a
-signed-in owner's Settings reads `tallied.yml` and saves it as a pull request. It also allows `'wasm-unsafe-eval'`, so the studio can compile
+signed-in owner's Settings and Help read `tallied.yml`, and Settings saves it as a pull request. It also allows `'wasm-unsafe-eval'`, so the studio can compile
 HarfBuzz's WebAssembly, which ships inside `studio.js`, and `blob:` images, the cards the studio draws. Its files are
 built into
 `packages/action/dist/dashboard/`, with their own license notices, and `bun run build` records each file's SHA-256 in
@@ -751,7 +752,9 @@ reviewing, Back to editing, the changed lines reachable by keyboard, and focus a
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
 changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying
-so), `tallied.json` unreadable after the run, focus, and the widths), the page's title and focus as it changes, alt
+so), `tallied.json` unreadable after the run, focus, and the widths), Help (its topics, search, the "I want to"
+filter, the glide to a section and its focus, the status strip signed out and in, a `tallied.yml` it can't read or a
+sign-in GitHub refuses, a link to a section the filters hide, and its columns fitting a roomy window), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
