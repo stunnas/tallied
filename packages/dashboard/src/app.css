@@ -76,6 +76,11 @@
   background: color-mix(in srgb, var(--text) var(--segment-fill), transparent);
 }
 
+/* Help's catch-up wakes in its day of wakes: the accent, by the token file's tallied.help catch-up-fill. */
+@utility catch-up-fill {
+  background: color-mix(in srgb, var(--accent) var(--help-catch-up-fill), transparent);
+}
+
 /* What Review and save marks as removed (a word in a line, the value a setting had): a little of the text color, by
    the token file's removed-fill, so it shows in both modes with the text color on it. */
 @utility mark-removed {

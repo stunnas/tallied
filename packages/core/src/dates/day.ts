@@ -84,6 +84,12 @@ export function filledMonths<T>(byMonth: ReadonlyMap<string, T>, empty: () => T)
   return monthsBetween(first, last).map((month) => ({ month, value: byMonth.get(month) ?? empty() }));
 }
 
+/**
+ * How long after the scheduled hour an hourly wake may still publish: three wakes, for one GitHub starts late or skips.
+ * Past it, the next publish waits for the next day's hour (the Action's due.ts, and Help's "Next" line).
+ */
+export const CATCH_UP_MS = 3 * 3_600_000;
+
 /** The step the scheduled moment is looked for in: every zone's offset is a whole number of quarter hours. */
 const QUARTER_HOUR_MS = 15 * 60_000;
 

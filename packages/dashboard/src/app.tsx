@@ -1,8 +1,9 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; Settings at #settings (settings.tsx), loaded when it opens or for Approve and run; and Help at #help
-// (help.tsx), questions and answers about how the site runs. Every page is
+// when it opens; Settings at #settings (settings.tsx), loaded when it opens or for Approve and run or Help's read of
+// tallied.yml; and Help at #help (help.tsx), loaded when it opens, a reference on how the site runs, tied to the
+// reader's own page. Every page is
 // public and read-only, except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it
 // as a pull request, and, once signed in, sees on the Overview what's waiting for approval and can start the approving
 // run (approval.tsx).
@@ -31,7 +32,6 @@ import { type Backdrop, pageTint, presetTint, saveBackdrop, savedBackdrop, type 
 import { BackgroundMenu } from "./background-menu.tsx";
 import { LABEL, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
-import { Help } from "./help.tsx";
 import { type Loaded, load } from "./load.ts";
 import { MARK } from "./mark.ts";
 import { useMedia } from "./media.ts";
@@ -109,6 +109,16 @@ const FITS = {
   main: "studio-fit:min-h-0 studio-fit:flex-1",
 } as const;
 
+/** The same for Help where it's roomy and tall enough, whose columns then scroll on their own (help.tsx). */
+const HELP_FITS = {
+  page: "help-fit:h-dvh",
+  frame: "help-fit:h-full",
+  main: "help-fit:min-h-0 help-fit:flex-1",
+} as const;
+
+/** The classes that fit `page` to the window, for the pages that do. */
+const fitsOf = (page: Page) => (page === "studio" ? FITS : page === "help" ? HELP_FITS : undefined);
+
 /** The page's title, for the tab and the history entry. */
 const TITLES: Readonly<Record<Page, string>> = {
   overview: "Tallied",
@@ -122,8 +132,14 @@ const TITLES: Readonly<Record<Page, string>> = {
 const loadStudio = () => import("./studio.tsx");
 const Studio = lazy(loadStudio);
 
-// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or when the Overview opens
-// while someone is signed in (for its Approve and run, which rides in it).
+// Help is its own file too, help.js, its seven topics' text loaded when it opens, so a visitor who never opens it
+// doesn't download it.
+const loadHelp = () => import("./help.tsx");
+const Help = lazy(loadHelp);
+
+// Settings is its own file too, settings.js, with tallied.yml's reader, loaded when it opens or when the Overview or
+// Help opens while someone is signed in (for the Overview's Approve and run and Help's read of tallied.yml, which ride
+// in it).
 const loadSettings = () => import("./settings.tsx");
 const Settings = lazy(loadSettings);
 /**
@@ -534,6 +550,15 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     signOut();
     setEndedOnOverview({ focus });
   }, [signOut]);
+  // Help's read of tallied.yml for the signed-in owner, in Settings' chunk (help-live.ts); none for a visitor.
+  const readLive = useMemo(
+    () =>
+      session === undefined
+        ? undefined
+        : (file: DataFile | undefined) =>
+            loadSettings().then((settings) => settings.readLive(siteOf(here()), session, file?.settings)),
+    [session],
+  );
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -566,6 +591,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     // The boundaries show a failure when the page renders; this only starts the download early.
     if (page === "studio") loadStudio().catch(() => undefined);
     if (page === "settings") loadSettings().catch(() => undefined);
+    if (page === "help") loadHelp().catch(() => undefined);
     // The look is for the studio, and for an animated background, which takes its preset's colors elsewhere.
     if ((page !== "studio" && backdrop === "glow") || look !== undefined) return;
     // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
@@ -591,7 +617,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   return (
     // The Card studio fits the window where it's wide and tall enough (studio-fit), so the page doesn't scroll: the
     // page is the window's height and the studio fills what the header leaves.
-    <div className={`relative min-h-screen overflow-x-clip ${page === "studio" ? FITS.page : ""}`}>
+    <div className={`relative min-h-screen overflow-x-clip ${fitsOf(page)?.page ?? ""}`}>
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
       {backdrop === "glow" ? null : (
         <Boundary key={backdrop} fallback={null}>
@@ -609,17 +635,34 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
       )}
       <div
         className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-7 wide:pt-6 wide:pb-8 ${
-          page === "studio" ? FITS.frame : ""
+          fitsOf(page)?.frame ?? ""
         }`}
       >
         <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
-          className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
+          className={`flex flex-col gap-5 ${fitsOf(page)?.main ?? ""}`}
           aria-busy={page !== "help" && (loaded === undefined || (page === "studio" && look === undefined))}
         >
           {page === "help" ? (
-            // Help reads nothing, so it opens even when tallied.json can't be read.
-            <Help focusHeading={moved} />
+            // Help opens even when tallied.json can't be read, with its general text.
+            <Boundary
+              fallback={
+                <Problem
+                  problem="Help couldn't be loaded."
+                  hint="Reload the page: a run may have published a new dashboard since it opened."
+                />
+              }
+            >
+              <Suspense fallback={<p className="type-label-mono text-muted">Loading Help</p>}>
+                <Help
+                  focusHeading={moved}
+                  file={loaded?.ok === true ? loaded.file : undefined}
+                  loading={loaded === undefined}
+                  readLive={readLive}
+                  onSignOut={signOut}
+                />
+              </Suspense>
+            </Boundary>
           ) : loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
           ) : !loaded.ok ? (

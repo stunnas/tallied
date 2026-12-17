@@ -1,5 +1,5 @@
 // The dashboard's scripts and the files its Card studio fetches, for scripts/build.ts: the page's script split into
-// app.js, shared.js, studio.js, settings.js, controls.js and backdrop.js (bundle), every font render-cards ships as fonts/<sha256>.txt (shippedFonts), and every
+// app.js, shared.js, studio.js, settings.js, help.js, controls.js and backdrop.js (bundle), every font render-cards ships as fonts/<sha256>.txt (shippedFonts), and every
 // language logo as logos/<sha256>.json (shippedLogos), which the scripts leave out (WITHOUT_LOGO_TABLE).
 
 import { createHash } from "node:crypto";
@@ -34,12 +34,14 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
  * wanted: app.js; studio.js, the Card studio (the card renderer and HarfBuzz, imported by src/studio.tsx; the logos are
  * files of their own, WITHOUT_LOGO_TABLE), loaded when the studio opens; settings.js, Settings with tallied.yml's
  * reader and the YAML library (src/settings.tsx) and the Overview's Approve and run, loaded when Settings opens or
- * the Overview opens while someone is signed in; backdrop.js, the animated backgrounds
+ * the Overview or Help opens while someone is signed in; help.js, Help's topics (src/help.tsx), loaded when Help
+ * opens; backdrop.js, the animated backgrounds
  * (src/backdrop-layer.tsx), fetched the first time one is shown (CRT warp, by default); shared.js, the code app.js
  * shares with them, such as React and core; and controls.js, the menus and popovers only the studio and Settings use.
  * Bun names chunks by their content, so every file's imports are rewritten to these fixed names. The files app.js
  * imports on demand are told apart by the name each exports (CHUNK): backdrop-layer.tsx's "tallied:backdrop" and
- * settings.tsx's "tallied:settings", which this file looks for and must match; the other is the studio's. `minify`
+ * settings.tsx's "tallied:settings" and help.tsx's "tallied:help", which this file looks for and must match; the other
+ * is the studio's. `minify`
  * false keeps Bun's module comments, which name each package.
  */
 export async function bundle(
@@ -82,15 +84,19 @@ export async function bundle(
   const marked = (marker: string) => onDemand.filter((chunk) => texts.get(chunk)?.includes(`"${marker}"`));
   const [backdrop, ...moreBackdrops] = marked("tallied:backdrop");
   const [settings, ...moreSettings] = marked("tallied:settings");
-  const [studio, ...moreStudios] = onDemand.filter((chunk) => chunk !== backdrop && chunk !== settings);
+  const [help, ...moreHelps] = marked("tallied:help");
+  const [studio, ...moreStudios] = onDemand.filter(
+    (chunk) => chunk !== backdrop && chunk !== settings && chunk !== help,
+  );
   if (
-    onDemand.length !== 3 ||
+    onDemand.length !== 4 ||
     backdrop === undefined ||
     settings === undefined ||
+    help === undefined ||
     studio === undefined ||
-    moreBackdrops.length + moreSettings.length + moreStudios.length > 0
+    moreBackdrops.length + moreSettings.length + moreHelps.length + moreStudios.length > 0
   ) {
-    throw new Error("app.js doesn't import the studio's, Settings' and the backdrop's chunks on demand.");
+    throw new Error("app.js doesn't import the studio's, Settings', Help's and the backdrop's chunks on demand.");
   }
   // The rest: what app.js imports as it starts (shared.js), and at most one more that only the pages loaded on demand
   // share (controls.js). More than that would be files the page's preload and the build's tests don't know.
@@ -103,6 +109,7 @@ export async function bundle(
   const fixed = new Map<Bun.BuildArtifact, string>([
     [backdrop, "backdrop.js"],
     [settings, "settings.js"],
+    [help, "help.js"],
     [studio, "studio.js"],
     ...shared.map((chunk) => [chunk, "shared.js"] as const),
     ...controls.map((chunk) => [chunk, "controls.js"] as const),

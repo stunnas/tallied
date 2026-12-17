@@ -45,6 +45,8 @@ export interface SignIn {
 
 /** The Overview's Approve and run, in this chunk since it needs tallied.yml's reader too. */
 export { default as Approval } from "./approval.tsx";
+/** Help's read of tallied.yml for the signed-in owner, in this chunk since it needs tallied.yml's reader too. */
+export { readLive } from "./help-live.ts";
 
 /** Names this file's chunk for the dashboard's build (scripts/bundle.ts), which gives it a fixed name. */
 export const CHUNK = "tallied:settings";

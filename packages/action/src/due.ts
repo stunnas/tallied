@@ -11,11 +11,8 @@
 // decides, and with a tallied.yml that can't be read or is refused, the default hour in UTC does, so the read job
 // runs and says why. A run started any other way (by hand, to approve) is always due.
 
-import { DEFAULTS, hourLabel, lastScheduled } from "@tallied/core";
+import { CATCH_UP_MS, DEFAULTS, hourLabel, lastScheduled } from "@tallied/core";
 import { DRIFT_HOURS } from "./age.ts";
-
-/** How long after the hour wakes may still publish: three hourly wakes, for one GitHub starts late or skips. */
-export const CATCH_UP_MS = 3 * 3_600_000;
 
 /** How far ahead of now a published file may be dated and still count, for clock drift, as the freshness alarm allows. */
 const DRIFT_MS = DRIFT_HOURS * 3_600_000;
