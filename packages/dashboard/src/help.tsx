@@ -19,7 +19,7 @@ import { TOUCH } from "./classes.ts";
 import { glide } from "./glide.ts";
 import type { LiveRead } from "./help-live.ts";
 import { type Filter, needCounts, pieces, search, shownSections, termOf } from "./help-search.ts";
-import { placeOf, type Setup, setupOf } from "./help-setup.ts";
+import { placeOf, type Setup, setupOf, toDo } from "./help-setup.ts";
 import { type Badge, type Block, MINUTES, type Need, TOPICS } from "./help-topics.ts";
 import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
@@ -168,7 +168,7 @@ function Flow() {
   );
 }
 
-/** About 700 of GitHub Free's 2,000 minutes a month (help-topics.ts' MINUTES). */
+/** The hourly wakes' Actions minutes a month against GitHub Free's allowance (help-topics.ts' MINUTES). */
 function Meter() {
   const free = MINUTES.free.toLocaleString("en-US");
   return (
@@ -370,7 +370,7 @@ function Status({
           {setup.timezone.set ? `Days in ${placeOf(setup.timezone.name)}` : "Days in UTC"}
         </span>
       )}
-      {waiting > 0 || refused || stale ? (
+      {toDo(setup) > 0 ? (
         <button
           type="button"
           className={`${TOUCH} cursor-pointer gap-3 rounded-full border border-help-warn px-4 type-label text-text wide:ml-auto wide:h-tab`}
@@ -381,7 +381,7 @@ function Status({
             ? `${waiting === 1 ? "1 change waits" : `${waiting} changes wait`} for your approval`
             : refused
               ? "The run would refuse tallied.yml"
-              : "Your page is late"}
+              : "Your page is late"}{" "}
           <span className="text-accent underline underline-offset-(--spacing-2)">What is it?</span>
         </button>
       ) : null}
@@ -423,7 +423,8 @@ export default function Help({
   const [read, setRead] = useState<LiveRead | undefined>(undefined);
   useEffect(() => {
     setRead(undefined);
-    if (readLive === undefined) return;
+    // Read once tallied.json has settled (read or not), whose approved settings say what's waiting, not before too.
+    if (readLive === undefined || loading) return;
     let current = true;
     void readLive(file)
       .catch((error: unknown): LiveRead => {
@@ -438,7 +439,7 @@ export default function Help({
     return () => {
       current = false;
     };
-  }, [readLive, file, onSignOut]);
+  }, [readLive, file, loading, onSignOut]);
 
   const now = useMemo(() => new Date(), []);
   const live = read?.ok === true ? read.live : undefined;
@@ -571,10 +572,7 @@ export default function Help({
       </label>
       <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className={`${SMALL_LABEL} pb-2`}>I want to</legend>
-        <div
-          data-scrolls-sideways
-          className="-mx-5 flex gap-2 overflow-x-auto px-5 roomy:mx-0 roomy:flex-wrap roomy:px-0"
-        >
+        <div data-scrolls-sideways className="-mx-5 flex gap-2 overflow-x-auto px-5 wide:mx-0 wide:flex-wrap wide:px-0">
           {NEEDS.map((n) => (
             <button
               key={n.id}

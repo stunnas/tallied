@@ -54,13 +54,21 @@ function factsOf(file: DataFile | undefined, live: Live | undefined, now: Date):
   };
 }
 
-/** How many things want the owner's attention: changes waiting for approval, and a late publish. */
+/**
+ * How many things want the owner's attention: changes waiting for approval, a tallied.yml the run would refuse, and a
+ * late publish. The status strip's button and Troubleshooting's badge both go by it.
+ */
 export function toDo(setup: Setup): number {
-  return (setup.live?.waiting?.length ?? 0) + (setup.published?.stale === true ? 1 : 0);
+  return (
+    (setup.live?.waiting?.length ?? 0) +
+    (setup.live?.refused === true ? 1 : 0) +
+    (setup.published?.stale === true ? 1 : 0)
+  );
 }
 
 /**
- * When the page next publishes, as the run decides it (the Action's due.ts): due now while today's hour has come,
+ * When the page next publishes, as the run decides it (the Action's due.ts; unlike it, a tallied.json dated past the
+ * clock-drift allowance still counts as a publish here): due now while today's hour has come,
  * nothing has published since, and the catch-up window after it is still open; otherwise from the next day's hour, or
  * today's when it hasn't come yet. Undefined without the schedule.
  */

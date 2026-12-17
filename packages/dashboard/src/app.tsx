@@ -1,8 +1,9 @@
 // The dashboard's page: the shell and the Overview. One screen: the year's commits and four figures, the status line,
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
-// when it opens; Settings at #settings (settings.tsx), loaded when it opens or for Approve and run; and Help at #help
-// (help.tsx), a reference on how the site runs, tied to the reader's own page. Every page is
+// when it opens; Settings at #settings (settings.tsx), loaded when it opens or for Approve and run or Help's read of
+// tallied.yml; and Help at #help (help.tsx), loaded when it opens, a reference on how the site runs, tied to the
+// reader's own page. Every page is
 // public and read-only, except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it
 // as a pull request, and, once signed in, sees on the Overview what's waiting for approval and can start the approving
 // run (approval.tsx).

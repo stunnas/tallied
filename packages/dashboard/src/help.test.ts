@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { CATCH_UP_MS, DEFAULTS, hourLabel } from "@tallied/core";
 import { sectionText, TOPICS } from "./help-topics.ts";
 
 // Help says much of what the README's user sections say, told for the dashboard. These keep the two in step: the facts
@@ -134,4 +135,12 @@ test("Help, the workflow's comment and the README name the same steps", () => {
   }
   expect(HELP_SOURCE).toContain("`keepalive`'s `if:` back to `github.event_name == 'schedule'`");
   expect(COMMENT).toContain("`github.event_name == 'schedule'`");
+});
+
+test("the catch-up window and default hour Help's text names are the run's", () => {
+  // The text says "three hours" and "06:00"; the Wakes chart beside it works both out from these.
+  expect(HELP).toContain("three hours");
+  expect(CATCH_UP_MS).toBe(3 * 3_600_000);
+  expect(HELP).toContain("06:00");
+  expect(hourLabel(DEFAULTS.scheduleHour)).toBe("06:00");
 });

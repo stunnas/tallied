@@ -35,6 +35,7 @@ describe("Help's facts about the reader's page", () => {
     expect(toDo(late)).toBe(1);
     expect(toDo({ ...late, live: { hour: 6, timezone: "UTC", refused: false, waiting: ["a", "b"] } })).toBe(3);
     expect(toDo(setupOf(file(), undefined, NOW))).toBe(0);
+    expect(toDo({ live: { hour: 6, timezone: "UTC", refused: true, waiting: undefined } })).toBe(1);
   });
 
   test("say when it next publishes, once tallied.yml gives the hour", () => {
@@ -49,6 +50,12 @@ describe("Help's facts about the reader's page", () => {
     // Today's 06:00 came four hours ago with nothing since: past the catch-up window, so the run waits for tomorrow's.
     expect(nextPublish(at(6, "2026-12-15T11:18:00Z"), NOW)).toBe("Tomorrow, from 06:00");
     expect(nextPublish(setupOf(file(), undefined, NOW), NOW)).toBeUndefined();
+    // With tallied.json unread there's no publish to go by, so inside the window it's due, as the run decides.
+    const unread = setupOf(undefined, { hour: 8, timezone: "America/New_York", refused: false, waiting: [] }, NOW);
+    expect(nextPublish(unread, NOW)).toBe("Due now, from 08:00");
+    // A tallied.yml the run would refuse: the default hour in UTC, as the run's.
+    const refused = setupOf(file(), { hour: 6, timezone: "UTC", refused: true, waiting: undefined }, NOW);
+    expect(nextPublish(refused, NOW)).toBe("Tomorrow, from 06:00");
   });
 
   test("leave out when it published if tallied.json's date can't be read", () => {

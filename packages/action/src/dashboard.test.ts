@@ -76,7 +76,11 @@ describe("the built dashboard", () => {
 
   test("only help.js carries Help's topics, so a visitor who never opens Help doesn't download them", () => {
     const holding = ["app.js", "shared.js", "studio.js", "settings.js", "help.js", "controls.js", "backdrop.js"].filter(
-      (name) => readFileSync(new URL(name, DIST), "utf8").includes("You were looking for this"),
+      (name) => {
+        const text = readFileSync(new URL(name, DIST), "utf8");
+        // A label of help.tsx's, and a section title of help-topics.ts'.
+        return text.includes("You were looking for this") || text.includes("Workflows from before v0.9.0");
+      },
     );
     expect(holding).toEqual(["help.js"]);
   });

@@ -60,8 +60,6 @@ export interface Badge {
 export interface Topic {
   readonly id: string;
   readonly title: string;
-  /** A line under the title in the phone's topic list. */
-  readonly summary: string;
   readonly intro: string;
   readonly sections: readonly Section[];
   readonly badge?: (setup: Setup) => Badge | undefined;
@@ -89,7 +87,6 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "schedule",
     title: "Schedule",
-    summary: "When it publishes, late runs, the hour",
     intro:
       "Your stats publish once a day, from your hour in your time zone. The workflow wakes every hour, and the first wake after your hour publishes.",
     badge: (s) =>
@@ -141,7 +138,7 @@ export const TOPICS: readonly Topic[] = [
             kind: "steps",
             items: [
               "Sign in, then open Settings › Schedule and pick the hour under Publishes from.",
-              "Choose Review and save. It opens a pull request changing tallied.yml.",
+              "Choose Review and save, then Save as pull request. It opens a pull request changing tallied.yml.",
               "Merge the pull request on GitHub. The next wake uses the new hour.",
             ],
           },
@@ -209,7 +206,6 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "cost",
     title: "Cost",
-    summary: "Actions minutes, spending less",
     intro:
       "What Tallied costs in GitHub Actions minutes: nothing on a public repo, a share of your account's minutes on a private one.",
     sections: [
@@ -250,7 +246,6 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "settings",
     title: "Settings and approvals",
-    summary: "Saving, approvals, signing in",
     intro:
       "Settings edits your real tallied.yml through pull requests you merge. Changes that would publish more also wait for your approval.",
     badge: (s) => {
@@ -313,7 +308,6 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "numbers",
     title: "Your numbers",
-    summary: "Why they differ from GitHub's",
     intro: "Tallied and GitHub count different things, so their numbers rarely match. Both are right.",
     sections: [
       {
@@ -383,7 +377,6 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "privacy",
     title: "Privacy",
-    summary: "Private work, the leak test",
     intro:
       "Private work always counts in your totals. What it shows by name is up to you, and a leak test checks every publish.",
     badge: (s) =>
@@ -418,7 +411,7 @@ export const TOPICS: readonly Topic[] = [
         blocks: [
           {
             kind: "p",
-            text: "Before each publish, a leak test checks every file and stops the run if a private name or ID you haven't listed would appear. Tallied never writes a commit's email address anywhere.",
+            text: "Before each publish, a leak test checks every file and stops the run if a private name or ID you haven't listed would appear. Tallied never writes a commit's email address anywhere. Tallied's README, under Your privacy, has the exact rule and its narrow exceptions.",
           },
         ],
       },
@@ -438,7 +431,6 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "cards",
     title: "Cards",
-    summary: "The eight cards, the look",
     intro: "Eight cards, each in a wide and a narrow size, published to your site every day.",
     sections: [
       {
@@ -494,7 +486,6 @@ export const TOPICS: readonly Topic[] = [
   {
     id: "trouble",
     title: "Troubleshooting",
-    summary: "Missing updates, failed runs, alarms",
     intro: "Start here when something looks wrong. Lines marked On your page are about yours, right now.",
     badge: (s) => {
       const n = toDo(s);

@@ -2508,21 +2508,17 @@ test.describe("Help", () => {
 
   test("a link to a section the filters hide clears them, so it shows", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/full/dashboard/#help");
-    await page.getByRole("navigation", { name: "Help topics" }).getByRole("button", { name: /^Cost/ }).click();
-    // Only "Fix a problem": Cost's link to Schedule's "Wake once a day instead", a change, is hidden by it.
-    await page.getByRole("button", { name: /^Make a change \d+ sections?$/ }).click();
-    await page.getByRole("button", { name: "Wake once a day instead" }).first().click();
-    await expect(page.getByRole("heading", { name: "Wake once a day instead", level: 3 })).toBeFocused();
-    await page.getByRole("button", { name: /^Fix a problem \d+ sections?$/ }).click();
-    await page
-      .getByRole("navigation", { name: "Help topics" })
-      .getByRole("button", { name: /^Troubleshooting/ })
-      .click();
-    await page.getByRole("button", { name: "Changes that wait for approval" }).last().click();
-    await expect(page.getByRole("heading", { name: "Changes that wait for approval", level: 3 })).toBeFocused();
-    // Its need is shown again under All, and Only my setup is off.
+    await signIn(page, { body: WITH_SECOND_SOURCE });
+    await page.getByRole("link", { name: "Help" }).click();
+    // "Understand" hides Troubleshooting's "A change is waiting", a fix; the status strip's button links to it.
+    await page.getByRole("button", { name: /^Understand \d+ sections?$/ }).click();
     await expect(page.getByRole("button", { name: /^All \d+ sections?$/ })).toHaveAttribute("aria-pressed", "false");
+    const status = page.getByRole("region", { name: "Your page right now" });
+    await status.getByRole("button", { name: /1 change waits for your approval/ }).click();
+    await expect(page.getByRole("heading", { name: "A change is waiting", level: 3 })).toBeFocused();
+    // The filters are cleared: All again, and Only my setup off.
+    await expect(page.getByRole("button", { name: /^All \d+ sections?$/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("switch", { name: /Only my setup/ })).toHaveAttribute("aria-checked", "false");
   });
 
   test("fits every width from a phone to a desktop, and where it's roomy only its columns scroll", async ({ page }) => {
