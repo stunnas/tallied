@@ -70,11 +70,12 @@ export function toDo(setup: Setup): number {
  * When the page next publishes, as the run decides it (the Action's due.ts; unlike it, a tallied.json dated past the
  * clock-drift allowance still counts as a publish here): due now while today's hour has come,
  * nothing has published since, and the catch-up window after it is still open; otherwise from the next day's hour, or
- * today's when it hasn't come yet. Undefined without the schedule.
+ * today's when it hasn't come yet. Undefined without the schedule, or with a tallied.yml the run would refuse.
  */
 export function nextPublish(setup: Setup, now: Date): string | undefined {
   const live = setup.live;
-  if (live === undefined) return undefined;
+  // A tallied.yml the run would refuse: its wakes try, and nothing publishes until it's fixed.
+  if (live === undefined || live.refused) return undefined;
   const last = lastScheduled(now, live.hour, live.timezone);
   const publishedSince = setup.published !== undefined && setup.published.at.getTime() >= last.getTime();
   const from = hourLabel(live.hour);

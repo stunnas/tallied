@@ -53,9 +53,9 @@ describe("Help's facts about the reader's page", () => {
     // With tallied.json unread there's no publish to go by, so inside the window it's due, as the run decides.
     const unread = setupOf(undefined, { hour: 8, timezone: "America/New_York", refused: false, waiting: [] }, NOW);
     expect(nextPublish(unread, NOW)).toBe("Due now, from 08:00");
-    // A tallied.yml the run would refuse: the default hour in UTC, as the run's.
+    // A tallied.yml the run would refuse: nothing publishes until it's fixed, so there's no next publish to name.
     const refused = setupOf(file(), { hour: 6, timezone: "UTC", refused: true, waiting: undefined }, NOW);
-    expect(nextPublish(refused, NOW)).toBe("Tomorrow, from 06:00");
+    expect(nextPublish(refused, NOW)).toBeUndefined();
   });
 
   test("leave out when it published if tallied.json's date can't be read", () => {

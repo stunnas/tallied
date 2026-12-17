@@ -2609,14 +2609,15 @@ test.describe("Help", () => {
     expect(problems.filter((p) => !p.includes("401"))).toEqual([]);
   });
 
-  test("signed in, says so when tallied.yml can't be read, and keeps its general text", async ({ page }) => {
+  test("signed in, says why when tallied.yml can't be read, and keeps its general text", async ({ page }) => {
     let failing = false;
     await signIn(page, { status: () => (failing ? 500 : 200) });
     await page.waitForLoadState("networkidle");
     failing = true;
     await page.getByRole("link", { name: "Help" }).click();
     const status = page.getByRole("region", { name: "Your page right now" });
-    await expect(status).toContainText("tallied.yml couldn't be read");
+    // It says why, as GitHub's answer gives it.
+    await expect(status).toContainText("GitHub answered 500 to reading tallied.yml");
     await expect(status).not.toContainText("Next:");
     await expect(page.getByRole("heading", { name: "Schedule", level: 2 })).toBeVisible();
   });

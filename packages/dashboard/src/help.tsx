@@ -324,14 +324,14 @@ function Status({
   setup,
   loading,
   signedIn,
-  liveFailed,
+  liveProblem,
   onOpen,
 }: {
   readonly setup: Setup;
   readonly loading: boolean;
   readonly signedIn: boolean;
-  /** Whether reading tallied.yml with the sign-in failed. */
-  readonly liveFailed: boolean;
+  /** Why tallied.yml couldn't be read with the sign-in, if it couldn't. */
+  readonly liveProblem: string | undefined;
   readonly onOpen: (topic: string, section?: string) => void;
 }) {
   const next = setup.next;
@@ -359,11 +359,11 @@ function Status({
       <span className="type-label text-muted">
         {next !== undefined
           ? `Next: ${next}`
-          : signedIn
-            ? liveFailed
-              ? "tallied.yml couldn't be read"
-              : "Reading tallied.yml"
-            : "Publishes once a day, from your hour"}
+          : refused
+            ? "Nothing publishes until tallied.yml is fixed"
+            : signedIn
+              ? (liveProblem ?? "Reading tallied.yml")
+              : "Publishes once a day, from your hour"}
       </span>
       {setup.timezone === undefined ? null : (
         <span className="type-label text-muted">
@@ -374,8 +374,8 @@ function Status({
         <button
           type="button"
           className={`${TOUCH} cursor-pointer gap-3 rounded-full border border-help-warn px-4 type-label text-text wide:ml-auto wide:h-tab`}
-          // Each opens the section about what it says, in the same order.
-          onClick={() => onOpen("trouble", waiting > 0 ? "waiting" : refused ? "missing" : "alarm")}
+          // A waiting change opens its section; a refused tallied.yml or a late page, Today's update didn't come.
+          onClick={() => onOpen("trouble", waiting > 0 ? "waiting" : "missing")}
         >
           {waiting > 0
             ? `${waiting === 1 ? "1 change waits" : `${waiting} changes wait`} for your approval`
@@ -765,7 +765,7 @@ export default function Help({
         setup={setup}
         loading={loading}
         signedIn={readLive !== undefined}
-        liveFailed={read?.ok === false}
+        liveProblem={read?.ok === false ? read.problem : undefined}
         onOpen={open}
       />
       {/* What a search found, said to a screen reader as it changes. */}
