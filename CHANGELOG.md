@@ -9,6 +9,16 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.11.0
+
+### Added
+
+- **Help** is a reference in seven topics tied to your page: a status strip with when it last published, and, signed
+  in, when it next does and what waits for your approval; badges in its contents; "On your page" lines in its
+  answers; search with highlighted matches; an "I want to" filter and "Only my setup". Where the screen is roomy, the
+  contents, the topic and its outline each scroll on their own, and picking a section glides to it
+  ([#132](https://github.com/stunnas/tallied/pull/132))
+
 ## v0.10.0
 
 ### Added

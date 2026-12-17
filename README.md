@@ -703,9 +703,12 @@ your published look's). CRT warp, Pixel blast and Faulty terminal come from [Rea
 Bits](https://github.com/DavidHDev/react-bits), vendored unchanged below a header naming their source, under its MIT +
 Commons Clause license in `packages/dashboard/src/backgrounds/react-bits/`. None follows the pointer, and each keeps
 still with reduced motion. Beside it, the Theme menu shows the page in the system's scheme, or always light or dark. The
-browser remembers both picks. Before them, the `?` opens Help (`dashboard/#help`): when the site updates, what the hourly
-wakes cost, the ways to change the time, and why an update might not come. It reads nothing, so it opens even when
-`tallied.json` can't be read. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
+browser remembers both picks. Before them, the `?` opens Help (`dashboard/#help`): a reference in seven topics
+(schedule, cost, Settings and approvals, your numbers, privacy, cards and troubleshooting), with search, an "I want to"
+filter and "Only my setup". It's tied to your page: a status strip says when it last published and, once you're signed
+in, when it next does and what waits for your approval, and "On your page" lines say how an answer applies to yours.
+It reads `tallied.json`, and `tallied.yml` once you sign in, but opens with its general text when it can't. Where
+the screen is roomy, its contents, the topic and its outline each scroll on their own. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
 is shown, so never with the glow picked from the start.
 
 The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz

@@ -187,6 +187,8 @@ export function dashboardTokens() {
       cardNarrow: CARD.widths.narrow,
       trophyTile: d("trophy-tile-width"),
       presets: d("presets-width"),
+      helpContents: d("help-contents-width"),
+      helpOutline: d("help-outline-width"),
       presetMenu: d("preset-menu-width"),
       menu: d("menu-width"),
     },

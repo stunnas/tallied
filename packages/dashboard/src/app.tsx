@@ -2,7 +2,7 @@
 // then the stat deck: a tab per card showing that card as the run published it, with three figures beside it, then a
 // Trophies tab with every trophy's tile (trophy-panel.tsx); and the Card studio at #studio (studio.tsx), loaded only
 // when it opens; Settings at #settings (settings.tsx), loaded when it opens or for Approve and run; and Help at #help
-// (help.tsx), questions and answers about how the site runs. Every page is
+// (help.tsx), a reference on how the site runs, tied to the reader's own page. Every page is
 // public and read-only, except that the repo's owner can sign in to Settings, edit tallied.yml as a draft and save it
 // as a pull request, and, once signed in, sees on the Overview what's waiting for approval and can start the approving
 // run (approval.tsx).
@@ -108,6 +108,16 @@ const FITS = {
   frame: "studio-fit:h-full",
   main: "studio-fit:min-h-0 studio-fit:flex-1",
 } as const;
+
+/** The same for Help where it's roomy, whose columns then scroll on their own (help.tsx). */
+const HELP_FITS = {
+  page: "roomy:h-dvh",
+  frame: "roomy:h-full",
+  main: "roomy:min-h-0 roomy:flex-1",
+} as const;
+
+/** The classes that fit `page` to the window, for the pages that do. */
+const fitsOf = (page: Page) => (page === "studio" ? FITS : page === "help" ? HELP_FITS : undefined);
 
 /** The page's title, for the tab and the history entry. */
 const TITLES: Readonly<Record<Page, string>> = {
@@ -534,6 +544,15 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     signOut();
     setEndedOnOverview({ focus });
   }, [signOut]);
+  // Help's read of tallied.yml for the signed-in owner, in Settings' chunk (help-live.ts); none for a visitor.
+  const readLive = useMemo(
+    () =>
+      session === undefined
+        ? undefined
+        : (file: DataFile | undefined) =>
+            loadSettings().then((settings) => settings.readLive(siteOf(here()), session, file?.settings)),
+    [session],
+  );
   // Once the reader moves between the pages, the page they open takes focus, so a screen reader hears the change.
   const [moved, setMoved] = useState(false);
   const [backdrop, setBackdrop] = useState<Backdrop>(savedBackdrop);
@@ -591,7 +610,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   return (
     // The Card studio fits the window where it's wide and tall enough (studio-fit), so the page doesn't scroll: the
     // page is the window's height and the studio fills what the header leaves.
-    <div className={`relative min-h-screen overflow-x-clip ${page === "studio" ? FITS.page : ""}`}>
+    <div className={`relative min-h-screen overflow-x-clip ${fitsOf(page)?.page ?? ""}`}>
       <div className="stage-glow pointer-events-none absolute inset-0" aria-hidden="true" />
       {backdrop === "glow" ? null : (
         <Boundary key={backdrop} fallback={null}>
@@ -609,17 +628,23 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
       )}
       <div
         className={`relative mx-auto flex max-w-page flex-col gap-5 px-5 pt-5 pb-7 wide:px-7 wide:pt-6 wide:pb-8 ${
-          page === "studio" ? FITS.frame : ""
+          fitsOf(page)?.frame ?? ""
         }`}
       >
         <Header page={page} backdrop={backdrop} onBackdrop={pickBackdrop} />
         <main
-          className={`flex flex-col gap-5 ${page === "studio" ? FITS.main : ""}`}
+          className={`flex flex-col gap-5 ${fitsOf(page)?.main ?? ""}`}
           aria-busy={page !== "help" && (loaded === undefined || (page === "studio" && look === undefined))}
         >
           {page === "help" ? (
-            // Help reads nothing, so it opens even when tallied.json can't be read.
-            <Help focusHeading={moved} />
+            // Help opens even when tallied.json can't be read, with its general text.
+            <Help
+              focusHeading={moved}
+              file={loaded?.ok === true ? loaded.file : undefined}
+              loading={loaded === undefined}
+              readLive={readLive}
+              onSignOut={signOut}
+            />
           ) : loaded === undefined ? (
             <p className="type-label-mono text-muted">Reading tallied.json</p>
           ) : !loaded.ok ? (
