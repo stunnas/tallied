@@ -31,7 +31,7 @@ export {
   sizeBin,
   subjectLengthBin,
 } from "./commits/commit-style.ts";
-export { dayFormatter, hourFormatter, hourLabel, lastScheduled } from "./dates/day.ts";
+export { CATCH_UP_MS, dayFormatter, hourFormatter, hourLabel, lastScheduled } from "./dates/day.ts";
 export {
   byLinesChanged,
   dataFileLanguages,

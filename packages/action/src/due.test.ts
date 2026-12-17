@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { CATCH_UP_MS, isDue } from "./due.ts";
+import { CATCH_UP_MS } from "@tallied/core";
+import { isDue } from "./due.ts";
 
 const UTC6 = { hour: 6, timezone: "UTC" };
 const at = (iso: string) => new Date(iso);
