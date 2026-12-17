@@ -79,9 +79,12 @@ const refusedLine: Say = (s) =>
     ? "The run would refuse your tallied.yml as it stands, so nothing new publishes until it's fixed. Settings says what's wrong."
     : undefined;
 
-/** "06:00 in New York" from the schedule, once it's been read. */
+/**
+ * "06:00 in New York" from the schedule, once it's been read; none for a tallied.yml the run would refuse, whose hour is
+ * only the fallback the run tries at.
+ */
 const yourHour = (s: Setup) =>
-  s.live === undefined ? undefined : `${hourLabel(s.live.hour)} in ${placeOf(s.live.timezone)}`;
+  s.live === undefined || s.live.refused ? undefined : `${hourLabel(s.live.hour)} in ${placeOf(s.live.timezone)}`;
 
 export const TOPICS: readonly Topic[] = [
   {

@@ -161,5 +161,7 @@ describe("On your page lines", () => {
     );
     const refused = setupOf(file(), { hour: 6, timezone: "UTC", refused: true, waiting: undefined }, NOW);
     expect(say("trouble", "missing", refused)?.[1]).toStartWith("The run would refuse your tallied.yml");
+    // Its fallback hour isn't the owner's, so Schedule doesn't call it theirs.
+    expect(say("schedule", "day", refused)?.join(" ") ?? "").not.toContain("You publish from");
   });
 });

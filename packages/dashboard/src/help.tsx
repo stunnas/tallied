@@ -94,12 +94,14 @@ const LABELLED = [0, 6, 12, 18, 23];
 
 /** A day's 24 wakes: the one that publishes, the catch-up wakes after it, and the rest, which stop at once. */
 function Wakes({ setup }: { readonly setup: Setup }) {
-  const hour = setup.live?.hour ?? DEFAULTS.scheduleHour;
+  // The owner's own hour once tallied.yml is read and the run would take it; else the default.
+  const own = setup.live !== undefined && !setup.live.refused;
+  const hour = own ? (setup.live?.hour ?? DEFAULTS.scheduleHour) : DEFAULTS.scheduleHour;
   const kind = (h: number) => {
     const after = (h - hour + 24) % 24;
     return after === 0 ? "publish" : after <= CATCH_UPS ? "catch" : "rest";
   };
-  const where = setup.live === undefined ? `${hourLabel(hour)}, the default hour` : `your hour, ${hourLabel(hour)}`;
+  const where = own ? `your hour, ${hourLabel(hour)}` : `${hourLabel(hour)}, the default hour`;
   return (
     <figure className="flex flex-col gap-3">
       <div
@@ -429,7 +431,7 @@ export default function Help({
     void readLive(file)
       .catch((error: unknown): LiveRead => {
         console.error(error);
-        return { ok: false, signedOut: false, problem: "tallied.yml couldn't be read." };
+        return { ok: false, signedOut: false, problem: "tallied.yml couldn't be read. Try again." };
       })
       .then((answer) => {
         if (!current) return;
