@@ -4,6 +4,10 @@
 // it current), and only when someone sets up sign-in is it installed, with `npm ci --ignore-scripts` into a new private
 // folder that's removed at the end, so no install script runs and a setup without sign-in downloads nothing.
 //
+// When a package in that tree needs a fix before any wrangler that has it is two weeks old, an npm override lifts only
+// that package, naming one exact request ("name@x.y.z": "x.y.z"). It then does nothing once wrangler asks for another
+// version, and a test fails, saying to remove it.
+//
 // Each run of wrangler starts in another new private folder holding only the Worker's source and its config, so no
 // .env or wrangler config from wherever the command was started can change what it does. npm and wrangler get only the
 // environment variables in PASSED_ON (paths, temp folders, locale, proxies, CA certificates; wranglerEnv): never a
