@@ -4,10 +4,9 @@
 // it current), and only when someone sets up sign-in is it installed, with `npm ci --ignore-scripts` into a new private
 // folder that's removed at the end, so no install script runs and a setup without sign-in downloads nothing.
 //
-// One package in that tree is overridden: wrangler 4.169.1's miniflare asks for ws 8.21.0 exactly, which has a memory
-// exhaustion advisory (unbounded automatic pongs, fixed in 8.23.0), and every wrangler whose miniflare has the fix was
-// under two weeks old. The override, "ws@8.21.0": "8.23.1", replaces only that exact request, so it does nothing once a
-// newer wrangler asks for another ws; a test then fails, saying to remove it.
+// When a package in that tree needs a fix before any wrangler that has it is two weeks old, an npm override lifts only
+// that package, naming one exact request ("name@x.y.z": "x.y.z"). It then does nothing once wrangler asks for another
+// version, and a test fails, saying to remove it.
 //
 // Each run of wrangler starts in another new private folder holding only the Worker's source and its config, so no
 // .env or wrangler config from wherever the command was started can change what it does. npm and wrangler get only the

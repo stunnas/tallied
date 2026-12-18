@@ -4,9 +4,6 @@
   "description": "The one wrangler version Tallied's setup command runs to deploy the sign-in Worker, with its whole tree locked.",
   "license": "Apache-2.0",
   "dependencies": {
-    "wrangler": "4.169.1"
-  },
-  "overrides": {
-    "ws@8.21.0": "8.23.1"
+    "wrangler": "4.171.0"
   }
 }
