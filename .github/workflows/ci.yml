@@ -23,7 +23,7 @@ permissions:
 # Pinned, at least two weeks old, and bumped by hand, with the copies in live-check.yml and freshness.yml (checked
 # below); test locally with the same Bun. setup-bun downloads this release from Bun's own GitHub releases by version.
 env:
-  BUN_VERSION: 1.4.4 # released 2026-10-22
+  BUN_VERSION: 1.4.5 # released 2026-11-19
 
 jobs:
   checks:
