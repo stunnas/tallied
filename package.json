@@ -20,7 +20,7 @@
     "e2e": "bun run --filter @tallied/dashboard e2e"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.10",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@types/bun": "1.4.5",
