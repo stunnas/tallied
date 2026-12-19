@@ -15,7 +15,7 @@ by `bun run release` from its commits.
 
 - **Help** reads better to a screen reader: the status strip's facts are read with a pause between them, the search
   box and each code example's file are named once, and the day chart's legend and the cost meter's caption aren't
-  read again after their labels; the chart's now reads "The first wake after 06:00, the default hour, publishes"
+  read again after their labels; the chart's label now reads "The first wake after 06:00, the default hour, publishes"
   ([#136](https://github.com/stunnas/tallied/pull/136))
 
 ## v0.11.0
