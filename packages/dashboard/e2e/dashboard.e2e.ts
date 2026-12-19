@@ -2606,6 +2606,23 @@ test.describe("Help", () => {
     const cost = await page.getByRole("region", { name: "On a private repo" }).ariaSnapshot();
     expect(cost).not.toContain("GitHub Free:");
     expect(cost).not.toContain("figure");
+    // No topic draws a figure whose caption repeats what its chart or box is already named.
+    for (const topic of [
+      "Schedule",
+      "Cost",
+      "Settings and approvals",
+      "Your numbers",
+      "Privacy",
+      "Cards",
+      "Troubleshooting",
+    ]) {
+      await page
+        .getByRole("navigation", { name: "Help topics" })
+        .getByRole("button", { name: new RegExp(`^${topic}`) })
+        .click();
+      await expect(page.getByRole("heading", { name: topic, level: 2 })).toBeVisible();
+      expect([topic, await page.getByRole("figure").count()]).toEqual([topic, 0]);
+    }
   });
 
   test("opens even when tallied.json can't be read, and says so", async ({ page }) => {
