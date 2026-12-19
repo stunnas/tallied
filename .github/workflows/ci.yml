@@ -62,7 +62,7 @@ jobs:
       - name: Type check (strict TypeScript)
         run: bun run typecheck
       # Set up before the tests: a test bundles the card fonts' subsetter and runs it under the Action's Node.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24 # the runtime action.yml names
       - name: Tests
