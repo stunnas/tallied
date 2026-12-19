@@ -2570,6 +2570,61 @@ test.describe("Help", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
+  test("reads to a screen reader without saying a name twice or running facts together", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#help");
+    // The status strip's facts are separate paragraphs, so they're read with a pause between them.
+    const status = page.getByRole("region", { name: "Your page right now" });
+    await expect(status.getByRole("paragraph")).toHaveText([
+      /Updated .* ago/,
+      "Publishes once a day, from your hour",
+      "Days in UTC",
+    ]);
+    // The search box is named once, by itself, with no hidden word beside it read on its own.
+    await expect(page.getByRole("searchbox", { name: "Search help" })).toBeVisible();
+    await expect(page.locator("main label").getByText("Search help", { exact: true })).toHaveCount(0);
+    // The day chart's label reads as a sentence, and its legend isn't read again after it.
+    await expect(page.getByRole("img", { name: /^24 wakes a day/ })).toHaveAccessibleName(
+      /The first wake after 06:00, the default hour, publishes;/,
+    );
+    const day = await page.getByRole("region", { name: "Your day at a glance" }).ariaSnapshot();
+    expect(day).not.toContain("Catches up if needed");
+    expect(day).not.toContain("figure");
+    // A code example's file is named once, by the box that scrolls it.
+    await page
+      .getByRole("navigation", { name: "On this page" })
+      .getByRole("button", { name: "Change the hour" })
+      .click();
+    await expect(page.locator("main")).toMatchAriaSnapshot(`
+      - paragraph: /yourself, on GitHub or in a clone/
+      - region "tallied.yml": /schedule/
+    `);
+    // The cost meter's label gives both figures, and its caption isn't read again after it.
+    await page.getByRole("navigation", { name: "Help topics" }).getByRole("button", { name: /^Cost/ }).click();
+    const meter = page.getByRole("img", { name: /^About \d+ of GitHub Free's [\d,]+ minutes a month/ });
+    await expect(meter).toBeVisible();
+    const cost = await page.getByRole("region", { name: "On a private repo" }).ariaSnapshot();
+    expect(cost).not.toContain("GitHub Free:");
+    expect(cost).not.toContain("figure");
+    // No topic draws a figure whose caption repeats what its chart or box is already named.
+    for (const topic of [
+      "Schedule",
+      "Cost",
+      "Settings and approvals",
+      "Your numbers",
+      "Privacy",
+      "Cards",
+      "Troubleshooting",
+    ]) {
+      await page
+        .getByRole("navigation", { name: "Help topics" })
+        .getByRole("button", { name: new RegExp(`^${topic}`) })
+        .click();
+      await expect(page.getByRole("heading", { name: topic, level: 2 })).toBeVisible();
+      expect([topic, await page.getByRole("figure").count()]).toEqual([topic, 0]);
+    }
+  });
+
   test("opens even when tallied.json can't be read, and says so", async ({ page }) => {
     await page.route("**/tallied.json*", (route) => route.fulfill({ status: 404, body: "" }));
     await page.goto("/full/dashboard/#help");
@@ -2586,6 +2641,10 @@ test.describe("Help", () => {
     await page.getByRole("link", { name: "Help" }).click();
     const status = page.getByRole("region", { name: "Your page right now" });
     await expect(status).toContainText(/Next: (Today|Tomorrow|Due now), from 06:00/);
+    // The day chart says the hour is the owner's own.
+    await expect(page.getByRole("img", { name: /^24 wakes a day/ })).toHaveAccessibleName(
+      /The first wake after your hour, 06:00, publishes;/,
+    );
     await expect(
       page.getByRole("navigation", { name: "Help topics" }).getByRole("button", { name: /^Settings and approvals/ }),
     ).toContainText("1 waiting");

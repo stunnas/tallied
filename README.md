@@ -754,7 +754,8 @@ following it to its result, a start with no run to follow, a refused start, noth
 changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying
 so), `tallied.json` unreadable after the run, focus, and the widths), Help (its topics, search, the "I want to"
 filter, the glide to a section and its focus, the status strip signed out and in, a `tallied.yml` it can't read or a
-sign-in GitHub refuses, a link to a section the filters hide, and its columns fitting a roomy window), the page's title and focus as it changes, alt
+sign-in GitHub refuses, a link to a section the filters hide, its columns fitting a roomy window, and what a screen reader hears: each name
+once and the status strip's facts apart), the page's title and focus as it changes, alt
 texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
 violations included). CI runs them on every PR.
 
