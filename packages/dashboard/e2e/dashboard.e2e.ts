@@ -2570,6 +2570,38 @@ test.describe("Help", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
+  test("reads to a screen reader without saying a name twice or running facts together", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/full/dashboard/#help");
+    // The status strip's facts are separate paragraphs, so they're read with a pause between them.
+    const status = page.getByRole("region", { name: "Your page right now" });
+    await expect(status.getByRole("paragraph")).toHaveText([
+      /Updated .* ago/,
+      "Publishes once a day, from your hour",
+      "Days in UTC",
+    ]);
+    // The search box is named once, by itself, not again by a hidden word beside it.
+    await expect(page.locator("main")).toMatchAriaSnapshot(`
+      - region "Your page right now"
+      - status
+      - searchbox "Search help"
+    `);
+    // The day chart's label reads as a sentence, and its legend isn't read a second time.
+    await expect(page.getByRole("img", { name: /^24 wakes a day/ })).toHaveAccessibleName(
+      /The first wake after 06:00, the default hour, publishes;/,
+    );
+    await expect(page.getByRole("figure")).toHaveCount(0);
+    // A code example's file is named once, by the box that scrolls it.
+    await page
+      .getByRole("navigation", { name: "On this page" })
+      .getByRole("button", { name: "Change the hour" })
+      .click();
+    await expect(page.locator("main")).toMatchAriaSnapshot(`
+      - paragraph: /yourself, on GitHub or in a clone/
+      - region "tallied.yml": /schedule/
+    `);
+  });
+
   test("opens even when tallied.json can't be read, and says so", async ({ page }) => {
     await page.route("**/tallied.json*", (route) => route.fulfill({ status: 404, body: "" }));
     await page.goto("/full/dashboard/#help");

@@ -103,10 +103,11 @@ function Wakes({ setup }: { readonly setup: Setup }) {
   };
   const where = own ? `your hour, ${hourLabel(hour)}` : `${hourLabel(hour)}, the default hour`;
   return (
-    <figure className="flex flex-col gap-3">
+    // Not a figure with a caption: the chart's label says what the legend shows, so the legend isn't read twice.
+    <div className="flex flex-col gap-3">
       <div
         role="img"
-        aria-label={`24 wakes a day, one an hour. The first after ${where} publishes; the next ${CATCH_UPS} catch up if GitHub ran it late or skipped it; the rest stop after one short job.`}
+        aria-label={`24 wakes a day, one an hour. The first wake after ${where}, publishes; the next ${CATCH_UPS} catch up if GitHub ran it late or skipped it; the rest stop after one short job.`}
         className="grid grid-cols-[repeat(24,minmax(0,1fr))] items-end gap-1"
       >
         {HOURS.map((h) => {
@@ -128,7 +129,7 @@ function Wakes({ setup }: { readonly setup: Setup }) {
           </span>
         ))}
       </div>
-      <figcaption className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-muted">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-muted" aria-hidden="true">
         <span className="flex items-center gap-2">
           <span className="size-3 rounded-sm bg-accent" aria-hidden="true" />
           Publishes
@@ -141,8 +142,8 @@ function Wakes({ setup }: { readonly setup: Setup }) {
           <span className="size-3 rounded-sm bg-border" aria-hidden="true" />
           Stops after one short job
         </span>
-      </figcaption>
-    </figure>
+      </div>
+    </div>
   );
 }
 
@@ -228,8 +229,11 @@ function BlockView({
     }
     case "code":
       return (
-        <figure className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
-          <figcaption className="border-b border-border px-4 py-2 type-caption text-muted">{block.file}</figcaption>
+        // The file's name is said once, as the scrolling box's name, not again as a figure and its caption.
+        <div className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
+          <div className="border-b border-border px-4 py-2 type-caption text-muted" aria-hidden="true">
+            {block.file}
+          </div>
           <section
             aria-label={block.file}
             data-scrolls-sideways
@@ -241,7 +245,7 @@ function BlockView({
               <Rich text={block.text} query={query} />
             </pre>
           </section>
-        </figure>
+        </div>
       );
     case "steps":
       return (
@@ -345,7 +349,8 @@ function Status({
       aria-label="Your page right now"
       className="glass flex flex-col gap-3 rounded-lg p-4 wide:flex-row wide:flex-wrap wide:items-center wide:gap-6"
     >
-      <span className="flex items-center gap-3 type-label">
+      {/* Each fact is its own paragraph, so a screen reader pauses between them rather than running them together. */}
+      <p className="flex items-center gap-3 type-label">
         <span
           className={`size-3 shrink-0 rounded-full ${
             setup.published === undefined ? "bg-border" : stale ? "bg-status-stale" : "bg-status-fresh"
@@ -357,8 +362,8 @@ function Status({
           : loading
             ? "Reading tallied.json"
             : "tallied.json couldn't be read"}
-      </span>
-      <span className="type-label text-muted">
+      </p>
+      <p className="type-label text-muted">
         {next !== undefined
           ? `Next: ${next}`
           : refused
@@ -366,11 +371,11 @@ function Status({
             : signedIn
               ? (liveProblem ?? "Reading tallied.yml")
               : "Publishes once a day, from your hour"}
-      </span>
+      </p>
       {setup.timezone === undefined ? null : (
-        <span className="type-label text-muted">
+        <p className="type-label text-muted">
           {setup.timezone.set ? `Days in ${placeOf(setup.timezone.name)}` : "Days in UTC"}
-        </span>
+        </p>
       )}
       {toDo(setup) > 0 ? (
         <button
@@ -559,9 +564,10 @@ export default function Help({
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
         </svg>
-        <span className="sr-only">Search help</span>
         <input
           type="search"
+          // Named here rather than by a hidden span in the label, which a screen reader also read out on its own.
+          aria-label="Search help"
           placeholder="Search help"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
