@@ -131,15 +131,15 @@ function Wakes({ setup }: { readonly setup: Setup }) {
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-muted" aria-hidden="true">
         <span className="flex items-center gap-2">
-          <span className="size-3 rounded-sm bg-accent" aria-hidden="true" />
+          <span className="size-3 rounded-sm bg-accent" />
           Publishes
         </span>
         <span className="flex items-center gap-2">
-          <span className="size-3 rounded-sm catch-up-fill" aria-hidden="true" />
+          <span className="size-3 rounded-sm catch-up-fill" />
           Catches up if needed
         </span>
         <span className="flex items-center gap-2">
-          <span className="size-3 rounded-sm bg-border" aria-hidden="true" />
+          <span className="size-3 rounded-sm bg-border" />
           Stops after one short job
         </span>
       </div>
@@ -175,7 +175,8 @@ function Flow() {
 function Meter() {
   const free = MINUTES.free.toLocaleString("en-US");
   return (
-    <figure className="flex flex-col gap-2">
+    // As the day chart: the meter's label says both figures, so the caption under it is only drawn.
+    <div className="flex flex-col gap-2">
       <div
         role="img"
         aria-label={`About ${MINUTES.used} of GitHub Free's ${free} minutes a month, about a third`}
@@ -183,11 +184,11 @@ function Meter() {
       >
         <div className="h-full rounded-full bg-accent" style={{ width: `${(MINUTES.used / MINUTES.free) * 100}%` }} />
       </div>
-      <figcaption className="flex justify-between type-caption text-muted">
+      <div className="flex justify-between type-caption text-muted" aria-hidden="true">
         <span>About {MINUTES.used} minutes a month</span>
         <span>GitHub Free: {free}</span>
-      </figcaption>
-    </figure>
+      </div>
+    </div>
   );
 }
 

@@ -2580,17 +2580,16 @@ test.describe("Help", () => {
       "Publishes once a day, from your hour",
       "Days in UTC",
     ]);
-    // The search box is named once, by itself, not again by a hidden word beside it.
-    await expect(page.locator("main")).toMatchAriaSnapshot(`
-      - region "Your page right now"
-      - status
-      - searchbox "Search help"
-    `);
-    // The day chart's label reads as a sentence, and its legend isn't read a second time.
+    // The search box is named once, by itself, with no hidden word beside it read on its own.
+    await expect(page.getByRole("searchbox", { name: "Search help" })).toBeVisible();
+    await expect(page.locator("main label").getByText("Search help", { exact: true })).toHaveCount(0);
+    // The day chart's label reads as a sentence, and its legend isn't read again after it.
     await expect(page.getByRole("img", { name: /^24 wakes a day/ })).toHaveAccessibleName(
       /The first wake after 06:00, the default hour, publishes;/,
     );
-    await expect(page.getByRole("figure")).toHaveCount(0);
+    const day = await page.getByRole("region", { name: "Your day at a glance" }).ariaSnapshot();
+    expect(day).not.toContain("Catches up if needed");
+    expect(day).not.toContain("figure");
     // A code example's file is named once, by the box that scrolls it.
     await page
       .getByRole("navigation", { name: "On this page" })
@@ -2600,6 +2599,13 @@ test.describe("Help", () => {
       - paragraph: /yourself, on GitHub or in a clone/
       - region "tallied.yml": /schedule/
     `);
+    // The cost meter's label gives both figures, and its caption isn't read again after it.
+    await page.getByRole("navigation", { name: "Help topics" }).getByRole("button", { name: /^Cost/ }).click();
+    const meter = page.getByRole("img", { name: /^About \d+ of GitHub Free's [\d,]+ minutes a month/ });
+    await expect(meter).toBeVisible();
+    const cost = await page.getByRole("region", { name: "On a private repo" }).ariaSnapshot();
+    expect(cost).not.toContain("GitHub Free:");
+    expect(cost).not.toContain("figure");
   });
 
   test("opens even when tallied.json can't be read, and says so", async ({ page }) => {
@@ -2618,6 +2624,10 @@ test.describe("Help", () => {
     await page.getByRole("link", { name: "Help" }).click();
     const status = page.getByRole("region", { name: "Your page right now" });
     await expect(status).toContainText(/Next: (Today|Tomorrow|Due now), from 06:00/);
+    // The day chart says the hour is the owner's own.
+    await expect(page.getByRole("img", { name: /^24 wakes a day/ })).toHaveAccessibleName(
+      /The first wake after your hour, 06:00, publishes;/,
+    );
     await expect(
       page.getByRole("navigation", { name: "Help topics" }).getByRole("button", { name: /^Settings and approvals/ }),
     ).toContainText("1 waiting");
