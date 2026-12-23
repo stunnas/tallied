@@ -15,8 +15,8 @@ by `bun run release` from its commits.
 
 - **Help**'s section lists and its link to the next topic are at least 24px tall on a wide screen, the smallest
   target WCAG 2.2 AA asks for (2.5.8); they were 22px and 18px. The dashboard's browser tests now scan every page with
-  axe, and check a focus outline at every stop Tab reaches, every control's height (links in a sentence and the presets wheel's turning rows aside), 200% zoom and reduced motion
-  ([#142](https://github.com/stunnas/tallied/pull/142))
+  axe, and check a focus outline at every stop Tab reaches, the height of the page's controls and of the items in the
+  Background and Theme menus and Schedule's list pickers, 200% zoom and reduced motion ([#142](https://github.com/stunnas/tallied/pull/142))
 
 ## v0.11.1
 

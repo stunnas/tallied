@@ -2914,7 +2914,7 @@ test.describe("accessibility checks", () => {
       scope,
     );
 
-  test("on a wide screen, every control is at least 24px tall, on every page, in the menus and signed in", async ({
+  test("on a wide screen, every control is at least 24px tall, on every page, in the header's menus and Schedule's pickers", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
