@@ -1,9 +1,9 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
 // desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, Approve and run on
-// the Overview, the accessibility checks (an axe scan, a visible focus ring, 200% zoom and reduced motion), and no
-// console errors (security-policy violations included) once the page has loaded. The site is e2e/pages-server.ts;
-// its data is core's small year (ten commits, five public).
+// the Overview, the accessibility checks (an axe scan, a focus outline at every Tab stop, 24px controls, 200% zoom and
+// reduced motion), and no console errors (security-policy violations included) once the page has loaded. The site is
+// e2e/pages-server.ts; its data is core's small year (ten commits, five public).
 
 import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
@@ -22,9 +22,12 @@ function watch(page: Page): string[] {
   return problems;
 }
 
-/** Opens a site's dashboard and waits until everything it loads (data, snippet, card, icon) has arrived. */
-async function open(page: Page, site: string): Promise<void> {
-  await page.goto(`/${site}/dashboard/`);
+/**
+ * Opens a site's dashboard, or one of its pages by its hash, and waits until everything it loads (data, snippet, card,
+ * icon) has arrived.
+ */
+async function open(page: Page, site: string, hash = ""): Promise<void> {
+  await page.goto(`/${site}/dashboard/${hash}`);
   await page.waitForLoadState("networkidle");
 }
 
@@ -2689,15 +2692,25 @@ test.describe("accessibility checks", () => {
     await context.unrouteAll({ behavior: "ignoreErrors" });
   });
 
-  const PAGES = ["", "#studio", "#settings", "#help", "#trophies"] as const;
-  const named = (hash: string) => hash.slice(1) || "overview";
+  /** Every view a reader can reach without signing in: the four pages, and the Overview's Trophies tab. */
+  const VIEWS = ["overview", "trophies", "studio", "settings", "help"] as const;
+  type View = (typeof VIEWS)[number];
+
+  /** Opens a view of a site's dashboard. Trophies is a tab of the Overview's deck, where the site has data for one. */
+  async function visit(page: Page, site: string, view: View): Promise<void> {
+    await open(page, site, view === "overview" || view === "trophies" ? "" : `#${view}`);
+    // Help and the Card studio load their own scripts, so their heading comes a moment after the page's.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (view !== "trophies") return;
+    await tab(page, "Trophies").click();
+    await expect(tab(page, "Trophies")).toHaveAttribute("aria-selected", "true");
+  }
 
   /**
    * What axe finds against WCAG 2.2 A and AA (2.5.8's 24px targets included) and its best practices, as one line per
    * rule: its id, how many elements, and the first element's selector, so a failure says where to look.
    */
   async function scan(page: Page): Promise<string[]> {
-    // Help and the Card studio load their own scripts, so their heading comes a moment after the page's.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -2711,10 +2724,9 @@ test.describe("accessibility checks", () => {
       await page.emulateMedia({ colorScheme: scheme });
       for (const width of [390, 820, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        for (const hash of PAGES) {
-          await page.goto(`/full/dashboard/${hash}`);
-          await page.waitForLoadState("networkidle");
-          expect([width, named(hash), await scan(page)]).toEqual([width, named(hash), []]);
+        for (const view of VIEWS) {
+          await visit(page, "full", view);
+          expect([width, view, await scan(page)]).toEqual([width, view, []]);
         }
       }
     });
@@ -2724,16 +2736,25 @@ test.describe("accessibility checks", () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    for (const site of ["no-data", "older", "broken", "no-snippet", "no-split"]) {
-      for (const hash of PAGES) {
-        await page.goto(`/${site}/dashboard/${hash}`);
-        await page.waitForLoadState("networkidle");
-        expect([site, named(hash), await scan(page)]).toEqual([site, named(hash), []]);
+    // A site with no data, or data the page can't read, has no deck, so no Trophies tab.
+    const sites = [
+      ["no-data", false],
+      ["older", false],
+      ["broken", false],
+      ["no-snippet", true],
+      ["no-split", true],
+    ] as const;
+    for (const [site, deck] of sites) {
+      for (const view of VIEWS.filter((v) => deck || v !== "trophies")) {
+        await visit(page, site, view);
+        expect([site, view, await scan(page)]).toEqual([site, view, []]);
       }
     }
   });
 
-  test("axe finds nothing signed in: Settings' every section and the Overview's waiting list", async ({ page }) => {
+  test("axe finds nothing signed in: Settings' every section, the waiting list, the Card studio and Help", async ({
+    page,
+  }) => {
     const asked = await signIn(page, { body: WITH_SECOND_SOURCE });
     await expect(draftStatus(page)).toHaveText(/No changes/);
     for (const name of ["Sources", "Schedule", "Advanced"]) {
@@ -2744,11 +2765,20 @@ test.describe("accessibility checks", () => {
     await page.getByRole("link", { name: "Overview" }).click();
     await expect(approval(page)).toBeVisible();
     expect(["waiting", await scan(page)]).toEqual(["waiting", []]);
+    await page.getByRole("link", { name: "Card studio" }).click();
+    await expect(page.getByRole("heading", { name: "Card studio", level: 1 })).toBeVisible();
+    expect(["studio", await scan(page)]).toEqual(["studio", []]);
+    await page.getByRole("link", { name: "Help" }).click();
+    await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
+    // Signed in, Help's status strip reads the real tallied.yml and says when the site next publishes.
+    await expect(page.getByRole("region", { name: "Your page right now" })).toContainText(/Next: /);
+    expect(["help", await scan(page)]).toEqual(["help", []]);
   });
 
   /**
    * Tabs through the page from its top until focus comes back round, and returns each stop that shows no focus ring:
-   * an outline at least 2px wide on the element, or on the field around a search box, which draws it there.
+   * an outline at least 2px wide in a color that isn't transparent, on the element, or, for a box with no outline of
+   * its own, on the field around it that draws one while it has focus (Help's search and the presets' search).
    */
   async function ringless(page: Page): Promise<string[]> {
     const missing: string[] = [];
@@ -2760,8 +2790,10 @@ test.describe("accessibility checks", () => {
         if (!(el instanceof HTMLElement) || el === document.body) return null;
         const ringed = (node: Element) => {
           const style = getComputedStyle(node);
-          return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2;
+          const clear = style.outlineColor === "transparent" || /,\s*0\)$/.test(style.outlineColor);
+          return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2 && !clear;
         };
+        const field = el.parentElement;
         const label = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40);
         const path: string[] = [];
         for (let node: Element | null = el; node !== null; node = node.parentElement) {
@@ -2770,7 +2802,9 @@ test.describe("accessibility checks", () => {
         return {
           key: path.join("<"),
           name: `${el.tagName.toLowerCase()} "${label}"`,
-          ringed: ringed(el) || (el.parentElement !== null && ringed(el.parentElement)),
+          ringed:
+            ringed(el) ||
+            (getComputedStyle(el).outlineStyle === "none" && field?.matches(":focus-within") === true && ringed(field)),
         };
       });
       if (stop === null) continue;
@@ -2782,10 +2816,9 @@ test.describe("accessibility checks", () => {
   }
 
   test("every stop Tab reaches shows a focus ring, on every page", async ({ page }) => {
-    for (const hash of PAGES) {
-      await page.goto(`/full/dashboard/${hash}`);
-      await page.waitForLoadState("networkidle");
-      expect([named(hash), await ringless(page)]).toEqual([named(hash), []]);
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
+      expect([view, await ringless(page)]).toEqual([view, []]);
     }
   });
 
@@ -2801,34 +2834,70 @@ test.describe("accessibility checks", () => {
   test("at 200% zoom nothing runs past the window and nothing scrolls sideways, on every page", async ({ page }) => {
     // A 1280 by 900 window at 200% zoom: half as many CSS pixels each way.
     await page.setViewportSize({ width: 640, height: 450 });
-    for (const hash of PAGES) {
-      await page.goto(`/full/dashboard/${hash}`);
-      await page.waitForLoadState("networkidle");
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
+      // The page clips sideways overflow (see overflowing), so this is a backstop should that clipping go.
       const sideways = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
-      expect([named(hash), sideways, await page.evaluate(overflowing)]).toEqual([named(hash), false, []]);
+      expect([view, sideways, await page.evaluate(overflowing)]).toEqual([view, false, []]);
     }
   });
 
+  /** The page's running animations and transitions, by kind and the element they move. */
+  const running = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === "running")
+        .map((a) => {
+          const target = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+          return `${a.constructor.name} on ${target?.tagName.toLowerCase() ?? "?"}.${target?.getAttribute("class") ?? ""}`;
+        }),
+    );
+
   test("with reduced motion, nothing on any page animates, even as focus and the pointer move", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const hash of PAGES) {
-      await page.goto(`/full/dashboard/${hash}`);
-      await page.waitForLoadState("networkidle");
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
       for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
       await page.mouse.move(200, 200);
       await page.mouse.move(600, 400);
-      const running = await page.evaluate(() =>
-        document
-          .getAnimations()
-          .filter((a) => a.playState === "running")
-          .map((a) => {
-            const target = (a.effect as KeyframeEffect | null)?.target;
-            return `${a.constructor.name} on ${target?.tagName.toLowerCase() ?? "?"}.${target?.getAttribute("class") ?? ""}`;
-          }),
+      expect([view, await running(page)]).toEqual([view, []]);
+    }
+  });
+
+  test("with reduced motion, the menus and the presets' popover open and close without moving", async ({ page }) => {
+    // Wide, so the header's menus show their names, as a desktop's do.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, "full", "studio");
+    // Checked straight after each click, while a menu would still be growing in or fading out.
+    // On a wide screen the presets' popover opens from All presets.
+    for (const name of [/^Background:/, /^Theme:/, /^All presets$/]) {
+      await page.getByRole("button", { name }).click();
+      expect([String(name), "opening", await running(page)]).toEqual([String(name), "opening", []]);
+      await page.keyboard.press("Escape");
+      expect([String(name), "closing", await running(page)]).toEqual([String(name), "closing", []]);
+    }
+  });
+
+  test("on a wide screen, every control is at least 24px tall, on every page", async ({ page }) => {
+    // WCAG 2.2's smallest target (2.5.8); axe lets a smaller one pass with room around it, so the height is checked too.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
+      const short = await page.evaluate(() =>
+        [...document.querySelectorAll("main button, main a, main [role=tab], header button, header a")]
+          .filter((el) => el.closest("p, li > span, .sr-only") === null)
+          .map((el) => ({ el, box: el.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 0 && box.height < 24)
+          .map(
+            ({ el, box }) =>
+              `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.height}px`,
+          ),
       );
-      expect([named(hash), running]).toEqual([named(hash), []]);
+      expect([view, short]).toEqual([view, []]);
     }
   });
 });
