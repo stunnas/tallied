@@ -2890,8 +2890,8 @@ test.describe("accessibility checks", () => {
   });
 
   /**
-   * The controls (buttons, links, tabs, switches, menu items, options and fields) shorter than 24px, in the header and
-   * main or in another place, such as an open menu, WCAG 2.2's smallest target (2.5.8). Left out, as 2.5.8 exempts them: links in a sentence, and the presets
+   * The controls (buttons, links, tabs, switches, menu items, options and fields) shorter than 24px within `scope`: the
+   * header and main by default, or an open menu or list, which opens in a layer of its own, WCAG 2.2's smallest target (2.5.8). Left out, as 2.5.8 exempts them: links in a sentence, and the presets
    * wheel's rows, which shrink as they turn away, since Previous preset, Next preset and All presets pick the same
    * presets at full size. axe lets a short target pass with room around it, so the height is checked too.
    */
