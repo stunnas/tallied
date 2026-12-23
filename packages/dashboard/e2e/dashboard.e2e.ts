@@ -2790,7 +2790,9 @@ test.describe("accessibility checks", () => {
         if (!(el instanceof HTMLElement) || el === document.body) return null;
         const ringed = (node: Element) => {
           const style = getComputedStyle(node);
-          const clear = style.outlineColor === "transparent" || /,\s*0\)$/.test(style.outlineColor);
+          // Only the alpha: rgba(r, g, b, 0), or a slash form such as oklch(l c h / 0).
+          const color = style.outlineColor;
+          const clear = color === "transparent" || /^rgba\(.*,\s*0\)$/.test(color) || /\/\s*0(\.0+)?\s*\)$/.test(color);
           return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2 && !clear;
         };
         const field = el.parentElement;
@@ -2874,30 +2876,53 @@ test.describe("accessibility checks", () => {
     await visit(page, "full", "studio");
     // Checked straight after each click, while a menu would still be growing in or fading out.
     // On a wide screen the presets' popover opens from All presets.
-    for (const name of [/^Background:/, /^Theme:/, /^All presets$/]) {
+    for (const [name, opened] of [
+      [/^Background:/, page.getByRole("menu")],
+      [/^Theme:/, page.getByRole("menu")],
+      [/^All presets$/, page.getByRole("dialog", { name: "All presets" })],
+    ] as const) {
       await page.getByRole("button", { name }).click();
+      await expect(opened).toBeAttached();
       expect([String(name), "opening", await running(page)]).toEqual([String(name), "opening", []]);
       await page.keyboard.press("Escape");
       expect([String(name), "closing", await running(page)]).toEqual([String(name), "closing", []]);
     }
   });
 
-  test("on a wide screen, every control is at least 24px tall, on every page", async ({ page }) => {
-    // WCAG 2.2's smallest target (2.5.8); axe lets a smaller one pass with room around it, so the height is checked too.
+  /**
+   * The header's and main's controls (buttons, links, tabs, switches, menu items, options and fields) shorter than
+   * 24px, WCAG 2.2's smallest target (2.5.8). Left out, as 2.5.8 exempts them: links in a sentence, and the presets
+   * wheel's rows, which shrink as they turn away, since Previous preset, Next preset and All presets pick the same
+   * presets at full size. axe lets a short target pass with room around it, so the height is checked too.
+   */
+  const short = (page: Page) =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          ":is(header, main) :is(button, a, input, select, textarea, [role=tab], [role=switch], [role=option], [role=menuitemradio])",
+        ),
+      ]
+        .filter((el) => el.closest("p, .sr-only, [role=listbox][aria-label=Presets]") === null)
+        .map((el) => ({ el, box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0 && box.height < 24)
+        .map(
+          ({ el, box }) =>
+            `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.height}px`,
+        ),
+    );
+
+  test("on a wide screen, every control is at least 24px tall, on every page and signed in", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const view of VIEWS) {
       await visit(page, "full", view);
-      const short = await page.evaluate(() =>
-        [...document.querySelectorAll("main button, main a, main [role=tab], header button, header a")]
-          .filter((el) => el.closest("p, li > span, .sr-only") === null)
-          .map((el) => ({ el, box: el.getBoundingClientRect() }))
-          .filter(({ box }) => box.width > 0 && box.height < 24)
-          .map(
-            ({ el, box }) =>
-              `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.height}px`,
-          ),
-      );
-      expect([view, short]).toEqual([view, []]);
+      expect([view, await short(page)]).toEqual([view, []]);
+    }
+    await page.goto("about:blank");
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    for (const name of ["Sources", "Schedule", "Advanced"]) {
+      await section(page, name).click();
+      expect([name, await short(page)]).toEqual([name, []]);
     }
   });
 });
