@@ -9,6 +9,15 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.11.2
+
+### Fixed
+
+- **Help**'s section lists and its link to the next topic are at least 24px tall on a wide screen, the smallest
+  target WCAG 2.2 AA asks for (2.5.8); they were 22px and 18px. The dashboard's browser tests now scan every page with
+  axe, and check a focus outline at every stop Tab reaches, the height of the page's controls and of the items in the
+  Background and Theme menus and Schedule's list pickers, 200% zoom and reduced motion ([#142](https://github.com/stunnas/tallied/pull/142))
+
 ## v0.11.1
 
 ### Fixed

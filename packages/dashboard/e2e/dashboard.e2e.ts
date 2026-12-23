@@ -1,10 +1,11 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
 // desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, Approve and run on
-// the Overview, and no console errors (security-policy violations included) once
-// the page has loaded. The site is e2e/pages-server.ts;
-// its data is core's small year (ten commits, five public).
+// the Overview, the accessibility checks (an axe scan, a focus outline at every Tab stop, 24px controls, 200% zoom and
+// reduced motion), and no console errors (security-policy violations included) once the page has loaded. The site is
+// e2e/pages-server.ts; its data is core's small year (ten commits, five public).
 
+import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { SCHEMA_VERSION } from "@tallied/core";
 import TOKENS from "../../../tokens/tallied.tokens.json" with { type: "json" };
@@ -21,9 +22,12 @@ function watch(page: Page): string[] {
   return problems;
 }
 
-/** Opens a site's dashboard and waits until everything it loads (data, snippet, card, icon) has arrived. */
-async function open(page: Page, site: string): Promise<void> {
-  await page.goto(`/${site}/dashboard/`);
+/**
+ * Opens a site's dashboard, or one of its pages by its hash, and waits until everything it loads (data, snippet, card,
+ * icon) has arrived.
+ */
+async function open(page: Page, site: string, hash = ""): Promise<void> {
+  await page.goto(`/${site}/dashboard/${hash}`);
   await page.waitForLoadState("networkidle");
 }
 
@@ -2679,5 +2683,266 @@ test.describe("Help", () => {
     await expect(status).toContainText("GitHub answered 500 to reading tallied.yml");
     await expect(status).not.toContainText("Next:");
     await expect(page.getByRole("heading", { name: "Schedule", level: 2 })).toBeVisible();
+  });
+});
+
+test.describe("accessibility checks", () => {
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  /** Every view a reader can reach without signing in: the four pages, and the Overview's Trophies tab. */
+  const VIEWS = ["overview", "trophies", "studio", "settings", "help"] as const;
+  type View = (typeof VIEWS)[number];
+
+  /** Opens a view of a site's dashboard. Trophies is a tab of the Overview's deck, where the site has data for one. */
+  async function visit(page: Page, site: string, view: View): Promise<void> {
+    await open(page, site, view === "overview" || view === "trophies" ? "" : `#${view}`);
+    // Help and the Card studio load their own scripts, so their heading comes a moment after the page's.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (view !== "trophies") return;
+    await tab(page, "Trophies").click();
+    await expect(tab(page, "Trophies")).toHaveAttribute("aria-selected", "true");
+  }
+
+  /**
+   * What axe finds against WCAG 2.2 A and AA (2.5.8's 24px targets included) and its best practices, as one line per
+   * rule: its id, how many elements, and the first element's selector, so a failure says where to look.
+   */
+  async function scan(page: Page): Promise<string[]> {
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    return result.violations.map((v) => `${v.id} ×${v.nodes.length}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
+  }
+
+  for (const scheme of ["dark", "light"] as const) {
+    test(`axe finds nothing on any page, ${scheme}, from a phone to a desktop`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [390, 820, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const view of VIEWS) {
+          await visit(page, "full", view);
+          expect([width, view, await scan(page)]).toEqual([width, view, []]);
+        }
+      }
+    });
+  }
+
+  test("axe finds nothing on any page of a site with nothing published yet, an older or a broken file", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    // A site with no data, or data the page can't read, has no deck, so no Trophies tab.
+    const sites = [
+      ["no-data", false],
+      ["older", false],
+      ["broken", false],
+      ["no-snippet", true],
+      ["no-split", true],
+    ] as const;
+    for (const [site, deck] of sites) {
+      for (const view of VIEWS.filter((v) => deck || v !== "trophies")) {
+        await visit(page, site, view);
+        expect([site, view, await scan(page)]).toEqual([site, view, []]);
+      }
+    }
+  });
+
+  test("axe finds nothing signed in: Settings' every section, the waiting list, the Card studio and Help", async ({
+    page,
+  }) => {
+    const asked = await signIn(page, { body: WITH_SECOND_SOURCE });
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    for (const name of ["Sources", "Schedule", "Advanced"]) {
+      await section(page, name).click();
+      expect([name, await scan(page)]).toEqual([name, []]);
+    }
+    await expect.poll(() => asked.length).toBe(1);
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(approval(page)).toBeVisible();
+    expect(["waiting", await scan(page)]).toEqual(["waiting", []]);
+    await page.getByRole("link", { name: "Card studio" }).click();
+    await expect(page.getByRole("heading", { name: "Card studio", level: 1 })).toBeVisible();
+    expect(["studio", await scan(page)]).toEqual(["studio", []]);
+    await page.getByRole("link", { name: "Help" }).click();
+    await expect(page.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
+    // Signed in, Help's status strip reads the real tallied.yml and says when the site next publishes.
+    await expect(page.getByRole("region", { name: "Your page right now" })).toContainText(/Next: /);
+    expect(["help", await scan(page)]).toEqual(["help", []]);
+  });
+
+  /**
+   * Tabs through the page from its top until focus comes back round, and returns each stop that shows no focus ring:
+   * an outline at least 2px wide in a color that isn't transparent, on the element, or, for a box with no outline of
+   * its own, on the field around it that draws one while it has focus (Help's search and the presets' search).
+   */
+  async function ringless(page: Page): Promise<string[]> {
+    const missing: string[] = [];
+    let first: string | undefined;
+    for (let i = 0; i < 200; i++) {
+      await page.keyboard.press("Tab");
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!(el instanceof HTMLElement) || el === document.body) return null;
+        const ringed = (node: Element) => {
+          const style = getComputedStyle(node);
+          // Only the alpha: rgba(r, g, b, 0), or a slash form such as oklch(l c h / 0).
+          const color = style.outlineColor;
+          const clear = color === "transparent" || /^rgba\(.*,\s*0\)$/.test(color) || /\/\s*0(\.0+)?\s*\)$/.test(color);
+          return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2 && !clear;
+        };
+        const field = el.parentElement;
+        const label = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40);
+        const path: string[] = [];
+        for (let node: Element | null = el; node !== null; node = node.parentElement) {
+          path.push(`${node.tagName}${[...(node.parentElement?.children ?? [])].indexOf(node)}`);
+        }
+        return {
+          key: path.join("<"),
+          name: `${el.tagName.toLowerCase()} "${label}"`,
+          ringed:
+            ringed(el) ||
+            (getComputedStyle(el).outlineStyle === "none" && field?.matches(":focus-within") === true && ringed(field)),
+        };
+      });
+      if (stop === null) continue;
+      if (stop.key === first) return missing;
+      first ??= stop.key;
+      if (!stop.ringed) missing.push(stop.name);
+    }
+    throw new Error("focus never came back round to the first stop");
+  }
+
+  test("every stop Tab reaches shows a focus ring, on every page", async ({ page }) => {
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
+      expect([view, await ringless(page)]).toEqual([view, []]);
+    }
+  });
+
+  test("every stop Tab reaches shows a focus ring in Settings signed in", async ({ page }) => {
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    for (const name of ["Sources", "Schedule", "Advanced"]) {
+      await section(page, name).click();
+      expect([name, await ringless(page)]).toEqual([name, []]);
+    }
+  });
+
+  test("at 200% zoom nothing runs past the window and nothing scrolls sideways, on every page", async ({ page }) => {
+    // A 1280 by 900 window at 200% zoom: half as many CSS pixels each way.
+    await page.setViewportSize({ width: 640, height: 450 });
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
+      // The page clips sideways overflow (see overflowing), so this is a backstop should that clipping go.
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect([view, sideways, await page.evaluate(overflowing)]).toEqual([view, false, []]);
+    }
+  });
+
+  /** The page's running animations and transitions, by kind and the element they move. */
+  const running = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === "running")
+        .map((a) => {
+          const target = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+          return `${a.constructor.name} on ${target?.tagName.toLowerCase() ?? "?"}.${target?.getAttribute("class") ?? ""}`;
+        }),
+    );
+
+  test("with reduced motion, nothing on any page animates, even as focus and the pointer move", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
+      for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+      await page.mouse.move(200, 200);
+      await page.mouse.move(600, 400);
+      expect([view, await running(page)]).toEqual([view, []]);
+    }
+  });
+
+  test("with reduced motion, the menus and the presets' popover open and close without moving", async ({ page }) => {
+    // Wide, so the header's menus show their names, as a desktop's do.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, "full", "studio");
+    // Checked straight after each click, while a menu would still be growing in or fading out.
+    // On a wide screen the presets' popover opens from All presets.
+    for (const [name, opened] of [
+      [/^Background:/, page.getByRole("menu", { name: "Background" })],
+      [/^Theme:/, page.getByRole("menu", { name: "Theme" })],
+      [/^All presets$/, page.getByRole("dialog", { name: "All presets" })],
+    ] as const) {
+      await page.getByRole("button", { name }).click();
+      await expect(opened).toBeAttached();
+      expect([String(name), "opening", await running(page)]).toEqual([String(name), "opening", []]);
+      await page.keyboard.press("Escape");
+      expect([String(name), "closing", await running(page)]).toEqual([String(name), "closing", []]);
+    }
+  });
+
+  /**
+   * The controls (buttons, links, tabs, switches, menu items, options and fields) shorter than 24px within `scope`: the
+   * header and main by default, or an open menu or list, which opens in a layer of its own, WCAG 2.2's smallest target (2.5.8). Left out, as 2.5.8 exempts them: links in a sentence, and the presets
+   * wheel's rows, which shrink as they turn away, since Previous preset, Next preset and All presets pick the same
+   * presets at full size. axe lets a short target pass with room around it, so the height is checked too.
+   */
+  const short = (page: Page, scope = ":is(header, main)") =>
+    page.evaluate(
+      (scope) =>
+        [
+          ...document.querySelectorAll(
+            `${scope} :is(button, a, input, select, textarea, [role=tab], [role=switch], [role=option], [role=menuitemradio])`,
+          ),
+        ]
+          .filter((el) => !(el.matches("a") && el.closest("p") !== null))
+          .filter((el) => el.closest(".sr-only, [role=listbox][aria-label=Presets]") === null)
+          .map((el) => ({ el, box: el.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 0 && box.height < 24)
+          .map(
+            ({ el, box }) =>
+              `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.height}px`,
+          ),
+      scope,
+    );
+
+  test("on a wide screen, every control is at least 24px tall, on every page, in the header's menus and Schedule's pickers", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const view of VIEWS) {
+      await visit(page, "full", view);
+      expect([view, await short(page)]).toEqual([view, []]);
+    }
+    // The menus open in a layer of their own, outside the header and main.
+    for (const name of ["Background", "Theme"]) {
+      await page.getByRole("button", { name: new RegExp(`^${name}:`) }).click();
+      await expect(page.getByRole("menu", { name }).getByRole("menuitemradio").first()).toBeVisible();
+      expect([name, await short(page, `[role=menu][aria-label=${name}]`)]).toEqual([name, []]);
+      await page.keyboard.press("Escape");
+    }
+    await page.goto("about:blank");
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    for (const name of ["Sources", "Schedule", "Advanced"]) {
+      await section(page, name).click();
+      expect([name, await short(page)]).toEqual([name, []]);
+    }
+    // Schedule's list pickers open in a layer of their own too.
+    await section(page, "Schedule").click();
+    for (const name of ["Time zone", "Publishes from"]) {
+      await page.getByRole("button", { name: new RegExp(`^${name}:`) }).click();
+      await expect(page.getByRole("listbox").getByRole("option").first()).toBeVisible();
+      expect([name, await short(page, `[role=listbox]`)]).toEqual([name, []]);
+      await page.keyboard.press("Escape");
+    }
   });
 });
