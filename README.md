@@ -756,8 +756,10 @@ so), `tallied.json` unreadable after the run, focus, and the widths), Help (its 
 filter, the glide to a section and its focus, the status strip signed out and in, a `tallied.yml` it can't read or a
 sign-in GitHub refuses, a link to a section the filters hide, its columns fitting a roomy window, and what a screen reader hears: each name
 once and the status strip's facts apart), the page's title and focus as it changes, alt
-texts, the problem states, the layout from 320 to 1440 px, light and dark, and no console errors (security-policy
-violations included). CI runs them on every PR.
+texts, the problem states, the layout from 320 to 1440 px, light and dark, the accessibility checks (an
+[axe](https://github.com/dequelabs/axe-core) scan against WCAG 2.2 AA on every page, signed out and in, a visible
+focus ring at every stop Tab reaches, 200% zoom, and nothing animating with reduced motion), and no console errors
+(security-policy violations included). CI runs them on every PR.
 
 A run publishes a dashboard file only when it matches its recorded SHA-256 byte for byte; if any is missing or changed,
 the run publishes no dashboard and says so in a warning, and the rest of the run goes on. The leak test skips those

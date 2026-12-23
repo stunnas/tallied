@@ -1,10 +1,11 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
 // desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, Approve and run on
-// the Overview, and no console errors (security-policy violations included) once
-// the page has loaded. The site is e2e/pages-server.ts;
+// the Overview, the accessibility checks (an axe scan, a visible focus ring, 200% zoom and reduced motion), and no
+// console errors (security-policy violations included) once the page has loaded. The site is e2e/pages-server.ts;
 // its data is core's small year (ten commits, five public).
 
+import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { SCHEMA_VERSION } from "@tallied/core";
 import TOKENS from "../../../tokens/tallied.tokens.json" with { type: "json" };
@@ -2679,5 +2680,155 @@ test.describe("Help", () => {
     await expect(status).toContainText("GitHub answered 500 to reading tallied.yml");
     await expect(status).not.toContainText("Next:");
     await expect(page.getByRole("heading", { name: "Schedule", level: 2 })).toBeVisible();
+  });
+});
+
+test.describe("accessibility checks", () => {
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  const PAGES = ["", "#studio", "#settings", "#help", "#trophies"] as const;
+  const named = (hash: string) => hash.slice(1) || "overview";
+
+  /**
+   * What axe finds against WCAG 2.2 A and AA (2.5.8's 24px targets included) and its best practices, as one line per
+   * rule: its id, how many elements, and the first element's selector, so a failure says where to look.
+   */
+  async function scan(page: Page): Promise<string[]> {
+    // Help and the Card studio load their own scripts, so their heading comes a moment after the page's.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    return result.violations.map((v) => `${v.id} ×${v.nodes.length}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
+  }
+
+  for (const scheme of ["dark", "light"] as const) {
+    test(`axe finds nothing on any page, ${scheme}, from a phone to a desktop`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [390, 820, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const hash of PAGES) {
+          await page.goto(`/full/dashboard/${hash}`);
+          await page.waitForLoadState("networkidle");
+          expect([width, named(hash), await scan(page)]).toEqual([width, named(hash), []]);
+        }
+      }
+    });
+  }
+
+  test("axe finds nothing on any page of a site with nothing published yet, an older or a broken file", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    for (const site of ["no-data", "older", "broken", "no-snippet", "no-split"]) {
+      for (const hash of PAGES) {
+        await page.goto(`/${site}/dashboard/${hash}`);
+        await page.waitForLoadState("networkidle");
+        expect([site, named(hash), await scan(page)]).toEqual([site, named(hash), []]);
+      }
+    }
+  });
+
+  test("axe finds nothing signed in: Settings' every section and the Overview's waiting list", async ({ page }) => {
+    const asked = await signIn(page, { body: WITH_SECOND_SOURCE });
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    for (const name of ["Sources", "Schedule", "Advanced"]) {
+      await section(page, name).click();
+      expect([name, await scan(page)]).toEqual([name, []]);
+    }
+    await expect.poll(() => asked.length).toBe(1);
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(approval(page)).toBeVisible();
+    expect(["waiting", await scan(page)]).toEqual(["waiting", []]);
+  });
+
+  /**
+   * Tabs through the page from its top until focus comes back round, and returns each stop that shows no focus ring:
+   * an outline at least 2px wide on the element, or on the field around a search box, which draws it there.
+   */
+  async function ringless(page: Page): Promise<string[]> {
+    const missing: string[] = [];
+    let first: string | undefined;
+    for (let i = 0; i < 200; i++) {
+      await page.keyboard.press("Tab");
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!(el instanceof HTMLElement) || el === document.body) return null;
+        const ringed = (node: Element) => {
+          const style = getComputedStyle(node);
+          return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2;
+        };
+        const label = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40);
+        const path: string[] = [];
+        for (let node: Element | null = el; node !== null; node = node.parentElement) {
+          path.push(`${node.tagName}${[...(node.parentElement?.children ?? [])].indexOf(node)}`);
+        }
+        return {
+          key: path.join("<"),
+          name: `${el.tagName.toLowerCase()} "${label}"`,
+          ringed: ringed(el) || (el.parentElement !== null && ringed(el.parentElement)),
+        };
+      });
+      if (stop === null) continue;
+      if (stop.key === first) return missing;
+      first ??= stop.key;
+      if (!stop.ringed) missing.push(stop.name);
+    }
+    throw new Error("focus never came back round to the first stop");
+  }
+
+  test("every stop Tab reaches shows a focus ring, on every page", async ({ page }) => {
+    for (const hash of PAGES) {
+      await page.goto(`/full/dashboard/${hash}`);
+      await page.waitForLoadState("networkidle");
+      expect([named(hash), await ringless(page)]).toEqual([named(hash), []]);
+    }
+  });
+
+  test("every stop Tab reaches shows a focus ring in Settings signed in", async ({ page }) => {
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    for (const name of ["Sources", "Schedule", "Advanced"]) {
+      await section(page, name).click();
+      expect([name, await ringless(page)]).toEqual([name, []]);
+    }
+  });
+
+  test("at 200% zoom nothing runs past the window and nothing scrolls sideways, on every page", async ({ page }) => {
+    // A 1280 by 900 window at 200% zoom: half as many CSS pixels each way.
+    await page.setViewportSize({ width: 640, height: 450 });
+    for (const hash of PAGES) {
+      await page.goto(`/full/dashboard/${hash}`);
+      await page.waitForLoadState("networkidle");
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect([named(hash), sideways, await page.evaluate(overflowing)]).toEqual([named(hash), false, []]);
+    }
+  });
+
+  test("with reduced motion, nothing on any page animates, even as focus and the pointer move", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const hash of PAGES) {
+      await page.goto(`/full/dashboard/${hash}`);
+      await page.waitForLoadState("networkidle");
+      for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+      await page.mouse.move(200, 200);
+      await page.mouse.move(600, 400);
+      const running = await page.evaluate(() =>
+        document
+          .getAnimations()
+          .filter((a) => a.playState === "running")
+          .map((a) => {
+            const target = (a.effect as KeyframeEffect | null)?.target;
+            return `${a.constructor.name} on ${target?.tagName.toLowerCase() ?? "?"}.${target?.getAttribute("class") ?? ""}`;
+          }),
+      );
+      expect([named(hash), running]).toEqual([named(hash), []]);
+    }
   });
 });
