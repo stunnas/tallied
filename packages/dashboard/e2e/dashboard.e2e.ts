@@ -2877,8 +2877,8 @@ test.describe("accessibility checks", () => {
     // Checked straight after each click, while a menu would still be growing in or fading out.
     // On a wide screen the presets' popover opens from All presets.
     for (const [name, opened] of [
-      [/^Background:/, page.getByRole("menu")],
-      [/^Theme:/, page.getByRole("menu")],
+      [/^Background:/, page.getByRole("menu", { name: "Background" })],
+      [/^Theme:/, page.getByRole("menu", { name: "Theme" })],
       [/^All presets$/, page.getByRole("dialog", { name: "All presets" })],
     ] as const) {
       await page.getByRole("button", { name }).click();
@@ -2890,32 +2890,44 @@ test.describe("accessibility checks", () => {
   });
 
   /**
-   * The header's and main's controls (buttons, links, tabs, switches, menu items, options and fields) shorter than
-   * 24px, WCAG 2.2's smallest target (2.5.8). Left out, as 2.5.8 exempts them: links in a sentence, and the presets
+   * The controls (buttons, links, tabs, switches, menu items, options and fields) shorter than 24px, in the header and
+   * main or in another place, such as an open menu, WCAG 2.2's smallest target (2.5.8). Left out, as 2.5.8 exempts them: links in a sentence, and the presets
    * wheel's rows, which shrink as they turn away, since Previous preset, Next preset and All presets pick the same
    * presets at full size. axe lets a short target pass with room around it, so the height is checked too.
    */
-  const short = (page: Page) =>
-    page.evaluate(() =>
-      [
-        ...document.querySelectorAll(
-          ":is(header, main) :is(button, a, input, select, textarea, [role=tab], [role=switch], [role=option], [role=menuitemradio])",
-        ),
-      ]
-        .filter((el) => el.closest("p, .sr-only, [role=listbox][aria-label=Presets]") === null)
-        .map((el) => ({ el, box: el.getBoundingClientRect() }))
-        .filter(({ box }) => box.width > 0 && box.height < 24)
-        .map(
-          ({ el, box }) =>
-            `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.height}px`,
-        ),
+  const short = (page: Page, scope = ":is(header, main)") =>
+    page.evaluate(
+      (scope) =>
+        [
+          ...document.querySelectorAll(
+            `${scope} :is(button, a, input, select, textarea, [role=tab], [role=switch], [role=option], [role=menuitemradio])`,
+          ),
+        ]
+          .filter((el) => !(el.matches("a") && el.closest("p") !== null))
+          .filter((el) => el.closest(".sr-only, [role=listbox][aria-label=Presets]") === null)
+          .map((el) => ({ el, box: el.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 0 && box.height < 24)
+          .map(
+            ({ el, box }) =>
+              `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}" ${box.height}px`,
+          ),
+      scope,
     );
 
-  test("on a wide screen, every control is at least 24px tall, on every page and signed in", async ({ page }) => {
+  test("on a wide screen, every control is at least 24px tall, on every page, in the menus and signed in", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const view of VIEWS) {
       await visit(page, "full", view);
       expect([view, await short(page)]).toEqual([view, []]);
+    }
+    // The menus open in a layer of their own, outside the header and main.
+    for (const name of ["Background", "Theme"]) {
+      await page.getByRole("button", { name: new RegExp(`^${name}:`) }).click();
+      await expect(page.getByRole("menu", { name }).getByRole("menuitemradio").first()).toBeVisible();
+      expect([name, await short(page, `[role=menu][aria-label=${name}]`)]).toEqual([name, []]);
+      await page.keyboard.press("Escape");
     }
     await page.goto("about:blank");
     await signIn(page);
@@ -2923,6 +2935,14 @@ test.describe("accessibility checks", () => {
     for (const name of ["Sources", "Schedule", "Advanced"]) {
       await section(page, name).click();
       expect([name, await short(page)]).toEqual([name, []]);
+    }
+    // Schedule's list pickers open in a layer of their own too.
+    await section(page, "Schedule").click();
+    for (const name of ["Time zone", "Publishes from"]) {
+      await page.getByRole("button", { name: new RegExp(`^${name}:`) }).click();
+      await expect(page.getByRole("listbox").getByRole("option").first()).toBeVisible();
+      expect([name, await short(page, `[role=listbox]`)]).toEqual([name, []]);
+      await page.keyboard.press("Escape");
     }
   });
 });

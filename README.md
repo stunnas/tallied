@@ -759,8 +759,9 @@ once and the status strip's facts apart), the page's title and focus as it chang
 texts, the problem states, the layout from 320 to 1440 px, light and dark, the accessibility checks (an
 [axe](https://github.com/dequelabs/axe-core) scan against WCAG 2.2 AA on every page and the Trophies tab from a phone to
 a desktop, on the problem states, and signed in on Settings, the waiting list, the Card studio and Help; a focus
-outline at least 2px wide at every stop Tab reaches; every button, link, tab, switch, option and field at least 24px
-tall on a wide screen, signed out and in Settings; 200% zoom; and nothing animating with reduced motion, the menus and
+outline at least 2px wide at every stop Tab reaches; every button, link, tab, switch, field, menu item and list
+option at least 24px tall on a wide screen, signed out and in Settings (links in a sentence and the presets wheel's
+turning rows aside); 200% zoom; and nothing animating with reduced motion, the menus and
 the presets' popover included), and no console errors
 (security-policy violations included). CI runs them on every PR.
 
