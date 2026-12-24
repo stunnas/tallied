@@ -276,8 +276,8 @@ changes back again; if so, approve again.
 **After an update** that changes the data file's version, set `schemaVersion` in `tallied.yml` to the new version in
 the same change as the new pin (an old one is refused), then approve one new run. An update can also make a `show`
 level publish more (the Tallied README's "Private work" lists which versions did), so check each anonymous row's
-`show` first, or add something new to the file that no setting gates (the CHANGELOG's "Update" for that version says
-what).
+`show` first. An update can also add something to the file that no setting gates (the CHANGELOG's "Update" for that
+version says what).
 
 ## Keeping it safe
 

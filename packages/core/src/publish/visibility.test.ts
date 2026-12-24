@@ -47,8 +47,9 @@ describe("visibility changes since the last publish", () => {
   test("an anonymous row's repo made public is listed by its number and its name, and its row is gone", () => {
     const { c, file } = run(false, { private: false });
     expect(file.visibility).toEqual({ madePublic: [{ number: 2, name: "octo-cat/anon-app" }], madePrivate: 0 });
-    // The row's node ID stays in the approved settings, as tallied.yml lists it, but never beside the name.
+    // The visibility entry carries no ID; the repo's own entry carries it now that it's public, as every public one does.
     expect(JSON.stringify(file.visibility)).not.toContain(ID.anon);
+    expect(file.repos.find((r) => r.name === "octo-cat/anon-app")).toMatchObject({ kind: "public", id: ID.anon });
     expect(file.repos.map((r) => r.name)).toEqual(["octo-cat/anon-app", "octo-cat/site"]);
     expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
     expect(leaks(c, file)).toEqual([]);

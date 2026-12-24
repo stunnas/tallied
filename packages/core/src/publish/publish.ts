@@ -11,8 +11,8 @@
 // times and subjects themselves are never published. PR flow and review figures (prs/pr-flow.ts) are summed per row like the activity counts, each left out of
 // a row that has none; first-review times, a collaborator's timing, appear only with `firstReviewTimes` and then only
 // in group rows and public repos' own rows. Releases go in every row; lines in test files, like other lines, need show
-// level "lines". Public and named repos' entries carry their stars, forks and creation day, and the file the user's
-// followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
+// level "lines". Public and named repos' entries carry their stars, forks and creation day, a public repo's its node ID
+// too (which the next run matches by: visibility.ts), and the file the user's followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
 // zone the file counts in, rather than leaving it at UTC. Contributions elsewhere (the user's daily contributions in
 // private repos no source reads) are published only once approved (contributionsElsewhere), by UTC day, counts only.
 // Repos whose visibility changed since the last publish are listed as visibility.ts says.
@@ -255,8 +255,8 @@ function keyNumber(key: string): number {
 }
 
 /**
- * A shown repo's row, with its stars, forks and creation day when it's public or named. An anonymous row gets none of
- * them: a private project's age or popularity could point at it.
+ * A shown repo's row, with its stars, forks and creation day when it's public or named, and its node ID when it's
+ * public. An anonymous row gets none of them: a private project's age or popularity could point at it.
  */
 function withReach(
   shown: DataFileRepo,

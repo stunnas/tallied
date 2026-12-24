@@ -326,6 +326,24 @@ describe("checkShape catches a file with the wrong shape", () => {
     expect(checkShape(c, cfgFor, change(file as DataFile)).map((v) => v.rule)).toEqual([rule]);
   });
 
+  test.each<[string, (f: DataFile) => DataFile]>([
+    [
+      "a public repo's entry given another repo's ID",
+      (f) => ({ ...f, repos: f.repos.map((r) => (r.kind === "public" ? { ...r, id: ID.anon } : r)) }),
+    ],
+    [
+      "a named private repo's entry given its ID",
+      (f) => ({ ...f, repos: f.repos.map((r) => (r.kind === "named" ? { ...r, id: ID.named } : r)) }),
+    ],
+  ])("%s breaks the ID rule", (_, change) => {
+    expect(checkShape(c, cfg, change(file)).map((v) => v.rule)).toEqual(["id-not-public"]);
+  });
+
+  test("the publisher's own public entry carries its repo's ID, which the ID rule accepts", () => {
+    expect(file.repos.find((r) => r.kind === "public")).toMatchObject({ id: ID.pub });
+    expect(checkShape(c, cfg, file)).toEqual([]);
+  });
+
   test("a private repo given a public row and named as made public breaks the visibility rule too", () => {
     const forged: DataFile = {
       ...file,

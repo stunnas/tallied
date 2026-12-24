@@ -30856,6 +30856,10 @@ function checkShape(collected, config, file, path = "tallied.json") {
   if ((file.visibility?.madePublic ?? []).some((repo) => !publicRows.has(repo.name) || labelsSeen.has(repo.number))) {
     add("visibility-not-public");
   }
+  const publicIds = new Map(collected.repos.filter((r) => !r.private).map((r) => [r.name.toLowerCase(), r.id]));
+  if (file.repos.some((r) => ("id" in r) && r.id !== undefined && publicIds.get(r.name.toLowerCase()) !== r.id)) {
+    add("id-not-public");
+  }
   return violations;
 }
 // packages/core/src/schema/data-file.ts

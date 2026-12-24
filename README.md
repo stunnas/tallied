@@ -392,7 +392,8 @@ or review is kept, but on a day with one PR or review a row's bins describe that
 else's first review is published only with `firstReviewTimes` (see below). The rules are in the header of
 `packages/core/src/prs/pr-flow.ts`. Rows also count the releases you published in repos your sources own, and, of their
 lines, those in test files (the rule is in `packages/core/src/languages/test-paths.ts`). A public or named repo's own
-entry carries its stars, forks and creation day, and the file your follower count, as they were when the file was made;
+entry carries its stars, forks and creation day, a public one's its node ID too, and the file your follower count, as
+they were when the file was made;
 an unnamed private repo's never appear, even in a total. The file also says whether `tallied.yml` sets `timezone` or
 leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What
 Tallied never publishes is a name or identifier you haven't chosen to show, other than a private repo's short name
@@ -427,8 +428,11 @@ can't be left out yet, since every token can read all public repos. Repos no sou
   history. A repo the last publish showed as public that GitHub now says is private is only counted, never named in
   `visibility`, which still tells anyone reading that it went private rather than being deleted (if you name it in
   `named.repos`, it's shown by name anyway). Each public repo's entry carries its node ID, which isn't secret, so the
-  next run matches by ID: a deployed file can't make the count answer for a guessed name. A repo made public that had
-  no anonymous row isn't listed. The rules are in the header of `packages/core/src/publish/visibility.ts`.
+  next run matches by ID: a deployed file can't make the count answer for a guessed name. That ID stays in the
+  `tallied` branch's history, so if the repo later goes private and you give it an anonymous row, which lists the
+  same ID in `tallied.yml`, anyone can see which "Private project N" it became; its daily figures, which the row
+  publishes back through its whole history, would show that anyway. A repo made public that had no anonymous row
+  isn't listed. The rules are in the header of `packages/core/src/publish/visibility.ts`.
 - Language names come from GitHub Linguist's list; anything else is published as Other, so a project- or client-named
   file extension is never published as a language. A language Linguist puts in a group counts as that group, as GitHub's
   own language statistics count it: TSX as TypeScript, JSON with Comments as JSON.

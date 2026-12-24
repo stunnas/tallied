@@ -11,7 +11,8 @@
 //   lines in its repoDays rows, and one at "counts" or "lines" has no languages there;
 // - every language name, in daily and per-repo rows, is on GitHub Linguist's list, or is Other;
 // - a repo the visibility changes name as made public is a public repo with its own row, under a number no row still
-//   uses.
+//   uses;
+// - a repo entry's node ID is the collected public repo's of that name: no other ID sits beside a public name.
 import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -25,7 +26,8 @@ export type ShapeRule =
   | "anonymous-row-shows-more"
   | "first-review-times"
   | "language-not-known"
-  | "visibility-not-public";
+  | "visibility-not-public"
+  | "id-not-public";
 
 export interface ShapeViolation {
   readonly rule: ShapeRule;
@@ -120,6 +122,10 @@ export function checkShape(
   const publicRows = new Set(file.repos.filter((r) => publicNames.has(r.name.toLowerCase())).map((r) => r.name));
   if ((file.visibility?.madePublic ?? []).some((repo) => !publicRows.has(repo.name) || labelsSeen.has(repo.number))) {
     add("visibility-not-public");
+  }
+  const publicIds = new Map(collected.repos.filter((r) => !r.private).map((r) => [r.name.toLowerCase(), r.id]));
+  if (file.repos.some((r) => "id" in r && r.id !== undefined && publicIds.get(r.name.toLowerCase()) !== r.id)) {
+    add("id-not-public");
   }
   return violations;
 }
