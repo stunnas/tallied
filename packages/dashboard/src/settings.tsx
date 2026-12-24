@@ -22,13 +22,16 @@ import {
   openedShown,
   placeOf,
   publishedShown,
+  reopenDraft,
   type Shown,
+  undoDraft,
 } from "./settings-draft.ts";
 import { hourText } from "./settings-labels.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
 import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import type { KeptDraft } from "./settings-store.ts";
 import { changesBetween } from "./settings-summary.ts";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
@@ -92,6 +95,7 @@ function summary(section: Section, shown: Shown): string {
 export default function Settings({
   file,
   draft,
+  takeKept,
   onDraft,
   saving,
   onSaving: setSaving,
@@ -109,6 +113,8 @@ export default function Settings({
   /** The signed-in owner's draft, kept by app.tsx across pages, or undefined while Settings shows what's published. */
   readonly draft: Draft | undefined;
   readonly onDraft: (update: (now: Draft | undefined) => Draft | undefined) => void;
+  /** The draft kept before a reload, once (app.tsx): Settings opens it again rather than reading GitHub's file. */
+  readonly takeKept: () => KeptDraft | undefined;
   /** Whether to move focus to the heading when Settings opens, as it does when the reader comes from another page. */
   readonly focusHeading: boolean;
 }) {
@@ -121,6 +127,14 @@ export default function Settings({
   const { session, isCurrent, onSignOut } = signIn;
   useEffect(() => {
     if (session === undefined || draft !== undefined || reading !== "idle") return;
+    // A draft kept before a reload opens again as it was, history and all; one the run's checks no longer take is
+    // dropped, and GitHub's file is read instead.
+    const kept = takeKept();
+    const reopened = kept === undefined ? undefined : reopenDraft(kept);
+    if (reopened !== undefined) {
+      onDraft((now) => now ?? reopened);
+      return;
+    }
     setReading("reading");
     void remoteConfig(siteOf(here()), session.token)
       .then((remote) => {
@@ -145,7 +159,7 @@ export default function Settings({
         console.error(error);
         if (isCurrent(session)) setReading({ problem: "tallied.yml couldn't be opened. Try again.", issues: [] });
       });
-  }, [session, draft, reading, onDraft, onSignOut, isCurrent]);
+  }, [session, draft, reading, onDraft, onSignOut, isCurrent, takeKept]);
   useEffect(() => {
     if (focusHeading) heading.current?.focus();
   }, [focusHeading]);
@@ -209,7 +223,10 @@ export default function Settings({
         if (!isCurrent(signedIn)) return;
         if (result.ok) {
           // On the draft, app.tsx's, so a save that ends after Settings closed is still kept.
-          onDraft((now) => (now === undefined ? now : { ...now, saved: { url: result.url, text: from.text } }));
+          // Saving ends the undo history: what's saved is where Undo starts again.
+          onDraft((now) =>
+            now === undefined ? now : { ...now, history: [], saved: { url: result.url, text: from.text } },
+          );
           setSaving("saved");
           return;
         }
@@ -252,19 +269,21 @@ export default function Settings({
           />
         </div>
         <div className="flex flex-wrap gap-3">
-          {canSave && saving !== "review" && saving !== "saving" ? (
+          {draft === undefined || draft.history.length === 0 || reviewing ? null : (
+            // Steps back one edit. Once there's nothing left to undo it goes, so focus goes to the heading.
             <button
-              key="review"
+              key="undo"
               type="button"
               className={BUTTON}
               onClick={() => {
-                openedReview.current = true;
-                setSaving("review");
+                const last = draft.history.length === 1;
+                onDraft((now) => (now === undefined ? now : undoDraft(now)));
+                if (last) toHeading();
               }}
             >
-              Review and save
+              Undo
             </button>
-          ) : null}
+          )}
           {draft === undefined || !changed(draft) ? null : (
             // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (a change
             // to the settings, or a problem); not while saving, which would drop the PR it opens.
@@ -282,6 +301,19 @@ export default function Settings({
               Discard
             </button>
           )}
+          {canSave && saving !== "review" && saving !== "saving" ? (
+            <button
+              key="review"
+              type="button"
+              className={BUTTON}
+              onClick={() => {
+                openedReview.current = true;
+                setSaving("review");
+              }}
+            >
+              Review and save
+            </button>
+          ) : null}
           {session !== undefined ? (
             // Keyed apart from Sign in, so React never turns one into the other in place: focus on Sign out goes
             // with it when the sign-in ends, rather than landing on Sign in unannounced.
@@ -335,7 +367,11 @@ export default function Settings({
       )}
       {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
       {(saving === "review" || saving === "saving") && draft !== undefined && session !== undefined ? (
-        <section aria-labelledby="settings-review" className="flex min-w-0 flex-col gap-5">
+        // Where Settings fits the window (settings-fit), the review scrolls on its own below the heading's row.
+        <section
+          aria-labelledby="settings-review"
+          className="flex min-w-0 flex-col gap-5 settings-fit:min-h-0 settings-fit:flex-1 settings-fit:overflow-y-auto"
+        >
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
@@ -365,7 +401,9 @@ export default function Settings({
           </div>
         </section>
       ) : (
-        <div className="grid gap-6 wide:grid-cols-[auto_minmax(0,1fr)] wide:gap-8">
+        // Where Settings fits the window (settings-fit), the page doesn't scroll: the heading's row and the section list
+        // stay, and only the open section scrolls, ending where its settings end.
+        <div className="grid gap-6 wide:grid-cols-[auto_minmax(0,1fr)] wide:gap-8 settings-fit:min-h-0 settings-fit:flex-1 settings-fit:grid-rows-[minmax(0,1fr)]">
           <nav
             aria-label="Settings sections"
             // On a phone the sections are a strip that scrolls sideways.
@@ -385,7 +423,10 @@ export default function Settings({
               </button>
             ))}
           </nav>
-          <section aria-labelledby={titleId} className="flex min-w-0 flex-col">
+          <section
+            aria-labelledby={titleId}
+            className="flex min-w-0 flex-col settings-fit:min-h-0 settings-fit:overflow-y-auto settings-fit:pr-3"
+          >
             <h2 id={titleId} className="sr-only">
               {TITLES[section]}
             </h2>

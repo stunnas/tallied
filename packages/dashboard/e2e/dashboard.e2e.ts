@@ -1588,6 +1588,110 @@ test.describe("Settings", () => {
     await expect(page.getByRole("radio", { name: "Full" })).toBeChecked();
   });
 
+  test("keeps the draft and what Undo steps back through across a reload, without reading tallied.yml again", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    const asked = await signIn(page);
+    await page.getByRole("radio", { name: "Full" }).click();
+    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    await expect(page.getByRole("radio", { name: "Full" })).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Count repos you don't own" })).not.toBeChecked();
+    expect(asked).toHaveLength(1);
+    // Undo steps back one edit at a time, after the reload too.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("switch", { name: "Count repos you don't own" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Full" })).toBeChecked();
+    // The last step back takes Undo away, so focus goes to the heading.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+    expect(problems).toEqual([]);
+  });
+
+  test("Discard and Sign out take the kept draft away; a reload then reads GitHub's file", async ({ page }) => {
+    const asked = await signIn(page);
+    const kept = () => page.evaluate(() => sessionStorage.getItem("tallied.draft"));
+    await page.getByRole("radio", { name: "Full" }).click();
+    await expect.poll(kept).toContain("coAuthoredLines: full");
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
+    await page.getByRole("radio", { name: "Full" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    expect(await kept()).toBeNull();
+    // Discard's read and the one after Sign out's would-be reload: the kept draft was never opened twice.
+    expect(asked.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("a new sign-in starts from GitHub's file, not a draft kept from an earlier one", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Full" }).click();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    // Back from the Worker, as a new page: the tab's storage still holds the earlier draft.
+    await page.goto("about:blank");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const asked = await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
+    expect(asked).toHaveLength(1);
+  });
+
+  test("a save ends what Undo can step back through", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("radio", { name: "Split" }).click();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    // Not while reviewing, either.
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  });
+
+  test("fits the window where wide and tall enough: the page doesn't scroll, the open section does", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    const scroll = () =>
+      page.evaluate(() => {
+        const section = document.querySelector("section[aria-labelledby='settings-section']");
+        const style = section === null ? undefined : getComputedStyle(section);
+        return {
+          page: document.documentElement.scrollHeight - window.innerHeight,
+          section: style?.overflowY,
+          // The section ends where its settings end: nothing after the last.
+          after:
+            section?.lastElementChild == null
+              ? -1
+              : section.scrollHeight -
+                Math.max(
+                  section.clientHeight,
+                  section.lastElementChild.getBoundingClientRect().bottom -
+                    section.getBoundingClientRect().top +
+                    section.scrollTop,
+                ),
+        };
+      });
+    const fitted = await scroll();
+    expect(fitted.page).toBeLessThanOrEqual(0);
+    expect(fitted.section).toBe("auto");
+    expect(fitted.after).toBeLessThanOrEqual(1);
+    // Too short to fit, and on a phone: the page scrolls as before.
+    await page.setViewportSize({ width: 1440, height: 560 });
+    expect((await scroll()).section).toBe("visible");
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await scroll()).section).toBe("visible");
+  });
+
   test("picks a time zone from a searchable list by keyboard, and can unset it", async ({ page }) => {
     await signIn(page);
     await section(page, "Schedule").click();

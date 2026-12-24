@@ -9,6 +9,16 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.12.0
+
+### Added
+
+- **Settings** fits the window on a wide screen that's tall enough: the heading, its buttons and the section list stay
+  put, and only the open section scrolls, ending where its settings end. A signed-in draft now lasts through a reload
+  of the tab, kept in the tab's session storage with the edits before it, and **Undo** steps back through them one at
+  a time; Save ends what Undo can step back through, and Discard, signing out or a new sign-in drops the kept draft.
+  Another tab, or a closed one, starts from GitHub's file as before ([#144](https://github.com/stunnas/tallied/pull/144))
+
 ## v0.11.2
 
 ### Fixed

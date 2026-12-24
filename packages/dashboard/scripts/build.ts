@@ -226,6 +226,7 @@ export function dashboardTokens() {
     studioMinHeight: d("studio-min-height"),
     studioMinHeightWide: d("studio-min-height-wide"),
     helpMinHeight: d("help-min-height"),
+    settingsMinHeight: d("settings-min-height"),
     presetWheelStep: d("preset-wheel-step"),
     presetPop: cubicBezier("dashboard.preset-pop"),
     glass: { ...percents("tallied.glass", ext["tallied.glass"], ["fill", "edge"] as const), blur: d("glass-blur") },
@@ -327,8 +328,8 @@ export const roomyMedia = () => `(width >= ${rem(dashboardTokens().breakpoints.r
  * colors (bg-action-fill, text-action-text), the glass, glow, selected-link, unearned-trophy, studio and background
  * amounts, the motion tokens' durations and easings (--duration-*, --ease-*, and the wheel's --ease-preset-pop), and
  * type-total, type-wordmark and type-layout-word; shadow-1 to shadow-3 are Signal's shadow steps, as theme.css
- * variables that follow light and dark; Help's warning color (border-help-warn) and catch-up fill; and the studio-fit
- * and help-fit variants apply where the Card studio and Help fit the window.
+ * variables that follow light and dark; Help's warning color (border-help-warn) and catch-up fill; and the studio-fit,
+ * help-fit and settings-fit variants apply where the Card studio, Help and Settings fit the window.
  */
 export function tailwindTheme(): string {
   const families = faceFamilies(PRESET);
@@ -383,6 +384,12 @@ export function tailwindTheme(): string {
     "    @slot;",
     "  }",
     `  @media (width >= ${rem(t.breakpoints.wide)}) and (width < ${rem(t.breakpoints.roomy)}) and (height >= ${rem(t.studioMinHeightWide)}) {`,
+    "    @slot;",
+    "  }",
+    "}",
+    // Settings fits the window past the wide breakpoint, where tall enough: its open section scrolls on its own.
+    "@custom-variant settings-fit {",
+    `  @media (width >= ${rem(t.breakpoints.wide)}) and (height >= ${rem(t.settingsMinHeight)}) {`,
     "    @slot;",
     "  }",
     "}",
