@@ -46,12 +46,31 @@ describe("keeping the draft in session storage", () => {
       '"a: 1"',
       JSON.stringify({ ...DRAFT, history: [1] }),
       JSON.stringify({ text: "" }),
+      JSON.stringify({ ...DRAFT, saved: null }),
+      JSON.stringify({ ...DRAFT, saved: "x" }),
+      JSON.stringify({ ...DRAFT, saved: { url: "https://github.com/octo-cat/stats/pull/7" } }),
+      JSON.stringify({ ...DRAFT, saved: { url: "https://github.com/octo-cat/stats", text: "" } }),
+      JSON.stringify({ ...DRAFT, saved: { url: "https://github.com.evil.example/a/b/pull/1", text: "" } }),
+      JSON.stringify({ ...DRAFT, saved: { url: "http://github.com/a/b/pull/1", text: "" } }),
     ]) {
       const storage = memory();
       storage.setItem(DRAFT_KEY, stored);
       expect(keptDraft(storage)).toBeUndefined();
       expect(storage.items.has(DRAFT_KEY)).toBe(false);
     }
+  });
+
+  test("a draft that no longer fits leaves nothing older behind for a reload to bring back", () => {
+    const storage = memory();
+    keepDraft(storage, DRAFT);
+    const full = {
+      ...storage,
+      setItem: () => {
+        throw new Error("full");
+      },
+    };
+    keepDraft(full, { ...DRAFT, text: "a: 3\n" });
+    expect(keptDraft(storage)).toBeUndefined();
   });
 
   test("storage that's blocked or full keeps nothing, and nothing throws", () => {

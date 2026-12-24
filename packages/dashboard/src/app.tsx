@@ -527,27 +527,25 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
   // The one just taken from the address counts even where storage kept the nonce but wouldn't take the session.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
-  // The draft kept before a reload, for Settings to open again, once: after that, Discard reads GitHub's file. None
-  // without a sign-in, whose end removes it, and none for a sign-in just taken from the address: a new sign-in starts
-  // from GitHub's file.
-  const kept = useRef<KeptDraft | undefined>(undefined);
-  const keptRead = useRef(false);
-  if (!keptRead.current) {
-    keptRead.current = true;
+  // The draft kept before a reload, for Settings to open again until a draft opens: after that, Discard reads GitHub's
+  // file. None without a sign-in, whose end removes it, and none for a sign-in just taken from the address: a new
+  // sign-in starts from GitHub's file.
+  const [keptAtStart] = useState<KeptDraft | undefined>(() => {
     const storage = thisBrowser().storage;
-    if (session === undefined || signedIn !== undefined) keepDraft(storage, undefined);
-    else kept.current = keptDraft(storage);
-  }
-  const takeKept = useCallback(() => {
-    const was = kept.current;
-    kept.current = undefined;
-    return was;
-  }, []);
+    if (session === undefined || signedIn !== undefined) {
+      keepDraft(storage, undefined);
+      return undefined;
+    }
+    return keptDraft(storage);
+  });
+  const kept = useRef(keptAtStart);
+  const readKept = useCallback(() => kept.current, []);
   // Keeps the draft as it changes. A draft that goes (Discard, Sign out) is removed; until Settings has opened one,
   // the kept draft stays for it to open.
   const hadDraft = useRef(false);
   useEffect(() => {
     if (draft !== undefined) {
+      kept.current = undefined;
       hadDraft.current = true;
       keepDraft(thisBrowser().storage, draft);
     } else if (hadDraft.current) {
@@ -756,7 +754,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
                 <Settings
                   file={loaded.file}
                   draft={draft}
-                  takeKept={takeKept}
+                  kept={readKept}
                   onDraft={setDraft}
                   saving={saving}
                   onSaving={setSaving}

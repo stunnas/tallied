@@ -45,6 +45,12 @@ export function openDraft(text: string): Opened {
   return { ok: true, draft: { opened: read.value, original: text, text, history: [], issues: [], config: read.value } };
 }
 
+/**
+ * A draft as kept in session storage (settings-store.ts): its texts only, which reopenDraft checks again with the run's
+ * reader.
+ */
+export type KeptDraft = Pick<Draft, "original" | "text" | "history" | "saved">;
+
 /** How many edits Undo can step back through; older ones are dropped. */
 export const HISTORY_LIMIT = 100;
 
@@ -53,12 +59,7 @@ export const HISTORY_LIMIT = 100;
  * opened no longer opens, as after the run's checks change. The sections show the newest valid text: the draft's own,
  * or, while it has problems, the latest in its history the run would take, else the file as opened.
  */
-export function reopenDraft(kept: {
-  readonly original: string;
-  readonly text: string;
-  readonly history: readonly string[];
-  readonly saved?: { readonly url: string; readonly text: string };
-}): Draft | undefined {
+export function reopenDraft(kept: KeptDraft): Draft | undefined {
   const opened = openDraft(kept.original);
   if (!opened.ok) return undefined;
   const history = kept.history.slice(-HISTORY_LIMIT);
@@ -66,7 +67,10 @@ export function reopenDraft(kept: {
   return kept.saved === undefined ? at : { ...at, saved: kept.saved };
 }
 
-/** The draft at `text`, its config the text's or, while the run would refuse it, the first of `earlier` it would take. */
+/**
+ * The draft at `text`, its config the text's or, while the run would refuse it, the first of `earlier` it would take,
+ * else the file as opened: only once the history's limit has dropped every valid text before it, which is rare.
+ */
 function withText(draft: Draft, text: string, earlier: readonly string[]): Draft {
   const read = readConfig(text);
   if (read.ok) return { ...draft, text, issues: [], config: read.value };

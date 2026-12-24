@@ -17,7 +17,7 @@ by `bun run release` from its commits.
   put, and only the open section scrolls, ending where its settings end. A signed-in draft now lasts through a reload
   of the tab, kept in the tab's session storage with the edits before it, and **Undo** steps back through them one at
   a time; Save ends what Undo can step back through, and Discard, signing out or a new sign-in drops the kept draft.
-  Another tab, or a closed one, starts from GitHub's file as before ([#144](https://github.com/stunnas/tallied/pull/144))
+  A new tab starts from GitHub's file as before; a duplicated tab copies the draft, as it copies the sign-in ([#144](https://github.com/stunnas/tallied/pull/144))
 
 ## v0.11.2
 

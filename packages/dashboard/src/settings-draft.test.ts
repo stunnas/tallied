@@ -148,6 +148,19 @@ describe("reopenDraft", () => {
     expect(again?.config.coAuthoredLines).toBe("full");
   });
 
+  test("keeps at most the newest edits of a kept history", () => {
+    const history = Array.from({ length: HISTORY_LIMIT + 1 }, (_, i) => `${FILE}# ${i}\n`);
+    const again = reopenDraft({ original: FILE, text: FILE, history });
+    expect(again?.history).toEqual(history.slice(1));
+  });
+
+  test("a kept text the run would refuse, with no valid text before it, shows the file as opened", () => {
+    const refused = FILE.replace("preset: ember", "preset: neon");
+    const again = reopenDraft({ original: FILE, text: refused, history: [refused] });
+    expect(again?.issues.map((issue) => issue.path)).toEqual(["/cards/preset"]);
+    expect(again?.config).toEqual(opened().opened);
+  });
+
   test("none when the file as opened no longer opens", () => {
     expect(reopenDraft({ original: "a: [1, 2", text: FILE, history: [] })).toBeUndefined();
   });
