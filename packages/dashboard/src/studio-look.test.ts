@@ -25,7 +25,10 @@ describe("readLook", () => {
   });
 
   test("refuses a file core's reader refuses, without echoing it", () => {
-    const read = readLook('{"schemaVersion":"0.9.0","login":"<script>"}', page("https://stats.example.com/dashboard/"));
+    const read = readLook(
+      '{"schemaVersion":"0.10.0","login":"<script>"}',
+      page("https://stats.example.com/dashboard/"),
+    );
     expect(read).toEqual({
       ok: false,
       problem: "cards/look.json couldn't be read.",

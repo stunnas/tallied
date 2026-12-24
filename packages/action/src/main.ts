@@ -225,6 +225,9 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     now,
     talliedOwner,
     approved,
+    ...(baseline.outcome === "found"
+      ? { lastPublish: { repos: baseline.file.repos, anonymousRows: baseline.file.settings.anonymousRows } }
+      : {}),
     ...fromSources,
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,

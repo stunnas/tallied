@@ -14,10 +14,11 @@
 // owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, the Split
 // card's first publish, and contributions elsewhere turned on (neither has a setting, so each waits until a baseline
 // records `splitCard` or `contributionsElsewhere`). Everything else isn't gated, though some of it can show more: the
-// template README's "Approving changes" lists what, and the names the leak test still stops. A release that makes a
-// show level publish more (as schema version 0.5.0 did, adding languages at `everything`) must change `schemaVersion`
-// so the old baseline doesn't read and the next run needs the owner's approval: its minor version before 1.0, its major
-// version from 1.0 (version.ts reads an older minor then).
+// template README's "Approving changes" lists what, and the names the leak test still stops. A release that publishes
+// more with no setting to approve it by must change `schemaVersion`, so the old baseline doesn't read and the next run
+// needs the owner's approval: one that makes a show level publish more (as schema version 0.5.0 did, adding languages
+// at `everything`), or a new field no setting gates (as 0.10.0 did, adding which repos changed visibility). Its minor
+// version before 1.0, its major version from 1.0 (version.ts reads an older minor then).
 
 import type { AnonymousShowLevel, ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";

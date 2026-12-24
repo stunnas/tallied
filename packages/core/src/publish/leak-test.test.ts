@@ -305,6 +305,16 @@ describe("checkShape catches a file with the wrong shape", () => {
       }),
       "language-not-known",
     ],
+    [
+      "a private repo named as made public",
+      (f) => ({ ...f, visibility: { madePublic: [{ number: 5, name: "acme/alpha" }], madePrivate: 0 } }),
+      "visibility-not-public",
+    ],
+    [
+      "a repo named as made public under a number an anonymous row still uses",
+      (f) => ({ ...f, visibility: { madePublic: [{ number: 1, name: "octo-cat/site" }], madePrivate: 0 } }),
+      "visibility-not-public",
+    ],
   ];
 
   test.each(cases)("%s", (_, change, rule, cfgFor = cfg) => {

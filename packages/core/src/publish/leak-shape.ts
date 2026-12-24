@@ -9,7 +9,9 @@
 // - first-review times are present only with firstReviewTimes, and never in a private repo's own repoDays rows;
 // - an anonymous row at show level "counts" has no lines fields (imported lines included), commit or PR sizes or test
 //   lines in its repoDays rows, and one at "counts" or "lines" has no languages there;
-// - every language name, in daily and per-repo rows, is on GitHub Linguist's list, or is Other.
+// - every language name, in daily and per-repo rows, is on GitHub Linguist's list, or is Other;
+// - a repo the visibility changes name as made public is a public repo with its own row, under a number no row still
+//   uses.
 import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -22,7 +24,8 @@ export type ShapeRule =
   | "contributions-elsewhere"
   | "anonymous-row-shows-more"
   | "first-review-times"
-  | "language-not-known";
+  | "language-not-known"
+  | "visibility-not-public";
 
 export interface ShapeViolation {
   readonly rule: ShapeRule;
@@ -112,5 +115,12 @@ export function checkShape(
     ...file.repoDays.flatMap((r) => (r.languages ?? []).map((l) => l.name)),
   ];
   if (names.some((name) => !isPublishableLanguage(name))) add("language-not-known");
+  // A repo named as made public must be public now, with its own row by that name, and its old label gone.
+  const publicRows = new Set(
+    file.repos.filter((r) => r.kind === "public" && publicNames.has(r.name.toLowerCase())).map((r) => r.name),
+  );
+  if ((file.visibility?.madePublic ?? []).some((repo) => !publicRows.has(repo.name) || labelsSeen.has(repo.number))) {
+    add("visibility-not-public");
+  }
   return violations;
 }

@@ -7,7 +7,7 @@ const SITE = { owner: "octo-cat", repo: "stats" };
 // Made up, and built at run time so no secret scanner mistakes it for a real token.
 const TOKEN = `ghu_${"Test".repeat(8)}`;
 const REPO = "https://api.github.com/repos/octo-cat/stats";
-const ORIGINAL = "# My settings ✓\nschemaVersion: 0.9.0\n";
+const ORIGINAL = "# My settings ✓\nschemaVersion: 0.10.0\n";
 const NOW = new Date(Date.UTC(2026, 11, 10, 9, 8, 7));
 const COMMIT = "c0ffee".padEnd(40, "0");
 const BRANCH = "tallied-settings-20261210-090807";
@@ -104,7 +104,7 @@ describe("saving Settings' draft", () => {
   });
 
   test("writes nothing when tallied.yml changed on GitHub since the draft was opened", async () => {
-    const gh = github("schemaVersion: 0.9.0\n# someone else's edit\n");
+    const gh = github("schemaVersion: 0.10.0\n# someone else's edit\n");
     const result = await saveAsPullRequest(request(), gh.fetcher);
     expect(problemOf(result)).toContain("changed on GitHub since Settings opened it");
     expect(gh.calls.filter((call) => call.method !== "GET")).toEqual([]);

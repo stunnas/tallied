@@ -5,7 +5,7 @@ import { readConfig } from "./read-config.ts";
 // A tallied.yml written the way people write one: comments, a flow list, quotes, and a line longer than YAML's usual
 // fold.
 const FILE = `# Tallied's settings.
-schemaVersion: 0.9.0
+schemaVersion: 0.10.0
 timezone: "America/New_York"
 sources:
   - label: s1

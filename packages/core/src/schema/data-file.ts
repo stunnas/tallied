@@ -284,6 +284,30 @@ export const DataFileSchema = Type.Object(
     followers: Type.Optional(
       Type.Integer({ ...COUNT_BOUNDS, description: "The user's followers when the file was made." }),
     ),
+    visibility: Type.Optional(
+      Type.Object(
+        {
+          madePublic: Type.Array(
+            Type.Object({ number: AnonymousNumber, name: PublicRepoName }, { additionalProperties: false }),
+            {
+              maxItems: 500,
+              description:
+                "Each repo that was an anonymous row in the last publish and is now public, shown by name in this file: the row's number and its name.",
+            },
+          ),
+          madePrivate: Type.Integer({
+            minimum: 0,
+            maximum: 5000,
+            description:
+              "How many repos the last publish showed by name as public that GitHub now says are private: a count, never a name.",
+          }),
+        },
+        {
+          additionalProperties: false,
+          description: "Repos whose visibility on GitHub changed since the last publish; present only when one did.",
+        },
+      ),
+    ),
     elsewhere: Type.Optional(
       Type.Array(
         Type.Object(

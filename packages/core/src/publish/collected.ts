@@ -14,7 +14,10 @@ export interface CollectedRepo {
   readonly name: string;
   /** The owner's node ID, when the source gives one. Treated like the owner's login. */
   readonly ownerId?: string;
+  /** Whether the run treats it as private: private on GitHub, or a public repo of a source owner who isn't shown. */
   readonly private: boolean;
+  /** Whether GitHub itself says it's private, when the source gives it: `private` also covers repos held back by owner. */
+  readonly privateOnGitHub?: boolean;
   /** The labels of the groups the repo counts in, resolved from the config's sources and repos. */
   readonly groups: readonly string[];
   /** Its stars now; published only for a public or named repo. */

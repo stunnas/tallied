@@ -22,6 +22,7 @@ import {
   describeChange,
   exposureOf,
   type Issue,
+  type LastPublish,
   type LeakTerms,
   type LeakViolation,
   leakTest,
@@ -54,6 +55,8 @@ export interface ReadRunInput {
   readonly talliedOwner: string;
   /** The approved settings from the deployed data file, or undefined when there are none. */
   readonly approved: ApprovedSettings | undefined;
+  /** What the deployed data file showed, for the repos that changed visibility since; undefined when there's none. */
+  readonly lastPublish?: LastPublish | undefined;
   /** How the baseline was found, for the summary. Defaults to found or absent, by `approved`. */
   readonly baseline?: BaselineState;
   /** True only on a new run the owner started by hand with the approval box ticked (approval.ts decides). */
@@ -142,7 +145,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     ...(input.activity?.followers === undefined ? {} : { followers: input.activity.followers }),
     ...(input.activity?.elsewhere === undefined ? {} : { elsewhere: input.activity.elsewhere }),
   };
-  const dataFile = publish(collected, config);
+  const dataFile = publish(collected, config, input.lastPublish);
   // Compact: the file is for programs, and indentation makes a large account's file about two-thirds larger.
   const text = `${JSON.stringify(dataFile)}\n`;
   const files: OutputFile[] = [{ path: DATA_FILE_PATH, text }];
