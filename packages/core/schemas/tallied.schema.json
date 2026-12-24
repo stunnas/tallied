@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.9.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.10.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -173,6 +173,49 @@
       "maximum": 1000000000,
       "description": "The user's followers when the file was made."
     },
+    "visibility": {
+      "type": "object",
+      "required": [
+        "madePublic",
+        "madePrivate"
+      ],
+      "properties": {
+        "madePublic": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "name"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999,
+                "description": "The N of the \"Private project N\" row it had in the last publish."
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$",
+                "description": "A repository as owner/name."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 500,
+          "description": "Each repo that was an anonymous row in the last publish and is now public, shown by name in this file: the row's number and its name."
+        },
+        "madePrivate": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How many repos the last publish listed as public, by node ID, that GitHub now says are private: a count, never a name."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Repos whose visibility on GitHub changed since the last publish; present only when one did."
+    },
     "elsewhere": {
       "type": "array",
       "items": {
@@ -225,6 +268,11 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$",
                 "description": "A repository as owner/name."
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+                "description": "A public repo's node ID, which isn't secret: the next run tells by it whether this repo has gone private since. Never present on a named private repo's entry."
               },
               "stars": {
                 "type": "integer",

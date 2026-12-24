@@ -257,6 +257,7 @@ export async function collect(input: CollectInput): Promise<CollectResult> {
       name: repo.name,
       ownerId: repo.ownerId,
       private: repo.private || unnamedOwnerIds.has(repo.ownerDatabaseId),
+      privateOnGitHub: repo.private,
       groups: config.groups.map((group) => group.label).filter((label) => groups.has(label)),
       stars: repo.stars,
       forks: repo.forks,

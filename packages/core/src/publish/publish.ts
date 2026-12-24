@@ -11,10 +11,11 @@
 // times and subjects themselves are never published. PR flow and review figures (prs/pr-flow.ts) are summed per row like the activity counts, each left out of
 // a row that has none; first-review times, a collaborator's timing, appear only with `firstReviewTimes` and then only
 // in group rows and public repos' own rows. Releases go in every row; lines in test files, like other lines, need show
-// level "lines". Public and named repos' entries carry their stars, forks and creation day, and the file the user's
-// followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
+// level "lines". Public and named repos' entries carry their stars, forks and creation day, a public repo's its node ID
+// too (which the next run matches by: visibility.ts), and the file the user's followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
 // zone the file counts in, rather than leaving it at UTC. Contributions elsewhere (the user's daily contributions in
 // private repos no source reads) are published only once approved (contributionsElsewhere), by UTC day, counts only.
+// Repos whose visibility changed since the last publish are listed as visibility.ts says.
 
 import { type DaySessions, emptySessionLengths, sessionsByDate } from "../commits/commit-style.ts";
 import { dayFormatter } from "../dates/day.ts";
@@ -40,6 +41,7 @@ import {
 import { type Exposure, planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
 import { addCounts } from "./sparse.ts";
+import { type LastPublish, visibilityChanges } from "./visibility.ts";
 
 type LineField = (typeof LINE_FIELDS)[number];
 
@@ -56,8 +58,10 @@ export function exposureOf(collected: Collected, config: ResolvedConfig): Exposu
   });
 }
 
-export function publish(collected: Collected, config: ResolvedConfig): DataFile {
+/** The data file for what `collected` holds under `config`; `last`, the file last deployed, says what changed visibility. */
+export function publish(collected: Collected, config: ResolvedConfig, last?: LastPublish): DataFile {
   const exposure = exposureOf(collected, config);
+  const visibility = visibilityChanges(collected, exposure, last);
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
   const reposById = new Map(collected.repos.map((r) => [r.id, r]));
   const dayOf = dayFormatter(collected.timezone);
@@ -149,6 +153,7 @@ export function publish(collected: Collected, config: ResolvedConfig): DataFile 
     days,
     repoDays,
     ...(collected.followers === undefined ? {} : { followers: collected.followers }),
+    ...(visibility === undefined ? {} : { visibility }),
     ...(config.contributionsElsewhere && collected.elsewhere !== undefined
       ? { elsewhere: elsewhereDays(collected.elsewhere) }
       : {}),
@@ -250,8 +255,8 @@ function keyNumber(key: string): number {
 }
 
 /**
- * A shown repo's row, with its stars, forks and creation day when it's public or named. An anonymous row gets none of
- * them: a private project's age or popularity could point at it.
+ * A shown repo's row, with its stars, forks and creation day when it's public or named, and its node ID when it's
+ * public. An anonymous row gets none of them: a private project's age or popularity could point at it.
  */
 function withReach(
   shown: DataFileRepo,
@@ -262,6 +267,8 @@ function withReach(
   const created = repo.createdAt === undefined ? undefined : dayOf(repo.createdAt);
   return {
     ...shown,
+    // A public repo's node ID isn't secret; the next run matches by it, not by a name the deployed file could make up.
+    ...(shown.kind === "public" ? { id: repo.id } : {}),
     ...(repo.stars === undefined ? {} : { stars: repo.stars }),
     ...(repo.forks === undefined ? {} : { forks: repo.forks }),
     ...(created === undefined ? {} : { created }),

@@ -16206,7 +16206,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.9.0";
+var SCHEMA_VERSION = "0.10.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -30852,6 +30852,14 @@ function checkShape(collected, config, file, path = "tallied.json") {
   ];
   if (names.some((name) => !isPublishableLanguage(name)))
     add("language-not-known");
+  const publicRows = new Set(file.repos.filter((r) => publicNames.has(r.name.toLowerCase())).map((r) => r.name));
+  if ((file.visibility?.madePublic ?? []).some((repo) => !publicRows.has(repo.name) || labelsSeen.has(repo.number))) {
+    add("visibility-not-public");
+  }
+  const publicIds = new Map(collected.repos.filter((r) => !r.private).map((r) => [r.name.toLowerCase(), r.id]));
+  if (file.repos.some((r) => ("id" in r) && r.id !== undefined && publicIds.get(r.name.toLowerCase()) !== r.id)) {
+    add("id-not-public");
+  }
   return violations;
 }
 // packages/core/src/schema/data-file.ts
@@ -30966,6 +30974,10 @@ var Repo = Union([
     key: RepoKey,
     kind: Enum(["public", "named"], { description: "A public repo, or a private one the user named." }),
     name: PublicRepoName,
+    id: Optional(String2({
+      ...RepoNodeId,
+      description: "A public repo's node ID, which isn't secret: the next run tells by it whether this repo has gone private since. Never present on a named private repo's entry."
+    })),
     stars: Optional(Integer({ ...COUNT_BOUNDS, description: "Its stars when the file was made." })),
     forks: Optional(Integer({ ...COUNT_BOUNDS, description: "Its forks when the file was made." })),
     created: Optional(String2({ pattern: ISO_DATE_PATTERN, description: "The day it was created, in the file's time zone." }))
@@ -31005,6 +31017,26 @@ var DataFileSchema = _Object_({
     description: "How many private repos were counted; present only when settings.showCount is true."
   })),
   followers: Optional(Integer({ ...COUNT_BOUNDS, description: "The user's followers when the file was made." })),
+  visibility: Optional(_Object_({
+    madePublic: _Array_(_Object_({
+      number: Integer({
+        ...AnonymousNumber,
+        description: 'The N of the "Private project N" row it had in the last publish.'
+      }),
+      name: PublicRepoName
+    }, { additionalProperties: false }), {
+      maxItems: 500,
+      description: "Each repo that was an anonymous row in the last publish and is now public, shown by name in this file: the row's number and its name."
+    }),
+    madePrivate: Integer({
+      minimum: 0,
+      maximum: 5000,
+      description: "How many repos the last publish listed as public, by node ID, that GitHub now says are private: a count, never a name."
+    })
+  }, {
+    additionalProperties: false,
+    description: "Repos whose visibility on GitHub changed since the last publish; present only when one did."
+  })),
   elsewhere: Optional(_Array_(_Object_({ date: IsoDate, contributions: Integer({ ...COUNT_BOUNDS, minimum: 1 }) }, { additionalProperties: false }), {
     maxItems: 400,
     description: "The user's contributions in private repos no source reads, per UTC day over the past year, from GitHub's contribution calendar: counts only, days with none left out. Present only when settings.contributionsElsewhere is true."
@@ -31268,6 +31300,20 @@ function groupBy(items, key) {
   return map;
 }
 
+// packages/core/src/publish/visibility.ts
+function visibilityChanges(collected, exposure, last) {
+  if (last === undefined)
+    return;
+  const wasAnonymous = new Set(last.repos.filter((r) => r.kind === "anonymous").map((r) => r.name));
+  const madePublic = last.anonymousRows.flatMap((row) => {
+    const shown = exposure.shown.get(row.id);
+    return wasAnonymous.has(anonymousLabel(row.number)) && shown?.kind === "public" ? [{ number: row.number, name: shown.name }] : [];
+  }).sort((a, b) => a.number - b.number);
+  const wasPublic = new Set(last.repos.flatMap((r) => r.kind === "public" && r.id !== undefined ? [r.id] : []));
+  const madePrivate = collected.repos.filter((r) => (r.privateOnGitHub ?? r.private) && wasPublic.has(r.id)).length;
+  return madePublic.length === 0 && madePrivate === 0 ? undefined : { madePublic, madePrivate };
+}
+
 // packages/core/src/publish/publish.ts
 var COUNT_FIELDS2 = ACTIVITY_FIELDS.filter((f) => !LINE_FIELDS.includes(f));
 function exposureOf(collected, config) {
@@ -31276,8 +31322,9 @@ function exposureOf(collected, config) {
     namedRepos: config.named.repos
   });
 }
-function publish(collected, config) {
+function publish(collected, config, last) {
   const exposure = exposureOf(collected, config);
+  const visibility = visibilityChanges(collected, exposure, last);
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
   const reposById = new Map(collected.repos.map((r) => [r.id, r]));
   const dayOf = dayFormatter(collected.timezone);
@@ -31357,6 +31404,7 @@ function publish(collected, config) {
     days,
     repoDays,
     ...collected.followers === undefined ? {} : { followers: collected.followers },
+    ...visibility === undefined ? {} : { visibility },
     ...config.contributionsElsewhere && collected.elsewhere !== undefined ? { elsewhere: elsewhereDays(collected.elsewhere) } : {}
   };
   if (config.private.showCount) {
@@ -31440,6 +31488,7 @@ function withReach(shown, repo, dayOf) {
   const created = repo.createdAt === undefined ? undefined : dayOf(repo.createdAt);
   return {
     ...shown,
+    ...shown.kind === "public" ? { id: repo.id } : {},
     ...repo.stars === undefined ? {} : { stars: repo.stars },
     ...repo.forks === undefined ? {} : { forks: repo.forks },
     ...created === undefined ? {} : { created }
@@ -32743,6 +32792,7 @@ async function collect(input) {
       name: repo.name,
       ownerId: repo.ownerId,
       private: repo.private || unnamedOwnerIds.has(repo.ownerDatabaseId),
+      privateOnGitHub: repo.private,
       groups: config.groups.map((group) => group.label).filter((label) => groups.has(label)),
       stars: repo.stars,
       forks: repo.forks,
@@ -33013,7 +33063,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "14d0a4f05d98a40365d67fbad3f1c9c6a494e728888e4e89e003a55cdb47c76c",
-  "app.js": "f6872d0440e6011930714b223d5915b722479b55ef9fc4a6245a0a203b2d6791",
+  "app.js": "d821e3504a0f0477788a3aed7e1d51939756f62e31a4b306da31146840c37332",
   "backdrop.js": "d7d751661444dd17ee8e4436e17761dae95f952a0e31b8808502e4f083349093",
   "controls.js": "53934c36e17fcf6d9272d3011e4f4f4bfa9d8c79f504f23dfedf7745ffdf4e5a",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
@@ -33142,7 +33192,7 @@ var dashboard_files_default = {
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
   "settings.js": "e9ec3a7a5b4bf6eb51734280f28fe79df4d2118781e08ef61bb692b4c3bc786c",
-  "shared.js": "5811b2918a955a88bbceb0742d65da0726bbff32d6f1ec217a6bd4f89debc6ab",
+  "shared.js": "40d854dc89d5a75ccdf1a6f618b6a83128433035e162173f6a86258f23faf7cd",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
   "studio.js": "c60f68d06cb35bb99969eeb2677eb12748729cc9a1af4027b290afbfe4b52d5e",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
@@ -36043,7 +36093,7 @@ async function readRun(input) {
     ...input.activity?.followers === undefined ? {} : { followers: input.activity.followers },
     ...input.activity?.elsewhere === undefined ? {} : { elsewhere: input.activity.elsewhere }
   };
-  const dataFile = publish(collected, config);
+  const dataFile = publish(collected, config, input.lastPublish);
   const text = `${JSON.stringify(dataFile)}
 `;
   const files = [{ path: DATA_FILE_PATH, text }];
@@ -36392,6 +36442,7 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
   }
   const configText = await readFile4(inputs.configPath, "utf8");
   const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
+  const lastPublish = baseline.outcome === "found" ? { repos: baseline.file.repos, anonymousRows: baseline.file.settings.anonymousRows } : undefined;
   const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
   const parsed = readConfig(configText);
   const fromSources = parsed.ok ? await collectSources(wf, env, outside, now, {
@@ -36411,6 +36462,7 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
     now,
     talliedOwner,
     approved,
+    ...lastPublish === undefined ? {} : { lastPublish },
     ...fromSources,
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,

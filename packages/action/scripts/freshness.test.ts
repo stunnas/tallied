@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { checkSite, freshness, MAX_BYTES, MAX_HOURS, siteAddress } from "./freshness.ts";
 
 const NOW = new Date("2026-12-13T14:00:00Z");
-const file = (generatedAt: unknown) => JSON.stringify({ schemaVersion: "0.9.0", generatedAt });
+const file = (generatedAt: unknown) => JSON.stringify({ schemaVersion: "0.10.0", generatedAt });
 
 describe("freshness", () => {
   test("a file from today's run is fresh", () => {

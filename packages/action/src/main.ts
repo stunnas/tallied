@@ -204,6 +204,11 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
   }
   const configText = await readFile(inputs.configPath, "utf8");
   const approved = baseline.outcome === "found" ? baseline.file.settings : undefined;
+  // What the deployed file showed, for the repos that changed visibility since.
+  const lastPublish =
+    baseline.outcome === "found"
+      ? { repos: baseline.file.repos, anonymousRows: baseline.file.settings.anonymousRows }
+      : undefined;
   const talliedOwner = env.GITHUB_REPOSITORY_OWNER ?? "";
   const parsed = readConfig(configText);
   // An invalid config collects nothing; readRun reports it.
@@ -225,6 +230,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
     now,
     talliedOwner,
     approved,
+    ...(lastPublish === undefined ? {} : { lastPublish }),
     ...fromSources,
     baseline: baseline.outcome === "found" ? { outcome: "found" } : baseline,
     approveWidening,

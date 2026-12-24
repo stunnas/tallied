@@ -130,6 +130,7 @@ export { type LeakInput, type LeakViolation, leakTest } from "./publish/leak-tes
 export { type LeakTerms, type OutputFile, scanText, type TextRule, type TextViolation } from "./publish/leak-text.ts";
 export { exposureOf, publish } from "./publish/publish.ts";
 export { addCounts } from "./publish/sparse.ts";
+export type { LastPublish, VisibilityChanges } from "./publish/visibility.ts";
 export {
   type ApprovedSettings,
   describeChange,

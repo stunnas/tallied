@@ -41,6 +41,7 @@ type Extra = Partial<
     | "cards"
     | "elsewhereLeftOut"
     | "dashboard"
+    | "lastPublish"
   >
 >;
 const run = (configText: string, extra: Extra = {}) =>
@@ -142,6 +143,35 @@ describe("readRun and the widening gate", () => {
     expect(held.summary).toContain("/private/showCount: the private-repo count turned on");
     const approved = await run(withCount, { approved: await approvedSettings(), approveWidening: true });
     expect(approved.ok && JSON.parse(approved.files[0]?.text ?? "{}").settings.showCount).toBe(true);
+  });
+});
+
+describe("readRun and the last publish", () => {
+  const repo = { id: "R_kgDOsecret", name: "octo-cat/was-public", private: true, groups: [] };
+  const lastPublish = {
+    repos: [{ key: "r1", kind: "public" as const, name: "octo-cat/was-public", id: "R_kgDOsecret" }],
+    anonymousRows: [],
+  };
+
+  test("a repo it showed as public that GitHub now says is private is counted in the data file, never named", async () => {
+    const result = await run(config(), {
+      approveWidening: true,
+      activity: { repos: [{ ...repo, privateOnGitHub: true }], days: [] },
+      lastPublish,
+    });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    const text = result.files[0]?.text ?? "";
+    expect(JSON.parse(text).visibility).toEqual({ madePublic: [], madePrivate: 1 });
+    expect(text).not.toContain("was-public");
+  });
+
+  test("without a last publish, the data file says nothing about visibility", async () => {
+    const result = await run(config(), {
+      approveWidening: true,
+      activity: { repos: [{ ...repo, privateOnGitHub: true }], days: [] },
+    });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(JSON.parse(result.files[0]?.text ?? "{}")).not.toHaveProperty("visibility");
   });
 });
 

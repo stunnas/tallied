@@ -212,6 +212,13 @@ const Repo = Type.Union([
       key: RepoKey,
       kind: Type.Enum(["public", "named"], { description: "A public repo, or a private one the user named." }),
       name: PublicRepoName,
+      id: Type.Optional(
+        Type.String({
+          ...RepoNodeId,
+          description:
+            "A public repo's node ID, which isn't secret: the next run tells by it whether this repo has gone private since. Never present on a named private repo's entry.",
+        }),
+      ),
       stars: Type.Optional(Type.Integer({ ...COUNT_BOUNDS, description: "Its stars when the file was made." })),
       forks: Type.Optional(Type.Integer({ ...COUNT_BOUNDS, description: "Its forks when the file was made." })),
       created: Type.Optional(
@@ -283,6 +290,39 @@ export const DataFileSchema = Type.Object(
     ),
     followers: Type.Optional(
       Type.Integer({ ...COUNT_BOUNDS, description: "The user's followers when the file was made." }),
+    ),
+    visibility: Type.Optional(
+      Type.Object(
+        {
+          madePublic: Type.Array(
+            Type.Object(
+              {
+                number: Type.Integer({
+                  ...AnonymousNumber,
+                  description: 'The N of the "Private project N" row it had in the last publish.',
+                }),
+                name: PublicRepoName,
+              },
+              { additionalProperties: false },
+            ),
+            {
+              maxItems: 500,
+              description:
+                "Each repo that was an anonymous row in the last publish and is now public, shown by name in this file: the row's number and its name.",
+            },
+          ),
+          madePrivate: Type.Integer({
+            minimum: 0,
+            maximum: 5000,
+            description:
+              "How many repos the last publish listed as public, by node ID, that GitHub now says are private: a count, never a name.",
+          }),
+        },
+        {
+          additionalProperties: false,
+          description: "Repos whose visibility on GitHub changed since the last publish; present only when one did.",
+        },
+      ),
     ),
     elsewhere: Type.Optional(
       Type.Array(

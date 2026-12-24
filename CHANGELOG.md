@@ -9,6 +9,21 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.13.0
+
+### Added
+
+- The data file lists the repos whose visibility changed on GitHub since the last publish, in `visibility`: a
+  "Private project N" that's now public and shown by name, by its number and name, and how many repos the last
+  publish showed as public that are now private, never by name. Each public repo's entry now carries its node ID, which
+  the next run matches by. The README's "Private work" says what that tells a reader. The dashboard shows it in a coming release ([#146](https://github.com/stunnas/tallied/pull/146))
+
+### Update
+
+- Set `schemaVersion` in `tallied.yml` to `0.10.0` in the same change as the new pin: the new field publishes
+  something no setting gates, so the version changes and the first run after the update waits for you. Start one run
+  of the workflow by hand with "Approve waiting changes" ticked; later runs publish as before.
+
 ## v0.12.0
 
 ### Added
