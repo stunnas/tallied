@@ -11,7 +11,7 @@ import type { CollectInput, CollectResult } from "@tallied/source-github";
 import { SourceError } from "@tallied/source-github";
 import { cardAlts } from "../../dashboard/src/snippet.ts";
 import { main, pagesAddress } from "./main.ts";
-import { ELSEWHERE_LEFT_OUT, readRun } from "./read-run.ts";
+import { activityOf, ELSEWHERE_LEFT_OUT, readRun } from "./read-run.ts";
 import { workflow } from "./workflow.ts";
 
 const API = "https://api.github.test";
@@ -32,7 +32,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-/** The data file an approved run deploys: the baseline that approves source s1. */
+/** The data file an approved run deploys: the baseline that approves source s1, showing octo-cat/tool by name. */
 async function approvedFile(): Promise<string> {
   const result = await readRun({
     configText: CONFIG,
@@ -41,6 +41,8 @@ async function approvedFile(): Promise<string> {
     talliedOwner: "octo-cat",
     approved: undefined,
     approveWidening: true,
+    // Its repos only: the deployed file needs octo-cat/tool by name, not the fake day's figures.
+    activity: activityOf({ repos: (await fakeCollect([])({} as CollectInput)).repos, days: [] }),
   });
   if (!result.ok) throw new Error(result.problems.join("\n"));
   return result.files[0]?.text ?? "";
@@ -316,6 +318,25 @@ describe("main read", () => {
     // The followers collect returns reach the data file.
     expect(written.followers).toBe(5);
     expect(JSON.stringify(written)).not.toContain("acme");
+  });
+
+  test("the deployed file's repos reach the data file: one it showed by name, now private on GitHub, is counted", async () => {
+    const base = fakeCollect([]);
+    const madePrivate = async (input: CollectInput): Promise<CollectResult> => {
+      const collected = await base(input);
+      return {
+        ...collected,
+        repos: collected.repos.map((r) =>
+          r.name === "octo-cat/tool" ? { ...r, private: true, privateOnGitHub: true } : r,
+        ),
+      };
+    };
+    const { error, written } = await read("deployed", {}, "", madePrivate);
+    expect(error).toBeUndefined();
+    expect(written.visibility).toEqual({ madePublic: [], madePrivate: 1 });
+    expect(JSON.stringify(written)).not.toContain("octo-cat/tool");
+    // Unchanged, the same repos say nothing about visibility.
+    expect((await read("deployed")).written).not.toHaveProperty("visibility");
   });
 
   test("says in the summary when the sources left contributions elsewhere out", async () => {
