@@ -374,54 +374,52 @@ export default function Settings({
         </p>
       )}
       {/* Problems and the saved message. Where Settings fits the window, they take at most a third of its height and
-          scroll on their own, so the open section below always keeps room. */}
-      {
-        // Hidden while it holds nothing (empty:hidden), so whatever notice is added below shows without a second list.
-        <section
-          aria-label="Problems and messages"
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: where it scrolls, Tab reaches it so a keyboard can scroll a long list of problems, which holds no control of its own.
-          tabIndex={0}
-          className={NOTICES}
-        >
-          {signInBlocked && session === undefined ? <Issues lead={STORAGE_BLOCKED} issues={[]} /> : null}
-          {typeof reading === "object" ? (
-            <Issues lead={reading.problem} issues={reading.issues}>
-              {session === undefined ? null : (
-                <button
-                  type="button"
-                  className={`${BUTTON} self-start`}
-                  onClick={() => {
-                    setReading("idle");
-                    toHeading();
-                  }}
-                >
-                  Try again
-                </button>
-              )}
-            </Issues>
-          ) : null}
-          {draft !== undefined && draft.issues.length > 0 ? (
-            <Issues
-              lead="The draft has problems the run would refuse; the sections show its last valid settings."
-              issues={draft.issues}
-            />
-          ) : null}
-          {saved === undefined ? null : (
-            <div
-              ref={savedBox}
-              tabIndex={-1}
-              role="status"
-              className="flex max-w-problem flex-col gap-3 rounded-lg border border-border bg-card p-5"
-            >
-              <p className="type-label">Saved as a pull request. The run uses it once you merge it on GitHub.</p>
-              <a href={saved.url} className={`${BUTTON} self-start no-underline`}>
-                Open the pull request
-              </a>
-            </div>
-          )}
-          {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
-        </section>
-      }
+          scroll on their own, so the open section below always keeps room. Hidden while it holds nothing
+          (empty:hidden), so a notice added below shows without a second list. */}
+      <section
+        aria-label="Problems and messages"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: Tab always reaches it, so where it scrolls a keyboard can scroll a long list of problems, which may hold no control.
+        tabIndex={0}
+        className={NOTICES}
+      >
+        {signInBlocked && session === undefined ? <Issues lead={STORAGE_BLOCKED} issues={[]} /> : null}
+        {typeof reading === "object" ? (
+          <Issues lead={reading.problem} issues={reading.issues}>
+            {session === undefined ? null : (
+              <button
+                type="button"
+                className={`${BUTTON} self-start`}
+                onClick={() => {
+                  setReading("idle");
+                  toHeading();
+                }}
+              >
+                Try again
+              </button>
+            )}
+          </Issues>
+        ) : null}
+        {draft !== undefined && draft.issues.length > 0 ? (
+          <Issues
+            lead="The draft has problems the run would refuse; the sections show its last valid settings."
+            issues={draft.issues}
+          />
+        ) : null}
+        {saved === undefined ? null : (
+          <div
+            ref={savedBox}
+            tabIndex={-1}
+            role="status"
+            className="flex max-w-problem flex-col gap-3 rounded-lg border border-border bg-card p-5"
+          >
+            <p className="type-label">Saved as a pull request. The run uses it once you merge it on GitHub.</p>
+            <a href={saved.url} className={`${BUTTON} self-start no-underline`}>
+              Open the pull request
+            </a>
+          </div>
+        )}
+        {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
+      </section>
       {(saving === "review" || saving === "saving") && draft !== undefined && session !== undefined ? (
         // Where Settings fits the window (settings-fit), the review scrolls on its own below the heading's row.
         <section
