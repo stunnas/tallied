@@ -1605,10 +1605,13 @@ test.describe("Settings", () => {
     // Undo steps back one edit at a time, after the reload too, and says what it stepped back.
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.getByRole("switch", { name: "Count repos you don't own" })).toBeChecked();
-    await expect(page.getByRole("status").filter({ hasText: /^Undid: / })).toHaveText(/repos you don't own/i);
+    const undid = page.getByRole("status").filter({ hasText: /^Undid/ });
+    await expect(undid).toHaveText(/repos you don't own.*1 more to undo\./i);
     await expect(page.getByRole("radio", { name: "Full" })).toBeChecked();
     // The last step back takes Undo away, so focus goes to the heading.
     await page.getByRole("button", { name: "Undo" }).click();
+    // Each Undo's message differs from the last, so a screen reader reads both.
+    await expect(undid).toHaveText(/Nothing more to undo\.$/);
     await expect(page.getByRole("radio", { name: "None" })).toBeChecked();
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
@@ -2437,6 +2440,10 @@ test.describe("accessibility checks", () => {
       await section(page, name).click();
       expect(["signed in", name, await scan(page)]).toEqual(["signed in", name, []]);
     }
+    // With a list of problems in the box above the section, which then scrolls on its own.
+    for (let i = 1; i <= 2; i++) await page.getByLabel(`Excluded path ${i}`, { exact: true }).fill("");
+    await expect(page.getByRole("region", { name: "Problems and messages" })).toBeVisible();
+    expect(["problems", await scan(page)]).toEqual(["problems", []]);
   });
 
   test("picks a time zone from a searchable list by keyboard, and can unset it", async ({ page }) => {

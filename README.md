@@ -804,7 +804,7 @@ default branch through GitHub's API and opens it as a draft, checked as the run 
 first and refuses if it changed on GitHub since it was opened, so it never undoes someone else's edit; then it makes
 a branch, commits the draft to it and opens a pull request, deleting the branch again if a later step fails (or,
 when that fails too, naming it so you can delete it). The sign-in App needs Contents and Pull requests write on
-the repo for that, and Metadata read. Sign out forgets the token in that tab, and the draft kept beside it; it still works at GitHub until it
+the repo for that, and Metadata read. Sign out forgets the token in that tab, and the draft kept beside it; the token still works at GitHub until it
 expires, at most 8 hours, and a save already under way still finishes and opens its pull request. Settings knows the repo only on a `github.io` address.
 
 Signed in, the Overview also lists the changes in your default branch's `tallied.yml` that wait for your approval

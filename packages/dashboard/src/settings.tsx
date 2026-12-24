@@ -83,12 +83,16 @@ const SCROLLS =
   "settings-fit:min-h-0 settings-fit:overflow-y-auto settings-fit:-m-2 settings-fit:p-2 settings-fit:pr-4";
 
 /** The problems and the saved message: a third of the height at most where Settings fits the window. */
-const NOTICES = `flex flex-col gap-5 settings-fit:max-h-1/3 settings-fit:shrink-0 ${SCROLLS}`;
+const NOTICES = `flex flex-col gap-5 empty:hidden settings-fit:max-h-1/3 settings-fit:shrink-0 ${SCROLLS}`;
 
-/** What an Undo stepped back, in words: each setting it changed back, or that the draft went back a step. */
-function undoneText(before: Shown, after: Shown): string {
+/**
+ * What an Undo stepped back, in words: each setting it changed back, or that the draft went back a step, then how many
+ * steps are left, which also makes each Undo's message differ from the last, so a screen reader reads every one.
+ */
+function undoneText(before: Shown, after: Shown, left: number): string {
   const back = changesBetween(before, after).map((change) => change.name);
-  return back.length === 0 ? "Undid the last edit." : `Undid: ${back.join(", ")}.`;
+  const what = back.length === 0 ? "Undid the last edit." : `Undid: ${back.join(", ")}.`;
+  return `${what} ${left === 0 ? "Nothing more to undo." : left === 1 ? "1 more to undo." : `${left} more to undo.`}`;
 }
 
 /** A section's line under its name in the list: what it holds now. */
@@ -276,16 +280,16 @@ export default function Settings({
   // What the last Undo stepped back, said to a screen reader (the undone setting may be in a section that isn't open);
   // the next edit or Undo replaces it.
   const [undone, setUndone] = useState("");
+  // A draft dropped (Discard, Sign out) or saved starts with nothing undone to say.
+  const open = draft !== undefined;
+  const savedUrl = draft?.saved?.url;
+  useEffect(() => {
+    if (!open || savedUrl !== undefined) setUndone("");
+  }, [open, savedUrl]);
   const edit: OnEdit = (edits) => {
     setUndone("");
     onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   };
-  const hasNotice =
-    (signInBlocked && session === undefined) ||
-    typeof reading === "object" ||
-    (draft !== undefined && draft.issues.length > 0) ||
-    saved !== undefined ||
-    (typeof saving === "object" && "problem" in saving);
   const titleId = "settings-section";
   return (
     <>
@@ -312,7 +316,7 @@ export default function Settings({
                 const last = draft.history.length === 1;
                 const back = undoDraft(draft);
                 onDraft((now) => (now === undefined ? now : undoDraft(now)));
-                setUndone(undoneText(draftShown(draft), draftShown(back)));
+                setUndone(undoneText(draftShown(draft), draftShown(back), back.history.length));
                 if (last) toHeading();
               }}
             >
@@ -371,45 +375,53 @@ export default function Settings({
       )}
       {/* Problems and the saved message. Where Settings fits the window, they take at most a third of its height and
           scroll on their own, so the open section below always keeps room. */}
-      <div className={hasNotice ? NOTICES : "hidden"}>
-        {signInBlocked && session === undefined ? <Issues lead={STORAGE_BLOCKED} issues={[]} /> : null}
-        {typeof reading === "object" ? (
-          <Issues lead={reading.problem} issues={reading.issues}>
-            {session === undefined ? null : (
-              <button
-                type="button"
-                className={`${BUTTON} self-start`}
-                onClick={() => {
-                  setReading("idle");
-                  toHeading();
-                }}
-              >
-                Try again
-              </button>
-            )}
-          </Issues>
-        ) : null}
-        {draft !== undefined && draft.issues.length > 0 ? (
-          <Issues
-            lead="The draft has problems the run would refuse; the sections show its last valid settings."
-            issues={draft.issues}
-          />
-        ) : null}
-        {saved === undefined ? null : (
-          <div
-            ref={savedBox}
-            tabIndex={-1}
-            role="status"
-            className="flex max-w-problem flex-col gap-3 rounded-lg border border-border bg-card p-5"
-          >
-            <p className="type-label">Saved as a pull request. The run uses it once you merge it on GitHub.</p>
-            <a href={saved.url} className={`${BUTTON} self-start no-underline`}>
-              Open the pull request
-            </a>
-          </div>
-        )}
-        {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
-      </div>
+      {
+        // Hidden while it holds nothing (empty:hidden), so whatever notice is added below shows without a second list.
+        <section
+          aria-label="Problems and messages"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: where it scrolls, Tab reaches it so a keyboard can scroll a long list of problems, which holds no control of its own.
+          tabIndex={0}
+          className={NOTICES}
+        >
+          {signInBlocked && session === undefined ? <Issues lead={STORAGE_BLOCKED} issues={[]} /> : null}
+          {typeof reading === "object" ? (
+            <Issues lead={reading.problem} issues={reading.issues}>
+              {session === undefined ? null : (
+                <button
+                  type="button"
+                  className={`${BUTTON} self-start`}
+                  onClick={() => {
+                    setReading("idle");
+                    toHeading();
+                  }}
+                >
+                  Try again
+                </button>
+              )}
+            </Issues>
+          ) : null}
+          {draft !== undefined && draft.issues.length > 0 ? (
+            <Issues
+              lead="The draft has problems the run would refuse; the sections show its last valid settings."
+              issues={draft.issues}
+            />
+          ) : null}
+          {saved === undefined ? null : (
+            <div
+              ref={savedBox}
+              tabIndex={-1}
+              role="status"
+              className="flex max-w-problem flex-col gap-3 rounded-lg border border-border bg-card p-5"
+            >
+              <p className="type-label">Saved as a pull request. The run uses it once you merge it on GitHub.</p>
+              <a href={saved.url} className={`${BUTTON} self-start no-underline`}>
+                Open the pull request
+              </a>
+            </div>
+          )}
+          {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
+        </section>
+      }
       {(saving === "review" || saving === "saving") && draft !== undefined && session !== undefined ? (
         // Where Settings fits the window (settings-fit), the review scrolls on its own below the heading's row.
         <section
@@ -469,7 +481,7 @@ export default function Settings({
           </nav>
           <section
             aria-labelledby={titleId}
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: where it scrolls, Tab reaches it so a keyboard can scroll it, signed out too, when its controls can't take focus.
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: Tab always reaches it, so where it scrolls a keyboard can scroll it, signed out too, when its controls can't take focus; named by its heading.
             tabIndex={0}
             className={`flex min-w-0 flex-col ${SCROLLS}`}
           >

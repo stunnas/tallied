@@ -4,7 +4,7 @@
 // core's editConfig, so the rest of the file stays as written, and each result is checked by core's readConfig, the
 // reader the run uses. The draft lasts across the dashboard's pages and a reload: app.tsx keeps it in this tab's
 // session storage (settings-store.ts), from which reopenDraft opens it again. Discard, signing out or closing the tab
-// drops it. Each edit keeps the text before it, so Undo can step back, until Save or Discard.
+// drops it; a duplicated tab copies it, as settings-store.ts says. Each edit keeps the text before it, so Undo can step back, until Save or Discard.
 import type { DataFile, Issue, ResolvedConfig } from "@tallied/core";
 // Straight from their files, not core's index, so tallied.yml's reader and the YAML library it brings go in
 // settings.js only: through the index, the build would put them in the script every page loads.
