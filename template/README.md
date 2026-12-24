@@ -242,7 +242,10 @@ its short name unless that is exactly (ignoring case) a word the run publishes a
 language (never a group label); the owner of such a repo, unless a published repo shows it, you name it in
 `named.owners`, or it's your own account; a source's owner not in `named.owners`, other than your own account; and the
 addresses in `TALLIED_EMAILS`. Any other owner shows in the name of each of its public repos that's published. A label
-can hold any other text, such as a client's name or an email you haven't listed.
+can hold any other text, such as a client's name or an email you haven't listed. When a repo changes visibility on
+GitHub, the next run says so without approval too: a repo with an anonymous row made public is listed by its number
+beside its name, and repos the last publish showed as public that are now private are counted (the Tallied README's
+"Private work" says what that tells a reader).
 
 Until you approve, daily runs keep publishing what you approved last, and list what's waiting in their job summary. To
 approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
@@ -273,7 +276,8 @@ changes back again; if so, approve again.
 **After an update** that changes the data file's version, set `schemaVersion` in `tallied.yml` to the new version in
 the same change as the new pin (an old one is refused), then approve one new run. An update can also make a `show`
 level publish more (the Tallied README's "Private work" lists which versions did), so check each anonymous row's
-`show` first.
+`show` first, or add something new to the file that no setting gates (the CHANGELOG's "Update" for that version says
+what).
 
 ## Keeping it safe
 

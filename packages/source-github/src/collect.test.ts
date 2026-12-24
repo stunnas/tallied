@@ -430,6 +430,10 @@ describe("collect", () => {
     const result = await collect(input);
     expect(result.repos.find((repo) => repo.name === "acme-labs/open-tool")?.private).toBe(true);
     expect(result.repos.find((repo) => repo.name === "octo-cat/tool")?.private).toBe(false);
+    // What GitHub itself says stays apart, so a held-back public repo never counts as made private.
+    expect(result.repos.find((repo) => repo.name === "acme-labs/open-tool")?.privateOnGitHub).toBe(false);
+    expect(result.repos.find((repo) => repo.name === "octo-cat/tool")?.privateOnGitHub).toBe(false);
+    expect(result.repos.find((repo) => repo.name === "acme-labs/client-app")?.privateOnGitHub).toBe(true);
     // Each repo carries its stars, forks and creation time, and the result the user's followers.
     expect(result.repos.find((repo) => repo.name === "octo-cat/tool")).toMatchObject({
       stars: 12,

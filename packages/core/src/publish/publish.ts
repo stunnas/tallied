@@ -267,6 +267,8 @@ function withReach(
   const created = repo.createdAt === undefined ? undefined : dayOf(repo.createdAt);
   return {
     ...shown,
+    // A public repo's node ID isn't secret; the next run matches by it, not by a name the deployed file could make up.
+    ...(shown.kind === "public" ? { id: repo.id } : {}),
     ...(repo.stars === undefined ? {} : { stars: repo.stars }),
     ...(repo.forks === undefined ? {} : { forks: repo.forks }),
     ...(created === undefined ? {} : { created }),

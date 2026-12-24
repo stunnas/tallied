@@ -115,10 +115,9 @@ export function checkShape(
     ...file.repoDays.flatMap((r) => (r.languages ?? []).map((l) => l.name)),
   ];
   if (names.some((name) => !isPublishableLanguage(name))) add("language-not-known");
-  // A repo named as made public must be public now, with its own row by that name, and its old label gone.
-  const publicRows = new Set(
-    file.repos.filter((r) => r.kind === "public" && publicNames.has(r.name.toLowerCase())).map((r) => r.name),
-  );
+  // A repo named as made public must be public now, with its own row by that name, and its old label gone. Only a
+  // collected public repo's name counts: a named private repo's, or a held-back one's, isn't among them.
+  const publicRows = new Set(file.repos.filter((r) => publicNames.has(r.name.toLowerCase())).map((r) => r.name));
   if ((file.visibility?.madePublic ?? []).some((repo) => !publicRows.has(repo.name) || labelsSeen.has(repo.number))) {
     add("visibility-not-public");
   }

@@ -149,7 +149,7 @@ describe("readRun and the widening gate", () => {
 describe("readRun and the last publish", () => {
   const repo = { id: "R_kgDOsecret", name: "octo-cat/was-public", private: true, groups: [] };
   const lastPublish = {
-    repos: [{ key: "r1", kind: "public" as const, name: "octo-cat/was-public" }],
+    repos: [{ key: "r1", kind: "public" as const, name: "octo-cat/was-public", id: "R_kgDOsecret" }],
     anonymousRows: [],
   };
 
@@ -170,7 +170,8 @@ describe("readRun and the last publish", () => {
       approveWidening: true,
       activity: { repos: [{ ...repo, privateOnGitHub: true }], days: [] },
     });
-    expect(result.ok && JSON.parse(result.files[0]?.text ?? "{}")).not.toHaveProperty("visibility");
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(JSON.parse(result.files[0]?.text ?? "{}")).not.toHaveProperty("visibility");
   });
 });
 

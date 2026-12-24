@@ -421,12 +421,14 @@ can't be left out yet, since every token can read all public repos. Repos no sou
   row's `show` before approving the first run after updating. Opting a repo in publishes its whole history.
 - Every other private repo has no row of its own.
 - When a repo's visibility changes on GitHub, the next run says so in the file's `visibility` (from schema version
-  0.10.0). A repo that was "Private project N" in the last publish and is now public and shown by name is listed with
-  its number and its name: that spells out, in the current file, a link the tallied branch's older files already
-  allow, and it stays in that history. A repo the last publish showed as public that GitHub now says is private is
-  only counted, never named, which still tells anyone reading that it went private rather than being deleted. A repo
-  made public that had no anonymous row isn't listed. The rules are in the header of
-  `packages/core/src/publish/visibility.ts`.
+  0.10.0; the first run after updating to it lists nothing, as it can't read the older file). A repo that was "Private
+  project N" in the last publish and is now public and shown by name is listed with its number and its name: that
+  spells out, in the current file, a link the `tallied` branch's older files already allow, and it stays in that
+  history. A repo the last publish showed as public that GitHub now says is private is only counted, never named in
+  `visibility`, which still tells anyone reading that it went private rather than being deleted (if you name it in
+  `named.repos`, it's shown by name anyway). Each public repo's entry carries its node ID, which isn't secret, so the
+  next run matches by ID: a deployed file can't make the count answer for a guessed name. A repo made public that had
+  no anonymous row isn't listed. The rules are in the header of `packages/core/src/publish/visibility.ts`.
 - Language names come from GitHub Linguist's list; anything else is published as Other, so a project- or client-named
   file extension is never published as a language. A language Linguist puts in a group counts as that group, as GitHub's
   own language statistics count it: TSX as TypeScript, JSON with Comments as JSON.

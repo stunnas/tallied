@@ -433,10 +433,13 @@ describe("reach, releases and test lines", () => {
       key: "r1",
       kind: "public",
       name: "octo-cat/site",
+      id: ID.pub,
       stars: 101,
       forks: 202,
       created: "2025-06-11",
     });
+    // A named private repo's entry never carries its ID: tallied.yml lists it, and the file needn't repeat it.
+    expect(out.repos.find((r) => r.key === "r2")).not.toHaveProperty("id");
     expect(out.repos.find((r) => r.key === "r2")).toMatchObject({
       kind: "named",
       stars: 1101,
@@ -472,7 +475,12 @@ describe("reach, releases and test lines", () => {
   test("leaves out followers and a repo's reach when the source didn't give them", () => {
     const out = publish(collected(REPOS, tested), cfg);
     expect(out).not.toHaveProperty("followers");
-    expect(out.repos.find((r) => r.key === "r1")).toEqual({ key: "r1", kind: "public", name: "octo-cat/site" });
+    expect(out.repos.find((r) => r.key === "r1")).toEqual({
+      key: "r1",
+      kind: "public",
+      name: "octo-cat/site",
+      id: ID.pub,
+    });
   });
 
   test("adds up releases and test lines in group rows, and leaves them out of a row with none", () => {

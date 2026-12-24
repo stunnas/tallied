@@ -193,7 +193,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 999,
-                "description": "The N in \"Private project N\", unique within the config, so the label stays on its repo."
+                "description": "The N of the \"Private project N\" row it had in the last publish."
               },
               "name": {
                 "type": "string",
@@ -210,7 +210,7 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5000,
-          "description": "How many repos the last publish showed by name as public that GitHub now says are private: a count, never a name."
+          "description": "How many repos the last publish listed as public, by node ID, that GitHub now says are private: a count, never a name."
         }
       },
       "additionalProperties": false,
@@ -268,6 +268,11 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$",
                 "description": "A repository as owner/name."
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+                "description": "A public repo's node ID, which isn't secret: the next run tells by it whether this repo has gone private since. Never present on a named private repo's entry."
               },
               "stars": {
                 "type": "integer",

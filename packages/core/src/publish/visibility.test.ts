@@ -11,17 +11,18 @@ const D = "2026-03-02";
 const ROW = { id: ID.anon, number: 2 };
 const cfg = config({ private: { anonymousRows: [ROW] } });
 const ANON: DataFileRepo = { key: "r2", kind: "anonymous", name: "Private project 2" };
-const SITE: DataFileRepo = { key: "r1", kind: "public", name: "octo-cat/site" };
+const SITE: DataFileRepo = { key: "r1", kind: "public", name: "octo-cat/site", id: ID.pub };
 
-/** The last publish: the site by name and the anonymous repo as Private project 2. */
+/** The last publish: the site by name, with its ID, and the anonymous repo as Private project 2. */
 const last: LastPublish = { repos: [SITE, ANON], anonymousRows: [ROW] };
 
-function run(anonPrivate: boolean, sitePrivate: { private: boolean; privateOnGitHub?: boolean }, from = last) {
+function run(anonPrivate: boolean, site: { private: boolean; privateOnGitHub?: boolean; id?: string }, from = last) {
+  const siteId = site.id ?? ID.pub;
   const repos = [
-    { ...repo(ID.pub, "octo-cat/site", sitePrivate.private, ["Studio"]), ...sitePrivate },
+    { ...repo(siteId, "octo-cat/site", site.private, ["Studio"]), ...site, id: siteId },
     repo(ID.anon, "octo-cat/anon-app", anonPrivate, ["Studio"]),
   ];
-  const c = collected(repos, [day(D, ID.pub, 1), day(D, ID.anon, 2)]);
+  const c = collected(repos, [day(D, siteId, 1), day(D, ID.anon, 2)]);
   const file = publish(c, cfg, from);
   return { c, file };
 }
@@ -59,20 +60,70 @@ describe("visibility changes since the last publish", () => {
     );
   });
 
-  test("a repo the last publish showed by name and GitHub now says is private is counted, never named", () => {
+  test("a repo the last publish listed as public, by its ID, that GitHub now says is private is counted, never named", () => {
     const { c, file } = run(true, { private: true, privateOnGitHub: true });
     expect(file.visibility).toEqual({ madePublic: [], madePrivate: 1 });
     const text = JSON.stringify(file);
     expect(text).not.toContain("octo-cat/site");
+    expect(text).not.toContain(ID.pub);
     expect(leaks(c, file)).toEqual([]);
   });
 
-  test("names are compared without case, and a source that doesn't say falls back to the run's own flag", () => {
-    const upper: LastPublish = { repos: [{ ...SITE, name: "Octo-Cat/Site" }, ANON], anonymousRows: [ROW] };
-    expect(run(true, { private: true }, upper).file.visibility).toEqual({ madePublic: [], madePrivate: 1 });
+  test("a source that doesn't say what GitHub says falls back to the run's own flag", () => {
+    expect(run(true, { private: true }).file.visibility).toEqual({ madePublic: [], madePrivate: 1 });
   });
 
   test("a public repo held back because its owner isn't shown isn't counted as made private", () => {
     expect(run(true, { private: true, privateOnGitHub: false }).file).not.toHaveProperty("visibility");
+  });
+
+  test("a last publish listing a name with no ID, or a guessed name, learns nothing about private repos", () => {
+    const byName: LastPublish = {
+      repos: [{ key: "r1", kind: "public", name: "octo-cat/site" }, ANON],
+      anonymousRows: [ROW],
+    };
+    expect(run(true, { private: true, privateOnGitHub: true }, byName).file).not.toHaveProperty("visibility");
+    const guessed: LastPublish = {
+      repos: [{ key: "r1", kind: "public", name: "octo-cat/site", id: "R_kgDOguess1" }, ANON],
+      anonymousRows: [ROW],
+    };
+    expect(run(true, { private: true, privateOnGitHub: true }, guessed).file).not.toHaveProperty("visibility");
+  });
+
+  test("a public repo deleted and made again as private under its name isn't counted: its ID is new", () => {
+    expect(run(true, { private: true, privateOnGitHub: true, id: "R_kgDOremade" }).file).not.toHaveProperty(
+      "visibility",
+    );
+  });
+
+  test("several at once: made public in number order, beside a count of those made private", () => {
+    const rows = [
+      { id: ID.p2, number: 7 },
+      { id: ID.p1, number: 3 },
+    ];
+    const both = config({ private: { anonymousRows: rows } });
+    const before: LastPublish = {
+      repos: [
+        SITE,
+        { key: "r2", kind: "anonymous", name: "Private project 3" },
+        { key: "r3", kind: "anonymous", name: "Private project 7" },
+      ],
+      anonymousRows: rows,
+    };
+    const now = collected(
+      [
+        { ...repo(ID.pub, "octo-cat/site", true, ["Studio"]), privateOnGitHub: true },
+        repo(ID.p1, "octo-cat/first", false, ["Studio"]),
+        repo(ID.p2, "octo-cat/second", false, ["Studio"]),
+      ],
+      [day(D, ID.pub, 1), day(D, ID.p1, 1), day(D, ID.p2, 1)],
+    );
+    expect(publish(now, both, before).visibility).toEqual({
+      madePublic: [
+        { number: 3, name: "octo-cat/first" },
+        { number: 7, name: "octo-cat/second" },
+      ],
+      madePrivate: 1,
+    });
   });
 });

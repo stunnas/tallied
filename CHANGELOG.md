@@ -15,8 +15,8 @@ by `bun run release` from its commits.
 
 - The data file lists the repos whose visibility changed on GitHub since the last publish, in `visibility`: a
   "Private project N" that's now public and shown by name, by its number and name, and how many repos the last
-  publish showed as public that are now private, never by name. The README's "Private work" says what that tells a
-  reader. The dashboard shows it in a coming release ([#146](https://github.com/stunnas/tallied/pull/146))
+  publish showed as public that are now private, never by name. Each public repo's entry now carries its node ID, which
+  the next run matches by. The README's "Private work" says what that tells a reader. The dashboard shows it in a coming release ([#146](https://github.com/stunnas/tallied/pull/146))
 
 ### Update
 

@@ -30,6 +30,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });
+  deployed = approvedFile;
 });
 
 /** The data file an approved run deploys: the baseline that approves source s1, showing octo-cat/tool by name. */
@@ -48,6 +49,9 @@ async function approvedFile(): Promise<string> {
   return result.files[0]?.text ?? "";
 }
 
+/** The file the Pages site serves: the approved one, unless a test deploys another. */
+let deployed: () => Promise<string> = approvedFile;
+
 type Site = "deployed" | "no-pages" | "broken";
 
 function fakeFetch(site: Site): typeof fetch {
@@ -58,7 +62,7 @@ function fakeFetch(site: Site): typeof fetch {
       if (site === "broken") return new Response("", { status: 502 });
       return Response.json({ html_url: SITE });
     }
-    if (url.startsWith(`${SITE}tallied.json`)) return new Response(await approvedFile());
+    if (url.startsWith(`${SITE}tallied.json`)) return new Response(await deployed());
     throw new TypeError("fetch failed");
   }) as typeof fetch;
 }
@@ -337,6 +341,32 @@ describe("main read", () => {
     expect(JSON.stringify(written)).not.toContain("octo-cat/tool");
     // Unchanged, the same repos say nothing about visibility.
     expect((await read("deployed")).written).not.toHaveProperty("visibility");
+  });
+
+  test("the deployed file's anonymous rows reach the data file: one whose repo is now public is listed by name", async () => {
+    const withRow = `${CONFIG}private:\n  anonymousRows:\n    - id: R_kgDOpublic1\n      number: 4\n`;
+    await writeFile(join(root, "tallied.yml"), withRow);
+    const base = fakeCollect([]);
+    // The deployed file showed octo-cat/tool as Private project 4, from when it was private.
+    deployed = async () => {
+      const repos = (await base({} as CollectInput)).repos.map((r) =>
+        r.name === "octo-cat/tool" ? { ...r, private: true, privateOnGitHub: true } : r,
+      );
+      const result = await readRun({
+        configText: withRow,
+        configName: "tallied.yml",
+        now: new Date("2026-12-01T06:00:00Z"),
+        talliedOwner: "octo-cat",
+        approved: undefined,
+        approveWidening: true,
+        activity: activityOf({ repos, days: [] }),
+      });
+      if (!result.ok) throw new Error(result.problems.join("\n"));
+      return result.files[0]?.text ?? "";
+    };
+    const { error, written } = await read("deployed");
+    expect(error).toBeUndefined();
+    expect(written.visibility).toEqual({ madePublic: [{ number: 4, name: "octo-cat/tool" }], madePrivate: 0 });
   });
 
   test("says in the summary when the sources left contributions elsewhere out", async () => {

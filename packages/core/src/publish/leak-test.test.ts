@@ -311,6 +311,11 @@ describe("checkShape catches a file with the wrong shape", () => {
       "visibility-not-public",
     ],
     [
+      "a named private repo named as made public, though it has its own row",
+      (f) => ({ ...f, visibility: { madePublic: [{ number: 5, name: "octo-cat/named-app" }], madePrivate: 0 } }),
+      "visibility-not-public",
+    ],
+    [
       "a repo named as made public under a number an anonymous row still uses",
       (f) => ({ ...f, visibility: { madePublic: [{ number: 1, name: "octo-cat/site" }], madePrivate: 0 } }),
       "visibility-not-public",
@@ -319,6 +324,28 @@ describe("checkShape catches a file with the wrong shape", () => {
 
   test.each(cases)("%s", (_, change, rule, cfgFor = cfg) => {
     expect(checkShape(c, cfgFor, change(file as DataFile)).map((v) => v.rule)).toEqual([rule]);
+  });
+
+  test("a private repo given a public row and named as made public breaks the visibility rule too", () => {
+    const forged: DataFile = {
+      ...file,
+      repos: [...file.repos, { key: "r9", kind: "public", name: "acme/alpha" }],
+      visibility: { madePublic: [{ number: 5, name: "acme/alpha" }], madePrivate: 0 },
+    };
+    expect(checkShape(c, cfg, forged).map((v) => v.rule)).toContain("visibility-not-public");
+  });
+
+  test("a public repo held back because its owner isn't shown, named as made public, breaks the rule", () => {
+    const heldBack = collected(
+      [...REPOS, { ...repo("R_kgDOheld01", "acme/open-tool", true, ["Client"]), privateOnGitHub: false }],
+      DAYS,
+    );
+    const named: DataFile = {
+      ...file,
+      repos: [...file.repos, { key: "r9", kind: "public", name: "acme/open-tool" }],
+      visibility: { madePublic: [{ number: 5, name: "acme/open-tool" }], madePrivate: 0 },
+    };
+    expect(checkShape(heldBack, cfg, named).map((v) => v.rule)).toContain("visibility-not-public");
   });
 
   test("the publisher's own counts-only rows really have no lines fields", () => {

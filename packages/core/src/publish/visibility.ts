@@ -1,13 +1,17 @@
-// Which repos changed visibility on GitHub since the last publish, for the line above What strangers see on the
-// dashboard. The run compares what it collected with the data file it last deployed to Pages (the baseline, which is
-// untrusted input, so it only ever narrows what's said):
-// - made public: a repo that was an anonymous row ("Private project N") in that file and is shown by name in this one.
-//   Its number and name are published together, which the tallied branch's history already lets anyone work out; a
-//   repo that's public but still held back (a source owner who isn't shown) isn't shown by name, so isn't named here.
-// - made private: a repo that file showed by name as public that GitHub now says is private. Only the count is
-//   published: the dashboard shows no private names. A repo held back because its owner left named.owners isn't
-//   private on GitHub, so it doesn't count, and one that's gone or wasn't collected can't be told apart, so neither
-//   does.
+// Which repos changed visibility on GitHub since the last publish, for the dashboard, which shows it in a coming
+// release. The run compares what it collected with the data file it last deployed to Pages (the baseline), which is
+// untrusted input:
+// - made public: a repo that was an anonymous row ("Private project N") in that file and is shown by name in this one,
+//   listed with its number and name. The name comes from this run, never the baseline, and a repo that's public but
+//   still held back (a source owner who isn't shown) isn't shown by name, so isn't named here. The pairing is only as
+//   true as the baseline's labels: a forged file can pair a public repo with a wrong number, though not reveal more.
+//   The tallied branch's history already lets anyone work out the true pairing.
+// - made private: a repo that file listed as public, by its node ID, that GitHub now says is private; only the count
+//   is published, as the dashboard shows no private names. Matching by ID, not name, means a forged file listing
+//   guessed names learns nothing, and a public repo deleted and made again as private under its name isn't counted. A
+//   repo held back because its owner left named.owners isn't private on GitHub, so it doesn't count, and one that's
+//   gone or wasn't collected can't be told apart, so neither does.
+// A file from before schema version 0.10.0 can't be read, so the first run after that update lists nothing.
 import type { DataFile, DataFileRepo } from "../schema/data-file.ts";
 import { anonymousLabel } from "../schema/fields.ts";
 import type { Collected } from "./collected.ts";
@@ -29,17 +33,15 @@ export function visibilityChanges(
 ): VisibilityChanges | undefined {
   if (last === undefined) return undefined;
   const wasAnonymous = new Set(last.repos.filter((r) => r.kind === "anonymous").map((r) => r.name));
-  const reposById = new Map(collected.repos.map((r) => [r.id, r]));
   const madePublic = last.anonymousRows
-    .filter((row) => wasAnonymous.has(anonymousLabel(row.number)) && exposure.shown.get(row.id)?.kind === "public")
     .flatMap((row) => {
-      const repo = reposById.get(row.id);
-      return repo === undefined ? [] : [{ number: row.number, name: repo.name }];
+      const shown = exposure.shown.get(row.id);
+      return wasAnonymous.has(anonymousLabel(row.number)) && shown?.kind === "public"
+        ? [{ number: row.number, name: shown.name }]
+        : [];
     })
     .sort((a, b) => a.number - b.number);
-  const wasPublic = new Set(last.repos.filter((r) => r.kind === "public").map((r) => r.name.toLowerCase()));
-  const madePrivate = collected.repos.filter(
-    (r) => (r.privateOnGitHub ?? r.private) && wasPublic.has(r.name.toLowerCase()),
-  ).length;
+  const wasPublic = new Set(last.repos.flatMap((r) => (r.kind === "public" && r.id !== undefined ? [r.id] : [])));
+  const madePrivate = collected.repos.filter((r) => (r.privateOnGitHub ?? r.private) && wasPublic.has(r.id)).length;
   return madePublic.length === 0 && madePrivate === 0 ? undefined : { madePublic, madePrivate };
 }
