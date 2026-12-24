@@ -2,8 +2,9 @@
 // approved settings in tallied.json, which leave out repos you don't own, lines in shared commits and excluded paths.
 // Signed in, the owner's tallied.yml, read from GitHub, opens as a draft here: each edit goes through
 // core's editConfig, so the rest of the file stays as written, and each result is checked by core's readConfig, the
-// reader the run uses. The draft lives in the page's memory only, across its pages: Discard, a reload or closing the
-// tab drops it.
+// reader the run uses. The draft lasts across the dashboard's pages and a reload: app.tsx keeps it in this tab's
+// session storage (settings-store.ts), from which reopenDraft opens it again. Discard, signing out or closing the tab
+// drops it; a duplicated tab copies it, as settings-store.ts says. Each edit keeps the text before it, so Undo can step back, until Save or Discard.
 import type { DataFile, Issue, ResolvedConfig } from "@tallied/core";
 // Straight from their files, not core's index, so tallied.yml's reader and the YAML library it brings go in
 // settings.js only: through the index, the build would put them in the script every page loads.
@@ -18,6 +19,8 @@ export interface Draft {
   readonly original: string;
   /** The draft's text. */
   readonly text: string;
+  /** The texts before each edit, oldest first, for Undo: emptied by Save, and gone with the draft on Discard. */
+  readonly history: readonly string[];
   /** The text's problems, by readConfig; empty when it's a valid config. */
   readonly issues: readonly Issue[];
   /** The latest text that was valid, as readConfig resolves it: what the sections show while the text has problems. */
@@ -39,7 +42,51 @@ export type Opened = { readonly ok: true; readonly draft: Draft } | { readonly o
 export function openDraft(text: string): Opened {
   const read = readConfig(text);
   if (!read.ok) return { ok: false, issues: read.issues };
-  return { ok: true, draft: { opened: read.value, original: text, text, issues: [], config: read.value } };
+  return { ok: true, draft: { opened: read.value, original: text, text, history: [], issues: [], config: read.value } };
+}
+
+/**
+ * A draft as kept in session storage (settings-store.ts): its texts only, which reopenDraft checks again with the run's
+ * reader.
+ */
+export type KeptDraft = Pick<Draft, "original" | "text" | "history" | "saved">;
+
+/** How many edits Undo can step back through; older ones are dropped. */
+export const HISTORY_LIMIT = 100;
+
+/**
+ * Opens a kept draft again (settings-store.ts): its file as opened, its text and its history. None when the file as
+ * opened no longer opens, as after the run's checks change. The sections show the newest valid text: the draft's own,
+ * or, while it has problems, the latest in its history the run would take, else the file as opened.
+ */
+export function reopenDraft(kept: KeptDraft): Draft | undefined {
+  const opened = openDraft(kept.original);
+  if (!opened.ok) return undefined;
+  const history = kept.history.slice(-HISTORY_LIMIT);
+  const at = withText({ ...opened.draft, history }, kept.text, [...history].reverse());
+  return kept.saved === undefined ? at : { ...at, saved: kept.saved };
+}
+
+/**
+ * The draft at `text`, its config the text's or, while the run would refuse it, the first of `earlier` it would take,
+ * else the file as opened: only once the history's limit has dropped every valid text before it, which is rare.
+ */
+function withText(draft: Draft, text: string, earlier: readonly string[]): Draft {
+  const read = readConfig(text);
+  if (read.ok) return { ...draft, text, issues: [], config: read.value };
+  for (const before of earlier) {
+    const valid = readConfig(before);
+    if (valid.ok) return { ...draft, text, issues: read.issues, config: valid.value };
+  }
+  return { ...draft, text, issues: read.issues, config: draft.opened };
+}
+
+/** The draft one edit back: the text before the last edit, with the history that had then. None to undo: as it was. */
+export function undoDraft(draft: Draft): Draft {
+  const before = draft.history.at(-1);
+  if (before === undefined) return draft;
+  const history = draft.history.slice(0, -1);
+  return withText({ ...draft, history }, before, [...history].reverse());
 }
 
 /**
@@ -50,8 +97,11 @@ export function openDraft(text: string): Opened {
 export function editDraft(draft: Draft, edits: readonly ConfigEdit[]): Draft {
   const text = editConfig(draft.text, edits);
   if (text === undefined || text === draft.text) return draft;
+  const history = [...draft.history, draft.text].slice(-HISTORY_LIMIT);
   const read = readConfig(text);
-  return read.ok ? { ...draft, text, issues: [], config: read.value } : { ...draft, text, issues: read.issues };
+  return read.ok
+    ? { ...draft, text, history, issues: [], config: read.value }
+    : { ...draft, text, history, issues: read.issues };
 }
 
 /**

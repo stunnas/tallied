@@ -686,8 +686,11 @@ Signed out, it's read-only: what your site publishes, with what it doesn't publi
 shared commits, excluded paths) marked so, and nothing a visitor brings can change it. Signed in
 ([The sign-in Worker](#the-sign-in-worker)), it reads your real `tallied.yml` from GitHub into a draft: each edit goes
 through core's `editConfig`, which changes a field and keeps the rest of the file's comments, key order, quoting,
-indentation and line endings, and is checked by `readConfig`, the reader the run uses. **Discard** shows once there's something to discard, and
-reads the file again. **Review and save** says what changes in words first, by Settings' own names ("Time zone America/New_York →
+indentation and line endings, and is checked by `readConfig`, the reader the run uses. The draft, with each edit
+before it, is kept in that tab's session storage, so a reload opens it again without reading GitHub; **Undo** steps
+back one edit at a time until you save. **Discard** shows once there's something to discard, and
+reads the file again; Discard, signing out or a new sign-in drops the kept draft. Where the screen is wide and tall
+enough, the heading, its buttons and the section list stay put and only the open section scrolls. **Review and save** says what changes in words first, by Settings' own names ("Time zone America/New_York →
 Europe/Berlin"), then shows the lines: only the changes with a few lines around them, or the whole file; in one column
 or, on a wide screen, side by side; with only the words that changed marked within a changed line. **Save as pull
 request** commits the draft to a new `tallied-settings-…` branch and opens a pull
@@ -742,7 +745,8 @@ logos, and saying so when a card can't be drawn or its script can't load, Settin
 paste, the widths, its script loaded only there and a fallback when it can't load), signing in to Settings (on a fake
 `github.io` address with GitHub mocked: no Sign in without a Worker, none kept in a framed page, a page opened by
 another or a browser that blocks storage (which says why it can't sign in), Sign in leaving with a one-time code the
-tab keeps, no token taken from a sign-in the tab didn't start, the draft, its edits,
+tab keeps, no token taken from a sign-in the tab didn't start, the draft, its edits, the draft and Undo kept through
+a reload (and dropped by Discard, Sign out, an ended sign-in or a new one), Settings fitting a wide window,
 GitHub's failures, Sign out with the answers that come back after it, and Review and save: offered only for a changed
 draft the run would take, Discard only with something to discard, the changes in words and marked word by word, the
 whole file and side by side, one column and wrapped on a phone, saving as a pull request on a new branch, refusing a file changed on GitHub
@@ -800,7 +804,7 @@ default branch through GitHub's API and opens it as a draft, checked as the run 
 first and refuses if it changed on GitHub since it was opened, so it never undoes someone else's edit; then it makes
 a branch, commits the draft to it and opens a pull request, deleting the branch again if a later step fails (or,
 when that fails too, naming it so you can delete it). The sign-in App needs Contents and Pull requests write on
-the repo for that, and Metadata read. Sign out forgets the token in that tab; it still works at GitHub until it
+the repo for that, and Metadata read. Sign out forgets the token in that tab, and the draft kept beside it; the token still works at GitHub until it
 expires, at most 8 hours, and a save already under way still finishes and opens its pull request. Settings knows the repo only on a `github.io` address.
 
 Signed in, the Overview also lists the changes in your default branch's `tallied.yml` that wait for your approval
@@ -817,7 +821,8 @@ the Actions tab instead.
 What the page can't guard against:
 
 - Every Pages site on your account shares the `<you>.github.io` origin, so a script on any of them could read the
-  token from that tab, or start a sign-in of its own and read the token it brings back. Sign-in is only as safe as
+  token from that tab, and Settings' draft kept beside it, or start a sign-in of its own and read the token it brings
+  back. Sign-in is only as safe as
   every Pages site on your account.
 - The browser loaded the address with the token in it, so its own history may keep that address until you clear it.
 

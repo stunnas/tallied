@@ -5,11 +5,14 @@ import {
   changed,
   draftShown,
   editDraft,
+  HISTORY_LIMIT,
   messageOf,
   openDraft,
   openedShown,
   placeOf,
   publishedShown,
+  reopenDraft,
+  undoDraft,
 } from "./settings-draft.ts";
 
 // A tallied.yml as an owner keeps it: a comment, a time zone, shared-commit lines and two excluded paths.
@@ -88,6 +91,78 @@ describe("editDraft", () => {
     const draft = opened();
     expect(editDraft(draft, [{ path: ["cards", "preset", "x"], value: 1 }])).toBe(draft);
     expect(editDraft(draft, [{ path: ["exclude", 5], value: "dist/**" }])).toBe(draft);
+  });
+});
+
+describe("Undo", () => {
+  test("each edit keeps the text before it, and Undo steps back through them in turn", () => {
+    const one = editDraft(opened(), [{ path: ["coAuthoredLines"], value: "full" }]);
+    const two = editDraft(one, [{ path: ["timezone"], value: "Europe/Berlin" }]);
+    expect(two.history).toEqual([FILE, one.text]);
+    const back = undoDraft(two);
+    expect(back.text).toBe(one.text);
+    expect(back.config.timezone).toBe("America/New_York");
+    expect(back.history).toEqual([FILE]);
+    const start = undoDraft(back);
+    expect(start.text).toBe(FILE);
+    expect(changed(start)).toBe(false);
+    expect(undoDraft(start)).toBe(start);
+  });
+
+  test("an edit that changes nothing adds nothing to undo", () => {
+    expect(editDraft(opened(), [{ path: ["coAuthoredLines"], value: "split" }]).history).toEqual([]);
+  });
+
+  test("undoing back to a text the run would refuse shows it with its issues and the last valid settings", () => {
+    const bad = editDraft(opened(), [{ path: ["cards", "preset"], value: "neon" }]);
+    const after = editDraft(bad, [{ path: ["coAuthoredLines"], value: "full" }]);
+    const back = undoDraft(after);
+    expect(back.text).toBe(bad.text);
+    expect(back.issues.map((issue) => issue.path)).toEqual(["/cards/preset"]);
+    expect(back.config.coAuthoredLines).toBe("split");
+  });
+
+  test("keeps at most the newest edits", () => {
+    let draft = opened();
+    for (let i = 0; i <= HISTORY_LIMIT; i++) draft = editDraft(draft, [{ path: ["exclude"], value: [`p${i}/**`] }]);
+    expect(draft.history.length).toBe(HISTORY_LIMIT);
+    expect(draft.history[0]).not.toBe(FILE);
+  });
+});
+
+describe("reopenDraft", () => {
+  test("opens a kept draft as it was: its text, settings, history and the PR it was saved as", () => {
+    const edited = editDraft(opened(), [{ path: ["coAuthoredLines"], value: "full" }]);
+    const saved = { url: "https://github.com/octo-cat/stats/pull/7", text: edited.text };
+    const again = reopenDraft({ original: FILE, text: edited.text, history: edited.history, saved });
+    expect(again).toMatchObject({ text: edited.text, history: [FILE], issues: [], saved });
+    expect(again?.config.coAuthoredLines).toBe("full");
+    expect(again === undefined ? undefined : changed(again)).toBe(true);
+  });
+
+  test("a kept text the run would refuse opens with its issues, showing the newest valid settings before it", () => {
+    const good = editDraft(opened(), [{ path: ["coAuthoredLines"], value: "full" }]);
+    const bad = editDraft(good, [{ path: ["cards", "preset"], value: "neon" }]);
+    const again = reopenDraft({ original: FILE, text: bad.text, history: bad.history });
+    expect(again?.issues.map((issue) => issue.path)).toEqual(["/cards/preset"]);
+    expect(again?.config.coAuthoredLines).toBe("full");
+  });
+
+  test("keeps at most the newest edits of a kept history", () => {
+    const history = Array.from({ length: HISTORY_LIMIT + 1 }, (_, i) => `${FILE}# ${i}\n`);
+    const again = reopenDraft({ original: FILE, text: FILE, history });
+    expect(again?.history).toEqual(history.slice(1));
+  });
+
+  test("a kept text the run would refuse, with no valid text before it, shows the file as opened", () => {
+    const refused = FILE.replace("preset: ember", "preset: neon");
+    const again = reopenDraft({ original: FILE, text: refused, history: [refused] });
+    expect(again?.issues.map((issue) => issue.path)).toEqual(["/cards/preset"]);
+    expect(again?.config).toEqual(opened().opened);
+  });
+
+  test("none when the file as opened no longer opens", () => {
+    expect(reopenDraft({ original: "a: [1, 2", text: FILE, history: [] })).toBeUndefined();
   });
 });
 

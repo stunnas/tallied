@@ -38,6 +38,7 @@ import { useMedia } from "./media.ts";
 import { pill } from "./pill.ts";
 import type { Saving } from "./settings.tsx";
 import type { Draft } from "./settings-draft.ts";
+import { type KeptDraft, keepDraft, keptDraft } from "./settings-store.ts";
 import { forget, keptSession, loadSignIn, type Session, thisBrowser } from "./sign-in.ts";
 import { cardUrl, dataUrl, here, lookUrl, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
@@ -116,8 +117,16 @@ const HELP_FITS = {
   main: "help-fit:min-h-0 help-fit:flex-1",
 } as const;
 
+/** The same for Settings past the wide breakpoint where tall enough, whose open section then scrolls on its own. */
+const SETTINGS_FITS = {
+  page: "settings-fit:h-dvh",
+  frame: "settings-fit:h-full",
+  main: "settings-fit:min-h-0 settings-fit:flex-1",
+} as const;
+
 /** The classes that fit `page` to the window, for the pages that do. */
-const fitsOf = (page: Page) => (page === "studio" ? FITS : page === "help" ? HELP_FITS : undefined);
+const fitsOf = (page: Page) =>
+  page === "studio" ? FITS : page === "help" ? HELP_FITS : page === "settings" ? SETTINGS_FITS : undefined;
 
 /** The page's title, for the tab and the history entry. */
 const TITLES: Readonly<Record<Page, string>> = {
@@ -507,8 +516,9 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   const [alts, setAlts] = useState(NO_ALTS);
   const [page, setPage] = useState<Page>(() => pageOf(window.location.hash));
   const [look, setLook] = useState<LookLoaded | undefined>(undefined);
-  // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages; only this tab's
-  // memory holds it. Settings opens it once a signed-in owner's tallied.yml is read; Sign out drops it.
+  // Settings' draft of tallied.yml, kept here so it stays while the reader visits the other pages, and in this tab's
+  // session storage (settings-store.ts), so a reload keeps it too. Settings opens it once a signed-in owner's
+  // tallied.yml is read, or opens the kept one again; Discard and Sign out drop it, from storage too.
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   // Saving that draft (settings.tsx), kept here with it so it outlasts a visit to another page.
   const [saving, setSaving] = useState<Saving>("idle");
@@ -517,6 +527,32 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   // The owner's sign-in, kept in this tab (sign-in.ts), and where the sign-in Worker is, when the run published it.
   // The one just taken from the address counts even where storage kept the nonce but wouldn't take the session.
   const [session, setSession] = useState<Session | undefined>(() => signedIn ?? keptSession(thisBrowser()));
+  // The draft kept before a reload, for Settings to open again until a draft opens: after that, Discard reads GitHub's
+  // file. None without a sign-in, whose end removes it, and none for a sign-in just taken from the address: a new
+  // sign-in starts from GitHub's file.
+  const [keptAtStart] = useState<KeptDraft | undefined>(() => {
+    const storage = thisBrowser().storage;
+    if (session === undefined || signedIn !== undefined) {
+      keepDraft(storage, undefined);
+      return undefined;
+    }
+    return keptDraft(storage);
+  });
+  const kept = useRef(keptAtStart);
+  const readKept = useCallback(() => kept.current, []);
+  // Keeps the draft as it changes. A draft that goes (Discard, Sign out) is removed; until Settings has opened one,
+  // the kept draft stays for it to open.
+  const hadDraft = useRef(false);
+  useEffect(() => {
+    if (draft !== undefined) {
+      kept.current = undefined;
+      hadDraft.current = true;
+      keepDraft(thisBrowser().storage, draft);
+    } else if (hadDraft.current) {
+      hadDraft.current = false;
+      keepDraft(thisBrowser().storage, undefined);
+    }
+  }, [draft]);
   const [worker, setWorker] = useState<URL | undefined>(undefined);
   // The sign-in now, outside React's render, for Settings to check an answer from GitHub against when it arrives: one
   // asked for under a sign-in that has since ended (even by a Settings that has since closed) is dropped. Only Sign
@@ -525,6 +561,8 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
   const signOut = useCallback(() => {
     sessionNow.current = undefined;
     forget(thisBrowser().storage);
+    keepDraft(thisBrowser().storage, undefined);
+    kept.current = undefined;
     setSession(undefined);
     setDraft(undefined);
     setSaving("idle");
@@ -716,6 +754,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
                 <Settings
                   file={loaded.file}
                   draft={draft}
+                  kept={readKept}
                   onDraft={setDraft}
                   saving={saving}
                   onSaving={setSaving}

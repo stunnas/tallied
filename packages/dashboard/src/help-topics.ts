@@ -293,6 +293,10 @@ export const TOPICS: readonly Topic[] = [
             kind: "p",
             text: "GitHub's token for the sign-in App is kept in that browser tab for at most 8 hours, then you sign in again. Anything you saved is already a pull request, so none of it is lost.",
           },
+          {
+            kind: "p",
+            text: "Your unsaved edits are kept in that tab too, so a reload keeps them, and Undo steps back one edit at a time. Discard, signing out or the sign-in ending drops them.",
+          },
         ],
       },
       {
