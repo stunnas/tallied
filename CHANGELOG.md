@@ -21,6 +21,8 @@ by `bun run release` from its commits.
   removed one shows less. Signed out, the rows show by number only, never an ID
 - Settings and Approve and run check anonymous row numbers against the last publish, as the run does: a `tallied.yml`
   that reuses or drops a published number is a problem Save waits on, and Approve and run says the run would refuse it
+- Settings' text fields, the excluded paths' included, have an edge that stands 3:1 against the card, as WCAG asks of
+  a control
 
 ## v0.16.0
 

@@ -168,7 +168,11 @@ function RowItem({
               rows={marking.rows}
               onOpenStrangers={marking.onOpenStrangers}
             />
-            {why === undefined ? null : <span className="type-caption text-muted">{why}</span>}
+            {why === undefined ? null : (
+              <span id={`${marksId}-why`} className="type-caption text-muted">
+                {why}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -176,7 +180,8 @@ function RowItem({
         <button
           id={control("restore")}
           type="button"
-          aria-describedby={kinds.length > 0 ? marksId : undefined}
+          // Its marks, then what removing it did: "removed, 2 retired".
+          aria-describedby={kinds.length > 0 ? `${marksId} ${marksId}-why` : undefined}
           aria-label={`Restore ${name(row)}`}
           onClick={() => {
             onFocusTo(control("remove"));
@@ -244,7 +249,7 @@ function AddRow({
       ? "Every number is taken or retired, so no row can be added."
       : taken === 0
         ? "It becomes Private project 1."
-        : `It becomes Private project ${rows.next}: ${taken === 1 ? "number 1 is" : `numbers 1 to ${taken} are`} taken or retired, and a number is never used twice.`;
+        : `It becomes ${anonymousLabel(rows.next)}: ${taken === 1 ? "number 1 is" : `numbers 1 to ${taken} are`} taken or retired, and a number is never used twice.`;
   return (
     <form
       className="flex flex-col gap-3 border-t border-border py-5"

@@ -3,6 +3,7 @@
 // draft that changes only those has an empty list here, and the review says the lines of tallied.yml show what
 // changes. Every change
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
+import { anonymousLabel } from "@tallied/core";
 import type { Shown } from "./settings-draft.ts";
 import {
   COAUTHORED_LABELS,
@@ -84,7 +85,7 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   const rowWas = new Map(before.anonymousRows.map((row) => [row.number, row]));
   const rowIs = new Map(after.anonymousRows.map((row) => [row.number, row]));
   for (const row of after.anonymousRows) {
-    const name = `Private project ${row.number}`;
+    const name = anonymousLabel(row.number);
     const old = rowWas.get(row.number);
     if (old === undefined)
       changes.push({ name, from: undefined, to: rowLevelText(row), setting: "anonymous-row", number: row.number });
@@ -100,7 +101,7 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   for (const row of before.anonymousRows)
     if (!rowIs.has(row.number))
       changes.push({
-        name: `Private project ${row.number}`,
+        name: anonymousLabel(row.number),
         from: rowLevelText(row),
         to: undefined,
         setting: "anonymous-row",

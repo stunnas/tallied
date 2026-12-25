@@ -182,8 +182,8 @@ describe("ungatedMarks, privacy", () => {
     expect(ungatedMarks(row("counts"), row("lines"), at("everything")).map((m) => m.kind)).toEqual(["more"]);
     expect(waitingMarks(row("counts"), row("lines"), at("everything"))).toEqual([]);
     // Past what's approved: the run publishes it up to Lines without asking, and holds the rest for approval.
-    expect(ungatedMarks(row("counts"), row("everything"), at("lines")).map((m) => [m.kind, m.text])).toEqual([
-      ["more", "Private project 4: Counts to Lines, as already approved"],
+    expect(ungatedMarks(row("counts"), row("everything"), at("lines")).map((m) => [m.kind, m.text, m.number])).toEqual([
+      ["more", "Private project 4: Counts to Lines, as already approved", 4],
     ]);
     expect(waitingMarks(row("counts"), row("everything"), at("lines")).map((m) => m.setting)).toEqual([
       "anonymous-show",

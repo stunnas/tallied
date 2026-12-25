@@ -3532,6 +3532,11 @@ test.describe("Settings' marks and What strangers see", () => {
     await field.fill(ANON);
     await page.getByRole("button", { name: "Add row" }).click();
     await expect(page.getByRole("alert")).toHaveText("That repo is already Private project 1.");
+    // The same refusal again is a new alert, so a screen reader reads it again.
+    const first = await page.getByRole("alert").elementHandle();
+    await page.getByRole("button", { name: "Add row" }).click();
+    await expect.poll(() => first?.evaluate((element) => element.isConnected)).toBe(false);
+    await expect(page.getByRole("alert")).toHaveText("That repo is already Private project 1.");
     await expect(draftStatus(page)).toHaveText(/No changes/);
     // A new repo becomes Private project 2, waiting for approval, and the field is ready for another.
     await field.fill(NEW_ROW);
@@ -3554,6 +3559,9 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(one).toContainText("Shows less");
     await expect(one).toContainText("removed, 1 retired");
     await expect(one.getByRole("button", { name: "Restore Private project 1" })).toBeFocused();
+    await expect(one.getByRole("button", { name: "Restore Private project 1" })).toHaveAccessibleDescription(
+      /Shows less.*removed, 1 retired/,
+    );
     await expect(privacy).toContainText("1 row · number 1 retired");
     await expect(field).toHaveAccessibleDescription(/It becomes Private project 3/);
     await one.getByRole("button", { name: "Restore Private project 1" }).click();
@@ -3628,13 +3636,13 @@ test.describe("Settings' marks and What strangers see", () => {
     page,
   }) => {
     await onGithubIo(page);
-    await publishedRows(page, "lines", [2]);
+    await publishedRows(page, "lines", [3, 2]);
     await page.goto(`${GITHUB_IO}/dashboard/#settings`);
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
     await section(page, "Privacy").click();
     const privacy = page.getByRole("region", { name: "Privacy" });
     await expect(rowItem(page, "Private project 1")).toContainText("3 commits · 33 lines changed · shows Lines");
-    await expect(privacy).toContainText("1 row · number 2 retired");
+    await expect(privacy).toContainText("1 row · numbers 2 and 3 retired");
     await expect(privacy).toContainText("Sign in to add or remove rows");
     await expect(page.getByRole("textbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Remove|^Restore/ })).toHaveCount(0);

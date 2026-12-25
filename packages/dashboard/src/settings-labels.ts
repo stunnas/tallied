@@ -1,6 +1,7 @@
 // The words Settings shows its settings in, shared by its sections (settings-sections.tsx) and Review and save's
 // summary of what changes (settings-summary.ts), so the two always say the same.
 import { type AnonymousShowLevel, DEFAULTS, hourLabel, type ResolvedConfig } from "@tallied/core";
+import { plural as cardsPlural } from "@tallied/render-cards/words";
 
 /** Each setting's name, as its row in Settings shows it. */
 export const NAMES = {
@@ -47,9 +48,8 @@ export function hourText(hour: number | "default"): string {
   return hour === "default" ? `${hourLabel(DEFAULTS.scheduleHour)} (default)` : hourLabel(hour);
 }
 
-/** A count in words: "1 repo", "3 repos", "1,204 lines changed". */
-export const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
+/** A count in words, as the cards word theirs: "1 repo", "3 repos", "1,204 lines changed". */
+export const plural = (count: number, one: string, many = `${one}s`) => cardsPlural(count, one, many);
 
 /** A list in words: "1", "1 and 2", "1, 2 and 3". */
 export function listed(items: readonly string[]): string {

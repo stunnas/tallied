@@ -10,6 +10,7 @@
 import {
   ANONYMOUS_SHOW_LEVELS,
   type AnonymousShowLevel,
+  anonymousLabel,
   anonymousLabelNumber,
   type DataFile,
   MAX_ANONYMOUS_NUMBER,
@@ -121,8 +122,8 @@ export function idProblem(typed: string, rows: Rows, namedRepos: readonly string
   const row = rows.rows.find((each) => each.id === id);
   if (row !== undefined)
     return row.index === undefined
-      ? `That repo is Private project ${row.number}, removed in this draft. Restore it instead.`
-      : `That repo is already Private project ${row.number}.`;
+      ? `That repo is ${anonymousLabel(row.number)}, removed in this draft. Restore it instead.`
+      : `That repo is already ${anonymousLabel(row.number)}.`;
   if (namedRepos.includes(id))
     return "That repo is shown by name, in named repos. A repo is either named or anonymous.";
   if (rows.next === undefined) return `Every number up to ${MAX_ANONYMOUS_NUMBER} is taken or retired.`;

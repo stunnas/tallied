@@ -824,8 +824,9 @@ control, 28px tall, Where it shows as a popover that Escape closes and as a shee
 Done, the pull request's text by mark, and each change's mark in Review and save's Changes tab, whose two tabs a
 keyboard moves between) and What strangers see (its tabs by keyboard, Changes only, read-only and
 free of node IDs signed out, and the visibility line with Show), Privacy's anonymous rows (adding by ID at the next
-number, an ID refused for its form or as a row already, a row's level, Remove and Restore with their focus, saving,
-signed out with no node ID in the page, on a phone, and a dropped number as a problem), Approve and run on the
+number, an ID refused for its form or as a row already and the same refusal read again, a row's level marked on its
+own line, Remove and Restore with their focus, saving, the command copied or selected, signed out with no node ID in
+the page, on a phone, and a dropped number as a problem), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
 changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying
