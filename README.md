@@ -766,6 +766,14 @@ built into
 them, `site-index.html`, is published at the site's root as `index.html` instead: it sends the site's own address to
 `dashboard/`, with a link for a browser that doesn't follow the redirect.
 
+GitHub Pages lets a browser keep a file for up to ten minutes, so the dashboard asks for what it might otherwise mix
+across releases or runs by a version in the address, which Pages ignores. `index.html` loads its scripts and style
+sheets as `app.js?v=…`, and every script imports the others the same way, by its build's version, so a browser never
+pairs one release's scripts with another's. The cards and trophy tiles are asked for by the data file's `generatedAt`,
+so after a publish the page shows the cards that run drew beside the figures it worked out. The JSON files it reads
+(`tallied.json`, `cards/look.json`, `cards/README.md`, `sign-in.json`) are checked with GitHub on every load. The
+addresses a README links to stay as they are.
+
 Its browser tests (`packages/dashboard/e2e/`, `bun run e2e`) run Playwright in the installed Chrome against the built
 page, on a local copy of a Pages site: the figures, the stat deck's keyboard, focus and buttons, the Split tab, the
 Trophies tab's tiles and filters, the site's own address opening the dashboard, the Card studio drawing cards, stepping

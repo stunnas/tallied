@@ -26,6 +26,7 @@ import {
   roomyMedia,
   shadowCss,
   tailwindTheme,
+  versionedPage,
 } from "./build.ts";
 
 const BUILT = new URL("../../action/dist/dashboard/", import.meta.url);
@@ -350,4 +351,38 @@ test("theme.css has Signal's shadow steps for each mode, from the token file", (
       expect(css).toContain(`--elevation-${step}: ${shadowCss(mode, step)};`);
   }
   expect(shadowCss("dark", "2")).toBe("0px 4px 12px 0px rgb(0 0 0 / 0.5)");
+});
+
+describe("each release's files, by version", () => {
+  const page = readFileSync(new URL("index.html", BUILT), "utf8");
+  const app = readFileSync(new URL("app.js", BUILT), "utf8");
+  const versionOf = (text: string, name: string) =>
+    [...text.matchAll(new RegExp(`${name.replaceAll(".", "\\.")}\\?v=([0-9a-f]{12})`, "g"))].map((m) => m[1]);
+
+  test("index.html asks for its scripts by the version app.js imports them by, and its style sheets by theirs", () => {
+    const scripts = [...versionOf(page, "app.js"), ...versionOf(page, "shared.js")];
+    expect(scripts).toHaveLength(2);
+    // The page's preload of shared.js is the very address app.js imports, so it's fetched once.
+    expect(new Set([...scripts, ...versionOf(app, "shared.js")]).size).toBe(1);
+    for (const sheet of ["app.css", "theme.css", "fonts.css"])
+      expect([sheet, versionOf(page, sheet).length]).toEqual([sheet, 1]);
+    expect(page).not.toMatch(/(href|src)="[a-z]+\.(js|css)"/);
+  });
+
+  test("every script asks for the others by the same version", () => {
+    const versions = new Set<string>();
+    for (const file of ["app.js", "shared.js", "settings.js", "studio.js", "help.js", "backdrop.js", "controls.js"]) {
+      const text = readFileSync(new URL(file, BUILT), "utf8");
+      for (const name of ["shared.js", "settings.js", "studio.js", "help.js", "backdrop.js", "controls.js"])
+        for (const version of versionOf(text, name)) versions.add(version ?? "");
+      // No import of a fixed name without its version.
+      expect([file, text.match(/"\.\/(shared|settings|studio|help|backdrop|controls)\.js"/)]).toEqual([file, null]);
+    }
+    expect(versions.size).toBe(1);
+  });
+
+  test("a page that doesn't load a file once fails the build", () => {
+    const sheets = new Map([["app.css", "a{}"]]);
+    expect(() => versionedPage('<script src="app.js"></script>', "abc", sheets)).toThrow(/shared\.js once, not 0/);
+  });
 });

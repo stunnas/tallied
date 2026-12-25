@@ -47,7 +47,7 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
 export async function bundle(
   minify: boolean,
   constants: Readonly<Record<string, string | number>>,
-): Promise<Map<string, string>> {
+): Promise<{ readonly files: Map<string, string>; readonly version: string }> {
   const result = await Bun.build({
     entrypoints: [join(SOURCE, "main.tsx")],
     target: "browser",
@@ -115,15 +115,27 @@ export async function bundle(
     ...controls.map((chunk) => [chunk, "controls.js"] as const),
   ]);
   const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), fixed.get(chunk)] as const));
+  // Each import is asked for with this build's version in its query, so a browser that cached one release's scripts
+  // never pairs them with another's: the fixed names stay the same across releases, the version doesn't. Pages
+  // ignores the query.
+  const version = buildVersion([app, ...texts.values()]);
   const rename = (text: string) =>
-    [...names].reduce((out, [built, name]) => (name === undefined ? out : out.replaceAll(built, name)), text);
+    [...names].reduce(
+      (out, [built, name]) => (name === undefined ? out : out.replaceAll(built, `${name}?v=${version}`)),
+      text,
+    );
   const files = new Map([["app.js", rename(app)]]);
   for (const chunk of chunks) {
     const name = names.get(fileOf(chunk.path));
     if (name === undefined) throw new Error(`The dashboard's build lost the name of ${chunk.path}.`);
     files.set(name, rename(texts.get(chunk) ?? ""));
   }
-  return files;
+  return { files, version };
+}
+
+/** A short version for a build: the first 12 hex digits of the SHA-256 of what it made, in order. */
+export function buildVersion(texts: readonly string[]): string {
+  return new Bun.CryptoHasher("sha256").update(texts.join("\0")).digest("hex").slice(0, 12);
 }
 
 /**

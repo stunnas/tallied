@@ -9,6 +9,14 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.15.1
+
+### Fixed
+
+- The dashboard no longer shows a card or trophy tile cached from an earlier run beside the data file's newer figures:
+  it asks for each by the data file's publish time. Its scripts and style sheets are asked for by their build's
+  version, so a browser never pairs one release's scripts with another's for the ten minutes Pages lets it keep them
+
 ## v0.15.0
 
 ### Added

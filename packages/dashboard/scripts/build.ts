@@ -50,7 +50,7 @@ import {
 } from "@tallied/render-cards";
 import { markColors } from "@tallied/render-cards/mark-colors";
 import { MARK } from "../src/mark.ts";
-import { bundle, FONTS, fontManifest, shippedFonts, shippedLogos } from "./bundle.ts";
+import { buildVersion, bundle, FONTS, fontManifest, shippedFonts, shippedLogos } from "./bundle.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const PACKAGE = join(ROOT, "packages", "dashboard");
@@ -480,6 +480,29 @@ export function iconSvg(): string {
   ].join("\n");
 }
 
+/** The scripts index.html starts, which it asks for by the scripts' own version, as they ask for each other. */
+const PAGE_SCRIPTS = ["shared.js", "app.js"] as const;
+
+/**
+ * index.html with each file it loads asked for with its build's version, so a browser that cached an earlier
+ * release's script or style sheet fetches this one's: the scripts by the version their imports carry (bundle.ts), so
+ * the page's preload of shared.js is the same address app.js imports, and the style sheets by one of their own. Every
+ * name must be in the page once, or the build fails.
+ */
+export function versionedPage(html: string, scriptVersion: string, styleSheets: ReadonlyMap<string, string>): string {
+  const styleVersion = buildVersion([...styleSheets].map(([name, text]) => `${name}\n${text}`));
+  const versions = [
+    ...PAGE_SCRIPTS.map((name) => [name, scriptVersion] as const),
+    ...[...styleSheets.keys()].map((name) => [name, styleVersion] as const),
+  ];
+  return versions.reduce((out, [name, version]) => {
+    const attribute = new RegExp(`(href|src)="${name.replaceAll(".", "\\.")}"`, "g");
+    const found = out.match(attribute)?.length ?? 0;
+    if (found !== 1) throw new Error(`index.html should load ${name} once, not ${found} times.`);
+    return out.replace(attribute, `$1="${name}?v=${version}"`);
+  }, html);
+}
+
 export interface DashboardBuild {
   /** Each file by its name in dist/dashboard/, as text. */
   readonly files: ReadonlyMap<string, string>;
@@ -496,16 +519,19 @@ export async function buildDashboard(): Promise<DashboardBuild> {
     bundle(false, pageConstants(logos.byLanguage)),
     styles(),
   ]);
-  const files = new Map<string, string>([
-    ["index.html", readFileSync(join(PACKAGE, "index.html"), "utf8")],
-    ...shipped,
+  const styleSheets = new Map([
     ["app.css", css],
     ["theme.css", dashboardThemeCss()],
     ["fonts.css", fontsCss()],
+  ]);
+  const files = new Map<string, string>([
+    ["index.html", versionedPage(readFileSync(join(PACKAGE, "index.html"), "utf8"), shipped.version, styleSheets)],
+    ...shipped.files,
+    ...styleSheets,
     ["icon.svg", iconSvg()],
     ["site-index.html", readFileSync(join(PACKAGE, "site-index.html"), "utf8")],
     ...shippedFonts(),
     ...logos.files,
   ]);
-  return { files, unminified: [...readable.values()].join("\n"), logos: logos.byLanguage };
+  return { files, unminified: [...readable.files.values()].join("\n"), logos: logos.byLanguage };
 }

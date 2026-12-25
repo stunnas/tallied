@@ -7,7 +7,7 @@ import { TROPHY_CARDS, type TrophyCard } from "@tallied/core";
 import { CARD_TITLES } from "@tallied/render-cards/titles";
 import { useState } from "react";
 import { pill } from "./pill.ts";
-import { here, trophyUrl } from "./site.ts";
+import { here, published, trophyUrl } from "./site.ts";
 import type { TrophyEntry } from "./stats.ts";
 
 const STATES = ["All", "Earned", "Not yet"] as const;
@@ -19,7 +19,14 @@ const chip = (on: boolean) => pill(on, "px-4");
 /** Each filter's own group: a row of its own on a phone, side by side beside a pointer. */
 const GROUP = "flex min-w-0 basis-full flex-wrap items-center gap-2 wide:basis-auto";
 
-export function TrophyPanel({ entries }: { readonly entries: readonly TrophyEntry[] }) {
+export function TrophyPanel({
+  entries,
+  generatedAt,
+}: {
+  readonly entries: readonly TrophyEntry[];
+  /** When the data file was made, which the tiles are asked for by (site.ts's published). */
+  readonly generatedAt: string;
+}) {
   const [state, setState] = useState<(typeof STATES)[number]>("All");
   const [card, setCard] = useState<TrophyCard | typeof EVERY_CARD>(EVERY_CARD);
   const earned = entries.filter((e) => e.earned).length;
@@ -73,7 +80,7 @@ export function TrophyPanel({ entries }: { readonly entries: readonly TrophyEntr
           {shown.map((e) => (
             <li key={e.id} className="flex flex-col gap-2">
               <img
-                src={trophyUrl(here(), e.id).href}
+                src={published(trophyUrl(here(), e.id), generatedAt).href}
                 alt={e.alt}
                 loading="lazy"
                 className={`block h-auto w-full max-w-card-narrow ${e.earned ? "" : "unearned"}`}
