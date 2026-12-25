@@ -1107,6 +1107,8 @@ test.describe("the Card studio", () => {
   });
 });
 
+/** Review and save's tab of tallied.yml's lines, which the changed lines are on. */
+const linesTab = (page: Page) => page.getByRole("tab", { name: "Lines of tallied.yml" });
 const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
 /** Settings' sections, in the order its list shows them. */
 const SECTIONS = ["Sources", "Schedule", "Advanced", "What strangers see"] as const;
@@ -2545,6 +2547,7 @@ test.describe("accessibility checks", () => {
     const heading = page.getByRole("heading", { name: "Changes to tallied.yml" });
     await expect(heading).toBeFocused();
     // The added line, marked by name for a screen reader, with the lines around it and the rest folded away.
+    await linesTab(page).click();
     const diff = page.getByRole("list").filter({ hasText: "coAuthoredLines" });
     await expect(diff).toContainText("Added: coAuthoredLines: split");
     await expect(diff).toContainText("6 unchanged lines");
@@ -2793,6 +2796,7 @@ test.describe("accessibility checks", () => {
     const summary = page.getByRole("region", { name: "2 changes" });
     await expect(summary).toContainText("Lines in shared commitswas None→now Split");
     await expect(summary).toContainText("Time zonewas America/New_York→now Europe/Berlin");
+    await linesTab(page).click();
     const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
     // In the changed line, the shared "timezone: " and "/" aren't marked; the zone's words are, as deleted and inserted.
     await expect(lines.locator("del")).toHaveText(["America", "New_York"]);
@@ -2814,6 +2818,7 @@ test.describe("accessibility checks", () => {
     await signIn(page);
     await page.getByRole("radio", { name: "Split" }).click();
     await page.getByRole("button", { name: "Review and save" }).click();
+    await linesTab(page).click();
     const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
     await expect(lines).toContainText("6 unchanged lines");
     await page
@@ -2844,6 +2849,7 @@ test.describe("accessibility checks", () => {
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await section(page, "Sources").click();
     await page.getByRole("button", { name: "Review and save" }).click();
+    await linesTab(page).click();
     await page.getByRole("radiogroup", { name: "Show the lines" }).getByRole("radio", { name: "Split" }).click();
     const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
     const splitRow = lines.getByRole("listitem").filter({ hasText: "As opened: nothing" }).last();
@@ -2862,7 +2868,13 @@ test.describe("accessibility checks", () => {
     await page.getByRole("radio", { name: "Split" }).click();
     await page.getByRole("button", { name: "Review and save" }).click();
     await expect(page.getByRole("heading", { name: "Changes to tallied.yml" })).toBeFocused();
-    // The two toggles come first, one Tab stop each (the arrow keys move within one), then the lines.
+    // The tabs come first, one Tab stop, the arrow keys moving between them; then on the lines' tab, the two toggles,
+    // one Tab stop each, then the lines.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("tab", { name: /^Changes/ })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(linesTab(page)).toBeFocused();
+    await expect(linesTab(page)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Tab");
     await expect(page.getByRole("radio", { name: "Unified" })).toBeFocused();
     await page.keyboard.press("Tab");
@@ -3189,6 +3201,8 @@ test.describe("Settings' marks and What strangers see", () => {
       page.getByRole("status").filter({ hasText: "Shows less: Count repos you don't own turned off" }),
     ).toHaveCount(1);
     await expect(section(page, "What strangers see")).toContainText("1 change");
+    // Set apart by a line of its own: the button itself has no top border for its accent bar to meet.
+    expect(await section(page, "What strangers see").evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
     // Each mark is 28px tall beside a pointer, as its Where it shows button is.
     const where = page.getByRole("button", { name: "Where it shows: Count repos you don't own" });
     for (const box of [await page.getByText("Shows less", { exact: true }).boundingBox(), await where.boundingBox()])
@@ -3272,9 +3286,16 @@ test.describe("Settings' marks and What strangers see", () => {
     // The field for a new path changes nothing yet, so isn't described by the others' marks.
     await expect(page.getByLabel("A path to exclude")).toHaveAccessibleDescription("");
     await page.getByRole("button", { name: "Review and save" }).click();
-    const marked = page.getByRole("region", { name: "What strangers will see" });
-    await expect(marked).toContainText("Excluded paths: docs/** taken off, its lines count again");
-    await expect(marked).toContainText("Excluded paths: vendor/** added, its lines are left out");
+    // Each change in words carries its mark, and each mark's meaning is said once below them.
+    await expect(page.getByRole("tab", { name: /^Changes/ })).toHaveAttribute("aria-selected", "true");
+    const summary = page.getByRole("region", { name: /changes$/ });
+    const row = (path: string) => summary.getByRole("listitem").filter({ hasText: path });
+    await expect(row("docs/**")).toContainText("Removed");
+    await expect(row("docs/**")).toContainText("Shows more, no approval");
+    await expect(row("vendor/**")).toContainText("Added");
+    await expect(row("vendor/**")).toContainText("Shows less");
+    await expect(summary).toContainText("The next run publishes these without asking.");
+    await expect(summary).toContainText("Past days' files keep what they published");
     await page.getByRole("button", { name: "Save as pull request" }).click();
     await expect(page.getByText("Saved as a pull request.")).toBeVisible();
     const body = String(asked.saves.find((call) => call.path === "/pulls")?.body?.body);

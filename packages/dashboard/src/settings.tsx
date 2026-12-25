@@ -361,6 +361,22 @@ export default function Settings({
               Undo
             </button>
           )}
+          {reviewing && draft !== undefined ? (
+            // Back to the sections, in the heading's row with Save so both stay in view however long the review is.
+            <button
+              key="back"
+              type="button"
+              className={BUTTON}
+              aria-disabled={saving === "saving"}
+              onClick={() => {
+                if (saving === "saving") return;
+                setSaving("idle");
+                toHeading();
+              }}
+            >
+              Back to editing
+            </button>
+          ) : null}
           {draft === undefined || !changed(draft) ? null : (
             // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (a change
             // to the settings, or a problem); not while saving, which would drop the PR it opens.
@@ -389,6 +405,18 @@ export default function Settings({
               }}
             >
               Review and save
+            </button>
+          ) : null}
+          {reviewing && draft !== undefined && session !== undefined ? (
+            // aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving.
+            <button
+              key="save"
+              type="button"
+              className={BUTTON}
+              aria-disabled={saving === "saving"}
+              onClick={() => save(draft, session)}
+            >
+              {saving === "saving" ? "Saving…" : "Save as pull request"}
             </button>
           ) : null}
           {session !== undefined ? (
@@ -468,29 +496,6 @@ export default function Settings({
             Changes to tallied.yml
           </h2>
           <Review lines={lines ?? []} changes={changes} marks={seen.marks} />
-          <div className="flex flex-wrap gap-3">
-            {/* aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving. */}
-            <button
-              type="button"
-              className={BUTTON}
-              aria-disabled={saving === "saving"}
-              onClick={() => save(draft, session)}
-            >
-              {saving === "saving" ? "Saving…" : "Save as pull request"}
-            </button>
-            <button
-              type="button"
-              className={BUTTON}
-              aria-disabled={saving === "saving"}
-              onClick={() => {
-                if (saving === "saving") return;
-                setSaving("idle");
-                toHeading();
-              }}
-            >
-              Back to editing
-            </button>
-          </div>
         </section>
       ) : (
         // Where Settings fits the window (settings-fit), the page doesn't scroll: the heading's row and the section list
@@ -502,23 +507,25 @@ export default function Settings({
             data-scrolls-sideways
             className="flex gap-5 overflow-x-auto border-b border-border wide:w-menu wide:flex-col wide:gap-1 wide:border-b-0"
           >
-            {SECTIONS.map((name) => (
+            {SECTIONS.map((name) => [
+              // What strangers see is set apart below the sections, as the one that shows rather than sets, by a line
+              // of its own, so the open section's accent bar never meets it.
+              name === "strangers" ? (
+                <span key="apart" aria-hidden="true" className="my-3 hidden border-t border-border wide:block" />
+              ) : null,
               <button
                 key={name}
                 type="button"
                 aria-current={section === name ? "true" : undefined}
                 onClick={() => setSection(name)}
-                // What strangers see is set apart below the sections, as the one that shows rather than sets.
-                className={`${TOUCH} shrink-0 cursor-pointer flex-col items-start gap-1 border-b-2 border-transparent py-3 text-left aria-[current=true]:border-accent wide:border-b-0 wide:border-l-2 wide:pl-5 ${
-                  name === "strangers" ? "wide:mt-3 wide:border-t wide:border-t-border wide:pt-5" : ""
-                }`}
+                className={`${TOUCH} shrink-0 cursor-pointer flex-col items-start gap-1 border-b-2 border-transparent py-3 text-left aria-[current=true]:border-accent wide:border-b-0 wide:border-l-2 wide:pl-5`}
               >
                 <span className={`type-title ${section === name ? "text-text" : "text-muted"}`}>{TITLES[name]}</span>
                 <span className="hidden type-label-mono text-muted wide:inline">
                   {summary(name, shown, seen.marks.length)}
                 </span>
-              </button>
-            ))}
+              </button>,
+            ])}
           </nav>
           <section
             ref={openSection}

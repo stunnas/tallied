@@ -18,6 +18,8 @@ by `bun run release` from its commits.
   change does in the data file, the cards and the dashboard. A new last section, **What strangers see**, lists what
   each of them publishes now and after you save, and says when a repo changed visibility since the last publish,
   signed out too
+- Settings' **Review and save** is two tabs, the changes in words with their marks and the lines of `tallied.yml`, with
+  Back to editing and Save as pull request beside Discard, so nothing needs the page to scroll
 
 ## v0.13.0
 

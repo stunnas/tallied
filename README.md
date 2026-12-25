@@ -714,11 +714,12 @@ indentation and line endings, and is checked by `readConfig`, the reader the run
 before it, is kept in that tab's session storage, so a reload opens it again without reading GitHub; **Undo** steps
 back one edit at a time until you save. **Discard** shows once there's something to discard, and
 reads the file again; Discard, signing out or a new sign-in drops the kept draft. Where the screen is wide and tall
-enough, the heading, its buttons and the section list stay put and only the open section scrolls. **Review and save** says what changes in words first, by Settings' own names ("Time zone America/New_York →
-Europe/Berlin"), then shows the lines: only the changes with a few lines around them, or the whole file; in one column
-or, on a wide screen, side by side; with only the words that changed marked within a changed line. Above the words, the marked changes are grouped under
-each mark, and the pull request lists them under "Waits for approval after merge", "Shows more on the next run" and
-"Shows less on the next run". **Save as pull
+enough, the heading, its buttons and the section list stay put and only the open section scrolls. **Review and save** has two tabs, with **Back to editing** and **Save as pull request** beside Discard so
+they stay in view. **Changes** says what changes in words, by Settings' own names ("Time zone America/New_York →
+Europe/Berlin"), each with its mark beside it, then what each mark means. **Lines of tallied.yml** shows the lines: only
+the changes with a few lines around them, or the whole file; in one column or, on a wide screen, side by side; with only
+the words that changed marked within a changed line. The pull request lists the marked changes under "Waits for
+approval after merge", "Shows more on the next run" and "Shows less on the next run". **Save as pull
 request** commits the draft to a new `tallied-settings-…` branch and opens a pull
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
 library, loaded only when it opens or when the Overview or Help opens while you're signed in (it also holds the

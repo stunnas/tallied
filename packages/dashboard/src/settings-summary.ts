@@ -4,12 +4,17 @@
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
 import type { Shown } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, UNSET_ZONE } from "./settings-labels.ts";
+import type { MarkedSetting } from "./settings-marks.ts";
 
 /** One change in words: a setting's name, and its value before and after (`undefined` when added or removed). */
 export interface Change {
   readonly name: string;
   readonly from: string | undefined;
   readonly to: string | undefined;
+  /** The setting a mark can be on (settings-marks.ts), so Review and save can show its mark beside it. */
+  readonly setting?: MarkedSetting;
+  /** For an excluded path, the path, as its mark names it. */
+  readonly path?: string;
 }
 
 /** A value in words, or undefined where the settings don't carry it. */
@@ -38,6 +43,7 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
         // `?? undefined` narrows away nothing at run time; it tells the type checker a value here is defined or not.
         from: said(before[key] ?? undefined, words),
         to: said(after[key] ?? undefined, words),
+        ...(key === "countReposYouDontOwn" ? { setting: "countReposYouDontOwn" as const } : {}),
       });
   };
   setting("countReposYouDontOwn", counted);
@@ -54,9 +60,11 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   const was = tally(before.exclude);
   const is = tally(after.exclude);
   for (const [path, count] of is)
-    for (let n = was.get(path) ?? 0; n < count; n++) changes.push({ name: excludedPath(), from: undefined, to: path });
+    for (let n = was.get(path) ?? 0; n < count; n++)
+      changes.push({ name: excludedPath(), from: undefined, to: path, setting: "exclude", path });
   for (const [path, count] of was)
-    for (let n = is.get(path) ?? 0; n < count; n++) changes.push({ name: excludedPath(), from: path, to: undefined });
+    for (let n = is.get(path) ?? 0; n < count; n++)
+      changes.push({ name: excludedPath(), from: path, to: undefined, setting: "exclude", path });
   // The same paths in another order (one removed and added back goes last): the order is a change Settings shows too.
   const listed = (paths: readonly string[] | undefined) => (paths ?? []).join(", ");
   const same = [...was].every(([path, count]) => is.get(path) === count) && was.size === is.size;

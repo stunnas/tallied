@@ -1,16 +1,19 @@
-// What Review and save shows before saving: the changes in words first (settings-summary.ts), then tallied.yml's
+// What Review and save shows before saving, as two tabs so neither needs the page to scroll: the changes in words
+// (settings-summary.ts), each with its mark (settings-marks.ts) and then what each mark means; and tallied.yml's
 // lines (settings-diff.ts, laid out by settings-diff-rows.ts), in one column or side by side, with only the changes and
 // a few lines around them or the whole file. Within a changed line only the words that changed are marked, as deleted
 // or inserted text. Every change is marked by sign and by name, not by colour alone. Side by side needs a wide screen
 // (the wide breakpoint): narrower, the lines stay in one column whichever is chosen, and a long line wraps. The lines'
 // box is a named region a keyboard can reach at every width, so on a wide screen, where long lines don't wrap, one
 // that runs past its edge can be scrolled to.
-import { useMemo, useState } from "react";
+import { type KeyboardEvent, useMemo, useRef, useState } from "react";
+import { pill } from "./pill.ts";
 import { type DiffLine, diffParts } from "./settings-diff.ts";
 import { type Cell, type Segment, splitRows, type UnifiedRow, unifiedRows } from "./settings-diff-rows.ts";
 import { MarkChip } from "./settings-mark.tsx";
-import { byKind, MARK_NOTES, type Mark } from "./settings-marks.ts";
+import { kindsFor, MARK_NOTES, MARK_ORDER, type Mark, type MarkKind } from "./settings-marks.ts";
 import type { Change } from "./settings-summary.ts";
+import { tabFor } from "./tabs.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
 type Layout = "unified" | "split";
@@ -95,15 +98,32 @@ function Side({
 
 const foldedText = (count: number) => (count === 1 ? "1 unchanged line" : `${count} unchanged lines`);
 
-function Summary({ changes }: { readonly changes: readonly Change[] }) {
+/** The marks a change in words gets: its setting's, and for an excluded path, that path's own. */
+function kindsOf(change: Change, marks: readonly Mark[]): MarkKind[] {
+  if (change.setting === undefined) return [];
+  return kindsFor(
+    marks.filter((mark) => change.path === undefined || mark.path === change.path),
+    [change.setting],
+  );
+}
+
+/**
+ * Every change in one list: each setting Settings shows that the draft changes, as it was and as it will be, with its
+ * mark beside it; then each change that waits for approval that no section shows yet; then what each mark means.
+ */
+function Summary({ changes, marks }: { readonly changes: readonly Change[]; readonly marks: readonly Mark[] }) {
+  // A waiting change has no section yet, so it's listed by its mark's words.
+  const waiting = marks.filter((mark) => mark.kind === "waits");
   // A draft that changes nothing Settings shows still changes the file: that's one change, which the lines show.
-  const count = Math.max(changes.length, 1);
+  const count = Math.max(changes.length + waiting.length, 1);
+  const kinds = MARK_ORDER.filter((kind) => marks.some((mark) => mark.kind === kind));
   return (
     <section
       aria-labelledby="review-summary"
       className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
     >
-      <h3 id="review-summary" className="type-label text-muted">
+      {/* Named for a screen reader; the tab above already shows the count. */}
+      <h3 id="review-summary" className="sr-only">
         {count === 1 ? "1 change" : `${count} changes`}
       </h3>
       <ul className="flex flex-col gap-3">
@@ -134,45 +154,35 @@ function Summary({ changes }: { readonly changes: readonly Change[] }) {
             ) : (
               <span className="text-muted">Removed</span>
             )}
+            {kindsOf(change, marks).map((kind) => (
+              <MarkChip key={kind} kind={kind} />
+            ))}
           </li>
         ))}
-        {changes.length === 0 ? (
+        {waiting.map((mark) => (
+          <li key={mark.text} className="flex flex-wrap items-center gap-3 type-body">
+            <span className="min-w-0 break-words">{mark.text}</span>
+            <MarkChip kind="waits" />
+          </li>
+        ))}
+        {changes.length + waiting.length === 0 ? (
           <li className="type-body text-muted">
-            This changes nothing Settings shows. The lines below show what changes.
+            This changes nothing Settings shows. The lines of tallied.yml show what changes.
           </li>
         ) : null}
       </ul>
-    </section>
-  );
-}
-
-/**
- * The draft's marked changes, grouped by mark: what waits for approval after the merge, what shows more and what shows
- * less on the next run, each by Settings' names and places only.
- */
-function MarkedChanges({ marks }: { readonly marks: readonly Mark[] }) {
-  const groups = byKind(marks);
-  if (groups.length === 0) return null;
-  return (
-    <section aria-labelledby="review-marks" className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5">
-      <h3 id="review-marks" className="type-label text-muted">
-        What strangers will see
-      </h3>
-      {groups.map((group) => (
-        <div key={group.kind} className="flex flex-col gap-3">
-          <h4 className="flex">
-            <MarkChip kind={group.kind} />
-          </h4>
-          <ul className="flex flex-col gap-2 type-body">
-            {group.marks.map((mark) => (
-              <li key={mark.text} className="min-w-0 break-words">
-                {mark.text}
-              </li>
-            ))}
-          </ul>
-          <p className="type-caption text-muted">{MARK_NOTES[group.kind]}</p>
-        </div>
-      ))}
+      {kinds.length === 0 ? null : (
+        <dl className="flex flex-col gap-3 border-t border-border pt-4">
+          {kinds.map((kind) => (
+            <div key={kind} className="flex flex-wrap items-center gap-3">
+              <dt>
+                <MarkChip kind={kind} />
+              </dt>
+              <dd className="type-caption text-muted">{MARK_NOTES[kind]}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }
@@ -191,6 +201,8 @@ export function Review({
 }) {
   const [layout, setLayout] = useState<Layout>("unified");
   const [scope, setScope] = useState<Scope>("changes");
+  const [view, setView] = useState<"changes" | "lines">("changes");
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   // Each run's rows, both layouts, worked out once per run and scope rather than on every render: a narrow screen
   // shows one column even with Split chosen, so Split needs both.
   const parts = useMemo(
@@ -237,49 +249,97 @@ export function Review({
       )}
     </ol>
   );
+  // Two tabs, so each fills the space below the heading: the changes in words, with their marks, and tallied.yml's
+  // lines. The arrow keys, Home and End move between them, as the ARIA tabs pattern has it.
+  const count = Math.max(changes.length + marks.filter((mark) => mark.kind === "waits").length, 1);
+  const tabs = [
+    { id: "changes", name: `Changes (${count})` },
+    { id: "lines", name: "Lines of tallied.yml" },
+  ] as const;
+  const at = tabs.findIndex((tab) => tab.id === view);
+  const onKey = (event: KeyboardEvent) => {
+    const next = tabFor(event.key, at, tabs.length);
+    if (next === undefined) return;
+    event.preventDefault();
+    const to = tabs[next];
+    if (to === undefined) return;
+    setView(to.id);
+    tabButtons.current[next]?.focus();
+  };
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <MarkedChanges marks={marks} />
-      <Summary changes={changes} />
-      <div className="flex flex-wrap gap-3">
-        <div className="hidden wide:flex">
-          <ToggleGroup
-            label="Show the lines"
-            value={layout}
-            options={["unified", "split"] as const}
-            onChange={setLayout}
-            className="segment-track inline-flex gap-1 rounded-full p-1"
+      <div role="tablist" aria-label="Review" className="-m-2 flex flex-wrap gap-3 p-2" onKeyDown={onKey}>
+        {tabs.map((tab, i) => (
+          <button
+            key={tab.id}
+            ref={(el) => {
+              tabButtons.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`review-tab-${tab.id}`}
+            aria-selected={tab.id === view}
+            aria-controls="review-panel"
+            tabIndex={tab.id === view ? 0 : -1}
+            className={pill(tab.id === view)}
+            onClick={() => setView(tab.id)}
           >
-            <TogglePill value="unified">Unified</TogglePill>
-            <TogglePill value="split">Split</TogglePill>
-          </ToggleGroup>
-        </div>
-        <ToggleGroup
-          label="How much of the file"
-          value={scope}
-          options={["changes", "whole"] as const}
-          onChange={setScope}
-          className="segment-track inline-flex gap-1 rounded-full p-1"
-        >
-          <TogglePill value="changes">Changes only</TogglePill>
-          <TogglePill value="whole">Whole file</TogglePill>
-        </ToggleGroup>
+            {tab.name}
+          </button>
+        ))}
       </div>
-      <section
-        aria-label="Changed lines of tallied.yml"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the lines' box is reachable by Tab, so a keyboard can scroll it where long lines don't wrap.
-        tabIndex={0}
-        className="overflow-x-auto rounded-lg border border-border bg-card py-3"
+      <div
+        id="review-panel"
+        role="tabpanel"
+        aria-labelledby={`review-tab-${view}`}
+        className="flex min-w-0 flex-col gap-5"
       >
-        {layout === "split" ? (
-          <>
-            <div className="wide:hidden">{unified}</div>
-            <div className="hidden wide:block">{split}</div>
-          </>
+        {view === "changes" ? (
+          <Summary changes={changes} marks={marks} />
         ) : (
-          unified
+          <>
+            <div className="flex flex-wrap gap-3">
+              <div className="hidden wide:flex">
+                <ToggleGroup
+                  label="Show the lines"
+                  value={layout}
+                  options={["unified", "split"] as const}
+                  onChange={setLayout}
+                  className="segment-track inline-flex gap-1 rounded-full p-1"
+                >
+                  <TogglePill value="unified">Unified</TogglePill>
+                  <TogglePill value="split">Split</TogglePill>
+                </ToggleGroup>
+              </div>
+              <ToggleGroup
+                label="How much of the file"
+                value={scope}
+                options={["changes", "whole"] as const}
+                onChange={setScope}
+                className="segment-track inline-flex gap-1 rounded-full p-1"
+              >
+                <TogglePill value="changes">Changes only</TogglePill>
+                <TogglePill value="whole">Whole file</TogglePill>
+              </ToggleGroup>
+            </div>
+            <section
+              aria-label="Changed lines of tallied.yml"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: the lines' box is reachable by Tab, so a keyboard can scroll it where long lines don't wrap.
+              tabIndex={0}
+              className="overflow-x-auto rounded-lg border border-border bg-card py-3"
+            >
+              {layout === "split" ? (
+                <>
+                  <div className="wide:hidden">{unified}</div>
+                  <div className="hidden wide:block">{split}</div>
+                </>
+              ) : (
+                unified
+              )}
+            </section>
+          </>
         )}
-      </section>
+      </div>
     </div>
   );
 }
