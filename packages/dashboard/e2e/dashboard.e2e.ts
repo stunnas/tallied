@@ -3215,6 +3215,19 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(row).toContainText("Now: Your PRs, reviews and issues");
     await expect(row).toContainText("After you save: Not counted");
     await expect(row).toContainText("Shows less");
+    // The Cards tab draws the profile card now and after you save, outlining the total the change reaches.
+    await page.getByRole("tab", { name: /^Cards/ }).click();
+    const preview = page.getByRole("region", { name: "The profile card, now and after you save" });
+    await expect(preview.getByRole("figure")).toHaveCount(2);
+    await expect(preview).toContainText("@octo-cat · past year");
+    await expect(preview).toContainText(
+      "Outlined: the total, which your draft changes. The next run works out the new figures.",
+    );
+    const outlined = preview.getByRole("figure").nth(1).locator(".border-dashed");
+    await expect(outlined).toHaveCount(1);
+    await expect(outlined).toHaveClass(/border-chart-3/);
+    await expect(preview.getByRole("figure").first().locator(".border-dashed")).toHaveCount(0);
+    await page.getByRole("tab", { name: /^Data file/ }).click();
     // Changes only leaves the marked rows.
     await page.getByRole("radio", { name: "Changes only" }).click();
     await expect(rowsOf(page)).toHaveCount(1);

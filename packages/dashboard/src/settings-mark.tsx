@@ -16,7 +16,8 @@ const CHIP = "inline-flex items-center gap-2 rounded-full border px-3 py-2 type-
 /** A button in that shape: the touch height on a phone, as every control there is, and 28px beside a pointer. */
 const CHIP_BUTTON = `${CHIP} glass min-h-touch cursor-pointer border-border text-text wide:min-h-0`;
 
-const EDGE: Readonly<Record<MarkKind, string>> = {
+/** Each mark's edge color, also the outline of what it changes on the profile card's preview. */
+export const EDGE: Readonly<Record<MarkKind, string>> = {
   waits: "border-chart-2",
   more: "border-chart-4",
   less: "border-chart-3",
