@@ -9,7 +9,7 @@
 import type { ApprovedSettings, DataFile, ResolvedConfig } from "@tallied/core";
 import type { Draft } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, NAMES, SHOW_LEVELS } from "./settings-labels.ts";
-import { kindsFor, type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
+import { kindsFor, MARK_NAMES, type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
 
 export type Output = "data" | "cards" | "dashboard";
 
@@ -21,6 +21,10 @@ export const OUTPUT_NAMES: Readonly<Record<Output, { readonly name: string; read
   cards: { name: "Cards", where: "Pages" },
   dashboard: { name: "Dashboard", where: "dashboard/" },
 };
+
+/** The Cards rows for the profile card's total and the line under it, which its preview outlines. */
+export const PROFILE_TOTAL = "Profile card's total";
+export const PROFILE_LINE = "Line under the total";
 
 /** What After you save says when the draft doesn't change a row. */
 export const SAME = "Same";
@@ -163,7 +167,7 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
   const totalNow = "Your commits, PRs, reviews and issues";
   row(
     "cards",
-    "Profile card's total",
+    PROFILE_TOTAL,
     totalNow,
     (config) =>
       draft === undefined || config.countReposYouDontOwn === draft.opened.countReposYouDontOwn
@@ -255,4 +259,33 @@ export function visibilityLine(file: DataFile): string | undefined {
     );
   }
   return parts.length === 0 ? undefined : `${parts.join(". ")}.`;
+}
+
+/**
+ * What the profile card's preview outlines after you save: the total and the line under it, each with the first mark
+ * of the Cards row that follows it (its outline's color), and the caption that names each part and every mark it has,
+ * so no part is told by its color alone.
+ */
+export interface ProfileOutlines {
+  readonly total: MarkKind | undefined;
+  readonly line: MarkKind | undefined;
+  readonly caption: string;
+}
+
+/** The profile card preview's outlines and caption, from What strangers see's Cards rows. */
+export function profileOutlines(rows: readonly StrangerRow[]): ProfileOutlines {
+  const marksOf = (what: string) => rows.find((row) => row.output === "cards" && row.what === what)?.marks ?? [];
+  const parts = [
+    { name: "the total", marks: marksOf(PROFILE_TOTAL) },
+    { name: "the line under it", marks: marksOf(PROFILE_LINE) },
+  ].filter((part) => part.marks.length > 0);
+  const named = parts.map((part) => `${part.name} (${part.marks.map((kind) => MARK_NAMES[kind]).join("; ")})`);
+  return {
+    total: marksOf(PROFILE_TOTAL)[0],
+    line: marksOf(PROFILE_LINE)[0],
+    caption:
+      named.length === 0
+        ? "Your draft doesn't change the profile card."
+        : `Outlined: ${named.join(" and ")}, which your draft changes. The next run works out the new figures.`,
+  };
 }

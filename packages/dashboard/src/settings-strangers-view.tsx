@@ -7,8 +7,8 @@ import type { DataFile } from "@tallied/core";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { LABEL } from "./classes.ts";
 import { pill } from "./pill.ts";
-import { EDGE, MarkChip } from "./settings-mark.tsx";
-import type { MarkKind } from "./settings-marks.ts";
+import { MarkChip } from "./settings-mark.tsx";
+import { ProfilePreview } from "./settings-profile-preview.tsx";
 import {
   changedIn,
   NEVER_PUBLISHED,
@@ -20,7 +20,6 @@ import {
   type StrangerRow,
   visibilityLine,
 } from "./settings-strangers.ts";
-import { hero } from "./stats.ts";
 import { tabFor } from "./tabs.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -256,68 +255,5 @@ export function Strangers({
         </ul>
       </div>
     </div>
-  );
-}
-
-/**
- * The profile card, now and after you save, drawn small as the card lays out its total and the line under it. After
- * you save shows the same figures with each part a change reaches outlined in its mark's color: the run works out the
- * new figures, so the page doesn't guess them.
- */
-function ProfilePreview({
-  file,
-  rows,
-  owner,
-}: {
-  readonly file: DataFile;
-  readonly rows: readonly StrangerRow[];
-  readonly owner: string | undefined;
-}) {
-  const figures = hero(file);
-  const markOf = (what: string): MarkKind | undefined =>
-    rows.find((row) => row.output === "cards" && row.what === what)?.marks[0];
-  const total = markOf("Profile card's total");
-  const line = markOf("Line under the total");
-  const login = owner === undefined ? "you" : `@${owner}`;
-  const outlined = (kind: MarkKind | undefined) =>
-    kind === undefined ? "border border-transparent" : `rounded-sm border border-dashed ${EDGE[kind]}`;
-  const card = (after: boolean) => (
-    <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-4">
-      <span className="type-label-mono text-muted">{login} · past year</span>
-      <span
-        className={`self-start px-1 type-figure-large text-text ${after ? outlined(total) : "border border-transparent"}`}
-      >
-        {figures.commits}
-      </span>
-      <span className="type-caption text-muted">commits in the past year</span>
-      <span
-        className={`self-start px-1 type-label-mono text-muted ${after ? outlined(line) : "border border-transparent"}`}
-      >
-        {figures.repos}
-      </span>
-    </div>
-  );
-  const changed = [total === undefined ? [] : ["the total"], line === undefined ? [] : ["the line under it"]].flat();
-  return (
-    <section aria-labelledby="profile-preview" className="flex flex-col gap-3 pt-3">
-      <h4 id="profile-preview" className="sr-only">
-        The profile card, now and after you save
-      </h4>
-      <div className="grid grid-cols-1 gap-4 wide:grid-cols-2">
-        <figure className="flex min-w-0 flex-col gap-2">
-          <figcaption className={LABEL}>Profile card now</figcaption>
-          {card(false)}
-        </figure>
-        <figure className="flex min-w-0 flex-col gap-2">
-          <figcaption className={LABEL}>After you save</figcaption>
-          {card(true)}
-        </figure>
-      </div>
-      <p className="type-caption text-muted">
-        {changed.length === 0
-          ? "Your draft doesn't change the profile card."
-          : `Outlined: ${changed.join(" and ")}, which your draft changes. The next run works out the new figures.`}
-      </p>
-    </section>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type DataFile, publish, SCHEMA_VERSION } from "@tallied/core";
 import { collected, config, EXPOSE, ID, REPOS, smallYear } from "@tallied/core/test-data";
 import { editDraft, openDraft } from "./settings-draft.ts";
-import { changedIn, rowChanged, SAME, strangers, visibilityLine } from "./settings-strangers.ts";
+import { changedIn, profileOutlines, rowChanged, SAME, strangers, visibilityLine } from "./settings-strangers.ts";
 
 /** A published file with a named private repo, an anonymous row and the count on. */
 const exposed = (): DataFile =>
@@ -104,6 +104,47 @@ describe("strangers, with a draft", () => {
       ["cards", "Line under the total", "Repos, with how many are private"],
       ["dashboard", "The Overview's line", "Repos, with how many are private"],
     ]);
+  });
+});
+
+describe("profileOutlines", () => {
+  const file = publish(collected([], []), config());
+  const after = (edits: Parameters<typeof editDraft>[1]) =>
+    profileOutlines(strangers(file, editDraft(draft(), edits)).rows);
+
+  test("none for a draft that doesn't change the profile card", () => {
+    expect(profileOutlines(strangers(file, draft()).rows)).toEqual({
+      total: undefined,
+      line: undefined,
+      caption: "Your draft doesn't change the profile card.",
+    });
+    // Signed out, too: there's no draft to change it.
+    expect(profileOutlines(strangers(file, undefined).rows).caption).toBe(
+      "Your draft doesn't change the profile card.",
+    );
+  });
+
+  test("the total, the line under it, or both, each named with its mark", () => {
+    expect(after([{ path: ["countReposYouDontOwn"], value: true }])).toEqual({
+      total: "more",
+      line: undefined,
+      caption:
+        "Outlined: the total (Shows more, no approval), which your draft changes. The next run works out the new figures.",
+    });
+    expect(after([{ path: ["private", "showCount"], value: true }])).toEqual({
+      total: undefined,
+      line: "waits",
+      caption:
+        "Outlined: the line under it (Waits for approval), which your draft changes. The next run works out the new figures.",
+    });
+    expect(
+      after([
+        { path: ["countReposYouDontOwn"], value: true },
+        { path: ["private", "showCount"], value: true },
+      ]).caption,
+    ).toBe(
+      "Outlined: the total (Shows more, no approval) and the line under it (Waits for approval), which your draft changes. The next run works out the new figures.",
+    );
   });
 });
 

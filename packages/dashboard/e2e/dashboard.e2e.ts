@@ -3175,6 +3175,9 @@ test.describe("Settings' marks and What strangers see", () => {
     await section(page, "What strangers see").click();
     await page.getByRole("radio", { name: "Changes only" }).click();
     await expect(strangersPanel(page)).toContainText("No changes in your draft yet.");
+    await page.getByRole("tab", { name: /^Cards/ }).click();
+    await expect(strangersPanel(page)).toContainText("Your draft doesn't change the profile card.");
+    await expect(strangersPanel(page).locator(".border-dashed")).toHaveCount(0);
     await section(page, "Sources").click();
     await expect(page.getByText("Shows less", { exact: true })).toHaveCount(0);
     const others = page.getByRole("switch", { name: "Count repos you don't own" });
@@ -3221,11 +3224,14 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(preview.getByRole("figure")).toHaveCount(2);
     await expect(preview).toContainText("@octo-cat · past year");
     await expect(preview).toContainText(
-      "Outlined: the total, which your draft changes. The next run works out the new figures.",
+      "Outlined: the total (Shows less), which your draft changes. The next run works out the new figures.",
     );
+    // The outlined part is the total: the figure the now card shows first, in the Shows less color.
     const outlined = preview.getByRole("figure").nth(1).locator(".border-dashed");
     await expect(outlined).toHaveCount(1);
     await expect(outlined).toHaveClass(/border-chart-3/);
+    const total = await preview.getByRole("figure").first().locator(".type-figure-large").textContent();
+    await expect(outlined).toHaveText(total ?? "");
     await expect(preview.getByRole("figure").first().locator(".border-dashed")).toHaveCount(0);
     await page.getByRole("tab", { name: /^Data file/ }).click();
     // Changes only leaves the marked rows.
@@ -3348,6 +3354,26 @@ test.describe("Settings' marks and What strangers see", () => {
       expect(await region.evaluate((element) => element.innerHTML)).not.toMatch(/R_kgDO|MDEw/);
     }
     await expect(region.getByText("Never published")).toBeVisible();
+  });
+
+  test("signed in, Show hides the profile card's preview with the rows the visibility change doesn't touch", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      await route.fulfill({ json: { ...file, visibility: { madePublic: [], madePrivate: 1 } } });
+    });
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "What strangers see").click();
+    await page.getByRole("tab", { name: /^Cards/ }).click();
+    const preview = page.getByRole("region", { name: "The profile card, now and after you save" });
+    await expect(preview).toBeVisible();
+    await page.getByRole("button", { name: "Show only the rows it touches" }).click();
+    await expect(preview).toHaveCount(0);
+    await expect(strangersPanel(page)).toContainText("No rows here show that change.");
   });
 
   test("says when a repo changed visibility, signed out too, and Show filters to the rows it touches", async ({
