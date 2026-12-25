@@ -698,7 +698,7 @@ Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sou
 then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
 draft open, after you save, as Everything or Changes only. Now is what the last run published, except for what the
 data file doesn't carry (repos you don't own, lines in shared commits, excluded paths), which shows `tallied.yml` as
-it is on GitHub, so a merged change no run has published yet already shows there. When a repo changed visibility
+Settings opened it from GitHub, so a merged change no run has published yet already shows there. When a repo changed visibility
 since the last publish (the data file's `visibility`), a line above it says so, signed out too, with Show to list only
 the rows it touches. Each change in a draft gets a mark on its control, in What strangers see, in Review and save and
 in the pull request's text: **Waits for approval** for a change the draft adds that core's widening rule holds, as the run would (none of

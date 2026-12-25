@@ -37,8 +37,7 @@ export const MARK_HEADINGS: Readonly<Record<MarkKind, string>> = {
 
 /** What each mark's changes mean, under their heading in Review and save and in Save's PR text. */
 export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
-  waits:
-    'The run holds these until you start it by hand with "Approve waiting changes" ticked: Approve and run, on the Overview.',
+  waits: `The run holds these until you start it by hand with "Approve waiting changes" ticked: Approve and run, on the dashboard's Overview.`,
   more: "The next run publishes these without asking.",
   less: "Past days' files keep what they published, in the tallied branch's history and wherever they were copied.",
 };
@@ -77,12 +76,12 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig): Mar
         ? {
             kind: "more",
             setting: "countReposYouDontOwn",
-            text: `${NAMES.countReposYouDontOwn} turned on: your work in repos no source owns counts`,
+            text: `${NAMES.countReposYouDontOwn} turned on: your work in repos you don't own counts`,
           }
         : {
             kind: "less",
             setting: "countReposYouDontOwn",
-            text: `${NAMES.countReposYouDontOwn} turned off: your work in repos no source owns stops counting`,
+            text: `${NAMES.countReposYouDontOwn} turned off: your work in repos you don't own stops counting`,
           },
     );
   }
@@ -137,9 +136,9 @@ function itemAt(path: string): number | undefined {
 }
 
 /**
- * A widening change in words, by its place in Settings, for strangers' eyes: core's describeChange names it by its
- * path in tallied.yml instead, for the run's summary. an anonymous row by its number, a source, named repo or owner
- * by its place in its list, never by a node ID, a login or a secret's name.
+ * A widening change in words, by its place in Settings: an anonymous row by its number, a source, named repo or owner
+ * by its place in its list, never by a node ID, a login or a secret's name. Core's describeChange names it by its path
+ * in tallied.yml instead, for the run's summary.
  */
 export function placeText(config: ResolvedConfig, change: WideningChange): string {
   const at = (itemAt(change.path) ?? 0) + 1;
@@ -180,4 +179,16 @@ export function byKind(marks: readonly Mark[]): { readonly kind: MarkKind; reado
   return MARK_ORDER.map((kind) => ({ kind, marks: marks.filter((mark) => mark.kind === kind) })).filter(
     (group) => group.marks.length > 0,
   );
+}
+
+/**
+ * The marks `after` gives that `before` didn't, in words for the status line. Only a kind of mark a setting didn't have
+ * before counts, so typing in an excluded path's field, which makes a new mark text on every key, says it once.
+ */
+export function newMarksText(before: readonly Mark[], after: readonly Mark[]): string {
+  const kindOn = (mark: Mark) => `${mark.setting} ${mark.kind}`;
+  const had = new Set(before.map(kindOn));
+  const added = new Map<string, Mark>();
+  for (const mark of after) if (!had.has(kindOn(mark)) && !added.has(kindOn(mark))) added.set(kindOn(mark), mark);
+  return [...added.values()].map((mark) => `${MARK_NAMES[mark.kind]}: ${mark.text}.`).join(" ");
 }

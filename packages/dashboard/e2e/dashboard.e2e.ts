@@ -3238,6 +3238,18 @@ test.describe("Settings' marks and What strangers see", () => {
     await page.getByRole("button", { name: "Add" }).click();
     for (const mark of ["Shows more, no approval", "Shows less"])
       await expect(page.getByRole("region", { name: "Advanced" }).getByText(mark, { exact: true })).toBeVisible();
+    // The status line said only what the last edit newly gave: the path's Shows less, not the earlier Shows more.
+    const said = page.getByRole("status").filter({ hasText: /^Shows/ });
+    await expect(said).toHaveText("Shows less: Excluded paths: vendor/** added, its lines are left out.");
+    // Typing in a path's field says nothing more: its mark is the same kind on every key.
+    const field = page.getByLabel("Excluded path 1", { exact: true });
+    await field.fill("");
+    await field.pressSequentially("lib/**");
+    await expect(field).toHaveValue("lib/**");
+    await expect(said).toHaveCount(0);
+    await expect(field).toHaveAccessibleDescription(/Shows less/);
+    // The field for a new path changes nothing yet, so isn't described by the others' marks.
+    await expect(page.getByLabel("A path to exclude")).toHaveAccessibleDescription("");
     await page.getByRole("button", { name: "Review and save" }).click();
     const marked = page.getByRole("region", { name: "What strangers will see" });
     await expect(marked).toContainText("Excluded paths: docs/** taken off, its lines count again");
@@ -3246,7 +3258,9 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(page.getByText("Saved as a pull request.")).toBeVisible();
     const body = String(asked.saves.find((call) => call.path === "/pulls")?.body?.body);
     expect(body).toContain("### Shows more on the next run\n\n- Excluded paths: `docs/**` taken off");
-    expect(body).toContain("### Shows less on the next run\n\n- Excluded paths: `vendor/**` added");
+    expect(body).toContain("### Shows less on the next run\n\n- Excluded paths: `");
+    expect(body).toContain("- Excluded paths: `vendor/**` added");
+    expect(body).toContain("- Excluded paths: `lib/**` added");
     expect(body).not.toContain("Waits for approval");
   });
 
@@ -3271,11 +3285,15 @@ test.describe("Settings' marks and What strangers see", () => {
       await page.keyboard.press("Tab");
       expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
     }
-    expect(await axe(page)).toEqual([]);
+    expect(["sheet", await axe(page)]).toEqual(["sheet", []]);
+    // Done reaches the touch height on a phone, as Where it shows does.
+    expect(
+      Math.round((await sheet.getByRole("button", { name: "Done" }).boundingBox())?.height ?? 0),
+    ).toBeGreaterThanOrEqual(44);
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(sheet).toHaveCount(0);
     await expect(where).toBeFocused();
-    // Done and Where it shows reach the touch height on a phone.
+    // Where it shows reaches the touch height on a phone.
     expect(Math.round((await where.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     // Open What strangers see from the sheet: the sheet goes, and focus goes to the section.
     await where.click();
@@ -3342,6 +3360,10 @@ test.describe("Settings' marks and What strangers see", () => {
     await show.click();
     await expect(show).toHaveAttribute("aria-pressed", "true");
     await expect(rowsOf(page)).toHaveText([/^Repos by name/]);
+    // On a phone, the toggle reaches the touch height.
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(Math.round((await show.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await page.setViewportSize({ width: 1280, height: 720 });
     // The cards have no row it touches.
     await page.getByRole("tab", { name: "Cards" }).click();
     await expect(strangersPanel(page)).toContainText("No rows here show that change.");
@@ -3378,6 +3400,27 @@ test.describe("Settings' marks and What strangers see", () => {
     });
   }
 
+  for (const scheme of ["dark", "light"] as const) {
+    test(`axe finds nothing in What strangers see on a phone, ${scheme}, with a mark`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signIn(page);
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+      await expect(page.getByText("Shows less", { exact: true })).toBeVisible();
+      await section(page, "What strangers see").click();
+      for (const name of ["Data file", "Cards", "Dashboard"]) {
+        const tab = page.getByRole("tab", { name: new RegExp(`^${name}`) });
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        expect([name, await axe(page)]).toEqual([name, []]);
+      }
+      await page.getByRole("radio", { name: "Changes only" }).click();
+      await expect(rowsOf(page)).toHaveCount(1);
+      expect(["changes only", await axe(page)]).toEqual(["changes only", []]);
+    });
+  }
+
   test("nothing runs past the window, from a phone to a desktop, with marks and a long path", async ({ page }) => {
     const long = `${"generated-fixtures/".repeat(6)}**`;
     for (const width of [320, 390, 768, 864, 1440]) {
@@ -3395,6 +3438,20 @@ test.describe("Settings' marks and What strangers see", () => {
       for (const name of ["Data file", "Cards", "Dashboard"]) {
         await page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
         expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
+      }
+      if (width >= 864) {
+        // Past the wide breakpoint each row's cells line up under the header's labels: the first column, and the Mark
+        // column with its chip.
+        const lefts = await strangersPanel(page).evaluate((panel) => {
+          const header = panel.querySelector("[aria-hidden=true].col-span-full");
+          const row = [...panel.querySelectorAll("li")].find((li) => li.querySelector("span.rounded-full"));
+          const left = (el: Element | null | undefined) => Math.round(el?.getBoundingClientRect().left ?? -1);
+          return [
+            [left(header?.children[0]), left(row?.children[0])],
+            [left(header?.children[3]), left(row?.lastElementChild)],
+          ];
+        });
+        for (const [label, cell] of lefts) expect([width, cell]).toEqual([width, label]);
       }
       await page.goto("about:blank");
       await page.unrouteAll({ behavior: "ignoreErrors" });

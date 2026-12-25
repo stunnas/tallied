@@ -9,6 +9,7 @@
 
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { GitHubProblem, type Options, objectOf, repoClient, type Send } from "./github-api.ts";
+import { NAMES } from "./settings-labels.ts";
 import { byKind, MARK_HEADINGS, MARK_NOTES, type Mark } from "./settings-marks.ts";
 import { TOO_LARGE } from "./settings-remote.ts";
 import type { Site } from "./site.ts";
@@ -57,14 +58,20 @@ export function pullRequestBody(marks: readonly Mark[]): string {
  * written rather than as emphasis, and a path can't make a link or a mention.
  */
 function inMarkdown(mark: Mark): string {
-  return mark.path === undefined ? mark.text : mark.text.replace(mark.path, codeSpan(mark.path));
+  // An excluded path's mark reads "Excluded paths: <path> …", so the path is at a known place: no search, which could
+  // find it inside the label instead.
+  const lead = `${NAMES.exclude}: `;
+  if (mark.path === undefined || !mark.text.startsWith(`${lead}${mark.path}`)) return mark.text;
+  return `${lead}${codeSpan(mark.path)}${mark.text.slice(lead.length + mark.path.length)}`;
 }
 
 /** Text as a Markdown code span: fenced by one more backtick than its longest run, spaced where it starts or ends with one. */
 export function codeSpan(text: string): string {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   const fence = "`".repeat(longest + 1);
-  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  // Markdown drops one space from each end of a span that starts and ends with one, so such text is padded too.
+  const spaced = text.startsWith(" ") && text.endsWith(" ") && text.trim() !== "";
+  const pad = text.startsWith("`") || text.endsWith("`") || spaced ? " " : "";
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 

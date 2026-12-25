@@ -327,11 +327,7 @@ export function Advanced({
             </li>
           ))}
           {shown.editable ? (
-            <AddPath
-              field={adder}
-              describedBy={describedBy(marking, "exclude")}
-              onAdd={(glob) => onEdit([{ path: ["exclude", exclude.length], value: glob }])}
-            />
+            <AddPath field={adder} onAdd={(glob) => onEdit([{ path: ["exclude", exclude.length], value: glob }])} />
           ) : null}
         </ul>
       )}
@@ -382,11 +378,9 @@ function PathInput({
 /** A new path, added to the list when it isn't blank. */
 function AddPath({
   field,
-  describedBy,
   onAdd,
 }: {
   readonly field: RefObject<HTMLInputElement | null>;
-  readonly describedBy: string | undefined;
   readonly onAdd: (glob: string) => void;
 }) {
   const [glob, setGlob] = useState("");
@@ -404,7 +398,6 @@ function AddPath({
         <input
           ref={field}
           aria-label="A path to exclude"
-          aria-describedby={describedBy}
           placeholder="docs/**"
           value={glob}
           spellCheck={false}

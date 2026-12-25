@@ -199,7 +199,7 @@ export function Strangers({
               {shown.map((row) => (
                 <li
                   key={row.what}
-                  className="col-span-full grid grid-cols-1 gap-2 border-t border-border py-4 wide:grid-cols-subgrid"
+                  className="col-span-full grid grid-cols-1 gap-y-2 border-t border-border py-4 wide:grid-cols-subgrid"
                 >
                   <span className="min-w-0 break-words type-label">{row.what}</span>
                   {/* On a phone, Now and After share a line, "Counted → Left out", and an unchanged After is left

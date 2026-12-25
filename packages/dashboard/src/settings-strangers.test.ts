@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type DataFile, publish, SCHEMA_VERSION } from "@tallied/core";
 import { collected, config, EXPOSE, ID, REPOS, smallYear } from "@tallied/core/test-data";
 import { editDraft, openDraft } from "./settings-draft.ts";
-import { changedIn, SAME, strangers, visibilityLine } from "./settings-strangers.ts";
+import { changedIn, rowChanged, SAME, strangers, visibilityLine } from "./settings-strangers.ts";
 
 /** A published file with a named private repo, an anonymous row and the count on. */
 const exposed = (): DataFile =>
@@ -86,6 +86,14 @@ describe("strangers, with a draft", () => {
     ]);
     // On the cards, both changes reach the languages: either mark.
     expect(seen.rows.find((row) => row.what === "Languages and lines")?.marks).toEqual(["more", "less"]);
+  });
+
+  test("a change with no mark, such as lines in shared commits, still counts as changed", () => {
+    const seen = strangers(file, editDraft(draft(), [{ path: ["coAuthoredLines"], value: "full" }]));
+    const row = seen.rows.find((each) => each.what === "Lines in shared commits");
+    expect(row?.marks).toEqual([]);
+    expect(row && rowChanged(row)).toBe(true);
+    expect(seen.rows.filter(rowChanged).map((each) => each.what)).toEqual(["Lines in shared commits"]);
   });
 
   test("the count turned on outside Settings' controls waits, on each line it reaches", () => {

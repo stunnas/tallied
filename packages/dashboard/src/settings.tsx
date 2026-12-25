@@ -31,7 +31,7 @@ import {
   undoDraft,
 } from "./settings-draft.ts";
 import { hourText } from "./settings-labels.ts";
-import { MARK_NAMES } from "./settings-marks.ts";
+import { marksOf, newMarksText } from "./settings-marks.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
@@ -308,30 +308,23 @@ export default function Settings({
       setToSection(true);
     },
   };
-  // What the last Undo stepped back, said to a screen reader (the undone setting may be in a section that isn't open);
-  // the next edit or Undo replaces it.
-  const [undone, setUndone] = useState("");
-  // A draft dropped (Discard, Sign out) or saved starts with nothing undone to say.
+  // What the status line says to a screen reader: what the last Undo stepped back (the undone setting may be in a
+  // section that isn't open), or the marks the last edit newly gave; the next edit or Undo replaces it.
+  const [spoken, setSpoken] = useState("");
+  // A draft dropped (Discard, Sign out) or saved starts with nothing to say.
   const open = draft !== undefined;
   const savedUrl = draft?.saved?.url;
   useEffect(() => {
-    if (!open || savedUrl !== undefined) setUndone("");
+    if (!open || savedUrl !== undefined) setSpoken("");
   }, [open, savedUrl]);
-  // After an edit, the marks it newly gave are said on the same status line, as a mark appears beside its control
-  // where a screen reader wouldn't otherwise come across it.
-  const edited = useRef(false);
-  const lastMarks = useRef(seen.marks);
-  useEffect(() => {
-    const before = new Set(lastMarks.current.map((mark) => `${mark.kind} ${mark.text}`));
-    lastMarks.current = seen.marks;
-    if (!edited.current) return;
-    edited.current = false;
-    const added = seen.marks.filter((mark) => !before.has(`${mark.kind} ${mark.text}`));
-    if (added.length > 0) setUndone(added.map((mark) => `${MARK_NAMES[mark.kind]}: ${mark.text}.`).join(" "));
-  }, [seen.marks]);
   const edit: OnEdit = (edits) => {
-    setUndone("");
-    edited.current = true;
+    // The marks this edit newly gives are worked out here, from the draft before and after it, and said on the status
+    // line, as a mark appears beside its control where a screen reader wouldn't otherwise come across it.
+    setSpoken(
+      draft === undefined
+        ? ""
+        : newMarksText(marksOf(draft, file.settings), marksOf(editDraft(draft, edits), file.settings)),
+    );
     onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   };
   const titleId = "settings-section";
@@ -360,7 +353,7 @@ export default function Settings({
                 const last = draft.history.length === 1;
                 const back = undoDraft(draft);
                 onDraft((now) => (now === undefined ? now : undoDraft(now)));
-                setUndone(undoneText(draftShown(draft), draftShown(back), back.history.length));
+                setSpoken(undoneText(draftShown(draft), draftShown(back), back.history.length));
                 if (last) toHeading();
               }}
             >
@@ -414,7 +407,7 @@ export default function Settings({
       </div>
       {draft === undefined ? null : (
         <p role="status" className="sr-only">
-          {undone}
+          {spoken}
         </p>
       )}
       {/* Problems and the saved message. Where Settings fits the window, they take at most a third of its height and

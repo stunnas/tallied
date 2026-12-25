@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { publish, type ResolvedConfig, SCHEMA_VERSION, wideningChanges } from "@tallied/core";
 import { collected, config, ID } from "@tallied/core/test-data";
 import { editDraft, openDraft } from "./settings-draft.ts";
-import { byKind, kindsFor, marksOf, ungatedMarks, waitingMarks } from "./settings-marks.ts";
+import { byKind, kindsFor, type Mark, marksOf, newMarksText, ungatedMarks, waitingMarks } from "./settings-marks.ts";
 import { codeSpan, pullRequestBody } from "./settings-save.ts";
 
 /** Core's test config, and the settings its published file approves. */
@@ -211,5 +211,52 @@ describe("codeSpan", () => {
     expect(codeSpan("docs/**")).toBe("`docs/**`");
     expect(codeSpan("a`b")).toBe("``a`b``");
     expect(codeSpan("`x")).toBe("`` `x ``");
+  });
+});
+
+describe("pullRequestBody's paths", () => {
+  const path = (value: string): Mark => ({
+    kind: "less",
+    setting: "exclude",
+    path: value,
+    text: `Excluded paths: ${value} added, its lines are left out`,
+  });
+
+  test("fences the path itself, not a word of the label it also matches", () => {
+    expect(pullRequestBody([path("paths")])).toContain("- Excluded paths: `paths` added");
+    expect(pullRequestBody([path("E")])).toContain("- Excluded paths: `E` added");
+  });
+
+  test("keeps a path's backticks and dollar signs as typed", () => {
+    expect(pullRequestBody([path("a`b")])).toContain("- Excluded paths: ``a`b`` added");
+    expect(pullRequestBody([path("$'x/$&")])).toContain("- Excluded paths: `$'x/$&` added");
+  });
+
+  test("pads a path that starts and ends with a space, which Markdown would trim", () => {
+    expect(codeSpan(" docs ")).toBe("`  docs  `");
+  });
+});
+
+describe("newMarksText", () => {
+  const exclude = (value: string, kind: "more" | "less"): Mark => ({
+    kind,
+    setting: "exclude",
+    path: value,
+    text: `Excluded paths: ${value} ${kind === "less" ? "added" : "taken off"}`,
+  });
+  const others: Mark = { kind: "less", setting: "countReposYouDontOwn", text: "Count repos you don't own turned off" };
+
+  test("says each kind of mark a setting newly has, once", () => {
+    expect(newMarksText([], [others])).toBe("Shows less: Count repos you don't own turned off.");
+    // A second edit that adds another setting's mark says only that one.
+    expect(newMarksText([others], [others, exclude("lib/**", "less")])).toBe(
+      "Shows less: Excluded paths: lib/** added.",
+    );
+  });
+
+  test("says nothing while typing changes a path's mark text but not its kind", () => {
+    const typing = [others, exclude("docs/**", "more"), exclude("l", "less")];
+    expect(newMarksText(typing, [others, exclude("docs/**", "more"), exclude("li", "less")])).toBe("");
+    expect(newMarksText([others], [others])).toBe("");
   });
 });
