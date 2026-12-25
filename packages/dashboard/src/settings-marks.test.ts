@@ -95,8 +95,8 @@ describe("waitingMarks", () => {
     });
     const a = { id: ID.anon, number: 4, show: "lines" } as const;
     const b = { id: ID.p1, number: 5, show: "counts" } as const;
-    expect(waitingMarks(rows([a]), rows([b, a]), approved).map((mark) => mark.text)).toEqual([
-      "Private project 5: a new anonymous row, showing Counts",
+    expect(waitingMarks(rows([a]), rows([b, a]), approved).map((mark) => [mark.text, mark.number])).toEqual([
+      ["Private project 5: a new anonymous row, showing Counts", 5],
     ]);
   });
 
@@ -199,14 +199,14 @@ describe("ungatedMarks, privacy", () => {
     // A row new in the draft waits (core's anonymous-row), and isn't marked here.
     expect(ungatedMarks(base, row("counts"), approved)).toEqual([]);
     // Above its approved level and lowered below it: the words start from what the run publishes now.
-    expect(ungatedMarks(row("everything"), row("counts"), at("lines")).map((m) => [m.kind, m.text])).toEqual([
-      ["less", "Private project 4: Lines to Counts, lowered"],
+    expect(ungatedMarks(row("everything"), row("counts"), at("lines")).map((m) => [m.kind, m.text, m.number])).toEqual([
+      ["less", "Private project 4: Lines to Counts, lowered", 4],
     ]);
     // A row never approved was never published, so dropping it marks nothing.
     expect(ungatedMarks(row("lines"), base, approved)).toEqual([]);
     // A published row the draft drops stops showing.
-    expect(ungatedMarks(row("lines"), base, at("lines")).map((m) => [m.kind, m.setting, m.text])).toEqual([
-      ["less", "anonymous-row", "Private project 4: no longer shown"],
+    expect(ungatedMarks(row("lines"), base, at("lines")).map((m) => [m.kind, m.setting, m.text, m.number])).toEqual([
+      ["less", "anonymous-row", "Private project 4: no longer shown", 4],
     ]);
   });
 });

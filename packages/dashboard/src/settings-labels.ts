@@ -47,11 +47,19 @@ export function hourText(hour: number | "default"): string {
   return hour === "default" ? `${hourLabel(DEFAULTS.scheduleHour)} (default)` : hourLabel(hour);
 }
 
-/** A list of numbers in words, smallest first: "2", "2 and 3", "1, 2 and 4". */
-export function numbersText(numbers: readonly number[]): string {
-  const sorted = [...numbers].sort((a, b) => a - b).map(String);
-  return sorted.length <= 1 ? (sorted[0] ?? "") : `${sorted.slice(0, -1).join(", ")} and ${sorted.at(-1)}`;
+/** A count in words: "1 repo", "3 repos", "1,204 lines changed". */
+export const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
+
+/** A list in words: "1", "1 and 2", "1, 2 and 3". */
+export function listed(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
+
+/** A list of numbers in words, smallest first: "2", "2 and 3", "1, 2 and 4". */
+export const numbersText = (numbers: readonly number[]): string =>
+  listed([...numbers].sort((a, b) => a - b).map(String));
 
 /** An anonymous row's level in words: its own, or "Default" with the level it takes from the rows'. */
 export const rowLevelText = (row: {

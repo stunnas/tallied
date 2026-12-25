@@ -51,8 +51,9 @@ export function reviewItems(changes: readonly Change[], marks: readonly Mark[]):
           ? marks.filter((mark) => mark.setting === "anonymous-show")
           : [],
     })),
-    // A mark on a setting the list already has a row for is shown on that row; any other, such as a change waiting on
-    // a setting no section edits yet or a private project the draft drops, gets a row of its own, by its words.
+    // A mark on a change the list already has (its setting and, for a path or an anonymous row, that one) is shown on
+    // that change's line; any other, such as a change waiting on a setting no section edits yet, gets a line of its
+    // own, by its words.
     ...marks
       .filter((mark) => !changes.some((change) => isOn(mark, change)))
       .map((mark) => ({ alone: mark.text, kinds: [mark.kind] })),

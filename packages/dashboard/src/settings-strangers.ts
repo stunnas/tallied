@@ -8,7 +8,7 @@
 // never a node ID or a private repo's name, so the section holds nothing a stranger can't read already.
 import type { AnonymousShowLevel, ApprovedSettings, DataFile, ResolvedConfig } from "@tallied/core";
 import type { Draft } from "./settings-draft.ts";
-import { COAUTHORED_LABELS, NAMES, SHOW_LEVELS } from "./settings-labels.ts";
+import { COAUTHORED_LABELS, listed, NAMES, plural, SHOW_LEVELS } from "./settings-labels.ts";
 import { kindsFor, MARK_NAMES, type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
 
 export type Output = "data" | "cards" | "dashboard";
@@ -57,14 +57,6 @@ export const NEVER_PUBLISHED = [
   "Other people's names",
   "Tokens and keys",
 ] as const;
-
-const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-
-/** A list in words: "1", "1 and 2", "1, 2 and 3". */
-function listed(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
 
 /** What the published file, and the draft when one is open, show strangers. */
 export function strangers(file: DataFile, draft: Draft | undefined): Strangers {

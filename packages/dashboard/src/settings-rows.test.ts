@@ -225,6 +225,15 @@ describe("the rows' edits", () => {
     expect(edits).toEqual([{ path: ["private", "anonymousRows", 1] }]);
   });
 
+  test("Restore of a row the site never published puts it back with nothing to take off the retired list", () => {
+    const file = site();
+    const draft = open(fileWith(`    - id: ${NEW_ID}\n      number: 7\n`));
+    const removed = editDraft(draft, removeEdits(rowAt(draft, file, 7), rowsFor(draft, file), file));
+    expect(rowAt(removed, file, 7).state).toBe("removed");
+    const restored = editDraft(removed, restoreEdits(rowAt(removed, file, 7), rowsFor(removed, file), 1));
+    expect(restored.config).toEqual(draft.config);
+  });
+
   test("a row added in the draft and removed again goes, with nothing to restore", () => {
     const file = site();
     const draft = open();

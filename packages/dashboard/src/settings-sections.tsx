@@ -6,7 +6,7 @@
 import { hourLabel } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
-import { TOUCH } from "./classes.ts";
+import { FIELD, TOUCH } from "./classes.ts";
 import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
 import {
@@ -66,10 +66,6 @@ function MarksFor({
 }
 
 export const NOT_PUBLISHED = "Not published";
-
-/** A text field: on the card's fill with a border, the touch height on phones and the tab height beside a pointer. */
-const FIELD =
-  "h-touch min-w-0 flex-1 rounded-md border border-border bg-card px-4 type-label-mono text-text placeholder:text-muted wide:h-tab";
 
 /** One setting: its name, what it does and where it is in tallied.yml, with its control at the end. */
 function Row({

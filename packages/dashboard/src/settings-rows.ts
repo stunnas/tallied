@@ -10,12 +10,14 @@
 import {
   ANONYMOUS_SHOW_LEVELS,
   type AnonymousShowLevel,
+  anonymousLabelNumber,
   type DataFile,
   MAX_ANONYMOUS_NUMBER,
   REPO_NODE_ID,
 } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import type { Shown, ShownRow } from "./settings-draft.ts";
+import { plural } from "./settings-labels.ts";
 
 /** A row as Privacy lists it. */
 export interface RowView extends ShownRow {
@@ -38,28 +40,32 @@ export interface Rows {
 /** A published row's figures when the file has no days for it. */
 export const NOTHING_YET = "Nothing published yet";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-
 /**
  * What tallied.json published for each anonymous row, by its number: its commits, and its lines where its level
  * publishes them, else its PRs. A row with no days published says so.
  */
 export function figuresOf(file: DataFile): ReadonlyMap<number, string> {
-  const keyOf = new Map(file.repos.flatMap((repo) => (repo.kind === "anonymous" ? [[repo.key, repo.name]] : [])));
-  const totals = new Map<string, { commits: number; prs: number; lines: number | undefined }>();
+  // Each anonymous repo's key, by the number in its label, which core's own reader of the label gives.
+  const numberOf = new Map(
+    file.repos.flatMap((repo) => {
+      const number = repo.kind === "anonymous" ? anonymousLabelNumber(repo.name) : undefined;
+      return number === undefined ? [] : [[repo.key, number] as const];
+    }),
+  );
+  const totals = new Map<number, { commits: number; prs: number; lines: number | undefined }>();
   for (const day of file.repoDays) {
-    const name = keyOf.get(day.repo);
-    if (name === undefined) continue;
-    const sum = totals.get(name) ?? { commits: 0, prs: 0, lines: undefined };
+    const number = numberOf.get(day.repo);
+    if (number === undefined) continue;
+    const sum = totals.get(number) ?? { commits: 0, prs: 0, lines: undefined };
     sum.commits += day.commits;
     sum.prs += day.prsOpened;
     if (day.linesAdded !== undefined || day.linesRemoved !== undefined)
       sum.lines = (sum.lines ?? 0) + (day.linesAdded ?? 0) + (day.linesRemoved ?? 0);
-    totals.set(name, sum);
+    totals.set(number, sum);
   }
   return new Map(
     file.settings.anonymousRows.map((row) => {
-      const sum = totals.get(`Private project ${row.number}`);
+      const sum = totals.get(row.number);
       const words =
         sum === undefined
           ? NOTHING_YET
@@ -73,8 +79,13 @@ export function figuresOf(file: DataFile): ReadonlyMap<number, string> {
  * The rows Privacy lists, by number: the draft's (or, signed out, the published ones), and those the draft removed from
  * the file as opened. A row's figures are the site's for it only while it's the same repo on the same number.
  */
-export function rowsOf(shown: Shown, opened: Shown | undefined, file: DataFile): Rows {
-  const figures = figuresOf(file);
+export function rowsOf(
+  shown: Shown,
+  opened: Shown | undefined,
+  file: DataFile,
+  /** figuresOf(file), which a page works out once per file rather than on every edit. */
+  figures: ReadonlyMap<number, string> = figuresOf(file),
+): Rows {
   const publishedAt = new Map(file.settings.anonymousRows.map((row) => [row.number, row.id]));
   const figuresFor = (row: ShownRow) =>
     row.id === undefined || publishedAt.get(row.number) === row.id ? figures.get(row.number) : undefined;

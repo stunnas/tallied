@@ -3585,6 +3585,45 @@ test.describe("Settings' marks and What strangers see", () => {
     expect(body).not.toMatch(/R_kgDO/);
   });
 
+  test("Privacy: the command to find an ID copies, or is selected where the browser can't copy", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await signIn(page, { body: ONE_ROW });
+    await publishedRows(page, "everything");
+    await page.reload();
+    await section(page, "Privacy").click();
+    const card = page.getByRole("region", { name: "Find a private repo's ID" });
+    await card.getByRole("button", { name: "Copy" }).click();
+    await expect(card.getByRole("status")).toHaveText("Copied the command.");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(
+      `gh repo list octo-cat --visibility private --limit 1000 --json id,nameWithOwner --jq '.[] | .id + "  " + .nameWithOwner'`,
+    );
+    // No clipboard here: the command is selected instead, ready to copy by hand.
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+    await page.reload();
+    await section(page, "Privacy").click();
+    await card.getByRole("button", { name: "Copy" }).click();
+    await expect(card.getByRole("status")).toHaveText(/command is selected/);
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(copied);
+  });
+
+  test("Privacy: a row's own level raised waits on that row, not on the rows' level", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, { body: ONE_ROW.replace("      number: 1\n", "      number: 1\n      show: counts\n") });
+    await publishedRows(page, "counts");
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Privacy").click();
+    const own = rowItem(page, "Private project 1").getByRole("radiogroup", { name: "Private project 1 shows" });
+    await own.getByRole("radio", { name: "Everything" }).click();
+    await expect(own).toHaveAccessibleDescription("Waits for approval");
+    await expect(page.getByRole("radiogroup", { name: "Private projects show" })).toHaveAccessibleDescription("");
+  });
+
   test("Privacy signed out lists each row by number and what it shows, and the page holds no node ID", async ({
     page,
   }) => {

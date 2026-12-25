@@ -180,7 +180,8 @@ named:
 
 A private repo is always given by its node ID, never its name, so `tallied.yml` can't reveal it. The IDs above are
 placeholders: to find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`. Settings' Privacy section, signed
-in, adds and removes anonymous rows, and gives a command that lists your private repos with their IDs.
+in, adds and removes anonymous rows, and gives a command that lists your private repos with their IDs ([The
+dashboard](#the-dashboard)).
 
 Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by
 hand; until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels
@@ -728,8 +729,9 @@ through, with Restore, until you save; a row the site never published goes witho
 an ID's form and that it isn't already a row or a named repo, not that the repo exists, since it never reads a private
 repo: beside the field is a `gh repo list` command, with your login, that lists your private repos and their IDs, which
 you run yourself. A draft that reuses or drops a number the last publish showed, as a file edited by hand can, is a
-problem Save waits on, and Approve and run says the run would refuse it. Signed out, the rows show by number only,
-never an ID.
+problem Save waits on, and Approve and run says the run would refuse it. Signed out, the page shows the rows by number
+only, never an ID: the IDs are still in `tallied.yml` and `tallied.json`, where they lead to a repo only for someone
+with access to it.
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in

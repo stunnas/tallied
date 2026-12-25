@@ -3,8 +3,10 @@
 // struck through, with Restore, until Save. Then a field to add a private repo by its ID, and the GitHub CLI command
 // that lists the owner's private repos with their IDs, which Settings never runs or sees the output of. Signed out,
 // only what tallied.json publishes: each row by its number and what it shows, never its ID.
+
+import { anonymousLabel } from "@tallied/core";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
-import { BUTTON, TOUCH } from "./classes.ts";
+import { BUTTON, FIELD, TOUCH } from "./classes.ts";
 import { useMedia } from "./media.ts";
 import { NAMES, numbersText, SHOW_LEVELS } from "./settings-labels.ts";
 import { Marks } from "./settings-mark.tsx";
@@ -28,10 +30,7 @@ const LEVEL_NAMES = { default: "Default", ...SHOW_LEVELS } as const;
 
 const LINK = `${TOUCH} cursor-pointer px-3 type-label text-muted underline underline-offset-(--spacing-2)`;
 
-const FIELD =
-  "h-touch min-w-0 flex-1 rounded-md border border-border bg-card px-4 type-label-mono text-text placeholder:text-muted aria-invalid:border-chart-3 wide:h-tab";
-
-const name = (row: RowView) => `Private project ${row.number}`;
+const name = (row: RowView) => anonymousLabel(row.number);
 
 /** A row's marks: those on its number, from a new row, a raised or lowered level, or its removal. */
 const marksOn = (marks: readonly Mark[], row: RowView) => marks.filter((mark) => mark.number === row.number);
@@ -106,7 +105,7 @@ export function AnonymousRows({
   );
 }
 
-/** "2", or "numbers 2 and 3". */
+/** "number 2", or "numbers 2 and 3". */
 const retiredWords = (numbers: readonly number[]) =>
   numbers.length === 1 ? `number ${numbers[0]}` : `numbers ${numbersText(numbers)}`;
 
@@ -177,6 +176,7 @@ function RowItem({
         <button
           id={control("restore")}
           type="button"
+          aria-describedby={kinds.length > 0 ? marksId : undefined}
           aria-label={`Restore ${name(row)}`}
           onClick={() => {
             onFocusTo(control("remove"));
@@ -194,8 +194,8 @@ function RowItem({
             options={ROW_LEVELS}
             describedBy={kinds.length > 0 ? marksId : undefined}
             onChange={(level) => row.index !== undefined && editing.onEdit(levelEdits(row.index, level))}
-            // Two by two on the narrowest phones, where four pills don't fit one track.
-            className="segment-track grid grid-cols-2 gap-1 justify-self-start rounded-lg p-1 min-[360px]:inline-flex min-[360px]:rounded-full"
+            // Two by two below the wide breakpoint, as four pills don't fit one track on the narrowest phones.
+            className="segment-track grid grid-cols-2 gap-1 justify-self-start rounded-lg p-1 wide:inline-flex wide:rounded-full"
           >
             {ROW_LEVELS.map((level) => (
               <TogglePill key={level} value={level}>
@@ -235,6 +235,8 @@ function AddRow({
 }) {
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  // Each refusal counts, so the same one twice is a new alert, which a screen reader reads again.
+  const [refusals, setRefusals] = useState(0);
   const ids = useId();
   const taken = rows.next === undefined ? 0 : rows.next - 1;
   const help =
@@ -250,7 +252,10 @@ function AddRow({
         event.preventDefault();
         const refused = editing.onAdd(typed);
         setProblem(refused);
-        if (refused !== undefined) return;
+        if (refused !== undefined) {
+          setRefusals((n) => n + 1);
+          return;
+        }
         setTyped("");
         // Ready for another, as the Add button that was pressed has nothing more to do.
         field.current?.focus();
@@ -280,7 +285,7 @@ function AddRow({
         </button>
       </div>
       {problem === undefined ? null : (
-        <p id={`${ids}-problem`} role="alert" className="type-label">
+        <p key={refusals} id={`${ids}-problem`} role="alert" className="type-label">
           {problem}
         </p>
       )}
@@ -323,7 +328,10 @@ function FindId({ login }: { readonly login: string | undefined }) {
         Run this where the GitHub CLI is signed in, then copy the ID of the repo to add. For an organization's repos,
         put its login in place of {login ?? "YOUR-LOGIN"}. Settings never sees what it prints.
       </p>
-      <code ref={code} className="rounded-md border border-border bg-card p-4 type-label-mono break-all text-text">
+      <code
+        ref={code}
+        className="rounded-md border border-border bg-card p-4 type-label-mono break-all whitespace-pre-wrap text-text"
+      >
         {command}
       </code>
       <div className="flex flex-wrap items-center gap-3">

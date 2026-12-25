@@ -1,4 +1,4 @@
-import{o,i,n,e,t}from"./shared.js?v=642bc977a9d3";var Xt="relative h-full w-full overflow-hidden",Vt="absolute inset-0 block h-full w-full",Wt={none:0,aperture:1,shadow:2,slot:3},Ht=0.56,lt=1.6,wt=0.8,Ct=Math.PI*2,Yt=`#version 300 es
+import{o,i,n,e,t}from"./shared.js?v=45c0f697aca1";var Xt="relative h-full w-full overflow-hidden",Vt="absolute inset-0 block h-full w-full",Wt={none:0,aperture:1,shadow:2,slot:3},Ht=0.56,lt=1.6,wt=0.8,Ct=Math.PI*2,Yt=`#version 300 es
 in vec2 aPosition;
 void main() {
   gl_Position = vec4(aPosition, 0.0, 1.0);

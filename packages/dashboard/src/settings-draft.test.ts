@@ -320,6 +320,18 @@ describe("the anonymous rows", () => {
     expect(shown.retiredNumbers).toEqual([2]);
   });
 
+  test("while the text's list isn't one of rows, the last valid config's rows, at the levels they resolve to", () => {
+    const opened = openDraft(ROWS);
+    if (!opened.ok) throw new Error("The test file should open.");
+    // A row with no number, as a file edited by hand can have: the run refuses it.
+    const broken = editDraft(opened.draft, [{ path: ["private", "anonymousRows", 1, "number"] }]);
+    expect(broken.issues.length).toBeGreaterThan(0);
+    expect(draftShown(broken).anonymousRows).toEqual([
+      { number: 1, id: "R_kgDOrow001", level: "lines", show: "lines" },
+      { number: 3, id: "R_kgDOrow002", level: "counts", show: "counts" },
+    ]);
+  });
+
   test("published settings list each row by number and level, never its ID", () => {
     const file = published();
     const withRow = {

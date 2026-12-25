@@ -34,7 +34,7 @@ import { countWords, hourText, SHOW_LEVELS } from "./settings-labels.ts";
 import { marksOf, newMarksText } from "./settings-marks.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
-import { addEdits, idProblem, removeEdits, restoreEdits, rowsOf } from "./settings-rows.ts";
+import { addEdits, figuresOf, idProblem, removeEdits, restoreEdits, rowsOf } from "./settings-rows.ts";
 import type { RowsEditing } from "./settings-rows-view.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
 import {
@@ -361,9 +361,11 @@ export default function Settings({
   };
   // Privacy's anonymous rows: the draft's, with those it removed, or signed out, the published ones.
   const opened = useMemo(() => (draft === undefined ? undefined : openedShown(draft)), [draft]);
-  const rows = useMemo(() => rowsOf(shown, opened, file), [shown, opened, file]);
+  // What the site published for each row depends on the file alone, so it isn't worked out again on every edit.
+  const figures = useMemo(() => figuresOf(file), [file]);
+  const rows = useMemo(() => rowsOf(shown, opened, file, figures), [shown, opened, file, figures]);
   const rowsEditing: RowsEditing | undefined =
-    draft === undefined || opened === undefined
+    draft === undefined
       ? undefined
       : {
           onEdit: edit,
@@ -523,7 +525,7 @@ export default function Settings({
           />
         ) : problems.length > 0 ? (
           <Issues
-            lead="The draft changes anonymous row numbers your last publish showed, which the run refuses: a number stays on its repo, or retired, for good."
+            lead="The draft reuses or drops anonymous row numbers your deployed tallied.json shows or retires, which the run refuses: a number stays on its repo, or retired, for good. If that file isn't from a publish you made, your Pages site was changed: the README says what to do."
             issues={problems}
           />
         ) : null}
