@@ -12,6 +12,8 @@ export const NAMES = {
   privateDefault: "Private repos",
   showCount: "Publish how many private repos",
   anonymousShow: "Private projects show",
+  anonymousRows: "Anonymous rows",
+  retiredNumbers: "Retired numbers",
 } as const;
 
 /** Each anonymous row's show level, as Settings and What strangers see name it. */
@@ -44,3 +46,15 @@ export const UNSET_HOUR = `Not set (${hourLabel(DEFAULTS.scheduleHour)})`;
 export function hourText(hour: number | "default"): string {
   return hour === "default" ? `${hourLabel(DEFAULTS.scheduleHour)} (default)` : hourLabel(hour);
 }
+
+/** A list of numbers in words, smallest first: "2", "2 and 3", "1, 2 and 4". */
+export function numbersText(numbers: readonly number[]): string {
+  const sorted = [...numbers].sort((a, b) => a - b).map(String);
+  return sorted.length <= 1 ? (sorted[0] ?? "") : `${sorted.slice(0, -1).join(", ")} and ${sorted.at(-1)}`;
+}
+
+/** An anonymous row's level in words: its own, or "Default" with the level it takes from the rows'. */
+export const rowLevelText = (row: {
+  readonly level: AnonymousShowLevel | "default";
+  readonly show: AnonymousShowLevel;
+}) => (row.level === "default" ? `Default (${SHOW_LEVELS[row.show]})` : SHOW_LEVELS[row.level]);

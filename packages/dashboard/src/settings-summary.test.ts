@@ -12,6 +12,8 @@ const base: Shown = {
   exclude: ["docs/**"],
   showCount: false,
   anonymousShow: "everything",
+  anonymousRows: [],
+  retiredNumbers: [],
 };
 
 describe("changesBetween", () => {
@@ -98,5 +100,26 @@ describe("changesBetween", () => {
       { name: "Publish how many private repos", from: "Not published", to: "Published", setting: "show-count" },
       { name: "Private projects show", from: "Everything", to: "Counts", setting: "anonymous-show" },
     ]);
+  });
+
+  test("each anonymous row by its number, never its ID: added, removed, given a level, and the numbers retired", () => {
+    const row = (number: number, level: "default" | "counts", id = `R_kgDOrow00${number}`) =>
+      ({ number, id, level, show: level === "default" ? "everything" : level }) as const;
+    const before: Shown = { ...base, anonymousRows: [row(1, "default"), row(2, "default")], retiredNumbers: [] };
+    const after: Shown = { ...base, anonymousRows: [row(1, "counts"), row(3, "default")], retiredNumbers: [2] };
+    const changes = changesBetween(before, after);
+    expect(changes).toEqual([
+      {
+        name: "Private project 1's level",
+        from: "Default (Everything)",
+        to: "Counts",
+        setting: "anonymous-show",
+        number: 1,
+      },
+      { name: "Private project 3", from: undefined, to: "Default (Everything)", setting: "anonymous-row", number: 3 },
+      { name: "Private project 2", from: "Default (Everything)", to: undefined, setting: "anonymous-row", number: 2 },
+      { name: "Retired numbers", from: "None", to: "2" },
+    ]);
+    expect(JSON.stringify(changes)).not.toContain("R_kgDO");
   });
 });

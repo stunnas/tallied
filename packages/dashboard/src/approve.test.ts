@@ -36,6 +36,22 @@ describe("waitingChanges", () => {
     expect(waitingChanges("schemaVersion: [", approved())).toEqual({ ok: false });
     expect(waitingChanges(`${FILE}unknownSetting: true\n`, approved())).toEqual({ ok: false });
   });
+
+  test("a tallied.yml that drops a number the last publish used is refused, as the run refuses it even approving", () => {
+    const row = "private:\n  anonymousRows:\n    - id: R_kgDOanon01\n      number: 1\n";
+    const published = publish(
+      collected([], []),
+      config({ private: { anonymousRows: [{ id: "R_kgDOanon01", number: 1 }] } }),
+    );
+    // The row removed without retiring its number, or its number given to another repo.
+    expect(waitingChanges(FILE, published.settings)).toEqual({ ok: false });
+    expect(waitingChanges(`${FILE}${row.replace("anon01", "other1")}`, published.settings)).toEqual({ ok: false });
+    // Removed and retired, nothing waits.
+    expect(waitingChanges(`${FILE}private:\n  retiredNumbers: [1]\n`, published.settings)).toEqual({
+      ok: true,
+      changes: [],
+    });
+  });
 });
 
 interface Call {

@@ -53,7 +53,12 @@ describe("waitingMarks", () => {
     });
     const approvedRow = publish(collected([], []), at("counts")).settings;
     expect(waitingMarks(at("counts"), at("everything"), approvedRow)).toEqual([
-      { kind: "waits", setting: "anonymous-show", text: "Private project 4: raised from Counts to Everything" },
+      {
+        kind: "waits",
+        setting: "anonymous-show",
+        text: "Private project 4: raised from Counts to Everything",
+        number: 4,
+      },
     ]);
     // Lowered, it shows less, which core doesn't hold.
     expect(waitingMarks(at("everything"), at("counts"), approvedRow)).toEqual([]);

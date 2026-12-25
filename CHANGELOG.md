@@ -9,6 +9,19 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.17.0
+
+### Added
+
+- Settings' **Privacy** section edits the anonymous rows (`private.anonymousRows`): each "Private project N" with what
+  the last publish showed for it, its own level or Default, and, signed in, its node ID. **Add row** takes a private
+  repo's ID and gives it the next number no row, retired number or publish has used; **Remove** retires a published
+  row's number in `private.retiredNumbers` and keeps the row struck through, with Restore, until you save. Beside the
+  field, a `gh repo list` command with your login lists your private repos' IDs. A new row waits for approval, and a
+  removed one shows less. Signed out, the rows show by number only, never an ID
+- Settings and Approve and run check anonymous row numbers against the last publish, as the run does: a `tallied.yml`
+  that reuses or drops a published number is a problem Save waits on, and Approve and run says the run would refuse it
+
 ## v0.16.0
 
 ### Added

@@ -16270,10 +16270,12 @@ var SourceSecret = String2({
   pattern: "^TALLIED_SOURCE_[1-9][0-9]?$",
   description: "The name of the environment variable that gives the read step this source's read-only token: one the workflow makes from the run App, or the tallied-sources environment secret of that name holding a fine-grained token. Never a value."
 });
+var repoNodeId = "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$";
 var RepoNodeId = String2({
-  pattern: "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+  pattern: repoNodeId,
   description: "A GitHub repository node ID. Private repos are referred to only this way."
 });
+var REPO_NODE_ID = new RegExp(repoNodeId);
 var ownerLogin = "[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}";
 var GITHUB_LOGIN = new RegExp(`^${ownerLogin}$`);
 var OwnerLogin = String2({
@@ -33121,10 +33123,10 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "6796e7d1cf59885efd3b806d3a70022105fb4e3a1399c7e842a56167f20c8ca0",
-  "app.js": "30f91e5f8a0df718d5450927b58a80528f21fde2953d9336fadfea3a9948b4e6",
-  "backdrop.js": "027d303d6a2f23b83e4db4f5a5bfca495b8e8479558afaeb3bbf9634a5a8803d",
-  "controls.js": "f6b6dd3348d624fe32f811cd7445e5aa51ab5e256567c8dc4f0a5b378e906709",
+  "app.css": "59a3866987081c8fa6f5f11bb7f610cd3c26c8c97ecf2d30067504a76dcd0e5d",
+  "app.js": "dea861de0ae804bf0fb5d6eaba78a5d3c0644b0ea3cb036b16c0980012e7d9be",
+  "backdrop.js": "5968a4422c865a68c91421173c86df6ea3c42d0d37dbaa8ff5e9f8b8ce9325b2",
+  "controls.js": "37d0a039230eef5367c521b44d889a171b6f39838fa0c45b618e24af49d2b29e",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33144,9 +33146,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "071669ab79ed453b517de10012a74c9764211ae7b88852fa09426340dffa4817",
+  "help.js": "afe7527d336244089a30db0467940b25697d853bb341c61f0b540616f512cd87",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "574c001442825a6ed3e6dabd090e49aaa4104b767c31a14c94458238745b8302",
+  "index.html": "ab434bdc92d2b26b03a242bf3d167bad87cb6b662036aaa1102933d7278bd7a5",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33250,10 +33252,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "a871482abf96a065feea0a3add85bf18d379cac89d0739051557b3c6582004f7",
-  "shared.js": "1b3c782e18a1a21f31d08380390231cc2dc575f5f1c0d9449e0647468ecf9df8",
+  "settings.js": "1d51ec705440d95d0add5738570697188d32cebf1eb6f600fd65d13122ca34f0",
+  "shared.js": "b1aa48200fece4cb51f8d1d898ed973f9aa332ee4c925e150dc6b2883d907dfa",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "28a08219c375d12371e12b539c58a48c3f6019fa84ad8bc2758d66e9bfb01771",
+  "studio.js": "0f5932f18b575e03c20e6787869674dd3e892359e682fe5a6b37cf9ee57b9238",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };

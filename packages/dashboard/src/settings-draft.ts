@@ -147,6 +147,24 @@ export interface Shown {
    * each approved row's own level.
    */
   readonly anonymousShow: AnonymousShowLevel | undefined;
+  /** The anonymous rows, in tallied.yml's order, so each row's place is its place in the text, which edits go by. */
+  readonly anonymousRows: readonly ShownRow[];
+  /** Removed rows' numbers, never used again: tallied.json carries them, as an approved setting. */
+  readonly retiredNumbers: readonly number[];
+}
+
+/** One anonymous row as Settings shows it. */
+export interface ShownRow {
+  readonly number: number;
+  /**
+   * The repo's node ID: on a draft only, which the signed-in owner opened from their own tallied.yml. tallied.json
+   * carries it too, but the published settings leave it out, so Settings signed out never shows which repo a row is.
+   */
+  readonly id: string | undefined;
+  /** The row's own level, or "default" when it takes the rows' level; published rows give what they show. */
+  readonly level: AnonymousShowLevel | "default";
+  /** What the row shows: its own level, or the rows'. */
+  readonly show: AnonymousShowLevel;
 }
 
 /** What the site publishes, read-only. */
@@ -161,6 +179,13 @@ export function publishedShown(file: DataFile): Shown {
     exclude: undefined,
     showCount: file.settings.showCount,
     anonymousShow: undefined,
+    anonymousRows: file.settings.anonymousRows.map((row) => ({
+      number: row.number,
+      id: undefined,
+      level: row.show,
+      show: row.show,
+    })),
+    retiredNumbers: file.settings.retiredNumbers,
   };
 }
 
@@ -198,8 +223,34 @@ function shownIn(draft: Read): Shown {
     exclude: listed === undefined ? [] : strings ? (listed as string[]) : config.exclude,
     showCount: config.private.showCount,
     anonymousShow: anonymousShowIn(draft),
+    anonymousRows: rowsIn(draft),
+    retiredNumbers: config.private.retiredNumbers,
   };
 }
+
+/**
+ * The text's anonymous rows, each with its own level as written ("default" when it sets none). While the text's list
+ * isn't one of rows, as in a file edited by hand that the run would refuse, the last valid config's, at the levels
+ * they resolve to.
+ */
+function rowsIn(draft: Read): ShownRow[] {
+  const listed = valueAt(draft.text, ["private", "anonymousRows"]);
+  if (listed === undefined) return [];
+  const rowsLevel = anonymousShowIn(draft) ?? DEFAULTS.anonymousShow;
+  const levelOf = (show: unknown) => ANONYMOUS_SHOW_LEVELS.find((level) => level === show);
+  if (Array.isArray(listed) && listed.every(isRow))
+    return listed.map((row) => {
+      const own = levelOf(row.show);
+      return { number: row.number, id: row.id, level: own ?? "default", show: own ?? rowsLevel };
+    });
+  return draft.config.private.anonymousRows.map((row) => ({ ...row, level: row.show }));
+}
+
+const isRow = (row: unknown): row is { id: string; number: number; show?: unknown } =>
+  typeof row === "object" &&
+  row !== null &&
+  typeof (row as { id?: unknown }).id === "string" &&
+  Number.isInteger((row as { number?: unknown }).number);
 
 /**
  * The default level tallied.yml sets for anonymous rows: the text's own while the run would take it, else the default
