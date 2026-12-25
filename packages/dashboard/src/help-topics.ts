@@ -284,7 +284,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             kind: "p",
-            text: "Settings › Privacy turns on publishing how many private repos you have, and sets what each Private project row shows. Turning the count on, or raising a row's level, past what you approved waits for your approval; back up to what's approved, it shows more without asking. Turning either down shows less on the next run, once it's published (the rows' level, once a row follows it).",
+            text: "Settings › Privacy turns on publishing how many private repos you have, and sets what each Private project row shows. Turning the count on, or raising a row's level, past what you approved waits for your approval; back up to what's approved, it shows more without asking. Turning either down shows less from the next run that publishes it; the rows' level, once a row follows it.",
           },
         ],
       },

@@ -37,7 +37,7 @@ describe("reviewItems", () => {
     const { items, count, kinds } = reviewItems([zone], [waits]);
     expect(items).toEqual([
       { change: zone, kinds: [], projects: [] },
-      { waiting: "Publish how many private repos: turned on", kinds: ["waits"] },
+      { alone: "Publish how many private repos: turned on", kinds: ["waits"] },
     ]);
     expect(count).toBe(2);
     expect(kinds).toEqual(["waits"]);
@@ -78,5 +78,14 @@ describe("reviewItems", () => {
     expect(items).toEqual([{ change: level, kinds: ["waits", "less"], projects: [raised, lowered] }]);
     // Each project is listed under the change, not as a change of its own.
     expect(count).toBe(1);
+  });
+
+  test("a private project the draft drops gets a row of its own, with its Shows less", () => {
+    const dropped: Mark = { kind: "less", setting: "anonymous-row", text: "Private project 3: no longer shown" };
+    expect(reviewItems([], [dropped])).toEqual({
+      items: [{ alone: "Private project 3: no longer shown", kinds: ["less"] }],
+      count: 1,
+      kinds: ["less"],
+    });
   });
 });

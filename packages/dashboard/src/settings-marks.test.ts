@@ -197,6 +197,8 @@ describe("ungatedMarks, privacy", () => {
     expect(ungatedMarks(row("everything"), row("counts"), at("lines")).map((m) => [m.kind, m.text])).toEqual([
       ["less", "Private project 4: Lines to Counts, lowered"],
     ]);
+    // A row never approved was never published, so dropping it marks nothing.
+    expect(ungatedMarks(row("lines"), base, approved)).toEqual([]);
     // A published row the draft drops stops showing.
     expect(ungatedMarks(row("lines"), base, at("lines")).map((m) => [m.kind, m.setting, m.text])).toEqual([
       ["less", "anonymous-row", "Private project 4: no longer shown"],
