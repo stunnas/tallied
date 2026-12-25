@@ -3,10 +3,12 @@ import { publish, type ResolvedConfig, SCHEMA_VERSION, wideningChanges } from "@
 import { collected, config, ID } from "@tallied/core/test-data";
 import { editDraft, openDraft } from "./settings-draft.ts";
 import { byKind, kindsFor, marksOf, ungatedMarks, waitingMarks } from "./settings-marks.ts";
-import { pullRequestBody } from "./settings-save.ts";
+import { codeSpan, pullRequestBody } from "./settings-save.ts";
 
 /** Core's test config, and the settings its published file approves. */
-const base = config();
+// With the Split card and contributions elsewhere off (each has no setting, and is on by default), so turning either on
+// widens as it does before its first approval.
+const base: ResolvedConfig = { ...config(), splitCard: false, contributionsElsewhere: false };
 const approved = publish(collected([], []), base).settings;
 
 /** Every node ID in core's test data, none of which may appear in a mark or the PR's text. */
@@ -31,12 +33,16 @@ describe("waitingMarks", () => {
   test("marks each of core's widening changes as waiting, by place, never by an ID", () => {
     for (const [kind, draft] of Object.entries(WIDENING)) {
       const core = wideningChanges(draft, approved);
+      // Each entry is one change by core's rule, so the comparison below compares something.
+      expect([kind, core.length]).toEqual([kind, 1]);
       const marks = waitingMarks(base, draft, approved);
       // The marks and core's rule agree, change for change.
       expect([kind, marks.map((mark) => mark.setting)]).toEqual([kind, core.map((change) => change.kind)]);
       expect(marks.every((mark) => mark.kind === "waits")).toBe(true);
       for (const id of IDS) expect([kind, marks.some((mark) => mark.text.includes(id))]).toEqual([kind, false]);
       expect(marks.some((mark) => mark.text.includes("TALLIED_SOURCE"))).toBe(false);
+      // Nor the login of a named owner.
+      expect(marks.some((mark) => mark.text.includes("acme"))).toBe(false);
     }
   });
 
@@ -60,6 +66,33 @@ describe("waitingMarks", () => {
     // A second one, made in the draft, is.
     const both: ResolvedConfig = { ...already, firstReviewTimes: true };
     expect(waitingMarks(already, both, approved).map((mark) => mark.setting)).toEqual(["first-review-times"]);
+  });
+
+  test("a source, named owner or anonymous row the file already had isn't the draft's, wherever it moved", () => {
+    const s2 = { label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" } as const;
+    const s3 = { label: "s3", kind: "github", secret: "TALLIED_SOURCE_3" } as const;
+    const sources = (list: ResolvedConfig["sources"]): ResolvedConfig => ({ ...base, sources: list });
+    expect(waitingMarks(sources([...base.sources, s2]), sources([s2, ...base.sources]), approved)).toEqual([]);
+    // A source given another secret is new, though its label is the same.
+    expect(
+      waitingMarks(
+        sources([...base.sources, s2]),
+        sources([...base.sources, { ...s2, secret: "OTHER" }]),
+        approved,
+      ).map((mark) => mark.setting),
+    ).toEqual(["source"]);
+    expect(waitingMarks(sources([...base.sources, s2]), sources([...base.sources, s2, s3]), approved)).toHaveLength(1);
+    const owners = (list: string[]): ResolvedConfig => ({ ...base, named: { ...base.named, owners: list } });
+    expect(waitingMarks(owners(["Acme"]), owners(["acme"]), approved)).toEqual([]);
+    const rows = (list: ResolvedConfig["private"]["anonymousRows"]): ResolvedConfig => ({
+      ...base,
+      private: { ...base.private, anonymousRows: list },
+    });
+    const a = { id: ID.anon, number: 4, show: "lines" } as const;
+    const b = { id: ID.p1, number: 5, show: "counts" } as const;
+    expect(waitingMarks(rows([a]), rows([b, a]), approved).map((mark) => mark.text)).toEqual([
+      "Private project 5: a new anonymous row, showing Counts",
+    ]);
   });
 
   test("a named repo moved to another place in its list isn't a new change", () => {
@@ -118,8 +151,8 @@ describe("marksOf, kindsFor and byKind", () => {
       { path: ["exclude", 1], value: "vendor/**" },
     ]);
     const marks = marksOf(edited, approved);
-    expect(kindsFor(marks, "countReposYouDontOwn")).toEqual(["more"]);
-    expect(kindsFor(marks, "exclude")).toEqual(["less"]);
+    expect(kindsFor(marks, ["countReposYouDontOwn"])).toEqual(["more"]);
+    expect(kindsFor(marks, ["exclude"])).toEqual(["less"]);
     expect(byKind(marks).map((group) => group.kind)).toEqual(["more", "less"]);
     // A draft with no changes has no marks.
     expect(marksOf(draft(), approved)).toEqual([]);
@@ -155,7 +188,10 @@ describe("pullRequestBody", () => {
     expect(body).toContain('"Approve waiting changes"');
     expect(body).toContain("### Shows more on the next run");
     expect(body).toContain("### Shows less on the next run");
-    expect(body).toContain("- Excluded paths: vendor/** added, its lines are left out");
+    // An excluded path goes in a code span, so GitHub shows it as typed.
+    expect(body).toContain("- Excluded paths: `vendor/**` added, its lines are left out");
+    expect(body).toContain("Past days' files keep what they published");
+    expect(body).toContain("The next run publishes these without asking.");
     // The headings come in the marks' order.
     const at = (text: string) => body.indexOf(text);
     expect(at("### Waits")).toBeLessThan(at("### Shows more"));
@@ -167,5 +203,13 @@ describe("pullRequestBody", () => {
     expect(pullRequestBody([])).toBe(
       "Changed in the dashboard's Settings and checked there as the run checks it. The run uses it once this is merged.",
     );
+  });
+});
+
+describe("codeSpan", () => {
+  test("fences a path by one more backtick than it holds, spaced where it starts or ends with one", () => {
+    expect(codeSpan("docs/**")).toBe("`docs/**`");
+    expect(codeSpan("a`b")).toBe("``a`b``");
+    expect(codeSpan("`x")).toBe("`` `x ``");
   });
 });

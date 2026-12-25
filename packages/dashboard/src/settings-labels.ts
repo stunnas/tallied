@@ -2,6 +2,8 @@
 // summary of what changes (settings-summary.ts), so the two always say the same.
 import { DEFAULTS, hourLabel, type ResolvedConfig } from "@tallied/core";
 
+type AnonymousShowLevel = ResolvedConfig["private"]["anonymousRows"][number]["show"];
+
 /** Each setting's name, as its row in Settings shows it. */
 export const NAMES = {
   countReposYouDontOwn: "Count repos you don't own",
@@ -10,6 +12,13 @@ export const NAMES = {
   scheduleHour: "Publishes from",
   exclude: "Excluded paths",
 } as const;
+
+/** Each anonymous row's show level, as Settings and What strangers see name it. */
+export const SHOW_LEVELS: Readonly<Record<AnonymousShowLevel, string>> = {
+  counts: "Counts",
+  lines: "Lines",
+  everything: "Everything",
+};
 
 /** One excluded path, as the summary names it; `n` numbers it, as its field in Settings is named. */
 export const excludedPath = (n?: number) => (n === undefined ? "Excluded path" : `Excluded path ${n}`);

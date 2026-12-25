@@ -31,6 +31,7 @@ import {
   undoDraft,
 } from "./settings-draft.ts";
 import { hourText } from "./settings-labels.ts";
+import { MARK_NAMES } from "./settings-marks.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
@@ -316,8 +317,21 @@ export default function Settings({
   useEffect(() => {
     if (!open || savedUrl !== undefined) setUndone("");
   }, [open, savedUrl]);
+  // After an edit, the marks it newly gave are said on the same status line, as a mark appears beside its control
+  // where a screen reader wouldn't otherwise come across it.
+  const edited = useRef(false);
+  const lastMarks = useRef(seen.marks);
+  useEffect(() => {
+    const before = new Set(lastMarks.current.map((mark) => `${mark.kind} ${mark.text}`));
+    lastMarks.current = seen.marks;
+    if (!edited.current) return;
+    edited.current = false;
+    const added = seen.marks.filter((mark) => !before.has(`${mark.kind} ${mark.text}`));
+    if (added.length > 0) setUndone(added.map((mark) => `${MARK_NAMES[mark.kind]}: ${mark.text}.`).join(" "));
+  }, [seen.marks]);
   const edit: OnEdit = (edits) => {
     setUndone("");
+    edited.current = true;
     onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   };
   const titleId = "settings-section";

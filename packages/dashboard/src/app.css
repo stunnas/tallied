@@ -10,7 +10,7 @@
    Card studio's preset button and Settings' buttons and list pickers (time zone and hour) (and, over an animated
    background, the toggle tracks). Behind the content is the glow, or an
    animated background (backdrop-layer.tsx); menus, popovers and toasts float on the raised shadow (shadow-2). What
-   moves: the preset wheel's rows, toasts, menus and popovers, and the animated backgrounds, each with the token file's
+   moves: the preset wheel's rows, toasts, menus and popovers, Settings' Where it shows sheet, and the animated backgrounds, each with the token file's
    timing and each still with reduced motion. Some values below are shapes, not scales, as the glow's gradients are:
    the menus' starting scale and the wheel's fade stops. */
 

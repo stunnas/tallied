@@ -1108,6 +1108,8 @@ test.describe("the Card studio", () => {
 });
 
 const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+/** Settings' sections, in the order its list shows them. */
+const SECTIONS = ["Sources", "Schedule", "Advanced", "What strangers see"] as const;
 const draftStatus = (page: Page) => page.getByRole("status").filter({ hasText: "Draft" });
 const zoneButton = (page: Page, zone: string) => page.getByRole("button", { name: `Time zone: ${zone}` });
 
@@ -2429,7 +2431,7 @@ test.describe("accessibility checks", () => {
     await onGithubIo(page);
     await page.goto(`${GITHUB_IO}/dashboard/#settings`);
     await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
-    for (const name of ["Sources", "Schedule", "Advanced"]) {
+    for (const name of SECTIONS) {
       await section(page, name).click();
       expect(["signed out", name, await scan(page)]).toEqual(["signed out", name, []]);
     }
@@ -2437,11 +2439,12 @@ test.describe("accessibility checks", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await signIn(page);
     await expect(draftStatus(page)).toHaveText(/No changes/);
-    for (const name of ["Sources", "Schedule", "Advanced"]) {
+    for (const name of SECTIONS) {
       await section(page, name).click();
       expect(["signed in", name, await scan(page)]).toEqual(["signed in", name, []]);
     }
     // With a list of problems in the box above the section, which then scrolls on its own.
+    await section(page, "Advanced").click();
     for (let i = 1; i <= 2; i++) await page.getByLabel(`Excluded path ${i}`, { exact: true }).fill("");
     await expect(page.getByRole("region", { name: "Problems and messages" })).toBeVisible();
     expect(["problems", await scan(page)]).toEqual(["problems", []]);
@@ -2913,7 +2916,7 @@ test.describe("accessibility checks", () => {
       await page.unrouteAll({ behavior: "ignoreErrors" });
       await signIn(page);
       await expect(draftStatus(page)).toHaveText(/No changes/);
-      for (const name of ["Sources", "Schedule", "Advanced"]) {
+      for (const name of SECTIONS) {
         await section(page, name).click();
         expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
       }
@@ -2924,7 +2927,7 @@ test.describe("accessibility checks", () => {
     for (const width of [320, 390, 768, 900, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/full/dashboard/#settings");
-      for (const name of ["Sources", "Schedule", "Advanced"]) {
+      for (const name of SECTIONS) {
         await section(page, name).click();
         expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
       }
@@ -2958,7 +2961,7 @@ test.describe("accessibility checks", () => {
   }) => {
     const asked = await signIn(page, { body: WITH_SECOND_SOURCE });
     await expect(draftStatus(page)).toHaveText(/No changes/);
-    for (const name of ["Sources", "Schedule", "Advanced"]) {
+    for (const name of SECTIONS) {
       await section(page, name).click();
       expect([name, await scan(page)]).toEqual([name, []]);
     }
@@ -3028,7 +3031,7 @@ test.describe("accessibility checks", () => {
   test("every stop Tab reaches shows a focus ring in Settings signed in", async ({ page }) => {
     await signIn(page);
     await expect(draftStatus(page)).toHaveText(/No changes/);
-    for (const name of ["Sources", "Schedule", "Advanced"]) {
+    for (const name of SECTIONS) {
       await section(page, name).click();
       expect([name, await ringless(page)]).toEqual([name, []]);
     }
@@ -3133,7 +3136,7 @@ test.describe("accessibility checks", () => {
     await page.goto("about:blank");
     await signIn(page);
     await expect(draftStatus(page)).toHaveText(/No changes/);
-    for (const name of ["Sources", "Schedule", "Advanced"]) {
+    for (const name of SECTIONS) {
       await section(page, name).click();
       expect([name, await short(page)]).toEqual([name, []]);
     }
@@ -3167,14 +3170,26 @@ test.describe("Settings' marks and What strangers see", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
     await expect(draftStatus(page)).toHaveText(/No changes/);
-    // Nothing changed, nothing marked.
+    // Nothing changed, nothing marked, and Changes only says so.
+    await expect(section(page, "What strangers see")).toContainText("0 changes");
+    await section(page, "What strangers see").click();
+    await page.getByRole("radio", { name: "Changes only" }).click();
+    await expect(strangersPanel(page)).toContainText("No changes in your draft yet.");
+    await section(page, "Sources").click();
     await expect(page.getByText("Shows less", { exact: true })).toHaveCount(0);
-    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    const others = page.getByRole("switch", { name: "Count repos you don't own" });
+    await others.click();
     await expect(page.getByText("Shows less", { exact: true })).toBeVisible();
-    // Each mark is 28px tall, as its Where it shows button is.
+    // The mark is read with the switch, and said once when it appears.
+    await expect(others).toHaveAccessibleDescription("Shows less");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Shows less: Count repos you don't own turned off" }),
+    ).toHaveCount(1);
+    await expect(section(page, "What strangers see")).toContainText("1 change");
+    // Each mark is 28px tall beside a pointer, as its Where it shows button is.
     const where = page.getByRole("button", { name: "Where it shows: Count repos you don't own" });
     for (const box of [await page.getByText("Shows less", { exact: true }).boundingBox(), await where.boundingBox()])
-      expect(box?.height).toBe(28);
+      expect(Math.round(box?.height ?? 0)).toBe(28);
     await where.press("Enter");
     const panel = page.getByRole("dialog", { name: "Where it shows: Count repos you don't own" });
     await expect(panel).toBeVisible();
@@ -3230,8 +3245,8 @@ test.describe("Settings' marks and What strangers see", () => {
     await page.getByRole("button", { name: "Save as pull request" }).click();
     await expect(page.getByText("Saved as a pull request.")).toBeVisible();
     const body = String(asked.saves.find((call) => call.path === "/pulls")?.body?.body);
-    expect(body).toContain("### Shows more on the next run\n\n- Excluded paths: docs/** taken off");
-    expect(body).toContain("### Shows less on the next run\n\n- Excluded paths: vendor/** added");
+    expect(body).toContain("### Shows more on the next run\n\n- Excluded paths: `docs/**` taken off");
+    expect(body).toContain("### Shows less on the next run\n\n- Excluded paths: `vendor/**` added");
     expect(body).not.toContain("Waits for approval");
   });
 
@@ -3242,7 +3257,7 @@ test.describe("Settings' marks and What strangers see", () => {
     await page.getByRole("switch", { name: "Count repos you don't own" }).click();
     const where = page.getByRole("button", { name: "Where it shows: Count repos you don't own" });
     await where.click();
-    const sheet = page.getByRole("dialog", { name: "Count repos you don't own" });
+    const sheet = page.getByRole("dialog", { name: "Where it shows: Count repos you don't own" });
     await expect(sheet).toBeVisible();
     // It sits at the window's foot, and inside it.
     await expect
@@ -3260,6 +3275,27 @@ test.describe("Settings' marks and What strangers see", () => {
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(sheet).toHaveCount(0);
     await expect(where).toBeFocused();
+    // Done and Where it shows reach the touch height on a phone.
+    expect(Math.round((await where.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    // Open What strangers see from the sheet: the sheet goes, and focus goes to the section.
+    await where.click();
+    await sheet.getByRole("button", { name: "Open What strangers see" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "What strangers see" })).toBeFocused();
+  });
+
+  test("with reduced motion, the sheet appears and goes without sliding", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    await page.getByRole("button", { name: "Where it shows: Count repos you don't own" }).click();
+    const sheet = page.getByRole("dialog", { name: "Where it shows: Count repos you don't own" });
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
   });
 
   test("signed out, What strangers see is read-only, says whose page it is, and holds no node ID", async ({ page }) => {
@@ -3270,6 +3306,7 @@ test.describe("Settings' marks and What strangers see", () => {
     const region = page.getByRole("region", { name: "What strangers see" });
     await expect(region).toContainText("This is what @octo-cat's page publishes. Only @octo-cat can change it.");
     await expect(region.getByText("After you save")).toHaveCount(0);
+    await expect(section(page, "What strangers see")).toContainText("Read-only");
     await expect(page.getByRole("radio", { name: "Changes only" })).toHaveCount(0);
     await expect(rowsOf(page).filter({ hasText: "How many private repos" })).toContainText("Not published");
     // tallied.yml's own settings aren't published, so they aren't listed.
@@ -3300,32 +3337,67 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(line).toHaveText(
       "1 repo went public since the last publish: Private project 2 is now octo-cat/widget, and older files can link the two. 1 repo went private.",
     );
-    const show = page.getByRole("button", { name: "Show", exact: true });
+    const show = page.getByRole("button", { name: "Show only the rows it touches" });
+    await expect(show).toHaveAttribute("aria-pressed", "false");
     await show.click();
-    await expect(page.getByRole("button", { name: "Show all" })).toHaveAttribute("aria-pressed", "true");
+    await expect(show).toHaveAttribute("aria-pressed", "true");
     await expect(rowsOf(page)).toHaveText([/^Repos by name/]);
+    // The cards have no row it touches.
+    await page.getByRole("tab", { name: "Cards" }).click();
+    await expect(strangersPanel(page)).toContainText("No rows here show that change.");
     await page.getByRole("tab", { name: "Dashboard" }).click();
     await expect(rowsOf(page)).toHaveText([/^Private project rows/]);
     expect(await axe(page)).toEqual([]);
   });
 
-  test("axe finds nothing in What strangers see and on a marked control, signed in, at the smallest fitted window", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 864, height: 600 });
-    await signIn(page);
-    await expect(draftStatus(page)).toHaveText(/No changes/);
-    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
-    expect(["marked", await axe(page)]).toEqual(["marked", []]);
-    await page.getByRole("button", { name: "Where it shows: Count repos you don't own" }).click();
-    expect(["where it shows", await axe(page)]).toEqual(["where it shows", []]);
-    await page.keyboard.press("Escape");
-    await section(page, "What strangers see").click();
-    for (const name of ["Data file", "Cards", "Dashboard"]) {
-      await page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
-      expect([name, await axe(page)]).toEqual([name, []]);
+  for (const scheme of ["dark", "light"] as const) {
+    test(`axe finds nothing in What strangers see and on a marked control, ${scheme}, at the smallest fitted window`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 864, height: 600 });
+      await signIn(page);
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+      await expect(page.getByText("Shows less", { exact: true })).toBeVisible();
+      expect(["marked", await axe(page)]).toEqual(["marked", []]);
+      await page.getByRole("button", { name: "Where it shows: Count repos you don't own" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect(["where it shows", await axe(page)]).toEqual(["where it shows", []]);
+      await page.keyboard.press("Escape");
+      await section(page, "What strangers see").click();
+      for (const name of ["Data file", "Cards", "Dashboard"]) {
+        const tab = page.getByRole("tab", { name: new RegExp(`^${name}`) });
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        expect([name, await axe(page)]).toEqual([name, []]);
+      }
+      await page.getByRole("radio", { name: "Changes only" }).click();
+      await expect(rowsOf(page)).toHaveCount(1);
+      expect(["changes only", await axe(page)]).toEqual(["changes only", []]);
+    });
+  }
+
+  test("nothing runs past the window, from a phone to a desktop, with marks and a long path", async ({ page }) => {
+    const long = `${"generated-fixtures/".repeat(6)}**`;
+    for (const width of [320, 390, 768, 864, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page);
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+      await section(page, "Advanced").click();
+      await page.getByRole("button", { name: "Remove excluded path 1" }).click();
+      await page.getByLabel("A path to exclude").fill(long);
+      await page.getByRole("button", { name: "Add" }).click();
+      await expect(page.getByText("Shows more, no approval", { exact: true })).toBeVisible();
+      expect([width, "Advanced", await page.evaluate(overflowing)]).toEqual([width, "Advanced", []]);
+      await section(page, "What strangers see").click();
+      for (const name of ["Data file", "Cards", "Dashboard"]) {
+        await page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+        expect([width, name, await page.evaluate(overflowing)]).toEqual([width, name, []]);
+      }
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
     }
-    await page.getByRole("radio", { name: "Changes only" }).click();
-    expect(["changes only", await axe(page)]).toEqual(["changes only", []]);
   });
 });

@@ -1,4 +1,4 @@
-// What strangers see, Settings' last section (DEC-193): for each output a stranger can read (the data file, the cards
+// What strangers see, Settings' last section: for each output a stranger can read (the data file, the cards
 // and the dashboard), what it publishes, as the last run published it (Now) and as the draft would after it's saved
 // and merged (After you save), with each change's mark (settings-marks.ts). Now comes from the deployed tallied.json
 // where it says, and from tallied.yml as opened for the settings tallied.json doesn't carry, which only the signed-in
@@ -8,8 +8,8 @@
 // never a node ID or a private repo's name, so the section holds nothing a stranger can't read already.
 import type { ApprovedSettings, DataFile, ResolvedConfig } from "@tallied/core";
 import type { Draft } from "./settings-draft.ts";
-import { COAUTHORED_LABELS, NAMES } from "./settings-labels.ts";
-import { type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
+import { COAUTHORED_LABELS, NAMES, SHOW_LEVELS } from "./settings-labels.ts";
+import { kindsFor, type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
 
 export type Output = "data" | "cards" | "dashboard";
 
@@ -62,14 +62,6 @@ function listed(items: readonly string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-const LEVELS = { counts: "Counts", lines: "Lines", everything: "Everything" } as const;
-
-/** The marks among `marks` on any of `settings`, each kind once, in the marks' order. */
-function marksOn(marks: readonly Mark[], settings: readonly MarkedSetting[]): MarkKind[] {
-  const kinds = new Set(marks.filter((mark) => settings.includes(mark.setting)).map((mark) => mark.kind));
-  return (["waits", "more", "less"] as const).filter((kind) => kinds.has(kind));
-}
-
 /** What the published file, and the draft when one is open, show strangers. */
 export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
   const approved: ApprovedSettings = file.settings;
@@ -90,7 +82,7 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
       what,
       now,
       after: next === undefined ? undefined : next === now ? SAME : next,
-      marks: marksOn(marks, settings),
+      marks: kindsFor(marks, settings),
       settings,
       ...extra,
     });
@@ -120,7 +112,7 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
   ]);
   const anonymous = [...file.settings.anonymousRows].sort((a, b) => a.number - b.number);
   if (anonymous.length > 0) {
-    const levels = [...new Set(anonymous.map((each) => LEVELS[each.show]))].join(", ");
+    const levels = [...new Set(anonymous.map((each) => SHOW_LEVELS[each.show]))].join(", ");
     row(
       "data",
       `Private project ${listed(anonymous.map((each) => String(each.number)))}`,
@@ -155,7 +147,7 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
         what: `Lines in ${path}`,
         now: lines(draft.opened),
         after: lines(draft.config) === lines(draft.opened) ? SAME : lines(draft.config),
-        marks: marksOn(own, ["exclude"]),
+        marks: kindsFor(own, ["exclude"]),
         settings: ["exclude"],
       });
     }
@@ -232,6 +224,10 @@ const sameList = (a: readonly string[], b: readonly string[]) => {
   const right = new Set(b);
   return left.size === right.size && [...left].every((each) => right.has(each));
 };
+
+/** Whether the draft changes a row: it has a mark, or its After differs from Now. */
+export const rowChanged = (row: StrangerRow): boolean =>
+  row.marks.length > 0 || (row.after !== undefined && row.after !== SAME);
 
 /** How many of an output's rows the draft marks: the count on its tab. */
 export const changedIn = (rows: readonly StrangerRow[], output: Output): number =>

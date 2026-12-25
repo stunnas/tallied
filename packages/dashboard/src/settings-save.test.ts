@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { BRANCH as DATA_BRANCH } from "../../action/src/write-branch.ts";
+import type { Mark } from "./settings-marks.ts";
 import { branchName, fromBase64, SAVE_READ_LIMIT, saveAsPullRequest, toBase64 } from "./settings-save.ts";
 
 const SITE = { owner: "octo-cat", repo: "stats" };
@@ -61,12 +62,13 @@ function github(content = ORIGINAL, steps: Record<string, Override> = {}, base =
   return { calls, fetcher };
 }
 
-const request = (text = `${ORIGINAL}timezone: Europe/Berlin\n`) => ({
+const request = (text = `${ORIGINAL}timezone: Europe/Berlin\n`, marks: readonly Mark[] = []) => ({
   site: SITE,
   token: TOKEN,
   original: ORIGINAL,
   text,
   now: NOW,
+  marks,
 });
 const steps = (calls: readonly Call[]) => calls.map((call) => `${call.method} ${call.path}`);
 const problemOf = (result: Awaited<ReturnType<typeof saveAsPullRequest>>) => (result.ok ? "" : result.problem);
@@ -95,6 +97,22 @@ describe("saving Settings' draft", () => {
     // The token goes to this repo on api.github.com with every call, and nowhere else, following no redirect.
     expect(gh.calls.every((call) => call.auth === `Bearer ${TOKEN}` && call.url.startsWith(REPO))).toBe(true);
     expect(gh.calls.every((call) => call.init.redirect === "error" && call.init.cache === "no-store")).toBe(true);
+  });
+
+  test("puts the draft's marks in the pull request's text, under each mark's heading", async () => {
+    const gh = github();
+    const marks: Mark[] = [
+      {
+        kind: "less",
+        setting: "exclude",
+        path: "docs/**",
+        text: "Excluded paths: docs/** added, its lines are left out",
+      },
+    ];
+    expect((await saveAsPullRequest(request(undefined, marks), gh.fetcher)).ok).toBe(true);
+    const pull = gh.calls.at(-1)?.body as { body?: unknown } | undefined;
+    const body = String(pull?.body);
+    expect(body).toContain("### Shows less on the next run\n\n- Excluded paths: `docs/**` added");
   });
 
   test("keeps a default branch's slashes in its ref's path", async () => {

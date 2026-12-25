@@ -114,6 +114,10 @@ describe("visibilityLine", () => {
     );
   });
 
+  test("none when the file lists nothing that changed", () => {
+    expect(visibilityLine({ ...file, visibility: { madePublic: [], madePrivate: 0 } })).toBeUndefined();
+  });
+
   test("a repo made private is only counted", () => {
     expect(visibilityLine({ ...file, visibility: { madePublic: [], madePrivate: 2 } })).toBe(
       "2 repos went private since the last publish.",

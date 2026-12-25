@@ -9,7 +9,7 @@
 
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { GitHubProblem, type Options, objectOf, repoClient, type Send } from "./github-api.ts";
-import { byKind, MARK_HEADINGS, type Mark } from "./settings-marks.ts";
+import { byKind, MARK_HEADINGS, MARK_NOTES, type Mark } from "./settings-marks.ts";
 import { TOO_LARGE } from "./settings-remote.ts";
 import type { Site } from "./site.ts";
 
@@ -31,7 +31,7 @@ export interface SaveRequest {
   /** When the save is made, for the branch's name. */
   readonly now: Date;
   /** The draft's marks (settings-marks.ts), which the PR's text lists under each mark's heading. */
-  readonly marks?: readonly Mark[];
+  readonly marks: readonly Mark[];
 }
 
 const COMMIT_MESSAGE = "chore(settings): update tallied.yml from the dashboard's Settings";
@@ -43,19 +43,29 @@ const PR_LEAD =
  * (settings-marks.ts never puts a node ID or a private repo's name in one). A change that waits is held by the run
  * until the owner approves it, which the text says.
  */
-export function pullRequestBody(marks: readonly Mark[] = []): string {
+export function pullRequestBody(marks: readonly Mark[]): string {
   const parts = [PR_LEAD];
   for (const group of byKind(marks)) {
-    const items = group.marks.map((mark) => `- ${mark.text}`).join("\n");
-    const note =
-      group.kind === "waits"
-        ? '\n\nThe run holds these until you start it by hand with "Approve waiting changes" ticked (Approve and run, on the dashboard\'s Overview).'
-        : group.kind === "less"
-          ? "\n\nPast days' files keep what they published, in the tallied branch's history and wherever they were copied."
-          : "";
-    parts.push(`### ${MARK_HEADINGS[group.kind]}\n\n${items}${note}`);
+    const items = group.marks.map((mark) => `- ${inMarkdown(mark)}`).join("\n");
+    parts.push(`### ${MARK_HEADINGS[group.kind]}\n\n${items}\n\n${MARK_NOTES[group.kind]}`);
   }
   return parts.join("\n\n");
+}
+
+/**
+ * A mark's words for the PR's Markdown: an excluded path as typed goes in a code span, so GitHub shows `docs/**` as
+ * written rather than as emphasis, and a path can't make a link or a mention.
+ */
+function inMarkdown(mark: Mark): string {
+  return mark.path === undefined ? mark.text : mark.text.replace(mark.path, codeSpan(mark.path));
+}
+
+/** Text as a Markdown code span: fenced by one more backtick than its longest run, spaced where it starts or ends with one. */
+export function codeSpan(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
 }
 
 /**

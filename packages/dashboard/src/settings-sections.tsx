@@ -25,6 +25,13 @@ export interface Marking {
   readonly onOpenStrangers: () => void;
 }
 
+/** The id of a setting's marks, which its control points to while it has any. */
+const marksId = (setting: MarkedSetting) => `marks-${setting}`;
+
+/** What a setting's control is described by: its marks while the draft changes it, else nothing. */
+const describedBy = (marking: Marking, setting: MarkedSetting) =>
+  kindsFor(marking.marks, [setting]).length > 0 ? marksId(setting) : undefined;
+
 /** A setting's marks and its Where it shows, or nothing while the draft doesn't change it. */
 function MarksFor({
   name,
@@ -37,9 +44,10 @@ function MarksFor({
 }) {
   return (
     <Marks
+      id={marksId(setting)}
       name={name}
       setting={setting}
-      kinds={kindsFor(marking.marks, setting)}
+      kinds={kindsFor(marking.marks, [setting])}
       rows={marking.rows}
       onOpenStrangers={marking.onOpenStrangers}
     />
@@ -130,6 +138,7 @@ export function Sources({
             label={NAMES.countReposYouDontOwn}
             checked={others}
             disabled={!shown.editable}
+            describedBy={describedBy(marking, "countReposYouDontOwn")}
             onChange={(on) => onEdit([{ path: ["countReposYouDontOwn"], value: on }])}
           />
         )}
@@ -298,6 +307,7 @@ export function Advanced({
                 label={excludedPath(i + 1)}
                 value={glob}
                 editable={shown.editable}
+                describedBy={describedBy(marking, "exclude")}
                 onChange={(value) => onEdit([{ path: ["exclude", i], value }])}
               />
               {shown.editable ? (
@@ -317,7 +327,11 @@ export function Advanced({
             </li>
           ))}
           {shown.editable ? (
-            <AddPath field={adder} onAdd={(glob) => onEdit([{ path: ["exclude", exclude.length], value: glob }])} />
+            <AddPath
+              field={adder}
+              describedBy={describedBy(marking, "exclude")}
+              onAdd={(glob) => onEdit([{ path: ["exclude", exclude.length], value: glob }])}
+            />
           ) : null}
         </ul>
       )}
@@ -333,9 +347,12 @@ function PathInput({
   label,
   value,
   editable,
+  describedBy,
   onChange,
 }: {
   readonly label: string;
+  /** The excluded paths' marks, read with the field. */
+  readonly describedBy: string | undefined;
   readonly value: string;
   readonly editable: boolean;
   readonly onChange: (value: string) => void;
@@ -349,6 +366,7 @@ function PathInput({
   return (
     <input
       aria-label={label}
+      aria-describedby={describedBy}
       value={typed}
       readOnly={!editable}
       spellCheck={false}
@@ -364,9 +382,11 @@ function PathInput({
 /** A new path, added to the list when it isn't blank. */
 function AddPath({
   field,
+  describedBy,
   onAdd,
 }: {
   readonly field: RefObject<HTMLInputElement | null>;
+  readonly describedBy: string | undefined;
   readonly onAdd: (glob: string) => void;
 }) {
   const [glob, setGlob] = useState("");
@@ -384,6 +404,7 @@ function AddPath({
         <input
           ref={field}
           aria-label="A path to exclude"
+          aria-describedby={describedBy}
           placeholder="docs/**"
           value={glob}
           spellCheck={false}

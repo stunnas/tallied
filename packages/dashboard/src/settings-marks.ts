@@ -1,4 +1,4 @@
-// What each change in Settings' draft does to what strangers see, as one of three marks (DEC-193):
+// What each change in Settings' draft does to what strangers see, as one of three marks:
 //
 // - Waits for approval: a change core's widening rule holds (packages/core's widening.ts, the code the run uses),
 //   against the approved settings in the deployed tallied.json. Only the draft's own: a change already in tallied.yml
@@ -14,9 +14,12 @@
 // private repo's name, so Review and save and Save's PR text can show it.
 import { type ApprovedSettings, type ResolvedConfig, type WideningChange, wideningChanges } from "@tallied/core";
 import type { Draft } from "./settings-draft.ts";
-import { NAMES } from "./settings-labels.ts";
+import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
 
 export type MarkKind = "waits" | "more" | "less";
+
+/** The marks in the order Settings lists them: what waits, then what shows more, then what shows less. */
+export const MARK_ORDER: readonly MarkKind[] = ["waits", "more", "less"];
 
 /** Each mark's words, as its chip says it. */
 export const MARK_NAMES: Readonly<Record<MarkKind, string>> = {
@@ -30,6 +33,14 @@ export const MARK_HEADINGS: Readonly<Record<MarkKind, string>> = {
   waits: "Waits for approval after merge",
   more: "Shows more on the next run",
   less: "Shows less on the next run",
+};
+
+/** What each mark's changes mean, under their heading in Review and save and in Save's PR text. */
+export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
+  waits:
+    'The run holds these until you start it by hand with "Approve waiting changes" ticked: Approve and run, on the Overview.',
+  more: "The next run publishes these without asking.",
+  less: "Past days' files keep what they published, in the tallied branch's history and wherever they were copied.",
 };
 
 /** The settings a mark can be on: Settings' own, and each of core's widening kinds, which Settings doesn't edit yet. */
@@ -66,12 +77,12 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig): Mar
         ? {
             kind: "more",
             setting: "countReposYouDontOwn",
-            text: `${NAMES.countReposYouDontOwn} turned on: your PRs, reviews and issues there count`,
+            text: `${NAMES.countReposYouDontOwn} turned on: your work in repos no source owns counts`,
           }
         : {
             kind: "less",
             setting: "countReposYouDontOwn",
-            text: `${NAMES.countReposYouDontOwn} turned off: your work there stops counting`,
+            text: `${NAMES.countReposYouDontOwn} turned off: your work in repos no source owns stops counting`,
           },
     );
   }
@@ -125,10 +136,9 @@ function itemAt(path: string): number | undefined {
   return last !== undefined && /^\d+$/.test(last) ? Number(last) : undefined;
 }
 
-const LEVELS = { counts: "Counts", lines: "Lines", everything: "Everything" } as const;
-
 /**
- * A widening change in words, by its place in Settings: an anonymous row by its number, a source, named repo or owner
+ * A widening change in words, by its place in Settings, for strangers' eyes: core's describeChange names it by its
+ * path in tallied.yml instead, for the run's summary. an anonymous row by its number, a source, named repo or owner
  * by its place in its list, never by a node ID, a login or a secret's name.
  */
 export function placeText(config: ResolvedConfig, change: WideningChange): string {
@@ -142,11 +152,11 @@ export function placeText(config: ResolvedConfig, change: WideningChange): strin
       return `Named owner ${at}: an owner whose repos show by name`;
     case "anonymous-row": {
       const row = config.private.anonymousRows[at - 1];
-      return `Private project ${row?.number ?? at}: a new anonymous row, showing ${LEVELS[change.show]}`;
+      return `Private project ${row?.number ?? at}: a new anonymous row, showing ${SHOW_LEVELS[change.show]}`;
     }
     case "anonymous-show": {
       const row = config.private.anonymousRows[at - 1];
-      return `Private project ${row?.number ?? at}: raised from ${LEVELS[change.from]} to ${LEVELS[change.to]}`;
+      return `Private project ${row?.number ?? at}: raised from ${SHOW_LEVELS[change.from]} to ${SHOW_LEVELS[change.to]}`;
     }
     case "show-count":
       return "Publish how many private repos: turned on";
@@ -159,15 +169,15 @@ export function placeText(config: ResolvedConfig, change: WideningChange): strin
   }
 }
 
-/** The marks for one setting, by kind, with each kind once: what its control shows. */
-export function kindsFor(marks: readonly Mark[], setting: MarkedSetting): MarkKind[] {
-  const kinds = new Set(marks.filter((mark) => mark.setting === setting).map((mark) => mark.kind));
-  return (["waits", "more", "less"] as const).filter((kind) => kinds.has(kind));
+/** The marks on any of `settings`, each kind once, in MARK_ORDER: what a control or a row shows. */
+export function kindsFor(marks: readonly Mark[], settings: readonly MarkedSetting[]): MarkKind[] {
+  const kinds = new Set(marks.filter((mark) => settings.includes(mark.setting)).map((mark) => mark.kind));
+  return MARK_ORDER.filter((kind) => kinds.has(kind));
 }
 
 /** The marks grouped by kind, in the order Review and save and the PR text list them, leaving out empty groups. */
 export function byKind(marks: readonly Mark[]): { readonly kind: MarkKind; readonly marks: readonly Mark[] }[] {
-  return (["waits", "more", "less"] as const)
-    .map((kind) => ({ kind, marks: marks.filter((mark) => mark.kind === kind) }))
-    .filter((group) => group.marks.length > 0);
+  return MARK_ORDER.map((kind) => ({ kind, marks: marks.filter((mark) => mark.kind === kind) })).filter(
+    (group) => group.marks.length > 0,
+  );
 }

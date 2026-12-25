@@ -13,6 +13,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 /** A mark's and Where it shows' shape: 28px tall (4px above and below an 18px line, and the border). */
 const CHIP = "inline-flex items-center gap-2 rounded-full border px-3 py-2 type-label";
 
+/** A button in that shape: the touch height on a phone, as every control there is, and 28px beside a pointer. */
+const CHIP_BUTTON = `${CHIP} glass min-h-touch cursor-pointer border-border text-text wide:min-h-0`;
+
 const EDGE: Readonly<Record<MarkKind, string>> = {
   waits: "border-chart-2",
   more: "border-chart-4",
@@ -67,13 +70,16 @@ function WhereList({ rows }: { readonly rows: readonly StrangerRow[] }) {
   return (
     <dl className="flex flex-col">
       {outputs.map((output) => (
-        <div key={output} className="grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] gap-4 border-t border-border py-4">
+        <div
+          key={output}
+          className="grid grid-cols-[minmax(0,var(--spacing-10))_minmax(0,1fr)] gap-4 border-t border-border py-4"
+        >
           <dt className={LABEL}>{OUTPUT_NAMES[output].name}</dt>
           <dd className="flex flex-col gap-2 type-label">
             {rows
               .filter((row) => row.output === output)
               .map((row) => (
-                <span key={row.what}>
+                <span key={row.what} className="min-w-0 break-words">
                   {row.what}: <span className="text-muted">{row.now}</span>
                   {row.after === undefined || row.after === SAME ? (
                     <span className="text-muted"> (unchanged)</span>
@@ -98,12 +104,15 @@ function WhereList({ rows }: { readonly rows: readonly StrangerRow[] }) {
  * setting's name, the panel's heading.
  */
 export function Marks({
+  id,
   name,
   setting,
   kinds,
   rows,
   onOpenStrangers,
 }: {
+  /** The marks' own id, which the setting's control points to with aria-describedby, so its marks are read with it. */
+  readonly id: string;
   readonly name: string;
   readonly setting: MarkedSetting;
   readonly kinds: readonly MarkKind[];
@@ -115,9 +124,11 @@ export function Marks({
   const reached = rows.filter((row) => row.settings.includes(setting));
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {kinds.map((kind) => (
-        <MarkChip key={kind} kind={kind} />
-      ))}
+      <span id={id} className="flex flex-wrap items-center gap-3">
+        {kinds.map((kind) => (
+          <MarkChip key={kind} kind={kind} />
+        ))}
+      </span>
       <WhereItShows name={name} onOpenStrangers={onOpenStrangers}>
         <WhereList rows={reached} />
       </WhereItShows>
@@ -152,11 +163,7 @@ function WhereItShows({
   const narrow = useMedia(NARROW_MEDIA);
   const [open, setOpen] = useState(false);
   const button = (
-    <button
-      type="button"
-      aria-label={`Where it shows: ${name}`}
-      className={`${CHIP} glass cursor-pointer border-border text-text`}
-    >
+    <button type="button" aria-label={`Where it shows: ${name}`} className={CHIP_BUTTON}>
       {EYE}
       Where it shows
     </button>
@@ -166,7 +173,7 @@ function WhereItShows({
       {children}
       <button
         type="button"
-        className={`${CHIP} glass mt-3 cursor-pointer self-start border-border text-text`}
+        className={`${CHIP_BUTTON} mt-3 self-start`}
         onClick={() => {
           setOpen(false);
           onOpenStrangers();
@@ -181,14 +188,17 @@ function WhereItShows({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger asChild>{button}</Dialog.Trigger>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-20 bg-page/60" />
+          <Dialog.Overlay className="backdrop-scrim fixed inset-0 z-20" />
           <Dialog.Content
             aria-describedby={undefined}
-            className="sheet-motion fixed inset-x-0 bottom-0 z-30 flex max-h-[80dvh] flex-col gap-3 overflow-y-auto rounded-t-lg border border-border bg-card p-5 text-text shadow-2"
+            className="sheet-motion fixed inset-x-0 bottom-0 z-30 flex max-h-[calc(100dvh-var(--spacing-9))] flex-col gap-3 overflow-y-auto rounded-t-lg border border-border bg-card p-5 text-text shadow-3"
           >
             <div className="flex items-center justify-between gap-3">
-              <Dialog.Title className="type-title">{name}</Dialog.Title>
-              <Dialog.Close className={`${CHIP} glass cursor-pointer border-border`}>Done</Dialog.Close>
+              <Dialog.Title className="type-title">
+                <span className="sr-only">Where it shows: </span>
+                {name}
+              </Dialog.Title>
+              <Dialog.Close className={CHIP_BUTTON}>Done</Dialog.Close>
             </div>
             <div className="flex flex-col">{body}</div>
           </Dialog.Content>

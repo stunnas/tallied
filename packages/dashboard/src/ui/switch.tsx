@@ -9,16 +9,20 @@ export function Switch({
   checked,
   onChange,
   disabled = false,
+  describedBy,
 }: {
   /** The switch's name for a screen reader: the setting it turns on. */
   readonly label: string;
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly disabled?: boolean;
+  /** The id of what describes the switch beyond its name, such as the marks its change gets. */
+  readonly describedBy?: string | undefined;
 }) {
   return (
     <Primitive.Root
       aria-label={label}
+      aria-describedby={describedBy}
       checked={checked}
       onCheckedChange={onChange}
       disabled={disabled}

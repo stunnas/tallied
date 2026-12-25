@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { type DiffLine, diffParts } from "./settings-diff.ts";
 import { type Cell, type Segment, splitRows, type UnifiedRow, unifiedRows } from "./settings-diff-rows.ts";
 import { MarkChip } from "./settings-mark.tsx";
-import { byKind, type Mark } from "./settings-marks.ts";
+import { byKind, MARK_NOTES, type Mark } from "./settings-marks.ts";
 import type { Change } from "./settings-summary.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -170,17 +170,7 @@ function MarkedChanges({ marks }: { readonly marks: readonly Mark[] }) {
               </li>
             ))}
           </ul>
-          {group.kind === "waits" ? (
-            <p className="type-caption text-muted">
-              The next run holds these until you approve them with Approve and run, on the Overview.
-            </p>
-          ) : group.kind === "less" ? (
-            <p className="type-caption text-muted">
-              Past days' files keep what they published, in the tallied branch's history and wherever they were copied.
-            </p>
-          ) : (
-            <p className="type-caption text-muted">The next run publishes these without asking.</p>
-          )}
+          <p className="type-caption text-muted">{MARK_NOTES[group.kind]}</p>
         </div>
       ))}
     </section>
@@ -190,14 +180,14 @@ function MarkedChanges({ marks }: { readonly marks: readonly Mark[] }) {
 export function Review({
   lines,
   changes,
-  marks = [],
+  marks,
 }: {
   /** tallied.yml as opened against the draft, line by line. */
   readonly lines: readonly DiffLine[];
   /** The settings Settings shows that the draft changes, in words; empty when it changes none of them. */
   readonly changes: readonly Change[];
   /** The draft's marked changes (settings-marks.ts). */
-  readonly marks?: readonly Mark[];
+  readonly marks: readonly Mark[];
 }) {
   const [layout, setLayout] = useState<Layout>("unified");
   const [scope, setScope] = useState<Scope>("changes");
