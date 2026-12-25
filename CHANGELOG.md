@@ -9,6 +9,19 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.14.0
+
+### Added
+
+- Settings marks each change in the draft as **Waits for approval**, **Shows more, no approval** or **Shows less**,
+  on its control, in Review and save and in the pull request's text, with **Where it shows** beside the mark: what the
+  change does in the data file, the cards and the dashboard. A new last section, **What strangers see**, lists what
+  each of them publishes now and after you save, and says when a repo changed visibility since the last publish,
+  signed out too
+- Settings' **Review and save** is two tabs, the changes in words with their marks and the lines of `tallied.yml`, with
+  Back to editing and Save as pull request beside Discard, so where Settings fits the window nothing needs the page to
+  scroll. Review and save and Save as pull request are filled as the main action, as Copy snippet is
+
 ## v0.13.0
 
 ### Added

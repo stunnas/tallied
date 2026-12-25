@@ -1,0 +1,189 @@
+import { describe, expect, test } from "bun:test";
+import { type DataFile, publish, SCHEMA_VERSION } from "@tallied/core";
+import { collected, config, EXPOSE, ID, REPOS, smallYear } from "@tallied/core/test-data";
+import { editDraft, openDraft } from "./settings-draft.ts";
+import { changedIn, profileOutlines, rowChanged, SAME, strangers, visibilityLine } from "./settings-strangers.ts";
+
+/** A published file with a named private repo, an anonymous row and the count on. */
+const exposed = (): DataFile =>
+  publish({ ...smallYear(), repos: REPOS }, config({ ...EXPOSE, private: { ...EXPOSE.private, showCount: true } }));
+
+const FILE = `schemaVersion: ${SCHEMA_VERSION}
+sources:
+  - label: s1
+    kind: github
+    secret: TALLIED_SOURCE_1
+countReposYouDontOwn: false
+exclude: [docs/**]
+`;
+
+const draft = () => {
+  const opened = openDraft(FILE);
+  if (!opened.ok) throw new Error("The test file should open.");
+  return opened.draft;
+};
+
+const textOf = (value: unknown) => JSON.stringify(value);
+
+describe("strangers, signed out", () => {
+  test("lists only what tallied.json answers, with no After, no marks and no node ID", () => {
+    const file = exposed();
+    const seen = strangers(file, undefined);
+    expect(seen.marks).toEqual([]);
+    expect(seen.rows.every((row) => row.after === undefined && row.marks.length === 0)).toBe(true);
+    // tallied.yml's own settings aren't published, so they aren't listed.
+    const whats = seen.rows.map((row) => row.what);
+    expect(whats).not.toContain("Work in repos you don't own");
+    expect(whats.some((what) => what.startsWith("Lines in "))).toBe(false);
+    expect(whats).not.toContain("Lines in shared commits");
+    expect(whats).toContain("Private project 1");
+    const count = seen.rows.find((row) => row.what === "How many private repos");
+    expect(count?.now).toBe(String(file.privateRepos));
+    for (const id of Object.values(ID)) expect(textOf(seen)).not.toContain(id);
+    // Nor any private repo's name from the run's data.
+    for (const repo of REPOS.filter((each) => each.private)) expect(textOf(seen)).not.toContain(repo.name);
+  });
+
+  test("counts public and named repos, and names anonymous rows by number", () => {
+    const seen = strangers(exposed(), undefined);
+    const byName = seen.rows.find((row) => row.what === "Repos by name");
+    expect(byName?.now).toBe("1 public repo, 1 private repo you named");
+    expect(byName?.visibility).toBe(true);
+  });
+});
+
+describe("strangers, with a draft", () => {
+  const file = publish(collected([], []), config());
+
+  test("an unchanged draft says Same everywhere and marks nothing", () => {
+    const seen = strangers(file, draft());
+    expect(seen.rows.every((row) => row.after === SAME && row.marks.length === 0)).toBe(true);
+    expect(changedIn(seen.rows, "data")).toBe(0);
+  });
+
+  test("Count repos you don't own turned on shows more in each output it reaches", () => {
+    const seen = strangers(file, editDraft(draft(), [{ path: ["countReposYouDontOwn"], value: true }]));
+    const marked = seen.rows.filter((row) => row.marks.length > 0);
+    expect(marked.map((row) => [row.output, row.what, row.after, row.marks])).toEqual([
+      ["data", "Work in repos you don't own", "Your PRs, reviews and issues", ["more"]],
+      ["cards", "Profile card's total", "Adds your work in repos you don't own", ["more"]],
+      ["dashboard", "Overview's figures", "Follow the data file's changes", ["more"]],
+    ]);
+    expect([changedIn(seen.rows, "data"), changedIn(seen.rows, "cards"), changedIn(seen.rows, "dashboard")]).toEqual([
+      1, 1, 1,
+    ]);
+  });
+
+  test("each excluded path has its own row, marked by its own change", () => {
+    const seen = strangers(
+      file,
+      editDraft(draft(), [{ path: ["exclude", 0] }, { path: ["exclude", 0], value: "vendor/**" }]),
+    );
+    const lines = seen.rows.filter((row) => row.output === "data" && row.settings.includes("exclude"));
+    expect(lines.map((row) => [row.what, row.now, row.after, row.marks])).toEqual([
+      ["Lines in docs/**", "Left out", "Counted", ["more"]],
+      ["Lines in vendor/**", "Counted", "Left out", ["less"]],
+    ]);
+    // On the cards, both changes reach the languages: either mark.
+    expect(seen.rows.find((row) => row.what === "Languages and lines")?.marks).toEqual(["more", "less"]);
+  });
+
+  test("a change with no mark, such as lines in shared commits, still counts as changed", () => {
+    const seen = strangers(file, editDraft(draft(), [{ path: ["coAuthoredLines"], value: "full" }]));
+    const row = seen.rows.find((each) => each.what === "Lines in shared commits");
+    expect(row?.marks).toEqual([]);
+    expect(row && rowChanged(row)).toBe(true);
+    expect(seen.rows.filter(rowChanged).map((each) => each.what)).toEqual(["Lines in shared commits"]);
+  });
+
+  test("the count turned on outside Settings' controls waits, on each line it reaches", () => {
+    const seen = strangers(file, editDraft(draft(), [{ path: ["private", "showCount"], value: true }]));
+    const waiting = seen.rows.filter((row) => row.marks.includes("waits"));
+    expect(waiting.map((row) => [row.output, row.what, row.after])).toEqual([
+      ["data", "How many private repos", "Published"],
+      ["cards", "Line under the total", "Repos, with how many are private"],
+      ["dashboard", "The Overview's line", "Repos, with how many are private"],
+    ]);
+  });
+});
+
+describe("profileOutlines", () => {
+  const file = publish(collected([], []), config());
+  const after = (edits: Parameters<typeof editDraft>[1]) =>
+    profileOutlines(strangers(file, editDraft(draft(), edits)).rows);
+
+  test("none for a draft that doesn't change the profile card", () => {
+    expect(profileOutlines(strangers(file, draft()).rows)).toEqual({
+      total: undefined,
+      line: undefined,
+      caption: "Your draft doesn't change the profile card.",
+    });
+    // Signed out, too: there's no draft to change it.
+    expect(profileOutlines(strangers(file, undefined).rows).caption).toBe(
+      "Your draft doesn't change the profile card.",
+    );
+  });
+
+  test("the total, the line under it, or both, each named with its mark", () => {
+    expect(after([{ path: ["countReposYouDontOwn"], value: true }])).toEqual({
+      total: "more",
+      line: undefined,
+      caption:
+        "Outlined: the total (Shows more, no approval), which your draft changes. The next run works out the new figures.",
+    });
+    expect(after([{ path: ["private", "showCount"], value: true }])).toEqual({
+      total: undefined,
+      line: "waits",
+      caption:
+        "Outlined: the line under it (Waits for approval), which your draft changes. The next run works out the new figures.",
+    });
+    expect(
+      after([
+        { path: ["countReposYouDontOwn"], value: true },
+        { path: ["private", "showCount"], value: true },
+      ]).caption,
+    ).toBe(
+      "Outlined: the total (Shows more, no approval) and the line under it (Waits for approval), which your draft changes. The next run works out the new figures.",
+    );
+  });
+});
+
+describe("visibilityLine", () => {
+  const file = publish(collected([], []), config());
+
+  test("none when no repo changed visibility", () => {
+    expect(visibilityLine(file)).toBeUndefined();
+  });
+
+  test("a repo made public is named beside its old row's number", () => {
+    expect(
+      visibilityLine({ ...file, visibility: { madePublic: [{ number: 2, name: "octo-cat/widget" }], madePrivate: 0 } }),
+    ).toBe(
+      "1 repo went public since the last publish: Private project 2 is now octo-cat/widget, and older files can link the two.",
+    );
+  });
+
+  test("none when the file lists nothing that changed", () => {
+    expect(visibilityLine({ ...file, visibility: { madePublic: [], madePrivate: 0 } })).toBeUndefined();
+  });
+
+  test("a repo made private is only counted", () => {
+    expect(visibilityLine({ ...file, visibility: { madePublic: [], madePrivate: 2 } })).toBe(
+      "2 repos went private since the last publish.",
+    );
+    expect(
+      visibilityLine({
+        ...file,
+        visibility: {
+          madePublic: [
+            { number: 2, name: "octo-cat/widget" },
+            { number: 5, name: "octo-cat/gadget" },
+          ],
+          madePrivate: 1,
+        },
+      }),
+    ).toBe(
+      "2 repos went public since the last publish: Private project 2 is now octo-cat/widget and Private project 5 is now octo-cat/gadget, and older files can link each pair. 1 repo went private.",
+    );
+  });
+});

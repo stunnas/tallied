@@ -9,8 +9,9 @@
    Glass is on the nav, the tab chips, the round buttons, the header's Help link and Background and Theme buttons, the
    Card studio's preset button and Settings' buttons and list pickers (time zone and hour) (and, over an animated
    background, the toggle tracks). Behind the content is the glow, or an
-   animated background (backdrop-layer.tsx); menus, popovers and toasts float on the raised shadow (shadow-2). What
-   moves: the preset wheel's rows, toasts, menus and popovers, and the animated backgrounds, each with the token file's
+   animated background (backdrop-layer.tsx); menus, popovers and toasts float on the raised shadow (shadow-2), and
+   Settings' Where it shows sheet on the floating one (shadow-3). What
+   moves: the preset wheel's rows, toasts, menus and popovers, Settings' Where it shows sheet, and the animated backgrounds, each with the token file's
    timing and each still with reduced motion. Some values below are shapes, not scales, as the glow's gradients are:
    the menus' starting scale and the wheel's fade stops. */
 
@@ -206,8 +207,37 @@
   }
 }
 
-/* An animated background behind the dashboard (backdrop-layer.tsx): the page color lies over it by the token file's
-   amount, so the text over it keeps its contrast, and the page's own glow steps aside while it's there. */
+/* Settings' Where it shows on a phone or a tablet (settings-mark.tsx): a sheet that slides up from the window's foot,
+   and down again as it closes; with reduced motion it appears and goes without sliding. */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@utility sheet-motion {
+  &[data-state="open"] {
+    animation: sheet-in var(--duration-base) var(--ease-enter);
+  }
+  &[data-state="closed"] {
+    animation: sheet-out var(--duration-fast) var(--ease-exit) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state] {
+      animation: none;
+    }
+  }
+}
+
+/* An animated background behind the dashboard (backdrop-layer.tsx), and the page behind Settings' Where it shows sheet:
+   the page color lies over it by the token file's amount, so the text over it keeps its contrast. Under an animated
+   background, the page's own glow also steps aside while it's there. */
 @utility backdrop-scrim {
   background: color-mix(in srgb, var(--page) var(--backdrop-scrim), transparent);
 }

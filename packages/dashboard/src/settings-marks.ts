@@ -1,0 +1,194 @@
+// What each change in Settings' draft does to what strangers see, as one of three marks:
+//
+// - Waits for approval: a change core's widening rule holds (packages/core's widening.ts, the code the run uses),
+//   against the approved settings in the deployed tallied.json. Only the draft's own: a change already in tallied.yml
+//   as opened is the Overview's Approve and run's to show. Settings' sections can't make one yet (the Privacy section
+//   brings the first), so a draft edited outside Settings' controls is the only way here until then.
+// - Shows more, no approval: a change that shows more and that the run publishes without asking. Of Settings' settings,
+//   Count repos you don't own turned on, and an excluded path taken off, which counts its lines again.
+// - Shows less: a change that shows less, published on the next run; past days' files stay where they were published.
+//   Count repos you don't own turned off, and an excluded path added.
+//
+// Lines in shared commits, the time zone and the publishing hour get none: they change how or when your own work is
+// counted, not what's shown. Each mark names its setting by place, as Settings names it, never by a node ID or a
+// private repo's name, so Review and save and Save's PR text can show it.
+import { type ApprovedSettings, type ResolvedConfig, type WideningChange, wideningChanges } from "@tallied/core";
+import type { Draft } from "./settings-draft.ts";
+import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
+
+export type MarkKind = "waits" | "more" | "less";
+
+/** The marks in the order Settings lists them: what waits, then what shows more, then what shows less. */
+export const MARK_ORDER: readonly MarkKind[] = ["waits", "more", "less"];
+
+/** Each mark's words, as its chip says it. */
+export const MARK_NAMES: Readonly<Record<MarkKind, string>> = {
+  waits: "Waits for approval",
+  more: "Shows more, no approval",
+  less: "Shows less",
+};
+
+/** Each mark's heading in Save's PR text. */
+export const MARK_HEADINGS: Readonly<Record<MarkKind, string>> = {
+  waits: "Waits for approval after merge",
+  more: "Shows more on the next run",
+  less: "Shows less on the next run",
+};
+
+/** What each mark's changes mean: beside its chip in Review and save's Changes tab, and under its heading in Save's PR text. */
+export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
+  waits: `The run holds these until you start it by hand with "Approve waiting changes" ticked: Approve and run, on the dashboard's Overview.`,
+  more: "The next run publishes these without asking.",
+  less: "Past days' files keep what they published, in the tallied branch's history and wherever they were copied.",
+};
+
+/** The settings a mark can be on: Settings' own, and each of core's widening kinds, which Settings doesn't edit yet. */
+export type MarkedSetting = "countReposYouDontOwn" | "exclude" | WideningChange["kind"];
+
+/** One marked change: its mark, the setting it's on, and what it does in words, by place only. */
+export interface Mark {
+  readonly kind: MarkKind;
+  readonly setting: MarkedSetting;
+  readonly text: string;
+  /** The excluded path an excluded path's mark is for, so What strangers see can mark that path's row alone. */
+  readonly path?: string;
+}
+
+/** The marks the draft's changes get, in the order Settings lists them: what waits, then the rest by setting. */
+export function marksOf(draft: Draft, approved: ApprovedSettings): Mark[] {
+  return [...waitingMarks(draft.opened, draft.config, approved), ...ungatedMarks(draft.opened, draft.config)];
+}
+
+/** The draft's widening changes that tallied.yml as opened didn't already have, each named by its place. */
+export function waitingMarks(opened: ResolvedConfig, draft: ResolvedConfig, approved: ApprovedSettings): Mark[] {
+  const before = new Set(wideningChanges(opened, approved).map((change) => identity(opened, change)));
+  return wideningChanges(draft, approved)
+    .filter((change) => !before.has(identity(draft, change)))
+    .map((change) => ({ kind: "waits", setting: change.kind, text: placeText(draft, change) }));
+}
+
+/** The changes that show more or less without approval, from Settings' own settings. */
+export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig): Mark[] {
+  const marks: Mark[] = [];
+  if (opened.countReposYouDontOwn !== draft.countReposYouDontOwn) {
+    marks.push(
+      draft.countReposYouDontOwn
+        ? {
+            kind: "more",
+            setting: "countReposYouDontOwn",
+            text: `${NAMES.countReposYouDontOwn} turned on: your work in repos you don't own counts`,
+          }
+        : {
+            kind: "less",
+            setting: "countReposYouDontOwn",
+            text: `${NAMES.countReposYouDontOwn} turned off: your work in repos you don't own stops counting`,
+          },
+    );
+  }
+  // A path listed twice counts as one: either way its lines are left out.
+  const was = new Set(opened.exclude);
+  const is = new Set(draft.exclude);
+  for (const path of was)
+    if (!is.has(path))
+      marks.push({
+        kind: "more",
+        setting: "exclude",
+        path,
+        text: `${NAMES.exclude}: ${path} taken off, its lines count again`,
+      });
+  for (const path of is)
+    if (!was.has(path))
+      marks.push({
+        kind: "less",
+        setting: "exclude",
+        path,
+        text: `${NAMES.exclude}: ${path} added, its lines are left out`,
+      });
+  return marks;
+}
+
+/** The value at a widening change's place in a config, for telling one change from another across two configs. */
+function identity(config: ResolvedConfig, change: WideningChange): string {
+  const at = itemAt(change.path);
+  switch (change.kind) {
+    case "source": {
+      const source = config.sources[at ?? -1];
+      return `source ${source?.label} ${source?.kind} ${source?.secret}`;
+    }
+    case "named-repo":
+      return `named-repo ${config.named.repos[at ?? -1]}`;
+    case "named-owner":
+      return `named-owner ${config.named.owners[at ?? -1]?.toLowerCase()}`;
+    case "anonymous-row":
+    case "anonymous-show": {
+      const row = config.private.anonymousRows[at ?? -1];
+      return `${change.kind} ${row?.id} ${row?.show}`;
+    }
+    default:
+      return change.kind;
+  }
+}
+
+/** The list index a widening change's path ends with (`/named/repos/2` is 2), or undefined for a single setting. */
+function itemAt(path: string): number | undefined {
+  const last = path.split("/").at(-1);
+  return last !== undefined && /^\d+$/.test(last) ? Number(last) : undefined;
+}
+
+/**
+ * A widening change in words, by its place in Settings: an anonymous row by its number, a source, named repo or owner
+ * by its place in its list, never by a node ID, a login or a secret's name. Core's describeChange names it by its path
+ * in tallied.yml instead, for the run's summary.
+ */
+export function placeText(config: ResolvedConfig, change: WideningChange): string {
+  const at = (itemAt(change.path) ?? 0) + 1;
+  switch (change.kind) {
+    case "source":
+      return `Source ${at}: a new source, or a source given another secret`;
+    case "named-repo":
+      return `Named repo ${at}: a private repo shown by name`;
+    case "named-owner":
+      return `Named owner ${at}: an owner whose repos show by name`;
+    case "anonymous-row": {
+      const row = config.private.anonymousRows[at - 1];
+      return `Private project ${row?.number ?? at}: a new anonymous row, showing ${SHOW_LEVELS[change.show]}`;
+    }
+    case "anonymous-show": {
+      const row = config.private.anonymousRows[at - 1];
+      return `Private project ${row?.number ?? at}: raised from ${SHOW_LEVELS[change.from]} to ${SHOW_LEVELS[change.to]}`;
+    }
+    case "show-count":
+      return "Publish how many private repos: turned on";
+    case "first-review-times":
+      return "First-review times: turned on, a collaborator's timing";
+    case "split-card":
+      return "The Split card: your public against your private work, published for the first time";
+    case "contributions-elsewhere":
+      return "Contributions elsewhere: daily counts of your work in private repos no source reads";
+  }
+}
+
+/** The marks on any of `settings`, each kind once, in MARK_ORDER: what a control or a row shows. */
+export function kindsFor(marks: readonly Mark[], settings: readonly MarkedSetting[]): MarkKind[] {
+  const kinds = new Set(marks.filter((mark) => settings.includes(mark.setting)).map((mark) => mark.kind));
+  return MARK_ORDER.filter((kind) => kinds.has(kind));
+}
+
+/** The marks grouped by kind, in the order Save's PR text lists them, leaving out empty groups. */
+export function byKind(marks: readonly Mark[]): { readonly kind: MarkKind; readonly marks: readonly Mark[] }[] {
+  return MARK_ORDER.map((kind) => ({ kind, marks: marks.filter((mark) => mark.kind === kind) })).filter(
+    (group) => group.marks.length > 0,
+  );
+}
+
+/**
+ * The marks `after` gives that `before` didn't, in words for the status line. Only a kind of mark a setting didn't have
+ * before counts, so typing in an excluded path's field, which makes a new mark text on every key, says it once.
+ */
+export function newMarksText(before: readonly Mark[], after: readonly Mark[]): string {
+  const kindOn = (mark: Mark) => `${mark.setting} ${mark.kind}`;
+  const had = new Set(before.map(kindOn));
+  const added = new Map<string, Mark>();
+  for (const mark of after) if (!had.has(kindOn(mark)) && !added.has(kindOn(mark))) added.set(kindOn(mark), mark);
+  return [...added.values()].map((mark) => `${MARK_NAMES[mark.kind]}: ${mark.text}.`).join(" ");
+}

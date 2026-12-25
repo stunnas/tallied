@@ -9,3 +9,10 @@ export const LABEL = "type-label-mono text-muted uppercase";
 export const TOUCH = "inline-flex min-h-touch items-center wide:min-h-6";
 /** A button on the page's glass, as the header's menus are: a pill with its label (Settings and Approve and run). */
 export const BUTTON = `${TOUCH} glass cursor-pointer justify-center rounded-full px-5 type-label text-text wide:h-tab aria-disabled:cursor-wait`;
+/**
+ * The page's primary action as a pill, filled as the Card studio's Copy snippet is (the token file's action colors, the
+ * same in both modes): Settings' Review and save and Save as pull request, so the step forward stands apart from
+ * Discard beside it. Its border is transparent, the same width as the glass pills' edge, so it keeps their size and an
+ * outline where forced colors drop the fill.
+ */
+export const PRIMARY_BUTTON = `${TOUCH} cursor-pointer justify-center rounded-full border border-transparent bg-action-fill px-5 type-label text-action-text wide:h-tab aria-disabled:cursor-wait`;

@@ -28,7 +28,7 @@ describe("changesBetween", () => {
     };
     expect(changesBetween(base, after)).toEqual([
       { name: "Source 1's label", from: "s1", to: "Personal" },
-      { name: "Count repos you don't own", from: "Counted", to: "Not counted" },
+      { name: "Count repos you don't own", from: "Counted", to: "Not counted", setting: "countReposYouDontOwn" },
       { name: "Lines in shared commits", from: "None", to: "Split" },
       { name: "Time zone", from: "Not set (UTC)", to: "Europe/Berlin" },
       { name: "Publishes from", from: "06:00 (default)", to: "22:00" },
@@ -37,8 +37,8 @@ describe("changesBetween", () => {
 
   test("excluded paths added and removed, one change each", () => {
     expect(changesBetween(base, { ...base, exclude: ["dist/**"] })).toEqual([
-      { name: "Excluded path", from: undefined, to: "dist/**" },
-      { name: "Excluded path", from: "docs/**", to: undefined },
+      { name: "Excluded path", from: undefined, to: "dist/**", setting: "exclude", path: "dist/**" },
+      { name: "Excluded path", from: "docs/**", to: undefined, setting: "exclude", path: "docs/**" },
     ]);
   });
 
@@ -61,15 +61,19 @@ describe("changesBetween", () => {
       { name: "Publishes from", from: "22:00", to: "06:00 (default)" },
     ]);
     expect(changesBetween({ ...base, countReposYouDontOwn: undefined, coAuthoredLines: undefined }, base)).toEqual([
-      { name: "Count repos you don't own", from: undefined, to: "Counted" },
+      { name: "Count repos you don't own", from: undefined, to: "Counted", setting: "countReposYouDontOwn" },
       { name: "Lines in shared commits", from: undefined, to: "None" },
     ]);
   });
 
   test("a path added again, or one of two copies removed, is a change", () => {
     const twice: Shown = { ...base, exclude: ["docs/**", "docs/**"] };
-    expect(changesBetween(base, twice)).toEqual([{ name: "Excluded path", from: undefined, to: "docs/**" }]);
-    expect(changesBetween(twice, base)).toEqual([{ name: "Excluded path", from: "docs/**", to: undefined }]);
+    expect(changesBetween(base, twice)).toEqual([
+      { name: "Excluded path", from: undefined, to: "docs/**", setting: "exclude", path: "docs/**" },
+    ]);
+    expect(changesBetween(twice, base)).toEqual([
+      { name: "Excluded path", from: "docs/**", to: undefined, setting: "exclude", path: "docs/**" },
+    ]);
   });
 
   test("the same paths in another order are one change, the list before and after", () => {

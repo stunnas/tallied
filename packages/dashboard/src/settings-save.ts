@@ -9,6 +9,8 @@
 
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { GitHubProblem, type Options, objectOf, repoClient, type Send } from "./github-api.ts";
+import { NAMES } from "./settings-labels.ts";
+import { byKind, MARK_HEADINGS, MARK_NOTES, type Mark } from "./settings-marks.ts";
 import { TOO_LARGE } from "./settings-remote.ts";
 import type { Site } from "./site.ts";
 
@@ -29,11 +31,49 @@ export interface SaveRequest {
   readonly text: string;
   /** When the save is made, for the branch's name. */
   readonly now: Date;
+  /** The draft's marks (settings-marks.ts), which the PR's text lists under each mark's heading. */
+  readonly marks: readonly Mark[];
 }
 
 const COMMIT_MESSAGE = "chore(settings): update tallied.yml from the dashboard's Settings";
-const PR_BODY =
+const PR_LEAD =
   "Changed in the dashboard's Settings and checked there as the run checks it. The run uses it once this is merged.";
+
+/**
+ * The PR's text: what it is, then each marked change under its mark's heading, by Settings' names and places only
+ * (settings-marks.ts never puts a node ID or a private repo's name in one). A change that waits is held by the run
+ * until the owner approves it, which the text says.
+ */
+export function pullRequestBody(marks: readonly Mark[]): string {
+  const parts = [PR_LEAD];
+  for (const group of byKind(marks)) {
+    const items = group.marks.map((mark) => `- ${inMarkdown(mark)}`).join("\n");
+    parts.push(`### ${MARK_HEADINGS[group.kind]}\n\n${items}\n\n${MARK_NOTES[group.kind]}`);
+  }
+  return parts.join("\n\n");
+}
+
+/**
+ * A mark's words for the PR's Markdown: an excluded path as typed goes in a code span, so GitHub shows `docs/**` as
+ * written rather than as emphasis, and a path can't make a link or a mention.
+ */
+function inMarkdown(mark: Mark): string {
+  // An excluded path's mark reads "Excluded paths: <path> …", so the path is at a known place: no search, which could
+  // find it inside the label instead.
+  const lead = `${NAMES.exclude}: `;
+  if (mark.path === undefined || !mark.text.startsWith(`${lead}${mark.path}`)) return mark.text;
+  return `${lead}${codeSpan(mark.path)}${mark.text.slice(lead.length + mark.path.length)}`;
+}
+
+/** Text as a Markdown code span: fenced by one more backtick than its longest run, spaced where it starts or ends with one. */
+export function codeSpan(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  // Markdown drops one space from each end of a span that starts and ends with one, so such text is padded too.
+  const spaced = text.startsWith(" ") && text.endsWith(" ") && text.trim() !== "";
+  const pad = text.startsWith("`") || text.endsWith("`") || spaced ? " " : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
 
 /**
  * The most Save reads when it reads tallied.yml again: the run's own limit as base64 (GitHub breaks it into lines),
@@ -95,7 +135,7 @@ export async function saveAsPullRequest(request: SaveRequest, fetcher: typeof fe
     });
     const pull = await json("opening the pull request", "/pulls", {
       method: "POST",
-      body: { title: "Update tallied.yml from Settings", head: name, base, body: PR_BODY },
+      body: { title: "Update tallied.yml from Settings", head: name, base, body: pullRequestBody(request.marks) },
       refused: WRITE_REFUSED,
     });
     const url = typeof pull.html_url === "string" ? pull.html_url : "";

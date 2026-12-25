@@ -278,6 +278,10 @@ export const TOPICS: readonly Topic[] = [
             kind: "p",
             text: "Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by hand: Approve and run on the Overview, or the workflow's Approve waiting changes box. Until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels included, publish on the next run.",
           },
+          {
+            kind: "p",
+            text: "Settings marks each change as you make it: Waits for approval, Shows more, no approval (it publishes on the next run without asking), or Shows less (past days' files keep what they published). Where it shows, beside a mark, says what the change does in the data file, the cards and the dashboard, and What strangers see lists everything your page publishes, now and after you save.",
+          },
         ],
       },
       {

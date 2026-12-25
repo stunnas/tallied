@@ -1,0 +1,40 @@
+// What Review and save's Changes tab lists, worked out apart from the page so it can be tested: each change in words
+// (settings-summary.ts) with the marks it gets (settings-marks.ts), its setting's and, for an excluded path, that
+// path's own; then each change that waits for approval, which no section shows yet, by its mark's words; the count
+// the tab and the list both say; and the kinds of mark present, whose meanings follow the list.
+import { kindsFor, MARK_ORDER, type Mark, type MarkKind } from "./settings-marks.ts";
+import type { Change } from "./settings-summary.ts";
+
+/** One row of the Changes tab: a change in words with its marks, or a waiting change by its mark's words. */
+export type ReviewItem =
+  | { readonly change: Change; readonly kinds: readonly MarkKind[] }
+  | { readonly waiting: string; readonly kinds: readonly MarkKind[] };
+
+export interface ReviewItems {
+  readonly items: readonly ReviewItem[];
+  /** How many changes: at least 1, as a draft that changes nothing Settings shows still changes the file. */
+  readonly count: number;
+  /** The kinds of mark among the items, in MARK_ORDER, whose meanings the tab lists after them. */
+  readonly kinds: readonly MarkKind[];
+}
+
+/** The marks a change in words gets: its setting's, and for an excluded path, that path's own. */
+function kindsOf(change: Change, marks: readonly Mark[]): MarkKind[] {
+  if (change.setting === undefined) return [];
+  return kindsFor(
+    marks.filter((mark) => change.path === undefined || mark.path === change.path),
+    [change.setting],
+  );
+}
+
+export function reviewItems(changes: readonly Change[], marks: readonly Mark[]): ReviewItems {
+  const items: ReviewItem[] = [
+    ...changes.map((change) => ({ change, kinds: kindsOf(change, marks) })),
+    ...marks.filter((mark) => mark.kind === "waits").map((mark) => ({ waiting: mark.text, kinds: ["waits"] as const })),
+  ];
+  return {
+    items,
+    count: Math.max(items.length, 1),
+    kinds: MARK_ORDER.filter((kind) => marks.some((mark) => mark.kind === kind)),
+  };
+}

@@ -3,14 +3,16 @@
 // to it. Signed in (sign-in.ts), it reads the owner's real tallied.yml from GitHub (settings-remote.ts) into a draft
 // that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
 // shows what changed, in words (settings-summary.ts) and line by line (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
-// GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages, and kept in
+// GitHub (settings-save.ts). Each change gets a mark (settings-marks.ts) on its control, in the review and in the PR's
+// text, and the last section, What strangers see (settings-strangers.ts), shows what each output publishes now and after
+// the draft is saved. The draft is app.tsx's, so it stays while the reader visits the other pages, and kept in
 // the tab's session storage (settings-store.ts), from which a reload opens it again; Undo steps back one edit at a time. app.tsx loads this file
 // only when Settings opens, or when the Overview opens while someone is signed in, for its Approve and run
 // (approval.tsx), which rides in this file's chunk with tallied.yml's reader; so the reader stays out of the other
 // pages' scripts until then.
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { BUTTON, TOUCH } from "./classes.ts";
+import { BUTTON, PRIMARY_BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
 import { lineDiff } from "./settings-diff.ts";
 import type { KeptDraft } from "./settings-draft.ts";
@@ -29,10 +31,13 @@ import {
   undoDraft,
 } from "./settings-draft.ts";
 import { hourText } from "./settings-labels.ts";
+import { marksOf, newMarksText } from "./settings-marks.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
-import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { Advanced, type Marking, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { strangers } from "./settings-strangers.ts";
+import { Strangers } from "./settings-strangers-view.tsx";
 import { changesBetween } from "./settings-summary.ts";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
@@ -56,7 +61,7 @@ export { readLive } from "./help-live.ts";
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
-const SECTIONS = ["sources", "schedule", "advanced"] as const;
+const SECTIONS = ["sources", "schedule", "advanced", "strangers"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -73,7 +78,12 @@ const REFUSED = "Your tallied.yml has problems the run would refuse, so Settings
 const STORAGE_BLOCKED =
   "This browser blocks the storage signing in needs for this site, so Settings can't sign in here. Allow site data for it, then sign in again.";
 
-const TITLES: Readonly<Record<Section, string>> = { sources: "Sources", schedule: "Schedule", advanced: "Advanced" };
+const TITLES: Readonly<Record<Section, string>> = {
+  sources: "Sources",
+  schedule: "Schedule",
+  advanced: "Advanced",
+  strangers: "What strangers see",
+};
 
 /**
  * A part of Settings that scrolls on its own where Settings fits the window (settings-fit): padded inside and pulled
@@ -95,9 +105,11 @@ function undoneText(before: Shown, after: Shown, left: number): string {
   return `${what} ${left === 0 ? "Nothing more to undo." : left === 1 ? "1 more to undo." : `${left} more to undo.`}`;
 }
 
-/** A section's line under its name in the list: what it holds now. */
-function summary(section: Section, shown: Shown): string {
+/** A section's line under its name in the list: what it holds now, and for What strangers see, how many changes it marks. */
+function summary(section: Section, shown: Shown, marked: number): string {
   switch (section) {
+    case "strangers":
+      return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
     case "sources":
       return shown.sources.length === 1 ? "1 source" : `${shown.sources.length} sources`;
     case "schedule": {
@@ -243,6 +255,7 @@ export default function Settings({
       original: from.original,
       text: from.text,
       now: new Date(),
+      marks: seen.marks,
     })
       .then((result) => {
         if (!isCurrent(signedIn)) return;
@@ -265,6 +278,8 @@ export default function Settings({
   };
   // The changes to review, worked out once per draft rather than on every render of the review.
   const reviewing = saving === "review" || saving === "saving";
+  // The review shows, with its buttons in the heading's row, only with a draft and a sign-in to save it under.
+  const inReview = reviewing && draft !== undefined && session !== undefined;
   const original = draft?.original;
   const text = draft?.text;
   const lines = useMemo(
@@ -277,17 +292,42 @@ export default function Settings({
     [reviewing, draft],
   );
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
-  // What the last Undo stepped back, said to a screen reader (the undone setting may be in a section that isn't open);
-  // the next edit or Undo replaces it.
-  const [undone, setUndone] = useState("");
-  // A draft dropped (Discard, Sign out) or saved starts with nothing undone to say.
+  // What strangers see, and the draft's marks (none signed out), for the section, the controls and Review and save.
+  const seen = useMemo(() => strangers(file, draft), [file, draft]);
+  // Open What strangers see from a Where it shows: the panel's button goes with it, so focus moves to the section.
+  const openSection = useRef<HTMLElement>(null);
+  const [toSection, setToSection] = useState(false);
+  useEffect(() => {
+    if (!toSection) return;
+    setToSection(false);
+    openSection.current?.focus();
+  }, [toSection]);
+  const marking: Marking = {
+    marks: seen.marks,
+    rows: seen.rows,
+    onOpenStrangers: () => {
+      setSection("strangers");
+      setToSection(true);
+    },
+  };
+  // What the status line says to a screen reader: what the last Undo stepped back (the undone setting may be in a
+  // section that isn't open), or the marks the last edit newly gave; the next edit or Undo replaces it.
+  const [spoken, setSpoken] = useState("");
+  // A draft dropped (Discard, Sign out) or saved starts with nothing to say.
   const open = draft !== undefined;
   const savedUrl = draft?.saved?.url;
   useEffect(() => {
-    if (!open || savedUrl !== undefined) setUndone("");
+    if (!open || savedUrl !== undefined) setSpoken("");
   }, [open, savedUrl]);
   const edit: OnEdit = (edits) => {
-    setUndone("");
+    // The marks this edit newly gives are worked out here, from the draft before and after it, and said on the status
+    // line, as a mark appears beside its control where a screen reader wouldn't otherwise come across it.
+    // One edit per event, as every control makes: the draft here is the one the edit applies to.
+    setSpoken(
+      draft === undefined
+        ? ""
+        : newMarksText(marksOf(draft, file.settings), marksOf(editDraft(draft, edits), file.settings)),
+    );
     onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   };
   const titleId = "settings-section";
@@ -316,13 +356,30 @@ export default function Settings({
                 const last = draft.history.length === 1;
                 const back = undoDraft(draft);
                 onDraft((now) => (now === undefined ? now : undoDraft(now)));
-                setUndone(undoneText(draftShown(draft), draftShown(back), back.history.length));
+                setSpoken(undoneText(draftShown(draft), draftShown(back), back.history.length));
                 if (last) toHeading();
               }}
             >
               Undo
             </button>
           )}
+          {inReview ? (
+            // Back to the sections, in the heading's row with Save, so where Settings fits the window both stay in view
+            // however long the review is.
+            <button
+              key="back"
+              type="button"
+              className={BUTTON}
+              aria-disabled={saving === "saving"}
+              onClick={() => {
+                if (saving === "saving") return;
+                setSaving("idle");
+                toHeading();
+              }}
+            >
+              Back to editing
+            </button>
+          ) : null}
           {draft === undefined || !changed(draft) ? null : (
             // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (a change
             // to the settings, or a problem); not while saving, which would drop the PR it opens.
@@ -344,13 +401,25 @@ export default function Settings({
             <button
               key="review"
               type="button"
-              className={BUTTON}
+              className={PRIMARY_BUTTON}
               onClick={() => {
                 openedReview.current = true;
                 setSaving("review");
               }}
             >
               Review and save
+            </button>
+          ) : null}
+          {inReview && draft !== undefined && session !== undefined ? (
+            // aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving.
+            <button
+              key="save"
+              type="button"
+              className={PRIMARY_BUTTON}
+              aria-disabled={saving === "saving"}
+              onClick={() => save(draft, session)}
+            >
+              {saving === "saving" ? "Saving…" : "Save as pull request"}
             </button>
           ) : null}
           {session !== undefined ? (
@@ -370,7 +439,7 @@ export default function Settings({
       </div>
       {draft === undefined ? null : (
         <p role="status" className="sr-only">
-          {undone}
+          {spoken}
         </p>
       )}
       {/* Problems and the saved message. Where Settings fits the window, they take at most a third of its height and
@@ -420,7 +489,7 @@ export default function Settings({
         )}
         {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
       </section>
-      {(saving === "review" || saving === "saving") && draft !== undefined && session !== undefined ? (
+      {inReview && draft !== undefined ? (
         // Where Settings fits the window (settings-fit), the review scrolls on its own below the heading's row.
         <section
           aria-labelledby="settings-review"
@@ -429,30 +498,7 @@ export default function Settings({
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
-          <Review lines={lines ?? []} changes={changes} />
-          <div className="flex flex-wrap gap-3">
-            {/* aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving. */}
-            <button
-              type="button"
-              className={BUTTON}
-              aria-disabled={saving === "saving"}
-              onClick={() => save(draft, session)}
-            >
-              {saving === "saving" ? "Saving…" : "Save as pull request"}
-            </button>
-            <button
-              type="button"
-              className={BUTTON}
-              aria-disabled={saving === "saving"}
-              onClick={() => {
-                if (saving === "saving") return;
-                setSaving("idle");
-                toHeading();
-              }}
-            >
-              Back to editing
-            </button>
-          </div>
+          <Review lines={lines ?? []} changes={changes} marks={seen.marks} />
         </section>
       ) : (
         // Where Settings fits the window (settings-fit), the page doesn't scroll: the heading's row and the section list
@@ -464,7 +510,12 @@ export default function Settings({
             data-scrolls-sideways
             className="flex gap-5 overflow-x-auto border-b border-border wide:w-menu wide:flex-col wide:gap-1 wide:border-b-0"
           >
-            {SECTIONS.map((name) => (
+            {SECTIONS.map((name) => [
+              // What strangers see is set apart below the sections, as the one that shows rather than sets, by a line
+              // of its own, so the open section's accent bar never meets it.
+              name === "strangers" ? (
+                <span key="apart" aria-hidden="true" className="my-3 hidden border-t border-border wide:block" />
+              ) : null,
               <button
                 key={name}
                 type="button"
@@ -473,11 +524,14 @@ export default function Settings({
                 className={`${TOUCH} shrink-0 cursor-pointer flex-col items-start gap-1 border-b-2 border-transparent py-3 text-left aria-[current=true]:border-accent wide:border-b-0 wide:border-l-2 wide:pl-5`}
               >
                 <span className={`type-title ${section === name ? "text-text" : "text-muted"}`}>{TITLES[name]}</span>
-                <span className="hidden type-label-mono text-muted wide:inline">{summary(name, shown)}</span>
-              </button>
-            ))}
+                <span className="hidden type-label-mono text-muted wide:inline">
+                  {summary(name, shown, seen.marks.length)}
+                </span>
+              </button>,
+            ])}
           </nav>
           <section
+            ref={openSection}
             aria-labelledby={titleId}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: Tab always reaches it, so where it scrolls a keyboard can scroll it, signed out too, when its controls can't take focus; named by its heading.
             tabIndex={0}
@@ -487,11 +541,13 @@ export default function Settings({
               {TITLES[section]}
             </h2>
             {section === "sources" ? (
-              <Sources shown={shown} onEdit={edit} />
+              <Sources shown={shown} onEdit={edit} marking={marking} />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />
+            ) : section === "advanced" ? (
+              <Advanced shown={shown} onEdit={edit} marking={marking} />
             ) : (
-              <Advanced shown={shown} onEdit={edit} />
+              <Strangers file={file} rows={seen.rows} editing={draft !== undefined} owner={siteOf(here()).owner} />
             )}
           </section>
         </div>
