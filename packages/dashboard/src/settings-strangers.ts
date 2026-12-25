@@ -178,13 +178,9 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
     ["countReposYouDontOwn"],
   );
   const repoLine = (on: boolean) => (on ? "Repos, with how many are private" : "Repos counted");
-  row(
-    "cards",
-    "Line under the total",
-    repoLine(file.settings.showCount),
-    (config) => repoLine(config.private.showCount),
-    ["show-count"],
-  );
+  row("cards", PROFILE_LINE, repoLine(file.settings.showCount), (config) => repoLine(config.private.showCount), [
+    "show-count",
+  ]);
   const linesNow = "From the data file";
   row(
     "cards",
@@ -263,7 +259,7 @@ export function visibilityLine(file: DataFile): string | undefined {
 
 /**
  * What the profile card's preview outlines after you save: the total and the line under it, each with the first mark
- * of the Cards row that follows it (its outline's color), and the caption that names each part and every mark it has,
+ * of its Cards row (its outline's color), and the caption that names each part and every mark it has,
  * so no part is told by its color alone.
  */
 export interface ProfileOutlines {
@@ -274,15 +270,17 @@ export interface ProfileOutlines {
 
 /** The profile card preview's outlines and caption, from What strangers see's Cards rows. */
 export function profileOutlines(rows: readonly StrangerRow[]): ProfileOutlines {
-  const marksOf = (what: string) => rows.find((row) => row.output === "cards" && row.what === what)?.marks ?? [];
+  const cardMarks = (what: string) => rows.find((row) => row.output === "cards" && row.what === what)?.marks ?? [];
+  const total = cardMarks(PROFILE_TOTAL);
+  const line = cardMarks(PROFILE_LINE);
   const parts = [
-    { name: "the total", marks: marksOf(PROFILE_TOTAL) },
-    { name: "the line under it", marks: marksOf(PROFILE_LINE) },
+    { name: "the total", marks: total },
+    { name: "the line under it", marks: line },
   ].filter((part) => part.marks.length > 0);
   const named = parts.map((part) => `${part.name} (${part.marks.map((kind) => MARK_NAMES[kind]).join("; ")})`);
   return {
-    total: marksOf(PROFILE_TOTAL)[0],
-    line: marksOf(PROFILE_LINE)[0],
+    total: total[0],
+    line: line[0],
     caption:
       named.length === 0
         ? "Your draft doesn't change the profile card."

@@ -53,12 +53,14 @@ export function ProfilePreview({
           <figcaption className={LABEL}>Profile card now</figcaption>
           {card(false)}
         </figure>
-        <figure className="flex min-w-0 flex-col gap-2">
+        <figure aria-describedby="profile-preview-caption" className="flex min-w-0 flex-col gap-2">
           <figcaption className={LABEL}>After you save</figcaption>
           {card(true)}
         </figure>
       </div>
-      <p className="type-caption text-muted">{caption}</p>
+      <p id="profile-preview-caption" className="type-caption text-muted">
+        {caption}
+      </p>
     </section>
   );
 }

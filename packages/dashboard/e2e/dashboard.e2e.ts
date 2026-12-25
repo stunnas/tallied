@@ -3230,6 +3230,8 @@ test.describe("Settings' marks and What strangers see", () => {
     const outlined = preview.getByRole("figure").nth(1).locator(".border-dashed");
     await expect(outlined).toHaveCount(1);
     await expect(outlined).toHaveClass(/border-chart-3/);
+    // The caption describes the after card.
+    await expect(preview.getByRole("figure").nth(1)).toHaveAccessibleDescription(/^Outlined: the total \(Shows less\)/);
     const total = await preview.getByRole("figure").first().locator(".type-figure-large").textContent();
     await expect(outlined).toHaveText(total ?? "");
     await expect(preview.getByRole("figure").first().locator(".border-dashed")).toHaveCount(0);
@@ -3350,6 +3352,8 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(rowsOf(page).filter({ hasText: "Work in repos you don't own" })).toHaveCount(0);
     for (const name of ["Data file", "Cards", "Dashboard"]) {
       await page.getByRole("tab", { name }).click();
+      // No draft, so no "After you save" profile card on the Cards tab.
+      await expect(region.getByRole("region", { name: "The profile card, now and after you save" })).toHaveCount(0);
       expect(await region.textContent()).not.toMatch(/R_kgDO|MDEw/);
       expect(await region.evaluate((element) => element.innerHTML)).not.toMatch(/R_kgDO|MDEw/);
     }
