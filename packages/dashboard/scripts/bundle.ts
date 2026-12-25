@@ -38,7 +38,8 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
  * opens; backdrop.js, the animated backgrounds
  * (src/backdrop-layer.tsx), fetched the first time one is shown (CRT warp, by default); shared.js, the code app.js
  * shares with them, such as React and core; and controls.js, the menus and popovers only the studio and Settings use.
- * Bun names chunks by their content, so every file's imports are rewritten to these fixed names. The files app.js
+ * Bun names chunks by their content, so every file's imports are rewritten to these fixed names, with this build's
+ * version in the query. The files app.js
  * imports on demand are told apart by the name each exports (CHUNK): backdrop-layer.tsx's "tallied:backdrop" and
  * settings.tsx's "tallied:settings" and help.tsx's "tallied:help", which this file looks for and must match; the other
  * is the studio's. `minify`
@@ -47,7 +48,7 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
 export async function bundle(
   minify: boolean,
   constants: Readonly<Record<string, string | number>>,
-): Promise<Map<string, string>> {
+): Promise<{ readonly files: Map<string, string>; readonly version: string }> {
   const result = await Bun.build({
     entrypoints: [join(SOURCE, "main.tsx")],
     target: "browser",
@@ -115,15 +116,28 @@ export async function bundle(
     ...controls.map((chunk) => [chunk, "controls.js"] as const),
   ]);
   const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), fixed.get(chunk)] as const));
+  // Each import is asked for with this build's version in its query, so a script the browser cached from one release
+  // is never reused for another's address: the fixed names stay the same across releases, the version doesn't. Pages
+  // ignores the query and serves the live file, so a page from before a release (left open, or kept by the browser for
+  // up to ten minutes) can still load a newer script it hadn't fetched yet.
+  const version = buildVersion([app, ...texts.values()]);
   const rename = (text: string) =>
-    [...names].reduce((out, [built, name]) => (name === undefined ? out : out.replaceAll(built, name)), text);
+    [...names].reduce(
+      (out, [built, name]) => (name === undefined ? out : out.replaceAll(built, `${name}?v=${version}`)),
+      text,
+    );
   const files = new Map([["app.js", rename(app)]]);
   for (const chunk of chunks) {
     const name = names.get(fileOf(chunk.path));
     if (name === undefined) throw new Error(`The dashboard's build lost the name of ${chunk.path}.`);
     files.set(name, rename(texts.get(chunk) ?? ""));
   }
-  return files;
+  return { files, version };
+}
+
+/** A short version for a build: the first 12 hex digits of the SHA-256 of what it made, in order. */
+export function buildVersion(texts: readonly string[]): string {
+  return createHash("sha256").update(texts.join("\0")).digest("hex").slice(0, 12);
 }
 
 /**

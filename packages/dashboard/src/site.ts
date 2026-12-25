@@ -32,12 +32,24 @@ export const signInUrl = (page: URL) => new URL("sign-in.json", page);
 /** The deployed data file, one folder up from the dashboard. */
 export const dataUrl = (page: URL) => new URL("../tallied.json", page);
 
-/** A card's published SVG, wide by default, one folder up from the dashboard. */
+/** A card's published SVG, wide by default, one folder up from the dashboard: the address a README links to. */
 export const cardUrl = (page: URL, card: string, width: "wide" | "narrow" = "wide") =>
   new URL(`../cards/${card}${width === "narrow" ? "-narrow" : ""}.svg`, page);
 
 /** A trophy's tile, as the run publishes it under cards/trophies/. */
 export const trophyUrl = (page: URL, id: string) => new URL(`../cards/trophies/${id}.svg`, page);
+
+/**
+ * An image the run published, as the page shows it: with the time the data file was made in its query, so a new publish
+ * always fetches the images it drew, and the browser never shows a card cached from an earlier run beside the data
+ * file's newer figures. Pages ignores the query. Between publishes the address stays the same, so the cache still
+ * serves it.
+ */
+export const published = (url: URL, generatedAt: string): URL => {
+  const versioned = new URL(url);
+  versioned.searchParams.set("v", generatedAt);
+  return versioned;
+};
 
 /** The README snippet the run publishes beside the cards, with each card's alt text (snippet.ts). */
 export const snippetUrl = (page: URL) => new URL("../cards/README.md", page);

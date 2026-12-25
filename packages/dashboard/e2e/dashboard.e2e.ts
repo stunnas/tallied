@@ -195,7 +195,7 @@ test.describe("the Trophies tab", () => {
     "many-hands",
   ];
   const ids = (page: Page) =>
-    tiles(page).evaluateAll((imgs) => imgs.map((img) => img.getAttribute("src")?.match(/([\w-]+)\.svg$/)?.[1]));
+    tiles(page).evaluateAll((imgs) => imgs.map((img) => img.getAttribute("src")?.match(/([\w-]+)\.svg(\?|$)/)?.[1]));
   const openTrophies = async (page: Page) => {
     await open(page, "full");
     await tab(page, "Trophies").click();
@@ -209,7 +209,10 @@ test.describe("the Trophies tab", () => {
     await expect(shown(page)).toHaveText("37 shown");
     await expect(shown(page)).toHaveAttribute("aria-live", "polite");
     const first = tiles(page).first();
-    await expect(first).toHaveAttribute("src", /\/cards\/trophies\/full-tally\.svg$/);
+    await expect(first).toHaveAttribute("src", /\/cards\/trophies\/full-tally\.svg\?v=[^"]+$/);
+    // Asked for by the time the data file was made, as the page read it.
+    const made = (await (await page.request.get("/full/tallied.json")).json()).generatedAt;
+    expect(new URL((await first.getAttribute("src")) ?? "", page.url()).searchParams.get("v")).toBe(made);
     // The alt says what the trophy is and how it's earned, as the tile does, then its level.
     await expect(first).toHaveAccessibleName(
       /^Full Tally, a trophy on the Activity card: .+; levels .+\. (Level \d of 5|Not yet|Needs a setting)\.$/,
@@ -313,7 +316,11 @@ test.describe("layout", () => {
         natural: img.naturalWidth,
       }));
       // Below the wide breakpoint (54rem, 864px) the narrow card; either way, never wider than it was drawn.
-      expect(drawn.src.endsWith(width < 864 ? "/cards/activity-narrow.svg" : "/cards/activity.svg")).toBe(true);
+      // Asked for by the time the data file was made, so a new publish always shows the cards it drew.
+      const src = new URL(drawn.src);
+      expect(src.pathname.endsWith(width < 864 ? "/cards/activity-narrow.svg" : "/cards/activity.svg")).toBe(true);
+      const made = (await (await page.request.get("/full/tallied.json")).json()).generatedAt;
+      expect(src.searchParams.get("v")).toBe(made);
       expect(drawn.width).toBeLessThanOrEqual(Math.min(drawn.natural, width));
     });
   }
@@ -491,7 +498,7 @@ test.describe("the Card studio", () => {
   });
 
   test("says so, rather than leaving a blank page, when the studio's script can't load", async ({ page }) => {
-    await page.route(/\/dashboard\/studio\.js$/, (route) => route.fulfill({ status: 404, body: "Not found" }));
+    await page.route(/\/dashboard\/studio\.js(\?.*)?$/, (route) => route.fulfill({ status: 404, body: "Not found" }));
     await page.goto("/full/dashboard/#studio");
     await expect(page.getByRole("heading", { name: "The Card studio couldn't be loaded." })).toBeVisible({
       timeout: 30_000,
@@ -1089,6 +1096,27 @@ test.describe("the Card studio", () => {
   test("says the card settings aren't published yet on a site whose run didn't publish them", async ({ page }) => {
     await page.goto("/no-snippet/dashboard/#studio");
     await expect(page.getByRole("heading", { name: "The card settings aren't published yet." })).toBeVisible();
+  });
+
+  test("asks for every script once, each by the same build version", async ({ page }) => {
+    const scripts: URL[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "script") scripts.push(new URL(request.url()));
+    });
+    await open(page, "full");
+    await page.getByRole("link", { name: "Card studio" }).click();
+    await expect(page.getByText(/ layout · .* · .* · (Wide|Narrow) · (Logos|Squares)$/)).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    const names = scripts.map((url) => url.pathname.split("/").at(-1));
+    expect(names).toEqual(expect.arrayContaining(["app.js", "shared.js", "studio.js", "settings.js"]));
+    // None fetched twice, and none without the version, which is one for the whole build.
+    expect(new Set(names).size).toBe(names.length);
+    expect(new Set(scripts.map((url) => url.searchParams.get("v")))).toEqual(
+      new Set([expect.stringMatching(/^[0-9a-f]{12}$/)]),
+    );
   });
 
   test("leaves the Overview's script without the card renderer until the studio opens", async ({ page }) => {
@@ -2954,7 +2982,7 @@ test.describe("accessibility checks", () => {
   });
 
   test("says so, rather than leaving a blank page, when Settings' script can't load", async ({ page }) => {
-    await page.route(/\/dashboard\/(settings|controls)\.js$/, (route) =>
+    await page.route(/\/dashboard\/(settings|controls)\.js(\?.*)?$/, (route) =>
       route.fulfill({ status: 404, body: "Not found" }),
     );
     await page.goto("/full/dashboard/#settings");

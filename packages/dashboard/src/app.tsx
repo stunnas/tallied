@@ -40,7 +40,7 @@ import type { Saving } from "./settings.tsx";
 import type { Draft } from "./settings-draft.ts";
 import { type KeptDraft, keepDraft, keptDraft } from "./settings-store.ts";
 import { forget, keptSession, loadSignIn, type Session, thisBrowser } from "./sign-in.ts";
-import { cardUrl, dataUrl, here, lookUrl, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
+import { cardUrl, dataUrl, here, lookUrl, published, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
 import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { type LookLoaded, loadLook } from "./studio-look.ts";
@@ -284,10 +284,13 @@ function Deck({
   tabs: cardTabs,
   alts,
   trophies,
+  generatedAt,
 }: {
   readonly tabs: readonly DeckTab[];
   readonly alts: ReadonlyMap<string, string>;
   readonly trophies: readonly TrophyEntry[];
+  /** When the data file was made, which the cards and trophy tiles are asked for by. */
+  readonly generatedAt: string;
 }) {
   // The card tabs, then Trophies.
   const tabs: readonly { readonly card: string; readonly name: string }[] = [...cardTabs, TROPHIES_TAB];
@@ -374,22 +377,35 @@ function Deck({
             : "grid grid-cols-1 items-center gap-5 rounded-lg roomy:grid-cols-[minmax(0,var(--container-card))_minmax(var(--container-facts-min),1fr)] roomy:gap-8"
         }
       >
-        {cardTab === undefined ? <TrophyPanel entries={trophies} /> : <CardPanel tab={cardTab} alts={alts} />}
+        {cardTab === undefined ? (
+          <TrophyPanel entries={trophies} generatedAt={generatedAt} />
+        ) : (
+          <CardPanel tab={cardTab} alts={alts} generatedAt={generatedAt} />
+        )}
       </div>
     </section>
   );
 }
 
 /** A card tab's panel: the card as the run published it, with three of its figures beside it. */
-function CardPanel({ tab, alts }: { readonly tab: DeckTab; readonly alts: ReadonlyMap<string, string> }) {
+function CardPanel({
+  tab,
+  alts,
+  generatedAt,
+}: {
+  readonly tab: DeckTab;
+  readonly alts: ReadonlyMap<string, string>;
+  /** When the data file was made, which every published image is asked for by (site.ts's published). */
+  readonly generatedAt: string;
+}) {
   return (
     <>
       <picture>
         {/* Below the wide breakpoint, the narrow card, never drawn wider than it is, so its text stays its size. */}
-        <source media={NARROW_MEDIA} srcSet={cardUrl(here(), tab.card, "narrow").href} />
+        <source media={NARROW_MEDIA} srcSet={published(cardUrl(here(), tab.card, "narrow"), generatedAt).href} />
         <img
           className="block h-auto w-full max-w-card-narrow wide:max-w-card"
-          src={cardUrl(here(), tab.card).href}
+          src={published(cardUrl(here(), tab.card), generatedAt).href}
           alt={alts.get(tab.card) ?? `${tab.name} card`}
           dir="auto"
         />
@@ -466,7 +482,7 @@ function Overview({
           {notice}
         </p>
       )}
-      <Deck tabs={tabs} alts={alts} trophies={trophies} />
+      <Deck tabs={tabs} alts={alts} trophies={trophies} generatedAt={file.generatedAt} />
     </>
   );
 }
