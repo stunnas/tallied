@@ -100,6 +100,11 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     expect(read({ ...sample(), settings }).ok).toBe(false);
   });
 
+  test("settings without the retired numbers, which would read as none retired", () => {
+    const { retiredNumbers: _, ...settings } = sample().settings;
+    expect(read({ ...sample(), settings }).ok).toBe(false);
+  });
+
   test.each([
     ["text that isn't JSON", "{ not json"],
     ["an empty file", ""],

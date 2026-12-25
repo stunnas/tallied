@@ -589,6 +589,11 @@ describe("readConfig and what anonymous rows show", () => {
       `private:\n  anonymousRows: [{ id: ${ANON}, number: 1000 }]\n`,
       "/private/anonymousRows/0/number",
     ],
+    ["a retired number of 0", "private:\n  retiredNumbers: [0]\n", "/private/retiredNumbers/0"],
+    ["a retired number that isn't whole", "private:\n  retiredNumbers: [1.5]\n", "/private/retiredNumbers/0"],
+    ["a retired number above 999", "private:\n  retiredNumbers: [1000]\n", "/private/retiredNumbers/0"],
+    ["a retired number given as text", 'private:\n  retiredNumbers: ["3"]\n', "/private/retiredNumbers/0"],
+    ["retired numbers that aren't a list", "private:\n  retiredNumbers: 3\n", "/private/retiredNumbers"],
     [
       "a row with an extra key",
       `private:\n  anonymousRows: [{ id: ${ANON}, number: 1, name: x }]\n`,

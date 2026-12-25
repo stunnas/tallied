@@ -3,7 +3,9 @@
 // be read as the first repo's. The config's own rules stop a row from taking a retired number (schema/rules.ts); this
 // check holds the config to what the last publish approved, so the rule holds however tallied.yml is edited: every
 // number the approved settings used is still on its own repo's row, or retired, and no retired number comes off the
-// list. Approving a run doesn't skip it: a number is retired by adding it to the list, which shows nothing more.
+// list. Approving a run doesn't skip it: a number is retired by adding it to the list, which shows nothing more. It
+// needs those settings, so a run without them checks nothing: a first publish, or an approving run whose last publish
+// can't be read (the first after a schemaVersion change, or while the site is down; the README says so).
 import type { ResolvedConfig } from "../schema/config.ts";
 import { type Issue, pointer } from "../schema/issues.ts";
 import type { ApprovedSettings } from "./widening.ts";

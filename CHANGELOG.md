@@ -15,15 +15,16 @@ by `bun run release` from its commits.
 
 - `private.retiredNumbers` in `tallied.yml`: the numbers of removed anonymous rows, which no row may use again, so a
   later repo's figures are never read as an earlier "Private project N"'s. The data file's settings carry the list,
-  and the run stops, approved or not, when `tallied.yml` gives a published number to another repo, drops a published
-  row without retiring its number, or takes a number off the list
+  and when the run can read the last publish, it stops, approved or not, when `tallied.yml` gives a published number
+  to another repo, drops a published row without retiring its number, or takes a number off the list
 
 ### Update
 
 - Set `schemaVersion` in `tallied.yml` to `0.11.0` in the same change as the new pin: the config and the data file
   gain a field, so the version changes and the first run after the update can't read the last publish and waits for
-  you. Start one run of the workflow by hand with "Approve waiting changes" ticked; later runs publish as before. If
-  you removed an anonymous row by hand since it was published, add its number to `private.retiredNumbers` first
+  you. Start one run of the workflow by hand with "Approve waiting changes" ticked; later runs publish as before. That
+  run can't read the last publish, so it doesn't check anonymous row numbers: if you removed a row by hand since it
+  was published, add its number to `private.retiredNumbers` first
 
 ## v0.15.1
 

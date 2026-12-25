@@ -138,7 +138,12 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
   if (!parsed.ok) return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
   // A number an earlier publish used stays on its repo or retired, whether or not this run approves (publish/numbers.ts).
   const reused = numberReuseIssues(parsed.value, input.approved);
-  if (reused.length > 0) return { ok: false, problems: reused.map((issue) => configProblem(input.configName, issue)) };
+  if (reused.length > 0) {
+    return {
+      ok: false,
+      problems: [...reused.map((issue) => configProblem(input.configName, issue)), NUMBERS_FROM_BASELINE],
+    };
+  }
   const changes = wideningChanges(parsed.value, input.approved);
   const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected: Collected = {
@@ -207,6 +212,11 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     : { ok: false, problems };
 }
 
+/** Said with a number reused: where the numbers it's held to come from, in case that file isn't the owner's. */
+export const NUMBERS_FROM_BASELINE =
+  "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " +
+  'made, your Pages site was changed: see the template README\'s "Keeping it safe".';
+
 /** The summary's note when contributions elsewhere are on but collect left them out (source-github's collect.ts). */
 export const ELSEWHERE_LEFT_OUT =
   "\nContributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private " +
@@ -233,6 +243,10 @@ export function runSummary(
     );
   } else {
     lines.push(`The approved settings couldn't be read (${baseline.reason}); this run approved the config as written.`);
+  }
+  // Without a last publish there's nothing to hold anonymous row numbers to (core's publish/numbers.ts).
+  if (baseline.outcome !== "found" && wideningApproved) {
+    lines.push("", "Anonymous row numbers weren't checked against a last publish, since there's none to read.");
   }
   lines.push("");
   if (changes.length === 0) {

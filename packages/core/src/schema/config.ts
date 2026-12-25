@@ -16,6 +16,7 @@ import {
   PlainText,
   PublicRepoName,
   RepoNodeId,
+  RetiredNumber,
   SchemaVersion,
   SourceLabel,
   SourceSecret,
@@ -217,10 +218,10 @@ export const ConfigSchema = Type.Object(
             ),
           ),
           retiredNumbers: Type.Optional(
-            Type.Array(AnonymousNumber, {
+            Type.Array(RetiredNumber, {
               maxItems: 500,
               description:
-                "Numbers of anonymous rows that were removed. A number here is never used again, so a later row's figures can't be read as an earlier one's; once published, a number can't be taken off this list.",
+                "Numbers of anonymous rows that were removed. A number here is never used again, so a later row's figures can't be read as an earlier one's; a run that reads the last publish refuses a list that leaves out a number it retired.",
             }),
           ),
           anonymousShow: Type.Optional(

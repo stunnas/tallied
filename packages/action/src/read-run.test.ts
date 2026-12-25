@@ -7,6 +7,7 @@ import {
   cardsSummary,
   ELSEWHERE_LEFT_OUT,
   leakProblem,
+  NUMBERS_FROM_BASELINE,
   readRun,
   runSummary,
   toSeconds,
@@ -159,8 +160,18 @@ describe("readRun and anonymous row numbers", () => {
       expect(removed.ok ? [] : removed.problems).toEqual([
         "stats/tallied.yml /private/retiredNumbers: is missing 1: an earlier publish showed that row, so once it's " +
           "removed its number goes here",
+        NUMBERS_FROM_BASELINE,
       ]);
     }
+  });
+
+  test("an approved run with no last publish says the numbers weren't checked; one with a last publish doesn't", async () => {
+    const first = await run(withRow, { approveWidening: true });
+    if (!first.ok) throw new Error(first.problems.join("\n"));
+    expect(first.summary).toContain("Anonymous row numbers weren't checked against a last publish");
+    const approved = JSON.parse(first.files[0]?.text ?? "{}").settings;
+    const next = await run(withRow, { approved, approveWidening: true });
+    expect(next.ok && next.summary).not.toContain("weren't checked");
   });
 
   test("retiring the number publishes, and the data file keeps it for the next run", async () => {

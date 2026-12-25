@@ -16302,6 +16302,11 @@ var AnonymousNumber = Integer({
   maximum: MAX_ANONYMOUS_NUMBER,
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.'
 });
+var RetiredNumber = Integer({
+  minimum: 1,
+  maximum: MAX_ANONYMOUS_NUMBER,
+  description: "A removed row's N, never used again."
+});
 var ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"];
 var SHOW_LEVEL_FIELDS = {
   counts: { lines: false, languages: false },
@@ -16443,9 +16448,9 @@ var ConfigSchema = _Object_({
       maxItems: 500,
       description: 'Private repos shown as "Private project N": each by node ID, with its number N and, optionally, what its own row shows.'
     })),
-    retiredNumbers: Optional(_Array_(AnonymousNumber, {
+    retiredNumbers: Optional(_Array_(RetiredNumber, {
       maxItems: 500,
-      description: "Numbers of anonymous rows that were removed. A number here is never used again, so a later row's figures can't be read as an earlier one's; once published, a number can't be taken off this list."
+      description: "Numbers of anonymous rows that were removed. A number here is never used again, so a later row's figures can't be read as an earlier one's; a run that reads the last publish refuses a list that leaves out a number it retired."
     })),
     anonymousShow: Optional(Enum(ANONYMOUS_SHOW_LEVELS, {
       description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`
@@ -31009,9 +31014,9 @@ var ApprovedSettings = _Object_({
   sources: _Array_(_Object_({ label: SourceLabel, kind: Literal("github"), secret: SourceSecret }, { additionalProperties: false }), { maxItems: 99 }),
   groups: _Array_(_Object_({ label: GroupLabel }, { additionalProperties: false }), { maxItems: 20 }),
   anonymousRows: _Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }), { maxItems: 500 }),
-  retiredNumbers: _Array_(AnonymousNumber, {
+  retiredNumbers: _Array_(RetiredNumber, {
     maxItems: 500,
-    description: "Removed anonymous rows' numbers, which no row may use again; the next run refuses a config without one."
+    description: "Removed anonymous rows' numbers, which no row may use again; the next run refuses a tallied.yml whose list leaves one of them out."
   }),
   namedRepos: _Array_(RepoNodeId, { maxItems: 500 }),
   namedOwners: _Array_(OwnerLogin, { maxItems: 100 }),
@@ -33117,9 +33122,9 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "6796e7d1cf59885efd3b806d3a70022105fb4e3a1399c7e842a56167f20c8ca0",
-  "app.js": "2859dc4f1e52b5b58a459966a95471a178cf9837e17c78a6c12f5e5f171b3fb2",
-  "backdrop.js": "ffe374abcfc1b53ec5810fa75ba0eec2b5e98a07455ff04f361c84a37b024f8a",
-  "controls.js": "a009ff8e2b04f80f470c799baa5a732662e243b0596b5b7fcbb59166d4becadd",
+  "app.js": "30f91e5f8a0df718d5450927b58a80528f21fde2953d9336fadfea3a9948b4e6",
+  "backdrop.js": "027d303d6a2f23b83e4db4f5a5bfca495b8e8479558afaeb3bbf9634a5a8803d",
+  "controls.js": "f6b6dd3348d624fe32f811cd7445e5aa51ab5e256567c8dc4f0a5b378e906709",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33139,9 +33144,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "66176acbd95bd9d470a1594a8b16410e616d70102c789e061d081aac9555da87",
+  "help.js": "071669ab79ed453b517de10012a74c9764211ae7b88852fa09426340dffa4817",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "a7e5fd0ba2f3be22b928e8e3240bde9ea75cfca0880fc0c712a5c5242b889e73",
+  "index.html": "574c001442825a6ed3e6dabd090e49aaa4104b767c31a14c94458238745b8302",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33245,10 +33250,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "ea5be2a78c209b10266ed9b5079a563a7073a502b546802354bc1d5b65707f01",
-  "shared.js": "891e83c8e23af33286a9cd67cebfb3af9b76641870ab09bbe741060921b50f59",
+  "settings.js": "a871482abf96a065feea0a3add85bf18d379cac89d0739051557b3c6582004f7",
+  "shared.js": "1b3c782e18a1a21f31d08380390231cc2dc575f5f1c0d9449e0647468ecf9df8",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "0bb1359f577fe0722896a383784bd340a6c2747b489f2951c5719df8e8a5fb9f",
+  "studio.js": "28a08219c375d12371e12b539c58a48c3f6019fa84ad8bc2758d66e9bfb01771",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };
@@ -36138,8 +36143,12 @@ async function readRun(input) {
   if (!parsed.ok)
     return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
   const reused = numberReuseIssues(parsed.value, input.approved);
-  if (reused.length > 0)
-    return { ok: false, problems: reused.map((issue) => configProblem(input.configName, issue)) };
+  if (reused.length > 0) {
+    return {
+      ok: false,
+      problems: [...reused.map((issue) => configProblem(input.configName, issue)), NUMBERS_FROM_BASELINE]
+    };
+  }
   const changes = wideningChanges(parsed.value, input.approved);
   const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected = {
@@ -36189,6 +36198,7 @@ async function readRun(input) {
   ];
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
+var NUMBERS_FROM_BASELINE = "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " + `made, your Pages site was changed: see the template README's "Keeping it safe".`;
 var ELSEWHERE_LEFT_OUT = `
 Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions can include work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
@@ -36203,6 +36213,9 @@ function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
     lines.push(wideningApproved ? `No approved settings before this run (${baseline.reason}).` : `No approved settings yet (${baseline.reason}), so nothing counts as approved.`);
   } else {
     lines.push(`The approved settings couldn't be read (${baseline.reason}); this run approved the config as written.`);
+  }
+  if (baseline.outcome !== "found" && wideningApproved) {
+    lines.push("", "Anonymous row numbers weren't checked against a last publish, since there's none to read.");
   }
   lines.push("");
   if (changes.length === 0) {

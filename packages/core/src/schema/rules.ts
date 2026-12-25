@@ -1,6 +1,6 @@
 // Rules a JSON Schema can't express that the config and the data file share, so both files are held to the same
-// standard: the publishing settings (which sources, which private repos are named or anonymous, which owners are
-// named), real calendar dates and real time zones.
+// standard: the publishing settings (which sources, which private repos are named or anonymous, which numbers are
+// retired, which owners are named), real calendar dates and real time zones.
 import { type Issue, pointer, repeatIssues } from "./issues.ts";
 
 export interface PublishingSettings {
