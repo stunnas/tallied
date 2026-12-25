@@ -1,6 +1,7 @@
 // The dashboard in a real browser: the Overview's figures, the stat deck's keyboard, focus and buttons, card alt
 // texts, the Split tab, the Trophies tab's tiles and filters, the problem states, the layout at phone, tablet and
-// desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, Approve and run on
+// desktop widths, light and dark, Settings' read-only view, signing in to Settings and its draft, its marks and What
+// strangers see, Approve and run on
 // the Overview, the accessibility checks (an axe scan, a focus outline at every Tab stop, 24px controls, 200% zoom and
 // reduced motion), and no console errors (security-policy violations included) once the page has loaded. The site is
 // e2e/pages-server.ts; its data is core's small year (ten commits, five public).
@@ -3144,5 +3145,187 @@ test.describe("accessibility checks", () => {
       expect([name, await short(page, `[role=listbox]`)]).toEqual([name, []]);
       await page.keyboard.press("Escape");
     }
+  });
+});
+
+test.describe("Settings' marks and What strangers see", () => {
+  /** What axe finds against WCAG 2.2 A and AA and its best practices, one line per rule. */
+  async function axe(page: Page): Promise<string[]> {
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    return result.violations.map((v) => `${v.id} ×${v.nodes.length}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
+  }
+  const strangersPanel = (page: Page) => page.getByRole("tabpanel");
+  /** The rows of What strangers see's open tab, each as its text. */
+  const rowsOf = (page: Page) => strangersPanel(page).getByRole("listitem");
+
+  test("marks a change on its control, says where it shows, and opens What strangers see from there", async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    // Nothing changed, nothing marked.
+    await expect(page.getByText("Shows less", { exact: true })).toHaveCount(0);
+    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    await expect(page.getByText("Shows less", { exact: true })).toBeVisible();
+    // Each mark is 28px tall, as its Where it shows button is.
+    const where = page.getByRole("button", { name: "Where it shows: Count repos you don't own" });
+    for (const box of [await page.getByText("Shows less", { exact: true }).boundingBox(), await where.boundingBox()])
+      expect(box?.height).toBe(28);
+    await where.press("Enter");
+    const panel = page.getByRole("dialog", { name: "Where it shows: Count repos you don't own" });
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText("Work in repos you don't own: Your PRs, reviews and issues");
+    await expect(panel).toContainText("Not counted");
+    await expect(panel).toContainText("Drops your work in repos you don't own");
+    // Escape closes it and returns focus to its button.
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(where).toBeFocused();
+    await where.click();
+    await page.getByRole("button", { name: "Open What strangers see" }).click();
+    await expect(section(page, "What strangers see")).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("region", { name: "What strangers see" })).toBeFocused();
+    // Each tab counts its marked rows.
+    for (const [name, count] of [
+      ["Data file", "1 change"],
+      ["Cards", "1 change"],
+      ["Dashboard", "1 change"],
+    ] as const)
+      await expect(page.getByRole("tab", { name: new RegExp(`^${name}`) })).toHaveAccessibleName(`${name} ${count}`);
+    const row = rowsOf(page).filter({ hasText: "Work in repos you don't own" });
+    await expect(row).toContainText("Now: Your PRs, reviews and issues");
+    await expect(row).toContainText("After you save: Not counted");
+    await expect(row).toContainText("Shows less");
+    // Changes only leaves the marked rows.
+    await page.getByRole("radio", { name: "Changes only" }).click();
+    await expect(rowsOf(page)).toHaveCount(1);
+    // The arrows move along the tabs from the open one, and End to the last.
+    await page.getByRole("tab", { name: /^Data file/ }).press("ArrowRight");
+    await expect(page.getByRole("tab", { name: /^Cards/ })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(page.getByRole("tab", { name: /^Dashboard/ })).toBeFocused();
+    await expect(rowsOf(page)).toHaveText([/Overview's figures/]);
+    expect(problems).toEqual([]);
+  });
+
+  test("an excluded path taken off shows more, one added shows less, and the PR's text lists both by mark", async ({
+    page,
+  }) => {
+    const asked = await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Advanced").click();
+    await page.getByRole("button", { name: "Remove excluded path 1" }).click();
+    await page.getByLabel("A path to exclude").fill("vendor/**");
+    await page.getByRole("button", { name: "Add" }).click();
+    for (const mark of ["Shows more, no approval", "Shows less"])
+      await expect(page.getByRole("region", { name: "Advanced" }).getByText(mark, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const marked = page.getByRole("region", { name: "What strangers will see" });
+    await expect(marked).toContainText("Excluded paths: docs/** taken off, its lines count again");
+    await expect(marked).toContainText("Excluded paths: vendor/** added, its lines are left out");
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    const body = String(asked.saves.find((call) => call.path === "/pulls")?.body?.body);
+    expect(body).toContain("### Shows more on the next run\n\n- Excluded paths: docs/** taken off");
+    expect(body).toContain("### Shows less on the next run\n\n- Excluded paths: vendor/** added");
+    expect(body).not.toContain("Waits for approval");
+  });
+
+  test("on a phone, Where it shows is a sheet that keeps focus until Done", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    const where = page.getByRole("button", { name: "Where it shows: Count repos you don't own" });
+    await where.click();
+    const sheet = page.getByRole("dialog", { name: "Count repos you don't own" });
+    await expect(sheet).toBeVisible();
+    // It sits at the window's foot, and inside it.
+    await expect
+      .poll(async () => {
+        const box = await sheet.boundingBox();
+        return [Math.round((box?.y ?? 0) + (box?.height ?? 0)), (box?.width ?? 0) <= 390];
+      })
+      .toEqual([844, true]);
+    // Tab stays in the sheet.
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Tab");
+      expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+    }
+    expect(await axe(page)).toEqual([]);
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(where).toBeFocused();
+  });
+
+  test("signed out, What strangers see is read-only, says whose page it is, and holds no node ID", async ({ page }) => {
+    await onGithubIo(page);
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await section(page, "What strangers see").click();
+    const region = page.getByRole("region", { name: "What strangers see" });
+    await expect(region).toContainText("This is what @octo-cat's page publishes. Only @octo-cat can change it.");
+    await expect(region.getByText("After you save")).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Changes only" })).toHaveCount(0);
+    await expect(rowsOf(page).filter({ hasText: "How many private repos" })).toContainText("Not published");
+    // tallied.yml's own settings aren't published, so they aren't listed.
+    await expect(rowsOf(page).filter({ hasText: "Work in repos you don't own" })).toHaveCount(0);
+    for (const name of ["Data file", "Cards", "Dashboard"]) {
+      await page.getByRole("tab", { name }).click();
+      expect(await region.textContent()).not.toMatch(/R_kgDO|MDEw/);
+      expect(await region.evaluate((element) => element.innerHTML)).not.toMatch(/R_kgDO|MDEw/);
+    }
+    await expect(region.getByText("Never published")).toBeVisible();
+  });
+
+  test("says when a repo changed visibility, signed out too, and Show filters to the rows it touches", async ({
+    page,
+  }) => {
+    await onGithubIo(page);
+    // The full site's file, with one repo made public and one made private since the last publish.
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      await route.fulfill({
+        json: { ...file, visibility: { madePublic: [{ number: 2, name: "octo-cat/widget" }], madePrivate: 1 } },
+      });
+    });
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await section(page, "What strangers see").click();
+    const line = page.getByText(/^1 repo went public since the last publish/);
+    await expect(line).toHaveText(
+      "1 repo went public since the last publish: Private project 2 is now octo-cat/widget, and older files can link the two. 1 repo went private.",
+    );
+    const show = page.getByRole("button", { name: "Show", exact: true });
+    await show.click();
+    await expect(page.getByRole("button", { name: "Show all" })).toHaveAttribute("aria-pressed", "true");
+    await expect(rowsOf(page)).toHaveText([/^Repos by name/]);
+    await page.getByRole("tab", { name: "Dashboard" }).click();
+    await expect(rowsOf(page)).toHaveText([/^Private project rows/]);
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test("axe finds nothing in What strangers see and on a marked control, signed in, at the smallest fitted window", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 864, height: 600 });
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    expect(["marked", await axe(page)]).toEqual(["marked", []]);
+    await page.getByRole("button", { name: "Where it shows: Count repos you don't own" }).click();
+    expect(["where it shows", await axe(page)]).toEqual(["where it shows", []]);
+    await page.keyboard.press("Escape");
+    await section(page, "What strangers see").click();
+    for (const name of ["Data file", "Cards", "Dashboard"]) {
+      await page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+      expect([name, await axe(page)]).toEqual([name, []]);
+    }
+    await page.getByRole("radio", { name: "Changes only" }).click();
+    expect(["changes only", await axe(page)]).toEqual(["changes only", []]);
   });
 });

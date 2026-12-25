@@ -3,7 +3,9 @@
 // to it. Signed in (sign-in.ts), it reads the owner's real tallied.yml from GitHub (settings-remote.ts) into a draft
 // that every edit checks with the run's own reader (settings-draft.ts). Discard reads the file again. Review and save
 // shows what changed, in words (settings-summary.ts) and line by line (settings-diff.ts, drawn by settings-review.tsx), and Save as pull request puts it on a new branch with a PR the owner merges on
-// GitHub (settings-save.ts). The draft is app.tsx's, so it stays while the reader visits the other pages, and kept in
+// GitHub (settings-save.ts). Each change gets a mark (settings-marks.ts) on its control, in the review and in the PR's
+// text, and the last section, What strangers see (settings-strangers.ts), shows what each output publishes now and after
+// the draft is saved. The draft is app.tsx's, so it stays while the reader visits the other pages, and kept in
 // the tab's session storage (settings-store.ts), from which a reload opens it again; Undo steps back one edit at a time. app.tsx loads this file
 // only when Settings opens, or when the Overview opens while someone is signed in, for its Approve and run
 // (approval.tsx), which rides in this file's chunk with tallied.yml's reader; so the reader stays out of the other
@@ -32,7 +34,9 @@ import { hourText } from "./settings-labels.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
-import { Advanced, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { Advanced, type Marking, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import { strangers } from "./settings-strangers.ts";
+import { Strangers } from "./settings-strangers-view.tsx";
 import { changesBetween } from "./settings-summary.ts";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
@@ -56,7 +60,7 @@ export { readLive } from "./help-live.ts";
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
-const SECTIONS = ["sources", "schedule", "advanced"] as const;
+const SECTIONS = ["sources", "schedule", "advanced", "strangers"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -73,7 +77,12 @@ const REFUSED = "Your tallied.yml has problems the run would refuse, so Settings
 const STORAGE_BLOCKED =
   "This browser blocks the storage signing in needs for this site, so Settings can't sign in here. Allow site data for it, then sign in again.";
 
-const TITLES: Readonly<Record<Section, string>> = { sources: "Sources", schedule: "Schedule", advanced: "Advanced" };
+const TITLES: Readonly<Record<Section, string>> = {
+  sources: "Sources",
+  schedule: "Schedule",
+  advanced: "Advanced",
+  strangers: "What strangers see",
+};
 
 /**
  * A part of Settings that scrolls on its own where Settings fits the window (settings-fit): padded inside and pulled
@@ -95,9 +104,11 @@ function undoneText(before: Shown, after: Shown, left: number): string {
   return `${what} ${left === 0 ? "Nothing more to undo." : left === 1 ? "1 more to undo." : `${left} more to undo.`}`;
 }
 
-/** A section's line under its name in the list: what it holds now. */
-function summary(section: Section, shown: Shown): string {
+/** A section's line under its name in the list: what it holds now, and for What strangers see, how many changes it marks. */
+function summary(section: Section, shown: Shown, marked: number): string {
   switch (section) {
+    case "strangers":
+      return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
     case "sources":
       return shown.sources.length === 1 ? "1 source" : `${shown.sources.length} sources`;
     case "schedule": {
@@ -243,6 +254,7 @@ export default function Settings({
       original: from.original,
       text: from.text,
       now: new Date(),
+      marks: seen.marks,
     })
       .then((result) => {
         if (!isCurrent(signedIn)) return;
@@ -277,6 +289,24 @@ export default function Settings({
     [reviewing, draft],
   );
   const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
+  // What strangers see, and the draft's marks (none signed out), for the section, the controls and Review and save.
+  const seen = useMemo(() => strangers(file, draft), [file, draft]);
+  // Open What strangers see from a Where it shows: the panel's button goes with it, so focus moves to the section.
+  const openSection = useRef<HTMLElement>(null);
+  const [toSection, setToSection] = useState(false);
+  useEffect(() => {
+    if (!toSection) return;
+    setToSection(false);
+    openSection.current?.focus();
+  }, [toSection]);
+  const marking: Marking = {
+    marks: seen.marks,
+    rows: seen.rows,
+    onOpenStrangers: () => {
+      setSection("strangers");
+      setToSection(true);
+    },
+  };
   // What the last Undo stepped back, said to a screen reader (the undone setting may be in a section that isn't open);
   // the next edit or Undo replaces it.
   const [undone, setUndone] = useState("");
@@ -429,7 +459,7 @@ export default function Settings({
           <h2 id="settings-review" ref={reviewHeading} tabIndex={-1} className="type-title">
             Changes to tallied.yml
           </h2>
-          <Review lines={lines ?? []} changes={changes} />
+          <Review lines={lines ?? []} changes={changes} marks={seen.marks} />
           <div className="flex flex-wrap gap-3">
             {/* aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving. */}
             <button
@@ -470,14 +500,20 @@ export default function Settings({
                 type="button"
                 aria-current={section === name ? "true" : undefined}
                 onClick={() => setSection(name)}
-                className={`${TOUCH} shrink-0 cursor-pointer flex-col items-start gap-1 border-b-2 border-transparent py-3 text-left aria-[current=true]:border-accent wide:border-b-0 wide:border-l-2 wide:pl-5`}
+                // What strangers see is set apart below the sections, as the one that shows rather than sets.
+                className={`${TOUCH} shrink-0 cursor-pointer flex-col items-start gap-1 border-b-2 border-transparent py-3 text-left aria-[current=true]:border-accent wide:border-b-0 wide:border-l-2 wide:pl-5 ${
+                  name === "strangers" ? "wide:mt-3 wide:border-t wide:border-t-border wide:pt-5" : ""
+                }`}
               >
                 <span className={`type-title ${section === name ? "text-text" : "text-muted"}`}>{TITLES[name]}</span>
-                <span className="hidden type-label-mono text-muted wide:inline">{summary(name, shown)}</span>
+                <span className="hidden type-label-mono text-muted wide:inline">
+                  {summary(name, shown, seen.marks.length)}
+                </span>
               </button>
             ))}
           </nav>
           <section
+            ref={openSection}
             aria-labelledby={titleId}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: Tab always reaches it, so where it scrolls a keyboard can scroll it, signed out too, when its controls can't take focus; named by its heading.
             tabIndex={0}
@@ -487,11 +523,13 @@ export default function Settings({
               {TITLES[section]}
             </h2>
             {section === "sources" ? (
-              <Sources shown={shown} onEdit={edit} />
+              <Sources shown={shown} onEdit={edit} marking={marking} />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />
+            ) : section === "advanced" ? (
+              <Advanced shown={shown} onEdit={edit} marking={marking} />
             ) : (
-              <Advanced shown={shown} onEdit={edit} />
+              <Strangers file={file} rows={seen.rows} editing={draft !== undefined} owner={siteOf(here()).owner} />
             )}
           </section>
         </div>

@@ -10,10 +10,41 @@ import { TOUCH } from "./classes.ts";
 import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, UNSET_HOUR, UNSET_ZONE } from "./settings-labels.ts";
+import { Marks } from "./settings-mark.tsx";
+import { kindsFor, type Mark, type MarkedSetting } from "./settings-marks.ts";
+import type { StrangerRow } from "./settings-strangers.ts";
 import { Switch } from "./ui/switch.tsx";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
 export type OnEdit = (edits: readonly ConfigEdit[]) => void;
+
+/** The draft's marks, What strangers see's rows for Where it shows, and the way to that section. */
+export interface Marking {
+  readonly marks: readonly Mark[];
+  readonly rows: readonly StrangerRow[];
+  readonly onOpenStrangers: () => void;
+}
+
+/** A setting's marks and its Where it shows, or nothing while the draft doesn't change it. */
+function MarksFor({
+  name,
+  setting,
+  marking,
+}: {
+  readonly name: string;
+  readonly setting: MarkedSetting;
+  readonly marking: Marking;
+}) {
+  return (
+    <Marks
+      name={name}
+      setting={setting}
+      kinds={kindsFor(marking.marks, setting)}
+      rows={marking.rows}
+      onOpenStrangers={marking.onOpenStrangers}
+    />
+  );
+}
 
 export const NOT_PUBLISHED = "Not published";
 
@@ -27,11 +58,14 @@ function Row({
   about,
   yaml,
   children,
+  marks,
 }: {
   readonly name: string;
   readonly about: ReactNode;
   readonly yaml: string;
   readonly children?: ReactNode;
+  /** The setting's marks, under where it is in tallied.yml. */
+  readonly marks?: ReactNode;
 }) {
   return (
     <div className="grid grid-cols-1 items-center gap-4 border-t border-border py-5 wide:grid-cols-[minmax(0,1fr)_auto] wide:gap-6">
@@ -39,6 +73,7 @@ function Row({
         <span className="type-label">{name}</span>
         <span className="type-caption text-muted">{about}</span>
         <code className="type-label-mono text-muted">{yaml}</code>
+        {marks}
       </div>
       {children}
     </div>
@@ -51,7 +86,15 @@ const Lead = ({ children }: { readonly children: ReactNode }) => (
 
 const Unknown = () => <span className="type-caption text-muted">{NOT_PUBLISHED}</span>;
 
-export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onEdit: OnEdit }) {
+export function Sources({
+  shown,
+  onEdit,
+  marking,
+}: {
+  readonly shown: Shown;
+  readonly onEdit: OnEdit;
+  readonly marking: Marking;
+}) {
   const coAuthored = shown.coAuthoredLines;
   const others = shown.countReposYouDontOwn;
   return (
@@ -78,6 +121,7 @@ export function Sources({ shown, onEdit }: { readonly shown: Shown; readonly onE
         name={NAMES.countReposYouDontOwn}
         about="Your PRs, reviews and issues in repos no source owns, and your commits where you have a merged PR."
         yaml="countReposYouDontOwn"
+        marks={<MarksFor name={NAMES.countReposYouDontOwn} setting="countReposYouDontOwn" marking={marking} />}
       >
         {others === undefined ? (
           <Unknown />
@@ -223,7 +267,15 @@ export function Schedule({ shown, onEdit }: { readonly shown: Shown; readonly on
   );
 }
 
-export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly onEdit: OnEdit }) {
+export function Advanced({
+  shown,
+  onEdit,
+  marking,
+}: {
+  readonly shown: Shown;
+  readonly onEdit: OnEdit;
+  readonly marking: Marking;
+}) {
   const exclude = shown.exclude;
   const adder = useRef<HTMLInputElement>(null);
   return (
@@ -233,6 +285,7 @@ export function Advanced({ shown, onEdit }: { readonly shown: Shown; readonly on
         name={NAMES.exclude}
         about="With a slash, a path matches from the repo's root (docs/**); without one, a file name anywhere (*.snap)."
         yaml="exclude"
+        marks={<MarksFor name={NAMES.exclude} setting="exclude" marking={marking} />}
       >
         {exclude === undefined ? <Unknown /> : exclude.length === 0 ? <span className="type-label">None</span> : null}
       </Row>

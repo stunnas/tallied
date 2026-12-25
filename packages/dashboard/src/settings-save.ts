@@ -9,6 +9,7 @@
 
 import { MAX_CONFIG_BYTES } from "@tallied/core/read-config";
 import { GitHubProblem, type Options, objectOf, repoClient, type Send } from "./github-api.ts";
+import { byKind, MARK_HEADINGS, type Mark } from "./settings-marks.ts";
 import { TOO_LARGE } from "./settings-remote.ts";
 import type { Site } from "./site.ts";
 
@@ -29,11 +30,33 @@ export interface SaveRequest {
   readonly text: string;
   /** When the save is made, for the branch's name. */
   readonly now: Date;
+  /** The draft's marks (settings-marks.ts), which the PR's text lists under each mark's heading. */
+  readonly marks?: readonly Mark[];
 }
 
 const COMMIT_MESSAGE = "chore(settings): update tallied.yml from the dashboard's Settings";
-const PR_BODY =
+const PR_LEAD =
   "Changed in the dashboard's Settings and checked there as the run checks it. The run uses it once this is merged.";
+
+/**
+ * The PR's text: what it is, then each marked change under its mark's heading, by Settings' names and places only
+ * (settings-marks.ts never puts a node ID or a private repo's name in one). A change that waits is held by the run
+ * until the owner approves it, which the text says.
+ */
+export function pullRequestBody(marks: readonly Mark[] = []): string {
+  const parts = [PR_LEAD];
+  for (const group of byKind(marks)) {
+    const items = group.marks.map((mark) => `- ${mark.text}`).join("\n");
+    const note =
+      group.kind === "waits"
+        ? '\n\nThe run holds these until you start it by hand with "Approve waiting changes" ticked (Approve and run, on the dashboard\'s Overview).'
+        : group.kind === "less"
+          ? "\n\nPast days' files keep what they published, in the tallied branch's history and wherever they were copied."
+          : "";
+    parts.push(`### ${MARK_HEADINGS[group.kind]}\n\n${items}${note}`);
+  }
+  return parts.join("\n\n");
+}
 
 /**
  * The most Save reads when it reads tallied.yml again: the run's own limit as base64 (GitHub breaks it into lines),
@@ -95,7 +118,7 @@ export async function saveAsPullRequest(request: SaveRequest, fetcher: typeof fe
     });
     const pull = await json("opening the pull request", "/pulls", {
       method: "POST",
-      body: { title: "Update tallied.yml from Settings", head: name, base, body: PR_BODY },
+      body: { title: "Update tallied.yml from Settings", head: name, base, body: pullRequestBody(request.marks) },
       refused: WRITE_REFUSED,
     });
     const url = typeof pull.html_url === "string" ? pull.html_url : "";

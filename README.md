@@ -694,7 +694,16 @@ publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tall
 button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
 clipboard.
 
-Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far).
+Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far),
+then **What strangers see**: for the data file, the cards and the dashboard, what each publishes as the last run
+published it and, with a draft open, after you save, as Everything or Changes only. When a repo changed visibility
+since the last publish (the data file's `visibility`), a line above it says so, signed out too, with Show to list only
+the rows it touches. Each change in a draft gets a mark on its control, in What strangers see, in Review and save and
+in the pull request's text: **Waits for approval** for a change core's widening rule holds, as the run would (none of
+Settings' sections can make one yet), **Shows more, no approval** for Count repos you don't own turned on or an excluded
+path taken off, and **Shows less** for the opposite; lines in shared commits, the time zone and the hour get none.
+**Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
+breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in
 shared commits, excluded paths) marked so, and nothing a visitor brings can change it. Signed in
 ([The sign-in Worker](#the-sign-in-worker)), it reads your real `tallied.yml` from GitHub into a draft: each edit goes
@@ -705,7 +714,9 @@ back one edit at a time until you save. **Discard** shows once there's something
 reads the file again; Discard, signing out or a new sign-in drops the kept draft. Where the screen is wide and tall
 enough, the heading, its buttons and the section list stay put and only the open section scrolls. **Review and save** says what changes in words first, by Settings' own names ("Time zone America/New_York →
 Europe/Berlin"), then shows the lines: only the changes with a few lines around them, or the whole file; in one column
-or, on a wide screen, side by side; with only the words that changed marked within a changed line. **Save as pull
+or, on a wide screen, side by side; with only the words that changed marked within a changed line. Above the words, the marked changes are grouped under
+each mark, and the pull request lists them under "Waits for approval after merge", "Shows more on the next run" and
+"Shows less on the next run". **Save as pull
 request** commits the draft to a new `tallied-settings-…` branch and opens a pull
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
 library, loaded only when it opens or when the Overview or Help opens while you're signed in (it also holds the
@@ -765,7 +776,10 @@ draft the run would take, Discard only with something to discard, the changes in
 whole file and side by side, one column and wrapped on a phone, saving as a pull request on a new branch, refusing a file changed on GitHub
 since it opened, a sign-in that ends while saving, a step that fails (removing the branch it made), one save at a time,
 the saved pull request and a save under way kept across pages, a save that fails after Sign out, Discard while
-reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), Approve and run on the
+reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), Settings' marks (on the
+control, 28px tall, Where it shows as a popover that Escape closes and as a sheet on a phone that keeps focus until
+Done, and the pull request's text by mark) and What strangers see (its tabs by keyboard, Changes only, read-only and
+free of node IDs signed out, and the visibility line with Show), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
 changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying

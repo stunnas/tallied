@@ -8,6 +8,8 @@
 import { useMemo, useState } from "react";
 import { type DiffLine, diffParts } from "./settings-diff.ts";
 import { type Cell, type Segment, splitRows, type UnifiedRow, unifiedRows } from "./settings-diff-rows.ts";
+import { MarkChip } from "./settings-mark.tsx";
+import { byKind, type Mark } from "./settings-marks.ts";
 import type { Change } from "./settings-summary.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
@@ -144,14 +146,58 @@ function Summary({ changes }: { readonly changes: readonly Change[] }) {
   );
 }
 
+/**
+ * The draft's marked changes, grouped by mark: what waits for approval after the merge, what shows more and what shows
+ * less on the next run, each by Settings' names and places only.
+ */
+function MarkedChanges({ marks }: { readonly marks: readonly Mark[] }) {
+  const groups = byKind(marks);
+  if (groups.length === 0) return null;
+  return (
+    <section aria-labelledby="review-marks" className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5">
+      <h3 id="review-marks" className="type-label text-muted">
+        What strangers will see
+      </h3>
+      {groups.map((group) => (
+        <div key={group.kind} className="flex flex-col gap-3">
+          <h4 className="flex">
+            <MarkChip kind={group.kind} />
+          </h4>
+          <ul className="flex flex-col gap-2 type-body">
+            {group.marks.map((mark) => (
+              <li key={mark.text} className="min-w-0 break-words">
+                {mark.text}
+              </li>
+            ))}
+          </ul>
+          {group.kind === "waits" ? (
+            <p className="type-caption text-muted">
+              The next run holds these until you approve them with Approve and run, on the Overview.
+            </p>
+          ) : group.kind === "less" ? (
+            <p className="type-caption text-muted">
+              Past days' files keep what they published, in the tallied branch's history and wherever they were copied.
+            </p>
+          ) : (
+            <p className="type-caption text-muted">The next run publishes these without asking.</p>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function Review({
   lines,
   changes,
+  marks = [],
 }: {
   /** tallied.yml as opened against the draft, line by line. */
   readonly lines: readonly DiffLine[];
   /** The settings Settings shows that the draft changes, in words; empty when it changes none of them. */
   readonly changes: readonly Change[];
+  /** The draft's marked changes (settings-marks.ts). */
+  readonly marks?: readonly Mark[];
 }) {
   const [layout, setLayout] = useState<Layout>("unified");
   const [scope, setScope] = useState<Scope>("changes");
@@ -203,6 +249,7 @@ export function Review({
   );
   return (
     <div className="flex min-w-0 flex-col gap-5">
+      <MarkedChanges marks={marks} />
       <Summary changes={changes} />
       <div className="flex flex-wrap gap-3">
         <div className="hidden wide:flex">

@@ -1,0 +1,171 @@
+import { describe, expect, test } from "bun:test";
+import { publish, type ResolvedConfig, SCHEMA_VERSION, wideningChanges } from "@tallied/core";
+import { collected, config, ID } from "@tallied/core/test-data";
+import { editDraft, openDraft } from "./settings-draft.ts";
+import { byKind, kindsFor, marksOf, ungatedMarks, waitingMarks } from "./settings-marks.ts";
+import { pullRequestBody } from "./settings-save.ts";
+
+/** Core's test config, and the settings its published file approves. */
+const base = config();
+const approved = publish(collected([], []), base).settings;
+
+/** Every node ID in core's test data, none of which may appear in a mark or the PR's text. */
+const IDS = Object.values(ID);
+
+/** One config per widening change in core's list (widening.ts's header), each from the approved one. */
+const WIDENING: Readonly<Record<string, ResolvedConfig>> = {
+  source: { ...base, sources: [...base.sources, { label: "s2", kind: "github", secret: "TALLIED_SOURCE_2" }] },
+  "named-repo": { ...base, named: { ...base.named, repos: [ID.named] } },
+  "named-owner": { ...base, named: { ...base.named, owners: ["acme"] } },
+  "anonymous-row": {
+    ...base,
+    private: { ...base.private, anonymousRows: [{ id: ID.anon, number: 4, show: "lines" }] },
+  },
+  "show-count": { ...base, private: { ...base.private, showCount: true } },
+  "first-review-times": { ...base, firstReviewTimes: true },
+  "split-card": { ...base, splitCard: true },
+  "contributions-elsewhere": { ...base, contributionsElsewhere: true },
+};
+
+describe("waitingMarks", () => {
+  test("marks each of core's widening changes as waiting, by place, never by an ID", () => {
+    for (const [kind, draft] of Object.entries(WIDENING)) {
+      const core = wideningChanges(draft, approved);
+      const marks = waitingMarks(base, draft, approved);
+      // The marks and core's rule agree, change for change.
+      expect([kind, marks.map((mark) => mark.setting)]).toEqual([kind, core.map((change) => change.kind)]);
+      expect(marks.every((mark) => mark.kind === "waits")).toBe(true);
+      for (const id of IDS) expect([kind, marks.some((mark) => mark.text.includes(id))]).toEqual([kind, false]);
+      expect(marks.some((mark) => mark.text.includes("TALLIED_SOURCE"))).toBe(false);
+    }
+  });
+
+  test("an anonymous row raised a level waits, named by its number", () => {
+    const at = (show: "counts" | "everything"): ResolvedConfig => ({
+      ...base,
+      private: { ...base.private, anonymousRows: [{ id: ID.anon, number: 4, show }] },
+    });
+    const approvedRow = publish(collected([], []), at("counts")).settings;
+    expect(waitingMarks(at("counts"), at("everything"), approvedRow)).toEqual([
+      { kind: "waits", setting: "anonymous-show", text: "Private project 4: raised from Counts to Everything" },
+    ]);
+    // Lowered, it shows less, which core doesn't hold.
+    expect(waitingMarks(at("everything"), at("counts"), approvedRow)).toEqual([]);
+  });
+
+  test("a change tallied.yml already had when opened isn't the draft's, so isn't marked", () => {
+    const already = WIDENING["show-count"] as ResolvedConfig;
+    expect(wideningChanges(already, approved)).toHaveLength(1);
+    expect(waitingMarks(already, already, approved)).toEqual([]);
+    // A second one, made in the draft, is.
+    const both: ResolvedConfig = { ...already, firstReviewTimes: true };
+    expect(waitingMarks(already, both, approved).map((mark) => mark.setting)).toEqual(["first-review-times"]);
+  });
+
+  test("a named repo moved to another place in its list isn't a new change", () => {
+    const two: ResolvedConfig = { ...base, named: { ...base.named, repos: [ID.named, ID.p1] } };
+    const swapped: ResolvedConfig = { ...base, named: { ...base.named, repos: [ID.p1, ID.named] } };
+    expect(waitingMarks(two, swapped, approved)).toEqual([]);
+  });
+});
+
+describe("ungatedMarks", () => {
+  test("Count repos you don't own: on shows more, off shows less", () => {
+    const off: ResolvedConfig = { ...base, countReposYouDontOwn: false };
+    const on: ResolvedConfig = { ...base, countReposYouDontOwn: true };
+    expect(ungatedMarks(off, on).map((mark) => [mark.kind, mark.setting])).toEqual([["more", "countReposYouDontOwn"]]);
+    expect(ungatedMarks(on, off).map((mark) => [mark.kind, mark.setting])).toEqual([["less", "countReposYouDontOwn"]]);
+  });
+
+  test("an excluded path added shows less, and one taken off shows more, each with its path", () => {
+    const before: ResolvedConfig = { ...base, exclude: ["docs/**", "*.snap"] };
+    const after: ResolvedConfig = { ...base, exclude: ["*.snap", "vendor/**"] };
+    expect(ungatedMarks(before, after).map((mark) => [mark.kind, mark.path])).toEqual([
+      ["more", "docs/**"],
+      ["less", "vendor/**"],
+    ]);
+    // A path listed twice and then once still leaves its lines out: no change.
+    expect(ungatedMarks({ ...base, exclude: ["a/**", "a/**"] }, { ...base, exclude: ["a/**"] })).toEqual([]);
+  });
+
+  test("lines in shared commits, the time zone and the hour get no mark", () => {
+    const changedAll: ResolvedConfig = { ...base, coAuthoredLines: "full", timezone: "Europe/Paris", scheduleHour: 9 };
+    expect(ungatedMarks(base, changedAll)).toEqual([]);
+    expect(waitingMarks(base, changedAll, approved)).toEqual([]);
+  });
+});
+
+/** A tallied.yml with core's test config's one source, which its published settings approve. */
+const FILE = `schemaVersion: ${SCHEMA_VERSION}
+sources:
+  - label: s1
+    kind: github
+    secret: TALLIED_SOURCE_1
+countReposYouDontOwn: false
+exclude: [docs/**]
+`;
+
+const draft = () => {
+  const opened = openDraft(FILE);
+  if (!opened.ok) throw new Error("The test file should open.");
+  return opened.draft;
+};
+
+describe("marksOf, kindsFor and byKind", () => {
+  test("a draft's own edits, through Settings' controls", () => {
+    const edited = editDraft(draft(), [
+      { path: ["countReposYouDontOwn"], value: true },
+      { path: ["exclude", 1], value: "vendor/**" },
+    ]);
+    const marks = marksOf(edited, approved);
+    expect(kindsFor(marks, "countReposYouDontOwn")).toEqual(["more"]);
+    expect(kindsFor(marks, "exclude")).toEqual(["less"]);
+    expect(byKind(marks).map((group) => group.kind)).toEqual(["more", "less"]);
+    // A draft with no changes has no marks.
+    expect(marksOf(draft(), approved)).toEqual([]);
+  });
+
+  test("a draft edited outside Settings' controls waits, first", () => {
+    const edited = editDraft(draft(), [
+      { path: ["exclude"] },
+      { path: ["named", "repos"], value: [ID.named] },
+      { path: ["private", "anonymousRows"], value: [{ id: ID.anon, number: 2, show: "everything" }] },
+    ]);
+    const marks = marksOf(edited, approved);
+    expect(byKind(marks).map((group) => group.kind)).toEqual(["waits", "more"]);
+    expect(marks.filter((mark) => mark.kind === "waits").map((mark) => mark.text)).toEqual([
+      "Named repo 1: a private repo shown by name",
+      "Private project 2: a new anonymous row, showing Everything",
+    ]);
+  });
+});
+
+describe("pullRequestBody", () => {
+  test("lists each change under its mark's heading, by place only", () => {
+    const edited = editDraft(draft(), [
+      { path: ["countReposYouDontOwn"], value: true },
+      { path: ["exclude", 1], value: "vendor/**" },
+      { path: ["named", "repos"], value: [ID.named] },
+      { path: ["private", "showCount"], value: true },
+    ]);
+    const body = pullRequestBody(marksOf(edited, approved));
+    expect(body).toContain("### Waits for approval after merge");
+    expect(body).toContain("- Named repo 1: a private repo shown by name");
+    expect(body).toContain("- Publish how many private repos: turned on");
+    expect(body).toContain('"Approve waiting changes"');
+    expect(body).toContain("### Shows more on the next run");
+    expect(body).toContain("### Shows less on the next run");
+    expect(body).toContain("- Excluded paths: vendor/** added, its lines are left out");
+    // The headings come in the marks' order.
+    const at = (text: string) => body.indexOf(text);
+    expect(at("### Waits")).toBeLessThan(at("### Shows more"));
+    expect(at("### Shows more")).toBeLessThan(at("### Shows less"));
+    for (const id of IDS) expect(body).not.toContain(id);
+  });
+
+  test("with no marks, only the lead", () => {
+    expect(pullRequestBody([])).toBe(
+      "Changed in the dashboard's Settings and checked there as the run checks it. The run uses it once this is merged.",
+    );
+  });
+});
