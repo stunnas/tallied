@@ -171,7 +171,8 @@ describe("readRun and anonymous row numbers", () => {
     expect(first.summary).toContain("Anonymous row numbers weren't checked against a last publish");
     const approved = JSON.parse(first.files[0]?.text ?? "{}").settings;
     const next = await run(withRow, { approved, approveWidening: true });
-    expect(next.ok && next.summary).not.toContain("weren't checked");
+    if (!next.ok) throw new Error(next.problems.join("\n"));
+    expect(next.summary).not.toContain("weren't checked");
   });
 
   test("retiring the number publishes, and the data file keeps it for the next run", async () => {
@@ -215,9 +216,10 @@ describe("readRun and the last publish", () => {
 
 describe("runSummary", () => {
   test("says why there's no baseline", async () => {
-    expect(runSummary([], false, { outcome: "absent", reason: "this repo has no Pages site yet" })).toContain(
-      "No approved settings yet (this repo has no Pages site yet)",
-    );
+    const summary = runSummary([], false, { outcome: "absent", reason: "this repo has no Pages site yet" });
+    expect(summary).toContain("No approved settings yet (this repo has no Pages site yet)");
+    // Unapproved, it publishes no rows that weren't approved, so there's no number to check.
+    expect(summary).not.toContain("weren't checked");
   });
 
   test("on the first approved run, doesn't call the approved changes unapproved", async () => {
@@ -231,9 +233,9 @@ describe("runSummary", () => {
   });
 
   test("on an approved run past a baseline that couldn't be read, says so", async () => {
-    expect(runSummary([], true, { outcome: "failed", reason: "the Pages API answered 500" })).toContain(
-      "couldn't be read (the Pages API answered 500); this run approved the config as written",
-    );
+    const summary = runSummary([], true, { outcome: "failed", reason: "the Pages API answered 500" });
+    expect(summary).toContain("couldn't be read (the Pages API answered 500); this run approved the config as written");
+    expect(summary).toContain("Anonymous row numbers weren't checked against a last publish");
   });
 
   test("names changes only by their place in the config, and says how to approve them", async () => {

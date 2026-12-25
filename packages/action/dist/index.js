@@ -36198,7 +36198,7 @@ async function readRun(input) {
   ];
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
-var NUMBERS_FROM_BASELINE = "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " + `made, your Pages site was changed: see the template README's "Keeping it safe".`;
+var NUMBERS_FROM_BASELINE = "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " + `made, your Pages site was changed: protect it (the template README's "Keeping it safe"), add those numbers to ` + "private.retiredNumbers, give any row of yours that one took a new number, and run again; its publish replaces " + "the file.";
 var ELSEWHERE_LEFT_OUT = `
 Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions can include work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
@@ -36215,7 +36215,7 @@ function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
     lines.push(`The approved settings couldn't be read (${baseline.reason}); this run approved the config as written.`);
   }
   if (baseline.outcome !== "found" && wideningApproved) {
-    lines.push("", "Anonymous row numbers weren't checked against a last publish, since there's none to read.");
+    lines.push("", "Anonymous row numbers weren't checked against a last publish, since none could be read.");
   }
   lines.push("");
   if (changes.length === 0) {

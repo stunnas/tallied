@@ -215,7 +215,9 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
 /** Said with a number reused: where the numbers it's held to come from, in case that file isn't the owner's. */
 export const NUMBERS_FROM_BASELINE =
   "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " +
-  'made, your Pages site was changed: see the template README\'s "Keeping it safe".';
+  'made, your Pages site was changed: protect it (the template README\'s "Keeping it safe"), add those numbers to ' +
+  "private.retiredNumbers, give any row of yours that one took a new number, and run again; its publish replaces " +
+  "the file.";
 
 /** The summary's note when contributions elsewhere are on but collect left them out (source-github's collect.ts). */
 export const ELSEWHERE_LEFT_OUT =
@@ -246,7 +248,7 @@ export function runSummary(
   }
   // Without a last publish there's nothing to hold anonymous row numbers to (core's publish/numbers.ts).
   if (baseline.outcome !== "found" && wideningApproved) {
-    lines.push("", "Anonymous row numbers weren't checked against a last publish, since there's none to read.");
+    lines.push("", "Anonymous row numbers weren't checked against a last publish, since none could be read.");
   }
   lines.push("");
   if (changes.length === 0) {
