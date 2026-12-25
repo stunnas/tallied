@@ -234,6 +234,14 @@ describe("pullRequestBody's paths", () => {
 
   test("pads a path that starts and ends with a space, which Markdown would trim", () => {
     expect(codeSpan(" docs ")).toBe("`  docs  `");
+    // A space at one end only, or only spaces, Markdown keeps as is.
+    expect(codeSpan(" docs")).toBe("` docs`");
+    expect(codeSpan("  ")).toBe("`  `");
+  });
+
+  test("leaves a mark whose words don't start with its path as they are", () => {
+    const odd: Mark = { kind: "less", setting: "exclude", path: "x/**", text: "Something else about x/**" };
+    expect(pullRequestBody([odd])).toContain("- Something else about x/**");
   });
 });
 
@@ -248,6 +256,10 @@ describe("newMarksText", () => {
 
   test("says each kind of mark a setting newly has, once", () => {
     expect(newMarksText([], [others])).toBe("Shows less: Count repos you don't own turned off.");
+    // Two new marks of one kind on one setting are said once, by the first.
+    expect(newMarksText([], [exclude("a/**", "less"), exclude("b/**", "less")])).toBe(
+      "Shows less: Excluded paths: a/** added.",
+    );
     // A second edit that adds another setting's mark says only that one.
     expect(newMarksText([others], [others, exclude("lib/**", "less")])).toBe(
       "Shows less: Excluded paths: lib/** added.",

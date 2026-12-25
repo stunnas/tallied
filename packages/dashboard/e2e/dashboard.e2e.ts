@@ -3446,12 +3446,17 @@ test.describe("Settings' marks and What strangers see", () => {
           const header = panel.querySelector("[aria-hidden=true].col-span-full");
           const row = [...panel.querySelectorAll("li")].find((li) => li.querySelector("span.rounded-full"));
           const left = (el: Element | null | undefined) => Math.round(el?.getBoundingClientRect().left ?? -1);
-          return [
-            [left(header?.children[0]), left(row?.children[0])],
-            [left(header?.children[3]), left(row?.lastElementChild)],
-          ];
+          return {
+            found: header !== null && row !== undefined,
+            pairs: [
+              [left(header?.children[0]), left(row?.children[0])],
+              [left(header?.children[3]), left(row?.lastElementChild)],
+            ],
+          };
         });
-        for (const [label, cell] of lefts) expect([width, cell]).toEqual([width, label]);
+        // The header and a marked row were found, so the comparison compares something.
+        expect([width, lefts.found]).toEqual([width, true]);
+        for (const [label, cell] of lefts.pairs) expect([width, cell]).toEqual([width, label]);
       }
       await page.goto("about:blank");
       await page.unrouteAll({ behavior: "ignoreErrors" });

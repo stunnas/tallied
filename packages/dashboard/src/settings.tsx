@@ -320,6 +320,7 @@ export default function Settings({
   const edit: OnEdit = (edits) => {
     // The marks this edit newly gives are worked out here, from the draft before and after it, and said on the status
     // line, as a mark appears beside its control where a screen reader wouldn't otherwise come across it.
+    // One edit per event, as every control makes: the draft here is the one the edit applies to.
     setSpoken(
       draft === undefined
         ? ""

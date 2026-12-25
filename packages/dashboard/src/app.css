@@ -236,7 +236,8 @@
 }
 
 /* An animated background behind the dashboard (backdrop-layer.tsx), and the page behind Settings' Where it shows sheet:
-   the page color lies over it by the token file's amount, so the text over it keeps its contrast, and the page's own glow steps aside while it's there. */
+   the page color lies over it by the token file's amount, so the text over it keeps its contrast. Under an animated
+   background, the page's own glow also steps aside while it's there. */
 @utility backdrop-scrim {
   background: color-mix(in srgb, var(--page) var(--backdrop-scrim), transparent);
 }
