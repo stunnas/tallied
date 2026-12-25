@@ -694,16 +694,19 @@ publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tall
 button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
 clipboard.
 
-Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Schedule and Advanced so far),
-then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
+Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Privacy, Schedule and
+Advanced so far), then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
 draft open, after you save, as Everything or Changes only. Now is what the last run published, except for what the
 data file doesn't carry (repos you don't own, lines in shared commits, excluded paths), which shows `tallied.yml` as
 Settings opened it from GitHub, so a merged change no run has published yet already shows there. When a repo changed visibility
 since the last publish (the data file's `visibility`), a line above it says so, signed out too, with Show to list only
 the rows it touches. Each change in a draft gets a mark on its control, in What strangers see, in Review and save and
-in the pull request's text: **Waits for approval** for a change the draft adds that core's widening rule holds, as the run would (none of
-Settings' sections can make one yet), **Shows more, no approval** for Count repos you don't own turned on or an excluded
-path taken off, and **Shows less** for the opposite; lines in shared commits, the time zone and the hour get none.
+in the pull request's text: **Waits for approval** for a change the draft adds that core's widening rule holds, as the run would (Privacy's
+Publish how many private repos turned on, or the rows' level raised past what's approved), **Shows more, no approval**
+for Count repos you don't own turned on, an excluded path taken off, or a privacy setting raised back to what's already
+approved, and **Shows less** for the opposite; lines in shared commits, the time zone and the hour get none. **Privacy**
+holds Private repos (always counted in totals, never named), Publish how many private repos (`private.showCount`) and
+Private projects show (`private.anonymousShow`, what each "Private project N" row shows unless it sets its own).
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in

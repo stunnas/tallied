@@ -11,6 +11,9 @@ export const NAMES = {
   timezone: "Time zone",
   scheduleHour: "Publishes from",
   exclude: "Excluded paths",
+  privateDefault: "Private repos",
+  showCount: "Publish how many private repos",
+  anonymousShow: "Private projects show",
 } as const;
 
 /** Each anonymous row's show level, as Settings and What strangers see name it. */

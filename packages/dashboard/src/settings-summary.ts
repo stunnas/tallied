@@ -4,7 +4,7 @@
 // changes. Every change
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
 import type { Shown } from "./settings-draft.ts";
-import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, UNSET_ZONE } from "./settings-labels.ts";
+import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, SHOW_LEVELS, UNSET_ZONE } from "./settings-labels.ts";
 import type { MarkedSetting } from "./settings-marks.ts";
 
 /** One change in words: a setting's name, and its value before and after (`undefined` when added or removed). */
@@ -21,6 +21,7 @@ export interface Change {
 /** A value in words, or undefined where the settings don't carry it. */
 const said = <T>(value: T | undefined, words: (value: T) => string) => (value === undefined ? undefined : words(value));
 const counted = (value: boolean) => (value ? "Counted" : "Not counted");
+const published = (value: boolean) => (value ? "Published" : "Not published");
 
 /** The settings `after` changes from `before`, in the order Settings lists them. */
 export function changesBetween(before: Shown, after: Shown): Change[] {
@@ -53,6 +54,21 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   };
   setting("countReposYouDontOwn", counted, "countReposYouDontOwn");
   setting("coAuthoredLines", (mode) => COAUTHORED_LABELS[mode]);
+  // Privacy, as the Privacy section lists it.
+  if (before.showCount !== after.showCount)
+    changes.push({
+      name: NAMES.showCount,
+      from: published(before.showCount),
+      to: published(after.showCount),
+      setting: "show-count",
+    });
+  if (before.anonymousShow !== after.anonymousShow)
+    changes.push({
+      name: NAMES.anonymousShow,
+      from: said(before.anonymousShow, (level) => SHOW_LEVELS[level]),
+      to: said(after.anonymousShow, (level) => SHOW_LEVELS[level]),
+      setting: "anonymous-show",
+    });
   if (before.timezone !== after.timezone)
     changes.push({ name: NAMES.timezone, from: before.timezone ?? UNSET_ZONE, to: after.timezone ?? UNSET_ZONE });
   setting("scheduleHour", hourText);

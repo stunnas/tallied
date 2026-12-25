@@ -30,12 +30,20 @@ import {
   type Shown,
   undoDraft,
 } from "./settings-draft.ts";
-import { hourText } from "./settings-labels.ts";
+import { hourText, SHOW_LEVELS } from "./settings-labels.ts";
 import { marksOf, newMarksText } from "./settings-marks.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
-import { Advanced, type Marking, NOT_PUBLISHED, type OnEdit, Schedule, Sources } from "./settings-sections.tsx";
+import {
+  Advanced,
+  type Marking,
+  NOT_PUBLISHED,
+  type OnEdit,
+  Privacy,
+  Schedule,
+  Sources,
+} from "./settings-sections.tsx";
 import { strangers } from "./settings-strangers.ts";
 import { Strangers } from "./settings-strangers-view.tsx";
 import { changesBetween } from "./settings-summary.ts";
@@ -61,7 +69,7 @@ export { readLive } from "./help-live.ts";
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
-const SECTIONS = ["sources", "schedule", "advanced", "strangers"] as const;
+const SECTIONS = ["sources", "privacy", "schedule", "advanced", "strangers"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -80,6 +88,7 @@ const STORAGE_BLOCKED =
 
 const TITLES: Readonly<Record<Section, string>> = {
   sources: "Sources",
+  privacy: "Privacy",
   schedule: "Schedule",
   advanced: "Advanced",
   strangers: "What strangers see",
@@ -108,6 +117,12 @@ function undoneText(before: Shown, after: Shown, left: number): string {
 /** A section's line under its name in the list: what it holds now, and for What strangers see, how many changes it marks. */
 function summary(section: Section, shown: Shown, marked: number): string {
   switch (section) {
+    case "privacy":
+      return shown.anonymousShow === undefined
+        ? shown.showCount
+          ? "Count published"
+          : "Count not published"
+        : `Count ${shown.showCount ? "on" : "off"} · rows: ${SHOW_LEVELS[shown.anonymousShow].toLowerCase()}`;
     case "strangers":
       return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
     case "sources":
@@ -542,6 +557,8 @@ export default function Settings({
             </h2>
             {section === "sources" ? (
               <Sources shown={shown} onEdit={edit} marking={marking} />
+            ) : section === "privacy" ? (
+              <Privacy shown={shown} onEdit={edit} marking={marking} />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />
             ) : section === "advanced" ? (

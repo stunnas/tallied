@@ -1,6 +1,6 @@
 // What Review and save's Changes tab lists, worked out apart from the page so it can be tested: each change in words
 // (settings-summary.ts) with the marks it gets (settings-marks.ts), its setting's and, for an excluded path, that
-// path's own; then each change that waits for approval, which no section shows yet, by its mark's words; the count
+// path's own; then each change that waits for approval on a setting no row shows, by its mark's words; the count
 // the tab and the list both say; and the kinds of mark present, whose meanings follow the list.
 import { kindsFor, MARK_ORDER, type Mark, type MarkKind } from "./settings-marks.ts";
 import type { Change } from "./settings-summary.ts";
@@ -30,7 +30,11 @@ function kindsOf(change: Change, marks: readonly Mark[]): MarkKind[] {
 export function reviewItems(changes: readonly Change[], marks: readonly Mark[]): ReviewItems {
   const items: ReviewItem[] = [
     ...changes.map((change) => ({ change, kinds: kindsOf(change, marks) })),
-    ...marks.filter((mark) => mark.kind === "waits").map((mark) => ({ waiting: mark.text, kinds: ["waits"] as const })),
+    // A waiting change on a setting the list already has a row for is marked on that row; the rest, on settings no
+    // section edits yet, get rows of their own.
+    ...marks
+      .filter((mark) => mark.kind === "waits" && !changes.some((change) => change.setting === mark.setting))
+      .map((mark) => ({ waiting: mark.text, kinds: ["waits"] as const })),
   ];
   return {
     items,

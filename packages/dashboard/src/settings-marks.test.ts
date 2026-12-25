@@ -106,24 +106,28 @@ describe("ungatedMarks", () => {
   test("Count repos you don't own: on shows more, off shows less", () => {
     const off: ResolvedConfig = { ...base, countReposYouDontOwn: false };
     const on: ResolvedConfig = { ...base, countReposYouDontOwn: true };
-    expect(ungatedMarks(off, on).map((mark) => [mark.kind, mark.setting])).toEqual([["more", "countReposYouDontOwn"]]);
-    expect(ungatedMarks(on, off).map((mark) => [mark.kind, mark.setting])).toEqual([["less", "countReposYouDontOwn"]]);
+    expect(ungatedMarks(off, on, approved).map((mark) => [mark.kind, mark.setting])).toEqual([
+      ["more", "countReposYouDontOwn"],
+    ]);
+    expect(ungatedMarks(on, off, approved).map((mark) => [mark.kind, mark.setting])).toEqual([
+      ["less", "countReposYouDontOwn"],
+    ]);
   });
 
   test("an excluded path added shows less, and one taken off shows more, each with its path", () => {
     const before: ResolvedConfig = { ...base, exclude: ["docs/**", "*.snap"] };
     const after: ResolvedConfig = { ...base, exclude: ["*.snap", "vendor/**"] };
-    expect(ungatedMarks(before, after).map((mark) => [mark.kind, mark.path])).toEqual([
+    expect(ungatedMarks(before, after, approved).map((mark) => [mark.kind, mark.path])).toEqual([
       ["more", "docs/**"],
       ["less", "vendor/**"],
     ]);
     // A path listed twice and then once still leaves its lines out: no change.
-    expect(ungatedMarks({ ...base, exclude: ["a/**", "a/**"] }, { ...base, exclude: ["a/**"] })).toEqual([]);
+    expect(ungatedMarks({ ...base, exclude: ["a/**", "a/**"] }, { ...base, exclude: ["a/**"] }, approved)).toEqual([]);
   });
 
   test("lines in shared commits, the time zone and the hour get no mark", () => {
     const changedAll: ResolvedConfig = { ...base, coAuthoredLines: "full", timezone: "Europe/Paris", scheduleHour: 9 };
-    expect(ungatedMarks(base, changedAll)).toEqual([]);
+    expect(ungatedMarks(base, changedAll, approved)).toEqual([]);
     expect(waitingMarks(base, changedAll, approved)).toEqual([]);
   });
 });
@@ -143,6 +147,39 @@ const draft = () => {
   if (!opened.ok) throw new Error("The test file should open.");
   return opened.draft;
 };
+
+describe("ungatedMarks, privacy", () => {
+  const withCount = (on: boolean): ResolvedConfig => ({ ...base, private: { ...base.private, showCount: on } });
+  const row = (show: "counts" | "lines" | "everything"): ResolvedConfig => ({
+    ...base,
+    private: { ...base.private, anonymousRows: [{ id: ID.anon, number: 4, show }] },
+  });
+
+  test("the count turned off shows less; turned on waits, or shows more where it's already approved", () => {
+    expect(ungatedMarks(withCount(true), withCount(false), approved).map((mark) => mark.kind)).toEqual(["less"]);
+    // Not approved: core holds it, so it isn't marked here (waitingMarks marks it).
+    expect(ungatedMarks(withCount(false), withCount(true), approved)).toEqual([]);
+    expect(waitingMarks(withCount(false), withCount(true), approved).map((mark) => mark.setting)).toEqual([
+      "show-count",
+    ]);
+    const countApproved = { ...approved, showCount: true };
+    expect(ungatedMarks(withCount(false), withCount(true), countApproved).map((mark) => mark.kind)).toEqual(["more"]);
+    expect(waitingMarks(withCount(false), withCount(true), countApproved)).toEqual([]);
+  });
+
+  test("a row's level lowered shows less, raised to what's approved shows more, raised past it waits", () => {
+    const at = (show: "counts" | "lines" | "everything") => publish(collected([], []), row(show)).settings;
+    expect(ungatedMarks(row("everything"), row("counts"), at("everything")).map((m) => [m.kind, m.text])).toEqual([
+      ["less", "Private project 4: Everything to Counts, lowered"],
+    ]);
+    expect(ungatedMarks(row("counts"), row("lines"), at("everything")).map((m) => m.kind)).toEqual(["more"]);
+    expect(waitingMarks(row("counts"), row("lines"), at("everything"))).toEqual([]);
+    expect(ungatedMarks(row("counts"), row("everything"), at("lines"))).toEqual([]);
+    expect(waitingMarks(row("counts"), row("everything"), at("lines")).map((m) => m.setting)).toEqual([
+      "anonymous-show",
+    ]);
+  });
+});
 
 describe("marksOf, kindsFor and byKind", () => {
   test("a draft's own edits, through Settings' controls", () => {

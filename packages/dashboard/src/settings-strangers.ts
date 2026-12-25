@@ -58,6 +58,8 @@ export const NEVER_PUBLISHED = [
   "Tokens and keys",
 ] as const;
 
+type AnonymousShowLevel = ResolvedConfig["private"]["anonymousRows"][number]["show"];
+
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** A list in words: "1", "1 and 2", "1, 2 and 3". */
@@ -116,12 +118,18 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
   ]);
   const anonymous = [...file.settings.anonymousRows].sort((a, b) => a.number - b.number);
   if (anonymous.length > 0) {
-    const levels = [...new Set(anonymous.map((each) => SHOW_LEVELS[each.show]))].join(", ");
+    const levels = (shows: readonly AnonymousShowLevel[]) =>
+      [...new Set(shows.map((show) => SHOW_LEVELS[show]))].join(", ");
+    // After you save: each published row at the level the draft gives it, by its node ID, which stays in this file.
+    const drafted = (config: ResolvedConfig) =>
+      levels(
+        anonymous.map((each) => config.private.anonymousRows.find((row) => row.id === each.id)?.show ?? each.show),
+      );
     row(
       "data",
       `Private project ${listed(anonymous.map((each) => String(each.number)))}`,
-      levels,
-      same(levels),
+      levels(anonymous.map((each) => each.show)),
+      drafted,
       ["anonymous-row", "anonymous-show"],
       { visibility: true },
     );

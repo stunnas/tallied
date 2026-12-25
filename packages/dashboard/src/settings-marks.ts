@@ -12,7 +12,16 @@
 // Lines in shared commits, the time zone and the publishing hour get none: they change how or when your own work is
 // counted, not what's shown. Each mark names its setting by place, as Settings names it, never by a node ID or a
 // private repo's name, so Review and save and Save's PR text can show it.
-import { type ApprovedSettings, type ResolvedConfig, type WideningChange, wideningChanges } from "@tallied/core";
+import {
+  ANONYMOUS_SHOW_LEVELS,
+  type ApprovedSettings,
+  type ResolvedConfig,
+  type WideningChange,
+  wideningChanges,
+} from "@tallied/core";
+
+type AnonymousShowLevel = ResolvedConfig["private"]["anonymousRows"][number]["show"];
+
 import type { Draft } from "./settings-draft.ts";
 import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
 
@@ -56,7 +65,7 @@ export interface Mark {
 
 /** The marks the draft's changes get, in the order Settings lists them: what waits, then the rest by setting. */
 export function marksOf(draft: Draft, approved: ApprovedSettings): Mark[] {
-  return [...waitingMarks(draft.opened, draft.config, approved), ...ungatedMarks(draft.opened, draft.config)];
+  return [...waitingMarks(draft.opened, draft.config, approved), ...ungatedMarks(draft.opened, draft.config, approved)];
 }
 
 /** The draft's widening changes that tallied.yml as opened didn't already have, each named by its place. */
@@ -67,9 +76,35 @@ export function waitingMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
     .map((change) => ({ kind: "waits", setting: change.kind, text: placeText(draft, change) }));
 }
 
-/** The changes that show more or less without approval, from Settings' own settings. */
-export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig): Mark[] {
+/**
+ * The changes that show more or less without approval, from Settings' own settings. A privacy change that shows more
+ * is one only up to what's approved: past it, core's rule holds it and waitingMarks marks it instead.
+ */
+export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, approved: ApprovedSettings): Mark[] {
   const marks: Mark[] = [];
+  if (opened.private.showCount !== draft.private.showCount) {
+    if (!draft.private.showCount)
+      marks.push({
+        kind: "less",
+        setting: "show-count",
+        text: `${NAMES.showCount}: turned off, the count stops publishing`,
+      });
+    else if (approved.showCount)
+      marks.push({ kind: "more", setting: "show-count", text: `${NAMES.showCount}: turned on, as already approved` });
+  }
+  // Each anonymous row whose level moves: down shows less; up to a level already approved for it shows more.
+  const levelWas = new Map(opened.private.anonymousRows.map((row) => [row.id, row.show]));
+  const allowed = new Map(approved.anonymousRows.map((row) => [row.id, row.show]));
+  for (const row of draft.private.anonymousRows) {
+    const before = levelWas.get(row.id);
+    if (before === undefined || before === row.show) continue;
+    const words = `Private project ${row.number}: ${SHOW_LEVELS[before]} to ${SHOW_LEVELS[row.show]}`;
+    const cap = allowed.get(row.id);
+    if (rank(row.show) < rank(before))
+      marks.push({ kind: "less", setting: "anonymous-show", text: `${words}, lowered` });
+    else if (cap !== undefined && rank(row.show) <= rank(cap))
+      marks.push({ kind: "more", setting: "anonymous-show", text: `${words}, as already approved` });
+  }
   if (opened.countReposYouDontOwn !== draft.countReposYouDontOwn) {
     marks.push(
       draft.countReposYouDontOwn
@@ -106,6 +141,8 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig): Mar
       });
   return marks;
 }
+
+const rank = (level: AnonymousShowLevel) => ANONYMOUS_SHOW_LEVELS.indexOf(level);
 
 /** The value at a widening change's place in a config, for telling one change from another across two configs. */
 function identity(config: ResolvedConfig, change: WideningChange): string {

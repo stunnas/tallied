@@ -46,4 +46,19 @@ describe("reviewItems", () => {
   test("counts at least one change, for a draft that changes nothing Settings shows", () => {
     expect(reviewItems([], [])).toEqual({ items: [], count: 1, kinds: [] });
   });
+
+  test("a waiting change on a setting the list shows is marked on its row, not listed again", () => {
+    const count: Change = {
+      name: "Publish how many private repos",
+      from: "Not published",
+      to: "Published",
+      setting: "show-count",
+    };
+    const waits: Mark = { kind: "waits", setting: "show-count", text: "Publish how many private repos: turned on" };
+    expect(reviewItems([count], [waits])).toEqual({
+      items: [{ change: count, kinds: ["waits"] }],
+      count: 1,
+      kinds: ["waits"],
+    });
+  });
 });

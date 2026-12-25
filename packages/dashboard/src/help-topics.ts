@@ -282,6 +282,10 @@ export const TOPICS: readonly Topic[] = [
             kind: "p",
             text: "Settings marks each change as you make it: Waits for approval, Shows more, no approval (it publishes on the next run without asking), or Shows less (past days' files keep what they published). Where it shows, beside a mark, says what the change does in the data file, the cards and the dashboard, and What strangers see lists everything your page publishes, now and after you save.",
           },
+          {
+            kind: "p",
+            text: "Settings › Privacy turns on publishing how many private repos you have, and sets what each Private project row shows. Turning the count on, or raising the rows' level past what you approved, waits for your approval; turning either down shows less on the next run.",
+          },
         ],
       },
       {
