@@ -28,14 +28,14 @@ export const MARK_NAMES: Readonly<Record<MarkKind, string>> = {
   less: "Shows less",
 };
 
-/** Each mark's heading in Review and save and in Save's PR text. */
+/** Each mark's heading in Save's PR text. */
 export const MARK_HEADINGS: Readonly<Record<MarkKind, string>> = {
   waits: "Waits for approval after merge",
   more: "Shows more on the next run",
   less: "Shows less on the next run",
 };
 
-/** What each mark's changes mean, under their heading in Review and save and in Save's PR text. */
+/** What each mark's changes mean: beside its chip in Review and save's Changes tab, and under its heading in Save's PR text. */
 export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
   waits: `The run holds these until you start it by hand with "Approve waiting changes" ticked: Approve and run, on the dashboard's Overview.`,
   more: "The next run publishes these without asking.",
@@ -174,7 +174,7 @@ export function kindsFor(marks: readonly Mark[], settings: readonly MarkedSettin
   return MARK_ORDER.filter((kind) => kinds.has(kind));
 }
 
-/** The marks grouped by kind, in the order Review and save and the PR text list them, leaving out empty groups. */
+/** The marks grouped by kind, in the order Save's PR text lists them, leaving out empty groups. */
 export function byKind(marks: readonly Mark[]): { readonly kind: MarkKind; readonly marks: readonly Mark[] }[] {
   return MARK_ORDER.map((kind) => ({ kind, marks: marks.filter((mark) => mark.kind === kind) })).filter(
     (group) => group.marks.length > 0,

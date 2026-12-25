@@ -715,8 +715,9 @@ before it, is kept in that tab's session storage, so a reload opens it again wit
 back one edit at a time until you save. **Discard** shows once there's something to discard, and
 reads the file again; Discard, signing out or a new sign-in drops the kept draft. Where the screen is wide and tall
 enough, the heading, its buttons and the section list stay put and only the open section scrolls. **Review and save** has two tabs, with **Back to editing** and **Save as pull request** beside Discard so
-they stay in view. **Changes** says what changes in words, by Settings' own names ("Time zone America/New_York →
-Europe/Berlin"), each with its mark beside it, then what each mark means. **Lines of tallied.yml** shows the lines: only
+they stay in view where Settings fits the window. **Changes** says what changes in words, by Settings' own names
+("Time zone America/New_York → Europe/Berlin"), each with its mark beside it, and each change that waits for approval
+by its place, then what each mark means. **Lines of tallied.yml** shows the lines: only
 the changes with a few lines around them, or the whole file; in one column or, on a wide screen, side by side; with only
 the words that changed marked within a changed line. The pull request lists the marked changes under "Waits for
 approval after merge", "Shows more on the next run" and "Shows less on the next run". **Save as pull
@@ -781,7 +782,8 @@ since it opened, a sign-in that ends while saving, a step that fails (removing t
 the saved pull request and a save under way kept across pages, a save that fails after Sign out, Discard while
 reviewing, Back to editing, the changed lines reachable by keyboard, and focus as each ends), Settings' marks (on the
 control, 28px tall, Where it shows as a popover that Escape closes and as a sheet on a phone that keeps focus until
-Done, and the pull request's text by mark) and What strangers see (its tabs by keyboard, Changes only, read-only and
+Done, the pull request's text by mark, and each change's mark in Review and save's Changes tab, whose two tabs a
+keyboard moves between) and What strangers see (its tabs by keyboard, Changes only, read-only and
 free of node IDs signed out, and the visibility line with Show), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`

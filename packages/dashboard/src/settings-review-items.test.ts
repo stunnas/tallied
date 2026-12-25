@@ -1,0 +1,49 @@
+import { describe, expect, test } from "bun:test";
+import type { Mark } from "./settings-marks.ts";
+import { reviewItems } from "./settings-review-items.ts";
+import type { Change } from "./settings-summary.ts";
+
+const others: Change = {
+  name: "Count repos you don't own",
+  from: "Counted",
+  to: "Not counted",
+  setting: "countReposYouDontOwn",
+};
+const zone: Change = { name: "Time zone", from: "UTC", to: "Europe/Berlin" };
+const removed: Change = { name: "Excluded path", from: "docs/**", to: undefined, setting: "exclude", path: "docs/**" };
+const added: Change = {
+  name: "Excluded path",
+  from: undefined,
+  to: "vendor/**",
+  setting: "exclude",
+  path: "vendor/**",
+};
+const marks: Mark[] = [
+  { kind: "less", setting: "countReposYouDontOwn", text: "Count repos you don't own turned off" },
+  { kind: "more", setting: "exclude", path: "docs/**", text: "Excluded paths: docs/** taken off" },
+  { kind: "less", setting: "exclude", path: "vendor/**", text: "Excluded paths: vendor/** added" },
+];
+
+describe("reviewItems", () => {
+  test("gives each change its own setting's marks, and an excluded path only its own path's", () => {
+    const { items, count, kinds } = reviewItems([others, zone, removed, added], marks);
+    expect(items.map((item) => item.kinds)).toEqual([["less"], [], ["more"], ["less"]]);
+    expect(count).toBe(4);
+    expect(kinds).toEqual(["more", "less"]);
+  });
+
+  test("lists each change that waits for approval after the rest, and counts it", () => {
+    const waits: Mark = { kind: "waits", setting: "show-count", text: "Publish how many private repos: turned on" };
+    const { items, count, kinds } = reviewItems([zone], [waits]);
+    expect(items).toEqual([
+      { change: zone, kinds: [] },
+      { waiting: "Publish how many private repos: turned on", kinds: ["waits"] },
+    ]);
+    expect(count).toBe(2);
+    expect(kinds).toEqual(["waits"]);
+  });
+
+  test("counts at least one change, for a draft that changes nothing Settings shows", () => {
+    expect(reviewItems([], [])).toEqual({ items: [], count: 1, kinds: [] });
+  });
+});

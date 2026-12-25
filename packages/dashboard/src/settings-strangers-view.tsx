@@ -4,7 +4,7 @@
 // touches; and what's never published. Signed out it's read-only, with a notice saying whose page it is.
 
 import type { DataFile } from "@tallied/core";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { useState } from "react";
 import { LABEL } from "./classes.ts";
 import { pill } from "./pill.ts";
 import { MarkChip } from "./settings-mark.tsx";
@@ -20,7 +20,7 @@ import {
   type StrangerRow,
   visibilityLine,
 } from "./settings-strangers.ts";
-import { tabFor } from "./tabs.ts";
+import { useTabList } from "./tab-list.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
 type Filter = "everything" | "changes";
@@ -56,18 +56,8 @@ export function Strangers({
   const [output, setOutput] = useState<Output>("data");
   const [filter, setFilter] = useState<Filter>("everything");
   const [onlyVisibility, setOnlyVisibility] = useState(false);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const line = visibilityLine(file);
-  const at = OUTPUTS.indexOf(output);
-  const onKey = (event: KeyboardEvent) => {
-    const next = tabFor(event.key, at, OUTPUTS.length);
-    if (next === undefined) return;
-    event.preventDefault();
-    const to = OUTPUTS[next];
-    if (to === undefined) return;
-    setOutput(to);
-    tabs.current[next]?.focus();
-  };
+  const tabs = useTabList(OUTPUTS, output, setOutput, "strangers-tab", "strangers-panel");
   const changes = editing && filter === "changes";
   const shown = rows.filter(
     (row) => row.output === output && (!changes || rowChanged(row)) && (!onlyVisibility || row.visibility === true),
@@ -96,23 +86,14 @@ export function Strangers({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Output" className="-m-2 flex flex-wrap gap-3 p-2" onKeyDown={onKey}>
-          {OUTPUTS.map((each, i) => {
+        <div role="tablist" aria-label="Output" className="-m-2 flex flex-wrap gap-3 p-2" onKeyDown={tabs.onKeyDown}>
+          {OUTPUTS.map((each) => {
             const count = changedIn(rows, each);
             return (
               <button
                 key={each}
-                ref={(el) => {
-                  tabs.current[i] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`strangers-tab-${each}`}
-                aria-selected={each === output}
-                aria-controls={panelId}
-                tabIndex={each === output ? 0 : -1}
+                {...tabs.tab(each)}
                 className={`${pill(each === output)} inline-flex items-center gap-3`}
-                onClick={() => setOutput(each)}
               >
                 {OUTPUT_NAMES[each].name}
                 {editing ? (
@@ -158,7 +139,7 @@ export function Strangers({
       <div
         id={panelId}
         role="tabpanel"
-        aria-labelledby={`strangers-tab-${output}`}
+        aria-labelledby={tabs.labelledBy}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a Tab stop, as the tabs pattern asks of a panel that may hold no control.
         tabIndex={0}
         className="flex flex-col gap-3"

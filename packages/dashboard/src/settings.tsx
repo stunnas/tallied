@@ -12,7 +12,7 @@
 // pages' scripts until then.
 import type { DataFile, Issue } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { BUTTON, TOUCH } from "./classes.ts";
+import { BUTTON, PRIMARY_BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
 import { lineDiff } from "./settings-diff.ts";
 import type { KeptDraft } from "./settings-draft.ts";
@@ -278,6 +278,8 @@ export default function Settings({
   };
   // The changes to review, worked out once per draft rather than on every render of the review.
   const reviewing = saving === "review" || saving === "saving";
+  // The review shows, with its buttons in the heading's row, only with a draft and a sign-in to save it under.
+  const inReview = reviewing && draft !== undefined && session !== undefined;
   const original = draft?.original;
   const text = draft?.text;
   const lines = useMemo(
@@ -361,8 +363,9 @@ export default function Settings({
               Undo
             </button>
           )}
-          {reviewing && draft !== undefined ? (
-            // Back to the sections, in the heading's row with Save so both stay in view however long the review is.
+          {inReview ? (
+            // Back to the sections, in the heading's row with Save, so where Settings fits the window both stay in view
+            // however long the review is.
             <button
               key="back"
               type="button"
@@ -398,7 +401,7 @@ export default function Settings({
             <button
               key="review"
               type="button"
-              className={BUTTON}
+              className={PRIMARY_BUTTON}
               onClick={() => {
                 openedReview.current = true;
                 setSaving("review");
@@ -407,12 +410,12 @@ export default function Settings({
               Review and save
             </button>
           ) : null}
-          {reviewing && draft !== undefined && session !== undefined ? (
+          {inReview && draft !== undefined && session !== undefined ? (
             // aria-disabled rather than disabled while saving, so focus stays here; the status line says it's saving.
             <button
               key="save"
               type="button"
-              className={BUTTON}
+              className={PRIMARY_BUTTON}
               aria-disabled={saving === "saving"}
               onClick={() => save(draft, session)}
             >
@@ -486,7 +489,7 @@ export default function Settings({
         )}
         {typeof saving === "object" && "problem" in saving ? <Issues lead={saving.problem} issues={[]} /> : null}
       </section>
-      {(saving === "review" || saving === "saving") && draft !== undefined && session !== undefined ? (
+      {inReview && draft !== undefined ? (
         // Where Settings fits the window (settings-fit), the review scrolls on its own below the heading's row.
         <section
           aria-labelledby="settings-review"

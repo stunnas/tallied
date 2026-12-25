@@ -1,6 +1,7 @@
-// What Review and save says in words before the lines: each setting Settings shows that the draft changes, as it was
+// What Review and save's Changes tab says in words: each setting Settings shows that the draft changes, as it was
 // and as it will be, by Settings' own names and values (settings-labels.ts). Settings it doesn't show aren't named: a
-// draft that changes only those has an empty list here, and the review says the lines show what changes. Every change
+// draft that changes only those has an empty list here, and the review says the lines of tallied.yml show what
+// changes. Every change
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
 import type { Shown } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, UNSET_ZONE } from "./settings-labels.ts";
@@ -33,9 +34,11 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
     if (was?.secret !== is?.secret) changes.push({ name: `${name}'s secret`, from: was?.secret, to: is?.secret });
   }
   /** A setting with one value, in words, and undefined on published settings that don't carry it. */
+  /** A setting with one value; `marked` names it when a mark can be on it (settings-marks.ts). */
   const setting = <K extends "countReposYouDontOwn" | "coAuthoredLines" | "scheduleHour">(
     key: K,
     words: (value: NonNullable<Shown[K]>) => string,
+    marked?: MarkedSetting,
   ) => {
     if (before[key] !== after[key])
       changes.push({
@@ -43,10 +46,10 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
         // `?? undefined` narrows away nothing at run time; it tells the type checker a value here is defined or not.
         from: said(before[key] ?? undefined, words),
         to: said(after[key] ?? undefined, words),
-        ...(key === "countReposYouDontOwn" ? { setting: "countReposYouDontOwn" as const } : {}),
+        ...(marked === undefined ? {} : { setting: marked }),
       });
   };
-  setting("countReposYouDontOwn", counted);
+  setting("countReposYouDontOwn", counted, "countReposYouDontOwn");
   setting("coAuthoredLines", (mode) => COAUTHORED_LABELS[mode]);
   if (before.timezone !== after.timezone)
     changes.push({ name: NAMES.timezone, from: before.timezone ?? UNSET_ZONE, to: after.timezone ?? UNSET_ZONE });

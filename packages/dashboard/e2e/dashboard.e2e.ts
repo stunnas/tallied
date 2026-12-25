@@ -2796,6 +2796,9 @@ test.describe("accessibility checks", () => {
     const summary = page.getByRole("region", { name: "2 changes" });
     await expect(summary).toContainText("Lines in shared commitswas None→now Split");
     await expect(summary).toContainText("Time zonewas America/New_York→now Europe/Berlin");
+    // Neither gets a mark: they change how or when your own work is counted, not what's shown.
+    await expect(summary).not.toContainText("Shows");
+    await expect(page.getByRole("tab", { name: "Changes (2)" })).toBeVisible();
     await linesTab(page).click();
     const lines = page.getByRole("region", { name: "Changed lines of tallied.yml" });
     // In the changed line, the shared "timezone: " and "/" aren't marked; the zone's words are, as deleted and inserted.
@@ -2872,6 +2875,10 @@ test.describe("accessibility checks", () => {
     // one Tab stop each, then the lines.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("tab", { name: /^Changes/ })).toBeFocused();
+    // The Changes panel holds no control, so it's a Tab stop of its own.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("tabpanel")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("ArrowRight");
     await expect(linesTab(page)).toBeFocused();
     await expect(linesTab(page)).toHaveAttribute("aria-selected", "true");
@@ -3292,8 +3299,10 @@ test.describe("Settings' marks and What strangers see", () => {
     const row = (path: string) => summary.getByRole("listitem").filter({ hasText: path });
     await expect(row("docs/**")).toContainText("Removed");
     await expect(row("docs/**")).toContainText("Shows more, no approval");
+    await expect(row("docs/**")).not.toContainText("Shows less");
     await expect(row("vendor/**")).toContainText("Added");
     await expect(row("vendor/**")).toContainText("Shows less");
+    await expect(row("vendor/**")).not.toContainText("Shows more");
     await expect(summary).toContainText("The next run publishes these without asking.");
     await expect(summary).toContainText("Past days' files keep what they published");
     await page.getByRole("button", { name: "Save as pull request" }).click();
@@ -3304,6 +3313,27 @@ test.describe("Settings' marks and What strangers see", () => {
     expect(body).toContain("- Excluded paths: `vendor/**` added");
     expect(body).toContain("- Excluded paths: `lib/**` added");
     expect(body).not.toContain("Waits for approval");
+  });
+
+  test("Review and save's Changes tab puts each change's mark beside it, with Save beside Discard", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("switch", { name: "Count repos you don't own" }).click();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await expect(page.getByRole("tab", { name: "Changes (1)" })).toHaveAttribute("aria-selected", "true");
+    const summary = page.getByRole("region", { name: "1 change" });
+    const row = summary.getByRole("listitem").filter({ hasText: "Count repos you don't own" });
+    await expect(row).toContainText("Shows less");
+    await expect(row).not.toContainText("Shows more");
+    await expect(summary).toContainText("Past days' files keep what they published");
+    // Save and Back to editing sit in the heading's row, with Discard, above the tabs.
+    const save = page.getByRole("button", { name: "Save as pull request" });
+    const tabs = page.getByRole("tablist", { name: "Review" });
+    expect((await save.boundingBox())?.y ?? 0).toBeLessThan((await tabs.boundingBox())?.y ?? 0);
+    await expect(page.getByRole("button", { name: "Back to editing" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();
   });
 
   test("on a phone, Where it shows is a sheet that keeps focus until Done", async ({ page }) => {

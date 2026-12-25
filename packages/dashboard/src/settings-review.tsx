@@ -1,4 +1,5 @@
-// What Review and save shows before saving, as two tabs so neither needs the page to scroll: the changes in words
+// What Review and save shows before saving, as two tabs, so where Settings fits the window neither needs the page to
+// scroll: the changes in words
 // (settings-summary.ts), each with its mark (settings-marks.ts) and then what each mark means; and tallied.yml's
 // lines (settings-diff.ts, laid out by settings-diff-rows.ts), in one column or side by side, with only the changes and
 // a few lines around them or the whole file. Within a changed line only the words that changed are marked, as deleted
@@ -6,18 +7,23 @@
 // (the wide breakpoint): narrower, the lines stay in one column whichever is chosen, and a long line wraps. The lines'
 // box is a named region a keyboard can reach at every width, so on a wide screen, where long lines don't wrap, one
 // that runs past its edge can be scrolled to.
-import { type KeyboardEvent, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { pill } from "./pill.ts";
 import { type DiffLine, diffParts } from "./settings-diff.ts";
 import { type Cell, type Segment, splitRows, type UnifiedRow, unifiedRows } from "./settings-diff-rows.ts";
 import { MarkChip } from "./settings-mark.tsx";
-import { kindsFor, MARK_NOTES, MARK_ORDER, type Mark, type MarkKind } from "./settings-marks.ts";
+import { MARK_NOTES, type Mark } from "./settings-marks.ts";
+import { type ReviewItems, reviewItems } from "./settings-review-items.ts";
 import type { Change } from "./settings-summary.ts";
-import { tabFor } from "./tabs.ts";
+import { useTabList } from "./tab-list.ts";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
 
 type Layout = "unified" | "split";
 type Scope = "changes" | "whole";
+
+/** Review and save's two tabs. */
+const VIEWS = ["changes", "lines"] as const;
+type View = (typeof VIEWS)[number];
 
 const KIND_NAME = { added: "Added: ", removed: "Removed: ", same: "" } as const;
 const SIGN = { added: "+", removed: "−", same: "" } as const;
@@ -98,25 +104,13 @@ function Side({
 
 const foldedText = (count: number) => (count === 1 ? "1 unchanged line" : `${count} unchanged lines`);
 
-/** The marks a change in words gets: its setting's, and for an excluded path, that path's own. */
-function kindsOf(change: Change, marks: readonly Mark[]): MarkKind[] {
-  if (change.setting === undefined) return [];
-  return kindsFor(
-    marks.filter((mark) => change.path === undefined || mark.path === change.path),
-    [change.setting],
-  );
-}
-
 /**
- * Every change in one list: each setting Settings shows that the draft changes, as it was and as it will be, with its
- * mark beside it; then each change that waits for approval that no section shows yet; then what each mark means.
+ * Every change in one list (settings-review-items.ts): each setting Settings shows that the draft changes, as it was
+ * and as it will be, with its mark beside it; then each change that waits for approval that no section shows yet;
+ * then what each mark means.
  */
-function Summary({ changes, marks }: { readonly changes: readonly Change[]; readonly marks: readonly Mark[] }) {
-  // A waiting change has no section yet, so it's listed by its mark's words.
-  const waiting = marks.filter((mark) => mark.kind === "waits");
-  // A draft that changes nothing Settings shows still changes the file: that's one change, which the lines show.
-  const count = Math.max(changes.length + waiting.length, 1);
-  const kinds = MARK_ORDER.filter((kind) => marks.some((mark) => mark.kind === kind));
+function Summary({ review }: { readonly review: ReviewItems }) {
+  const { items, count, kinds } = review;
   return (
     <section
       aria-labelledby="review-summary"
@@ -127,45 +121,26 @@ function Summary({ changes, marks }: { readonly changes: readonly Change[]; read
         {count === 1 ? "1 change" : `${count} changes`}
       </h3>
       <ul className="flex flex-col gap-3">
-        {changes.map((change, index) => (
-          <li
-            // biome-ignore lint/suspicious/noArrayIndexKey: the list is rebuilt whole from the draft each time.
-            key={index}
-            className="flex flex-wrap items-center gap-3 type-body"
-          >
-            <span className="min-w-0 break-words">{change.name}</span>
-            {change.from === undefined ? <span className="text-muted">Added</span> : null}
-            {change.from !== undefined ? (
-              <del className="mark-removed min-w-0 break-all rounded-sm px-2 type-label-mono">
-                <span className="sr-only">was </span>
-                {change.from}
-              </del>
-            ) : null}
-            {change.from !== undefined && change.to !== undefined ? (
-              <span aria-hidden="true" className="text-muted">
-                →
-              </span>
-            ) : null}
-            {change.to !== undefined ? (
-              <span className="min-w-0 break-all rounded-sm bg-accent-soft px-2 type-label-mono text-accent-ink">
-                <span className="sr-only">{change.from === undefined ? "" : "now "}</span>
-                {change.to}
-              </span>
-            ) : (
-              <span className="text-muted">Removed</span>
-            )}
-            {kindsOf(change, marks).map((kind) => (
-              <MarkChip key={kind} kind={kind} />
-            ))}
-          </li>
-        ))}
-        {waiting.map((mark) => (
-          <li key={mark.text} className="flex flex-wrap items-center gap-3 type-body">
-            <span className="min-w-0 break-words">{mark.text}</span>
-            <MarkChip kind="waits" />
-          </li>
-        ))}
-        {changes.length + waiting.length === 0 ? (
+        {items.map((item, index) =>
+          "waiting" in item ? (
+            <li key={item.waiting} className="flex flex-wrap items-center gap-3 type-body">
+              <span className="min-w-0 break-words">{item.waiting}</span>
+              <MarkChip kind="waits" />
+            </li>
+          ) : (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: the list is rebuilt whole from the draft each time.
+              key={index}
+              className="flex flex-wrap items-center gap-3 type-body"
+            >
+              <ChangeWords change={item.change} />
+              {item.kinds.map((kind) => (
+                <MarkChip key={kind} kind={kind} />
+              ))}
+            </li>
+          ),
+        )}
+        {items.length === 0 ? (
           <li className="type-body text-muted">
             This changes nothing Settings shows. The lines of tallied.yml show what changes.
           </li>
@@ -187,6 +162,35 @@ function Summary({ changes, marks }: { readonly changes: readonly Change[]; read
   );
 }
 
+/** A change in words: the setting's name, then what it was and what it will be, or that it was added or removed. */
+function ChangeWords({ change }: { readonly change: Change }) {
+  return (
+    <>
+      <span className="min-w-0 break-words">{change.name}</span>
+      {change.from === undefined ? <span className="text-muted">Added</span> : null}
+      {change.from !== undefined ? (
+        <del className="mark-removed min-w-0 break-all rounded-sm px-2 type-label-mono">
+          <span className="sr-only">was </span>
+          {change.from}
+        </del>
+      ) : null}
+      {change.from !== undefined && change.to !== undefined ? (
+        <span aria-hidden="true" className="text-muted">
+          →
+        </span>
+      ) : null}
+      {change.to !== undefined ? (
+        <span className="min-w-0 break-all rounded-sm bg-accent-soft px-2 type-label-mono text-accent-ink">
+          <span className="sr-only">{change.from === undefined ? "" : "now "}</span>
+          {change.to}
+        </span>
+      ) : (
+        <span className="text-muted">Removed</span>
+      )}
+    </>
+  );
+}
+
 export function Review({
   lines,
   changes,
@@ -201,8 +205,7 @@ export function Review({
 }) {
   const [layout, setLayout] = useState<Layout>("unified");
   const [scope, setScope] = useState<Scope>("changes");
-  const [view, setView] = useState<"changes" | "lines">("changes");
-  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const [view, setView] = useState<View>("changes");
   // Each run's rows, both layouts, worked out once per run and scope rather than on every render: a narrow screen
   // shows one column even with Split chosen, so Split needs both.
   const parts = useMemo(
@@ -250,52 +253,30 @@ export function Review({
     </ol>
   );
   // Two tabs, so each fills the space below the heading: the changes in words, with their marks, and tallied.yml's
-  // lines. The arrow keys, Home and End move between them, as the ARIA tabs pattern has it.
-  const count = Math.max(changes.length + marks.filter((mark) => mark.kind === "waits").length, 1);
-  const tabs = [
-    { id: "changes", name: `Changes (${count})` },
-    { id: "lines", name: "Lines of tallied.yml" },
-  ] as const;
-  const at = tabs.findIndex((tab) => tab.id === view);
-  const onKey = (event: KeyboardEvent) => {
-    const next = tabFor(event.key, at, tabs.length);
-    if (next === undefined) return;
-    event.preventDefault();
-    const to = tabs[next];
-    if (to === undefined) return;
-    setView(to.id);
-    tabButtons.current[next]?.focus();
-  };
+  // lines (tab-list.ts wires them as the ARIA tabs pattern has it).
+  const review = useMemo(() => reviewItems(changes, marks), [changes, marks]);
+  const names = { changes: `Changes (${review.count})`, lines: "Lines of tallied.yml" } as const;
+  const tabs = useTabList(VIEWS, view, setView, "review-tab", "review-panel");
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <div role="tablist" aria-label="Review" className="-m-2 flex flex-wrap gap-3 p-2" onKeyDown={onKey}>
-        {tabs.map((tab, i) => (
-          <button
-            key={tab.id}
-            ref={(el) => {
-              tabButtons.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`review-tab-${tab.id}`}
-            aria-selected={tab.id === view}
-            aria-controls="review-panel"
-            tabIndex={tab.id === view ? 0 : -1}
-            className={pill(tab.id === view)}
-            onClick={() => setView(tab.id)}
-          >
-            {tab.name}
+      <div role="tablist" aria-label="Review" className="-m-2 flex flex-wrap gap-3 p-2" onKeyDown={tabs.onKeyDown}>
+        {VIEWS.map((id) => (
+          <button key={id} {...tabs.tab(id)} className={pill(id === view)}>
+            {names[id]}
           </button>
         ))}
       </div>
       <div
         id="review-panel"
         role="tabpanel"
-        aria-labelledby={`review-tab-${view}`}
+        aria-labelledby={tabs.labelledBy}
+        // A Tab stop while it shows the changes, which hold no control, as the tabs pattern asks; the lines start with
+        // their toggles.
+        tabIndex={view === "changes" ? 0 : undefined}
         className="flex min-w-0 flex-col gap-5"
       >
         {view === "changes" ? (
-          <Summary changes={changes} marks={marks} />
+          <Summary review={review} />
         ) : (
           <>
             <div className="flex flex-wrap gap-3">
