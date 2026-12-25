@@ -28,6 +28,7 @@ import {
   tailwindTheme,
   versionedPage,
 } from "./build.ts";
+import { buildVersion } from "./bundle.ts";
 
 const BUILT = new URL("../../action/dist/dashboard/", import.meta.url);
 
@@ -384,5 +385,20 @@ describe("each release's files, by version", () => {
   test("a page that doesn't load a file once fails the build", () => {
     const sheets = new Map([["app.css", "a{}"]]);
     expect(() => versionedPage('<script src="app.js"></script>', "abc", sheets)).toThrow(/shared\.js once, not 0/);
+    const twice =
+      '<link rel="modulepreload" href="shared.js"><script src="app.js"></script><script src="app.js"></script>';
+    expect(() => versionedPage(twice, "abc", sheets)).toThrow(/app\.js once, not 2/);
+  });
+
+  test("the icon is asked for by version, with the style sheets", () => {
+    expect(versionOf(page, "icon.svg")).toEqual(versionOf(page, "app.css"));
+  });
+
+  test("a build's version is the same for the same files, and changes with them", () => {
+    const version = buildVersion(["a", "b"]);
+    expect(version).toMatch(/^[0-9a-f]{12}$/);
+    expect(buildVersion(["a", "b"])).toBe(version);
+    expect(buildVersion(["a", "c"])).not.toBe(version);
+    expect(buildVersion(["ab"])).not.toBe(buildVersion(["a", "b"]));
   });
 });

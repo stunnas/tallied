@@ -38,7 +38,8 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
  * opens; backdrop.js, the animated backgrounds
  * (src/backdrop-layer.tsx), fetched the first time one is shown (CRT warp, by default); shared.js, the code app.js
  * shares with them, such as React and core; and controls.js, the menus and popovers only the studio and Settings use.
- * Bun names chunks by their content, so every file's imports are rewritten to these fixed names. The files app.js
+ * Bun names chunks by their content, so every file's imports are rewritten to these fixed names, with this build's
+ * version in the query. The files app.js
  * imports on demand are told apart by the name each exports (CHUNK): backdrop-layer.tsx's "tallied:backdrop" and
  * settings.tsx's "tallied:settings" and help.tsx's "tallied:help", which this file looks for and must match; the other
  * is the studio's. `minify`
@@ -115,9 +116,10 @@ export async function bundle(
     ...controls.map((chunk) => [chunk, "controls.js"] as const),
   ]);
   const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), fixed.get(chunk)] as const));
-  // Each import is asked for with this build's version in its query, so a browser that cached one release's scripts
-  // never pairs them with another's: the fixed names stay the same across releases, the version doesn't. Pages
-  // ignores the query.
+  // Each import is asked for with this build's version in its query, so a script the browser cached from one release
+  // is never reused for another's address: the fixed names stay the same across releases, the version doesn't. Pages
+  // ignores the query and serves the live file, so a page left open across a release can still load a newer script
+  // it hadn't fetched yet.
   const version = buildVersion([app, ...texts.values()]);
   const rename = (text: string) =>
     [...names].reduce(
@@ -135,7 +137,7 @@ export async function bundle(
 
 /** A short version for a build: the first 12 hex digits of the SHA-256 of what it made, in order. */
 export function buildVersion(texts: readonly string[]): string {
-  return new Bun.CryptoHasher("sha256").update(texts.join("\0")).digest("hex").slice(0, 12);
+  return createHash("sha256").update(texts.join("\0")).digest("hex").slice(0, 12);
 }
 
 /**

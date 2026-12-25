@@ -484,16 +484,16 @@ export function iconSvg(): string {
 const PAGE_SCRIPTS = ["shared.js", "app.js"] as const;
 
 /**
- * index.html with each file it loads asked for with its build's version, so a browser that cached an earlier
- * release's script or style sheet fetches this one's: the scripts by the version their imports carry (bundle.ts), so
- * the page's preload of shared.js is the same address app.js imports, and the style sheets by one of their own. Every
- * name must be in the page once, or the build fails.
+ * index.html with each file it loads asked for with its build's version, so a file a browser kept from an earlier
+ * release isn't reused for this one's address: the scripts by the version their imports carry (bundle.ts), so the
+ * page's preload of shared.js is the same address app.js imports, and the rest (its style sheets and icon) by one of
+ * their own. Every name must be in the page once, or the build fails.
  */
-export function versionedPage(html: string, scriptVersion: string, styleSheets: ReadonlyMap<string, string>): string {
-  const styleVersion = buildVersion([...styleSheets].map(([name, text]) => `${name}\n${text}`));
+export function versionedPage(html: string, scriptVersion: string, pageFiles: ReadonlyMap<string, string>): string {
+  const filesVersion = buildVersion([...pageFiles].map(([name, text]) => `${name}\n${text}`));
   const versions = [
     ...PAGE_SCRIPTS.map((name) => [name, scriptVersion] as const),
-    ...[...styleSheets.keys()].map((name) => [name, styleVersion] as const),
+    ...[...pageFiles.keys()].map((name) => [name, filesVersion] as const),
   ];
   return versions.reduce((out, [name, version]) => {
     const attribute = new RegExp(`(href|src)="${name.replaceAll(".", "\\.")}"`, "g");
@@ -519,16 +519,17 @@ export async function buildDashboard(): Promise<DashboardBuild> {
     bundle(false, pageConstants(logos.byLanguage)),
     styles(),
   ]);
-  const styleSheets = new Map([
+  // What index.html loads besides its scripts: its style sheets and its icon.
+  const pageFiles = new Map([
     ["app.css", css],
     ["theme.css", dashboardThemeCss()],
     ["fonts.css", fontsCss()],
+    ["icon.svg", iconSvg()],
   ]);
   const files = new Map<string, string>([
-    ["index.html", versionedPage(readFileSync(join(PACKAGE, "index.html"), "utf8"), shipped.version, styleSheets)],
+    ["index.html", versionedPage(readFileSync(join(PACKAGE, "index.html"), "utf8"), shipped.version, pageFiles)],
     ...shipped.files,
-    ...styleSheets,
-    ["icon.svg", iconSvg()],
+    ...pageFiles,
     ["site-index.html", readFileSync(join(PACKAGE, "site-index.html"), "utf8")],
     ...shippedFonts(),
     ...logos.files,

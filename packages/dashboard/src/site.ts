@@ -40,7 +40,7 @@ export const cardUrl = (page: URL, card: string, width: "wide" | "narrow" = "wid
 export const trophyUrl = (page: URL, id: string) => new URL(`../cards/trophies/${id}.svg`, page);
 
 /**
- * An image the run published, as the page shows it: with the data file's publish time in its query, so a new publish
+ * An image the run published, as the page shows it: with the time the data file was made in its query, so a new publish
  * always fetches the images it drew, and the browser never shows a card cached from an earlier run beside the data
  * file's newer figures. Pages ignores the query. Between publishes the address stays the same, so the cache still
  * serves it.
