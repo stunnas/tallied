@@ -217,7 +217,7 @@ export const NUMBERS_FROM_BASELINE =
   "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " +
   'made, your Pages site was changed. Protect it (the template README\'s "Keeping it safe"), add every number named ' +
   "above to private.retiredNumbers, and give a new number to each row of yours named above. Then start a run with " +
-  '"Approve waiting changes" ticked: its publish replaces the file and brings back anything it held back.';
+  '"Approve waiting changes" ticked: its publish replaces the file and brings back anything that file held back.';
 
 /** The summary's note when contributions elsewhere are on but collect left them out (source-github's collect.ts). */
 export const ELSEWHERE_LEFT_OUT =

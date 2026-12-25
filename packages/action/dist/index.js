@@ -36198,7 +36198,7 @@ async function readRun(input) {
   ];
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
-var NUMBERS_FROM_BASELINE = "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " + `made, your Pages site was changed. Protect it (the template README's "Keeping it safe"), add every number named ` + "above to private.retiredNumbers, and give a new number to each row of yours named above. Then start a run with " + '"Approve waiting changes" ticked: its publish replaces the file and brings back anything it held back.';
+var NUMBERS_FROM_BASELINE = "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " + `made, your Pages site was changed. Protect it (the template README's "Keeping it safe"), add every number named ` + "above to private.retiredNumbers, and give a new number to each row of yours named above. Then start a run with " + '"Approve waiting changes" ticked: its publish replaces the file and brings back anything that file held back.';
 var ELSEWHERE_LEFT_OUT = `
 Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions can include work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
