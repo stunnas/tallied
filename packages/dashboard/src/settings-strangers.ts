@@ -6,7 +6,7 @@
 //
 // Every value here is a count, a setting's level, a label tallied.json already publishes, or a path from tallied.yml;
 // never a node ID or a private repo's name, so the section holds nothing a stranger can't read already.
-import type { ApprovedSettings, DataFile, ResolvedConfig } from "@tallied/core";
+import type { AnonymousShowLevel, ApprovedSettings, DataFile, ResolvedConfig } from "@tallied/core";
 import type { Draft } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, NAMES, SHOW_LEVELS } from "./settings-labels.ts";
 import { kindsFor, MARK_NAMES, type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
@@ -57,8 +57,6 @@ export const NEVER_PUBLISHED = [
   "Other people's names",
   "Tokens and keys",
 ] as const;
-
-type AnonymousShowLevel = ResolvedConfig["private"]["anonymousRows"][number]["show"];
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -121,10 +119,14 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
     const levels = (shows: readonly AnonymousShowLevel[]) =>
       [...new Set(shows.map((show) => SHOW_LEVELS[show]))].join(", ");
     // After you save: each published row at the level the draft gives it, by its node ID, which stays in this file.
-    const drafted = (config: ResolvedConfig) =>
-      levels(
-        anonymous.map((each) => config.private.anonymousRows.find((row) => row.id === each.id)?.show ?? each.show),
-      );
+    // A row the draft drops stops showing, so it's left out; with none left, the rows stop publishing.
+    const drafted = (config: ResolvedConfig) => {
+      const kept = anonymous.flatMap((each) => {
+        const row = config.private.anonymousRows.find((drafted) => drafted.id === each.id);
+        return row === undefined ? [] : [row.show];
+      });
+      return kept.length === 0 ? "Not published" : levels(kept);
+    };
     row(
       "data",
       `Private project ${listed(anonymous.map((each) => String(each.number)))}`,

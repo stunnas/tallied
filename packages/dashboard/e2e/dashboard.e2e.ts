@@ -3349,7 +3349,9 @@ test.describe("Settings' marks and What strangers see", () => {
     await section(page, "Privacy").click();
     const count = page.getByRole("switch", { name: "Publish how many private repos" });
     await expect(count).not.toBeChecked();
+    await expect(section(page, "Privacy")).toContainText("Count not published · rows: Everything");
     await count.click();
+    await expect(section(page, "Privacy")).toContainText("Count published · rows: Everything");
     const privacy = page.getByRole("region", { name: "Privacy" });
     await expect(privacy.getByText("Waits for approval", { exact: true })).toBeVisible();
     await expect(count).toHaveAccessibleDescription("Waits for approval");
@@ -3358,8 +3360,7 @@ test.describe("Settings' marks and What strangers see", () => {
     ).toHaveCount(1);
     await page.getByRole("button", { name: "Where it shows: Publish how many private repos" }).click();
     const panel = page.getByRole("dialog", { name: "Where it shows: Publish how many private repos" });
-    await expect(panel).toContainText("How many private repos: Not published");
-    await expect(panel).toContainText("Published");
+    await expect(panel).toContainText(/How many private repos: Not published\s*→\s*becomes Published/);
     await page.keyboard.press("Escape");
     // What strangers see marks the count's row in each output it reaches.
     await section(page, "What strangers see").click();
@@ -3380,6 +3381,37 @@ test.describe("Settings' marks and What strangers see", () => {
     expect(body).toContain("### Waits for approval after merge\n\n- Publish how many private repos: turned on");
     const commit = asked.saves.find((call) => call.method === "PUT")?.body as { content: string };
     expect(Buffer.from(commit.content, "base64").toString("utf8")).toContain("showCount: true");
+  });
+
+  test("Privacy: the rows' level lowered shows less, read with its toggle, and Review names each project", async ({
+    page,
+  }) => {
+    // tallied.yml with one anonymous row on the default level, and a site whose last publish approved it at Everything.
+    const id = "R_kgDOanon01";
+    await signIn(page, {
+      body: `${TALLIED_YML}private:\n  anonymousRows:\n    - id: ${id}\n      number: 1\n`,
+    });
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      await route.fulfill({
+        json: { ...file, settings: { ...file.settings, anonymousRows: [{ id, number: 1, show: "everything" }] } },
+      });
+    });
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Privacy").click();
+    await page.getByRole("radio", { name: "Counts" }).click();
+    const level = page.getByRole("radiogroup", { name: "Private projects show" });
+    await expect(level).toHaveAccessibleDescription("Shows less");
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: "1 change" });
+    // The project's own row, inside the change's row.
+    const project = summary.getByRole("listitem").filter({ hasText: "Private project 1:" }).last();
+    await expect(project).toContainText("Private project 1: Everything to Counts, lowered");
+    await expect(project).toContainText("Shows less");
+    // Places only: never the row's node ID.
+    expect(await page.locator("main").textContent()).not.toContain(id);
   });
 
   test("Privacy: the rows' level, with no anonymous rows yet, changes the file but nothing shown", async ({ page }) => {
@@ -3404,7 +3436,10 @@ test.describe("Settings' marks and What strangers see", () => {
     await section(page, "Privacy").click();
     const privacy = page.getByRole("region", { name: "Privacy" });
     await expect(privacy).toContainText("Totals");
-    await expect(privacy.getByText("Not published", { exact: true })).toHaveCount(2);
+    await expect(privacy.getByText("Count not published", { exact: true })).toBeVisible();
+    // The rows' default level isn't in tallied.json.
+    await expect(privacy.getByText("Not published", { exact: true })).toHaveCount(1);
+    await expect(section(page, "Privacy")).toContainText("Count not published");
     await expect(page.getByRole("switch")).toHaveCount(0);
     await expect(page.getByRole("radio")).toHaveCount(0);
   });
@@ -3564,6 +3599,14 @@ test.describe("Settings' marks and What strangers see", () => {
       await page.getByRole("radio", { name: "Changes only" }).click();
       await expect(rowsOf(page)).toHaveCount(1);
       expect(["changes only", await axe(page)]).toEqual(["changes only", []]);
+      // The Waits for approval mark, on Privacy's count, and its Where it shows.
+      await section(page, "Privacy").click();
+      await page.getByRole("switch", { name: "Publish how many private repos" }).click();
+      await expect(page.getByText("Waits for approval", { exact: true })).toBeVisible();
+      expect(["waits", await axe(page)]).toEqual(["waits", []]);
+      await page.getByRole("button", { name: "Where it shows: Publish how many private repos" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect(["waits, where it shows", await axe(page)]).toEqual(["waits, where it shows", []]);
     });
   }
 

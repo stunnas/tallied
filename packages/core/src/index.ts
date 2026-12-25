@@ -139,6 +139,7 @@ export {
   wideningChanges,
 } from "./publish/widening.ts";
 export {
+  type AnonymousShowLevel,
   CARD_LANGUAGE_COLORS,
   CARD_LANGUAGE_LOGOS,
   CARD_LANGUAGE_MARKS,

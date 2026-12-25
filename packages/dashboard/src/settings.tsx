@@ -114,15 +114,16 @@ function undoneText(before: Shown, after: Shown, left: number): string {
   return `${what} ${left === 0 ? "Nothing more to undo." : left === 1 ? "1 more to undo." : `${left} more to undo.`}`;
 }
 
+/** The count's setting in words, the same signed in and out. */
+const countWords = (on: boolean) => (on ? "Count published" : "Count not published");
+
 /** A section's line under its name in the list: what it holds now, and for What strangers see, how many changes it marks. */
 function summary(section: Section, shown: Shown, marked: number): string {
   switch (section) {
     case "privacy":
       return shown.anonymousShow === undefined
-        ? shown.showCount
-          ? "Count published"
-          : "Count not published"
-        : `Count ${shown.showCount ? "on" : "off"} · rows: ${SHOW_LEVELS[shown.anonymousShow].toLowerCase()}`;
+        ? countWords(shown.showCount)
+        : `${countWords(shown.showCount)} · rows: ${SHOW_LEVELS[shown.anonymousShow]}`;
     case "strangers":
       return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
     case "sources":
@@ -259,8 +260,10 @@ export default function Settings({
   }, [saving]);
   // The PR this draft's text was saved as; an edit since then is a new draft to save, and the message goes.
   const saved = draft?.saved !== undefined && draft.saved.text === draft.text ? draft.saved : undefined;
+  // Whether the draft changes anything, worked out once per draft: it reads the file's text, so not on every render.
+  const dirty = useMemo(() => draft !== undefined && changed(draft), [draft]);
   const canSave =
-    draft !== undefined && session !== undefined && draft.issues.length === 0 && changed(draft) && saved === undefined;
+    draft !== undefined && session !== undefined && draft.issues.length === 0 && dirty && saved === undefined;
   const save = (from: Draft, signedIn: Session) => {
     if (saving === "saving") return;
     setSaving("saving");
@@ -395,7 +398,7 @@ export default function Settings({
               Back to editing
             </button>
           ) : null}
-          {draft === undefined || !changed(draft) ? null : (
+          {draft === undefined || !dirty ? null : (
             // Discard reads tallied.yml from GitHub again, so it shows only once there's something to discard (a change
             // to the settings, or a problem); not while saving, which would drop the PR it opens.
             <button

@@ -705,7 +705,7 @@ in the pull request's text: **Waits for approval** for a change the draft adds t
 Publish how many private repos turned on, or the rows' level raised past what's approved), **Shows more, no approval**
 for Count repos you don't own turned on, an excluded path taken off, or a privacy setting raised back to what's already
 approved, and **Shows less** for the opposite; lines in shared commits, the time zone and the hour get none. **Privacy**
-holds Private repos (always counted in totals, never named), Publish how many private repos (`private.showCount`) and
+holds Private repos (always counted in totals, never named unless you list one in `named.repos`), Publish how many private repos (`private.showCount`) and
 Private projects show (`private.anonymousShow`, what each "Private project N" row shows unless it sets its own).
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.

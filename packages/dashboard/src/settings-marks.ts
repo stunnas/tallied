@@ -2,25 +2,28 @@
 //
 // - Waits for approval: a change core's widening rule holds (packages/core's widening.ts, the code the run uses),
 //   against the approved settings in the deployed tallied.json. Only the draft's own: a change already in tallied.yml
-//   as opened is the Overview's Approve and run's to show. Settings' sections can't make one yet (the Privacy section
-//   brings the first), so a draft edited outside Settings' controls is the only way here until then.
-// - Shows more, no approval: a change that shows more and that the run publishes without asking. Of Settings' settings,
-//   Count repos you don't own turned on, and an excluded path taken off, which counts its lines again.
+//   as opened is the Overview's Approve and run's to show. Of Settings' controls, Privacy's make these: the count
+//   turned on, or a private project's level raised, past what's approved; the other widening kinds come only from a
+//   draft edited outside Settings' controls so far.
+// - Shows more, no approval: a change that shows more and that the run publishes without asking. Count repos you don't
+//   own turned on, an excluded path taken off, which counts its lines again, and Privacy's count or a project's level
+//   raised back up to what's approved.
 // - Shows less: a change that shows less, published on the next run; past days' files stay where they were published.
-//   Count repos you don't own turned off, and an excluded path added.
+//   Count repos you don't own turned off, an excluded path added, and Privacy's count or a project's level lowered
+//   from what the run publishes now.
 //
 // Lines in shared commits, the time zone and the publishing hour get none: they change how or when your own work is
 // counted, not what's shown. Each mark names its setting by place, as Settings names it, never by a node ID or a
 // private repo's name, so Review and save and Save's PR text can show it.
 import {
   ANONYMOUS_SHOW_LEVELS,
+  type AnonymousShowLevel,
   type ApprovedSettings,
+  narrowToApproved,
   type ResolvedConfig,
   type WideningChange,
   wideningChanges,
 } from "@tallied/core";
-
-type AnonymousShowLevel = ResolvedConfig["private"]["anonymousRows"][number]["show"];
 
 import type { Draft } from "./settings-draft.ts";
 import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
@@ -51,7 +54,7 @@ export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
   less: "Past days' files keep what they published, in the tallied branch's history and wherever they were copied.",
 };
 
-/** The settings a mark can be on: Settings' own, and each of core's widening kinds, which Settings doesn't edit yet. */
+/** The settings a mark can be on: Settings' own, and each of core's widening kinds, of which Settings edits the count and the rows' level so far. */
 export type MarkedSetting = "countReposYouDontOwn" | "exclude" | WideningChange["kind"];
 
 /** One marked change: its mark, the setting it's on, and what it does in words, by place only. */
@@ -77,33 +80,33 @@ export function waitingMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
 }
 
 /**
- * The changes that show more or less without approval, from Settings' own settings. A privacy change that shows more
- * is one only up to what's approved: past it, core's rule holds it and waitingMarks marks it instead.
+ * The changes that show more or less without approval, from Settings' own settings. Privacy's are worked out from
+ * what the run would publish (narrowed to what's approved), so a change past that, which core's rule holds and
+ * waitingMarks marks, isn't counted here, and nor is a change still waiting in the file as opened.
  */
 export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, approved: ApprovedSettings): Mark[] {
   const marks: Mark[] = [];
-  if (opened.private.showCount !== draft.private.showCount) {
-    if (!draft.private.showCount)
-      marks.push({
-        kind: "less",
-        setting: "show-count",
-        text: `${NAMES.showCount}: turned off, the count stops publishing`,
-      });
-    else if (approved.showCount)
-      marks.push({ kind: "more", setting: "show-count", text: `${NAMES.showCount}: turned on, as already approved` });
-  }
-  // Each anonymous row whose level moves: down shows less; up to a level already approved for it shows more.
-  const levelWas = new Map(opened.private.anonymousRows.map((row) => [row.id, row.show]));
-  const allowed = new Map(approved.anonymousRows.map((row) => [row.id, row.show]));
-  for (const row of draft.private.anonymousRows) {
+  // Privacy by what the run would publish: each config narrowed to the approved settings, core's own rule, so a change
+  // that's still waiting in the file as opened isn't counted as published, before or after.
+  const published = narrowToApproved(opened, approved);
+  const next = narrowToApproved(draft, approved);
+  if (published.private.showCount !== next.private.showCount)
+    marks.push(
+      next.private.showCount
+        ? { kind: "more", setting: "show-count", text: `${NAMES.showCount}: turned on, as already approved` }
+        : { kind: "less", setting: "show-count", text: `${NAMES.showCount}: turned off, the count stops publishing` },
+    );
+  // Each published row whose published level moves: down shows less, up (only ever to what's approved) shows more.
+  const levelWas = new Map(published.private.anonymousRows.map((row) => [row.id, row.show]));
+  for (const row of next.private.anonymousRows) {
     const before = levelWas.get(row.id);
     if (before === undefined || before === row.show) continue;
     const words = `Private project ${row.number}: ${SHOW_LEVELS[before]} to ${SHOW_LEVELS[row.show]}`;
-    const cap = allowed.get(row.id);
-    if (rank(row.show) < rank(before))
-      marks.push({ kind: "less", setting: "anonymous-show", text: `${words}, lowered` });
-    else if (cap !== undefined && rank(row.show) <= rank(cap))
-      marks.push({ kind: "more", setting: "anonymous-show", text: `${words}, as already approved` });
+    marks.push(
+      rank(row.show) < rank(before)
+        ? { kind: "less", setting: "anonymous-show", text: `${words}, lowered` }
+        : { kind: "more", setting: "anonymous-show", text: `${words}, as already approved` },
+    );
   }
   if (opened.countReposYouDontOwn !== draft.countReposYouDontOwn) {
     marks.push(

@@ -1,8 +1,6 @@
 // The words Settings shows its settings in, shared by its sections (settings-sections.tsx) and Review and save's
 // summary of what changes (settings-summary.ts), so the two always say the same.
-import { DEFAULTS, hourLabel, type ResolvedConfig } from "@tallied/core";
-
-type AnonymousShowLevel = ResolvedConfig["private"]["anonymousRows"][number]["show"];
+import { type AnonymousShowLevel, DEFAULTS, hourLabel, type ResolvedConfig } from "@tallied/core";
 
 /** Each setting's name, as its row in Settings shows it. */
 export const NAMES = {

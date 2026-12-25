@@ -156,13 +156,15 @@ describe("ungatedMarks, privacy", () => {
   });
 
   test("the count turned off shows less; turned on waits, or shows more where it's already approved", () => {
-    expect(ungatedMarks(withCount(true), withCount(false), approved).map((mark) => mark.kind)).toEqual(["less"]);
+    const countApproved = { ...approved, showCount: true };
+    expect(ungatedMarks(withCount(true), withCount(false), countApproved).map((mark) => mark.kind)).toEqual(["less"]);
+    // On in the file but never approved, so never published: turning it off changes nothing strangers see.
+    expect(ungatedMarks(withCount(true), withCount(false), approved)).toEqual([]);
     // Not approved: core holds it, so it isn't marked here (waitingMarks marks it).
     expect(ungatedMarks(withCount(false), withCount(true), approved)).toEqual([]);
     expect(waitingMarks(withCount(false), withCount(true), approved).map((mark) => mark.setting)).toEqual([
       "show-count",
     ]);
-    const countApproved = { ...approved, showCount: true };
     expect(ungatedMarks(withCount(false), withCount(true), countApproved).map((mark) => mark.kind)).toEqual(["more"]);
     expect(waitingMarks(withCount(false), withCount(true), countApproved)).toEqual([]);
   });
@@ -174,10 +176,23 @@ describe("ungatedMarks, privacy", () => {
     ]);
     expect(ungatedMarks(row("counts"), row("lines"), at("everything")).map((m) => m.kind)).toEqual(["more"]);
     expect(waitingMarks(row("counts"), row("lines"), at("everything"))).toEqual([]);
-    expect(ungatedMarks(row("counts"), row("everything"), at("lines"))).toEqual([]);
+    // Past what's approved: the run publishes it up to Lines without asking, and holds the rest for approval.
+    expect(ungatedMarks(row("counts"), row("everything"), at("lines")).map((m) => [m.kind, m.text])).toEqual([
+      ["more", "Private project 4: Counts to Lines, as already approved"],
+    ]);
     expect(waitingMarks(row("counts"), row("everything"), at("lines")).map((m) => m.setting)).toEqual([
       "anonymous-show",
     ]);
+  });
+
+  test("by what the run publishes: a row above its approved level, lowered but still above it, changes nothing", () => {
+    const at = (show: "counts" | "lines" | "everything") => publish(collected([], []), row(show)).settings;
+    // Opened at Everything, approved at Counts: the run publishes Counts, and still does at Lines.
+    expect(ungatedMarks(row("everything"), row("lines"), at("counts"))).toEqual([]);
+    // A row never approved isn't published at all, so moving it marks nothing here.
+    expect(ungatedMarks(row("everything"), row("counts"), approved)).toEqual([]);
+    // A row new in the draft waits (core's anonymous-row), and isn't marked here.
+    expect(ungatedMarks(base, row("counts"), approved)).toEqual([]);
   });
 });
 

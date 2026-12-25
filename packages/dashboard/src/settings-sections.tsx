@@ -189,7 +189,9 @@ export function Privacy({
   const level = shown.anonymousShow;
   return (
     <>
-      <Lead>How much of your private work shows. A change that shows more waits for a run you approve.</Lead>
+      <Lead>
+        How much of your private work shows. A change that shows more than you've approved waits for a run you approve.
+      </Lead>
       <Row
         name={NAMES.privateDefault}
         about="Counted in every total. They never appear by name unless you name them."
@@ -199,7 +201,7 @@ export function Privacy({
       </Row>
       <Row
         name={NAMES.showCount}
-        about="A count of 1 or 2 points at specific projects. Turned on, the next run publishes without it until you approve the run."
+        about="A count of 1 or 2 points at specific projects. Turned on, unless you've approved it before, the next run publishes without it until you approve the run."
         yaml="private.showCount"
         marks={<MarksFor name={NAMES.showCount} setting="show-count" marking={marking} />}
       >
@@ -212,7 +214,7 @@ export function Privacy({
           />
         ) : (
           // Signed out, the published setting as text, as the other sections show theirs.
-          <span className="type-label">{shown.showCount ? "Published" : NOT_PUBLISHED}</span>
+          <span className="type-label">{shown.showCount ? "Count published" : "Count not published"}</span>
         )}
       </Row>
       <Row
@@ -229,6 +231,7 @@ export function Privacy({
             value={level}
             options={["counts", "lines", "everything"] as const}
             disabled={!shown.editable}
+            describedBy={describedBy(marking, "anonymous-show")}
             onChange={(value) => onEdit([{ path: ["private", "anonymousShow"], value }])}
             className="segment-track inline-flex gap-1 justify-self-start rounded-full p-1"
           >

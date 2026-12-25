@@ -106,7 +106,7 @@ const foldedText = (count: number) => (count === 1 ? "1 unchanged line" : `${cou
 
 /**
  * Every change in one list (settings-review-items.ts): each setting Settings shows that the draft changes, as it was
- * and as it will be, with its mark beside it; then each change that waits for approval that no section shows yet;
+ * and as it will be, with its mark beside it; then each change that waits for approval on a setting no row shows;
  * then what each mark means.
  */
 function Summary({ review }: { readonly review: ReviewItems }) {
@@ -139,6 +139,17 @@ function Summary({ review }: { readonly review: ReviewItems }) {
               {item.kinds.map((kind) => (
                 <MarkChip key={kind} kind={kind} />
               ))}
+              {item.projects.length === 0 ? null : (
+                // Each private project the change moves, with its own mark.
+                <ul className="flex w-full flex-col gap-2 pl-5">
+                  {item.projects.map((mark) => (
+                    <li key={mark.text} className="flex flex-wrap items-center gap-3 type-label">
+                      <span className="min-w-0 break-words">{mark.text}</span>
+                      <MarkChip kind={mark.kind} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ),
         )}

@@ -284,7 +284,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             kind: "p",
-            text: "Settings › Privacy turns on publishing how many private repos you have, and sets what each Private project row shows. Turning the count on, or raising the rows' level past what you approved, waits for your approval; turning either down shows less on the next run.",
+            text: "Settings › Privacy turns on publishing how many private repos you have, and sets what each Private project row shows. Turning the count on, or raising a row's level, past what you approved waits for your approval; back up to what's approved, it shows more without asking. Turning either down shows less on the next run, the rows' level once a row follows it.",
           },
         ],
       },
@@ -417,6 +417,10 @@ export const TOPICS: readonly Topic[] = [
           },
           { kind: "code", file: "tallied.yml", text: "named:\n  repos: [R_kgDOBBBBBB] # a placeholder node ID" },
           { kind: "p", text: "To find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`." },
+          {
+            kind: "p",
+            text: "Settings › Privacy turns on publishing how many private repos you have, and sets what each Private project row shows, or change them in tallied.yml under `private`.",
+          },
         ],
       },
       {

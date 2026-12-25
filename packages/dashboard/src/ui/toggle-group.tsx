@@ -12,6 +12,7 @@ export function ToggleGroup<T extends string>({
   children,
   className = "",
   disabled = false,
+  describedBy,
 }: {
   /** The group's name for a screen reader. */
   readonly label: string;
@@ -23,11 +24,14 @@ export function ToggleGroup<T extends string>({
   readonly className?: string;
   /** Shows the chosen value without letting it change: still announced, as disabled radios. */
   readonly disabled?: boolean;
+  /** The id of what describes the group beyond its name, such as the marks its change gets. */
+  readonly describedBy?: string | undefined;
 }) {
   return (
     <Primitive.Root
       type="single"
       aria-label={label}
+      aria-describedby={describedBy}
       value={value}
       disabled={disabled}
       // A pill already chosen stays chosen: there's always one.
