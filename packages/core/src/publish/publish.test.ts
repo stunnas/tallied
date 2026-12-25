@@ -116,6 +116,12 @@ describe("publish counts private work in full", () => {
     expect(file).not.toHaveProperty("months");
     expect(file.settings).not.toHaveProperty("privateDetail");
     expect(file.settings.anonymousRows).toEqual([{ id: ID.anon, number: 1, show: "everything" }]);
+    expect(file.settings.retiredNumbers).toEqual([]);
+  });
+
+  test("the settings carry the retired numbers, so the next run holds the config to them", () => {
+    const retired = config({ private: { ...EXPOSE.private, retiredNumbers: [2, 5] } });
+    expect(publish(collected(REPOS, DAYS), retired).settings.retiredNumbers).toEqual([2, 5]);
   });
 });
 

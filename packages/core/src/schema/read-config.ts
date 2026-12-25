@@ -51,6 +51,7 @@ function meaningIssues(config: Config): Issue[] {
       {
         sources: config.sources.map((s) => s.label),
         anonymousRows: config.private?.anonymousRows ?? [],
+        retiredNumbers: config.private?.retiredNumbers ?? [],
         namedRepos: config.named?.repos ?? [],
         namedOwners: config.named?.owners ?? [],
       },
@@ -58,6 +59,7 @@ function meaningIssues(config: Config): Issue[] {
         source: (i) => pointer("sources", i, "label"),
         anonymousRow: (i) => pointer("private", "anonymousRows", i, "id"),
         anonymousNumber: (i) => pointer("private", "anonymousRows", i, "number"),
+        retiredNumber: (i) => pointer("private", "retiredNumbers", i),
         namedRepo: (i) => pointer("named", "repos", i),
         namedOwner: (i) => pointer("named", "owners", i),
       },

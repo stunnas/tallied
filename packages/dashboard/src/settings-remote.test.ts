@@ -17,8 +17,8 @@ function github(answer: () => Response | Promise<Response>) {
 
 describe("reading tallied.yml from GitHub", () => {
   test("asks api.github.com for this repo's tallied.yml with the token, and returns its text", async () => {
-    const gh = github(() => new Response("schemaVersion: 0.10.0\n"));
-    expect(await remoteConfig(SITE, TOKEN, gh.fetcher)).toEqual({ ok: true, text: "schemaVersion: 0.10.0\n" });
+    const gh = github(() => new Response("schemaVersion: 0.11.0\n"));
+    expect(await remoteConfig(SITE, TOKEN, gh.fetcher)).toEqual({ ok: true, text: "schemaVersion: 0.11.0\n" });
     expect(gh.asked[0]?.url).toBe("https://api.github.com/repos/octo-cat/stats/contents/tallied.yml");
     const headers = gh.asked[0]?.init?.headers as Record<string, string>;
     expect(headers.authorization).toBe(`Bearer ${TOKEN}`);

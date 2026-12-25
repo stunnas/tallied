@@ -146,6 +146,33 @@ describe("readRun and the widening gate", () => {
   });
 });
 
+describe("readRun and anonymous row numbers", () => {
+  const ROW = "R_kgDOrow001";
+  const withRow = config(`private:\n  anonymousRows:\n    - id: ${ROW}\n      number: 1`);
+
+  test("a published row removed without retiring its number is refused, even on an approved run", async () => {
+    const result = await run(withRow, { approveWidening: true });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    const approved = JSON.parse(result.files[0]?.text ?? "{}").settings;
+    for (const approveWidening of [false, true]) {
+      const removed = await run(config(), { approved, approveWidening });
+      expect(removed.ok ? [] : removed.problems).toEqual([
+        "stats/tallied.yml /private/retiredNumbers: is missing 1: an earlier publish showed that row, so once it's " +
+          "removed its number goes here",
+      ]);
+    }
+  });
+
+  test("retiring the number publishes, and the data file keeps it for the next run", async () => {
+    const first = await run(withRow, { approveWidening: true });
+    if (!first.ok) throw new Error(first.problems.join("\n"));
+    const approved = JSON.parse(first.files[0]?.text ?? "{}").settings;
+    const retired = await run(config("private:\n  retiredNumbers: [1]"), { approved });
+    if (!retired.ok) throw new Error(retired.problems.join("\n"));
+    expect(JSON.parse(retired.files[0]?.text ?? "{}").settings.retiredNumbers).toEqual([1]);
+  });
+});
+
 describe("readRun and the last publish", () => {
   const repo = { id: "R_kgDOsecret", name: "octo-cat/was-public", private: true, groups: [] };
   const lastPublish = {

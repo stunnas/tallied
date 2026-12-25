@@ -85,6 +85,7 @@ describe("the profile card from a data file", () => {
         sources: [],
         groups: [],
         anonymousRows: [],
+        retiredNumbers: [],
         namedRepos: [],
         namedOwners: [],
         showCount: false,

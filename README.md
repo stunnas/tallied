@@ -420,6 +420,11 @@ can't be left out yet, since every token can read all public repos. Repos no sou
   or review times, outcomes, comments or sizes, before 0.8.0 none published releases or test lines, and before 0.9.0
   none published subject or session lengths, so check each
   row's `show` before approving the first run after updating. Opting a repo in publishes its whole history.
+- A row's number is never used again once a publish has shown it. Removing the row moves its number to
+  `private.retiredNumbers` (from schema version 0.11.0), and no row may take a retired number, so a later repo's
+  figures can't be read as the removed one's in the `tallied` branch's older files. The run holds `tallied.yml` to the
+  last publish: it stops, approved or not, when a number that publish showed is now another repo's, is gone from both
+  the rows and the list, or a retired number is taken off the list.
 - Every other private repo has no row of its own.
 - When a repo's visibility changes on GitHub, the next run says so in the file's `visibility` (from schema version
   0.10.0; the first run after updating to it lists nothing, as it can't read the older file). A repo that was "Private

@@ -28,6 +28,7 @@ import {
   leakTest,
   MAX_DATA_FILE_BYTES,
   narrowToApproved,
+  numberReuseIssues,
   type OutputFile,
   publish,
   type ResolvedConfig,
@@ -135,6 +136,9 @@ export function publishingConfig(
 export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
   const parsed = readConfig(input.configText);
   if (!parsed.ok) return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
+  // A number an earlier publish used stays on its repo or retired, whether or not this run approves (publish/numbers.ts).
+  const reused = numberReuseIssues(parsed.value, input.approved);
+  if (reused.length > 0) return { ok: false, problems: reused.map((issue) => configProblem(input.configName, issue)) };
   const changes = wideningChanges(parsed.value, input.approved);
   const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected: Collected = {

@@ -279,6 +279,9 @@ level publish more (the Tallied README's "Private work" lists which versions did
 `show` first. An update can also add something to the file that no setting gates (the CHANGELOG's "Update" for that
 version says what).
 
+**Removing an anonymous row** retires its number: add it to `private.retiredNumbers` in the same change. A run stops
+if a number a publish has shown goes to another repo or leaves both lists.
+
 ## Keeping it safe
 
 - **The leak test.** Before anything is uploaded, the `read` job checks everything it would publish, job summary

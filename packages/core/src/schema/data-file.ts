@@ -256,6 +256,11 @@ const ApprovedSettings = Type.Object(
       Type.Object({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }),
       { maxItems: 500 },
     ),
+    retiredNumbers: Type.Array(AnonymousNumber, {
+      maxItems: 500,
+      description:
+        "Removed anonymous rows' numbers, which no row may use again; the next run refuses a config without one.",
+    }),
     namedRepos: Type.Array(RepoNodeId, { maxItems: 500 }),
     namedOwners: Type.Array(OwnerLogin, { maxItems: 100 }),
     showCount: Type.Boolean(),

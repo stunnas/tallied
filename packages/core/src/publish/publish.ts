@@ -142,6 +142,7 @@ export function publish(collected: Collected, config: ResolvedConfig, last?: Las
       sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
       anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
+      retiredNumbers: [...config.private.retiredNumbers],
       namedRepos: [...config.named.repos],
       namedOwners: [...config.named.owners],
       showCount: config.private.showCount,
