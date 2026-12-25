@@ -646,8 +646,10 @@ approved settings are the `settings` of the `tallied.json` deployed to Pages, wh
 Pages API (`baseline.ts`, with `pages: read`) and reads as untrusted input: it can only narrow the config, never add to
 it. Its anonymous row numbers also hold `tallied.yml` to them (`packages/core/src/publish/numbers.ts`), so a file
 someone else deployed could stop every run, approved ones too; the run then says the numbers come from the deployed
-file. To get past it, protect the Pages site, add the numbers the refusal names to `private.retiredNumbers`
-(giving any of your rows a forged entry took a new number), and run again: that run's publish replaces the file. Until a change is approved, each run publishes with the config narrowed to the approved settings and lists what's
+file. To get past it, protect the Pages site, add every number the refusal names to `private.retiredNumbers`, and
+give a new number to each of your rows it names. Then start a run with "Approve waiting changes" ticked: its publish
+replaces the file and brings back anything the forged file held back.
+Until a change is approved, each run publishes with the config narrowed to the approved settings and lists what's
 waiting in its job summary, by its place in `tallied.yml` (the Split card, which has no setting, by `/cards`), never
 by an ID or login. A first setup, with no Pages site or
 no `tallied.json` yet, has nothing approved, so it collects nothing until its owner approves the sources. A baseline

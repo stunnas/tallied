@@ -62,9 +62,19 @@ describe("numberReuseIssues", () => {
     expect(issues).toEqual([
       {
         path: "/private/anonymousRows/0/number",
-        message: "was another repo's row in an earlier publish; a number stays on its repo, so use a new one",
+        message: "is 1, another repo's row in an earlier publish: give this row a new number and retire 1",
       },
     ]);
+  });
+
+  test("doing what the messages say clears them in one go, as when a forged file took a row's number", () => {
+    const forged = approved([{ id: B, number: 1 }], [7]);
+    const issues = numberReuseIssues(config([{ id: A, number: 1 }]), forged);
+    expect(issues.map((issue) => issue.message)).toEqual([
+      "is missing 7, which an earlier publish retired; a retired number stays on the list",
+      "is 1, another repo's row in an earlier publish: give this row a new number and retire 1",
+    ]);
+    expect(numberReuseIssues(config([{ id: A, number: 2 }], [1, 7]), forged)).toEqual([]);
   });
 
   test("a repo given a new number leaves its old one to retire", () => {

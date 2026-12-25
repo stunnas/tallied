@@ -40,7 +40,7 @@ export function numberReuseIssues(config: ResolvedConfig, approved: ApprovedSett
           }
         : {
             path: pointer("private", "anonymousRows", now.index, "number"),
-            message: "was another repo's row in an earlier publish; a number stays on its repo, so use a new one",
+            message: `is ${row.number}, another repo's row in an earlier publish: give this row a new number and retire ${row.number}`,
           },
     );
   }
