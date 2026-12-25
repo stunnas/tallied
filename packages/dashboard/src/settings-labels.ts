@@ -21,6 +21,9 @@ export const SHOW_LEVELS: Readonly<Record<AnonymousShowLevel, string>> = {
   everything: "Everything",
 };
 
+/** The count of private repos in words, the same in the section list and signed out. */
+export const countWords = (on: boolean) => (on ? "Count published" : "Count not published");
+
 /** One excluded path, as the summary names it; `n` numbers it, as its field in Settings is named. */
 export const excludedPath = (n?: number) => (n === undefined ? "Excluded path" : `Excluded path ${n}`);
 

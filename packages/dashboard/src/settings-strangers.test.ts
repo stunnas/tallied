@@ -166,7 +166,7 @@ describe("strangers, a Private project row after you save", () => {
 
   test("a row the draft drops stops publishing", () => {
     const seen = strangers(withRow, editDraft(opened(), [{ path: ["private", "anonymousRows"] }]));
-    expect(projectRow(seen)).toMatchObject({ now: "Everything", after: "Not published" });
+    expect(projectRow(seen)).toMatchObject({ now: "Everything", after: "Not published", marks: ["less"] });
   });
 });
 

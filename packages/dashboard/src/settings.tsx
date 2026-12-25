@@ -30,7 +30,7 @@ import {
   type Shown,
   undoDraft,
 } from "./settings-draft.ts";
-import { hourText, SHOW_LEVELS } from "./settings-labels.ts";
+import { countWords, hourText, SHOW_LEVELS } from "./settings-labels.ts";
 import { marksOf, newMarksText } from "./settings-marks.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
@@ -113,9 +113,6 @@ function undoneText(before: Shown, after: Shown, left: number): string {
   const what = back.length === 0 ? "Undid the last edit." : `Undid: ${back.join(", ")}.`;
   return `${what} ${left === 0 ? "Nothing more to undo." : left === 1 ? "1 more to undo." : `${left} more to undo.`}`;
 }
-
-/** The count's setting in words, the same signed in and out. */
-const countWords = (on: boolean) => (on ? "Count published" : "Count not published");
 
 /** A section's line under its name in the list: what it holds now, and for What strangers see, how many changes it marks. */
 function summary(section: Section, shown: Shown, marked: number): string {
@@ -358,6 +355,7 @@ export default function Settings({
           </h1>
           <DraftStatus
             draft={draft}
+            dirty={dirty}
             signedIn={session !== undefined}
             reading={reading === "reading"}
             saving={saving === "saving"}
@@ -579,17 +577,19 @@ export default function Settings({
 /** The line under the heading: what the page shows, and whether the draft has changed. */
 function DraftStatus({
   draft,
+  dirty,
   signedIn,
   reading,
   saving,
 }: {
   readonly draft: Draft | undefined;
+  /** Whether the draft changes anything, which Settings works out once per draft. */
+  readonly dirty: boolean;
   readonly signedIn: boolean;
   readonly reading: boolean;
   /** Whether the draft is being saved: said here, in the status line, so a screen reader hears it. */
   readonly saving: boolean;
 }) {
-  const dirty = useMemo(() => draft !== undefined && changed(draft), [draft]);
   const text =
     draft === undefined
       ? reading

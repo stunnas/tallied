@@ -3412,6 +3412,11 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(project).toContainText("Shows less");
     // Places only: never the row's node ID.
     expect(await page.locator("main").textContent()).not.toContain(id);
+    // The nested list of projects passes axe.
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
   });
 
   test("Privacy: the rows' level, with no anonymous rows yet, changes the file but nothing shown", async ({ page }) => {

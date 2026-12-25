@@ -193,6 +193,14 @@ describe("ungatedMarks, privacy", () => {
     expect(ungatedMarks(row("everything"), row("counts"), approved)).toEqual([]);
     // A row new in the draft waits (core's anonymous-row), and isn't marked here.
     expect(ungatedMarks(base, row("counts"), approved)).toEqual([]);
+    // Above its approved level and lowered below it: the words start from what the run publishes now.
+    expect(ungatedMarks(row("everything"), row("counts"), at("lines")).map((m) => [m.kind, m.text])).toEqual([
+      ["less", "Private project 4: Lines to Counts, lowered"],
+    ]);
+    // A published row the draft drops stops showing.
+    expect(ungatedMarks(row("lines"), base, at("lines")).map((m) => [m.kind, m.setting, m.text])).toEqual([
+      ["less", "anonymous-row", "Private project 4: no longer shown"],
+    ]);
   });
 });
 

@@ -15,7 +15,8 @@ by `bun run release` from its commits.
 
 - Settings' **Privacy** section: **Publish how many private repos** (`private.showCount`) and **Private projects show**
   (`private.anonymousShow`), with Private repos shown as always counted in totals. Turning the count on, or raising the
-  rows' level past what's approved, is marked Waits for approval, and Review and save marks it on its own row
+  rows' level past what's approved, is marked Waits for approval, and Review and save marks it on its own row, with
+  each Private project the rows' level moves listed under it with its own mark
 
 ## v0.14.0
 

@@ -11,6 +11,7 @@ import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
 import {
   COAUTHORED_LABELS,
+  countWords,
   excludedPath,
   hourText,
   NAMES,
@@ -214,7 +215,7 @@ export function Privacy({
           />
         ) : (
           // Signed out, the published setting as text, as the other sections show theirs.
-          <span className="type-label">{shown.showCount ? "Count published" : "Count not published"}</span>
+          <span className="type-label">{countWords(shown.showCount)}</span>
         )}
       </Row>
       <Row

@@ -119,6 +119,7 @@ export function editDraft(draft: Draft, edits: readonly ConfigEdit[]): Draft {
 export const changed = (draft: Draft): boolean =>
   draft.issues.length > 0 ||
   JSON.stringify(draft.config) !== JSON.stringify(draft.opened) ||
+  // The rows' default level lives in the resolved config only on each row, so with no rows it's compared as written.
   anonymousShowIn(draft) !== anonymousShowIn(openedRead(draft));
 
 /**

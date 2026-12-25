@@ -108,6 +108,11 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
         : { kind: "more", setting: "anonymous-show", text: `${words}, as already approved` },
     );
   }
+  // A published row the draft drops stops showing.
+  const kept = new Set(next.private.anonymousRows.map((row) => row.id));
+  for (const row of published.private.anonymousRows)
+    if (!kept.has(row.id))
+      marks.push({ kind: "less", setting: "anonymous-row", text: `Private project ${row.number}: no longer shown` });
   if (opened.countReposYouDontOwn !== draft.countReposYouDontOwn) {
     marks.push(
       draft.countReposYouDontOwn

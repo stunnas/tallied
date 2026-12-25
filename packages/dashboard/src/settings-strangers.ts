@@ -122,7 +122,7 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
     // A row the draft drops stops showing, so it's left out; with none left, the rows stop publishing.
     const drafted = (config: ResolvedConfig) => {
       const kept = anonymous.flatMap((each) => {
-        const row = config.private.anonymousRows.find((drafted) => drafted.id === each.id);
+        const row = config.private.anonymousRows.find((candidate) => candidate.id === each.id);
         return row === undefined ? [] : [row.show];
       });
       return kept.length === 0 ? "Not published" : levels(kept);
