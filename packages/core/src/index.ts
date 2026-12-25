@@ -165,7 +165,14 @@ export {
   type GroupDayRow,
   type RepoDayRow,
 } from "./schema/data-file.ts";
-export { ANONYMOUS_SHOW_LEVELS, GITHUB_LOGIN, MAX_ANONYMOUS_NUMBER, REPO_NODE_ID } from "./schema/fields.ts";
+export {
+  ANONYMOUS_SHOW_LEVELS,
+  anonymousLabel,
+  anonymousLabelNumber,
+  GITHUB_LOGIN,
+  MAX_ANONYMOUS_NUMBER,
+  REPO_NODE_ID,
+} from "./schema/fields.ts";
 export type { Issue, Parsed } from "./schema/issues.ts";
 export {
   LOOK_FILE_PATH,
