@@ -38,10 +38,15 @@ export const SourceSecret = Type.String({
 
 // GitHub repository node IDs only: the current form (R_...) and the legacy base64 form of "010:Repository...".
 // Owner IDs (users and orgs) don't match, and they mustn't appear: an owner ID resolves publicly to its name.
+const repoNodeId = "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$";
+
 export const RepoNodeId = Type.String({
-  pattern: "^(R_[A-Za-z0-9_-]{4,64}|MDEwOlJlcG9zaXRvcnk[A-Za-z0-9+/]{1,64}={0,2})$",
+  pattern: repoNodeId,
   description: "A GitHub repository node ID. Private repos are referred to only this way.",
 });
+
+/** The same rule as a RegExp, for checking an ID before it goes into tallied.yml (Settings' anonymous rows). */
+export const REPO_NODE_ID = new RegExp(repoNodeId);
 
 const ownerLogin = "[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}";
 
