@@ -36,8 +36,8 @@ describe("reviewItems", () => {
     const waits: Mark = { kind: "waits", setting: "show-count", text: "Publish how many private repos: turned on" };
     const { items, count, kinds } = reviewItems([zone], [waits]);
     expect(items).toEqual([
-      { change: zone, kinds: [] },
-      { waiting: "Publish how many private repos: turned on", kinds: ["waits"] },
+      { change: zone, kinds: [], projects: [] },
+      { alone: "Publish how many private repos: turned on", kinds: ["waits"] },
     ]);
     expect(count).toBe(2);
     expect(kinds).toEqual(["waits"]);
@@ -45,5 +45,47 @@ describe("reviewItems", () => {
 
   test("counts at least one change, for a draft that changes nothing Settings shows", () => {
     expect(reviewItems([], [])).toEqual({ items: [], count: 1, kinds: [] });
+  });
+
+  test("a waiting change on a setting the list shows is marked on its row, not listed again", () => {
+    const count: Change = {
+      name: "Publish how many private repos",
+      from: "Not published",
+      to: "Published",
+      setting: "show-count",
+    };
+    const waits: Mark = { kind: "waits", setting: "show-count", text: "Publish how many private repos: turned on" };
+    expect(reviewItems([count], [waits])).toEqual({
+      items: [{ change: count, kinds: ["waits"], projects: [] }],
+      count: 1,
+      kinds: ["waits"],
+    });
+  });
+
+  test("the rows' level change lists each project's own mark beneath it, which one chip would merge", () => {
+    const level: Change = { name: "Private projects show", from: "Lines", to: "Everything", setting: "anonymous-show" };
+    const raised: Mark = {
+      kind: "waits",
+      setting: "anonymous-show",
+      text: "Private project 2: raised from Lines to Everything",
+    };
+    const lowered: Mark = {
+      kind: "less",
+      setting: "anonymous-show",
+      text: "Private project 5: Everything to Counts, lowered",
+    };
+    const { items, count } = reviewItems([level], [raised, lowered]);
+    expect(items).toEqual([{ change: level, kinds: ["waits", "less"], projects: [raised, lowered] }]);
+    // Each project is listed under the change, not as a change of its own.
+    expect(count).toBe(1);
+  });
+
+  test("a private project the draft drops gets a row of its own, with its Shows less", () => {
+    const dropped: Mark = { kind: "less", setting: "anonymous-row", text: "Private project 3: no longer shown" };
+    expect(reviewItems([], [dropped])).toEqual({
+      items: [{ alone: "Private project 3: no longer shown", kinds: ["less"] }],
+      count: 1,
+      kinds: ["less"],
+    });
   });
 });

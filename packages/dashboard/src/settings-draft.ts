@@ -5,7 +5,14 @@
 // reader the run uses. The draft lasts across the dashboard's pages and a reload: app.tsx keeps it in this tab's
 // session storage (settings-store.ts), from which reopenDraft opens it again. Discard, signing out or closing the tab
 // drops it; a duplicated tab copies it, as settings-store.ts says. Each edit keeps the text before it, so Undo can step back, until Save or Discard.
-import type { DataFile, Issue, ResolvedConfig } from "@tallied/core";
+import {
+  ANONYMOUS_SHOW_LEVELS,
+  type AnonymousShowLevel,
+  type DataFile,
+  DEFAULTS,
+  type Issue,
+  type ResolvedConfig,
+} from "@tallied/core";
 // Straight from their files, not core's index, so tallied.yml's reader and the YAML library it brings go in
 // settings.js only: through the index, the build would put them in the script every page loads.
 import { type ConfigEdit, editConfig, valueAt } from "@tallied/core/edit-config";
@@ -106,10 +113,14 @@ export function editDraft(draft: Draft, edits: readonly ConfigEdit[]): Draft {
 
 /**
  * Whether the draft changes any setting from the file as opened, or has problems. Settings are compared, not text, so
- * a switch turned off and on again is no change even where the file now spells out the default.
+ * a switch turned off and on again is no change even where the file now spells out the default; the rows' default
+ * level is compared too, which the resolved settings carry only on each row.
  */
 export const changed = (draft: Draft): boolean =>
-  draft.issues.length > 0 || JSON.stringify(draft.config) !== JSON.stringify(draft.opened);
+  draft.issues.length > 0 ||
+  JSON.stringify(draft.config) !== JSON.stringify(draft.opened) ||
+  // The rows' default level lives in the resolved config only on each row, so with no rows it's compared as written.
+  anonymousShowIn(draft) !== anonymousShowIn(openedRead(draft));
 
 /**
  * The settings the page shows: a draft's, or what's published, where `undefined` marks a setting the site doesn't
@@ -129,6 +140,13 @@ export interface Shown {
   readonly countReposYouDontOwn: boolean | undefined;
   readonly coAuthoredLines: ResolvedConfig["coAuthoredLines"] | undefined;
   readonly exclude: readonly string[] | undefined;
+  /** Whether the count of private repos is published: tallied.json carries it, as an approved setting. */
+  readonly showCount: boolean;
+  /**
+   * What anonymous rows show unless a row sets its own; undefined on published settings, as tallied.json carries only
+   * each approved row's own level.
+   */
+  readonly anonymousShow: AnonymousShowLevel | undefined;
 }
 
 /** What the site publishes, read-only. */
@@ -141,6 +159,8 @@ export function publishedShown(file: DataFile): Shown {
     countReposYouDontOwn: undefined,
     coAuthoredLines: undefined,
     exclude: undefined,
+    showCount: file.settings.showCount,
+    anonymousShow: undefined,
   };
 }
 
@@ -151,8 +171,11 @@ export function draftShown(draft: Draft): Shown {
 
 /** The settings as the file was opened: what Review and save's summary compares the draft's with. */
 export function openedShown(draft: Draft): Shown {
-  return shownIn({ text: draft.original, config: draft.opened, issues: [] });
+  return shownIn(openedRead(draft));
 }
+
+/** The file as opened, as a text with its settings. */
+const openedRead = (draft: Draft): Read => ({ text: draft.original, config: draft.opened, issues: [] });
 
 /** A text, with the config it resolves to (its last valid one while it has problems) and its problems. */
 type Read = Pick<Draft, "text" | "config" | "issues">;
@@ -173,7 +196,18 @@ function shownIn(draft: Read): Shown {
     countReposYouDontOwn: config.countReposYouDontOwn,
     coAuthoredLines: config.coAuthoredLines,
     exclude: listed === undefined ? [] : strings ? (listed as string[]) : config.exclude,
+    showCount: config.private.showCount,
+    anonymousShow: anonymousShowIn(draft),
   };
+}
+
+/**
+ * The default level tallied.yml sets for anonymous rows: the text's own while the run would take it, else the default
+ * the config resolves (ResolvedConfig keeps it only on each row, so a file with no rows still has one to show).
+ */
+function anonymousShowIn(draft: Read): Shown["anonymousShow"] {
+  const set = valueAt(draft.text, ["private", "anonymousShow"]);
+  return ANONYMOUS_SHOW_LEVELS.find((level) => level === set) ?? DEFAULTS.anonymousShow;
 }
 
 /**

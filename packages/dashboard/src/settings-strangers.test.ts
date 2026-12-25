@@ -148,6 +148,28 @@ describe("profileOutlines", () => {
   });
 });
 
+describe("strangers, a Private project row after you save", () => {
+  // A published file with one anonymous row at Everything, and a tallied.yml that has it with no level of its own.
+  const withRow = publish(collected([], []), config({ private: { anonymousRows: [{ id: ID.anon, number: 1 }] } }));
+  const opened = () => {
+    const result = openDraft(`${FILE}private:\n  anonymousRows:\n    - id: ${ID.anon}\n      number: 1\n`);
+    if (!result.ok) throw new Error("The test file should open.");
+    return result.draft;
+  };
+  const projectRow = (seen: ReturnType<typeof strangers>) => seen.rows.find((row) => row.what === "Private project 1");
+
+  test("follows the level the draft gives the row, by its node ID, and marks it", () => {
+    const seen = strangers(withRow, editDraft(opened(), [{ path: ["private", "anonymousShow"], value: "counts" }]));
+    expect(projectRow(seen)).toMatchObject({ now: "Everything", after: "Counts", marks: ["less"] });
+    expect(JSON.stringify(seen)).not.toContain(ID.anon);
+  });
+
+  test("a row the draft drops stops publishing", () => {
+    const seen = strangers(withRow, editDraft(opened(), [{ path: ["private", "anonymousRows"] }]));
+    expect(projectRow(seen)).toMatchObject({ now: "Everything", after: "Not published", marks: ["less"] });
+  });
+});
+
 describe("visibilityLine", () => {
   const file = publish(collected([], []), config());
 

@@ -1,8 +1,6 @@
 // The words Settings shows its settings in, shared by its sections (settings-sections.tsx) and Review and save's
 // summary of what changes (settings-summary.ts), so the two always say the same.
-import { DEFAULTS, hourLabel, type ResolvedConfig } from "@tallied/core";
-
-type AnonymousShowLevel = ResolvedConfig["private"]["anonymousRows"][number]["show"];
+import { type AnonymousShowLevel, DEFAULTS, hourLabel, type ResolvedConfig } from "@tallied/core";
 
 /** Each setting's name, as its row in Settings shows it. */
 export const NAMES = {
@@ -11,6 +9,9 @@ export const NAMES = {
   timezone: "Time zone",
   scheduleHour: "Publishes from",
   exclude: "Excluded paths",
+  privateDefault: "Private repos",
+  showCount: "Publish how many private repos",
+  anonymousShow: "Private projects show",
 } as const;
 
 /** Each anonymous row's show level, as Settings and What strangers see name it. */
@@ -19,6 +20,9 @@ export const SHOW_LEVELS: Readonly<Record<AnonymousShowLevel, string>> = {
   lines: "Lines",
   everything: "Everything",
 };
+
+/** The count of private repos in words, the same in the section list and signed out. */
+export const countWords = (on: boolean) => (on ? "Count published" : "Count not published");
 
 /** One excluded path, as the summary names it; `n` numbers it, as its field in Settings is named. */
 export const excludedPath = (n?: number) => (n === undefined ? "Excluded path" : `Excluded path ${n}`);

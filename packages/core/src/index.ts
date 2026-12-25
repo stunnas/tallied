@@ -139,6 +139,7 @@ export {
   wideningChanges,
 } from "./publish/widening.ts";
 export {
+  type AnonymousShowLevel,
   CARD_LANGUAGE_COLORS,
   CARD_LANGUAGE_LOGOS,
   CARD_LANGUAGE_MARKS,
@@ -163,7 +164,7 @@ export {
   type GroupDayRow,
   type RepoDayRow,
 } from "./schema/data-file.ts";
-export { GITHUB_LOGIN } from "./schema/fields.ts";
+export { ANONYMOUS_SHOW_LEVELS, GITHUB_LOGIN } from "./schema/fields.ts";
 export type { Issue, Parsed } from "./schema/issues.ts";
 export {
   LOOK_FILE_PATH,

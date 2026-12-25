@@ -9,7 +9,16 @@ import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react
 import { TOUCH } from "./classes.ts";
 import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
-import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, UNSET_HOUR, UNSET_ZONE } from "./settings-labels.ts";
+import {
+  COAUTHORED_LABELS,
+  countWords,
+  excludedPath,
+  hourText,
+  NAMES,
+  SHOW_LEVELS,
+  UNSET_HOUR,
+  UNSET_ZONE,
+} from "./settings-labels.ts";
 import { Marks } from "./settings-mark.tsx";
 import { kindsFor, type Mark, type MarkedSetting } from "./settings-marks.ts";
 import type { StrangerRow } from "./settings-strangers.ts";
@@ -162,6 +171,74 @@ export function Sources({
             <TogglePill value="none">{COAUTHORED_LABELS.none}</TogglePill>
             <TogglePill value="split">{COAUTHORED_LABELS.split}</TogglePill>
             <TogglePill value="full">{COAUTHORED_LABELS.full}</TogglePill>
+          </ToggleGroup>
+        )}
+      </Row>
+    </>
+  );
+}
+
+export function Privacy({
+  shown,
+  onEdit,
+  marking,
+}: {
+  readonly shown: Shown;
+  readonly onEdit: OnEdit;
+  readonly marking: Marking;
+}) {
+  const level = shown.anonymousShow;
+  return (
+    <>
+      <Lead>
+        How much of your private work shows. A change that shows more than you've approved waits for a run you approve.
+      </Lead>
+      <Row
+        name={NAMES.privateDefault}
+        about="Counted in every total. They never appear by name unless you name them."
+        yaml="private.default"
+      >
+        <span className="type-label">Totals</span>
+      </Row>
+      <Row
+        name={NAMES.showCount}
+        about="A count of 1 or 2 points at specific projects. Turned on, unless you've approved it before, the next run publishes without it until you approve the run."
+        yaml="private.showCount"
+        marks={<MarksFor name={NAMES.showCount} setting="show-count" marking={marking} />}
+      >
+        {shown.editable ? (
+          <Switch
+            label={NAMES.showCount}
+            checked={shown.showCount}
+            describedBy={describedBy(marking, "show-count")}
+            onChange={(on) => onEdit([{ path: ["private", "showCount"], value: on }])}
+          />
+        ) : (
+          // Signed out, the published setting as text, as the other sections show theirs.
+          <span className="type-label">{countWords(shown.showCount)}</span>
+        )}
+      </Row>
+      <Row
+        name={NAMES.anonymousShow}
+        about='What each "Private project N" row shows unless it sets its own: its counts, its lines too, or everything, its languages included. Raising it past what you approved waits for your approval.'
+        yaml="private.anonymousShow"
+        marks={<MarksFor name={NAMES.anonymousShow} setting="anonymous-show" marking={marking} />}
+      >
+        {level === undefined ? (
+          <Unknown />
+        ) : (
+          <ToggleGroup
+            label={NAMES.anonymousShow}
+            value={level}
+            options={["counts", "lines", "everything"] as const}
+            disabled={!shown.editable}
+            describedBy={describedBy(marking, "anonymous-show")}
+            onChange={(value) => onEdit([{ path: ["private", "anonymousShow"], value }])}
+            className="segment-track inline-flex gap-1 justify-self-start rounded-full p-1"
+          >
+            <TogglePill value="counts">{SHOW_LEVELS.counts}</TogglePill>
+            <TogglePill value="lines">{SHOW_LEVELS.lines}</TogglePill>
+            <TogglePill value="everything">{SHOW_LEVELS.everything}</TogglePill>
           </ToggleGroup>
         )}
       </Row>

@@ -250,7 +250,34 @@ describe("what the page shows", () => {
       countReposYouDontOwn: true,
       coAuthoredLines: "split",
       exclude: ["docs/**", "*.snap"],
+      showCount: false,
+      anonymousShow: "everything",
     });
+  });
+});
+
+describe("the privacy settings", () => {
+  test("turning the count on and setting the rows' level adds a private block, keeping the rest as written", () => {
+    const edited = editDraft(editDraft(opened(), [{ path: ["private", "showCount"], value: true }]), [
+      { path: ["private", "anonymousShow"], value: "counts" },
+    ]);
+    expect(edited.issues).toEqual([]);
+    expect(edited.text.startsWith("# My Tallied settings.")).toBe(true);
+    expect(edited.text).toContain("showCount: true");
+    expect(edited.text).toContain("anonymousShow: counts");
+    expect([draftShown(edited).showCount, draftShown(edited).anonymousShow]).toEqual([true, "counts"]);
+    expect(changed(edited)).toBe(true);
+  });
+
+  test("the rows' default level is a change even with no rows to follow it, and setting it back isn't", () => {
+    const counts = editDraft(opened(), [{ path: ["private", "anonymousShow"], value: "counts" }]);
+    expect(changed(counts)).toBe(true);
+    expect(changed(editDraft(counts, [{ path: ["private", "anonymousShow"], value: "everything" }]))).toBe(false);
+  });
+
+  test("published settings carry the count, but not the rows' default level", () => {
+    const shown = publishedShown(published());
+    expect([shown.showCount, shown.anonymousShow]).toEqual([false, undefined]);
   });
 });
 

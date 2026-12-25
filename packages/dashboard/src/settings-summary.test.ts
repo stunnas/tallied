@@ -10,6 +10,8 @@ const base: Shown = {
   countReposYouDontOwn: true,
   coAuthoredLines: "none",
   exclude: ["docs/**"],
+  showCount: false,
+  anonymousShow: "everything",
 };
 
 describe("changesBetween", () => {
@@ -88,6 +90,13 @@ describe("changesBetween", () => {
     const renamed: Shown = { ...base, sources: [{ label: "s1", secret: "TALLIED_SOURCE_9" }] };
     expect(changesBetween(base, renamed)).toEqual([
       { name: "Source 1's secret", from: "TALLIED_SOURCE_1", to: "TALLIED_SOURCE_9" },
+    ]);
+  });
+
+  test("names the privacy settings, each with the setting its mark is on", () => {
+    expect(changesBetween(base, { ...base, showCount: true, anonymousShow: "counts" })).toEqual([
+      { name: "Publish how many private repos", from: "Not published", to: "Published", setting: "show-count" },
+      { name: "Private projects show", from: "Everything", to: "Counts", setting: "anonymous-show" },
     ]);
   });
 });

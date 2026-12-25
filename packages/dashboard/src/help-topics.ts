@@ -282,6 +282,10 @@ export const TOPICS: readonly Topic[] = [
             kind: "p",
             text: "Settings marks each change as you make it: Waits for approval, Shows more, no approval (it publishes on the next run without asking), or Shows less (past days' files keep what they published). Where it shows, beside a mark, says what the change does in the data file, the cards and the dashboard, and What strangers see lists everything your page publishes, now and after you save.",
           },
+          {
+            kind: "p",
+            text: "Settings › Privacy turns on publishing how many private repos you have, and sets what each Private project row shows. Turning the count on, or raising a row's level, past what you approved waits for your approval; back up to what's approved, it shows more without asking. Turning either down shows less from the next run that publishes it; the rows' level, once a row follows it.",
+          },
         ],
       },
       {
@@ -413,6 +417,10 @@ export const TOPICS: readonly Topic[] = [
           },
           { kind: "code", file: "tallied.yml", text: "named:\n  repos: [R_kgDOBBBBBB] # a placeholder node ID" },
           { kind: "p", text: "To find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`." },
+          {
+            kind: "p",
+            text: "To publish how many private repos you have, or set what each Private project row shows, use Settings › Privacy, or `private` in tallied.yml.",
+          },
         ],
       },
       {

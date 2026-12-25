@@ -9,6 +9,15 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.15.0
+
+### Added
+
+- Settings' **Privacy** section: **Publish how many private repos** (`private.showCount`) and **Private projects show**
+  (`private.anonymousShow`), with Private repos shown as always counted in totals. Turning the count on, or raising the
+  rows' level past what's approved, is marked Waits for approval, and Review and save marks it on its own row, with
+  each Private project the rows' level moves listed under it with its own mark
+
 ## v0.14.0
 
 ### Added
