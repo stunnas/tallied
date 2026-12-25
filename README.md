@@ -767,10 +767,11 @@ them, `site-index.html`, is published at the site's root as `index.html` instead
 `dashboard/`, with a link for a browser that doesn't follow the redirect.
 
 GitHub Pages lets a browser keep a file for up to ten minutes, so the dashboard asks for what it might otherwise mix
-across releases or runs by a version in the address, which Pages ignores. `index.html` loads its scripts and style
-sheets (and its icon) as `app.js?v=…`, and every script imports the others the same way, by its build's version, so
-a file the browser kept from one release is never reused for another's address. Pages still serves whatever file is
-live, so a page left open across a release can load a newer script it hadn't fetched yet; a reload sets it right. The
+across releases or runs by a version in the address, which Pages ignores. `index.html` loads its scripts as `app.js?v=…`,
+and every script imports the others the same way, by its build's version, and it loads its style sheets and icon by a
+version of their own, so a file the browser kept from one release is never reused for another's address. Pages still
+serves whatever file is live, so a page from before a release (left open, or kept by the browser for up to ten
+minutes) can load a newer script it hadn't fetched yet; a reload sets it right. The
 cards and trophy tiles are asked for by the data file's `generatedAt`, so after a publish the page shows the cards
 that run drew beside the figures it worked out. The files that change with each run (`tallied.json`,
 `cards/look.json`, `cards/README.md`, `sign-in.json`) are checked with GitHub on every load, and the fonts and logos are

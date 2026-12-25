@@ -118,8 +118,8 @@ export async function bundle(
   const names = new Map(chunks.map((chunk) => [fileOf(chunk.path), fixed.get(chunk)] as const));
   // Each import is asked for with this build's version in its query, so a script the browser cached from one release
   // is never reused for another's address: the fixed names stay the same across releases, the version doesn't. Pages
-  // ignores the query and serves the live file, so a page left open across a release can still load a newer script
-  // it hadn't fetched yet.
+  // ignores the query and serves the live file, so a page from before a release (left open, or kept by the browser for
+  // up to ten minutes) can still load a newer script it hadn't fetched yet.
   const version = buildVersion([app, ...texts.values()]);
   const rename = (text: string) =>
     [...names].reduce(

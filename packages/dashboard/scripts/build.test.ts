@@ -365,7 +365,7 @@ describe("each release's files, by version", () => {
     expect(scripts).toHaveLength(2);
     // The page's preload of shared.js is the very address app.js imports, so it's fetched once.
     expect(new Set([...scripts, ...versionOf(app, "shared.js")]).size).toBe(1);
-    for (const sheet of ["app.css", "theme.css", "fonts.css"])
+    for (const sheet of ["app.css", "theme.css", "fonts.css", "icon.svg"])
       expect([sheet, versionOf(page, sheet).length]).toEqual([sheet, 1]);
     expect(page).not.toMatch(/(href|src)="[a-z]+\.(js|css)"/);
   });

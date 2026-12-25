@@ -14,8 +14,8 @@ by `bun run release` from its commits.
 ### Fixed
 
 - The dashboard no longer shows a card or trophy tile cached from an earlier run beside the data file's newer figures:
-  it asks for each by the time the data file was made. Its scripts, style sheets and icon are asked for by their
-  build's version, so a file a browser kept from one release, for the ten minutes Pages allows, is never reused for
+  it asks for each by the time the data file was made. Its scripts, style sheets and icon are asked for by a version
+  from their build, so a file a browser kept from one release, for the ten minutes Pages allows, is never reused for
   another's
 
 ## v0.15.0

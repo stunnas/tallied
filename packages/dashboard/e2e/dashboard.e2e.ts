@@ -316,7 +316,7 @@ test.describe("layout", () => {
         natural: img.naturalWidth,
       }));
       // Below the wide breakpoint (54rem, 864px) the narrow card; either way, never wider than it was drawn.
-      // Asked for by the data file's publish time, so a new publish always shows the cards it drew.
+      // Asked for by the time the data file was made, so a new publish always shows the cards it drew.
       const src = new URL(drawn.src);
       expect(src.pathname.endsWith(width < 864 ? "/cards/activity-narrow.svg" : "/cards/activity.svg")).toBe(true);
       const made = (await (await page.request.get("/full/tallied.json")).json()).generatedAt;

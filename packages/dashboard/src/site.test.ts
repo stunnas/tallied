@@ -46,7 +46,7 @@ describe("addresses", () => {
 });
 
 describe("published", () => {
-  test("asks for a published image by the data file's publish time, leaving the address a README links to as it is", () => {
+  test("asks for a published image by the time the data file was made, leaving the address a README links to as it is", () => {
     const page = new URL("https://octo-cat.github.io/stats/dashboard/");
     const card = cardUrl(page, "activity");
     const shown = published(card, "2026-12-25T10:10:47Z");
