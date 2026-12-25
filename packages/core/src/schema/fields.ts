@@ -90,6 +90,13 @@ export const AnonymousNumber = Type.Integer({
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.',
 });
 
+/** A removed row's number, which no row may use again. */
+export const RetiredNumber = Type.Integer({
+  minimum: 1,
+  maximum: MAX_ANONYMOUS_NUMBER,
+  description: "A removed row's N, never used again.",
+});
+
 /** What an anonymous "Private project N" row shows; each step shows everything the one before it shows. */
 export const ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"] as const;
 

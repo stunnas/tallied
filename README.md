@@ -420,6 +420,13 @@ can't be left out yet, since every token can read all public repos. Repos no sou
   or review times, outcomes, comments or sizes, before 0.8.0 none published releases or test lines, and before 0.9.0
   none published subject or session lengths, so check each
   row's `show` before approving the first run after updating. Opting a repo in publishes its whole history.
+- A row's number is never used again once a publish has shown it, so a later repo's figures can't be read as the
+  removed one's in the `tallied` branch's older files. When you remove the row, add its number to
+  `private.retiredNumbers` in the same change (from schema version 0.11.0); no row may take a retired number. When the
+  run can read the last publish, it holds `tallied.yml` to it and stops, approved or not, when a number that publish
+  showed is now another repo's, is gone from both the rows and the list, or a retired number is taken off the list. An
+  approving run that can't read the last publish (the first after an update that changes the version, or while the
+  site can't be reached) has nothing to check against, so check `private.retiredNumbers` before approving one.
 - Every other private repo has no row of its own.
 - When a repo's visibility changes on GitHub, the next run says so in the file's `visibility` (from schema version
   0.10.0; the first run after updating to it lists nothing, as it can't read the older file). A repo that was "Private
@@ -637,7 +644,12 @@ change is published only on a new run (never a re-run) the owner of the Tallied 
 on the default branch with the workflow's "Approve waiting changes" box ticked (`packages/action/src/approval.ts`). The
 approved settings are the `settings` of the `tallied.json` deployed to Pages, which the `read` job finds through the
 Pages API (`baseline.ts`, with `pages: read`) and reads as untrusted input: it can only narrow the config, never add to
-it. Until a change is approved, each run publishes with the config narrowed to the approved settings and lists what's
+it. Its anonymous row numbers also hold `tallied.yml` to them (`packages/core/src/publish/numbers.ts`), so a file
+someone else deployed could stop every run, approved ones too; the run then says the numbers come from the deployed
+file. To get past it, protect the Pages site, add every number the refusal names to `private.retiredNumbers`, and
+give a new number to each of your rows it names. Then start a run with "Approve waiting changes" ticked: its publish
+replaces the file and brings back anything the forged file held back.
+Until a change is approved, each run publishes with the config narrowed to the approved settings and lists what's
 waiting in its job summary, by its place in `tallied.yml` (the Split card, which has no setting, by `/cards`), never
 by an ID or login. A first setup, with no Pages site or
 no `tallied.json` yet, has nothing approved, so it collects nothing until its owner approves the sources. A baseline

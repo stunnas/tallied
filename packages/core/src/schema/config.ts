@@ -16,6 +16,7 @@ import {
   PlainText,
   PublicRepoName,
   RepoNodeId,
+  RetiredNumber,
   SchemaVersion,
   SourceLabel,
   SourceSecret,
@@ -216,6 +217,13 @@ export const ConfigSchema = Type.Object(
               },
             ),
           ),
+          retiredNumbers: Type.Optional(
+            Type.Array(RetiredNumber, {
+              maxItems: 500,
+              description:
+                "Numbers of anonymous rows that were removed. A number here is never used again, so a later row's figures can't be read as an earlier one's; a run that reads the last publish refuses a list that leaves out a number it retired.",
+            }),
+          ),
           anonymousShow: Type.Optional(
             Type.Enum(ANONYMOUS_SHOW_LEVELS, {
               description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`,
@@ -341,6 +349,8 @@ export interface ResolvedConfig {
   readonly private: {
     readonly default: "totals";
     readonly anonymousRows: readonly AnonymousRow[];
+    /** Removed rows' numbers, never used again. */
+    readonly retiredNumbers: readonly number[];
     readonly showCount: boolean;
   };
   readonly named: { readonly repos: readonly string[]; readonly owners: readonly string[] };
@@ -411,6 +421,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
         number: row.number,
         show: row.show ?? config.private?.anonymousShow ?? DEFAULTS.anonymousShow,
       })),
+      retiredNumbers: config.private?.retiredNumbers ?? [],
       showCount: config.private?.showCount ?? DEFAULTS.showCount,
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },

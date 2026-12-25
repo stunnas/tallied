@@ -36,6 +36,7 @@ function meaningIssues(file: DataFile): Issue[] {
         source: (i) => pointer("settings", "sources", i, "label"),
         anonymousRow: (i) => pointer("settings", "anonymousRows", i, "id"),
         anonymousNumber: (i) => pointer("settings", "anonymousRows", i, "number"),
+        retiredNumber: (i) => pointer("settings", "retiredNumbers", i),
         namedRepo: (i) => pointer("settings", "namedRepos", i),
         namedOwner: (i) => pointer("settings", "namedOwners", i),
       },

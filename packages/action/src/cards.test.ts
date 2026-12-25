@@ -68,6 +68,7 @@ const FILE: DataFile = {
     sources: [],
     groups: [],
     anonymousRows: [],
+    retiredNumbers: [],
     namedRepos: [],
     namedOwners: [],
     showCount: false,

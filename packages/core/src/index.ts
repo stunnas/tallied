@@ -128,6 +128,7 @@ export { type Exposure, planExposure } from "./publish/exposure.ts";
 export { checkShape, type ShapeRule, type ShapeViolation } from "./publish/leak-shape.ts";
 export { type LeakInput, type LeakViolation, leakTest } from "./publish/leak-test.ts";
 export { type LeakTerms, type OutputFile, scanText, type TextRule, type TextViolation } from "./publish/leak-text.ts";
+export { numberReuseIssues } from "./publish/numbers.ts";
 export { exposureOf, publish } from "./publish/publish.ts";
 export { addCounts } from "./publish/sparse.ts";
 export type { LastPublish, VisibilityChanges } from "./publish/visibility.ts";

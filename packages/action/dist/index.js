@@ -16206,7 +16206,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.10.0";
+var SCHEMA_VERSION = "0.11.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -16301,6 +16301,11 @@ var AnonymousNumber = Integer({
   minimum: 1,
   maximum: MAX_ANONYMOUS_NUMBER,
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.'
+});
+var RetiredNumber = Integer({
+  minimum: 1,
+  maximum: MAX_ANONYMOUS_NUMBER,
+  description: "A removed row's N, never used again."
 });
 var ANONYMOUS_SHOW_LEVELS = ["counts", "lines", "everything"];
 var SHOW_LEVEL_FIELDS = {
@@ -16443,6 +16448,10 @@ var ConfigSchema = _Object_({
       maxItems: 500,
       description: 'Private repos shown as "Private project N": each by node ID, with its number N and, optionally, what its own row shows.'
     })),
+    retiredNumbers: Optional(_Array_(RetiredNumber, {
+      maxItems: 500,
+      description: "Numbers of anonymous rows that were removed. A number here is never used again, so a later row's figures can't be read as an earlier one's; a run that reads the last publish refuses a list that leaves out a number it retired."
+    })),
     anonymousShow: Optional(Enum(ANONYMOUS_SHOW_LEVELS, {
       description: `What anonymous rows show unless a row sets its own: counts, lines or everything. Default ${DEFAULTS.anonymousShow}.`
     })),
@@ -16520,6 +16529,7 @@ function resolveConfig(config) {
         number: row.number,
         show: row.show ?? config.private?.anonymousShow ?? DEFAULTS.anonymousShow
       })),
+      retiredNumbers: config.private?.retiredNumbers ?? [],
       showCount: config.private?.showCount ?? DEFAULTS.showCount
     },
     named: { repos: config.named?.repos ?? [], owners: config.named?.owners ?? [] },
@@ -19387,9 +19397,19 @@ function publishingIssues(settings, paths) {
     ...repeatIssues(settings.sources, same, paths.source, "repeats another source"),
     ...repeatIssues(settings.anonymousRows, (row) => row.id, paths.anonymousRow, "lists this repo twice"),
     ...repeatIssues(settings.anonymousRows, (row) => String(row.number), paths.anonymousNumber, "repeats another anonymous row's number"),
+    ...repeatIssues(settings.retiredNumbers, String, paths.retiredNumber, "repeats another retired number"),
     ...repeatIssues(settings.namedRepos, same, paths.namedRepo, "lists this repo twice"),
     ...repeatIssues(settings.namedOwners, (o) => o.toLowerCase(), paths.namedOwner, "lists this owner twice")
   ];
+  const retired = new Set(settings.retiredNumbers);
+  settings.anonymousRows.forEach(({ number }, index) => {
+    if (retired.has(number)) {
+      issues.push({
+        path: paths.anonymousNumber(index),
+        message: "is a retired number; a removed row's number is never used again"
+      });
+    }
+  });
   settings.anonymousRows.forEach(({ id }, index) => {
     if (named.has(id)) {
       issues.push({
@@ -20632,12 +20652,14 @@ function meaningIssues(config) {
     ...publishingIssues({
       sources: config.sources.map((s) => s.label),
       anonymousRows: config.private?.anonymousRows ?? [],
+      retiredNumbers: config.private?.retiredNumbers ?? [],
       namedRepos: config.named?.repos ?? [],
       namedOwners: config.named?.owners ?? []
     }, {
       source: (i) => pointer3("sources", i, "label"),
       anonymousRow: (i) => pointer3("private", "anonymousRows", i, "id"),
       anonymousNumber: (i) => pointer3("private", "anonymousRows", i, "number"),
+      retiredNumber: (i) => pointer3("private", "retiredNumbers", i),
       namedRepo: (i) => pointer3("named", "repos", i),
       namedOwner: (i) => pointer3("named", "owners", i)
     }),
@@ -30992,6 +31014,10 @@ var ApprovedSettings = _Object_({
   sources: _Array_(_Object_({ label: SourceLabel, kind: Literal("github"), secret: SourceSecret }, { additionalProperties: false }), { maxItems: 99 }),
   groups: _Array_(_Object_({ label: GroupLabel }, { additionalProperties: false }), { maxItems: 20 }),
   anonymousRows: _Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }), { maxItems: 500 }),
+  retiredNumbers: _Array_(RetiredNumber, {
+    maxItems: 500,
+    description: "Removed anonymous rows' numbers, which no row may use again; the next run refuses a tallied.yml whose list leaves one of them out."
+  }),
   namedRepos: _Array_(RepoNodeId, { maxItems: 500 }),
   namedOwners: _Array_(OwnerLogin, { maxItems: 100 }),
   showCount: Boolean2(),
@@ -31286,6 +31312,37 @@ function schemaWords(schema) {
   visit(schema);
   return { values: [...words], keys: [...keys] };
 }
+// packages/core/src/publish/numbers.ts
+function numberReuseIssues(config, approved) {
+  if (approved === undefined)
+    return [];
+  const { anonymousRows: rows, retiredNumbers } = config.private;
+  const retired = new Set(retiredNumbers);
+  const rowAt = new Map(rows.map((row, index) => [row.number, { id: row.id, index }]));
+  const issues = [];
+  const retiredPath = pointer3("private", "retiredNumbers");
+  for (const number of approved.retiredNumbers) {
+    if (!retired.has(number)) {
+      issues.push({
+        path: retiredPath,
+        message: `is missing ${number}, which an earlier publish retired; a retired number stays on the list`
+      });
+    }
+  }
+  for (const row of approved.anonymousRows) {
+    const now = rowAt.get(row.number);
+    if (now?.id === row.id || retired.has(row.number))
+      continue;
+    issues.push(now === undefined ? {
+      path: retiredPath,
+      message: `is missing ${row.number}: an earlier publish showed that row, so once it's removed its number goes here`
+    } : {
+      path: pointer3("private", "anonymousRows", now.index, "number"),
+      message: `is ${row.number}, another repo's row in an earlier publish: give this row a new number and retire ${row.number}`
+    });
+  }
+  return issues;
+}
 // packages/core/src/publish/group-by.ts
 function groupBy(items, key) {
   const map = new Map;
@@ -31393,6 +31450,7 @@ function publish(collected, config, last) {
       sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
       anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
+      retiredNumbers: [...config.private.retiredNumbers],
       namedRepos: [...config.named.repos],
       namedOwners: [...config.named.owners],
       showCount: config.private.showCount,
@@ -31686,6 +31744,7 @@ function meaningIssues2(file) {
       source: (i) => pointer3("settings", "sources", i, "label"),
       anonymousRow: (i) => pointer3("settings", "anonymousRows", i, "id"),
       anonymousNumber: (i) => pointer3("settings", "anonymousRows", i, "number"),
+      retiredNumber: (i) => pointer3("settings", "retiredNumbers", i),
       namedRepo: (i) => pointer3("settings", "namedRepos", i),
       namedOwner: (i) => pointer3("settings", "namedOwners", i)
     }),
@@ -33063,9 +33122,9 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "6796e7d1cf59885efd3b806d3a70022105fb4e3a1399c7e842a56167f20c8ca0",
-  "app.js": "c93b8234e20f1e12b3e0cbbf40bd1ebecb778799a688955cce6ae1898f356ae3",
-  "backdrop.js": "626eaa4fd6fafdb75ff32a165174242a2414fb75380269d4aeaca97cbc435373",
-  "controls.js": "c3fa8e6f76122ba423822d7e3d7167fe2289c27c34869162e8400423ae71335f",
+  "app.js": "30f91e5f8a0df718d5450927b58a80528f21fde2953d9336fadfea3a9948b4e6",
+  "backdrop.js": "027d303d6a2f23b83e4db4f5a5bfca495b8e8479558afaeb3bbf9634a5a8803d",
+  "controls.js": "f6b6dd3348d624fe32f811cd7445e5aa51ab5e256567c8dc4f0a5b378e906709",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33085,9 +33144,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "4b3d06ca62db56372e821741971e9ed71b91a8cd198603dd525fa0b09c298915",
+  "help.js": "071669ab79ed453b517de10012a74c9764211ae7b88852fa09426340dffa4817",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "fd527971714494548d70291845f1020b6ea37a6e2fed7de08cddca5788b47445",
+  "index.html": "574c001442825a6ed3e6dabd090e49aaa4104b767c31a14c94458238745b8302",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33191,10 +33250,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "4677b1050f18816e689e66cfa17bf846ca01f7b047c23103ec4a927840f5b4f2",
-  "shared.js": "253d48220be819004d70a79ab15e0756ced80ede5b8c8d152705c7a0ad843211",
+  "settings.js": "a871482abf96a065feea0a3add85bf18d379cac89d0739051557b3c6582004f7",
+  "shared.js": "1b3c782e18a1a21f31d08380390231cc2dc575f5f1c0d9449e0647468ecf9df8",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "f8372daa3f05d53e57e70acc54fa00c15aa3660142621e01ffb5111cafcb26ca",
+  "studio.js": "28a08219c375d12371e12b539c58a48c3f6019fa84ad8bc2758d66e9bfb01771",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };
@@ -36083,6 +36142,13 @@ async function readRun(input) {
   const parsed = readConfig(input.configText);
   if (!parsed.ok)
     return { ok: false, problems: parsed.issues.map((issue) => configProblem(input.configName, issue)) };
+  const reused = numberReuseIssues(parsed.value, input.approved);
+  if (reused.length > 0) {
+    return {
+      ok: false,
+      problems: [...reused.map((issue) => configProblem(input.configName, issue)), NUMBERS_FROM_BASELINE]
+    };
+  }
   const changes = wideningChanges(parsed.value, input.approved);
   const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected = {
@@ -36132,6 +36198,7 @@ async function readRun(input) {
   ];
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
+var NUMBERS_FROM_BASELINE = "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " + `made, your Pages site was changed. Protect it (the template README's "Keeping it safe"), add every number named ` + "above to private.retiredNumbers, and give a new number to each row of yours named above. Then start a run with " + '"Approve waiting changes" ticked: its publish replaces the file and brings back anything that file held back.';
 var ELSEWHERE_LEFT_OUT = `
 Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions can include work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
@@ -36146,6 +36213,9 @@ function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
     lines.push(wideningApproved ? `No approved settings before this run (${baseline.reason}).` : `No approved settings yet (${baseline.reason}), so nothing counts as approved.`);
   } else {
     lines.push(`The approved settings couldn't be read (${baseline.reason}); this run approved the config as written.`);
+  }
+  if (baseline.outcome !== "found" && wideningApproved) {
+    lines.push("", "Anonymous row numbers weren't checked against a last publish, since none could be read.");
   }
   lines.push("");
   if (changes.length === 0) {

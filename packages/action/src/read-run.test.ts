@@ -7,6 +7,7 @@ import {
   cardsSummary,
   ELSEWHERE_LEFT_OUT,
   leakProblem,
+  NUMBERS_FROM_BASELINE,
   readRun,
   runSummary,
   toSeconds,
@@ -146,6 +147,44 @@ describe("readRun and the widening gate", () => {
   });
 });
 
+describe("readRun and anonymous row numbers", () => {
+  const ROW = "R_kgDOrow001";
+  const withRow = config(`private:\n  anonymousRows:\n    - id: ${ROW}\n      number: 1`);
+
+  test("a published row removed without retiring its number is refused, even on an approved run", async () => {
+    const result = await run(withRow, { approveWidening: true });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    const approved = JSON.parse(result.files[0]?.text ?? "{}").settings;
+    for (const approveWidening of [false, true]) {
+      const removed = await run(config(), { approved, approveWidening });
+      expect(removed.ok ? [] : removed.problems).toEqual([
+        "stats/tallied.yml /private/retiredNumbers: is missing 1: an earlier publish showed that row, so once it's " +
+          "removed its number goes here",
+        NUMBERS_FROM_BASELINE,
+      ]);
+    }
+  });
+
+  test("an approved run with no last publish says the numbers weren't checked; one with a last publish doesn't", async () => {
+    const first = await run(withRow, { approveWidening: true });
+    if (!first.ok) throw new Error(first.problems.join("\n"));
+    expect(first.summary).toContain("Anonymous row numbers weren't checked against a last publish");
+    const approved = JSON.parse(first.files[0]?.text ?? "{}").settings;
+    const next = await run(withRow, { approved, approveWidening: true });
+    if (!next.ok) throw new Error(next.problems.join("\n"));
+    expect(next.summary).not.toContain("weren't checked");
+  });
+
+  test("retiring the number publishes, and the data file keeps it for the next run", async () => {
+    const first = await run(withRow, { approveWidening: true });
+    if (!first.ok) throw new Error(first.problems.join("\n"));
+    const approved = JSON.parse(first.files[0]?.text ?? "{}").settings;
+    const retired = await run(config("private:\n  retiredNumbers: [1]"), { approved });
+    if (!retired.ok) throw new Error(retired.problems.join("\n"));
+    expect(JSON.parse(retired.files[0]?.text ?? "{}").settings.retiredNumbers).toEqual([1]);
+  });
+});
+
 describe("readRun and the last publish", () => {
   const repo = { id: "R_kgDOsecret", name: "octo-cat/was-public", private: true, groups: [] };
   const lastPublish = {
@@ -177,9 +216,10 @@ describe("readRun and the last publish", () => {
 
 describe("runSummary", () => {
   test("says why there's no baseline", async () => {
-    expect(runSummary([], false, { outcome: "absent", reason: "this repo has no Pages site yet" })).toContain(
-      "No approved settings yet (this repo has no Pages site yet)",
-    );
+    const summary = runSummary([], false, { outcome: "absent", reason: "this repo has no Pages site yet" });
+    expect(summary).toContain("No approved settings yet (this repo has no Pages site yet)");
+    // Unapproved, it publishes no rows that weren't approved, so there's no number to check.
+    expect(summary).not.toContain("weren't checked");
   });
 
   test("on the first approved run, doesn't call the approved changes unapproved", async () => {
@@ -193,9 +233,9 @@ describe("runSummary", () => {
   });
 
   test("on an approved run past a baseline that couldn't be read, says so", async () => {
-    expect(runSummary([], true, { outcome: "failed", reason: "the Pages API answered 500" })).toContain(
-      "couldn't be read (the Pages API answered 500); this run approved the config as written",
-    );
+    const summary = runSummary([], true, { outcome: "failed", reason: "the Pages API answered 500" });
+    expect(summary).toContain("couldn't be read (the Pages API answered 500); this run approved the config as written");
+    expect(summary).toContain("Anonymous row numbers weren't checked against a last publish");
   });
 
   test("names changes only by their place in the config, and says how to approve them", async () => {

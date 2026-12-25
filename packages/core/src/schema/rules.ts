@@ -1,11 +1,12 @@
 // Rules a JSON Schema can't express that the config and the data file share, so both files are held to the same
-// standard: the publishing settings (which sources, which private repos are named or anonymous, which owners are
-// named), real calendar dates and real time zones.
+// standard: the publishing settings (which sources, which private repos are named or anonymous, which numbers are
+// retired, which owners are named), real calendar dates and real time zones.
 import { type Issue, pointer, repeatIssues } from "./issues.ts";
 
 export interface PublishingSettings {
   readonly sources: readonly string[];
   readonly anonymousRows: readonly { readonly id: string; readonly number: number }[];
+  readonly retiredNumbers: readonly number[];
   readonly namedRepos: readonly string[];
   readonly namedOwners: readonly string[];
 }
@@ -15,6 +16,7 @@ export interface PublishingPaths {
   readonly source: (index: number) => string;
   readonly anonymousRow: (index: number) => string;
   readonly anonymousNumber: (index: number) => string;
+  readonly retiredNumber: (index: number) => string;
   readonly namedRepo: (index: number) => string;
   readonly namedOwner: (index: number) => string;
 }
@@ -32,10 +34,21 @@ export function publishingIssues(settings: PublishingSettings, paths: Publishing
       paths.anonymousNumber,
       "repeats another anonymous row's number",
     ),
+    ...repeatIssues(settings.retiredNumbers, String, paths.retiredNumber, "repeats another retired number"),
     ...repeatIssues(settings.namedRepos, same, paths.namedRepo, "lists this repo twice"),
     // Logins are case-insensitive on GitHub.
     ...repeatIssues(settings.namedOwners, (o) => o.toLowerCase(), paths.namedOwner, "lists this owner twice"),
   ];
+  // A retired number stays retired, so no row can take it and be read as the removed row's repo.
+  const retired = new Set(settings.retiredNumbers);
+  settings.anonymousRows.forEach(({ number }, index) => {
+    if (retired.has(number)) {
+      issues.push({
+        path: paths.anonymousNumber(index),
+        message: "is a retired number; a removed row's number is never used again",
+      });
+    }
+  });
   settings.anonymousRows.forEach(({ id }, index) => {
     if (named.has(id)) {
       issues.push({

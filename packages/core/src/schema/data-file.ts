@@ -28,6 +28,7 @@ import {
   OwnerLogin,
   PublicRepoName,
   RepoNodeId,
+  RetiredNumber,
   SchemaVersion,
   SourceLabel,
   SourceSecret,
@@ -256,6 +257,11 @@ const ApprovedSettings = Type.Object(
       Type.Object({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }),
       { maxItems: 500 },
     ),
+    retiredNumbers: Type.Array(RetiredNumber, {
+      maxItems: 500,
+      description:
+        "Removed anonymous rows' numbers, which no row may use again; the next run refuses a tallied.yml whose list leaves one of them out.",
+    }),
     namedRepos: Type.Array(RepoNodeId, { maxItems: 500 }),
     namedOwners: Type.Array(OwnerLogin, { maxItems: 100 }),
     showCount: Type.Boolean(),

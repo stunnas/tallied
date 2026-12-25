@@ -1,11 +1,11 @@
-// Which schema versions a reader accepts. Until 1.0.0 there are no outside users, so a breaking change bumps the
-// minor version without a migration; from 1.0.0 a breaking change bumps the major version and ships a migration. A
-// release that publishes more with no setting to approve it by bumps it too, so the next run waits for the owner's
-// approval (publish/widening.ts).
+// Which schema versions a reader accepts. Until 1.0.0 there are no outside users, so a change to either file's fields
+// (a breaking one, or a new field) bumps the minor version without a migration; from 1.0.0 a breaking change bumps the
+// major version and ships a migration. A release that publishes more with no setting to approve it by bumps it too,
+// so the next run waits for the owner's approval (publish/widening.ts).
 import type { Issue } from "./issues.ts";
 
 /** The version this build writes, for both the config and the data file. */
-export const SCHEMA_VERSION = "0.10.0";
+export const SCHEMA_VERSION = "0.11.0";
 
 /** major.minor.patch, each part without leading zeros and at most four digits. */
 export const SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
