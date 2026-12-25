@@ -125,7 +125,9 @@ function Summary({ review }: { readonly review: ReviewItems }) {
           "waiting" in item ? (
             <li key={item.waiting} className="flex flex-wrap items-center gap-3 type-body">
               <span className="min-w-0 break-words">{item.waiting}</span>
-              <MarkChip kind="waits" />
+              {item.kinds.map((kind) => (
+                <MarkChip key={kind} kind={kind} />
+              ))}
             </li>
           ) : (
             <li

@@ -20,7 +20,7 @@ by `bun run release` from its commits.
   signed out too
 - Settings' **Review and save** is two tabs, the changes in words with their marks and the lines of `tallied.yml`, with
   Back to editing and Save as pull request beside Discard, so where Settings fits the window nothing needs the page to
-  scroll
+  scroll. Review and save and Save as pull request are filled as the main action, as Copy snippet is
 
 ## v0.13.0
 

@@ -33,8 +33,10 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
     if (was?.label !== is?.label) changes.push({ name: `${name}'s label`, from: was?.label, to: is?.label });
     if (was?.secret !== is?.secret) changes.push({ name: `${name}'s secret`, from: was?.secret, to: is?.secret });
   }
-  /** A setting with one value, in words, and undefined on published settings that don't carry it. */
-  /** A setting with one value; `marked` names it when a mark can be on it (settings-marks.ts). */
+  /**
+   * A setting with one value, in words, and undefined on published settings that don't carry it; `marked` names it
+   * when a mark can be on it (settings-marks.ts).
+   */
   const setting = <K extends "countReposYouDontOwn" | "coAuthoredLines" | "scheduleHour">(
     key: K,
     words: (value: NonNullable<Shown[K]>) => string,

@@ -57,7 +57,8 @@ export function Strangers({
   const [filter, setFilter] = useState<Filter>("everything");
   const [onlyVisibility, setOnlyVisibility] = useState(false);
   const line = visibilityLine(file);
-  const tabs = useTabList(OUTPUTS, output, setOutput, "strangers-tab", "strangers-panel");
+  const panelId = "strangers-panel";
+  const tabs = useTabList(OUTPUTS, output, setOutput, "strangers-tab", panelId);
   const changes = editing && filter === "changes";
   const shown = rows.filter(
     (row) => row.output === output && (!changes || rowChanged(row)) && (!onlyVisibility || row.visibility === true),
@@ -67,7 +68,6 @@ export function Strangers({
   const columns = editing
     ? "wide:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
     : "wide:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
-  const panelId = "strangers-panel";
   return (
     <div className="flex flex-col gap-5">
       <p className="type-body text-muted">

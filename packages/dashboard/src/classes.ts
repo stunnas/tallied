@@ -12,6 +12,7 @@ export const BUTTON = `${TOUCH} glass cursor-pointer justify-center rounded-full
 /**
  * The page's primary action as a pill, filled as the Card studio's Copy snippet is (the token file's action colors, the
  * same in both modes): Settings' Review and save and Save as pull request, so the step forward stands apart from
- * Discard beside it.
+ * Discard beside it. Its border is transparent, the same width as the glass pills' edge, so it keeps their size and an
+ * outline where forced colors drop the fill.
  */
-export const PRIMARY_BUTTON = `${TOUCH} cursor-pointer justify-center rounded-full bg-action-fill px-5 type-label text-action-text wide:h-tab aria-disabled:cursor-wait`;
+export const PRIMARY_BUTTON = `${TOUCH} cursor-pointer justify-center rounded-full border border-transparent bg-action-fill px-5 type-label text-action-text wide:h-tab aria-disabled:cursor-wait`;

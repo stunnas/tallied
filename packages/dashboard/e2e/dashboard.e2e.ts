@@ -3330,8 +3330,13 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(summary).toContainText("Past days' files keep what they published");
     // Save and Back to editing sit in the heading's row, with Discard, above the tabs.
     const save = page.getByRole("button", { name: "Save as pull request" });
+    const discard = page.getByRole("button", { name: "Discard" });
+    await expect(save).toBeVisible();
     const tabs = page.getByRole("tablist", { name: "Review" });
-    expect((await save.boundingBox())?.y ?? 0).toBeLessThan((await tabs.boundingBox())?.y ?? 0);
+    const top = async (button: typeof save) => (await button.boundingBox())?.y ?? Number.NaN;
+    // On the same row as Discard, above the tabs.
+    expect(Math.round(await top(save))).toBe(Math.round(await top(discard)));
+    expect(await top(save)).toBeLessThan(await top(tabs));
     await expect(page.getByRole("button", { name: "Back to editing" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();
   });
