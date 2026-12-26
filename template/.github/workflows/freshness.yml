@@ -23,7 +23,7 @@ jobs:
     permissions:
       pages: read # finds this repo's Pages site; the site itself is read with no token
     steps:
-      - uses: stunnas/tallied@d9b9a3f7dbd872e2eade3d2cfe5d4d35b66559e5 # v0.16.0
+      - uses: stunnas/tallied@38085d7d79725040aa9066209b7ffa1f2e7099ab # v0.17.0
         with:
           command: freshness
           token: ${{ github.token }}
