@@ -39,6 +39,17 @@ export interface NamesEditing {
 
 const LINK = `${TOUCH} cursor-pointer px-3 type-label text-muted underline underline-offset-(--spacing-2)`;
 
+/** A login lookup, its answer once it settles. */
+interface Lookup {
+  readonly login: string;
+  readonly answer: Promise<AccountCheck>;
+  settled: AccountCheck | undefined;
+}
+
+/** A lookup for this login to reuse: one under way, or one GitHub answered; not one it couldn't, which is asked again. */
+const reusable = (lookup: Lookup | undefined, login: string) =>
+  lookup?.login === login && lookup.settled?.state !== "unknown" ? lookup.answer : undefined;
+
 /** How long typing pauses before GitHub is asked about the login. */
 const CHECK_AFTER_MS = 400;
 
@@ -251,11 +262,15 @@ function AddOwner({
   const askable = login !== "" && editing.ownerProblem(login) === undefined;
   const { checkOwner } = editing;
   // The lookup under way, so Add pressed while GitHub is answering waits for that answer rather than asking again.
-  const pending = useRef<{ readonly login: string; readonly answer: Promise<AccountCheck> } | undefined>(undefined);
+  const pending = useRef<Lookup | undefined>(undefined);
   const ask = useCallback(
     (asked: string) => {
       const answer = checkOwner(asked);
-      pending.current = { login: asked, answer };
+      const lookup: Lookup = { login: asked, answer, settled: undefined };
+      pending.current = lookup;
+      void answer.then((settled) => {
+        lookup.settled = settled;
+      });
       return answer;
     },
     [checkOwner],
@@ -266,7 +281,7 @@ function AddOwner({
     const wait = setTimeout(() => {
       setAccount({ login, account: { state: "checking" } });
       // Add may have asked already, before the pause ended.
-      const asking = pending.current?.login === login ? pending.current.answer : ask(login);
+      const asking = reusable(pending.current, login) ?? ask(login);
       void asking.then((answer) => {
         if (current) setAccount({ login, account: answer });
       });
@@ -292,7 +307,7 @@ function AddOwner({
         const settled = checked !== undefined && checked.state !== "checking" ? checked : undefined;
         if (settled !== undefined) return editing.onAddOwner(value, settled);
         const wanted = value.trim();
-        const asking = pending.current?.login === wanted ? pending.current.answer : ask(wanted);
+        const asking = reusable(pending.current, wanted) ?? ask(wanted);
         setAccount({ login: wanted, account: { state: "checking" } });
         const answer = await asking;
         return editing.onAddOwner(value, answer);

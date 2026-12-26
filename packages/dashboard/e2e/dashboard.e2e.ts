@@ -3906,6 +3906,8 @@ test.describe("Settings' marks and What strangers see", () => {
     );
     await page.getByRole("button", { name: "Add owner" }).click();
     await expect(nameItem(page, "Owners shown by name", "down-org")).toContainText("Waits for approval");
+    // Add went by the answer the line already showed.
+    expect(asked.lookups.filter((call) => call.login === "down-org")).toHaveLength(1);
   });
 
   test("Names and reviews signed out shows owners by login and named repos by name, and no node ID", async ({
