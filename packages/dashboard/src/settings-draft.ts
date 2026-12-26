@@ -151,6 +151,15 @@ export interface Shown {
   readonly anonymousRows: readonly ShownRow[];
   /** Removed rows' numbers, never used again: tallied.json carries them, as an approved setting. */
   readonly retiredNumbers: readonly number[];
+  /** The owners whose public repos show by name, in tallied.yml's order: tallied.json carries them, as an approved setting. */
+  readonly namedOwners: readonly string[];
+  /**
+   * The private repos shown by name, by node ID, in tallied.yml's order; undefined on published settings, which
+   * Settings shows by the names the file publishes, never by ID.
+   */
+  readonly namedRepos: readonly string[] | undefined;
+  /** Whether first-review times are published: tallied.json carries it, as an approved setting. */
+  readonly firstReviewTimes: boolean;
 }
 
 /** One anonymous row as Settings shows it. */
@@ -186,6 +195,9 @@ export function publishedShown(file: DataFile): Shown {
       show: row.show,
     })),
     retiredNumbers: file.settings.retiredNumbers,
+    namedOwners: file.settings.namedOwners,
+    namedRepos: undefined,
+    firstReviewTimes: file.settings.firstReviewTimes,
   };
 }
 
@@ -225,7 +237,20 @@ function shownIn(draft: Read): Shown {
     anonymousShow: anonymousShowIn(draft),
     anonymousRows: rowsIn(draft),
     retiredNumbers: config.private.retiredNumbers,
+    namedOwners: listIn(draft, ["named", "owners"], config.named.owners),
+    namedRepos: listIn(draft, ["named", "repos"], config.named.repos),
+    firstReviewTimes: config.firstReviewTimes,
   };
+}
+
+/**
+ * A list of strings as the text has it, so each item's place is its place in the text, which edits go by; while the
+ * text's list isn't one of strings, as in a file edited by hand that the run would refuse, the last valid config's.
+ */
+function listIn(draft: Read, path: readonly string[], valid: readonly string[]): readonly string[] {
+  const listed = valueAt(draft.text, path);
+  if (listed === undefined) return [];
+  return Array.isArray(listed) && listed.every((item) => typeof item === "string") ? (listed as string[]) : valid;
 }
 
 /**

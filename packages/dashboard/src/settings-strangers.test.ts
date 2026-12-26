@@ -107,6 +107,54 @@ describe("strangers, with a draft", () => {
   });
 });
 
+describe("strangers, names and reviews", () => {
+  const file = publish(collected([], []), config());
+
+  test("an owner and a named repo added say so on Repos by name, and wait", () => {
+    const seen = strangers(
+      file,
+      editDraft(draft(), [
+        { path: ["named", "owners", 0], value: "acme" },
+        { path: ["named", "repos", 0], value: ID.named },
+      ]),
+    );
+    const row = seen.rows.find((each) => each.what === "Repos by name");
+    expect(row?.after).toMatch(/, 1 new owner added, 1 private repo you named$/);
+    expect(row?.marks).toEqual(["waits"]);
+  });
+
+  test("owners taken off are counted in any number, and a named repo lowers the count only if it was published", () => {
+    const named = publish(
+      { ...smallYear(), repos: REPOS },
+      config({ named: { repos: [ID.named], owners: ["acme", "octo-org"] } }),
+    );
+    const opened = openDraft(
+      FILE.replace(
+        "countReposYouDontOwn: false\n",
+        `countReposYouDontOwn: false\nnamed:\n  repos: [${ID.named}, ${ID.p1}]\n  owners: [acme, octo-org]\n`,
+      ),
+    );
+    if (!opened.ok) throw new Error("The test file should open.");
+    const row = (edits: Parameters<typeof editDraft>[1]) =>
+      strangers(named, editDraft(opened.draft, edits)).rows.find((each) => each.what === "Repos by name");
+    // Both owners off: "2 owners taken off", never "owners's".
+    expect(row([{ path: ["named", "owners"] }])?.after).toContain("2 owners taken off");
+    // ID.p1 was never approved, so never published: taking it off leaves the published count as it was.
+    const before = row([])?.now;
+    expect(row([{ path: ["named", "repos", 1] }])?.after).toBe(SAME);
+    // The published one taken off: none named after.
+    expect(row([{ path: ["named", "repos", 0] }])?.after).not.toContain("you named");
+    expect(before).toContain("1 private repo you named");
+  });
+
+  test("first-review times turned on waits on its own line", () => {
+    const seen = strangers(file, editDraft(draft(), [{ path: ["firstReviewTimes"], value: true }]));
+    const row = seen.rows.find((each) => each.what === "First-review times");
+    expect([row?.now, row?.after, row?.marks]).toEqual(["Not published", "Published", ["waits"]]);
+    expect(seen.rows.filter(rowChanged).map((each) => each.what)).toEqual(["First-review times"]);
+  });
+});
+
 describe("profileOutlines", () => {
   const file = publish(collected([], []), config());
   const after = (edits: Parameters<typeof editDraft>[1]) =>

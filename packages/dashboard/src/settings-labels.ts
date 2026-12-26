@@ -15,6 +15,9 @@ export const NAMES = {
   anonymousShow: "Private projects show",
   anonymousRows: "Anonymous rows",
   retiredNumbers: "Retired numbers",
+  namedOwners: "Owners shown by name",
+  namedRepos: "Private repos shown by name",
+  firstReviewTimes: "Publish first-review times",
 } as const;
 
 /** Each anonymous row's show level, as Settings and What strangers see name it. */
@@ -23,6 +26,9 @@ export const SHOW_LEVELS: Readonly<Record<AnonymousShowLevel, string>> = {
   lines: "Lines",
   everything: "Everything",
 };
+
+/** Whether a setting publishes, in words: the same in Review and save and What strangers see. */
+export const publishedWords = (on: boolean) => (on ? "Published" : "Not published");
 
 /** The count of private repos in words, the same in the section list and signed out. */
 export const countWords = (on: boolean) => (on ? "Count published" : "Count not published");

@@ -11,11 +11,13 @@ import {
   hourText,
   NAMES,
   numbersText,
+  publishedWords,
   rowLevelText,
   SHOW_LEVELS,
   UNSET_ZONE,
 } from "./settings-labels.ts";
 import type { MarkedSetting } from "./settings-marks.ts";
+import { ownerKey } from "./settings-names.ts";
 
 /** One change in words: a setting's name, and its value before and after (`undefined` when added or removed). */
 export interface Change {
@@ -28,12 +30,17 @@ export interface Change {
   readonly path?: string;
   /** For an anonymous row, its number, as its marks name it. */
   readonly number?: number;
+  /** For an owner, its login in lower case, or for a named repo, its node ID, as its marks carry it. */
+  readonly item?: string;
 }
 
 /** A value in words, or undefined where the settings don't carry it. */
 const said = <T>(value: T | undefined, words: (value: T) => string) => (value === undefined ? undefined : words(value));
 const counted = (value: boolean) => (value ? "Counted" : "Not counted");
-const published = (value: boolean) => (value ? "Published" : "Not published");
+
+/** One owner or named repo, as the summary names it. */
+const OWNER = "Owner shown by name";
+const NAMED_REPO = "Private repo shown by name";
 
 /** The settings `after` changes from `before`, in the order Settings lists them. */
 export function changesBetween(before: Shown, after: Shown): Change[] {
@@ -70,8 +77,8 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   if (before.showCount !== after.showCount)
     changes.push({
       name: NAMES.showCount,
-      from: published(before.showCount),
-      to: published(after.showCount),
+      from: publishedWords(before.showCount),
+      to: publishedWords(after.showCount),
       setting: "show-count",
     });
   if (before.anonymousShow !== after.anonymousShow)
@@ -113,6 +120,46 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       name: NAMES.retiredNumbers,
       from: retired(before.retiredNumbers),
       to: retired(after.retiredNumbers),
+    });
+  // Names and reviews, as the section lists them: owners by login, which is public, and named repos by place, not ID.
+  const ownersWere = before.namedOwners.map(ownerKey);
+  const ownersAre = after.namedOwners.map(ownerKey);
+  after.namedOwners.forEach((login, i) => {
+    if (!ownersWere.includes(ownersAre[i] ?? ""))
+      changes.push({ name: OWNER, from: undefined, to: login, setting: "named-owner", item: ownerKey(login) });
+  });
+  before.namedOwners.forEach((login, i) => {
+    if (!ownersAre.includes(ownersWere[i] ?? ""))
+      changes.push({ name: OWNER, from: login, to: undefined, setting: "named-owner", item: ownerKey(login) });
+  });
+  const reposWere = before.namedRepos ?? [];
+  const reposAre = after.namedRepos ?? [];
+  reposAre.forEach((id, i) => {
+    if (!reposWere.includes(id))
+      changes.push({
+        name: NAMED_REPO,
+        from: undefined,
+        to: `Repo ${i + 1} by its ID`,
+        setting: "named-repo",
+        item: id,
+      });
+  });
+  reposWere.forEach((id, i) => {
+    if (!reposAre.includes(id))
+      changes.push({
+        name: NAMED_REPO,
+        from: `Repo ${i + 1} by its ID`,
+        to: undefined,
+        setting: "named-repo",
+        item: id,
+      });
+  });
+  if (before.firstReviewTimes !== after.firstReviewTimes)
+    changes.push({
+      name: NAMES.firstReviewTimes,
+      from: publishedWords(before.firstReviewTimes),
+      to: publishedWords(after.firstReviewTimes),
+      setting: "first-review-times",
     });
   if (before.timezone !== after.timezone)
     changes.push({ name: NAMES.timezone, from: before.timezone ?? UNSET_ZONE, to: after.timezone ?? UNSET_ZONE });

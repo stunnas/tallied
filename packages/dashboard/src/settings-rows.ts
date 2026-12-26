@@ -42,36 +42,51 @@ export interface Rows {
 export const NOTHING_YET = "Nothing published yet";
 
 /**
- * What tallied.json published for each anonymous row, by its number: its commits, and its lines where its level
- * publishes them, else its PRs. A row with no days published says so.
+ * What tallied.json published for each repo it lists, by its key in the file: its commits, and its lines where the file
+ * has them, else its PRs. A repo with no days published says so.
  */
-export function figuresOf(file: DataFile): ReadonlyMap<number, string> {
-  // Each anonymous repo's key, by the number in its label, which core's own reader of the label gives.
-  const numberOf = new Map(
-    file.repos.flatMap((repo) => {
-      const number = repo.kind === "anonymous" ? anonymousLabelNumber(repo.name) : undefined;
-      return number === undefined ? [] : [[repo.key, number] as const];
-    }),
-  );
-  const totals = new Map<number, { commits: number; prs: number; lines: number | undefined }>();
+export function dayFigures(file: DataFile): ReadonlyMap<string, string> {
+  const totals = new Map<string, { commits: number; prs: number; lines: number | undefined }>();
   for (const day of file.repoDays) {
-    const number = numberOf.get(day.repo);
-    if (number === undefined) continue;
-    const sum = totals.get(number) ?? { commits: 0, prs: 0, lines: undefined };
+    const sum = totals.get(day.repo) ?? { commits: 0, prs: 0, lines: undefined };
     sum.commits += day.commits;
     sum.prs += day.prsOpened;
     if (day.linesAdded !== undefined || day.linesRemoved !== undefined)
       sum.lines = (sum.lines ?? 0) + (day.linesAdded ?? 0) + (day.linesRemoved ?? 0);
-    totals.set(number, sum);
+    totals.set(day.repo, sum);
   }
   return new Map(
-    file.settings.anonymousRows.map((row) => {
-      const sum = totals.get(row.number);
+    file.repos.map((repo) => {
+      const sum = totals.get(repo.key);
       const words =
         sum === undefined
           ? NOTHING_YET
           : `${plural(sum.commits, "commit")} · ${sum.lines === undefined ? plural(sum.prs, "PR") : plural(sum.lines, "line changed", "lines changed")}`;
-      return [row.number, words];
+      return [repo.key, words];
+    }),
+  );
+}
+
+/**
+ * What tallied.json published for each anonymous row, by its number: its commits, and its lines where its level
+ * publishes them, else its PRs. A row with no days published says so.
+ */
+export function figuresOf(
+  file: DataFile,
+  /** dayFigures(file), which a page works out once per file and shares. */
+  byKey: ReadonlyMap<string, string> = dayFigures(file),
+): ReadonlyMap<number, string> {
+  // Each anonymous repo's key, by the number in its label, which core's own reader of the label gives.
+  const keyOf = new Map(
+    file.repos.flatMap((repo) => {
+      const number = repo.kind === "anonymous" ? anonymousLabelNumber(repo.name) : undefined;
+      return number === undefined ? [] : [[number, repo.key] as const];
+    }),
+  );
+  return new Map(
+    file.settings.anonymousRows.map((row) => {
+      const key = keyOf.get(row.number);
+      return [row.number, (key === undefined ? undefined : byKey.get(key)) ?? NOTHING_YET];
     }),
   );
 }

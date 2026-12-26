@@ -211,6 +211,71 @@ describe("ungatedMarks, privacy", () => {
   });
 });
 
+describe("ungatedMarks, names and reviews", () => {
+  const named = (repos: readonly string[], owners: readonly string[]): ResolvedConfig => ({
+    ...base,
+    named: { repos, owners },
+  });
+  const approvedNames = (config: ResolvedConfig) => publish(collected([], []), config).settings;
+
+  test("a published owner or named repo taken off shows less, by place and never its login or ID", () => {
+    const both = named([ID.named], ["acme"]);
+    const marks = ungatedMarks(both, named([], []), approvedNames(both));
+    expect(marks.map((mark) => [mark.kind, mark.setting, mark.item, mark.text])).toEqual([
+      ["less", "named-owner", "acme", "Owners shown by name, owner 1: taken off, its public repos count as private"],
+      ["less", "named-repo", ID.named, "Private repos shown by name, repo 1: taken off, counted but no longer named"],
+    ]);
+    expect(marks.some((mark) => mark.text.includes("acme") || mark.text.includes(ID.named))).toBe(false);
+  });
+
+  test("one never approved marks nothing when taken off, and one approved before shows more when put back", () => {
+    const both = named([ID.named], ["Acme"]);
+    // In the file but never approved, so never published.
+    expect(ungatedMarks(both, named([], []), approved)).toEqual([]);
+    // Approved (in any case), not in the file as opened, and put back: published again without asking.
+    const back = ungatedMarks(named([], []), both, approvedNames(named([ID.named], ["acme"])));
+    expect(back.map((mark) => [mark.kind, mark.setting, mark.item])).toEqual([
+      ["more", "named-owner", "acme"],
+      ["more", "named-repo", ID.named],
+    ]);
+    expect(waitingMarks(named([], []), both, approvedNames(named([ID.named], ["acme"])))).toEqual([]);
+  });
+
+  test("a new owner or named repo waits, carrying which one it is for its row", () => {
+    const marks = waitingMarks(base, named([ID.named], ["Acme"]), approved);
+    expect(marks.map((mark) => [mark.setting, mark.item])).toEqual([
+      ["named-repo", ID.named],
+      ["named-owner", "acme"],
+    ]);
+  });
+
+  test("each is numbered by its place in tallied.yml, an owner still waiting ahead of it included", () => {
+    // Opened with a new owner, still waiting, ahead of acme, which is approved; acme is taken off.
+    const opened = named([ID.named], ["new-one", "acme"]);
+    const taken = ungatedMarks(opened, named([ID.named], ["new-one"]), approvedNames(named([ID.named], ["acme"])));
+    expect(taken.map((mark) => mark.text)).toEqual([
+      "Owners shown by name, owner 2: taken off, its public repos count as private",
+    ]);
+    // Put back after the waiting one: numbered by its place in the draft.
+    const back = ungatedMarks(
+      named([], ["new-one"]),
+      named([], ["new-one", "Acme"]),
+      approvedNames(named([], ["acme"])),
+    );
+    expect(back.map((mark) => mark.text)).toEqual(["Owners shown by name, owner 2: put back, as already approved"]);
+  });
+
+  test("first-review times turned off shows less where published; turned on shows more where approved", () => {
+    const times = (on: boolean): ResolvedConfig => ({ ...base, firstReviewTimes: on });
+    const timesApproved = approvedNames(times(true));
+    expect(ungatedMarks(times(true), times(false), timesApproved).map((mark) => [mark.kind, mark.text])).toEqual([
+      ["less", "Publish first-review times: turned off, the times stop publishing"],
+    ]);
+    expect(ungatedMarks(times(false), times(true), timesApproved).map((mark) => mark.kind)).toEqual(["more"]);
+    expect(ungatedMarks(times(false), times(true), approved)).toEqual([]);
+  });
+});
+
 describe("marksOf, kindsFor and byKind", () => {
   test("a draft's own edits, through Settings' controls", () => {
     const edited = editDraft(draft(), [
@@ -234,7 +299,7 @@ describe("marksOf, kindsFor and byKind", () => {
     const marks = marksOf(edited, approved);
     expect(byKind(marks).map((group) => group.kind)).toEqual(["waits", "more"]);
     expect(marks.filter((mark) => mark.kind === "waits").map((mark) => mark.text)).toEqual([
-      "Named repo 1: a private repo shown by name",
+      "Private repos shown by name, repo 1: a new one, its name and figures published",
       "Private project 2: a new anonymous row, showing Everything",
     ]);
   });
@@ -250,7 +315,7 @@ describe("pullRequestBody", () => {
     ]);
     const body = pullRequestBody(marksOf(edited, approved));
     expect(body).toContain("### Waits for approval after merge");
-    expect(body).toContain("- Named repo 1: a private repo shown by name");
+    expect(body).toContain("- Private repos shown by name, repo 1: a new one, its name and figures published");
     expect(body).toContain("- Publish how many private repos: turned on");
     expect(body).toContain('"Approve waiting changes"');
     expect(body).toContain("### Shows more on the next run");

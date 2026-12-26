@@ -14,6 +14,7 @@ import { type DataFile, type Issue, numberReuseIssues } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BUTTON, PRIMARY_BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
+import { accountOf } from "./github-api.ts";
 import { lineDiff } from "./settings-diff.ts";
 import type { KeptDraft } from "./settings-draft.ts";
 import {
@@ -30,11 +31,23 @@ import {
   type Shown,
   undoDraft,
 } from "./settings-draft.ts";
-import { countWords, hourText, SHOW_LEVELS } from "./settings-labels.ts";
+import { countWords, hourText, plural, SHOW_LEVELS } from "./settings-labels.ts";
 import { marksOf, newMarksText } from "./settings-marks.ts";
+import {
+  addNamedEdits,
+  addOwnerEdits,
+  addOwnerProblem,
+  namedProblem,
+  namesOf,
+  ownerProblem,
+  removeNamedEdits,
+  removeOwnerEdits,
+  reviewTimesEdits,
+} from "./settings-names.ts";
+import { NamesAndReviews, type NamesEditing } from "./settings-names-view.tsx";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
-import { addEdits, figuresOf, idProblem, removeEdits, restoreEdits, rowsOf } from "./settings-rows.ts";
+import { addEdits, dayFigures, figuresOf, idProblem, removeEdits, restoreEdits, rowsOf } from "./settings-rows.ts";
 import type { RowsEditing } from "./settings-rows-view.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
 import {
@@ -71,7 +84,7 @@ export { readLive } from "./help-live.ts";
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
-const SECTIONS = ["sources", "privacy", "schedule", "advanced", "strangers"] as const;
+const SECTIONS = ["sources", "privacy", "names", "schedule", "advanced", "strangers"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -91,6 +104,7 @@ const STORAGE_BLOCKED =
 const TITLES: Readonly<Record<Section, string>> = {
   sources: "Sources",
   privacy: "Privacy",
+  names: "Names and reviews",
   schedule: "Schedule",
   advanced: "Advanced",
   strangers: "What strangers see",
@@ -123,6 +137,12 @@ function summary(section: Section, shown: Shown, marked: number): string {
       return shown.anonymousShow === undefined
         ? countWords(shown.showCount)
         : `${countWords(shown.showCount)} · rows: ${SHOW_LEVELS[shown.anonymousShow]}`;
+    case "names":
+      return [
+        plural(shown.namedOwners.length, "owner"),
+        ...(shown.namedRepos === undefined ? [] : [plural(shown.namedRepos.length, "repo")]),
+        `review times: ${shown.firstReviewTimes ? "On" : "Off"}`,
+      ].join(" · ");
     case "strangers":
       return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
     case "sources":
@@ -362,7 +382,9 @@ export default function Settings({
   // Privacy's anonymous rows: the draft's, with those it removed, or signed out, the published ones.
   const opened = useMemo(() => (draft === undefined ? undefined : openedShown(draft)), [draft]);
   // What the site published for each row depends on the file alone, so it isn't worked out again on every edit.
-  const figures = useMemo(() => figuresOf(file), [file]);
+  const repoFigures = useMemo(() => dayFigures(file), [file]);
+  const figures = useMemo(() => figuresOf(file, repoFigures), [file, repoFigures]);
+  const siteOwner = siteOf(here()).owner;
   const rows = useMemo(() => rowsOf(shown, opened, file, figures), [shown, opened, file, figures]);
   const rowsEditing: RowsEditing | undefined =
     draft === undefined
@@ -376,7 +398,38 @@ export default function Settings({
           },
           onRemove: (row) => edit(removeEdits(row, rows, file)),
           onRestore: (row) => edit(restoreEdits(row, rows, shown.anonymousRows.length)),
-          login: siteOf(here()).owner,
+          login: siteOwner,
+        };
+  const names = useMemo(() => namesOf(shown, opened, file, repoFigures), [shown, opened, file, repoFigures]);
+  const token = session?.token;
+  const checkOwner = useMemo(
+    () => (login: string) =>
+      token === undefined
+        ? Promise.resolve({ state: "unknown" as const, problem: "You're signed out, so GitHub wasn't asked." })
+        : accountOf(login, token),
+    [token],
+  );
+  const namesEditing: NamesEditing | undefined =
+    draft === undefined
+      ? undefined
+      : {
+          onEdit: edit,
+          ownerProblem: (typed) => ownerProblem(typed, names, siteOwner),
+          checkOwner,
+          onAddOwner: (typed, account) => {
+            const problem = addOwnerProblem(typed, names, siteOwner, account);
+            if (problem === undefined) edit(addOwnerEdits(typed, shown.namedOwners.length));
+            return problem;
+          },
+          onRemoveOwner: (owner) => owner.index !== undefined && edit(removeOwnerEdits(owner.index)),
+          onAddNamed: (typed) => {
+            const problem = namedProblem(typed, names, rows);
+            if (problem === undefined) edit(addNamedEdits(typed, shown.namedRepos?.length ?? 0));
+            return problem;
+          },
+          onRemoveNamed: (repo) => edit(removeNamedEdits(repo.index)),
+          onReviewTimes: (on) => edit(reviewTimesEdits(on)),
+          login: siteOwner,
         };
   const titleId = "settings-section";
   return (
@@ -599,6 +652,8 @@ export default function Settings({
               <Sources shown={shown} onEdit={edit} marking={marking} />
             ) : section === "privacy" ? (
               <Privacy shown={shown} onEdit={edit} marking={marking} rows={rows} editing={rowsEditing} />
+            ) : section === "names" ? (
+              <NamesAndReviews shown={shown} names={names} marking={marking} editing={namesEditing} />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />
             ) : section === "advanced" ? (
