@@ -837,7 +837,8 @@ free of node IDs signed out, and the visibility line with Show), Privacy's anony
 number, an ID refused for its form or as a row already and the same refusal read again, a row's level marked on its
 own line, Remove and Restore with their focus, saving, the command copied or selected, signed out with no node ID in
 the page, on a phone, and a dropped number as a problem), Names and reviews (an owner checked on GitHub with the
-sign-in token, an unknown login, your own and one already listed refused, a named repo by ID and an anonymous row
+sign-in token only once typing pauses, Add waiting for that answer, an unknown login, your own and one already
+listed refused, a login GitHub can't answer about still added, a named repo by ID and an anonymous row
 refused, first-review times, their marks, What strangers see's counts, saving with places only in the pull request's
 text, signed out with no node ID, and on a phone), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and

@@ -37,7 +37,6 @@ export interface Change {
 /** A value in words, or undefined where the settings don't carry it. */
 const said = <T>(value: T | undefined, words: (value: T) => string) => (value === undefined ? undefined : words(value));
 const counted = (value: boolean) => (value ? "Counted" : "Not counted");
-const published = publishedWords;
 
 /** One owner or named repo, as the summary names it. */
 const OWNER = "Owner shown by name";
@@ -78,8 +77,8 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   if (before.showCount !== after.showCount)
     changes.push({
       name: NAMES.showCount,
-      from: published(before.showCount),
-      to: published(after.showCount),
+      from: publishedWords(before.showCount),
+      to: publishedWords(after.showCount),
       setting: "show-count",
     });
   if (before.anonymousShow !== after.anonymousShow)
@@ -158,8 +157,8 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   if (before.firstReviewTimes !== after.firstReviewTimes)
     changes.push({
       name: NAMES.firstReviewTimes,
-      from: published(before.firstReviewTimes),
-      to: published(after.firstReviewTimes),
+      from: publishedWords(before.firstReviewTimes),
+      to: publishedWords(after.firstReviewTimes),
       setting: "first-review-times",
     });
   if (before.timezone !== after.timezone)

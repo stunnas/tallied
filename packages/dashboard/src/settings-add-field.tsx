@@ -52,17 +52,33 @@ export function AddField({
         event.preventDefault();
         if (adding) return;
         setAdding(true);
-        void Promise.resolve(onAdd(typed)).then((refused) => {
-          setAdding(false);
+        const form = event.currentTarget;
+        const refuse = (refused: string) => {
           setProblem(refused);
-          if (refused !== undefined) {
-            setRefusals((n) => n + 1);
-            return;
-          }
-          type("");
-          // Ready for another, as the button that was pressed has nothing more to do.
-          field.current?.focus();
-        });
+          setRefusals((n) => n + 1);
+        };
+        void Promise.resolve()
+          .then(() => onAdd(typed))
+          .then(
+            (refused) => {
+              setAdding(false);
+              if (refused !== undefined) {
+                refuse(refused);
+                return;
+              }
+              setProblem(undefined);
+              type("");
+              // Ready for another, as the button that was pressed has nothing more to do; unless, while Add waited,
+              // focus moved on elsewhere, where it stays.
+              const at = document.activeElement;
+              if (at === null || at === document.body || form.contains(at)) field.current?.focus();
+            },
+            (error: unknown) => {
+              console.error(error);
+              setAdding(false);
+              refuse("That couldn't be added. Try again.");
+            },
+          );
       }}
     >
       <label htmlFor={`${ids}-field`} className="type-label">
@@ -77,6 +93,8 @@ export function AddField({
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="none"
+          // Held while Add waits, so what it adds is what's in the field.
+          readOnly={adding}
           aria-invalid={problem === undefined ? undefined : true}
           aria-describedby={described.join(" ")}
           onChange={(event) => type(event.currentTarget.value)}

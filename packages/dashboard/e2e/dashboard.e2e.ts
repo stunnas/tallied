@@ -3872,19 +3872,23 @@ test.describe("Settings' marks and What strangers see", () => {
     const owner = page.getByRole("textbox", { name: "Add an owner by login" });
     const status = page.locator("form").filter({ has: owner }).getByRole("status");
     // Typed key by key: nothing said and nothing asked until the pause.
+    // The page's clock also runs in real time, so the check before the pause leaves room for a slow machine.
     await page.clock.install();
     await owner.pressSequentially("octo-org");
-    await page.clock.runFor(399);
+    await page.clock.runFor(200);
     await expect(status).toHaveText("");
     expect(asked.lookups).toEqual([]);
-    await page.clock.runFor(1);
+    await page.clock.runFor(200);
     await expect(status).toHaveText("Checking octo-org on GitHub…");
     await expect.poll(() => asked.lookups.map((call) => call.login)).toEqual(["octo-org"]);
-    // Add pressed while GitHub is still answering waits for the answer, then adds.
+    // Add pressed while GitHub is still answering waits for that answer, without asking again.
     await page.getByRole("button", { name: "Add owner" }).click();
+    await expect(status).toHaveText("Checking octo-org on GitHub…");
     await expect(nameItem(page, "Owners shown by name", "octo-org")).toHaveCount(0);
     release();
     await expect(nameItem(page, "Owners shown by name", "octo-org")).toContainText("Waits for approval");
+    await expect(nameItem(page, "Owners shown by name", "octo-org")).toHaveCount(1);
+    expect(asked.lookups.map((call) => call.login)).toEqual(["octo-org"]);
     // Add pressed before the pause asks GitHub at once, and refuses a login it finds no account for.
     await owner.fill("nobody-here");
     await page.getByRole("button", { name: "Add owner" }).click();

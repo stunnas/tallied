@@ -117,6 +117,9 @@ export function objectOf(step: string, answer: Answer): Record<string, unknown> 
   throw new GitHubProblem(`GitHub's answer to ${step} wasn't readable. Try again.`);
 }
 
+/** How long a login lookup waits for GitHub before it counts as unanswered. */
+const LOOKUP_TIMEOUT_MS = 10_000;
+
 /** What a login lookup found: a user or an organization, no account, or why GitHub couldn't say. */
 export type AccountCheck =
   | { readonly state: "found"; readonly kind: "user" | "organization" }
@@ -132,13 +135,21 @@ export type AccountCheck =
 export async function accountOf(login: string, token: string, fetcher: typeof fetch = fetch): Promise<AccountCheck> {
   if (!GITHUB_LOGIN.test(login)) return { state: "none" };
   let response: Response;
+  // A stalled answer ends as one GitHub couldn't give, so Add, which waits for it, isn't held up for long.
+  const stop = new AbortController();
+  const stalled = setTimeout(() => stop.abort(), LOOKUP_TIMEOUT_MS);
   try {
-    response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, requestInit(token));
+    response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, {
+      ...requestInit(token),
+      signal: stop.signal,
+    });
   } catch {
     return { state: "unknown", problem: "GitHub couldn't be reached to check it." };
+  } finally {
+    clearTimeout(stalled);
   }
   if (response.status === 404) return { state: "none" };
-  if (response.status === 401) return { state: "unknown", problem: "Your sign-in has ended, so GitHub wasn't asked." };
+  if (response.status === 401) return { state: "unknown", problem: "Your sign-in has ended, so GitHub wouldn't say." };
   if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
   try {
     const type: unknown = ((await response.json()) as { type?: unknown }).type;

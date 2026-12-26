@@ -1,10 +1,10 @@
 // Names and reviews (settings-names.ts works it out): the owners whose public repos show by name, the private repos
 // shown by name, and whether first-review times publish. On a draft, each owner and named repo has Remove, an owner
-// is added by its login, checked on GitHub as it's typed, and a private repo by its ID, with the GitHub CLI command
+// is added by its login, checked on GitHub once typing pauses (Add waits for that answer), and a private repo by its ID, with the GitHub CLI command
 // that lists them. Signed out, only what tallied.json publishes: owners by login and named repos by their public
 // names, never an ID.
 
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { TOUCH } from "./classes.ts";
 import type { AccountCheck } from "./github-api.ts";
 import { AddField } from "./settings-add-field.tsx";
@@ -250,12 +250,22 @@ function AddOwner({
   // A login the page can already refuse isn't sent to GitHub.
   const askable = login !== "" && editing.ownerProblem(login) === undefined;
   const { checkOwner } = editing;
+  // The lookup under way, so Add pressed while GitHub is answering waits for that answer rather than asking again.
+  const pending = useRef<{ readonly login: string; readonly answer: Promise<AccountCheck> } | undefined>(undefined);
+  const ask = useCallback(
+    (asked: string) => {
+      const answer = checkOwner(asked);
+      pending.current = { login: asked, answer };
+      return answer;
+    },
+    [checkOwner],
+  );
   useEffect(() => {
     if (!askable) return;
     let current = true;
     const wait = setTimeout(() => {
       setAccount({ login, account: { state: "checking" } });
-      void checkOwner(login).then((answer) => {
+      void ask(login).then((answer) => {
         if (current) setAccount({ login, account: answer });
       });
     }, CHECK_AFTER_MS);
@@ -263,7 +273,7 @@ function AddOwner({
       current = false;
       clearTimeout(wait);
     };
-  }, [askable, login, checkOwner]);
+  }, [askable, login, ask]);
   const checked = askable && account?.login === login ? account.account : undefined;
   return (
     <AddField
@@ -275,8 +285,13 @@ function AddOwner({
       onAdd={async (value) => {
         const refused = editing.ownerProblem(value);
         if (refused !== undefined) return refused;
-        // An answer GitHub already gave for this login, or one asked for now.
-        const answer = checked !== undefined && checked.state !== "checking" ? checked : await checkOwner(value.trim());
+        // An answer GitHub already gave for this login, the one it's giving, or one asked for now, which the line under
+        // the field says it's waiting for.
+        const settled = checked !== undefined && checked.state !== "checking" ? checked : undefined;
+        if (settled !== undefined) return editing.onAddOwner(value, settled);
+        const asking = pending.current?.login === login ? pending.current.answer : ask(login);
+        setAccount({ login, account: { state: "checking" } });
+        const answer = await asking;
         return editing.onAddOwner(value, answer);
       }}
       field={field}

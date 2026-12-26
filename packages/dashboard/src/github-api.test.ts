@@ -37,7 +37,7 @@ describe("accountOf", () => {
     });
     expect(await accountOf("acme", TOKEN, github(() => new Response("", { status: 401 })).fetcher)).toEqual({
       state: "unknown",
-      problem: "Your sign-in has ended, so GitHub wasn't asked.",
+      problem: "Your sign-in has ended, so GitHub wouldn't say.",
     });
     expect(await accountOf("acme", TOKEN, github(() => new Response("", { status: 403 })).fetcher)).toEqual({
       state: "unknown",

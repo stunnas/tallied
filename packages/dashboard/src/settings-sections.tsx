@@ -37,7 +37,7 @@ export interface Marking {
 }
 
 /** The id of a setting's marks, which its control points to while it has any. */
-export const marksId = (setting: MarkedSetting) => `marks-${setting}`;
+const marksId = (setting: MarkedSetting) => `marks-${setting}`;
 
 /** What a setting's control is described by: its marks while the draft changes it, else nothing. */
 export const describedBy = (marking: Marking, setting: MarkedSetting) =>
