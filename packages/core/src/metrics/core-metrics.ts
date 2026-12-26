@@ -4,7 +4,8 @@
 //
 // - activity counts: commits, PRs opened and merged, reviews and issues opened, and active days (days with any of them);
 // - lines and languages: lines added and removed, imported lines apart, and the languages by lines changed (added plus
-//   removed), the top `languages.top` by name and the rest, with any under `languages.minShare` of the total, as Other;
+//   removed), the top `languages.top` by name and the rest, with any under `languages.minShare` of the total and any
+//   `languages.hide` lists, as Other;
 // - languages over time: the same languages' lines changed in each calendar month, every month from the first with any
 //   language lines to the last, so a series has no gaps.
 //
@@ -117,13 +118,20 @@ export function languagesOverTime(
   };
 }
 
-/** The top languages by name, then Other holding the rest, any under the minimum share, and Other itself. */
+/**
+ * The top languages by name, then Other holding the rest: any under the minimum share, any languages.hide lists, and
+ * Other itself.
+ */
 function folded(all: readonly LanguageLineCount[], settings: LanguageSettings): LanguageShare[] {
   const total = all.reduce((sum, language) => sum + language.added + language.removed, 0);
   if (total === 0) return [];
   const share = (language: LanguageLineCount) => (language.added + language.removed) / total;
+  const hidden = new Set(settings.hide);
   const named = all
-    .filter((language) => language.name !== OTHER_LANGUAGE && share(language) >= settings.minShare)
+    .filter(
+      (language) =>
+        language.name !== OTHER_LANGUAGE && !hidden.has(language.name) && share(language) >= settings.minShare,
+    )
     .sort(byLinesChanged)
     .slice(0, settings.top);
   const namedSet = new Set(named.map((language) => language.name));

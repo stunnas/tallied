@@ -68,6 +68,7 @@ const FILE: DataFile = {
     sources: [],
     groups: [],
     anonymousRows: [],
+    privateGroups: [],
     retiredNumbers: [],
     namedRepos: [],
     namedOwners: [],
@@ -84,7 +85,7 @@ const FILE: DataFile = {
 describe("the cards from a data file", () => {
   test("core's figures for an empty year draw as cards that pass the card check", async () => {
     const languages = await renderCard(
-      languagesCard(languagesFigures(FILE, { languages: { top: 5, minShare: 0.01 } }), {
+      languagesCard(languagesFigures(FILE, { languages: { top: 5, minShare: 0.01, hide: [] } }), {
         layout: "signal",
         preset: "signal",
         mode: "auto",

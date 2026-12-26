@@ -31,7 +31,7 @@ const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.11.0",
+    schemaVersion: "0.12.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
     timezoneSet: true,
@@ -39,6 +39,7 @@ function sample(): DataFile {
       sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
       groups: [{ label: "Personal" }],
       anonymousRows: [{ id: REPO_ID, number: 1, show: "everything" }],
+      privateGroups: [],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: ["octo-cat"],
@@ -118,12 +119,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.11.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.12.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.11.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.12.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -143,9 +144,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.11.0", "invalid"],
-    ["newer", "0.12.0", "is newer than this version of Tallied reads (0.11.0)", "newer"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.11.0)", "older"],
+    ["missing", undefined, "is missing or not a version such as 0.12.0", "invalid"],
+    ["newer", "0.13.0", "is newer than this version of Tallied reads (0.12.0)", "newer"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.12.0)", "older"],
   ])("a schemaVersion that's %s, with how it compares", (_, schemaVersion, message, version) => {
     const result = read({ ...sample(), schemaVersion });
     expect(issuesOf(result)).toEqual([{ path: "/schemaVersion", message }]);

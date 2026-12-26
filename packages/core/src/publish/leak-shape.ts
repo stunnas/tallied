@@ -12,12 +12,14 @@
 // - every language name, in daily and per-repo rows, is on GitHub Linguist's list, or is Other;
 // - a repo the visibility changes name as made public is a public repo with its own row, under a number no row still
 //   uses;
-// - a repo entry's node ID is the collected public repo's of that name: no other ID sits beside a public name.
+// - a repo entry's node ID is the collected public repo's of that name: no other ID sits beside a public name;
+// - a group whose only active repo is private (private-groups.ts) has daily rows only when the settings record it
+//   among the approved private groups, as its row would be that repo's figures.
 import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { anonymousLabelNumber } from "../schema/fields.ts";
-import { type Collected, type CollectedRepo, LINE_FIELDS } from "./collected.ts";
+import { type Collected, type CollectedRepo, hasActivity, LINE_FIELDS } from "./collected.ts";
 
 export type ShapeRule =
   | "row-not-opted-in"
@@ -27,7 +29,8 @@ export type ShapeRule =
   | "first-review-times"
   | "language-not-known"
   | "visibility-not-public"
-  | "id-not-public";
+  | "id-not-public"
+  | "private-group-not-approved";
 
 export interface ShapeViolation {
   readonly rule: ShapeRule;
@@ -127,5 +130,19 @@ export function checkShape(
   if (file.repos.some((r) => "id" in r && r.id !== undefined && publicIds.get(r.name.toLowerCase()) !== r.id)) {
     add("id-not-public");
   }
+  // Written out here rather than taken from private-groups.ts, which the publisher uses, as with the show levels above.
+  // The fingerprint can't be checked without the run's key, so the label is.
+  const approvedGroups = new Set(file.settings.privateGroups.map((g) => g.label));
+  const activeRepos = new Set(collected.days.filter((day) => hasActivity(day)).map((day) => day.repo));
+  const shownInFull = new Set([
+    ...config.named.repos,
+    ...config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id),
+  ]);
+  const heldGroup = (label: string) => {
+    const active = collected.repos.filter((r) => activeRepos.has(r.id) && r.groups.includes(label));
+    const only = active.length === 1 ? active[0] : undefined;
+    return only?.private === true && !shownInFull.has(only.id) && !approvedGroups.has(label);
+  };
+  if (file.days.some((row) => row.group !== null && heldGroup(row.group))) add("private-group-not-approved");
   return violations;
 }

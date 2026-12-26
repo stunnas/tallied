@@ -13,7 +13,8 @@
 // The widening changes: a new source (or an approved source's label given another kind or secret), a new named repo or
 // owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, the Split
 // card's first publish, and contributions elsewhere turned on (neither has a setting, so each waits until a baseline
-// records `splitCard` or `contributionsElsewhere`). Everything else isn't gated, though some of it can show more: the
+// records `splitCard` or `contributionsElsewhere`), and a group whose only active repo is private, which activity
+// decides, so private-groups.ts checks it once the run has collected. Everything else isn't gated, though some of it can show more: the
 // template README's "Approving changes" lists what, and the names the leak test still stops. A release that publishes
 // more with no setting to approve it by must change `schemaVersion`, so the old baseline doesn't read and the next run
 // needs the owner's approval: one that makes a show level publish more (as schema version 0.5.0 did, adding languages
@@ -40,7 +41,8 @@ export type WideningChange =
         | "show-count"
         | "first-review-times"
         | "split-card"
-        | "contributions-elsewhere";
+        | "contributions-elsewhere"
+        | "private-group";
       readonly path: string;
     }
   | { readonly kind: "anonymous-row"; readonly path: string; readonly show: AnonymousShowLevel }
@@ -168,6 +170,8 @@ export function describeChange(change: WideningChange): string {
       return `${change.path}: the Split card, your public against your private work, published for the first time`;
     case "contributions-elsewhere":
       return `${change.path}: contributions elsewhere turned on, daily counts of your work in private repos no source reads`;
+    case "private-group":
+      return `${change.path}: a group whose only active repo is private, so its row would be that repo's figures and languages`;
   }
 }
 

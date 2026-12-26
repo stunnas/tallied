@@ -23,6 +23,7 @@ function approved(rows: readonly { id: string; number: number }[], retiredNumber
     sources: [],
     groups: [],
     anonymousRows: rows.map((row) => ({ ...row, show: "everything" as const })),
+    privateGroups: [],
     retiredNumbers: [...retiredNumbers],
     namedRepos: [],
     namedOwners: [],

@@ -14,7 +14,7 @@ import { SCHEMA_VERSION } from "./version.ts";
 /** A config that sets every card setting the look file carries. */
 const full = () =>
   config({
-    languages: { top: 6, minShare: 0.02 },
+    languages: { top: 6, minShare: 0.02, hide: [] },
     cards: {
       layout: "ledger",
       preset: "synthwave",
@@ -36,7 +36,7 @@ describe("lookFile", () => {
     expect(lookFile(full(), "octo-cat")).toEqual({
       schemaVersion: SCHEMA_VERSION,
       login: "octo-cat",
-      languages: { top: 6, minShare: 0.02 },
+      languages: { top: 6, minShare: 0.02, hide: [] },
       cards: {
         layout: "ledger",
         preset: "synthwave",
@@ -114,7 +114,7 @@ describe("readLookFile", () => {
     ["a preset Tallied doesn't have", withCards({ preset: "neon" }), "/cards/preset"],
     [
       "a languages setting outside tallied.yml's range",
-      { ...look(), languages: { top: 20, minShare: 0.01 } },
+      { ...look(), languages: { top: 20, minShare: 0.01, hide: [] } },
       "/languages/top",
     ],
     ["more trophies than the profile card shows", withCards({ trophies: TROPHY_IDS.slice(0, 4) }), "/cards/trophies"],
@@ -144,6 +144,16 @@ describe("readLookFile", () => {
       "/cards/languageColorOverrides/TSX: counts as TypeScript, its Linguist group; set the color there",
     ]);
     expect(read(withCards({ languageColorOverrides: { TypeScript: "#000000", Other: "#111111" } })).ok).toBe(true);
+  });
+
+  test("carries the hidden languages, and refuses one tallied.yml's own rules would", () => {
+    expect(lookFile(config({ languages: { hide: ["Python"] } }), "octo-cat").languages.hide).toEqual(["Python"]);
+    const withHide = (hide: string[]) => ({ ...look(), languages: { ...look().languages, hide } });
+    expect(read(withHide(["Python"])).ok).toBe(true);
+    expect(issuesOf(read(withHide(["Other", "Python", "Python"])))).toEqual([
+      "/languages/hide/2: lists this language twice",
+      "/languages/hide/0: is Other, which already holds what no name shows",
+    ]);
   });
 
   test("refuses a trophy core doesn't have, and one named twice", () => {

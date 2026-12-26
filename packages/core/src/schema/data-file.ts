@@ -27,6 +27,7 @@ import {
   LanguageName,
   OwnerLogin,
   PublicRepoName,
+  RepoFingerprint,
   RepoNodeId,
   RetiredNumber,
   SchemaVersion,
@@ -242,7 +243,8 @@ const Repo = Type.Union([
 // already public in tallied.yml and the workflow. The next run reads them back from the file deployed to Pages
 // (packages/action/src/baseline.ts) as the approved settings; that file is untrusted, so they may only ever narrow what
 // is shown. A source is approved by its label, kind and secret name together, so pointing a label at another secret
-// counts as a new source.
+// counts as a new source. A group whose only active repo is private is approved by its label and that repo's
+// fingerprint, a keyed hash no one without the key can work out (publish/private-groups.ts), never by its ID.
 const ApprovedSettings = Type.Object(
   {
     sources: Type.Array(
@@ -253,6 +255,14 @@ const ApprovedSettings = Type.Object(
       { maxItems: 99 },
     ),
     groups: Type.Array(Type.Object({ label: GroupLabel }, { additionalProperties: false }), { maxItems: 20 }),
+    privateGroups: Type.Array(
+      Type.Object({ label: GroupLabel, fingerprint: RepoFingerprint }, { additionalProperties: false }),
+      {
+        maxItems: 20,
+        description:
+          "The groups published while their only active repo is private, each with that repo's fingerprint: a keyed hash of its ID, never the ID. Another private repo there waits for approval again.",
+      },
+    ),
     anonymousRows: Type.Array(
       Type.Object({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }),
       { maxItems: 500 },

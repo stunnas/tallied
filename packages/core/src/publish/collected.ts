@@ -173,3 +173,11 @@ export function ownerOf(name: string): string {
 export function shortName(name: string): string {
   return name.split("/").at(-1) ?? name;
 }
+
+/** Whether a row has anything to count: any number above zero in it, at any depth (a date or name counts for nothing). */
+export function hasActivity(value: unknown): boolean {
+  if (typeof value === "number") return value > 0;
+  if (Array.isArray(value)) return value.some(hasActivity);
+  if (typeof value === "object" && value !== null) return Object.values(value).some(hasActivity);
+  return false;
+}

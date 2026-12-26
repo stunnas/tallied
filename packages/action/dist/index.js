@@ -16206,7 +16206,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.11.0";
+var SCHEMA_VERSION = "0.12.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -16303,6 +16303,11 @@ var AnonymousNumber = Integer({
   minimum: 1,
   maximum: MAX_ANONYMOUS_NUMBER,
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.'
+});
+var FINGERPRINT_LENGTH = 16;
+var RepoFingerprint = String2({
+  pattern: `^[0-9a-f]{${FINGERPRINT_LENGTH}}$`,
+  description: "A private repo's fingerprint: a keyed hash of its node ID, which no one without the run's key can work out or reverse."
 });
 var RetiredNumber = Integer({
   minimum: 1,
@@ -16422,6 +16427,11 @@ var LanguagesMinShare = Number2({
   maximum: 0.2,
   description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
 });
+var MAX_HIDDEN_LANGUAGES = 50;
+var LanguagesHide = _Array_(String2({ minLength: 1, maxLength: 100 }), {
+  maxItems: MAX_HIDDEN_LANGUAGES,
+  description: "Languages the cards and the dashboard don't show by name, each by its Linguist name (a language in a Linguist group is named by its group, such as TypeScript for TSX). A hidden language's place among the top goes to the next, and its lines still count in every total and in Other; tallied.json keeps every language. Hiding or showing one waits for no approval."
+});
 var TrophyId = String2({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 });
 var HexColor = String2({ pattern: "^#[0-9a-fA-F]{6}$" });
 var LowercaseHexColor = String2({ pattern: "^#[0-9a-f]{6}$" });
@@ -16477,7 +16487,8 @@ var ConfigSchema = _Object_({
   exclude: Optional(_Array_(PlainText(200, "A glob of paths whose lines don't count. With a slash it matches from the repo's root (docs/**, or docs/ for a folder); without one it matches a file name anywhere (*.snap). A ** segment spans any number of folders, * and ? stay within one; case matters, and !, {} and [] have no special meaning."), { maxItems: 100 })),
   languages: Optional(_Object_({
     top: Optional(LanguagesTop),
-    minShare: Optional(LanguagesMinShare)
+    minShare: Optional(LanguagesMinShare),
+    hide: Optional(LanguagesHide)
   }, { additionalProperties: false })),
   cards: Optional(_Object_({
     layout: Optional(CardLayout),
@@ -16543,7 +16554,8 @@ function resolveConfig(config) {
     exclude: config.exclude ?? [],
     languages: {
       top: config.languages?.top ?? DEFAULTS.languagesTop,
-      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare
+      minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare,
+      hide: config.languages?.hide ?? []
     },
     cards: {
       layout: config.cards?.layout ?? DEFAULTS.cardLayout,
@@ -19784,7 +19796,11 @@ function pastYear(file) {
   return { from: addDays(to, -(CALENDAR_DAYS - 1)), to };
 }
 function cardLanguageSettings(config) {
-  return { top: Math.min(config.languages.top, CARD_LANGUAGES), minShare: config.languages.minShare };
+  return {
+    top: Math.min(config.languages.top, CARD_LANGUAGES),
+    minShare: config.languages.minShare,
+    hide: config.languages.hide
+  };
 }
 function withColor(language, overrides = {}) {
   if (Object.hasOwn(overrides, language.name)) {
@@ -20585,6 +20601,21 @@ function shownTrophies(all, picked, count = SHOWN_TROPHIES) {
 }
 
 // packages/core/src/schema/card-rules.ts
+function hiddenLanguageIssues(hide) {
+  const list = hide ?? [];
+  const issues = repeatIssues(list, (name) => name, (i) => pointer3("languages", "hide", i), "lists this language twice");
+  list.forEach((name, i) => {
+    const path = pointer3("languages", "hide", i);
+    if (name === OTHER_LANGUAGE)
+      issues.push({ path, message: "is Other, which already holds what no name shows" });
+    else if (!isKnownLanguage(name))
+      issues.push({ path, message: "isn't a language name Linguist gives" });
+    else if (countedLanguage(name) !== name) {
+      issues.push({ path, message: `counts as ${countedLanguage(name)}, its Linguist group; hide that instead` });
+    }
+  });
+  return issues;
+}
 function cardPickIssues(cards) {
   const trophies = cards?.trophies ?? [];
   const issues = repeatIssues(trophies, (id) => id, (i) => pointer3("cards", "trophies", i), "repeats another trophy");
@@ -20667,7 +20698,8 @@ function meaningIssues(config) {
     }),
     ...repeatIssues(config.sources, (s) => s.secret, (i) => pointer3("sources", i, "secret"), "repeats another source's secret"),
     ...repeatIssues(groups, (g) => g.label, (i) => pointer3("groups", i, "label"), "repeats another group's label"),
-    ...cardPickIssues(config.cards)
+    ...cardPickIssues(config.cards),
+    ...hiddenLanguageIssues(config.languages?.hide)
   ];
   const labels = new Set(config.sources.map((s) => s.label));
   groups.forEach((group, g) => {
@@ -30447,7 +30479,8 @@ function folded(all, settings) {
   if (total === 0)
     return [];
   const share = (language) => (language.added + language.removed) / total;
-  const named = all.filter((language) => language.name !== OTHER_LANGUAGE && share(language) >= settings.minShare).sort(byLinesChanged).slice(0, settings.top);
+  const hidden = new Set(settings.hide);
+  const named = all.filter((language) => language.name !== OTHER_LANGUAGE && !hidden.has(language.name) && share(language) >= settings.minShare).sort(byLinesChanged).slice(0, settings.top);
   const namedSet = new Set(named.map((language) => language.name));
   const rest = all.filter((language) => !namedSet.has(language.name));
   const other = {
@@ -30780,6 +30813,15 @@ function ownerOf(name) {
 function shortName(name) {
   return name.split("/").at(-1) ?? name;
 }
+function hasActivity(value) {
+  if (typeof value === "number")
+    return value > 0;
+  if (Array.isArray(value))
+    return value.some(hasActivity);
+  if (typeof value === "object" && value !== null)
+    return Object.values(value).some(hasActivity);
+  return false;
+}
 // packages/core/src/publish/exposure.ts
 function planExposure(collected, settings) {
   const named = new Set(settings.namedRepos);
@@ -30884,6 +30926,19 @@ function checkShape(collected, config, file, path = "tallied.json") {
   if (file.repos.some((r) => ("id" in r) && r.id !== undefined && publicIds.get(r.name.toLowerCase()) !== r.id)) {
     add("id-not-public");
   }
+  const approvedGroups = new Set(file.settings.privateGroups.map((g) => g.label));
+  const activeRepos = new Set(collected.days.filter((day) => hasActivity(day)).map((day) => day.repo));
+  const shownInFull = new Set([
+    ...config.named.repos,
+    ...config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id)
+  ]);
+  const heldGroup = (label) => {
+    const active = collected.repos.filter((r) => activeRepos.has(r.id) && r.groups.includes(label));
+    const only = active.length === 1 ? active[0] : undefined;
+    return only?.private === true && !shownInFull.has(only.id) && !approvedGroups.has(label);
+  };
+  if (file.days.some((row) => row.group !== null && heldGroup(row.group)))
+    add("private-group-not-approved");
   return violations;
 }
 // packages/core/src/schema/data-file.ts
@@ -31015,6 +31070,10 @@ var Repo = Union([
 var ApprovedSettings = _Object_({
   sources: _Array_(_Object_({ label: SourceLabel, kind: Literal("github"), secret: SourceSecret }, { additionalProperties: false }), { maxItems: 99 }),
   groups: _Array_(_Object_({ label: GroupLabel }, { additionalProperties: false }), { maxItems: 20 }),
+  privateGroups: _Array_(_Object_({ label: GroupLabel, fingerprint: RepoFingerprint }, { additionalProperties: false }), {
+    maxItems: 20,
+    description: "The groups published while their only active repo is private, each with that repo's fingerprint: a keyed hash of its ID, never the ID. Another private repo there waits for approval again."
+  }),
   anonymousRows: _Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: AnonymousShow }, { additionalProperties: false }), { maxItems: 500 }),
   retiredNumbers: _Array_(RetiredNumber, {
     maxItems: 500,
@@ -31345,6 +31404,49 @@ function numberReuseIssues(config, approved) {
   }
   return issues;
 }
+// packages/core/src/publish/private-groups.ts
+function soleRepoGroups(collected, config) {
+  const active = new Set(collected.days.filter((day) => hasActivity(day)).map((day) => day.repo));
+  const named = new Set(config.named.repos);
+  const everything = new Set(config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id));
+  const result = [];
+  config.groups.forEach((group, index) => {
+    const members = collected.repos.filter((repo) => active.has(repo.id) && repo.groups.includes(group.label));
+    const only = members.length === 1 ? members[0] : undefined;
+    if (only?.private === true && !named.has(only.id) && !everything.has(only.id)) {
+      result.push({ index, label: group.label, repo: only.id });
+    }
+  });
+  return result;
+}
+function gateGroups(groups, approved, approve, fingerprint) {
+  const before = new Set((approved?.privateGroups ?? []).map((g) => `${g.label}
+${g.fingerprint}`));
+  const published = [];
+  const held = new Set;
+  const changes = [];
+  const withoutKey = [];
+  for (const group of groups) {
+    const path = `/groups/${group.index}`;
+    if (fingerprint === undefined) {
+      held.add(group.label);
+      withoutKey.push(path);
+      continue;
+    }
+    const entry = { label: group.label, fingerprint: fingerprint(group.repo) };
+    if (before.has(`${entry.label}
+${entry.fingerprint}`)) {
+      published.push(entry);
+      continue;
+    }
+    changes.push({ kind: "private-group", path });
+    if (approve)
+      published.push(entry);
+    else
+      held.add(group.label);
+  }
+  return { published, held, changes, withoutKey };
+}
 // packages/core/src/publish/group-by.ts
 function groupBy(items, key) {
   const map = new Map;
@@ -31381,7 +31483,7 @@ function exposureOf(collected, config) {
     namedRepos: config.named.repos
   });
 }
-function publish(collected, config, last) {
+function publish(collected, config, last, groups = { published: [], held: new Set }) {
   const exposure = exposureOf(collected, config);
   const visibility = visibilityChanges(collected, exposure, last);
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
@@ -31405,6 +31507,8 @@ function publish(collected, config, last) {
       ...sessionsOn(allSessions, date)
     });
     for (const group of config.groups) {
+      if (groups.held.has(group.label))
+        continue;
       const members = rows.filter(inGroup(group.label));
       pushIfActive(days, {
         date,
@@ -31451,6 +31555,7 @@ function publish(collected, config, last) {
     settings: {
       sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
+      privateGroups: groups.published.map((g) => ({ label: g.label, fingerprint: g.fingerprint })),
       anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
       retiredNumbers: [...config.private.retiredNumbers],
       namedRepos: [...config.named.repos],
@@ -31523,15 +31628,6 @@ function publishedLanguages(rows) {
 function pushIfActive(list, row) {
   if (Object.values(row).some(hasActivity))
     list.push(row);
-}
-function hasActivity(value) {
-  if (typeof value === "number")
-    return value > 0;
-  if (Array.isArray(value))
-    return value.some(hasActivity);
-  if (typeof value === "object" && value !== null)
-    return Object.values(value).some(hasActivity);
-  return false;
 }
 function sortedEntries(map) {
   return [...map.entries()].sort(([a], [b]) => compare2(a, b));
@@ -31658,6 +31754,8 @@ function describeChange(change) {
       return `${change.path}: the Split card, your public against your private work, published for the first time`;
     case "contributions-elsewhere":
       return `${change.path}: contributions elsewhere turned on, daily counts of your work in private repos no source reads`;
+    case "private-group":
+      return `${change.path}: a group whose only active repo is private, so its row would be that repo's figures and languages`;
   }
 }
 function rank(level) {
@@ -31689,7 +31787,7 @@ var MAX_LOOK_FILE_BYTES = 64 * 1024;
 var LookFileSchema = _Object_({
   schemaVersion: SchemaVersion,
   login: { ...OwnerLogin, description: "The account that owns the Tallied repo, as the profile card shows it." },
-  languages: _Object_({ top: LanguagesTop, minShare: LanguagesMinShare }, { additionalProperties: false }),
+  languages: _Object_({ top: LanguagesTop, minShare: LanguagesMinShare, hide: LanguagesHide }, { additionalProperties: false }),
   cards: _Object_({
     layout: CardLayout,
     preset: CardPreset,
@@ -31711,7 +31809,7 @@ function lookFile(config, login) {
   return {
     schemaVersion: SCHEMA_VERSION,
     login,
-    languages: { top: config.languages.top, minShare: config.languages.minShare },
+    languages: { top: config.languages.top, minShare: config.languages.minShare, hide: [...config.languages.hide] },
     cards: {
       layout: cards.layout,
       preset: cards.preset,
@@ -33124,9 +33222,9 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "8a074176784cae6f5b29e9a5ee14556e6b2cdf1537987e6b49352797679e4bd1",
-  "app.js": "757c1c25d5d036866d1a1c6d1d4cf778385825d5413e47f6b7a0cd97c4dd4bba",
-  "backdrop.js": "4eec09b242487b3927186e4dd723aae4df8d19488b658f859ccc3c4d4e84c4e6",
-  "controls.js": "0ac4d904099fdf81a49a8f1862561a217ebfe2535c35d5aad638204694c88cfc",
+  "app.js": "1231bbfe7526c1dfd030168cbfd917b8207d30b890371d50601f9ad8a12331b6",
+  "backdrop.js": "ae3a08e47cebfe78b14f80d74379d0b32acf598989b7fa84b964046626ded432",
+  "controls.js": "001bb80d1e8fe400dad04137fd5b760a177cac200bbe70c04bbbb3027bb280f7",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33146,9 +33244,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "9291d077c8423be5fb02d85dbcf66b09636ca3ce8ff5eed7fb533258f750027b",
+  "help.js": "10644388abe9490d85086b48b15797fe75050cd07d767514dcba9f38021a8703",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "2d157d50c696e5ed46f0b2fe658f23c6bc242c0a0ce74853866db3a00c4f8e8e",
+  "index.html": "81eacbf6a79761c1d169e907a14d78454fa5854e213aba46edd905655d332f97",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33252,10 +33350,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "16cd0f0c0708bbb420ca8f997ea5e770d5ab4a4086afd7c9c6e8b1b42ee16bcd",
-  "shared.js": "cb849357a9ab57a0889211d452487f49ecc25dce1d6233c9a7a564452189f96b",
+  "settings.js": "33f975b6572736589026158b06039df7fc2ebf1b0aeaef5aafe8862884a8e5cf",
+  "shared.js": "f4b3e4fb61231962ed72e6722896fc400b704d5fac88b0e6d9c607b235e3be3a",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "50c9cbb890065dfc49dabd09f419bf69c9e8c40f10882d1e328ddc045e43c10c",
+  "studio.js": "69ca4fe9288f92e4a2564e564ff8b1f872a10c2c1a750c885340ec1d62a45591",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };
@@ -33476,6 +33574,15 @@ function isDue(input) {
       why: `${came}, over ${CATCH_UP_MS / 3600000} hours ago, so the next wake after it tomorrow publishes${unsure === undefined ? "" : ` (${unsure})`}`
     };
   return { due: true, why: unsure === undefined ? `${came}, since the site last published` : `${came}, and ${unsure}` };
+}
+
+// packages/action/src/fingerprint.ts
+import { createHmac } from "node:crypto";
+var MIN_KEY_LENGTH = 16;
+function fingerprinter(key) {
+  if (key === undefined || key.trim().length < MIN_KEY_LENGTH)
+    return;
+  return (repoId) => createHmac("sha256", key).update(repoId).digest("hex").slice(0, FINGERPRINT_LENGTH);
 }
 
 // packages/action/src/freshness.ts
@@ -36151,7 +36258,7 @@ async function readRun(input) {
       problems: [...reused.map((issue) => configProblem(input.configName, issue)), NUMBERS_FROM_BASELINE]
     };
   }
-  const changes = wideningChanges(parsed.value, input.approved);
+  const configChanges = wideningChanges(parsed.value, input.approved);
   const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected = {
     generatedAt: toSeconds(input.now),
@@ -36161,7 +36268,9 @@ async function readRun(input) {
     ...input.activity?.followers === undefined ? {} : { followers: input.activity.followers },
     ...input.activity?.elsewhere === undefined ? {} : { elsewhere: input.activity.elsewhere }
   };
-  const dataFile = publish(collected, config, input.lastPublish);
+  const groups = gateGroups(soleRepoGroups(collected, config), input.approved, input.approveWidening, input.fingerprint);
+  const changes = [...configChanges, ...groups.changes];
+  const dataFile = publish(collected, config, input.lastPublish, groups);
   const text = `${JSON.stringify(dataFile)}
 `;
   const files = [{ path: DATA_FILE_PATH, text }];
@@ -36177,7 +36286,7 @@ async function readRun(input) {
   });
   files.push(...drawn?.files ?? [], ...forLanguages(input.dashboard ?? [], dataFileLanguages(dataFile)));
   const baseline = input.baseline ?? (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
-  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
+  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + withoutKeySummary(groups.withoutKey) + (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -36201,6 +36310,18 @@ async function readRun(input) {
   return problems.length === 0 ? { ok: true, config, collected, files, changes, wideningApproved: input.approveWidening, summary } : { ok: false, problems };
 }
 var NUMBERS_FROM_BASELINE = "The numbers above come from the settings of the tallied.json deployed to Pages. If they aren't from a publish you " + `made, your Pages site was changed. Protect it (the template README's "Keeping it safe"), add every number named ` + "above to private.retiredNumbers, and give a new number to each row of yours named above. Then start a run with " + '"Approve waiting changes" ticked: its publish replaces the file and brings back anything that file held back.';
+function withoutKeySummary(paths) {
+  if (paths.length === 0)
+    return "";
+  return [
+    "",
+    `${paths.length} group(s) wait whether or not this run approves: each one's only active repo is private, and ` + "approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have (or is shorter than 16 characters). " + `Add it to the tallied-sources environment as the template README's "Approving changes" says, then approve:`,
+    "",
+    ...paths.map((path) => `- ${path}`),
+    ""
+  ].join(`
+`);
+}
 var ELSEWHERE_LEFT_OUT = `
 Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions can include work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
@@ -36492,6 +36613,9 @@ function baselineInput(env, outside, now, inputs) {
 async function read(wf, env, outside, now, inputs) {
   if (inputs.token === "")
     throw new Error("read needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  const fingerprintKey = env.TALLIED_FINGERPRINT_KEY;
+  if (fingerprintKey !== undefined && fingerprintKey !== "")
+    wf.setSecret(fingerprintKey);
   const approval = {
     eventName: env.GITHUB_EVENT_NAME ?? "",
     triggeringActor: env.GITHUB_TRIGGERING_ACTOR ?? "",
@@ -36544,7 +36668,8 @@ Nothing was published: the approved settings couldn't be read (${baseline.reason
       remote: outside.remoteFonts ?? await remoteFonts(env),
       site: baseline.outcome === "failed" ? pagesAddress(inputs.repository) : baseline.site ?? pagesAddress(inputs.repository)
     },
-    dashboard: dashboardOut
+    dashboard: dashboardOut,
+    fingerprint: fingerprinter(fingerprintKey)
   });
   if (!result.ok) {
     for (const problem of result.problems)

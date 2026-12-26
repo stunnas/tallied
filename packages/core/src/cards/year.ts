@@ -25,7 +25,11 @@ export function pastYear(file: DataFile): { readonly from: string; readonly to: 
 
 /** languages.top capped at CARD_LANGUAGES, and languages.minShare, as linesAndLanguages takes them. */
 export function cardLanguageSettings(config: Pick<ResolvedConfig, "languages">) {
-  return { top: Math.min(config.languages.top, CARD_LANGUAGES), minShare: config.languages.minShare };
+  return {
+    top: Math.min(config.languages.top, CARD_LANGUAGES),
+    minShare: config.languages.minShare,
+    hide: config.languages.hide,
+  };
 }
 
 /**

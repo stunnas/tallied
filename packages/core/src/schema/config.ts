@@ -156,6 +156,13 @@ export const LanguagesMinShare = Type.Number({
   maximum: 0.2,
   description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`,
 });
+/** The most languages languages.hide may list. */
+export const MAX_HIDDEN_LANGUAGES = 50;
+export const LanguagesHide = Type.Array(Type.String({ minLength: 1, maxLength: 100 }), {
+  maxItems: MAX_HIDDEN_LANGUAGES,
+  description:
+    "Languages the cards and the dashboard don't show by name, each by its Linguist name (a language in a Linguist group is named by its group, such as TypeScript for TSX). A hidden language's place among the top goes to the next, and its lines still count in every total and in Other; tallied.json keeps every language. Hiding or showing one waits for no approval.",
+});
 /** A trophy's id, as tallied.yml and the look file name it; core's list of ids is checked after the schema. */
 export const TrophyId = Type.String({ pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 40 });
 /** A color as tallied.yml gives it, #rrggbb in either case. */
@@ -276,6 +283,7 @@ export const ConfigSchema = Type.Object(
         {
           top: Type.Optional(LanguagesTop),
           minShare: Type.Optional(LanguagesMinShare),
+          hide: Type.Optional(LanguagesHide),
         },
         { additionalProperties: false },
       ),
@@ -370,7 +378,7 @@ export interface ResolvedConfig {
   readonly countReposYouDontOwn: boolean;
   readonly coAuthoredLines: NonNullable<Config["coAuthoredLines"]>;
   readonly exclude: readonly string[];
-  readonly languages: { readonly top: number; readonly minShare: number };
+  readonly languages: { readonly top: number; readonly minShare: number; readonly hide: readonly string[] };
   readonly cards: {
     readonly layout: (typeof CARD_LAYOUTS)[number];
     readonly preset: (typeof CARD_PRESETS)[number];
@@ -434,6 +442,7 @@ export function resolveConfig(config: Config): ResolvedConfig {
     languages: {
       top: config.languages?.top ?? DEFAULTS.languagesTop,
       minShare: config.languages?.minShare ?? DEFAULTS.languagesMinShare,
+      hide: config.languages?.hide ?? [],
     },
     cards: {
       layout: config.cards?.layout ?? DEFAULTS.cardLayout,

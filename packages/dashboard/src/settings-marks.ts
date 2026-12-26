@@ -303,6 +303,9 @@ export function placeText(config: ResolvedConfig, change: WideningChange): strin
       return "The Split card: your public against your private work, published for the first time";
     case "contributions-elsewhere":
       return "Contributions elsewhere: daily counts of your work in private repos no source reads";
+    // Settings never sees this one: the run finds it from what it collected (core's private-groups.ts).
+    case "private-group":
+      return `Group ${at}: its only active repo is private, so its row would be that repo's figures`;
   }
 }
 

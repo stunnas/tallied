@@ -15,7 +15,8 @@
 // too (which the next run matches by: visibility.ts), and the file the user's followers: snapshots from when it was made, not daily figures. `timezoneSet` says whether tallied.yml set the time
 // zone the file counts in, rather than leaving it at UTC. Contributions elsewhere (the user's daily contributions in
 // private repos no source reads) are published only once approved (contributionsElsewhere), by UTC day, counts only.
-// Repos whose visibility changed since the last publish are listed as visibility.ts says.
+// Repos whose visibility changed since the last publish are listed as visibility.ts says. A group whose only active repo
+// is private and waits for approval (private-groups.ts) is listed in the settings but gets no daily rows.
 
 import { type DaySessions, emptySessionLengths, sessionsByDate } from "../commits/commit-style.ts";
 import { dayFormatter } from "../dates/day.ts";
@@ -36,10 +37,12 @@ import {
   EXTRA_COUNTS,
   emptyActivity,
   emptyCommitStyle,
+  hasActivity,
   LINE_FIELDS,
 } from "./collected.ts";
 import { type Exposure, planExposure } from "./exposure.ts";
 import { groupBy } from "./group-by.ts";
+import type { PrivateGroup } from "./private-groups.ts";
 import { addCounts } from "./sparse.ts";
 import { type LastPublish, visibilityChanges } from "./visibility.ts";
 
@@ -58,8 +61,24 @@ export function exposureOf(collected: Collected, config: ResolvedConfig): Exposu
   });
 }
 
-/** The data file for what `collected` holds under `config`; `last`, the file last deployed, says what changed visibility. */
-export function publish(collected: Collected, config: ResolvedConfig, last?: LastPublish): DataFile {
+/** What the widening gate decided for the groups whose only active repo is private (private-groups.ts). */
+export interface PublishedGroups {
+  /** The ones published, as the settings record them. */
+  readonly published: readonly PrivateGroup[];
+  /** The labels of the ones that wait, which get no daily rows. */
+  readonly held: ReadonlySet<string>;
+}
+
+/**
+ * The data file for what `collected` holds under `config`; `last`, the file last deployed, says what changed
+ * visibility, and `groups` which groups whose only active repo is private publish (none, and none held, without it).
+ */
+export function publish(
+  collected: Collected,
+  config: ResolvedConfig,
+  last?: LastPublish,
+  groups: PublishedGroups = { published: [], held: new Set() },
+): DataFile {
   const exposure = exposureOf(collected, config);
   const visibility = visibilityChanges(collected, exposure, last);
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
@@ -89,6 +108,7 @@ export function publish(collected: Collected, config: ResolvedConfig, last?: Las
       ...sessionsOn(allSessions, date),
     });
     for (const group of config.groups) {
+      if (groups.held.has(group.label)) continue;
       const members = rows.filter(inGroup(group.label));
       pushIfActive(days, {
         date,
@@ -141,6 +161,7 @@ export function publish(collected: Collected, config: ResolvedConfig, last?: Las
     settings: {
       sources: config.sources.map((s) => ({ label: s.label, kind: s.kind, secret: s.secret })),
       groups: config.groups.map((g) => ({ label: g.label })),
+      privateGroups: groups.published.map((g) => ({ label: g.label, fingerprint: g.fingerprint })),
       anonymousRows: config.private.anonymousRows.map((row) => ({ id: row.id, number: row.number, show: row.show })),
       retiredNumbers: [...config.private.retiredNumbers],
       namedRepos: [...config.named.repos],
@@ -234,13 +255,6 @@ function publishedLanguages(rows: readonly CollectedDay[]) {
 /** Adds a row that has any activity: a figure above zero anywhere in it (commit sizes are always there, as zeros). */
 function pushIfActive<T extends object>(list: T[], row: T): void {
   if (Object.values(row).some(hasActivity)) list.push(row);
-}
-
-function hasActivity(value: unknown): boolean {
-  if (typeof value === "number") return value > 0;
-  if (Array.isArray(value)) return value.some(hasActivity);
-  if (typeof value === "object" && value !== null) return Object.values(value).some(hasActivity);
-  return false;
 }
 
 function sortedEntries<T>(map: Map<string, T>): [string, T][] {
