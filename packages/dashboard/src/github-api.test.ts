@@ -31,6 +31,34 @@ describe("accountOf", () => {
     expect(gh.asked).toEqual([]);
   });
 
+  test("a lookup that stalls, before its answer or partway through its body, ends as one GitHub couldn't give", async () => {
+    const unreached = { state: "unknown", problem: "GitHub couldn't be reached to check it." } as const;
+    const stalls = ((_url: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      })) as unknown as typeof fetch;
+    expect(await accountOf("acme", TOKEN, stalls, 20)).toEqual(unreached);
+    const bodyStalls = ((_url: string, init?: RequestInit) => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"type":'));
+          init?.signal?.addEventListener("abort", () => controller.error(new DOMException("Aborted", "AbortError")));
+        },
+      });
+      return Promise.resolve(new Response(body));
+    }) as unknown as typeof fetch;
+    expect(await accountOf("acme", TOKEN, bodyStalls, 20)).toEqual(unreached);
+    // A prompt answer isn't cut off by the timer afterwards.
+    let signal: AbortSignal | undefined;
+    const prompt = ((_url: string, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      return Promise.resolve(Response.json({ type: "User" }));
+    }) as unknown as typeof fetch;
+    expect(await accountOf("ann", TOKEN, prompt, 20)).toEqual({ state: "found", kind: "user" });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(signal?.aborted).toBe(false);
+  });
+
   test("no account, GitHub's failures and an unreadable answer each say so", async () => {
     expect(await accountOf("nobody", TOKEN, github(() => new Response("", { status: 404 })).fetcher)).toEqual({
       state: "none",

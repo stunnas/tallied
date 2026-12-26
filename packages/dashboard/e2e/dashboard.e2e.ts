@@ -3884,6 +3884,8 @@ test.describe("Settings' marks and What strangers see", () => {
     // Add pressed while GitHub is still answering waits for that answer, without asking again.
     await page.getByRole("button", { name: "Add owner" }).click();
     await expect(status).toHaveText("Checking octo-org on GitHub…");
+    // Held while Add waits, so what's added is what was typed.
+    await expect(owner).toHaveAttribute("readonly");
     await expect(nameItem(page, "Owners shown by name", "octo-org")).toHaveCount(0);
     release();
     await expect(nameItem(page, "Owners shown by name", "octo-org")).toContainText("Waits for approval");
@@ -3893,6 +3895,9 @@ test.describe("Settings' marks and What strangers see", () => {
     await owner.fill("nobody-here");
     await page.getByRole("button", { name: "Add owner" }).click();
     await expect(page.getByRole("alert")).toHaveText("No GitHub account is named nobody-here.");
+    // Asked once, by Add, even after the pause ends.
+    await page.clock.runFor(400);
+    expect(asked.lookups.filter((call) => call.login === "nobody-here")).toHaveLength(1);
     // A login GitHub can't answer about says so, and can still be added.
     await owner.fill("down-org");
     await page.clock.runFor(400);

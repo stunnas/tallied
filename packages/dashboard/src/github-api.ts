@@ -132,31 +132,43 @@ export type AccountCheck =
  * GitHub's public account lookup doesn't need but counts against the signed-in owner's larger limit. Its answer is
  * read for its type only.
  */
-export async function accountOf(login: string, token: string, fetcher: typeof fetch = fetch): Promise<AccountCheck> {
+export async function accountOf(
+  login: string,
+  token: string,
+  fetcher: typeof fetch = fetch,
+  /** How long to wait for the whole answer, its body included; tests pass a shorter one. */
+  timeoutMs = LOOKUP_TIMEOUT_MS,
+): Promise<AccountCheck> {
   if (!GITHUB_LOGIN.test(login)) return { state: "none" };
-  let response: Response;
-  // A stalled answer ends as one GitHub couldn't give, so Add, which waits for it, isn't held up for long.
+  // A stalled answer, or a body that stops partway, ends as one GitHub couldn't give, so Add, which waits for it,
+  // isn't held up for long.
   const stop = new AbortController();
-  const stalled = setTimeout(() => stop.abort(), LOOKUP_TIMEOUT_MS);
+  const stalled = setTimeout(() => stop.abort(), timeoutMs);
+  const unreached: AccountCheck = { state: "unknown", problem: "GitHub couldn't be reached to check it." };
   try {
-    response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, {
-      ...requestInit(token),
-      signal: stop.signal,
-    });
-  } catch {
-    return { state: "unknown", problem: "GitHub couldn't be reached to check it." };
+    let response: Response;
+    try {
+      response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, {
+        ...requestInit(token),
+        signal: stop.signal,
+      });
+    } catch {
+      return unreached;
+    }
+    if (response.status === 404) return { state: "none" };
+    if (response.status === 401)
+      return { state: "unknown", problem: "Your sign-in has ended, so GitHub wouldn't say." };
+    if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
+    try {
+      const type: unknown = ((await response.json()) as { type?: unknown }).type;
+      if (type === "User") return { state: "found", kind: "user" };
+      if (type === "Organization") return { state: "found", kind: "organization" };
+    } catch {
+      if (stop.signal.aborted) return unreached;
+      // Not JSON: said below.
+    }
+    return { state: "unknown", problem: "GitHub's answer about it wasn't readable." };
   } finally {
     clearTimeout(stalled);
   }
-  if (response.status === 404) return { state: "none" };
-  if (response.status === 401) return { state: "unknown", problem: "Your sign-in has ended, so GitHub wouldn't say." };
-  if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
-  try {
-    const type: unknown = ((await response.json()) as { type?: unknown }).type;
-    if (type === "User") return { state: "found", kind: "user" };
-    if (type === "Organization") return { state: "found", kind: "organization" };
-  } catch {
-    // Not JSON: said below.
-  }
-  return { state: "unknown", problem: "GitHub's answer about it wasn't readable." };
 }

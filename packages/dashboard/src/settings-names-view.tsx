@@ -265,7 +265,9 @@ function AddOwner({
     let current = true;
     const wait = setTimeout(() => {
       setAccount({ login, account: { state: "checking" } });
-      void ask(login).then((answer) => {
+      // Add may have asked already, before the pause ended.
+      const asking = pending.current?.login === login ? pending.current.answer : ask(login);
+      void asking.then((answer) => {
         if (current) setAccount({ login, account: answer });
       });
     }, CHECK_AFTER_MS);
@@ -289,8 +291,9 @@ function AddOwner({
         // the field says it's waiting for.
         const settled = checked !== undefined && checked.state !== "checking" ? checked : undefined;
         if (settled !== undefined) return editing.onAddOwner(value, settled);
-        const asking = pending.current?.login === login ? pending.current.answer : ask(login);
-        setAccount({ login, account: { state: "checking" } });
+        const wanted = value.trim();
+        const asking = pending.current?.login === wanted ? pending.current.answer : ask(wanted);
+        setAccount({ login: wanted, account: { state: "checking" } });
         const answer = await asking;
         return editing.onAddOwner(value, answer);
       }}
