@@ -128,6 +128,16 @@ describe("changesBetween", () => {
     ]);
     // Only the mark's key carries the ID; the words Review and save shows don't.
     expect(JSON.stringify(changes.map(({ name, from, to }) => [name, from, to]))).not.toContain("R_kgDO");
+    // A named repo taken off, by its place as it was.
+    expect(changesBetween(after, before).filter((change) => change.setting === "named-repo")).toEqual([
+      {
+        name: "Private repo shown by name",
+        from: "Repo 2 by its ID",
+        to: undefined,
+        setting: "named-repo",
+        item: "R_kgDOnamed2",
+      },
+    ]);
     // An owner's case alone isn't a change.
     expect(changesBetween(before, { ...before, namedOwners: ["ACME"] })).toEqual([]);
   });

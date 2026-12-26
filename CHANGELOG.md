@@ -15,10 +15,10 @@ by `bun run release` from its commits.
 
 - Settings' **Names and reviews** section edits Owners shown by name (`named.owners`), Private repos shown by name
   (`named.repos`) and Publish first-review times (`firstReviewTimes`). Signed in, **Add owner** asks GitHub whether
-  the login has an account once typing pauses, and refuses one with none, one already listed, and your own; **Add
-  repo** takes a private repo's ID and refuses an anonymous row's. A new owner or named repo, or first-review times
+  the login has an account once typing pauses, and waits for that answer: it refuses a login GitHub finds no account
+  for, one already listed, and your own. **Add repo** takes a private repo's ID and refuses an anonymous row's. A new owner or named repo, or first-review times
   turned on, waits for approval; taking one off shows less. Named repos are listed by ID signed in, with the names the
-  last publish showed beside them, and by those names only signed out
+  last publish showed below them, and by those names only signed out
 - What strangers see counts the owners and named repos a draft adds or takes off, and lists first-review times
 
 ## v0.17.0

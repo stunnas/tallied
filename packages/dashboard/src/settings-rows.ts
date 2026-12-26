@@ -71,8 +71,11 @@ export function dayFigures(file: DataFile): ReadonlyMap<string, string> {
  * What tallied.json published for each anonymous row, by its number: its commits, and its lines where its level
  * publishes them, else its PRs. A row with no days published says so.
  */
-export function figuresOf(file: DataFile): ReadonlyMap<number, string> {
-  const byKey = dayFigures(file);
+export function figuresOf(
+  file: DataFile,
+  /** dayFigures(file), which a page works out once per file and shares. */
+  byKey: ReadonlyMap<string, string> = dayFigures(file),
+): ReadonlyMap<number, string> {
   // Each anonymous repo's key, by the number in its label, which core's own reader of the label gives.
   const keyOf = new Map(
     file.repos.flatMap((repo) => {

@@ -27,6 +27,9 @@ export const SHOW_LEVELS: Readonly<Record<AnonymousShowLevel, string>> = {
   everything: "Everything",
 };
 
+/** Whether a setting publishes, in words: the same in Review and save and What strangers see. */
+export const publishedWords = (on: boolean) => (on ? "Published" : "Not published");
+
 /** The count of private repos in words, the same in the section list and signed out. */
 export const countWords = (on: boolean) => (on ? "Count published" : "Count not published");
 

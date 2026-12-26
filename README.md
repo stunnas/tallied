@@ -180,8 +180,8 @@ named:
 
 A private repo is always given by its node ID, never its name, so `tallied.yml` can't reveal it. The IDs above are
 placeholders: to find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`. Settings' Privacy section, signed
-in, adds and removes anonymous rows, and its Names and reviews section named repos and owners; both give a command that
-lists your private repos with their IDs ([The dashboard](#the-dashboard)).
+in, adds and removes anonymous rows, and its Names and reviews section adds and removes named repos and owners; both
+give a command that lists your private repos with their IDs ([The dashboard](#the-dashboard)).
 
 Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by
 hand; until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels
@@ -716,10 +716,10 @@ Settings opened it from GitHub, so a merged change no run has published yet alre
 since the last publish (the data file's `visibility`), a line above it says so, signed out too, with Show to list only
 the rows it touches. Each change in a draft gets a mark on its control, in What strangers see, in Review and save and
 in the pull request's text: **Waits for approval** for a change the draft adds that core's widening rule holds, as the run would (Privacy's
-Publish how many private repos turned on, a new anonymous row, or a row's level raised past what's approved, and a
-new owner or named repo, or first-review times turned on), **Shows more, no approval**
-for Count repos you don't own turned on, an excluded path taken off, or a privacy or name setting put back to what's
-already approved, and **Shows less** for the opposite, a published anonymous row, owner or named repo removed
+Publish how many private repos turned on, a new anonymous row, or a row's level raised past what's approved, and Names
+and reviews' new owner or named repo, or first-review times turned on), **Shows more, no approval**
+for Count repos you don't own turned on, an excluded path taken off, or a privacy, name or review setting put back to
+what's already approved, and **Shows less** for the opposite, a published anonymous row, owner or named repo removed
 included; lines in shared commits, the time zone and the hour get none. **Privacy**
 holds Private repos (always counted in totals, never named unless you list one in `named.repos`), Publish how many private repos (`private.showCount`) and
 Private projects show (`private.anonymousShow`, what each "Private project N" row shows unless it sets its own), and
@@ -735,11 +735,13 @@ problem Save waits on, and Approve and run says the run would refuse it. Signed 
 only, never an ID: the IDs are still in `tallied.yml` and `tallied.json`, where they lead to a repo only for someone
 with access to it. **Names and reviews** holds Owners shown by name (`named.owners`), Private repos shown by name
 (`named.repos`) and Publish first-review times (`firstReviewTimes`). Signed in, **Add owner** takes a login, which
-Settings asks GitHub about once typing pauses (your sign-in token, sent only to `api.github.com`), so a login with no
-account is refused, as is your own, whose public repos always show by name. **Add repo** takes a private repo's ID,
+Settings asks GitHub about once typing pauses (your sign-in token, sent only to `api.github.com`); Add waits for that
+answer, so a login GitHub says has no account is refused, as are one already listed and your own, whose public repos
+always show by name. One GitHub couldn't be asked about can still be added: the run checks only a login's form, and
+holds a new owner for a run you approve. **Add repo** takes a private repo's ID,
 checked by form, and refuses one that's an anonymous row, since a repo is either named or anonymous. `tallied.json`
 lists a named repo by name and its approved settings by ID, with nothing pairing the two, so signed in Settings lists
-named repos by ID with the names the last publish showed beside them, and signed out by those names only.
+named repos by ID with the names the last publish showed listed below them, and signed out by those names only.
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in

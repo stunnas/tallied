@@ -36,6 +36,7 @@ import { marksOf, newMarksText } from "./settings-marks.ts";
 import {
   addNamedEdits,
   addOwnerEdits,
+  addOwnerProblem,
   namedProblem,
   namesOf,
   ownerProblem,
@@ -140,7 +141,7 @@ function summary(section: Section, shown: Shown, marked: number): string {
       return [
         plural(shown.namedOwners.length, "owner"),
         ...(shown.namedRepos === undefined ? [] : [plural(shown.namedRepos.length, "repo")]),
-        `review times ${shown.firstReviewTimes ? "on" : "off"}`,
+        `review times: ${shown.firstReviewTimes ? "On" : "Off"}`,
       ].join(" · ");
     case "strangers":
       return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
@@ -381,7 +382,9 @@ export default function Settings({
   // Privacy's anonymous rows: the draft's, with those it removed, or signed out, the published ones.
   const opened = useMemo(() => (draft === undefined ? undefined : openedShown(draft)), [draft]);
   // What the site published for each row depends on the file alone, so it isn't worked out again on every edit.
-  const figures = useMemo(() => figuresOf(file), [file]);
+  const repoFigures = useMemo(() => dayFigures(file), [file]);
+  const figures = useMemo(() => figuresOf(file, repoFigures), [file, repoFigures]);
+  const siteOwner = siteOf(here()).owner;
   const rows = useMemo(() => rowsOf(shown, opened, file, figures), [shown, opened, file, figures]);
   const rowsEditing: RowsEditing | undefined =
     draft === undefined
@@ -395,11 +398,9 @@ export default function Settings({
           },
           onRemove: (row) => edit(removeEdits(row, rows, file)),
           onRestore: (row) => edit(restoreEdits(row, rows, shown.anonymousRows.length)),
-          login: siteOf(here()).owner,
+          login: siteOwner,
         };
-  const repoFigures = useMemo(() => dayFigures(file), [file]);
   const names = useMemo(() => namesOf(shown, opened, file, repoFigures), [shown, opened, file, repoFigures]);
-  const siteOwner = siteOf(here()).owner;
   const token = session?.token;
   const checkOwner = useMemo(
     () => (login: string) =>
@@ -416,9 +417,7 @@ export default function Settings({
           ownerProblem: (typed) => ownerProblem(typed, names, siteOwner),
           checkOwner,
           onAddOwner: (typed, account) => {
-            const problem =
-              ownerProblem(typed, names, siteOwner) ??
-              (account?.state === "none" ? `No GitHub account is named ${typed.trim()}.` : undefined);
+            const problem = addOwnerProblem(typed, names, siteOwner, account);
             if (problem === undefined) edit(addOwnerEdits(typed, shown.namedOwners.length));
             return problem;
           },

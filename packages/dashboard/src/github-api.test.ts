@@ -35,6 +35,10 @@ describe("accountOf", () => {
     expect(await accountOf("nobody", TOKEN, github(() => new Response("", { status: 404 })).fetcher)).toEqual({
       state: "none",
     });
+    expect(await accountOf("acme", TOKEN, github(() => new Response("", { status: 401 })).fetcher)).toEqual({
+      state: "unknown",
+      problem: "Your sign-in has ended, so GitHub wasn't asked.",
+    });
     expect(await accountOf("acme", TOKEN, github(() => new Response("", { status: 403 })).fetcher)).toEqual({
       state: "unknown",
       problem: "GitHub answered 403 when asked about it.",

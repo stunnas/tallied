@@ -6,6 +6,7 @@ import {
   accountText,
   addNamedEdits,
   addOwnerEdits,
+  addOwnerProblem,
   namedProblem,
   namesOf,
   ownerProblem,
@@ -97,6 +98,24 @@ describe("ownerProblem", () => {
   });
 });
 
+describe("addOwnerProblem", () => {
+  const names = () => namesFor(open());
+
+  test("refuses what ownerProblem does, and a login GitHub finds no account for", () => {
+    expect(addOwnerProblem("ACME", names(), "octo-cat", { state: "found", kind: "organization" })).toBe(
+      "ACME is already listed.",
+    );
+    expect(addOwnerProblem(" nobody ", names(), "octo-cat", { state: "none" })).toBe(
+      "No GitHub account is named nobody.",
+    );
+  });
+
+  test("adds an account GitHub found, or one it couldn't be asked about, which waits for approval anyway", () => {
+    expect(addOwnerProblem("octo-org", names(), "octo-cat", { state: "found", kind: "user" })).toBeUndefined();
+    expect(addOwnerProblem("octo-org", names(), "octo-cat", { state: "unknown", problem: "Offline." })).toBeUndefined();
+  });
+});
+
 describe("namedProblem", () => {
   test("a new ID can be added; blank, a name, one already named, or an anonymous row's is refused", () => {
     const draft = open();
@@ -157,7 +176,7 @@ describe("accountText", () => {
     expect(accountText("ann", { state: "found", kind: "user" })).toStartWith("ann is a user on GitHub.");
     expect(accountText("nobody", { state: "none" })).toBe("No GitHub account is named nobody.");
     expect(accountText("acme", { state: "unknown", problem: "GitHub couldn't be reached to check it." })).toBe(
-      "GitHub couldn't be reached to check it. You can still add it: the run checks every owner.",
+      "GitHub couldn't be reached to check it. You can still add it: a new owner waits for a run you approve.",
     );
   });
 });

@@ -1170,8 +1170,13 @@ interface GitHubAnswer {
   readonly saveWaits?: { readonly at: string; readonly wait: Promise<void> };
   /** How the approving run answers each time it's asked about, in turn (the last one repeats); success by default. */
   readonly runs?: readonly { readonly status: string; readonly conclusion: string | null }[];
-  /** The GitHub accounts a login lookup finds, by login, with their type; any other login isn't found. */
-  readonly accounts?: Readonly<Record<string, "User" | "Organization">>;
+  /**
+   * The GitHub accounts a login lookup finds, by login, with their type, or the status GitHub answers instead; any other
+   * login isn't found.
+   */
+  readonly accounts?: Readonly<Record<string, "User" | "Organization" | number>>;
+  /** Something every login lookup waits for before it answers. */
+  readonly accountWait?: Promise<void>;
 }
 
 /** A login lookup Names and reviews made: the login, and whether it came with the sign-in token. */
@@ -1254,7 +1259,9 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
     if (request.url().startsWith(users)) {
       const login = decodeURIComponent(request.url().slice(users.length));
       lookups.push({ login, auth: request.headers().authorization });
+      await answer.accountWait;
       const type = answer.accounts?.[login];
+      if (typeof type === "number") return route.fulfill({ status: type, body: "" });
       return type === undefined
         ? route.fulfill({ status: 404, json: { message: "Not Found" } })
         : route.fulfill({ json: { login, type } });
@@ -3771,10 +3778,9 @@ test.describe("Settings' marks and What strangers see", () => {
     await page.reload();
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await section(page, "Names and reviews").click();
-    const names = page.getByRole("region", { name: "Names and reviews" });
-    await expect(nameItem(page, "Owners shown by name", "acme-org")).toContainText("Last publish:");
+    await expect(nameItem(page, "Owners shown by name", "acme-org")).toContainText("Published:");
     await expect(nameItem(page, "Private repos shown by name", NAMED)).toBeVisible();
-    await expect(names).toContainText("The last publish named octo-cat/side-project");
+    await expect(page.getByRole("list", { name: "Named by the last publish" })).toHaveText("octo-cat/side-project");
     // A login GitHub doesn't know is said under the field once typing pauses, and refused.
     const owner = page.getByRole("textbox", { name: "Add an owner by login" });
     await owner.fill("nobody-here");
@@ -3793,6 +3799,8 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(nameItem(page, "Owners shown by name", "octo-org")).toContainText("Waits for approval");
     await expect(owner).toHaveValue("");
     await expect(owner).toBeFocused();
+    // Each pause asked once, with the sign-in token, and the site's own login never.
+    expect(asked.lookups.map((call) => call.login)).toEqual(["nobody-here", "octo-org"]);
     expect(asked.lookups.every((call) => call.auth === `Bearer ${TOKEN}`)).toBe(true);
     // A private repo by its ID: an anonymous row is refused; a new one waits for approval.
     const repo = page.getByRole("textbox", { name: "Add a private repo by its ID" });
@@ -3808,6 +3816,7 @@ test.describe("Settings' marks and What strangers see", () => {
     // Taking a published owner off shows less, said once.
     await nameItem(page, "Owners shown by name", "acme-org").getByRole("button", { name: "Remove acme-org" }).click();
     await expect(nameItem(page, "Owners shown by name", "acme-org")).toHaveCount(0);
+    await expect(owner).toBeFocused();
     await expect(
       page.getByRole("status").filter({ hasText: "Shows less: Owners shown by name, owner 1: taken off" }),
     ).toHaveCount(1);
@@ -3815,14 +3824,14 @@ test.describe("Settings' marks and What strangers see", () => {
     const times = page.getByRole("switch", { name: "Publish first-review times" });
     await times.click();
     await expect(times).toHaveAccessibleDescription("Waits for approval");
-    await expect(section(page, "Names and reviews")).toContainText("1 owner · 2 repos · review times on");
+    await expect(section(page, "Names and reviews")).toContainText("1 owner · 2 repos · review times: On");
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
       .analyze();
     expect(result.violations.map((v) => v.id)).toEqual([]);
     // What strangers see counts the new owner and repo.
     await section(page, "What strangers see").click();
-    await expect(page.getByRole("tabpanel")).toContainText("with 1 new owner's added");
+    await expect(page.getByRole("tabpanel")).toContainText("1 new owner added, 1 owner taken off");
     await expect(page.getByRole("tabpanel")).toContainText("2 private repos you named");
     // Review lists owners by login, named repos by place, and no ID; Save's PR text names places only.
     await page.getByRole("button", { name: "Review and save" }).click();
@@ -3847,6 +3856,49 @@ test.describe("Settings' marks and What strangers see", () => {
     expect(body).not.toMatch(/R_kgDO|octo-org|acme-org/);
   });
 
+  test("Names and reviews: GitHub is asked once typing pauses, and Add waits for its answer", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const asked = await signIn(page, {
+      body: NAMES_YML,
+      accounts: { ...ACCOUNTS, "slow-org": "Organization", "down-org": 503 },
+      accountWait: held,
+    });
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Names and reviews").click();
+    const owner = page.getByRole("textbox", { name: "Add an owner by login" });
+    const status = page.locator("form").filter({ has: owner }).getByRole("status");
+    // Typed key by key: nothing said and nothing asked until the pause.
+    await page.clock.install();
+    await owner.pressSequentially("octo-org");
+    await page.clock.runFor(399);
+    await expect(status).toHaveText("");
+    expect(asked.lookups).toEqual([]);
+    await page.clock.runFor(1);
+    await expect(status).toHaveText("Checking octo-org on GitHub…");
+    await expect.poll(() => asked.lookups.map((call) => call.login)).toEqual(["octo-org"]);
+    // Add pressed while GitHub is still answering waits for the answer, then adds.
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await expect(nameItem(page, "Owners shown by name", "octo-org")).toHaveCount(0);
+    release();
+    await expect(nameItem(page, "Owners shown by name", "octo-org")).toContainText("Waits for approval");
+    // Add pressed before the pause asks GitHub at once, and refuses a login it finds no account for.
+    await owner.fill("nobody-here");
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await expect(page.getByRole("alert")).toHaveText("No GitHub account is named nobody-here.");
+    // A login GitHub can't answer about says so, and can still be added.
+    await owner.fill("down-org");
+    await page.clock.runFor(400);
+    await expect(status).toHaveText(
+      "GitHub answered 503 when asked about it. You can still add it: a new owner waits for a run you approve.",
+    );
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await expect(nameItem(page, "Owners shown by name", "down-org")).toContainText("Waits for approval");
+  });
+
   test("Names and reviews signed out shows owners by login and named repos by name, and no node ID", async ({
     page,
   }) => {
@@ -3860,6 +3912,7 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(nameItem(page, "Private repos shown by name", "octo-cat/side-project")).toContainText("commit");
     await expect(names).toContainText("Off");
     await expect(names).toContainText("Sign in to change names");
+    await expect(section(page, "Names and reviews")).toContainText("1 owner · review times: Off");
     await expect(page.getByRole("textbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
     expect(await page.content()).not.toMatch(/R_kgDO|MDEw/);
@@ -3888,6 +3941,8 @@ test.describe("Settings' marks and What strangers see", () => {
       await page.getByRole("button", { name: "Add repo" }).click();
       // Each field keeps its own refusal until it's typed in again.
       await expect(page.getByRole("alert").filter({ hasText: /^That isn't a repo's ID/ })).toBeVisible();
+      await expect(page.getByRole("alert").filter({ hasText: "acme-org is already listed." })).toBeVisible();
+      await expect(nameItem(page, "Private repos shown by name", NEW_NAMED)).toBeVisible();
       await page.getByRole("switch", { name: "Publish first-review times" }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       for (const list of ["Owners shown by name", "Private repos shown by name"])

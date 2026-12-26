@@ -5,12 +5,14 @@
 // names, never an ID.
 
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
-import { BUTTON, FIELD, TOUCH } from "./classes.ts";
+import { TOUCH } from "./classes.ts";
+import type { AccountCheck } from "./github-api.ts";
+import { AddField } from "./settings-add-field.tsx";
 import type { Shown } from "./settings-draft.ts";
 import { NAMES, plural } from "./settings-labels.ts";
 import { Marks } from "./settings-mark.tsx";
 import { kindsFor, type MarkedSetting } from "./settings-marks.ts";
-import { type Account, accountText, type NamedView, type Names, type OwnerView } from "./settings-names.ts";
+import { type Account, accountText, type NamedView, type Names, type OwnerView, ownerKey } from "./settings-names.ts";
 import { NOTHING_YET } from "./settings-rows.ts";
 import { FindId } from "./settings-rows-view.tsx";
 import { describedBy, Lead, type Marking, MarksFor, type OnEdit, Row } from "./settings-sections.tsx";
@@ -20,10 +22,11 @@ import { Switch } from "./ui/switch.tsx";
 export interface NamesEditing {
   readonly onEdit: OnEdit;
   /** Adds the owner by the login typed, or says why it can't. */
-  readonly onAddOwner: (typed: string, account: Account | undefined) => string | undefined;
+  /** Adds the owner by the login typed, once GitHub has answered about it, or says why it can't. */
+  readonly onAddOwner: (typed: string, account: AccountCheck) => string | undefined;
   readonly onRemoveOwner: (owner: OwnerView) => void;
   /** Asks GitHub whether an account by this login exists. */
-  readonly checkOwner: (login: string) => Promise<Account>;
+  readonly checkOwner: (login: string) => Promise<AccountCheck>;
   /** Says why a login can't be added before GitHub is asked, or undefined when it may be. */
   readonly ownerProblem: (typed: string) => string | undefined;
   /** Adds the private repo by the ID typed, or says why it can't. */
@@ -163,7 +166,8 @@ function Item({
           aria-label={`Remove ${name}`}
           aria-describedby={kinds.length > 0 ? `${ids}-marks` : undefined}
           onClick={onRemove}
-          className={`${LINK} justify-self-start`}
+          // Alone on its line below the wide breakpoint, so its padding is taken back there to line up with the name.
+          className={`${LINK} -ml-3 justify-self-start wide:ml-0`}
         >
           Remove
         </button>
@@ -200,16 +204,16 @@ function Owners({
         <ul className="flex flex-col" aria-label={NAMES.namedOwners}>
           {names.owners.map((owner) => (
             <Item
-              key={owner.login.toLowerCase()}
+              key={ownerKey(owner.login)}
               name={owner.login}
               mono
               about={
                 owner.state === "added"
                   ? "New"
-                  : `${editing === undefined ? "" : "Last publish: "}${plural(owner.published, "public repo")} by name`
+                  : `${editing === undefined ? "" : "Published: "}${plural(owner.published, "public repo")} by name`
               }
               setting="named-owner"
-              item={owner.login.toLowerCase()}
+              item={ownerKey(owner.login)}
               marking={marking}
               onRemove={
                 editing === undefined
@@ -228,7 +232,11 @@ function Owners({
   );
 }
 
-/** The field adding an owner by its login, which GitHub is asked about once typing pauses. */
+/**
+ * The field adding an owner by its login. Once typing pauses, GitHub is asked whether the login has an account, and the
+ * line under the field says; nothing is said while typing, so a screen reader isn't told of every key. Add waits for
+ * that answer, asking at once if it hasn't yet.
+ */
 function AddOwner({
   editing,
   field,
@@ -237,10 +245,7 @@ function AddOwner({
   readonly field: RefObject<HTMLInputElement | null>;
 }) {
   const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState<string | undefined>(undefined);
-  const [refusals, setRefusals] = useState(0);
   const [account, setAccount] = useState<{ readonly login: string; readonly account: Account } | undefined>(undefined);
-  const ids = useId();
   const login = typed.trim();
   // A login the page can already refuse isn't sent to GitHub.
   const askable = login !== "" && editing.ownerProblem(login) === undefined;
@@ -248,8 +253,8 @@ function AddOwner({
   useEffect(() => {
     if (!askable) return;
     let current = true;
-    setAccount({ login, account: { state: "checking" } });
     const wait = setTimeout(() => {
+      setAccount({ login, account: { state: "checking" } });
       void checkOwner(login).then((answer) => {
         if (current) setAccount({ login, account: answer });
       });
@@ -261,54 +266,21 @@ function AddOwner({
   }, [askable, login, checkOwner]);
   const checked = askable && account?.login === login ? account.account : undefined;
   return (
-    <form
-      className="flex flex-col gap-3 border-t border-border py-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const refused = editing.onAddOwner(typed, checked);
-        setProblem(refused);
-        if (refused !== undefined) {
-          setRefusals((n) => n + 1);
-          return;
-        }
-        setTyped("");
-        setAccount(undefined);
-        field.current?.focus();
+    <AddField
+      label="Add an owner by login"
+      placeholder="login"
+      button="Add owner"
+      status={checked === undefined ? "" : accountText(login, checked)}
+      onTyped={setTyped}
+      onAdd={async (value) => {
+        const refused = editing.ownerProblem(value);
+        if (refused !== undefined) return refused;
+        // An answer GitHub already gave for this login, or one asked for now.
+        const answer = checked !== undefined && checked.state !== "checking" ? checked : await checkOwner(value.trim());
+        return editing.onAddOwner(value, answer);
       }}
-    >
-      <label htmlFor={`${ids}-login`} className="type-label">
-        Add an owner by login
-      </label>
-      <div className="flex items-center gap-3">
-        <input
-          ref={field}
-          id={`${ids}-login`}
-          value={typed}
-          placeholder="login"
-          spellCheck={false}
-          autoComplete="off"
-          autoCapitalize="none"
-          aria-invalid={problem === undefined ? undefined : true}
-          aria-describedby={problem === undefined ? `${ids}-check` : `${ids}-problem ${ids}-check`}
-          onChange={(event) => {
-            setTyped(event.currentTarget.value);
-            setProblem(undefined);
-          }}
-          className={FIELD}
-        />
-        <button type="submit" className={`${BUTTON} shrink-0`}>
-          Add owner
-        </button>
-      </div>
-      {problem === undefined ? null : (
-        <p key={refusals} id={`${ids}-problem`} role="alert" className="type-label">
-          {problem}
-        </p>
-      )}
-      <p id={`${ids}-check`} role="status" className="type-caption text-muted">
-        {checked === undefined || problem !== undefined ? "" : accountText(login, checked)}
-      </p>
-    </form>
+      field={field}
+    />
   );
 }
 
@@ -378,10 +350,18 @@ function NamedRepos({
             </ul>
           )}
           {publishedNames.length === 0 ? null : (
-            <p className="border-t border-border py-5 type-caption text-muted">
-              The last publish named {publishedNames.join(", ")}. tallied.json doesn't pair a name with its ID, so
-              they're listed apart.
-            </p>
+            <div className="flex flex-col gap-2 border-t border-border py-5">
+              <p className="type-caption text-muted">
+                The last publish named these. tallied.json doesn't pair a name with its ID, so they're listed apart.
+              </p>
+              <ul className="flex flex-col gap-1" aria-label="Named by the last publish">
+                {publishedNames.map((name) => (
+                  <li key={name} className="type-label-mono break-all">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           <AddNamed editing={editing} field={field} />
           <FindId login={editing.login} folded />
@@ -399,56 +379,14 @@ function AddNamed({
   readonly editing: NamesEditing;
   readonly field: RefObject<HTMLInputElement | null>;
 }) {
-  const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState<string | undefined>(undefined);
-  const [refusals, setRefusals] = useState(0);
-  const ids = useId();
   return (
-    <form
-      className="flex flex-col gap-3 border-t border-border py-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const refused = editing.onAddNamed(typed);
-        setProblem(refused);
-        if (refused !== undefined) {
-          setRefusals((n) => n + 1);
-          return;
-        }
-        setTyped("");
-        field.current?.focus();
-      }}
-    >
-      <label htmlFor={`${ids}-id`} className="type-label">
-        Add a private repo by its ID
-      </label>
-      <div className="flex items-center gap-3">
-        <input
-          ref={field}
-          id={`${ids}-id`}
-          value={typed}
-          placeholder="R_kgDO…"
-          spellCheck={false}
-          autoComplete="off"
-          aria-invalid={problem === undefined ? undefined : true}
-          aria-describedby={problem === undefined ? `${ids}-help` : `${ids}-problem ${ids}-help`}
-          onChange={(event) => {
-            setTyped(event.currentTarget.value);
-            setProblem(undefined);
-          }}
-          className={FIELD}
-        />
-        <button type="submit" className={`${BUTTON} shrink-0`}>
-          Add repo
-        </button>
-      </div>
-      {problem === undefined ? null : (
-        <p key={refusals} id={`${ids}-problem`} role="alert" className="type-label">
-          {problem}
-        </p>
-      )}
-      <p id={`${ids}-help`} className="type-caption text-muted">
-        Not one of your anonymous rows: a repo is either named or anonymous.
-      </p>
-    </form>
+    <AddField
+      label="Add a private repo by its ID"
+      placeholder="R_kgDO…"
+      button="Add repo"
+      help="Not one of your anonymous rows: a repo is either named or anonymous."
+      onAdd={editing.onAddNamed}
+      field={field}
+    />
   );
 }

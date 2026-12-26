@@ -29,6 +29,7 @@ import {
 
 import type { Draft } from "./settings-draft.ts";
 import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
+import { ownerKey } from "./settings-names.ts";
 
 export type MarkKind = "waits" | "more" | "less";
 
@@ -100,7 +101,10 @@ export function waitingMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
 
 /** The owner (in lower case) or named repo a widening change is on, or undefined for a change on any other setting. */
 function itemOf(config: ResolvedConfig, change: WideningChange): string | undefined {
-  if (change.kind === "named-owner") return config.named.owners[itemAt(change.path) ?? -1]?.toLowerCase();
+  if (change.kind === "named-owner") {
+    const login = config.named.owners[itemAt(change.path) ?? -1];
+    return login === undefined ? undefined : ownerKey(login);
+  }
   if (change.kind === "named-repo") return config.named.repos[itemAt(change.path) ?? -1];
   return undefined;
 }
@@ -151,46 +155,43 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
         text: `Private project ${row.number}: no longer shown`,
       });
   // Names and reviews by what the run would publish, as Privacy's: an owner or named repo taken off shows less, one put
-  // back as already approved shows more, and each is named by its place in the list, never its login or ID.
-  const ownersWere = published.named.owners.map((login) => login.toLowerCase());
-  const ownersAre = next.named.owners.map((login) => login.toLowerCase());
-  ownersWere.forEach((login, i) => {
+  // back as already approved shows more. Each is named by its place in tallied.yml's list, as opened for one taken off
+  // and as the draft has it for one put back, never by its login or ID.
+  const ownersWere = published.named.owners.map(ownerKey);
+  const ownersAre = next.named.owners.map(ownerKey);
+  const placeIn = (list: readonly string[], key: string) => list.map(ownerKey).indexOf(key) + 1;
+  for (const login of ownersWere)
     if (!ownersAre.includes(login))
       marks.push({
         kind: "less",
         setting: "named-owner",
         item: login,
-        text: `${NAMES.namedOwners}, owner ${i + 1}: taken off, its public repos count as private`,
+        text: `${NAMES.namedOwners}, owner ${placeIn(opened.named.owners, login)}: taken off, its public repos count as private`,
       });
-  });
-  const ownersOpened = opened.named.owners.map((login) => login.toLowerCase());
-  ownersAre.forEach((login, i) => {
-    if (!ownersWere.includes(login) && !ownersOpened.includes(login))
+  for (const login of ownersAre)
+    if (!ownersWere.includes(login))
       marks.push({
         kind: "more",
         setting: "named-owner",
         item: login,
-        text: `${NAMES.namedOwners}, owner ${i + 1}: put back, as already approved`,
+        text: `${NAMES.namedOwners}, owner ${placeIn(draft.named.owners, login)}: put back, as already approved`,
       });
-  });
-  published.named.repos.forEach((id, i) => {
+  for (const id of published.named.repos)
     if (!next.named.repos.includes(id))
       marks.push({
         kind: "less",
         setting: "named-repo",
         item: id,
-        text: `${NAMES.namedRepos}, repo ${i + 1}: taken off, counted but no longer named`,
+        text: `${NAMES.namedRepos}, repo ${opened.named.repos.indexOf(id) + 1}: taken off, counted but no longer named`,
       });
-  });
-  next.named.repos.forEach((id, i) => {
-    if (!published.named.repos.includes(id) && !opened.named.repos.includes(id))
+  for (const id of next.named.repos)
+    if (!published.named.repos.includes(id))
       marks.push({
         kind: "more",
         setting: "named-repo",
         item: id,
-        text: `${NAMES.namedRepos}, repo ${i + 1}: put back, as already approved`,
+        text: `${NAMES.namedRepos}, repo ${draft.named.repos.indexOf(id) + 1}: put back, as already approved`,
       });
-  });
   if (published.firstReviewTimes !== next.firstReviewTimes)
     marks.push(
       next.firstReviewTimes

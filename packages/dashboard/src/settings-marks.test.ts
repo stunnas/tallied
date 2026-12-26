@@ -249,6 +249,22 @@ describe("ungatedMarks, names and reviews", () => {
     ]);
   });
 
+  test("each is numbered by its place in tallied.yml, an owner still waiting ahead of it included", () => {
+    // Opened with a new owner, still waiting, ahead of acme, which is approved; acme is taken off.
+    const opened = named([ID.named], ["new-one", "acme"]);
+    const taken = ungatedMarks(opened, named([ID.named], ["new-one"]), approvedNames(named([ID.named], ["acme"])));
+    expect(taken.map((mark) => mark.text)).toEqual([
+      "Owners shown by name, owner 2: taken off, its public repos count as private",
+    ]);
+    // Put back after the waiting one: numbered by its place in the draft.
+    const back = ungatedMarks(
+      named([], ["new-one"]),
+      named([], ["new-one", "Acme"]),
+      approvedNames(named([], ["acme"])),
+    );
+    expect(back.map((mark) => mark.text)).toEqual(["Owners shown by name, owner 2: put back, as already approved"]);
+  });
+
   test("first-review times turned off shows less where published; turned on shows more where approved", () => {
     const times = (on: boolean): ResolvedConfig => ({ ...base, firstReviewTimes: on });
     const timesApproved = approvedNames(times(true));

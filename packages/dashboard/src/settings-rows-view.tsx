@@ -6,8 +6,9 @@
 
 import { anonymousLabel } from "@tallied/core";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
-import { BUTTON, FIELD, TOUCH } from "./classes.ts";
+import { BUTTON, TOUCH } from "./classes.ts";
 import { useMedia } from "./media.ts";
+import { AddField } from "./settings-add-field.tsx";
 import { NAMES, numbersText, SHOW_LEVELS } from "./settings-labels.ts";
 import { Marks } from "./settings-mark.tsx";
 import { kindsFor, type Mark } from "./settings-marks.ts";
@@ -238,11 +239,6 @@ function AddRow({
   readonly editing: RowsEditing;
   readonly field: RefObject<HTMLInputElement | null>;
 }) {
-  const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState<string | undefined>(undefined);
-  // Each refusal counts, so the same one twice is a new alert, which a screen reader reads again.
-  const [refusals, setRefusals] = useState(0);
-  const ids = useId();
   const taken = rows.next === undefined ? 0 : rows.next - 1;
   const help =
     rows.next === undefined
@@ -251,53 +247,14 @@ function AddRow({
         ? "It becomes Private project 1."
         : `It becomes ${anonymousLabel(rows.next)}: ${taken === 1 ? "number 1 is" : `numbers 1 to ${taken} are`} taken or retired, and a number is never used twice.`;
   return (
-    <form
-      className="flex flex-col gap-3 border-t border-border py-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const refused = editing.onAdd(typed);
-        setProblem(refused);
-        if (refused !== undefined) {
-          setRefusals((n) => n + 1);
-          return;
-        }
-        setTyped("");
-        // Ready for another, as the Add button that was pressed has nothing more to do.
-        field.current?.focus();
-      }}
-    >
-      <label htmlFor={`${ids}-id`} className="type-label">
-        Add a private repo by its ID
-      </label>
-      <div className="flex items-center gap-3">
-        <input
-          ref={field}
-          id={`${ids}-id`}
-          value={typed}
-          placeholder="R_kgDO…"
-          spellCheck={false}
-          autoComplete="off"
-          aria-invalid={problem === undefined ? undefined : true}
-          aria-describedby={problem === undefined ? `${ids}-help` : `${ids}-problem ${ids}-help`}
-          onChange={(event) => {
-            setTyped(event.currentTarget.value);
-            setProblem(undefined);
-          }}
-          className={FIELD}
-        />
-        <button type="submit" className={`${BUTTON} shrink-0`}>
-          Add row
-        </button>
-      </div>
-      {problem === undefined ? null : (
-        <p key={refusals} id={`${ids}-problem`} role="alert" className="type-label">
-          {problem}
-        </p>
-      )}
-      <p id={`${ids}-help`} className="type-caption text-muted">
-        {help}
-      </p>
-    </form>
+    <AddField
+      label="Add a private repo by its ID"
+      placeholder="R_kgDO…"
+      button="Add row"
+      help={help}
+      onAdd={editing.onAdd}
+      field={field}
+    />
   );
 }
 
@@ -310,7 +267,7 @@ export const listCommand = (login: string | undefined) =>
 
 /** How to find a repo's ID: a card beside a pointer, folded away on a phone, or always where `folded`. */
 export function FindId({ login, folded = false }: { readonly login: string | undefined; readonly folded?: boolean }) {
-  const narrow = useMedia(NARROW_MEDIA) || folded;
+  const folds = useMedia(NARROW_MEDIA) || folded;
   const command = listCommand(login);
   const [copied, setCopied] = useState<"idle" | "copied" | "select">("idle");
   const code = useRef<HTMLElement>(null);
@@ -353,7 +310,7 @@ export function FindId({ login, folded = false }: { readonly login: string | und
       </div>
     </div>
   );
-  if (narrow)
+  if (folds)
     return (
       <details className="mb-5 rounded-lg border border-border p-4">
         <summary className={`${TOUCH} cursor-pointer type-label`}>How to find a repo's ID</summary>

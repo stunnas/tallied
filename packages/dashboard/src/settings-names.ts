@@ -2,12 +2,14 @@
 // the private repos shown by name, the checks on a login or an ID typed to add, and the edits each control makes to
 // tallied.yml.
 //
-// An owner is checked on GitHub as it's typed (github-api.ts's accountOf), as the run checks it too; a private repo by
-// its ID is checked by form only, as Settings never reads a private repo. tallied.json lists a named repo by its name
+// An owner is checked on GitHub once typing pauses (github-api.ts's accountOf), and Add waits for that answer; the run
+// itself checks only a login's form, and holds a new owner for approval. A private repo by its ID is checked by form
+// only, as Settings never reads a private repo. tallied.json lists a named repo by its name
 // and its approved settings by its ID, but nothing pairs the two, so signed in, Settings lists named repos by ID and
-// says beside them which names the last publish showed; signed out, by those names only.
+// lists below them the names the last publish showed; signed out, by those names only.
 import { anonymousLabel, type DataFile, GITHUB_LOGIN, REPO_NODE_ID } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
+import type { AccountCheck } from "./github-api.ts";
 import type { Shown } from "./settings-draft.ts";
 import type { Rows } from "./settings-rows.ts";
 
@@ -43,7 +45,11 @@ export interface Names {
   readonly published: readonly PublishedName[];
 }
 
-const lower = (login: string) => login.toLowerCase();
+/**
+ * An owner's key: its login in lower case, as GitHub matches logins. Marks, summary changes and the view all match an
+ * owner by it, so each builds it here.
+ */
+export const ownerKey = (login: string): string => login.toLowerCase();
 
 /**
  * The owners and named repos Names and reviews lists: the draft's (or, signed out, the published ones), each marked
@@ -57,14 +63,15 @@ export function namesOf(
   figures: ReadonlyMap<string, string>,
 ): Names {
   const owned = (login: string) =>
-    file.repos.filter((repo) => repo.kind === "public" && lower(repo.name.split("/")[0] ?? "") === lower(login)).length;
-  const hadOwner = new Set(opened?.namedOwners.map(lower));
+    file.repos.filter((repo) => repo.kind === "public" && ownerKey(repo.name.split("/")[0] ?? "") === ownerKey(login))
+      .length;
+  const hadOwner = new Set(opened?.namedOwners.map(ownerKey));
   const hadRepo = new Set(opened?.namedRepos);
   return {
     owners: shown.namedOwners.map((login, index) => ({
       login,
       index: shown.editable ? index : undefined,
-      state: opened === undefined || hadOwner.has(lower(login)) ? "kept" : "added",
+      state: opened === undefined || hadOwner.has(ownerKey(login)) ? "kept" : "added",
       published: owned(login),
     })),
     repos: (shown.namedRepos ?? []).map((id, index) => ({
@@ -84,8 +91,8 @@ export function ownerProblem(typed: string, names: Names, siteOwner: string | un
   if (login === "") return "Type a login first.";
   if (!GITHUB_LOGIN.test(login))
     return "That isn't a GitHub login: letters, digits and single hyphens, up to 39 characters.";
-  if (names.owners.some((owner) => lower(owner.login) === lower(login))) return `${login} is already listed.`;
-  if (siteOwner !== undefined && lower(siteOwner) === lower(login))
+  if (names.owners.some((owner) => ownerKey(owner.login) === ownerKey(login))) return `${login} is already listed.`;
+  if (siteOwner !== undefined && ownerKey(siteOwner) === ownerKey(login))
     return "That's this site's own account: its public repos always show by name.";
   return undefined;
 }
@@ -126,12 +133,24 @@ export const reviewTimesEdits = (on: boolean): ConfigEdit[] => [
   on ? { path: ["firstReviewTimes"], value: true } : { path: ["firstReviewTimes"] },
 ];
 
-/** What GitHub said of a login typed to add as an owner. */
-export type Account =
-  | { readonly state: "checking" }
-  | { readonly state: "found"; readonly kind: "user" | "organization" }
-  | { readonly state: "none" }
-  | { readonly state: "unknown"; readonly problem: string };
+/** What GitHub said of a login typed to add as an owner, or that it's being asked. */
+export type Account = { readonly state: "checking" } | AccountCheck;
+
+/**
+ * Why `typed` can't be added as an owner once GitHub has answered about it, or undefined when it can: the page's own
+ * checks, then an account GitHub says doesn't exist. One GitHub couldn't check can still be added, since a new owner
+ * waits for a run you approve.
+ */
+export function addOwnerProblem(
+  typed: string,
+  names: Names,
+  siteOwner: string | undefined,
+  account: AccountCheck,
+): string | undefined {
+  return (
+    ownerProblem(typed, names, siteOwner) ?? (account.state === "none" ? accountText(typed.trim(), account) : undefined)
+  );
+}
 
 /** An account's check in words, for the line under the field. */
 export function accountText(login: string, account: Account): string {
@@ -143,6 +162,6 @@ export function accountText(login: string, account: Account): string {
     case "none":
       return `No GitHub account is named ${login}.`;
     case "unknown":
-      return `${account.problem} You can still add it: the run checks every owner.`;
+      return `${account.problem} You can still add it: a new owner waits for a run you approve.`;
   }
 }

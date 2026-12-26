@@ -33,6 +33,20 @@ export interface Options {
   readonly limit?: { readonly bytes: number; readonly problem: string };
 }
 
+/** Every request's headers and settings: the token for api.github.com only, no cache, no redirects. */
+function requestInit(token: string, accept = "application/vnd.github+json", json = false): RequestInit {
+  return {
+    headers: {
+      accept,
+      authorization: `Bearer ${token}`,
+      "x-github-api-version": "2022-11-28",
+      ...(json ? { "content-type": "application/json" } : {}),
+    },
+    cache: "no-store",
+    redirect: "error",
+  };
+}
+
 /** Makes one request for a step and returns its answer, or throws a GitHubProblem. */
 export type Send = (step: string, path: string, init?: Options) => Promise<Answer>;
 
@@ -62,16 +76,9 @@ export function repoClient(
     let response: Response;
     try {
       response = await fetcher(`${repo}${path}`, {
+        ...requestInit(token, init.accept, init.body !== undefined),
         method: init.method ?? "GET",
-        headers: {
-          accept: init.accept ?? "application/vnd.github+json",
-          authorization: `Bearer ${token}`,
-          "x-github-api-version": "2022-11-28",
-          ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-        },
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-        cache: "no-store",
-        redirect: "error",
       });
     } catch {
       throw new GitHubProblem("GitHub couldn't be reached. Check your connection, then try again.");
@@ -110,37 +117,28 @@ export function objectOf(step: string, answer: Answer): Record<string, unknown> 
   throw new GitHubProblem(`GitHub's answer to ${step} wasn't readable. Try again.`);
 }
 
+/** What a login lookup found: a user or an organization, no account, or why GitHub couldn't say. */
+export type AccountCheck =
+  | { readonly state: "found"; readonly kind: "user" | "organization" }
+  | { readonly state: "none" }
+  | { readonly state: "unknown"; readonly problem: string };
+
 /**
  * Whether a GitHub account by this login exists, and whether it's a user or an organization: for Names and reviews'
  * owner field. Only a login in GitHub's form is asked about, and only api.github.com, with the sign-in token, which
  * GitHub's public account lookup doesn't need but counts against the signed-in owner's larger limit. Its answer is
  * read for its type only.
  */
-export async function accountOf(
-  login: string,
-  token: string,
-  fetcher: typeof fetch = fetch,
-): Promise<
-  | { readonly state: "found"; readonly kind: "user" | "organization" }
-  | { readonly state: "none" }
-  | { readonly state: "unknown"; readonly problem: string }
-> {
+export async function accountOf(login: string, token: string, fetcher: typeof fetch = fetch): Promise<AccountCheck> {
   if (!GITHUB_LOGIN.test(login)) return { state: "none" };
   let response: Response;
   try {
-    response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, {
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: `Bearer ${token}`,
-        "x-github-api-version": "2022-11-28",
-      },
-      cache: "no-store",
-      redirect: "error",
-    });
+    response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, requestInit(token));
   } catch {
     return { state: "unknown", problem: "GitHub couldn't be reached to check it." };
   }
   if (response.status === 404) return { state: "none" };
+  if (response.status === 401) return { state: "unknown", problem: "Your sign-in has ended, so GitHub wasn't asked." };
   if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
   try {
     const type: unknown = ((await response.json()) as { type?: unknown }).type;
