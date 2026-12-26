@@ -1,7 +1,7 @@
 // What Review and save's Changes tab lists, worked out apart from the page so it can be tested: each change in words
-// (settings-summary.ts) with the marks it gets (settings-marks.ts), its setting's and, for an excluded path, that
-// path's own, and, where one change moves several private projects (the rows' level), each project's own mark beneath
-// it; then each other marked change, on a setting no row shows, by its mark's words; the count
+// (settings-summary.ts) with the marks it gets (settings-marks.ts), its setting's and, for an excluded path or an
+// anonymous row, that path's or row's own, and, where one change moves several private projects (the rows' level), each
+// project's own mark beneath it; then each other marked change, which no row shows, by its mark's words; the count
 // the tab and the list both say; and the kinds of mark present, whose meanings follow the list.
 import { kindsFor, MARK_ORDER, type Mark, type MarkKind } from "./settings-marks.ts";
 import type { Change } from "./settings-summary.ts";
@@ -22,11 +22,20 @@ export interface ReviewItems {
   readonly kinds: readonly MarkKind[];
 }
 
-/** The marks a change in words gets: its setting's, and for an excluded path, that path's own. */
+/**
+ * Whether a mark is on a change in words: on its setting and, for an excluded path or an anonymous row, that path's or
+ * row's own.
+ */
+const isOn = (mark: Mark, change: Change) =>
+  mark.setting === change.setting &&
+  (change.path === undefined || mark.path === change.path) &&
+  (change.number === undefined || mark.number === change.number);
+
+/** The marks a change in words gets. */
 function kindsOf(change: Change, marks: readonly Mark[]): MarkKind[] {
   if (change.setting === undefined) return [];
   return kindsFor(
-    marks.filter((mark) => change.path === undefined || mark.path === change.path),
+    marks.filter((mark) => isOn(mark, change)),
     [change.setting],
   );
 }
@@ -36,12 +45,17 @@ export function reviewItems(changes: readonly Change[], marks: readonly Mark[]):
     ...changes.map((change) => ({
       change,
       kinds: kindsOf(change, marks),
-      projects: change.setting === "anonymous-show" ? marks.filter((mark) => mark.setting === "anonymous-show") : [],
+      // The rows' level moves every row that follows it; a row's own level moves that row only, its mark on its line.
+      projects:
+        change.setting === "anonymous-show" && change.number === undefined
+          ? marks.filter((mark) => mark.setting === "anonymous-show")
+          : [],
     })),
-    // A mark on a setting the list already has a row for is shown on that row; any other, such as a change waiting on
-    // a setting no section edits yet or a private project the draft drops, gets a row of its own, by its words.
+    // A mark on a change the list already has (its setting and, for a path or an anonymous row, that one) is shown on
+    // that change's line; any other, such as a change waiting on a setting no section edits yet, gets a line of its
+    // own, by its words.
     ...marks
-      .filter((mark) => !changes.some((change) => change.setting === mark.setting))
+      .filter((mark) => !changes.some((change) => isOn(mark, change)))
       .map((mark) => ({ alone: mark.text, kinds: [mark.kind] })),
   ];
   return {

@@ -3,8 +3,18 @@
 // draft that changes only those has an empty list here, and the review says the lines of tallied.yml show what
 // changes. Every change
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
+import { anonymousLabel } from "@tallied/core";
 import type { Shown } from "./settings-draft.ts";
-import { COAUTHORED_LABELS, excludedPath, hourText, NAMES, SHOW_LEVELS, UNSET_ZONE } from "./settings-labels.ts";
+import {
+  COAUTHORED_LABELS,
+  excludedPath,
+  hourText,
+  NAMES,
+  numbersText,
+  rowLevelText,
+  SHOW_LEVELS,
+  UNSET_ZONE,
+} from "./settings-labels.ts";
 import type { MarkedSetting } from "./settings-marks.ts";
 
 /** One change in words: a setting's name, and its value before and after (`undefined` when added or removed). */
@@ -16,6 +26,8 @@ export interface Change {
   readonly setting?: MarkedSetting;
   /** For an excluded path, the path, as its mark names it. */
   readonly path?: string;
+  /** For an anonymous row, its number, as its marks name it. */
+  readonly number?: number;
 }
 
 /** A value in words, or undefined where the settings don't carry it. */
@@ -68,6 +80,39 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       from: said(before.anonymousShow, (level) => SHOW_LEVELS[level]),
       to: said(after.anonymousShow, (level) => SHOW_LEVELS[level]),
       setting: "anonymous-show",
+    });
+  // Each anonymous row by its number, never its ID: added, removed, or given another level of its own.
+  const rowWas = new Map(before.anonymousRows.map((row) => [row.number, row]));
+  const rowIs = new Map(after.anonymousRows.map((row) => [row.number, row]));
+  for (const row of after.anonymousRows) {
+    const name = anonymousLabel(row.number);
+    const old = rowWas.get(row.number);
+    if (old === undefined)
+      changes.push({ name, from: undefined, to: rowLevelText(row), setting: "anonymous-row", number: row.number });
+    else if (old.level !== row.level)
+      changes.push({
+        name: `${name}'s level`,
+        from: rowLevelText(old),
+        to: rowLevelText(row),
+        setting: "anonymous-show",
+        number: row.number,
+      });
+  }
+  for (const row of before.anonymousRows)
+    if (!rowIs.has(row.number))
+      changes.push({
+        name: anonymousLabel(row.number),
+        from: rowLevelText(row),
+        to: undefined,
+        setting: "anonymous-row",
+        number: row.number,
+      });
+  const retired = (numbers: readonly number[]) => (numbers.length === 0 ? "None" : numbersText(numbers));
+  if (retired(before.retiredNumbers) !== retired(after.retiredNumbers))
+    changes.push({
+      name: NAMES.retiredNumbers,
+      from: retired(before.retiredNumbers),
+      to: retired(after.retiredNumbers),
     });
   if (before.timezone !== after.timezone)
     changes.push({ name: NAMES.timezone, from: before.timezone ?? UNSET_ZONE, to: after.timezone ?? UNSET_ZONE });

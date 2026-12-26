@@ -179,7 +179,9 @@ named:
 ```
 
 A private repo is always given by its node ID, never its name, so `tallied.yml` can't reveal it. The IDs above are
-placeholders: to find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`.
+placeholders: to find a repo's node ID, run `gh api repos/OWNER/NAME --jq .node_id`. Settings' Privacy section, signed
+in, adds and removes anonymous rows, and gives a command that lists your private repos with their IDs ([The
+dashboard](#the-dashboard)).
 
 Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by
 hand; until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels
@@ -714,11 +716,22 @@ Settings opened it from GitHub, so a merged change no run has published yet alre
 since the last publish (the data file's `visibility`), a line above it says so, signed out too, with Show to list only
 the rows it touches. Each change in a draft gets a mark on its control, in What strangers see, in Review and save and
 in the pull request's text: **Waits for approval** for a change the draft adds that core's widening rule holds, as the run would (Privacy's
-Publish how many private repos turned on, or the rows' level raised past what's approved), **Shows more, no approval**
+Publish how many private repos turned on, a new anonymous row, or a row's level raised past what's approved), **Shows more, no approval**
 for Count repos you don't own turned on, an excluded path taken off, or a privacy setting raised back to what's already
-approved, and **Shows less** for the opposite; lines in shared commits, the time zone and the hour get none. **Privacy**
+approved, and **Shows less** for the opposite, a published anonymous row removed included; lines in shared commits, the time zone and the hour get none. **Privacy**
 holds Private repos (always counted in totals, never named unless you list one in `named.repos`), Publish how many private repos (`private.showCount`) and
-Private projects show (`private.anonymousShow`, what each "Private project N" row shows unless it sets its own).
+Private projects show (`private.anonymousShow`, what each "Private project N" row shows unless it sets its own), and
+the **anonymous rows** (`private.anonymousRows`), each by its number with what the last publish showed for it and its
+level, where Default follows the rows' level. Signed in, each row shows its node ID, its level and Remove; **Add row**
+takes a private repo's ID and gives it the next number, past every one a row, the retired list or the last publish has
+used. Remove retires a published row's number in `private.retiredNumbers` in the same edit, and keeps the row struck
+through, with Restore, until you save; a row the site never published goes without retiring anything. Settings checks
+an ID's form and that it isn't already a row or a named repo, not that the repo exists, since it never reads a private
+repo: beside the field is a `gh repo list` command, with your login, that lists your private repos and their IDs, which
+you run yourself. A draft that reuses or drops a number the last publish showed, as a file edited by hand can, is a
+problem Save waits on, and Approve and run says the run would refuse it. Signed out, the page shows the rows by number
+only, never an ID: the IDs are still in `tallied.yml` and `tallied.json`, where they lead to a repo only for someone
+with access to it.
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in
@@ -810,7 +823,10 @@ reviewing, Back to editing, the changed lines reachable by keyboard, and focus a
 control, 28px tall, Where it shows as a popover that Escape closes and as a sheet on a phone that keeps focus until
 Done, the pull request's text by mark, and each change's mark in Review and save's Changes tab, whose two tabs a
 keyboard moves between) and What strangers see (its tabs by keyboard, Changes only, read-only and
-free of node IDs signed out, and the visibility line with Show), Approve and run on the
+free of node IDs signed out, and the visibility line with Show), Privacy's anonymous rows (adding by ID at the next
+number, an ID refused for its form or as a row already and the same refusal read again, a row's level marked on its
+own line, Remove and Restore with their focus, saving, the command copied or selected, signed out with no node ID in
+the page, on a phone, and a dropped number as a problem), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
 changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying

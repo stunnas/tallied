@@ -3,14 +3,14 @@
 // - Waits for approval: a change core's widening rule holds (packages/core's widening.ts, the code the run uses),
 //   against the approved settings in the deployed tallied.json. Only the draft's own: a change already in tallied.yml
 //   as opened is the Overview's Approve and run's to show. Of Settings' controls, Privacy's make these: the count
-//   turned on, or a private project's level raised, past what's approved; the other widening kinds come only from a
-//   draft edited outside Settings' controls so far.
+//   turned on, a private project's level raised past what's approved, or a new anonymous row; the other widening
+//   kinds come only from a draft edited outside Settings' controls so far.
 // - Shows more, no approval: a change that shows more and that the run publishes without asking. Count repos you don't
 //   own turned on, an excluded path taken off, which counts its lines again, and Privacy's count or a project's level
 //   raised back up to what's approved.
 // - Shows less: a change that shows less, published on the next run; past days' files stay where they were published.
-//   Count repos you don't own turned off, an excluded path added, and Privacy's count or a project's level lowered
-//   from what the run publishes now.
+//   Count repos you don't own turned off, an excluded path added, Privacy's count or a project's level lowered from
+//   what the run publishes now, and a published anonymous row removed.
 //
 // Lines in shared commits, the time zone and the publishing hour get none: they change how or when your own work is
 // counted, not what's shown. Each mark names its setting by place, as Settings names it, never by a node ID or a
@@ -54,7 +54,7 @@ export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
   less: "Past days' files keep what they published, in the tallied branch's history and wherever they were copied.",
 };
 
-/** The settings a mark can be on: Settings' own, and each of core's widening kinds, of which Settings edits the count and the rows' level so far. */
+/** The settings a mark can be on: Settings' own, and each of core's widening kinds, of which Settings edits the count, the anonymous rows and their levels so far. */
 export type MarkedSetting = "countReposYouDontOwn" | "exclude" | WideningChange["kind"];
 
 /** One marked change: its mark, the setting it's on, and what it does in words, by place only. */
@@ -64,6 +64,8 @@ export interface Mark {
   readonly text: string;
   /** The excluded path an excluded path's mark is for, so What strangers see can mark that path's row alone. */
   readonly path?: string;
+  /** The anonymous row's number a row's mark is for, so Privacy can mark that row alone. */
+  readonly number?: number;
 }
 
 /** The marks the draft's changes get, in the order Settings lists them: what waits, then the rest by setting. */
@@ -76,7 +78,21 @@ export function waitingMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
   const before = new Set(wideningChanges(opened, approved).map((change) => identity(opened, change)));
   return wideningChanges(draft, approved)
     .filter((change) => !before.has(identity(draft, change)))
-    .map((change) => ({ kind: "waits", setting: change.kind, text: placeText(draft, change) }));
+    .map((change) => {
+      const number = rowNumber(draft, change);
+      return {
+        kind: "waits",
+        setting: change.kind,
+        text: placeText(draft, change),
+        ...(number === undefined ? {} : { number }),
+      };
+    });
+}
+
+/** The number of the anonymous row a widening change is on, or undefined for a change on any other setting. */
+function rowNumber(config: ResolvedConfig, change: WideningChange): number | undefined {
+  if (change.kind !== "anonymous-row" && change.kind !== "anonymous-show") return undefined;
+  return config.private.anonymousRows[itemAt(change.path) ?? -1]?.number;
 }
 
 /**
@@ -104,15 +120,20 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
     const words = `Private project ${row.number}: ${SHOW_LEVELS[before]} to ${SHOW_LEVELS[row.show]}`;
     marks.push(
       rank(row.show) < rank(before)
-        ? { kind: "less", setting: "anonymous-show", text: `${words}, lowered` }
-        : { kind: "more", setting: "anonymous-show", text: `${words}, as already approved` },
+        ? { kind: "less", setting: "anonymous-show", number: row.number, text: `${words}, lowered` }
+        : { kind: "more", setting: "anonymous-show", number: row.number, text: `${words}, as already approved` },
     );
   }
   // A published row the draft drops stops showing.
   const kept = new Set(next.private.anonymousRows.map((row) => row.id));
   for (const row of published.private.anonymousRows)
     if (!kept.has(row.id))
-      marks.push({ kind: "less", setting: "anonymous-row", text: `Private project ${row.number}: no longer shown` });
+      marks.push({
+        kind: "less",
+        setting: "anonymous-row",
+        number: row.number,
+        text: `Private project ${row.number}: no longer shown`,
+      });
   if (opened.countReposYouDontOwn !== draft.countReposYouDontOwn) {
     marks.push(
       draft.countReposYouDontOwn

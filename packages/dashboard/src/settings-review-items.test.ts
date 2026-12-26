@@ -88,4 +88,44 @@ describe("reviewItems", () => {
       kinds: ["less"],
     });
   });
+
+  test("an anonymous row's change gets only that row's marks; the rows' level lists each project's beneath it", () => {
+    const newRow: Mark = { kind: "waits", setting: "anonymous-row", number: 4, text: "Private project 4: a new row" };
+    const gone: Mark = {
+      kind: "less",
+      setting: "anonymous-row",
+      number: 2,
+      text: "Private project 2: no longer shown",
+    };
+    const lowered: Mark = { kind: "less", setting: "anonymous-show", number: 1, text: "Private project 1: lowered" };
+    const four: Change = {
+      name: "Private project 4",
+      from: undefined,
+      to: "Counts",
+      setting: "anonymous-row",
+      number: 4,
+    };
+    const level: Change = {
+      name: "Private projects show",
+      from: "Everything",
+      to: "Counts",
+      setting: "anonymous-show",
+    };
+    const { items } = reviewItems([four, level], [newRow, gone, lowered]);
+    expect(items).toEqual([
+      { change: four, kinds: ["waits"], projects: [] },
+      { change: level, kinds: ["less"], projects: [lowered] },
+      // Row 2's removal has no change of its own here, so it's listed by its words.
+      { alone: "Private project 2: no longer shown", kinds: ["less"] },
+    ]);
+    // A row's own level: its mark on its line, no list of projects.
+    const own: Change = {
+      name: "Private project 1's level",
+      from: "Everything",
+      to: "Counts",
+      setting: "anonymous-show",
+      number: 1,
+    };
+    expect(reviewItems([own], [lowered]).items).toEqual([{ change: own, kinds: ["less"], projects: [] }]);
+  });
 });

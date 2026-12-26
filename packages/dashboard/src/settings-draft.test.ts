@@ -252,6 +252,8 @@ describe("what the page shows", () => {
       exclude: ["docs/**", "*.snap"],
       showCount: false,
       anonymousShow: "everything",
+      anonymousRows: [],
+      retiredNumbers: [],
     });
   });
 });
@@ -292,5 +294,57 @@ describe("where an issue is, and what's wrong, in words", () => {
   test("a pattern the schema quotes reads as a plain sentence; other messages stay", () => {
     expect(messageOf('must match pattern "^(?=.*\\S)[^\\x00]{1,200}$"')).toBe("isn't in a form this setting takes");
     expect(messageOf("names no source in sources")).toBe("names no source in sources");
+  });
+});
+
+describe("the anonymous rows", () => {
+  const ROWS = `${FILE}private:
+  anonymousShow: lines
+  anonymousRows:
+    - id: R_kgDOrow001
+      number: 1
+    - id: R_kgDOrow002
+      number: 3
+      show: counts
+  retiredNumbers: [2]
+`;
+
+  test("a draft lists each row in the file's order, with its own level or Default, and the retired numbers", () => {
+    const opened = openDraft(ROWS);
+    if (!opened.ok) throw new Error("The test file should open.");
+    const shown = draftShown(opened.draft);
+    expect(shown.anonymousRows).toEqual([
+      { number: 1, id: "R_kgDOrow001", level: "default", show: "lines" },
+      { number: 3, id: "R_kgDOrow002", level: "counts", show: "counts" },
+    ]);
+    expect(shown.retiredNumbers).toEqual([2]);
+  });
+
+  test("while the text's list isn't one of rows, the last valid config's rows, at the levels they resolve to", () => {
+    const opened = openDraft(ROWS);
+    if (!opened.ok) throw new Error("The test file should open.");
+    // A row with no number, as a file edited by hand can have: the run refuses it.
+    const broken = editDraft(opened.draft, [{ path: ["private", "anonymousRows", 1, "number"] }]);
+    expect(broken.issues.length).toBeGreaterThan(0);
+    expect(draftShown(broken).anonymousRows).toEqual([
+      { number: 1, id: "R_kgDOrow001", level: "lines", show: "lines" },
+      { number: 3, id: "R_kgDOrow002", level: "counts", show: "counts" },
+    ]);
+  });
+
+  test("published settings list each row by number and level, never its ID", () => {
+    const file = published();
+    const withRow = {
+      ...file,
+      settings: {
+        ...file.settings,
+        anonymousRows: [{ id: "R_kgDOrow001", number: 1, show: "lines" as const }],
+        retiredNumbers: [2],
+      },
+    };
+    const shown = publishedShown(withRow);
+    expect(shown.anonymousRows).toEqual([{ number: 1, id: undefined, level: "lines", show: "lines" }]);
+    expect(shown.retiredNumbers).toEqual([2]);
+    expect(JSON.stringify(shown)).not.toContain("R_kgDOrow001");
   });
 });

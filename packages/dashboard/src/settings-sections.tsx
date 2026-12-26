@@ -6,7 +6,7 @@
 import { hourLabel } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
-import { TOUCH } from "./classes.ts";
+import { FIELD, TOUCH } from "./classes.ts";
 import { ListItem, ListPicker } from "./list-picker.tsx";
 import type { Shown } from "./settings-draft.ts";
 import {
@@ -21,6 +21,8 @@ import {
 } from "./settings-labels.ts";
 import { Marks } from "./settings-mark.tsx";
 import { kindsFor, type Mark, type MarkedSetting } from "./settings-marks.ts";
+import type { Rows } from "./settings-rows.ts";
+import { AnonymousRows, type RowsEditing } from "./settings-rows-view.tsx";
 import type { StrangerRow } from "./settings-strangers.ts";
 import { Switch } from "./ui/switch.tsx";
 import { ToggleGroup, TogglePill } from "./ui/toggle-group.tsx";
@@ -64,10 +66,6 @@ function MarksFor({
 }
 
 export const NOT_PUBLISHED = "Not published";
-
-/** A text field: on the card's fill with a border, the touch height on phones and the tab height beside a pointer. */
-const FIELD =
-  "h-touch min-w-0 flex-1 rounded-md border border-border bg-card px-4 type-label-mono text-text placeholder:text-muted wide:h-tab";
 
 /** One setting: its name, what it does and where it is in tallied.yml, with its control at the end. */
 function Row({
@@ -182,12 +180,25 @@ export function Privacy({
   shown,
   onEdit,
   marking,
+  rows,
+  editing,
 }: {
   readonly shown: Shown;
   readonly onEdit: OnEdit;
   readonly marking: Marking;
+  readonly rows: Rows;
+  /** What the anonymous rows' controls do; undefined signed out. */
+  readonly editing: RowsEditing | undefined;
 }) {
   const level = shown.anonymousShow;
+  // The rows' level's marks: a row with a level of its own is marked on its own line, not here.
+  const following = new Set(shown.anonymousRows.filter((row) => row.level === "default").map((row) => row.number));
+  const levelMarking = {
+    ...marking,
+    marks: marking.marks.filter(
+      (mark) => mark.setting !== "anonymous-show" || mark.number === undefined || following.has(mark.number),
+    ),
+  };
   return (
     <>
       <Lead>
@@ -222,7 +233,7 @@ export function Privacy({
         name={NAMES.anonymousShow}
         about='What each "Private project N" row shows unless it sets its own: its counts, its lines too, or everything, its languages included. Raising it past what you approved waits for your approval.'
         yaml="private.anonymousShow"
-        marks={<MarksFor name={NAMES.anonymousShow} setting="anonymous-show" marking={marking} />}
+        marks={<MarksFor name={NAMES.anonymousShow} setting="anonymous-show" marking={levelMarking} />}
       >
         {level === undefined ? (
           <Unknown />
@@ -232,7 +243,7 @@ export function Privacy({
             value={level}
             options={["counts", "lines", "everything"] as const}
             disabled={!shown.editable}
-            describedBy={describedBy(marking, "anonymous-show")}
+            describedBy={describedBy(levelMarking, "anonymous-show")}
             onChange={(value) => onEdit([{ path: ["private", "anonymousShow"], value }])}
             className="segment-track inline-flex gap-1 justify-self-start rounded-full p-1"
           >
@@ -242,6 +253,7 @@ export function Privacy({
           </ToggleGroup>
         )}
       </Row>
+      <AnonymousRows rows={rows} marking={marking} editing={editing} />
     </>
   );
 }

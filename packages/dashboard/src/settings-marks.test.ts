@@ -53,7 +53,12 @@ describe("waitingMarks", () => {
     });
     const approvedRow = publish(collected([], []), at("counts")).settings;
     expect(waitingMarks(at("counts"), at("everything"), approvedRow)).toEqual([
-      { kind: "waits", setting: "anonymous-show", text: "Private project 4: raised from Counts to Everything" },
+      {
+        kind: "waits",
+        setting: "anonymous-show",
+        text: "Private project 4: raised from Counts to Everything",
+        number: 4,
+      },
     ]);
     // Lowered, it shows less, which core doesn't hold.
     expect(waitingMarks(at("everything"), at("counts"), approvedRow)).toEqual([]);
@@ -90,8 +95,8 @@ describe("waitingMarks", () => {
     });
     const a = { id: ID.anon, number: 4, show: "lines" } as const;
     const b = { id: ID.p1, number: 5, show: "counts" } as const;
-    expect(waitingMarks(rows([a]), rows([b, a]), approved).map((mark) => mark.text)).toEqual([
-      "Private project 5: a new anonymous row, showing Counts",
+    expect(waitingMarks(rows([a]), rows([b, a]), approved).map((mark) => [mark.text, mark.number])).toEqual([
+      ["Private project 5: a new anonymous row, showing Counts", 5],
     ]);
   });
 
@@ -177,8 +182,8 @@ describe("ungatedMarks, privacy", () => {
     expect(ungatedMarks(row("counts"), row("lines"), at("everything")).map((m) => m.kind)).toEqual(["more"]);
     expect(waitingMarks(row("counts"), row("lines"), at("everything"))).toEqual([]);
     // Past what's approved: the run publishes it up to Lines without asking, and holds the rest for approval.
-    expect(ungatedMarks(row("counts"), row("everything"), at("lines")).map((m) => [m.kind, m.text])).toEqual([
-      ["more", "Private project 4: Counts to Lines, as already approved"],
+    expect(ungatedMarks(row("counts"), row("everything"), at("lines")).map((m) => [m.kind, m.text, m.number])).toEqual([
+      ["more", "Private project 4: Counts to Lines, as already approved", 4],
     ]);
     expect(waitingMarks(row("counts"), row("everything"), at("lines")).map((m) => m.setting)).toEqual([
       "anonymous-show",
@@ -194,14 +199,14 @@ describe("ungatedMarks, privacy", () => {
     // A row new in the draft waits (core's anonymous-row), and isn't marked here.
     expect(ungatedMarks(base, row("counts"), approved)).toEqual([]);
     // Above its approved level and lowered below it: the words start from what the run publishes now.
-    expect(ungatedMarks(row("everything"), row("counts"), at("lines")).map((m) => [m.kind, m.text])).toEqual([
-      ["less", "Private project 4: Lines to Counts, lowered"],
+    expect(ungatedMarks(row("everything"), row("counts"), at("lines")).map((m) => [m.kind, m.text, m.number])).toEqual([
+      ["less", "Private project 4: Lines to Counts, lowered", 4],
     ]);
     // A row never approved was never published, so dropping it marks nothing.
     expect(ungatedMarks(row("lines"), base, approved)).toEqual([]);
     // A published row the draft drops stops showing.
-    expect(ungatedMarks(row("lines"), base, at("lines")).map((m) => [m.kind, m.setting, m.text])).toEqual([
-      ["less", "anonymous-row", "Private project 4: no longer shown"],
+    expect(ungatedMarks(row("lines"), base, at("lines")).map((m) => [m.kind, m.setting, m.text, m.number])).toEqual([
+      ["less", "anonymous-row", "Private project 4: no longer shown", 4],
     ]);
   });
 });

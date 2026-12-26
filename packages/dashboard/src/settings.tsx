@@ -10,7 +10,7 @@
 // only when Settings opens, or when the Overview opens while someone is signed in, for its Approve and run
 // (approval.tsx), which rides in this file's chunk with tallied.yml's reader; so the reader stays out of the other
 // pages' scripts until then.
-import type { DataFile, Issue } from "@tallied/core";
+import { type DataFile, type Issue, numberReuseIssues } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BUTTON, PRIMARY_BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
@@ -34,6 +34,8 @@ import { countWords, hourText, SHOW_LEVELS } from "./settings-labels.ts";
 import { marksOf, newMarksText } from "./settings-marks.ts";
 import { remoteConfig } from "./settings-remote.ts";
 import { Review } from "./settings-review.tsx";
+import { addEdits, figuresOf, idProblem, removeEdits, restoreEdits, rowsOf } from "./settings-rows.ts";
+import type { RowsEditing } from "./settings-rows-view.tsx";
 import { saveAsPullRequest } from "./settings-save.ts";
 import {
   Advanced,
@@ -259,8 +261,19 @@ export default function Settings({
   const saved = draft?.saved !== undefined && draft.saved.text === draft.text ? draft.saved : undefined;
   // Whether the draft changes anything, worked out once per draft: it reads the file's text, so not on every render.
   const dirty = useMemo(() => draft !== undefined && changed(draft), [draft]);
-  const canSave =
-    draft !== undefined && session !== undefined && draft.issues.length === 0 && dirty && saved === undefined;
+  // The draft's problems: the run's reader's, and once it reads, the anonymous row numbers it reuses or drops against
+  // the last publish, which the run refuses too (core's publish/numbers.ts). Settings' own controls never make those;
+  // a file edited by hand can.
+  const problems = useMemo(
+    () =>
+      draft === undefined
+        ? []
+        : draft.issues.length > 0
+          ? draft.issues
+          : numberReuseIssues(draft.config, file.settings),
+    [draft, file],
+  );
+  const canSave = draft !== undefined && session !== undefined && problems.length === 0 && dirty && saved === undefined;
   const save = (from: Draft, signedIn: Session) => {
     if (saving === "saving") return;
     setSaving("saving");
@@ -335,6 +348,7 @@ export default function Settings({
     if (!open || savedUrl !== undefined) setSpoken("");
   }, [open, savedUrl]);
   const edit: OnEdit = (edits) => {
+    if (edits.length === 0) return;
     // The marks this edit newly gives are worked out here, from the draft before and after it, and said on the status
     // line, as a mark appears beside its control where a screen reader wouldn't otherwise come across it.
     // One edit per event, as every control makes: the draft here is the one the edit applies to.
@@ -345,6 +359,25 @@ export default function Settings({
     );
     onDraft((now) => (now === undefined ? now : editDraft(now, edits)));
   };
+  // Privacy's anonymous rows: the draft's, with those it removed, or signed out, the published ones.
+  const opened = useMemo(() => (draft === undefined ? undefined : openedShown(draft)), [draft]);
+  // What the site published for each row depends on the file alone, so it isn't worked out again on every edit.
+  const figures = useMemo(() => figuresOf(file), [file]);
+  const rows = useMemo(() => rowsOf(shown, opened, file, figures), [shown, opened, file, figures]);
+  const rowsEditing: RowsEditing | undefined =
+    draft === undefined
+      ? undefined
+      : {
+          onEdit: edit,
+          onAdd: (typed) => {
+            const problem = idProblem(typed, rows, draft.config.named.repos);
+            if (problem === undefined) edit(addEdits(typed, rows, shown.anonymousRows.length));
+            return problem;
+          },
+          onRemove: (row) => edit(removeEdits(row, rows, file)),
+          onRestore: (row) => edit(restoreEdits(row, rows, shown.anonymousRows.length)),
+          login: siteOf(here()).owner,
+        };
   const titleId = "settings-section";
   return (
     <>
@@ -356,6 +389,7 @@ export default function Settings({
           <DraftStatus
             draft={draft}
             dirty={dirty}
+            problems={problems.length}
             signedIn={session !== undefined}
             reading={reading === "reading"}
             saving={saving === "saving"}
@@ -489,6 +523,11 @@ export default function Settings({
             lead="The draft has problems the run would refuse; the sections show its last valid settings."
             issues={draft.issues}
           />
+        ) : problems.length > 0 ? (
+          <Issues
+            lead="The draft reuses or drops anonymous row numbers your deployed tallied.json shows or retires, which the run refuses: a number stays on its repo, or retired, for good. If that file isn't from a publish you made, your Pages site was changed: the README says what to do."
+            issues={problems}
+          />
         ) : null}
         {saved === undefined ? null : (
           <div
@@ -559,7 +598,7 @@ export default function Settings({
             {section === "sources" ? (
               <Sources shown={shown} onEdit={edit} marking={marking} />
             ) : section === "privacy" ? (
-              <Privacy shown={shown} onEdit={edit} marking={marking} />
+              <Privacy shown={shown} onEdit={edit} marking={marking} rows={rows} editing={rowsEditing} />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />
             ) : section === "advanced" ? (
@@ -578,6 +617,7 @@ export default function Settings({
 function DraftStatus({
   draft,
   dirty,
+  problems,
   signedIn,
   reading,
   saving,
@@ -585,6 +625,8 @@ function DraftStatus({
   readonly draft: Draft | undefined;
   /** Whether the draft changes anything, which Settings works out once per draft. */
   readonly dirty: boolean;
+  /** How many problems the draft has that the run would refuse. */
+  readonly problems: number;
   readonly signedIn: boolean;
   readonly reading: boolean;
   /** Whether the draft is being saved: said here, in the status line, so a screen reader hears it. */
@@ -599,8 +641,8 @@ function DraftStatus({
           : "Published settings · read-only"
       : saving
         ? "Draft · saving as a pull request"
-        : draft.issues.length > 0
-          ? `Draft · ${draft.issues.length === 1 ? "1 problem" : `${draft.issues.length} problems`}`
+        : problems > 0
+          ? `Draft · ${problems === 1 ? "1 problem" : `${problems} problems`}`
           : `Draft · ${dirty ? "Changed" : "No changes"} · checked as the run checks it, as you type`;
   return (
     <p role="status" className="type-label-mono text-muted">

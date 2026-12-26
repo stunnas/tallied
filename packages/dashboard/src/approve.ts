@@ -14,7 +14,7 @@
 // again to say whether the changes were published. Only api.github.com is asked, about this one repo. Every failure ends in a problem the page
 // can show, naming no value.
 
-import { type ApprovedSettings, describeChange, wideningChanges } from "@tallied/core";
+import { type ApprovedSettings, describeChange, numberReuseIssues, wideningChanges } from "@tallied/core";
 import { readConfig } from "@tallied/core/read-config";
 import { GitHubProblem, objectOf, repoClient } from "./github-api.ts";
 import { remoteConfig } from "./settings-remote.ts";
@@ -26,10 +26,14 @@ export const WORKFLOW = "tallied.yml";
 /** What's waiting in tallied.yml's text: one line per change, or the run would refuse the file. */
 export type Waiting = { readonly ok: true; readonly changes: readonly string[] } | { readonly ok: false };
 
-/** The widening changes in tallied.yml's text against the approved settings, described as the run summary does. */
+/**
+ * The widening changes in tallied.yml's text against the approved settings, described as the run summary does. A file
+ * the run would refuse has none: one its reader refuses, or one that reuses or drops an anonymous row number the
+ * approved settings used, which the run refuses even when approving (core's publish/numbers.ts).
+ */
 export function waitingChanges(configText: string, approved: ApprovedSettings): Waiting {
   const parsed = readConfig(configText);
-  if (!parsed.ok) return { ok: false };
+  if (!parsed.ok || numberReuseIssues(parsed.value, approved).length > 0) return { ok: false };
   return { ok: true, changes: wideningChanges(parsed.value, approved).map(describeChange) };
 }
 

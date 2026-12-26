@@ -3429,8 +3429,8 @@ test.describe("Settings' marks and What strangers see", () => {
     await page.reload();
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await section(page, "Privacy").click();
-    await page.getByRole("radio", { name: "Counts" }).click();
     const level = page.getByRole("radiogroup", { name: "Private projects show" });
+    await level.getByRole("radio", { name: "Counts" }).click();
     await expect(level).toHaveAccessibleDescription("Shows less");
     await page.getByRole("button", { name: "Review and save" }).click();
     const summary = page.getByRole("region", { name: "1 change" });
@@ -3475,6 +3475,223 @@ test.describe("Settings' marks and What strangers see", () => {
     await expect(section(page, "Privacy")).toContainText("Count not published");
     await expect(page.getByRole("switch")).toHaveCount(0);
     await expect(page.getByRole("radio")).toHaveCount(0);
+  });
+
+  /**
+   * A site whose last publish showed Private project 1 at `show`, with a day of 3 commits and 33 lines (its first public
+   * repo's), and retired `retired`, under tallied.json.
+   */
+  async function publishedRows(page: Page, show: "counts" | "lines" | "everything", retired: readonly number[] = []) {
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      const anonymous = { key: "r99", kind: "anonymous", name: "Private project 1" };
+      const repos = [...file.repos.filter((repo: { kind: string }) => repo.kind !== "anonymous"), anonymous];
+      const days = file.repoDays.filter((day: { repo: string }) => repos.some((repo) => repo.key === day.repo));
+      await route.fulfill({
+        json: {
+          ...file,
+          settings: { ...file.settings, anonymousRows: [{ id: ANON, number: 1, show }], retiredNumbers: retired },
+          repos,
+          repoDays: [...days, { ...days[0], repo: "r99", languages: [] }],
+        },
+      });
+    });
+  }
+  const ANON = "R_kgDOanon01";
+  const NEW_ROW = "R_kgDOnewrow";
+  const ONE_ROW = `${TALLIED_YML}private:\n  anonymousRows:\n    - id: ${ANON}\n      number: 1\n`;
+  const rowItem = (page: Page, name: string) =>
+    page.getByRole("list", { name: "Anonymous rows" }).getByRole("listitem").filter({ hasText: name });
+
+  test("Privacy: anonymous rows add by ID at the next number, set a level, remove with Restore, and save", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const asked = await signIn(page, { body: ONE_ROW });
+    await publishedRows(page, "everything");
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Privacy").click();
+    const privacy = page.getByRole("region", { name: "Privacy" });
+    const one = rowItem(page, "Private project 1");
+    await expect(one).toContainText(ANON);
+    await expect(one).toContainText(/^Private project 1.*Published: .*shows Everything, the rows' default/);
+    await expect(one.getByRole("radio", { name: "Default" })).toBeChecked();
+    // The command lists the site's owner's private repos.
+    await expect(privacy.getByRole("region", { name: "Find a private repo's ID" })).toContainText(
+      "gh repo list octo-cat --visibility private",
+    );
+    // A name, then a repo that's already a row, are refused by the field, which says why.
+    const field = page.getByRole("textbox", { name: "Add a private repo by its ID" });
+    await expect(field).toHaveAccessibleDescription(/It becomes Private project 2: number 1 is taken or retired/);
+    await field.fill("octo-cat/secret");
+    await page.getByRole("button", { name: "Add row" }).click();
+    await expect(page.getByRole("alert")).toHaveText(/^That isn't a repo's ID/);
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await field.fill(ANON);
+    await page.getByRole("button", { name: "Add row" }).click();
+    await expect(page.getByRole("alert")).toHaveText("That repo is already Private project 1.");
+    // The same refusal again is a new alert, so a screen reader reads it again.
+    const first = await page.getByRole("alert").elementHandle();
+    await page.getByRole("button", { name: "Add row" }).click();
+    await expect.poll(() => first?.evaluate((element) => element.isConnected)).toBe(false);
+    await expect(page.getByRole("alert")).toHaveText("That repo is already Private project 1.");
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    // A new repo becomes Private project 2, waiting for approval, and the field is ready for another.
+    await field.fill(NEW_ROW);
+    await page.getByRole("button", { name: "Add row" }).click();
+    const two = rowItem(page, "Private project 2");
+    await expect(two).toContainText("Waits for approval");
+    await expect(two).toContainText("a new row");
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription(/It becomes Private project 3/);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Waits for approval: Private project 2: a new anonymous row" }),
+    ).toHaveCount(1);
+    await two.getByRole("radio", { name: "Counts" }).click();
+    await expect(two.getByRole("radiogroup", { name: "Private project 2 shows" })).toHaveAccessibleDescription(
+      "Waits for approval",
+    );
+    // Removed, the published row stays struck through with Restore, which takes focus, and its number is retired.
+    await one.getByRole("button", { name: "Remove Private project 1" }).click();
+    await expect(one).toContainText("Shows less");
+    await expect(one).toContainText("removed, 1 retired");
+    await expect(one.getByRole("button", { name: "Restore Private project 1" })).toBeFocused();
+    await expect(one.getByRole("button", { name: "Restore Private project 1" })).toHaveAccessibleDescription(
+      /Shows less.*removed, 1 retired/,
+    );
+    await expect(privacy).toContainText("1 row · number 1 retired");
+    await expect(field).toHaveAccessibleDescription(/It becomes Private project 3/);
+    await one.getByRole("button", { name: "Restore Private project 1" }).click();
+    await expect(one.getByRole("button", { name: "Remove Private project 1" })).toBeFocused();
+    await expect(privacy).toContainText("2 rows");
+    await one.getByRole("button", { name: "Remove Private project 1" }).click();
+    // The rows and their controls pass axe.
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    // Review names each row by its number, never its ID.
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: /changes?$/ });
+    await expect(summary).toContainText("Private project 2");
+    await expect(summary).toContainText("Private project 1");
+    await expect(summary).toContainText("Retired numbers");
+    expect(await summary.textContent()).not.toMatch(/R_kgDO/);
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    const commit = asked.saves.find((call) => call.method === "PUT")?.body as { content: string };
+    const saved = Buffer.from(commit.content, "base64").toString("utf8");
+    expect(saved).toContain(`- id: ${NEW_ROW}\n      number: 2\n      show: counts`);
+    expect(saved).not.toContain(ANON);
+    expect(saved).toMatch(/retiredNumbers:\n\s+- 1/);
+    const body = String(asked.saves.find((call) => call.path === "/pulls")?.body?.body);
+    expect(body).toContain("Private project 2: a new anonymous row");
+    expect(body).toContain("Private project 1: no longer shown");
+    expect(body).not.toMatch(/R_kgDO/);
+  });
+
+  test("Privacy: the command to find an ID copies, or is selected where the browser can't copy", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await signIn(page, { body: ONE_ROW });
+    await publishedRows(page, "everything");
+    await page.reload();
+    await section(page, "Privacy").click();
+    const card = page.getByRole("region", { name: "Find a private repo's ID" });
+    await card.getByRole("button", { name: "Copy" }).click();
+    await expect(card.getByRole("status")).toHaveText("Copied the command.");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(
+      `gh repo list octo-cat --visibility private --limit 1000 --json id,nameWithOwner --jq '.[] | .id + "  " + .nameWithOwner'`,
+    );
+    // No clipboard here: the command is selected instead, ready to copy by hand.
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+    await page.reload();
+    await section(page, "Privacy").click();
+    await card.getByRole("button", { name: "Copy" }).click();
+    await expect(card.getByRole("status")).toHaveText(/command is selected/);
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(copied);
+  });
+
+  test("Privacy: a row's own level raised waits on that row, not on the rows' level", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, { body: ONE_ROW.replace("      number: 1\n", "      number: 1\n      show: counts\n") });
+    await publishedRows(page, "counts");
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Privacy").click();
+    const own = rowItem(page, "Private project 1").getByRole("radiogroup", { name: "Private project 1 shows" });
+    await own.getByRole("radio", { name: "Everything" }).click();
+    await expect(own).toHaveAccessibleDescription("Waits for approval");
+    await expect(page.getByRole("radiogroup", { name: "Private projects show" })).toHaveAccessibleDescription("");
+  });
+
+  test("Privacy signed out lists each row by number and what it shows, and the page holds no node ID", async ({
+    page,
+  }) => {
+    await onGithubIo(page);
+    await publishedRows(page, "lines", [3, 2]);
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await section(page, "Privacy").click();
+    const privacy = page.getByRole("region", { name: "Privacy" });
+    await expect(rowItem(page, "Private project 1")).toContainText("3 commits · 33 lines changed · shows Lines");
+    await expect(privacy).toContainText("1 row · numbers 2 and 3 retired");
+    await expect(privacy).toContainText("Sign in to add or remove rows");
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Remove|^Restore/ })).toHaveCount(0);
+    expect(await page.content()).not.toMatch(/R_kgDO|MDEw/);
+  });
+
+  test("Privacy on a phone: the rows fit, an ID already a row is refused, and the command folds away", async ({
+    page,
+  }) => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await signIn(page, { body: ONE_ROW });
+      await publishedRows(page, "everything");
+      await page.reload();
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      await section(page, "Privacy").click();
+      const field = page.getByRole("textbox", { name: "Add a private repo by its ID" });
+      await field.fill(NEW_ROW);
+      await page.getByRole("button", { name: "Add row" }).click();
+      await field.fill(ANON);
+      await page.getByRole("button", { name: "Add row" }).click();
+      await expect(page.getByRole("alert")).toHaveText("That repo is already Private project 1.");
+      const command = page.getByText("gh repo list octo-cat", { exact: false });
+      await expect(command).toBeHidden();
+      await page.getByText("How to find a repo's ID").click();
+      await expect(command).toBeVisible();
+      // Nothing is wider than the window.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const item of await page.getByRole("list", { name: "Anonymous rows" }).getByRole("listitem").all()) {
+        const box = await item.boundingBox();
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
+  test("Privacy: a tallied.yml that drops a number the last publish showed is a problem, and Save waits", async ({
+    page,
+  }) => {
+    // The site published Private project 1, but tallied.yml no longer has it and doesn't retire its number.
+    await signIn(page);
+    await publishedRows(page, "everything");
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText("Draft · 1 problem");
+    await expect(page.getByRole("region", { name: "Problems and messages" })).toContainText(
+      "is missing 1: an earlier publish showed that row",
+    );
+    await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
   });
 
   test("on a phone, Where it shows is a sheet that keeps focus until Done", async ({ page }) => {
