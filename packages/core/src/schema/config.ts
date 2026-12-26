@@ -256,7 +256,7 @@ export const ConfigSchema = Type.Object(
     ),
     firstReviewTimes: Type.Optional(
       Type.Boolean({
-        description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's. Default ${DEFAULTS.firstReviewTimes}.`,
+        description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's, once approved. Default ${DEFAULTS.firstReviewTimes}.`,
       }),
     ),
     countReposYouDontOwn: Type.Optional(

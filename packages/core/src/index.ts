@@ -125,7 +125,13 @@ export {
   shortName,
 } from "./publish/collected.ts";
 export { type Exposure, planExposure } from "./publish/exposure.ts";
-export { checkShape, type ShapeRule, type ShapeViolation } from "./publish/leak-shape.ts";
+export {
+  checkShape,
+  type GroupApproval,
+  NO_GROUP_APPROVAL,
+  type ShapeRule,
+  type ShapeViolation,
+} from "./publish/leak-shape.ts";
 export { type LeakInput, type LeakViolation, leakTest } from "./publish/leak-test.ts";
 export { type LeakTerms, type OutputFile, scanText, type TextRule, type TextViolation } from "./publish/leak-text.ts";
 export { numberReuseIssues } from "./publish/numbers.ts";

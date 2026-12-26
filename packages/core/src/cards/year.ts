@@ -23,7 +23,7 @@ export function pastYear(file: DataFile): { readonly from: string; readonly to: 
   return { from: addDays(to, -(CALENDAR_DAYS - 1)), to };
 }
 
-/** languages.top capped at CARD_LANGUAGES, and languages.minShare, as linesAndLanguages takes them. */
+/** languages.top capped at CARD_LANGUAGES, languages.minShare and languages.hide, as linesAndLanguages takes them. */
 export function cardLanguageSettings(config: Pick<ResolvedConfig, "languages">) {
   return {
     top: Math.min(config.languages.top, CARD_LANGUAGES),

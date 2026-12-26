@@ -93,7 +93,7 @@ exclude: ["docs/**", "*.snap"] # paths whose lines don't count
 Cards show up to four of your top languages and fold the rest into Other. Languages count the way GitHub groups them, so
 TSX counts as TypeScript. A language in `hide` isn't named on the cards or the dashboard: the next language takes its
 place, and its lines still count in every total and in Other. `tallied.json` still lists it, so hiding isn't for
-secrets; it waits for no approval, since language names come from Linguist's fixed list.
+secrets; it waits for no approval, since hiding only shows less.
 
 ### Trophies
 
@@ -404,10 +404,13 @@ leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone,
 Tallied never publishes is a name or identifier you haven't chosen to show, other than a private repo's short name
 that's exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name (never a group label). A
 group whose only active repo is private would show that repo's figures and languages, so it waits for your approval,
-listed with no figures, unless that repo is named or an anonymous row already shown at `everything`. Activity decides
-it, so a group starts waiting when its public repos go quiet. Approving one records the group's label and a
-fingerprint of the repo in the file's settings: a keyed hash of its ID that only your runs can make, with the secret
-`TALLIED_FINGERPRINT_KEY`, so no one can work out which repo it is; without the secret such a group always waits
+listed with no figures, unless that repo is named, an anonymous row already shown at `everything`, or your only active
+private repo (your totals less your public repos' rows already give its figures). Activity decides it, so a group
+starts waiting when its public repos go quiet. Holding a group stops only its own row: figures other published rows
+give by subtraction, such as a group of two repos less one's own row, can still be worked out. Approving one records
+the group's label and a fingerprint in the file's settings: a keyed hash of the label and the repo's ID that only your
+runs can make, with the secret `TALLIED_FINGERPRINT_KEY`, so no one can work out which repo it is (a changed
+fingerprint shows only that the group's repo changed); without the secret such a group always waits
 ([Approving changes](template/README.md#approving-changes)). A source counts every repo its owner owns except forks. Leaving a private repo out of the repo selection of that
 owner's App install or fine-grained token keeps it out of the repos, rows and totals (its contributions count in
 contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo
@@ -636,8 +639,8 @@ with the runner as secrets before anything about the run is logged, so the log m
 says which, and why very short ones aren't). On a public repo, anyone can read the log. Each source's token (the run App's
 installation token for that source's owner, or a fine-grained token for one owner, such as an org's under its token policy:
 `packages/source-github/src/api/source.ts`),
-`<secret>_OWNER` when set, `TALLIED_EMAILS` and `TALLIED_FINGERPRINT_KEY` are masked in the log too (except very short
-ones, as above).
+`<secret>_OWNER` when set and `TALLIED_EMAILS` are masked in the log too (except very short ones, as above), and
+`TALLIED_FINGERPRINT_KEY` at any length.
 `TALLIED_EMAILS` is optional: a commit counts as yours when GitHub attributes it to your account (its author address is
 one you verified on GitHub; `packages/source-github/src/api/attributed.ts`), or when its author or a co-author uses your
 GitHub noreply address or an address in `TALLIED_EMAILS`. List addresses you commit with that aren't verified on your
@@ -941,9 +944,8 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 
 - hiding rows, regrouping and dropping a source, and settings such as `timezone` and the cards' look;
 - public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
-- a group whose only active repo is private, but only when that repo's own row already shows everything (named, or an
-  anonymous row at `everything`); any other waits for approval
-  ([Private work](#private-work-whats-published-and-the-leak-test));
+- a group whose only active repo is private, in the cases
+  [Private work](#private-work-whats-published-and-the-leak-test) says don't wait for approval;
 - up to 40 characters of plain text in a group's label, such as a client's name or an email you haven't listed. A label
   that is an unnamed private repo's name, or has it as a separate word (not joined to letters, digits, `-` or `_`),
   stops the run, unless that short name is a word the run publishes anyway

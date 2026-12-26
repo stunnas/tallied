@@ -243,8 +243,9 @@ const Repo = Type.Union([
 // already public in tallied.yml and the workflow. The next run reads them back from the file deployed to Pages
 // (packages/action/src/baseline.ts) as the approved settings; that file is untrusted, so they may only ever narrow what
 // is shown. A source is approved by its label, kind and secret name together, so pointing a label at another secret
-// counts as a new source. A group whose only active repo is private is approved by its label and that repo's
-// fingerprint, a keyed hash no one without the key can work out (publish/private-groups.ts), never by its ID.
+// counts as a new source. A group whose only active repo is private is approved by its label and a fingerprint, a keyed
+// hash no one without the key can work out (publish/private-groups.ts), never by the repo's ID. That is the one list
+// here that lets a run show more, and it's safe only because a forged entry can't match a fingerprint without the key.
 const ApprovedSettings = Type.Object(
   {
     sources: Type.Array(

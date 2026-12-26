@@ -172,11 +172,15 @@ describe("readRun and a group whose only active repo is private", () => {
     subjectLengths: [0, 0, 0, 0, 0],
     commitTimes: [],
   });
+  // Another private repo outside the group too, so this one isn't the account's only active private repo.
   const activity = (id = PRIVATE_ID) => ({
-    repos: [{ id, name: "octo-cat/secret", private: true, groups: ["Client"] }],
-    days: [day(id)],
+    repos: [
+      { id, name: "octo-cat/secret", private: true, groups: ["Client"] },
+      { id: "R_kgDOelsewh", name: "octo-cat/other-work", private: true, groups: [] },
+    ],
+    days: [day(id), day("R_kgDOelsewh")],
   });
-  const key = fingerprinter("a test key that is long enough");
+  const key = fingerprinter("a test key that is long enough to be taken, 0123456789");
   const fileOf = (result: Awaited<ReturnType<typeof readRun>>) =>
     result.ok ? JSON.parse(result.files[0]?.text ?? "{}") : undefined;
   const clientRows = (result: Awaited<ReturnType<typeof readRun>>) =>
@@ -197,7 +201,7 @@ describe("readRun and a group whose only active repo is private", () => {
     if (!now.ok) throw new Error(now.problems.join("\n"));
     expect(clientRows(now)).toHaveLength(1);
     const settings = fileOf(now).settings;
-    expect(settings.privateGroups).toEqual([{ label: "Client", fingerprint: key?.(PRIVATE_ID) }]);
+    expect(settings.privateGroups).toEqual([{ label: "Client", fingerprint: key?.("Client", PRIVATE_ID) }]);
     expect(now.files[0]?.text).not.toContain(PRIVATE_ID);
     const next = await run(groups, { approved: settings, activity: activity(), fingerprint: key });
     expect(next.ok && next.changes).toEqual([]);
@@ -219,7 +223,9 @@ describe("readRun and a group whose only active repo is private", () => {
     expect(fileOf(result).settings.privateGroups).toEqual([]);
     expect(result.summary).toContain(withoutKeySummary(["/groups/0"]));
     expect(result.summary).toContain("TALLIED_FINGERPRINT_KEY");
+    expect(result.summary).not.toContain("nothing is waiting");
     // The test repo is called secret, which the leak test looks for in the summary: the note never says the word.
+    expect(withoutKeySummary(["/groups/0"]).toLowerCase()).not.toContain("secret");
     expect(withoutKeySummary([])).toBe("");
   });
 });

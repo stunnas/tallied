@@ -44,6 +44,7 @@ import { checkCard, type RemoteSource } from "@tallied/render-cards";
 import { forLanguages, isBuiltDashboardFile } from "./dashboard.ts";
 import { cardViolationProblem, drawCards } from "./draw-cards.ts";
 
+import { MIN_KEY_LENGTH } from "./fingerprint.ts";
 import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
 
 /** What the run knows about its baseline, for the summary. */
@@ -193,7 +194,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     input.baseline ??
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
   const summary =
-    runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) +
+    runSummary(changes, input.approveWidening, baseline, input.approvalRefusal, groups.withoutKey.length) +
     withoutKeySummary(groups.withoutKey) +
     (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") +
     (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
@@ -222,6 +223,12 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
       dataFilePath: DATA_FILE_PATH,
       terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner,
+      // The leak test works out which such groups may publish from the baseline and the key, not from the file.
+      groupApproval: {
+        approved: input.approved?.privateGroups ?? [],
+        approve: input.approveWidening,
+        fingerprint: input.fingerprint,
+      },
     }).map(leakProblem),
     ...files.flatMap((file) => cardProblems(file, drawn?.fonts.get(file.path))),
   ];
@@ -246,7 +253,8 @@ export function withoutKeySummary(paths: readonly string[]): string {
   return [
     "",
     `${paths.length} group(s) wait whether or not this run approves: each one's only active repo is private, and ` +
-      "approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have (or is shorter than 16 characters). " +
+      `approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have (or is shorter than ${MIN_KEY_LENGTH} ` +
+      "characters). " +
       'Add it to the tallied-sources environment as the template README\'s "Approving changes" says, then approve:',
     "",
     ...paths.map((path) => `- ${path}`),
@@ -266,6 +274,8 @@ export function runSummary(
   wideningApproved: boolean,
   baseline: BaselineState,
   approvalRefusal?: string,
+  /** How many groups wait for the fingerprint key (withoutKeySummary lists them), which no approval can publish yet. */
+  waitingForKey = 0,
 ): string {
   const lines = ["## Tallied", ""];
   if (approvalRefusal !== undefined) {
@@ -287,7 +297,11 @@ export function runSummary(
   }
   lines.push("");
   if (changes.length === 0) {
-    lines.push("Everything in the config is approved; nothing is waiting.");
+    lines.push(
+      waitingForKey === 0
+        ? "Everything in the config is approved; nothing is waiting."
+        : "Nothing in the config waits for approval, but the groups below can't be approved yet.",
+    );
   } else if (wideningApproved) {
     lines.push(`Published ${changes.length} change(s) you approved on this run:`, "");
     for (const change of changes) lines.push(`- ${describeChange(change)}`);

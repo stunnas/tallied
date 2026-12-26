@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import linguist from "../languages/linguist-languages.json" with { type: "json" };
+import { publish } from "../publish/publish.ts";
+import { collected } from "../publish/publish-test-data.ts";
+import { wideningChanges } from "../publish/widening.ts";
 import type { Issue, Parsed } from "./issues.ts";
 import { MAX_CONFIG_BYTES, readConfig } from "./read-config.ts";
 
@@ -631,6 +634,10 @@ describe("readConfig and languages.hide", () => {
     expect(read.ok && read.value.languages.hide).toEqual(["Markdown", "Python"]);
     const none = readConfig(MINIMAL);
     expect(none.ok && none.value.languages.hide).toEqual([]);
+    if (!read.ok || !none.ok) throw new Error("Both configs should read");
+    // Against settings that approved everything in the config without it, hiding adds no widening change.
+    const approved = publish(collected([], []), none.value).settings;
+    expect(wideningChanges(read.value, approved)).toEqual(wideningChanges(none.value, approved));
   });
 
   test("refuses a name Linguist doesn't give, Other, one in a Linguist group, and one listed twice, never quoting it", () => {

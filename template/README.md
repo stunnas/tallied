@@ -231,11 +231,13 @@ These changes wait for your approval:
 - a new anonymous row, or a row's `show` level raised;
 - `showCount` or `firstReviewTimes` turned on;
 - the Public and private card's first publish, and contributions elsewhere's first approval;
-- a group whose only active repo is private, as its row would be that repo's figures and languages (a named repo, or
-  an anonymous row already shown at `everything`, doesn't count, since the group shows nothing more). Activity decides
-  it, so a group can start waiting when its public repos go quiet. Until you approve, the group is listed with no
-  figures. Approving it needs the environment secret `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming
-  the group's only active one waits again.
+- a group whose only active repo is private, as its row would be that repo's figures and languages. A named repo, an
+  anonymous row already shown at `everything`, or your only active private repo doesn't count, since the group would
+  show nothing its own row or your totals don't. Activity decides it, so a group can start waiting when its public
+  repos go quiet. Until you approve, the group is listed with no figures. Approving it needs the environment secret
+  `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming the group's only active one waits again. Only the
+  run's job summary lists such a group: the dashboard's Overview can't see it, as it doesn't read your private
+  activity.
 
 The full list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo.
 
@@ -256,7 +258,7 @@ Until you approve, daily runs keep publishing what you approved last, and list w
 approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
 everything in `tallied.yml` at that moment, so read the file first.
 
-Signed in to your dashboard, the Overview lists what's waiting the same way, and **Approve and run** starts that run
+Signed in to your dashboard, the Overview lists what's waiting in `tallied.yml` the same way, and **Approve and run** starts that run
 for you, once `tallied.yml` on GitHub is still the file it listed; the run still approves the file as it is when it
 starts. It needs your sign-in App to have Actions write,
 which also lets anyone holding a stolen sign-in token start an approving run: the Tallied README's "The sign-in
@@ -286,14 +288,16 @@ version says what).
 
 **Approving a group whose only active repo is private** records the group's label and a fingerprint of that repo in
 `tallied.json`, never its ID: a keyed hash that only your runs, with the secret `TALLIED_FINGERPRINT_KEY`, can make, so
-no one else can work out which repo it is. Add the secret to the `tallied-sources` environment once, as any long random
-text, made and stored without showing it:
+no one else can work out which repo it is. Add the secret to the `tallied-sources` environment once, as random text of
+at least 32 characters, made and stored without showing it (or paste one from a password generator when
+`gh secret set TALLIED_FINGERPRINT_KEY --env tallied-sources` asks for it):
 
 ```sh
 openssl rand -base64 32 | gh secret set TALLIED_FINGERPRINT_KEY --env tallied-sources
 ```
 
-Without it such a group always waits, and the run summary says so. Changing it makes each approved group wait once more.
+Without it, or with a key shorter than 32 characters or one character over and over, such a group always waits, and
+the run summary says so. Changing it makes each approved group wait once more.
 
 **Removing an anonymous row** retires its number: add it to `private.retiredNumbers` in the same change (the
 dashboard's Settings, signed in, does both for you). The Tallied README's "Private work" says when a run stops over a

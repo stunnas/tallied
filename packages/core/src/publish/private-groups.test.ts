@@ -12,7 +12,8 @@ const REPOS = [STUDIO_PUBLIC, STUDIO_PRIVATE, CLIENT_PRIVATE];
 const DAYS = [day("2026-11-02", ID.pub, 1), day("2026-11-02", ID.p1, 2), day("2026-11-03", ID.p2, 3)];
 
 /** A stand-in for the Action's keyed fingerprint: fixed per ID, never the ID itself. */
-const fingerprint: Fingerprint = (id) => (id === ID.p2 ? "00000000000000b2" : "00000000000000ff");
+const fingerprint: Fingerprint = (label, id) =>
+  label === "Client" && id === ID.p2 ? "00000000000000b2" : "00000000000000ff";
 
 const settingsWith = (privateGroups: { label: string; fingerprint: string }[]) => ({
   ...publish(collected(REPOS, DAYS), config()).settings,
@@ -25,10 +26,20 @@ describe("soleRepoGroups", () => {
   });
 
   test("a public repo with no activity left doesn't count, so the group's private repo is its only active one", () => {
-    const quiet = [day("2026-11-02", ID.pub, 0), day("2026-11-02", ID.p1, 2)];
-    expect(soleRepoGroups(collected([STUDIO_PUBLIC, STUDIO_PRIVATE], quiet), config()).map((g) => g.label)).toEqual([
-      "Studio",
-    ]);
+    const quiet = [day("2026-11-02", ID.pub, 0), day("2026-11-02", ID.p1, 2), day("2026-11-03", ID.p2, 3)];
+    expect(soleRepoGroups(collected(REPOS, quiet), config()).map((g) => g.label)).toEqual(["Studio", "Client"]);
+  });
+
+  test("the account's only active private repo isn't held: the totals less the public rows give it already", () => {
+    for (const alone of [
+      collected([CLIENT_PRIVATE], [day("2026-11-03", ID.p2, 3)]),
+      collected([STUDIO_PUBLIC, CLIENT_PRIVATE], [day("2026-11-02", ID.pub, 1), day("2026-11-03", ID.p2, 3)]),
+    ]) {
+      expect(soleRepoGroups(alone, config())).toEqual([]);
+      const file = publish(alone, config());
+      expect(file.days.some((row) => row.group === "Client")).toBe(true);
+      expect(checkShape(alone, config(), file)).toEqual([]);
+    }
   });
 
   test("two active private repos, or a public one alone, aren't held", () => {
@@ -87,6 +98,17 @@ describe("gateGroups", () => {
     expect([...gate.held]).toEqual(["Client"]);
   });
 
+  test("with no approved settings at all it waits, and a renamed group with the same repo waits too", () => {
+    expect(gateGroups(groups(), undefined, false, fingerprint).changes).toHaveLength(1);
+    const renamed = gateGroups(
+      groups(),
+      settingsWith([{ label: "Old name", fingerprint: "00000000000000b2" }]),
+      false,
+      fingerprint,
+    );
+    expect([...renamed.held]).toEqual(["Client"]);
+  });
+
   test("without the key every such group waits, approved run or not, and isn't counted as a change", () => {
     for (const approve of [false, true]) {
       const gate = gateGroups(groups(), settingsWith([]), approve, undefined);
@@ -120,5 +142,42 @@ describe("a held group in the data file", () => {
     const input = collected(REPOS, DAYS);
     const file = publish(input, config());
     expect(checkShape(input, config(), file)).toEqual([{ rule: "private-group-not-approved", path: "tallied.json" }]);
+    const approved = publish(input, config(), undefined, {
+      published: [{ label: "Client", fingerprint: "00000000000000b2" }],
+      held: new Set(),
+    });
+    // The file's own record doesn't count: only the run's approval, or the baseline's with the same fingerprint, does.
+    expect(checkShape(input, config(), approved).map((v) => v.rule)).toEqual(["private-group-not-approved"]);
+    const onThisRun = { approved: [], approve: true, fingerprint };
+    expect(checkShape(input, config(), approved, "tallied.json", onThisRun)).toEqual([]);
+    const before = { approved: [{ label: "Client", fingerprint: "00000000000000b2" }], approve: false, fingerprint };
+    expect(checkShape(input, config(), approved, "tallied.json", before)).toEqual([]);
+    // Approved before for another repo, or without the key, it may not publish.
+    const otherRepo = { ...before, approved: [{ label: "Client", fingerprint: "00000000000000ff" }] };
+    expect(checkShape(input, config(), approved, "tallied.json", otherRepo)).toHaveLength(1);
+    expect(
+      checkShape(input, config(), approved, "tallied.json", { ...onThisRun, fingerprint: undefined }),
+    ).toHaveLength(1);
+  });
+
+  test("the leak test stops a record the run couldn't have made, even with no rows", () => {
+    const input = collected(REPOS, DAYS);
+    const forged = publish(input, config(), undefined, {
+      published: [{ label: "Client", fingerprint: "0000000000000bad" }],
+      held: new Set(["Client"]),
+    });
+    const onThisRun = { approved: [], approve: true, fingerprint };
+    expect(checkShape(input, config(), forged, "tallied.json", onThisRun)).toHaveLength(1);
+  });
+
+  test("the leak test's own copy leaves out what the gate does, and stops an anonymous row below everything", () => {
+    const input = collected(REPOS, DAYS);
+    const named = config({ named: { repos: [ID.p2] } });
+    expect(checkShape(input, named, publish(input, named))).toEqual([]);
+    const row = (show: string) => config({ private: { anonymousRows: [{ id: ID.p2, number: 1, show }] } });
+    expect(checkShape(input, row("everything"), publish(input, row("everything")))).toEqual([]);
+    expect(checkShape(input, row("lines"), publish(input, row("lines"))).map((v) => v.rule)).toContain(
+      "private-group-not-approved",
+    );
   });
 });

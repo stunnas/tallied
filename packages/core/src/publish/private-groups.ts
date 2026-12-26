@@ -1,21 +1,25 @@
-// The widening gate's one rule that activity decides, not tallied.yml (DEC-067 → Amended (Settings fields)): a group
-// whose only active repo is private. Its row is then that repo's own figures and languages under the group's label, as
-// an anonymous row at "everything" would show them, so it waits for the owner's approval like one.
+// The widening gate's one rule that activity decides, not tallied.yml: a group whose only active repo is private. Its
+// row is then that repo's own figures and languages under the group's label, as an anonymous row at "everything" would
+// show them, so it waits for the owner's approval like one.
 //
 // A group's active repos are the repos it counts with any activity in what the run collected, so the run checks it on
-// every run, and a group whose public repos go quiet waits too. Two private repos are left out of the rule, since the
-// group would show nothing their own rows don't: a named repo, and an anonymous row the published config shows at
-// "everything". A group with more than one active repo isn't held, though its figures less another row's can still be
-// worked out (DEC-067 → Amended (simple) accepted that).
+// every run, and a group whose public repos go quiet waits too. Three cases are left out, since the group would show
+// nothing else does already: a named repo and an anonymous row the published config shows at "everything" (their own
+// rows show everything), and the account's only active private repo (the all-groups row less the public repos' rows,
+// all published, gives its figures). Holding a group stops only its own row: figures that other published rows give by
+// subtraction, such as a group with more than one active repo less another row, can still be worked out, which is
+// accepted, since holding every such group would make groups useless.
 //
-// The approval is recorded in the data file's settings as the group's label and the repo's fingerprint: a keyed hash of
-// its node ID, made by the Action with the TALLIED_FINGERPRINT_KEY secret (fingerprint.ts there). The ID itself is
-// published only when tallied.yml lists it, and a repo a group reaches through a source isn't listed, so it never is.
-// Without the key no one can work a fingerprint out, from an ID or back to one. A different private repo becoming the
-// group's only active one has a different fingerprint, so the group waits again. Without the key the run can't make a
-// fingerprint, so such a group waits whether or not the run approves.
+// The approval is recorded in the data file's settings as the group's label and a fingerprint: a keyed hash of the
+// label and the repo's node ID, made by the Action with the TALLIED_FINGERPRINT_KEY secret (fingerprint.ts there). The
+// ID itself is published only when tallied.yml lists it, and a repo a group reaches through a source isn't listed, so
+// it never is. Without the key no one can work a fingerprint out, from an ID or back to one, and with the label in it
+// two groups showing the same repo don't share one. A different private repo becoming the group's only active one
+// gives a different fingerprint, so the group waits again. Without the key the run can't make a fingerprint, so such a
+// group waits whether or not the run approves.
 //
-// A group that waits is still listed in settings.groups, but gets no daily rows.
+// A group that waits is still listed in settings.groups, but gets no daily rows. The leak test checks the same rule
+// with its own copy (leak-shape.ts), from the baseline's approvals and the key, never from the file under test.
 
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -31,17 +35,20 @@ export interface SoleRepoGroup {
   readonly repo: string;
 }
 
-/** Makes a repo's fingerprint from its node ID, with the run's key. */
-export type Fingerprint = (repoId: string) => string;
+/** Makes the fingerprint of a group's only active repo from the group's label and the repo's node ID, with the run's key. */
+export type Fingerprint = (label: string, repoId: string) => string;
 
 /** The groups whose only active repo is private, and which the rule doesn't leave out, in tallied.yml's order. */
 export function soleRepoGroups(collected: Collected, config: ResolvedConfig): SoleRepoGroup[] {
-  const active = new Set(collected.days.filter((day) => hasActivity(day)).map((day) => day.repo));
+  const active = new Set<string>();
+  for (const day of collected.days) if (!active.has(day.repo) && hasActivity(day)) active.add(day.repo);
   const named = new Set(config.named.repos);
   const everything = new Set(
     config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id),
   );
   const result: SoleRepoGroup[] = [];
+  // With one active private repo in all, the all-groups row less the public repos' rows already gives its figures.
+  if (collected.repos.filter((repo) => repo.private && active.has(repo.id)).length < 2) return result;
   config.groups.forEach((group, index) => {
     const members = collected.repos.filter((repo) => active.has(repo.id) && repo.groups.includes(group.label));
     const only = members.length === 1 ? members[0] : undefined;
@@ -86,7 +93,7 @@ export function gateGroups(
       withoutKey.push(path);
       continue;
     }
-    const entry = { label: group.label, fingerprint: fingerprint(group.repo) };
+    const entry = { label: group.label, fingerprint: fingerprint(group.label, group.repo) };
     if (before.has(`${entry.label}\n${entry.fingerprint}`)) {
       published.push(entry);
       continue;

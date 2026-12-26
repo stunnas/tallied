@@ -13,13 +13,15 @@
 // - a repo the visibility changes name as made public is a public repo with its own row, under a number no row still
 //   uses;
 // - a repo entry's node ID is the collected public repo's of that name: no other ID sits beside a public name;
-// - a group whose only active repo is private (private-groups.ts) has daily rows only when the settings record it
-//   among the approved private groups, as its row would be that repo's figures.
+// - a group whose only active repo is private (private-groups.ts) has daily rows only when it's approved: on a run
+//   that approves, or recorded by the approved settings with the same fingerprint; and the settings record only such
+//   approved groups. Both are worked out from the approved settings and the run's key, never from the file.
 import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
 import { anonymousLabelNumber } from "../schema/fields.ts";
 import { type Collected, type CollectedRepo, hasActivity, LINE_FIELDS } from "./collected.ts";
+import type { Fingerprint, PrivateGroup } from "./private-groups.ts";
 
 export type ShapeRule =
   | "row-not-opted-in"
@@ -55,11 +57,25 @@ export function unlistedPrivateRepos(collected: Collected, config: ResolvedConfi
   return unnamedPrivateRepos(collected, config).filter((r) => !listed.has(r.id));
 }
 
+/** What the run knows about approving groups whose only active repo is private, for the leak test's own check. */
+export interface GroupApproval {
+  /** The approved settings' private groups: the baseline's, never the file under test's. */
+  readonly approved: readonly PrivateGroup[];
+  /** Whether this run approves. */
+  readonly approve: boolean;
+  /** The fingerprint maker, or undefined without the key, when no such group may publish. */
+  readonly fingerprint: Fingerprint | undefined;
+}
+
+/** No approvals, no key: no group whose only active repo is private may publish. */
+export const NO_GROUP_APPROVAL: GroupApproval = { approved: [], approve: false, fingerprint: undefined };
+
 export function checkShape(
   collected: Collected,
   config: ResolvedConfig,
   file: DataFile,
   path = "tallied.json",
+  approval: GroupApproval = NO_GROUP_APPROVAL,
 ): ShapeViolation[] {
   const violations: ShapeViolation[] = [];
   const add = (rule: ShapeRule) => violations.push({ rule, path });
@@ -131,18 +147,31 @@ export function checkShape(
     add("id-not-public");
   }
   // Written out here rather than taken from private-groups.ts, which the publisher uses, as with the show levels above.
-  // The fingerprint can't be checked without the run's key, so the label is.
-  const approvedGroups = new Set(file.settings.privateGroups.map((g) => g.label));
-  const activeRepos = new Set(collected.days.filter((day) => hasActivity(day)).map((day) => day.repo));
+  const activeRepos = new Set<string>();
+  for (const day of collected.days) if (!activeRepos.has(day.repo) && hasActivity(day)) activeRepos.add(day.repo);
   const shownInFull = new Set([
     ...config.named.repos,
     ...config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id),
   ]);
-  const heldGroup = (label: string) => {
-    const active = collected.repos.filter((r) => activeRepos.has(r.id) && r.groups.includes(label));
+  const activePrivate = collected.repos.filter((r) => r.private && activeRepos.has(r.id)).length;
+  const before = new Set(approval.approved.map((g) => `${g.label}\n${g.fingerprint}`));
+  // The record each group whose only active repo is private may publish under, by label: undefined while it waits.
+  const allowed = new Map<string, string | undefined>();
+  for (const group of config.groups) {
+    const active = collected.repos.filter((r) => activeRepos.has(r.id) && r.groups.includes(group.label));
     const only = active.length === 1 ? active[0] : undefined;
-    return only?.private === true && !shownInFull.has(only.id) && !approvedGroups.has(label);
-  };
-  if (file.days.some((row) => row.group !== null && heldGroup(row.group))) add("private-group-not-approved");
+    if (activePrivate < 2 || only?.private !== true || shownInFull.has(only.id)) continue;
+    const record =
+      approval.fingerprint === undefined ? undefined : `${group.label}\n${approval.fingerprint(group.label, only.id)}`;
+    allowed.set(group.label, record !== undefined && (approval.approve || before.has(record)) ? record : undefined);
+  }
+  const waits = (label: string) => allowed.has(label) && allowed.get(label) === undefined;
+  const recorded = file.settings.privateGroups.map((g) => `${g.label}\n${g.fingerprint}`);
+  if (
+    file.days.some((row) => row.group !== null && waits(row.group)) ||
+    recorded.some((record) => ![...allowed.values()].includes(record))
+  ) {
+    add("private-group-not-approved");
+  }
   return violations;
 }

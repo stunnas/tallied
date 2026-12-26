@@ -16476,7 +16476,7 @@ var ConfigSchema = _Object_({
     owners: Optional(_Array_(OwnerLogin, { maxItems: 100, description: "Owners shown by name." }))
   }, { additionalProperties: false })),
   firstReviewTimes: Optional(Boolean2({
-    description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's. Default ${DEFAULTS.firstReviewTimes}.`
+    description: `Publish how long your PRs wait for someone else's first review. That's a collaborator's timing, so it's off by default, and on it appears only in group rows and public repos' own rows, never in a private repo's own row. A group whose only active repo is private shows that repo's, once approved. Default ${DEFAULTS.firstReviewTimes}.`
   })),
   countReposYouDontOwn: Optional(Boolean2({
     description: `Count your work in repos no source owns: your PRs, reviews and issues there, and your commits where you have a merged PR (only merged work is in their history). Each group can set its own. Default ${DEFAULTS.countReposYouDontOwn}.`
@@ -30865,7 +30865,8 @@ function unlistedPrivateRepos(collected, config) {
   ]);
   return unnamedPrivateRepos(collected, config).filter((r) => !listed.has(r.id));
 }
-function checkShape(collected, config, file, path = "tallied.json") {
+var NO_GROUP_APPROVAL = { approved: [], approve: false, fingerprint: undefined };
+function checkShape(collected, config, file, path = "tallied.json", approval = NO_GROUP_APPROVAL) {
   const violations = [];
   const add = (rule) => violations.push({ rule, path });
   const unnamed = unnamedPrivateRepos(collected, config);
@@ -30926,19 +30927,33 @@ function checkShape(collected, config, file, path = "tallied.json") {
   if (file.repos.some((r) => ("id" in r) && r.id !== undefined && publicIds.get(r.name.toLowerCase()) !== r.id)) {
     add("id-not-public");
   }
-  const approvedGroups = new Set(file.settings.privateGroups.map((g) => g.label));
-  const activeRepos = new Set(collected.days.filter((day) => hasActivity(day)).map((day) => day.repo));
+  const activeRepos = new Set;
+  for (const day of collected.days)
+    if (!activeRepos.has(day.repo) && hasActivity(day))
+      activeRepos.add(day.repo);
   const shownInFull = new Set([
     ...config.named.repos,
     ...config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id)
   ]);
-  const heldGroup = (label) => {
-    const active = collected.repos.filter((r) => activeRepos.has(r.id) && r.groups.includes(label));
+  const activePrivate = collected.repos.filter((r) => r.private && activeRepos.has(r.id)).length;
+  const before = new Set(approval.approved.map((g) => `${g.label}
+${g.fingerprint}`));
+  const allowed = new Map;
+  for (const group of config.groups) {
+    const active = collected.repos.filter((r) => activeRepos.has(r.id) && r.groups.includes(group.label));
     const only = active.length === 1 ? active[0] : undefined;
-    return only?.private === true && !shownInFull.has(only.id) && !approvedGroups.has(label);
-  };
-  if (file.days.some((row) => row.group !== null && heldGroup(row.group)))
+    if (activePrivate < 2 || only?.private !== true || shownInFull.has(only.id))
+      continue;
+    const record = approval.fingerprint === undefined ? undefined : `${group.label}
+${approval.fingerprint(group.label, only.id)}`;
+    allowed.set(group.label, record !== undefined && (approval.approve || before.has(record)) ? record : undefined);
+  }
+  const waits = (label) => allowed.has(label) && allowed.get(label) === undefined;
+  const recorded = file.settings.privateGroups.map((g) => `${g.label}
+${g.fingerprint}`);
+  if (file.days.some((row) => row.group !== null && waits(row.group)) || recorded.some((record) => ![...allowed.values()].includes(record))) {
     add("private-group-not-approved");
+  }
   return violations;
 }
 // packages/core/src/schema/data-file.ts
@@ -31339,7 +31354,7 @@ function leakTest(input) {
       publishedWords,
       dataFileKeys: { path: input.dataFilePath ?? DATA_FILE_NAME, keys: DATA_FILE_KEYS }
     }),
-    ...checkShape(collected, config, file)
+    ...checkShape(collected, config, file, DATA_FILE_NAME, input.groupApproval ?? NO_GROUP_APPROVAL)
   ];
 }
 var ANONYMOUS_LABEL_WORDS = ANONYMOUS_LABEL_PREFIX.toLowerCase().split(" ");
@@ -31406,10 +31421,15 @@ function numberReuseIssues(config, approved) {
 }
 // packages/core/src/publish/private-groups.ts
 function soleRepoGroups(collected, config) {
-  const active = new Set(collected.days.filter((day) => hasActivity(day)).map((day) => day.repo));
+  const active = new Set;
+  for (const day of collected.days)
+    if (!active.has(day.repo) && hasActivity(day))
+      active.add(day.repo);
   const named = new Set(config.named.repos);
   const everything = new Set(config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id));
   const result = [];
+  if (collected.repos.filter((repo) => repo.private && active.has(repo.id)).length < 2)
+    return result;
   config.groups.forEach((group, index) => {
     const members = collected.repos.filter((repo) => active.has(repo.id) && repo.groups.includes(group.label));
     const only = members.length === 1 ? members[0] : undefined;
@@ -31433,7 +31453,7 @@ ${g.fingerprint}`));
       withoutKey.push(path);
       continue;
     }
-    const entry = { label: group.label, fingerprint: fingerprint(group.repo) };
+    const entry = { label: group.label, fingerprint: fingerprint(group.label, group.repo) };
     if (before.has(`${entry.label}
 ${entry.fingerprint}`)) {
       published.push(entry);
@@ -31849,6 +31869,8 @@ function meaningIssues2(file) {
       namedOwner: (i) => pointer3("settings", "namedOwners", i)
     }),
     ...repeatIssues(settings.groups, (g) => g.label, (i) => pointer3("settings", "groups", i), "repeats another group's label"),
+    ...repeatIssues(settings.privateGroups, (g) => g.label, (i) => pointer3("settings", "privateGroups", i), "repeats another private group's label"),
+    ...settings.privateGroups.flatMap((g, i) => groups.has(g.label) ? [] : [{ path: pointer3("settings", "privateGroups", i, "label"), message: "names no group in settings.groups" }]),
     ...repeatIssues(file.repos, (r) => r.key, (i) => pointer3("repos", i, "key"), "repeats another repo's key"),
     ...repeatIssues(file.repos, (r) => repoKey(r.name), (i) => pointer3("repos", i, "name"), "repeats another repo's name"),
     ...repeatIssues(file.days, (r) => `${r.date} ${r.group ?? ""}`, (i) => pointer3("days", i), "repeats another row's date and group"),
@@ -33222,9 +33244,9 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "8a074176784cae6f5b29e9a5ee14556e6b2cdf1537987e6b49352797679e4bd1",
-  "app.js": "1231bbfe7526c1dfd030168cbfd917b8207d30b890371d50601f9ad8a12331b6",
-  "backdrop.js": "ae3a08e47cebfe78b14f80d74379d0b32acf598989b7fa84b964046626ded432",
-  "controls.js": "001bb80d1e8fe400dad04137fd5b760a177cac200bbe70c04bbbb3027bb280f7",
+  "app.js": "0e7d9f0909412160cb18366cef7858b131b426eef10e067db5432a96e10a14ff",
+  "backdrop.js": "f68d44d37a98d0e5ff37516fb7b35c6417c467c4cdb85a237db80d4708c4e169",
+  "controls.js": "3c729baba8ccc279c7cc4fd3653f5594400d57eef60f63ae59f999ce28785f50",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33244,9 +33266,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "10644388abe9490d85086b48b15797fe75050cd07d767514dcba9f38021a8703",
+  "help.js": "315312c6e04d5fcd88518dd37f5431083005a6842056b5ec1fafd4b389caa9c2",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "81eacbf6a79761c1d169e907a14d78454fa5854e213aba46edd905655d332f97",
+  "index.html": "ea3c3f7db779130b1da82ee864883c605a211693fffae3c39c8b6b8b982494fe",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33350,10 +33372,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "33f975b6572736589026158b06039df7fc2ebf1b0aeaef5aafe8862884a8e5cf",
-  "shared.js": "f4b3e4fb61231962ed72e6722896fc400b704d5fac88b0e6d9c607b235e3be3a",
+  "settings.js": "af7dee0fe5219dcc97ade66cedc24c21dbba69932ff19070f5c2a92bd665c5db",
+  "shared.js": "1bffd2d78ede044503acea127f9d0220899ce4c39aba7d7c217e336e3aba80a2",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "69ca4fe9288f92e4a2564e564ff8b1f872a10c2c1a750c885340ec1d62a45591",
+  "studio.js": "00f4003523f6a544c6678e55947fb6a2e1df480fd3293a63930f87542e814030",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };
@@ -33578,11 +33600,12 @@ function isDue(input) {
 
 // packages/action/src/fingerprint.ts
 import { createHmac } from "node:crypto";
-var MIN_KEY_LENGTH = 16;
+var MIN_KEY_LENGTH = 32;
 function fingerprinter(key) {
-  if (key === undefined || key.trim().length < MIN_KEY_LENGTH)
+  if (key === undefined || key.length < MIN_KEY_LENGTH || new Set(key.trim()).size < 2)
     return;
-  return (repoId) => createHmac("sha256", key).update(repoId).digest("hex").slice(0, FINGERPRINT_LENGTH);
+  return (label, repoId) => createHmac("sha256", key).update(`${label}
+${repoId}`).digest("hex").slice(0, FINGERPRINT_LENGTH);
 }
 
 // packages/action/src/freshness.ts
@@ -36286,7 +36309,7 @@ async function readRun(input) {
   });
   files.push(...drawn?.files ?? [], ...forLanguages(input.dashboard ?? [], dataFileLanguages(dataFile)));
   const baseline = input.baseline ?? (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
-  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) + withoutKeySummary(groups.withoutKey) + (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
+  const summary = runSummary(changes, input.approveWidening, baseline, input.approvalRefusal, groups.withoutKey.length) + withoutKeySummary(groups.withoutKey) + (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") + (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
   const bytes = new TextEncoder().encode(text).length;
   const problems = [
@@ -36303,7 +36326,12 @@ async function readRun(input) {
       ],
       dataFilePath: DATA_FILE_PATH,
       terms: input.terms ?? { unnamedOwners: [], emails: [] },
-      talliedOwner: input.talliedOwner
+      talliedOwner: input.talliedOwner,
+      groupApproval: {
+        approved: input.approved?.privateGroups ?? [],
+        approve: input.approveWidening,
+        fingerprint: input.fingerprint
+      }
     }).map(leakProblem),
     ...files.flatMap((file) => cardProblems(file, drawn?.fonts.get(file.path)))
   ];
@@ -36315,7 +36343,7 @@ function withoutKeySummary(paths) {
     return "";
   return [
     "",
-    `${paths.length} group(s) wait whether or not this run approves: each one's only active repo is private, and ` + "approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have (or is shorter than 16 characters). " + `Add it to the tallied-sources environment as the template README's "Approving changes" says, then approve:`,
+    `${paths.length} group(s) wait whether or not this run approves: each one's only active repo is private, and ` + `approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have (or is shorter than ${MIN_KEY_LENGTH} ` + "characters). " + `Add it to the tallied-sources environment as the template README's "Approving changes" says, then approve:`,
     "",
     ...paths.map((path) => `- ${path}`),
     ""
@@ -36325,7 +36353,7 @@ function withoutKeySummary(paths) {
 var ELSEWHERE_LEFT_OUT = `
 Contributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private ` + "repo, and GitHub's count of private contributions can include work in repos Tallied reads. Any run where every " + `source reads public repos only publishes them.
 `;
-function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
+function runSummary(changes, wideningApproved, baseline, approvalRefusal, waitingForKey = 0) {
   const lines = ["## Tallied", ""];
   if (approvalRefusal !== undefined) {
     lines.push(`"Approve waiting changes" was ticked, but it can't approve this run: ${approvalRefusal}.`, "");
@@ -36342,7 +36370,7 @@ function runSummary(changes, wideningApproved, baseline, approvalRefusal) {
   }
   lines.push("");
   if (changes.length === 0) {
-    lines.push("Everything in the config is approved; nothing is waiting.");
+    lines.push(waitingForKey === 0 ? "Everything in the config is approved; nothing is waiting." : "Nothing in the config waits for approval, but the groups below can't be approved yet.");
   } else if (wideningApproved) {
     lines.push(`Published ${changes.length} change(s) you approved on this run:`, "");
     for (const change of changes)

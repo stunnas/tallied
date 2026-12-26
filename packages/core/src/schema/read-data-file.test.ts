@@ -39,7 +39,7 @@ function sample(): DataFile {
       sources: [{ label: "s1", kind: "github", secret: "TALLIED_SOURCE_1" }],
       groups: [{ label: "Personal" }],
       anonymousRows: [{ id: REPO_ID, number: 1, show: "everything" }],
-      privateGroups: [],
+      privateGroups: [{ label: "Personal", fingerprint: "0123456789abcdef" }],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: ["octo-cat"],
@@ -499,9 +499,37 @@ describe("readDataFile holds the approved settings to the config's rules", () =>
       },
       "/settings/groups/1",
     ],
+    [
+      "privateGroups",
+      {
+        privateGroups: [
+          { label: "Personal", fingerprint: "0123456789abcdef" },
+          { label: "Personal", fingerprint: "fedcba9876543210" },
+        ],
+      },
+      "/settings/privateGroups/1",
+    ],
   ])("the same entry twice in %s", (_, change, path) => {
     const file = sample();
     expect(paths({ ...file, settings: { ...file.settings, ...change } })).toContain(path);
+  });
+
+  test.each([
+    ["a fingerprint of the wrong length", "0123456789abcde"],
+    ["one in upper case", "0123456789ABCDEF"],
+    ["a repo's node ID in its place", REPO_ID],
+  ])("a private group with %s", (_, fingerprint) => {
+    const file = sample();
+    const settings = { ...file.settings, privateGroups: [{ label: "Personal", fingerprint }] };
+    expect(read({ ...file, settings }).ok).toBe(false);
+  });
+
+  test("a private group no group in the settings has", () => {
+    const file = sample();
+    const settings = { ...file.settings, privateGroups: [{ label: "Client", fingerprint: "0123456789abcdef" }] };
+    expect(issuesOf(read({ ...file, settings }))).toEqual([
+      { path: "/settings/privateGroups/0/label", message: "names no group in settings.groups" },
+    ]);
   });
 
   test("a private-repo count while showCount is off", () => {

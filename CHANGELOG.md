@@ -15,24 +15,26 @@ by `bun run release` from its commits.
 
 - A group whose only active repo is private waits for approval, as its row would be that repo's figures and languages
   under the group's label. Activity decides it, so the run checks it every run: a group can start waiting when its
-  public repos go quiet. A named repo, or an anonymous row already shown at `everything`, doesn't count. Until
-  approved, the group is listed with no figures. The data file's settings record an approved group by its label and a
-  fingerprint of its repo (`settings.privateGroups`), a keyed hash only your runs can make with the new
-  `TALLIED_FINGERPRINT_KEY` secret, never the repo's ID; another private repo becoming the group's only active one
-  waits again. The leak test stops a run whose file shows such a group's figures without its approval
+  public repos go quiet. A named repo, an anonymous row already shown at `everything`, or your only active private
+  repo doesn't count. Until approved, the group is listed with no figures. The data file's settings record an approved
+  group by its label and a fingerprint (`settings.privateGroups`), a keyed hash of the label and the repo's ID that
+  only your runs can make with the new `TALLIED_FINGERPRINT_KEY` secret, never the ID; another private repo becoming
+  the group's only active one waits again. The leak test, with its own copy of the rule, stops a run whose file shows
+  such a group's figures unless that run approves it or the last publish recorded it with the same fingerprint
 - `languages.hide` in `tallied.yml`: languages the cards and the dashboard don't name. The next language takes a hidden
   one's place, and its lines still count in every total and in Other; `tallied.json` keeps every language, and
   `cards/look.json` lists the hidden ones. Hiding waits for no approval
 
 ### Update
 
-- Set `schemaVersion` in `tallied.yml` to `0.12.0` in the same change as the new pin: the config, the data file and
-  the look file gain fields, so the first run after the update can't read the last publish and waits for you. Start
-  one run of the workflow by hand with "Approve waiting changes" ticked; later runs publish as before
-- Add `TALLIED_FINGERPRINT_KEY: ${{ secrets.TALLIED_FINGERPRINT_KEY }}` to the `env` of the workflow's "Read, publish
-  and run the leak test" step, as the template's has it, and set the secret in the `tallied-sources` environment
-  (the template README's "Approving changes" has the command). Without it, a group whose only active repo is private
-  waits even on a run you approve; nothing else needs it
+- Set the secret `TALLIED_FINGERPRINT_KEY` in the `tallied-sources` environment (the template README's "Approving
+  changes" has the command), and add `TALLIED_FINGERPRINT_KEY: ${{ secrets.TALLIED_FINGERPRINT_KEY }}` to the `env`
+  of the workflow's "Read, publish and run the leak test" step, as the template's has it. Without it, a group whose
+  only active repo is private waits even on a run you approve; nothing else needs it
+- In the same change as the new pin, set `schemaVersion` in `tallied.yml` to `0.12.0`: the config, the data file and
+  the look file gain fields, so the first run after the update can't read the last publish and waits for you. Then
+  start one run of the workflow by hand with "Approve waiting changes" ticked; later runs publish as before. A group
+  whose only active repo is private, which published before, is listed with no figures until that run approves it
 
 ## v0.18.0
 

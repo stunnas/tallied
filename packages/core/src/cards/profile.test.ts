@@ -101,6 +101,17 @@ describe("the profile card's figures", () => {
     expect(profileFigures(file(yesterday), CONFIG, "example").streak).toBe(2);
   });
 
+  test("a hidden language isn't named: the next takes its place, and its lines go to Other", () => {
+    const languages = [
+      { name: "TypeScript", added: 900, removed: 0 },
+      { name: "Rust", added: 90, removed: 0 },
+      { name: "Go", added: 10, removed: 0 },
+    ];
+    const config = { ...CONFIG, languages: { top: 2, minShare: 0, hide: ["TypeScript"] } };
+    const figures = profileFigures(file([day("2026-06-01", { languages })]), config, "example");
+    expect(figures.languages.map((l) => l.name)).toEqual(["Rust", "Go", "Other"]);
+  });
+
   test("a language under languages.minShare goes to Other", () => {
     const languages = [
       { name: "TypeScript", added: 900, removed: 0 },

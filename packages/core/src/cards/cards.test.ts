@@ -101,6 +101,26 @@ describe("the Languages card's figures", () => {
     expect(figures.lines).toBe(800);
   });
 
+  test("a hidden language isn't named on the card, and still counts in its lines and Other", () => {
+    const days = [
+      lines(FIRST, [
+        { name: "TypeScript", added: 400, removed: 0 },
+        { name: "Rust", added: 200, removed: 0 },
+        { name: "Go", added: 100, removed: 0 },
+      ]),
+    ];
+    const figures = languagesFigures(file(days), {
+      ...CONFIG,
+      languages: { ...CONFIG.languages, hide: ["TypeScript"] },
+    });
+    expect(figures.languages.map((l) => [l.name, l.lines])).toEqual([
+      ["Rust", 200],
+      ["Go", 100],
+      ["Other", 400],
+    ]);
+    expect(figures.lines).toBe(700);
+  });
+
   test("a color tallied.yml picks takes the place of GitHub's, Other's included, and is marked as picked", () => {
     const days = [
       lines(FIRST, [

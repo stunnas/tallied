@@ -95,8 +95,7 @@ export const AnonymousNumber = Type.Integer({
   description: 'The N in "Private project N", unique within the config, so the label stays on its repo.',
 });
 
-/** A removed row's number, which no row may use again. */
-/** The hex digits in a repo's fingerprint (publish/private-groups.ts): 64 bits, so another repo never shares one. */
+/** The hex digits in a repo's fingerprint (publish/private-groups.ts): 64 bits, so another repo almost never shares one. */
 export const FINGERPRINT_LENGTH = 16;
 export const RepoFingerprint = Type.String({
   pattern: `^[0-9a-f]{${FINGERPRINT_LENGTH}}$`,
@@ -104,6 +103,7 @@ export const RepoFingerprint = Type.String({
     "A private repo's fingerprint: a keyed hash of its node ID, which no one without the run's key can work out or reverse.",
 });
 
+/** A removed row's number, which no row may use again. */
 export const RetiredNumber = Type.Integer({
   minimum: 1,
   maximum: MAX_ANONYMOUS_NUMBER,
