@@ -30,16 +30,23 @@ describe("soleRepoGroups", () => {
     expect(soleRepoGroups(collected(REPOS, quiet), config()).map((g) => g.label)).toEqual(["Studio", "Client"]);
   });
 
-  test("the account's only active private repo isn't held: the totals less the public rows give it already", () => {
-    for (const alone of [
-      collected([CLIENT_PRIVATE], [day("2026-11-03", ID.p2, 3)]),
-      collected([STUDIO_PUBLIC, CLIENT_PRIVATE], [day("2026-11-02", ID.pub, 1), day("2026-11-03", ID.p2, 3)]),
-    ]) {
-      expect(soleRepoGroups(alone, config())).toEqual([]);
-      const file = publish(alone, config());
-      expect(file.days.some((row) => row.group === "Client")).toBe(true);
-      expect(checkShape(alone, config(), file)).toEqual([]);
-    }
+  test("the account's only active repo isn't held: the all-groups row already is its row", () => {
+    const alone = collected([CLIENT_PRIVATE], [day("2026-11-03", ID.p2, 3)]);
+    expect(soleRepoGroups(alone, config())).toEqual([]);
+    const file = publish(alone, config());
+    expect(file.days.some((row) => row.group === "Client")).toBe(true);
+    expect(checkShape(alone, config(), file)).toEqual([]);
+  });
+
+  test("the only active private repo beside public ones is held: its sessions don't subtract from the totals", () => {
+    const beside = collected(
+      [STUDIO_PUBLIC, CLIENT_PRIVATE],
+      [day("2026-11-02", ID.pub, 1), day("2026-11-03", ID.p2, 3)],
+    );
+    expect(soleRepoGroups(beside, config()).map((g) => g.label)).toEqual(["Client"]);
+    expect(checkShape(beside, config(), publish(beside, config())).map((v) => v.rule)).toEqual([
+      "private-group-not-approved",
+    ]);
   });
 
   test("two active private repos, or a public one alone, aren't held", () => {
@@ -55,6 +62,16 @@ describe("soleRepoGroups", () => {
     const row = (show: string) => config({ private: { anonymousRows: [{ id: ID.p2, number: 1, show }] } });
     expect(soleRepoGroups(collected(REPOS, DAYS), row("everything"))).toEqual([]);
     expect(soleRepoGroups(collected(REPOS, DAYS), row("lines")).map((g) => g.label)).toEqual(["Client"]);
+  });
+
+  test("with first-review times on, a named repo or an everything row is held too: its own row never has them", () => {
+    const reviews = { firstReviewTimes: true };
+    const named = config({ ...reviews, named: { repos: [ID.p2] } });
+    expect(soleRepoGroups(collected(REPOS, DAYS), named).map((g) => g.label)).toEqual(["Client"]);
+    const row = config({ ...reviews, private: { anonymousRows: [{ id: ID.p2, number: 1, show: "everything" }] } });
+    expect(soleRepoGroups(collected(REPOS, DAYS), row).map((g) => g.label)).toEqual(["Client"]);
+    const input = collected(REPOS, DAYS);
+    expect(checkShape(input, named, publish(input, named)).map((v) => v.rule)).toContain("private-group-not-approved");
   });
 });
 

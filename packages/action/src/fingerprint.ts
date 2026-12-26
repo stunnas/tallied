@@ -12,10 +12,12 @@ export const MIN_KEY_LENGTH = 32;
 
 /**
  * The fingerprint maker for `key`, or undefined when there's no key, or one that can't keep fingerprints secret:
- * shorter than MIN_KEY_LENGTH, or one character over and over (spaces around it aside).
+ * shorter than MIN_KEY_LENGTH or one character over and over, either counted without the spaces around it.
  */
 export function fingerprinter(key: string | undefined): Fingerprint | undefined {
-  if (key === undefined || key.length < MIN_KEY_LENGTH || new Set(key.trim()).size < 2) return undefined;
+  if (key === undefined) return undefined;
+  const kept = key.trim();
+  if (kept.length < MIN_KEY_LENGTH || new Set(kept).size < 2) return undefined;
   return (label, repoId) =>
     createHmac("sha256", key).update(`${label}\n${repoId}`).digest("hex").slice(0, FINGERPRINT_LENGTH);
 }

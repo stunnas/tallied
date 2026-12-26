@@ -231,9 +231,10 @@ These changes wait for your approval:
 - a new anonymous row, or a row's `show` level raised;
 - `showCount` or `firstReviewTimes` turned on;
 - the Public and private card's first publish, and contributions elsewhere's first approval;
-- a group whose only active repo is private, as its row would be that repo's figures and languages. A named repo, an
-  anonymous row already shown at `everything`, or your only active private repo doesn't count, since the group would
-  show nothing its own row or your totals don't. Activity decides it, so a group can start waiting when its public
+- a group whose only active repo is private, as its row would be that repo's figures and languages. Your only active
+  repo of all doesn't count, since your totals already are its row; nor, while `firstReviewTimes` is off, does a named
+  repo or an anonymous row already shown at `everything`, since its own row shows everything (a group row also has
+  first-review times, which a private repo's own row never shows). Activity decides it, so a group can start waiting when its public
   repos go quiet. Until you approve, the group is listed with no figures. Approving it needs the environment secret
   `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming the group's only active one waits again. Only the
   run's job summary lists such a group: the dashboard's Overview can't see it, as it doesn't read your private
@@ -286,7 +287,7 @@ level publish more (the Tallied README's "Private work" lists which versions did
 `show` first. An update can also add something to the file that no setting gates (the CHANGELOG's "Update" for that
 version says what).
 
-**Approving a group whose only active repo is private** records the group's label and a fingerprint of that repo in
+**Approving a group whose only active repo is private** records the group's label and a fingerprint of the label and that repo in
 `tallied.json`, never its ID: a keyed hash that only your runs, with the secret `TALLIED_FINGERPRINT_KEY`, can make, so
 no one else can work out which repo it is. Add the secret to the `tallied-sources` environment once, as random text of
 at least 32 characters, made and stored without showing it (or paste one from a password generator when

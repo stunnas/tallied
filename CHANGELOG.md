@@ -15,8 +15,8 @@ by `bun run release` from its commits.
 
 - A group whose only active repo is private waits for approval, as its row would be that repo's figures and languages
   under the group's label. Activity decides it, so the run checks it every run: a group can start waiting when its
-  public repos go quiet. A named repo, an anonymous row already shown at `everything`, or your only active private
-  repo doesn't count. Until approved, the group is listed with no figures. The data file's settings record an approved
+  public repos go quiet. Your only active repo of all doesn't count, nor, while `firstReviewTimes` is off, does a named
+  repo or an anonymous row already shown at `everything`. Until approved, the group is listed with no figures. The data file's settings record an approved
   group by its label and a fingerprint (`settings.privateGroups`), a keyed hash of the label and the repo's ID that
   only your runs can make with the new `TALLIED_FINGERPRINT_KEY` secret, never the ID; another private repo becoming
   the group's only active one waits again. The leak test, with its own copy of the rule, stops a run whose file shows

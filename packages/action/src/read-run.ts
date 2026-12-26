@@ -78,7 +78,8 @@ export interface ReadRunInput {
   /** True when the sources left contributions elsewhere out because one reads a private repo, for the summary. */
   readonly elsewhereLeftOut?: true;
   /**
-   * Makes a private repo's fingerprint (fingerprint.ts), for a group whose only active repo is private; undefined
+   * Makes the fingerprint of a group's only active private repo from its label and the repo's ID (fingerprint.ts);
+   * undefined
    * without the TALLIED_FINGERPRINT_KEY secret, when every such group waits.
    */
   readonly fingerprint?: Fingerprint | undefined;
@@ -253,9 +254,9 @@ export function withoutKeySummary(paths: readonly string[]): string {
   return [
     "",
     `${paths.length} group(s) wait whether or not this run approves: each one's only active repo is private, and ` +
-      `approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have (or is shorter than ${MIN_KEY_LENGTH} ` +
-      "characters). " +
-      'Add it to the tallied-sources environment as the template README\'s "Approving changes" says, then approve:',
+      "approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have or can't use (it needs at least " +
+      `${MIN_KEY_LENGTH} characters, not one character over and over). Add it to the tallied-sources environment as ` +
+      'the template README\'s "Approving changes" says, then approve:',
     "",
     ...paths.map((path) => `- ${path}`),
     "",

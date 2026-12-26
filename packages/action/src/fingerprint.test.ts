@@ -31,5 +31,7 @@ describe("fingerprinter", () => {
     expect(fingerprinter("ab".repeat(MIN_KEY_LENGTH / 2))).toBeDefined();
     expect(fingerprinter("k".repeat(MIN_KEY_LENGTH * 2))).toBeUndefined();
     expect(fingerprinter(" ".repeat(MIN_KEY_LENGTH * 2))).toBeUndefined();
+    // Spaces around a short key don't make it long enough.
+    expect(fingerprinter(`ab${" ".repeat(MIN_KEY_LENGTH)}`)).toBeUndefined();
   });
 });

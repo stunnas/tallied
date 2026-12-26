@@ -149,27 +149,32 @@ export function checkShape(
   // Written out here rather than taken from private-groups.ts, which the publisher uses, as with the show levels above.
   const activeRepos = new Set<string>();
   for (const day of collected.days) if (!activeRepos.has(day.repo) && hasActivity(day)) activeRepos.add(day.repo);
-  const shownInFull = new Set([
-    ...config.named.repos,
-    ...config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id),
-  ]);
-  const activePrivate = collected.repos.filter((r) => r.private && activeRepos.has(r.id)).length;
+  // A private repo's own row never has first-review times, so with them on no own row shows what its group's would.
+  const shownInFull = new Set(
+    config.firstReviewTimes
+      ? []
+      : [
+          ...config.named.repos,
+          ...config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id),
+        ],
+  );
   const before = new Set(approval.approved.map((g) => `${g.label}\n${g.fingerprint}`));
   // The record each group whose only active repo is private may publish under, by label: undefined while it waits.
   const allowed = new Map<string, string | undefined>();
   for (const group of config.groups) {
     const active = collected.repos.filter((r) => activeRepos.has(r.id) && r.groups.includes(group.label));
     const only = active.length === 1 ? active[0] : undefined;
-    if (activePrivate < 2 || only?.private !== true || shownInFull.has(only.id)) continue;
+    if (activeRepos.size < 2 || only?.private !== true || shownInFull.has(only.id)) continue;
     const record =
       approval.fingerprint === undefined ? undefined : `${group.label}\n${approval.fingerprint(group.label, only.id)}`;
     allowed.set(group.label, record !== undefined && (approval.approve || before.has(record)) ? record : undefined);
   }
   const waits = (label: string) => allowed.has(label) && allowed.get(label) === undefined;
   const recorded = file.settings.privateGroups.map((g) => `${g.label}\n${g.fingerprint}`);
+  const allowedRecords = new Set(allowed.values());
   if (
     file.days.some((row) => row.group !== null && waits(row.group)) ||
-    recorded.some((record) => ![...allowed.values()].includes(record))
+    recorded.some((record) => !allowedRecords.has(record))
   ) {
     add("private-group-not-approved");
   }

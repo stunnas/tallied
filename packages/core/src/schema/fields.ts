@@ -100,7 +100,7 @@ export const FINGERPRINT_LENGTH = 16;
 export const RepoFingerprint = Type.String({
   pattern: `^[0-9a-f]{${FINGERPRINT_LENGTH}}$`,
   description:
-    "A private repo's fingerprint: a keyed hash of its node ID, which no one without the run's key can work out or reverse.",
+    "The fingerprint of a group's only active private repo: a keyed hash of the group's label and the repo's node ID, which no one without the run's key can work out or reverse.",
 });
 
 /** A removed row's number, which no row may use again. */

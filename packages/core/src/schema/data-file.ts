@@ -261,7 +261,7 @@ const ApprovedSettings = Type.Object(
       {
         maxItems: 20,
         description:
-          "The groups published while their only active repo is private, each with that repo's fingerprint: a keyed hash of its ID, never the ID. Another private repo there waits for approval again.",
+          "The groups published while their only active repo is private, each with a fingerprint: a keyed hash of the group's label and that repo's ID, never the ID. Another private repo there waits for approval again.",
       },
     ),
     anonymousRows: Type.Array(

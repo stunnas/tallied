@@ -5,8 +5,10 @@
 // A group's active repos are the repos it counts with any activity in what the run collected, so the run checks it on
 // every run, and a group whose public repos go quiet waits too. Three cases are left out, since the group would show
 // nothing else does already: a named repo and an anonymous row the published config shows at "everything" (their own
-// rows show everything), and the account's only active private repo (the all-groups row less the public repos' rows,
-// all published, gives its figures). Holding a group stops only its own row: figures that other published rows give by
+// rows show everything, except while firstReviewTimes is on: a group row has first-review times and a private repo's
+// own row never does, so then these wait too), and the account's only active repo of all (the all-groups row, always published, is then its
+// row, sessions included; subtracting public repos' rows wouldn't do, as sessions span repos and don't subtract).
+// Holding a group stops only its own row: figures that other published rows give by
 // subtraction, such as a group with more than one active repo less another row, can still be worked out, which is
 // accepted, since holding every such group would make groups useless.
 //
@@ -42,13 +44,16 @@ export type Fingerprint = (label: string, repoId: string) => string;
 export function soleRepoGroups(collected: Collected, config: ResolvedConfig): SoleRepoGroup[] {
   const active = new Set<string>();
   for (const day of collected.days) if (!active.has(day.repo) && hasActivity(day)) active.add(day.repo);
-  const named = new Set(config.named.repos);
+  // A group row has first-review times, which a private repo's own row never shows, so with them on nothing is skipped.
+  const named = new Set(config.firstReviewTimes ? [] : config.named.repos);
   const everything = new Set(
-    config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id),
+    config.firstReviewTimes
+      ? []
+      : config.private.anonymousRows.filter((row) => row.show === "everything").map((row) => row.id),
   );
   const result: SoleRepoGroup[] = [];
-  // With one active private repo in all, the all-groups row less the public repos' rows already gives its figures.
-  if (collected.repos.filter((repo) => repo.private && active.has(repo.id)).length < 2) return result;
+  // With one active repo in all, the all-groups row is that repo's row already.
+  if (active.size < 2) return result;
   config.groups.forEach((group, index) => {
     const members = collected.repos.filter((repo) => active.has(repo.id) && repo.groups.includes(group.label));
     const only = members.length === 1 ? members[0] : undefined;
