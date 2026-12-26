@@ -107,6 +107,30 @@ describe("strangers, with a draft", () => {
   });
 });
 
+describe("strangers, names and reviews", () => {
+  const file = publish(collected([], []), config());
+
+  test("an owner and a named repo added say so on Repos by name, and wait", () => {
+    const seen = strangers(
+      file,
+      editDraft(draft(), [
+        { path: ["named", "owners", 0], value: "acme" },
+        { path: ["named", "repos", 0], value: ID.named },
+      ]),
+    );
+    const row = seen.rows.find((each) => each.what === "Repos by name");
+    expect(row?.after).toMatch(/with 1 new owner's added, 1 private repo you named$/);
+    expect(row?.marks).toEqual(["waits"]);
+  });
+
+  test("first-review times turned on waits on its own line", () => {
+    const seen = strangers(file, editDraft(draft(), [{ path: ["firstReviewTimes"], value: true }]));
+    const row = seen.rows.find((each) => each.what === "First-review times");
+    expect([row?.now, row?.after, row?.marks]).toEqual(["Not published", "Published", ["waits"]]);
+    expect(seen.rows.filter(rowChanged).map((each) => each.what)).toEqual(["First-review times"]);
+  });
+});
+
 describe("profileOutlines", () => {
   const file = publish(collected([], []), config());
   const after = (edits: Parameters<typeof editDraft>[1]) =>

@@ -23,13 +23,14 @@ export interface ReviewItems {
 }
 
 /**
- * Whether a mark is on a change in words: on its setting and, for an excluded path or an anonymous row, that path's or
- * row's own.
+ * Whether a mark is on a change in words: on its setting and, for an excluded path, an anonymous row, an owner or a
+ * named repo, that one's own.
  */
 const isOn = (mark: Mark, change: Change) =>
   mark.setting === change.setting &&
   (change.path === undefined || mark.path === change.path) &&
-  (change.number === undefined || mark.number === change.number);
+  (change.number === undefined || mark.number === change.number) &&
+  (change.item === undefined || mark.item === change.item);
 
 /** The marks a change in words gets. */
 function kindsOf(change: Change, marks: readonly Mark[]): MarkKind[] {

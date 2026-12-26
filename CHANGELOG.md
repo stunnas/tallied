@@ -9,6 +9,18 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.18.0
+
+### Added
+
+- Settings' **Names and reviews** section edits Owners shown by name (`named.owners`), Private repos shown by name
+  (`named.repos`) and Publish first-review times (`firstReviewTimes`). Signed in, **Add owner** asks GitHub whether
+  the login has an account once typing pauses, and refuses one with none, one already listed, and your own; **Add
+  repo** takes a private repo's ID and refuses an anonymous row's. A new owner or named repo, or first-review times
+  turned on, waits for approval; taking one off shows less. Named repos are listed by ID signed in, with the names the
+  last publish showed beside them, and by those names only signed out
+- What strangers see counts the owners and named repos a draft adds or takes off, and lists first-review times
+
 ## v0.17.0
 
 ### Added

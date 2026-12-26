@@ -89,6 +89,21 @@ describe("reviewItems", () => {
     });
   });
 
+  test("an owner's or named repo's change gets only that one's marks", () => {
+    const owner = (login: string): Change => ({
+      name: "Owner shown by name",
+      from: undefined,
+      to: login,
+      setting: "named-owner",
+      item: login,
+    });
+    const ownerMarks: Mark[] = [
+      { kind: "waits", setting: "named-owner", item: "octo-org", text: "Owners shown by name, owner 2: a new owner" },
+    ];
+    const { items } = reviewItems([owner("octo-org"), owner("acme")], ownerMarks);
+    expect(items.map((item) => item.kinds)).toEqual([["waits"], []]);
+  });
+
   test("an anonymous row's change gets only that row's marks; the rows' level lists each project's beneath it", () => {
     const newRow: Mark = { kind: "waits", setting: "anonymous-row", number: 4, text: "Private project 4: a new row" };
     const gone: Mark = {

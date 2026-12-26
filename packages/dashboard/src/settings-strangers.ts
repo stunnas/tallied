@@ -95,7 +95,35 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
     plural(publicRepos, "public repo"),
     ...(named === 0 ? [] : [plural(named, "private repo you named", "private repos you named")]),
   ].join(", ");
-  row("data", "Repos by name", byName, same(byName), ["named-repo", "named-owner"], { visibility: true });
+  // After you save: by what the draft adds to or takes off tallied.yml as opened; the next run finds an added owner's
+  // public repos, which can't be counted yet. A draft that changes neither keeps Now's words.
+  const byNameAfter = (config: ResolvedConfig) => {
+    if (draft === undefined) return byName;
+    const lower = (logins: readonly string[]) => logins.map((login) => login.toLowerCase());
+    const ownersWere = lower(draft.opened.named.owners);
+    const ownersAre = lower(config.named.owners);
+    const added = ownersAre.filter((login) => !ownersWere.includes(login)).length;
+    const dropped = ownersWere.filter((login) => !ownersAre.includes(login)).length;
+    const reposWere = draft.opened.named.repos;
+    const reposAre = config.named.repos;
+    const namedAfter = Math.max(
+      0,
+      named +
+        reposAre.filter((id) => !reposWere.includes(id)).length -
+        reposWere.filter((id) => !reposAre.includes(id)).length,
+    );
+    if (added === 0 && dropped === 0 && namedAfter === named) return byName;
+    const publicPart = [
+      plural(publicRepos, "public repo"),
+      ...(added === 0 ? [] : [`with ${plural(added, "new owner")}'s added`]),
+      ...(dropped === 0 ? [] : [`with ${plural(dropped, "owner")}'s taken off`]),
+    ].join(", ");
+    return [
+      publicPart,
+      ...(namedAfter === 0 ? [] : [plural(namedAfter, "private repo you named", "private repos you named")]),
+    ].join(", ");
+  };
+  row("data", "Repos by name", byName, byNameAfter, ["named-repo", "named-owner"], { visibility: true });
   row("data", "Private repos", "Counted in totals, not named", same("Counted in totals, not named"));
   const count = (on: boolean) =>
     on
@@ -158,6 +186,14 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
       });
     }
   }
+  const reviews = (on: boolean) => (on ? "Published" : "Not published");
+  row(
+    "data",
+    "First-review times",
+    reviews(file.settings.firstReviewTimes),
+    (config) => reviews(config.firstReviewTimes),
+    ["first-review-times"],
+  );
   row(
     "data",
     "Approved settings",

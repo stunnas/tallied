@@ -1139,7 +1139,7 @@ test.describe("the Card studio", () => {
 const linesTab = (page: Page) => page.getByRole("tab", { name: "Lines of tallied.yml" });
 const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
 /** Settings' sections, in the order its list shows them. */
-const SECTIONS = ["Sources", "Privacy", "Schedule", "Advanced", "What strangers see"] as const;
+const SECTIONS = ["Sources", "Privacy", "Names and reviews", "Schedule", "Advanced", "What strangers see"] as const;
 const draftStatus = (page: Page) => page.getByRole("status").filter({ hasText: "Draft" });
 const zoneButton = (page: Page, zone: string) => page.getByRole("button", { name: `Time zone: ${zone}` });
 
@@ -1170,6 +1170,14 @@ interface GitHubAnswer {
   readonly saveWaits?: { readonly at: string; readonly wait: Promise<void> };
   /** How the approving run answers each time it's asked about, in turn (the last one repeats); success by default. */
   readonly runs?: readonly { readonly status: string; readonly conclusion: string | null }[];
+  /** The GitHub accounts a login lookup finds, by login, with their type; any other login isn't found. */
+  readonly accounts?: Readonly<Record<string, "User" | "Organization">>;
+}
+
+/** A login lookup Names and reviews made: the login, and whether it came with the sign-in token. */
+interface AccountCall {
+  readonly login: string;
+  readonly auth: string | undefined;
 }
 
 // The default branch's commit, as the mocked GitHub gives it.
@@ -1189,6 +1197,7 @@ interface SaveCall {
 async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}) {
   const asked: { auth: string | undefined }[] = [];
   const saves: SaveCall[] = [];
+  const lookups: AccountCall[] = [];
   let runAsks = 0;
   // Hold still, as the other tests' storage does on the local address.
   await page.addInitScript(() => {
@@ -1240,6 +1249,16 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
         ? route.fulfill({ status: key.startsWith("GET") ? 200 : 201, json: answers[key] })
         : route.fulfill({ status: 404, body: "" });
     }
+    // Names and reviews' login lookups: found by the test's accounts, else not.
+    const users = "https://api.github.com/users/";
+    if (request.url().startsWith(users)) {
+      const login = decodeURIComponent(request.url().slice(users.length));
+      lookups.push({ login, auth: request.headers().authorization });
+      const type = answer.accounts?.[login];
+      return type === undefined
+        ? route.fulfill({ status: 404, json: { message: "Not Found" } })
+        : route.fulfill({ json: { login, type } });
+    }
     asked.push({ auth: request.headers().authorization });
     if (request.url() !== `${repo}/contents/tallied.yml`) {
       return route.fulfill({ status: 404, body: "" });
@@ -1251,7 +1270,8 @@ async function onGithubIo(page: Page | BrowserContext, answer: GitHubAnswer = {}
   });
   // Save's requests ride along, unlisted, so a test comparing the reads alone still sees only those.
   Object.defineProperty(asked, "saves", { value: saves, enumerable: false });
-  return asked as typeof asked & { readonly saves: SaveCall[] };
+  Object.defineProperty(asked, "lookups", { value: lookups, enumerable: false });
+  return asked as typeof asked & { readonly saves: SaveCall[]; readonly lookups: AccountCall[] };
 }
 
 // The one-time code of a sign-in the tab started, as Sign in makes it (sign-in.ts).
@@ -3692,6 +3712,190 @@ test.describe("Settings' marks and What strangers see", () => {
       "is missing 1: an earlier publish showed that row",
     );
     await expect(page.getByRole("button", { name: "Review and save" })).toHaveCount(0);
+  });
+
+  /**
+   * A site whose last publish named acme-org as an owner and one private repo, NAMED, by its name, with a day of the
+   * first public repo's figures, under tallied.json.
+   */
+  async function publishedNames(page: Page) {
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      const named = { key: "r98", kind: "named", name: "octo-cat/side-project" };
+      return route.fulfill({
+        json: {
+          ...file,
+          settings: { ...file.settings, namedOwners: ["acme-org"], namedRepos: [NAMED], firstReviewTimes: false },
+          repos: [...file.repos, named],
+          repoDays: [...file.repoDays, { ...file.repoDays[0], repo: "r98", languages: [] }],
+        },
+      });
+    });
+  }
+  const NAMED = "R_kgDOnamed1";
+  const NEW_NAMED = "R_kgDOnamed2";
+  const NAMES_YML = `${TALLIED_YML}named:\n  owners: [acme-org]\n  repos: [${NAMED}]\nprivate:\n  anonymousRows:\n    - id: ${ANON}\n      number: 1\n`;
+  const ACCOUNTS = { "octo-org": "Organization", "acme-org": "Organization" } as const;
+  const nameItem = (page: Page, list: string, name: string) =>
+    page.getByRole("list", { name: list }).getByRole("listitem").filter({ hasText: name });
+
+  test("Names and reviews: an owner checked on GitHub, a private repo by its ID, first-review times, and save", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const asked = await signIn(page, { body: NAMES_YML, accounts: ACCOUNTS });
+    // The published names and Private project 1 together, so the anonymous row can be refused as a named repo.
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      const repos = [
+        ...file.repos.filter((repo: { kind: string }) => repo.kind !== "anonymous"),
+        { key: "r99", kind: "anonymous", name: "Private project 1" },
+        { key: "r98", kind: "named", name: "octo-cat/side-project" },
+      ];
+      return route.fulfill({
+        json: {
+          ...file,
+          settings: {
+            ...file.settings,
+            namedOwners: ["acme-org"],
+            namedRepos: [NAMED],
+            anonymousRows: [{ id: ANON, number: 1, show: "everything" }],
+          },
+          repos,
+          repoDays: [...file.repoDays, { ...file.repoDays[0], repo: "r98", languages: [] }],
+        },
+      });
+    });
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Names and reviews").click();
+    const names = page.getByRole("region", { name: "Names and reviews" });
+    await expect(nameItem(page, "Owners shown by name", "acme-org")).toContainText("Last publish:");
+    await expect(nameItem(page, "Private repos shown by name", NAMED)).toBeVisible();
+    await expect(names).toContainText("The last publish named octo-cat/side-project");
+    // A login GitHub doesn't know is said under the field once typing pauses, and refused.
+    const owner = page.getByRole("textbox", { name: "Add an owner by login" });
+    await owner.fill("nobody-here");
+    await expect(owner).toHaveAccessibleDescription("No GitHub account is named nobody-here.");
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await expect(page.getByRole("alert")).toHaveText("No GitHub account is named nobody-here.");
+    // The site's own account is refused before GitHub is asked.
+    await owner.fill("octo-cat");
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await expect(page.getByRole("alert")).toHaveText(/^That's this site's own account/);
+    expect(asked.lookups.map((call) => call.login)).not.toContain("octo-cat");
+    // An organization GitHub finds is added, waiting for approval, and the field is ready for another.
+    await owner.fill("octo-org");
+    await expect(owner).toHaveAccessibleDescription(/^octo-org is an organization on GitHub/);
+    await page.getByRole("button", { name: "Add owner" }).click();
+    await expect(nameItem(page, "Owners shown by name", "octo-org")).toContainText("Waits for approval");
+    await expect(owner).toHaveValue("");
+    await expect(owner).toBeFocused();
+    expect(asked.lookups.every((call) => call.auth === `Bearer ${TOKEN}`)).toBe(true);
+    // A private repo by its ID: an anonymous row is refused; a new one waits for approval.
+    const repo = page.getByRole("textbox", { name: "Add a private repo by its ID" });
+    await repo.fill(ANON);
+    await page.getByRole("button", { name: "Add repo" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "That repo is Private project 1, an anonymous row. A repo is either named or anonymous.",
+    );
+    await repo.fill(NEW_NAMED);
+    await page.getByRole("button", { name: "Add repo" }).click();
+    await expect(nameItem(page, "Private repos shown by name", NEW_NAMED)).toContainText("Waits for approval");
+    await expect(repo).toBeFocused();
+    // Taking a published owner off shows less, said once.
+    await nameItem(page, "Owners shown by name", "acme-org").getByRole("button", { name: "Remove acme-org" }).click();
+    await expect(nameItem(page, "Owners shown by name", "acme-org")).toHaveCount(0);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Shows less: Owners shown by name, owner 1: taken off" }),
+    ).toHaveCount(1);
+    // First-review times turned on waits for approval.
+    const times = page.getByRole("switch", { name: "Publish first-review times" });
+    await times.click();
+    await expect(times).toHaveAccessibleDescription("Waits for approval");
+    await expect(section(page, "Names and reviews")).toContainText("1 owner · 2 repos · review times on");
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    // What strangers see counts the new owner and repo.
+    await section(page, "What strangers see").click();
+    await expect(page.getByRole("tabpanel")).toContainText("with 1 new owner's added");
+    await expect(page.getByRole("tabpanel")).toContainText("2 private repos you named");
+    // Review lists owners by login, named repos by place, and no ID; Save's PR text names places only.
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: /changes?$/ });
+    await expect(summary).toContainText("Owner shown by name");
+    await expect(summary).toContainText("octo-org");
+    await expect(summary).toContainText("Private repo shown by name");
+    await expect(summary).toContainText("Publish first-review times");
+    expect(await summary.textContent()).not.toMatch(/R_kgDO/);
+    await page.getByRole("button", { name: "Save as pull request" }).click();
+    await expect(page.getByText("Saved as a pull request.")).toBeVisible();
+    const commit = asked.saves.find((call) => call.method === "PUT")?.body as { content: string };
+    const saved = Buffer.from(commit.content, "base64").toString("utf8");
+    expect(saved).toMatch(/owners:\s*\[?\s*-?\s*octo-org/);
+    expect(saved).not.toContain("acme-org");
+    expect(saved).toContain(NEW_NAMED);
+    expect(saved).toContain("firstReviewTimes: true");
+    const body = String(asked.saves.find((call) => call.path === "/pulls")?.body?.body);
+    expect(body).toContain("Owners shown by name, owner 1: a new owner");
+    expect(body).toContain("Private repos shown by name, repo 2: a new one");
+    expect(body).toContain("Publish first-review times: turned on");
+    expect(body).not.toMatch(/R_kgDO|octo-org|acme-org/);
+  });
+
+  test("Names and reviews signed out shows owners by login and named repos by name, and no node ID", async ({
+    page,
+  }) => {
+    await onGithubIo(page);
+    await publishedNames(page);
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await section(page, "Names and reviews").click();
+    const names = page.getByRole("region", { name: "Names and reviews" });
+    await expect(nameItem(page, "Owners shown by name", "acme-org")).toContainText("public repo");
+    await expect(nameItem(page, "Private repos shown by name", "octo-cat/side-project")).toContainText("commit");
+    await expect(names).toContainText("Off");
+    await expect(names).toContainText("Sign in to change names");
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+    expect(await page.content()).not.toMatch(/R_kgDO|MDEw/);
+  });
+
+  test("Names and reviews on a phone: the lists fit, and a login or an ID that can't be added is refused", async ({
+    page,
+  }) => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await signIn(page, { body: NAMES_YML, accounts: ACCOUNTS });
+      await publishedNames(page);
+      await page.reload();
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      await section(page, "Names and reviews").click();
+      const owner = page.getByRole("textbox", { name: "Add an owner by login" });
+      await owner.fill("acme-org");
+      await page.getByRole("button", { name: "Add owner" }).click();
+      await expect(page.getByRole("alert")).toHaveText("acme-org is already listed.");
+      const repo = page.getByRole("textbox", { name: "Add a private repo by its ID" });
+      await repo.fill(NEW_NAMED);
+      await page.getByRole("button", { name: "Add repo" }).click();
+      await repo.fill("octo-cat/secret");
+      await page.getByRole("button", { name: "Add repo" }).click();
+      // Each field keeps its own refusal until it's typed in again.
+      await expect(page.getByRole("alert").filter({ hasText: /^That isn't a repo's ID/ })).toBeVisible();
+      await page.getByRole("switch", { name: "Publish first-review times" }).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const list of ["Owners shown by name", "Private repos shown by name"])
+        for (const item of await page.getByRole("list", { name: list }).getByRole("listitem").all()) {
+          const box = await item.boundingBox();
+          expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+        }
+    }
   });
 
   test("on a phone, Where it shows is a sheet that keeps focus until Done", async ({ page }) => {

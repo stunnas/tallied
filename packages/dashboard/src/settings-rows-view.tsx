@@ -308,9 +308,9 @@ function AddRow({
 export const listCommand = (login: string | undefined) =>
   `gh repo list ${login ?? "YOUR-LOGIN"} --visibility private --limit 1000 --json id,nameWithOwner --jq '.[] | .id + "  " + .nameWithOwner'`;
 
-/** How to find a repo's ID: a card beside a pointer, folded away on a phone. */
-function FindId({ login }: { readonly login: string | undefined }) {
-  const narrow = useMedia(NARROW_MEDIA);
+/** How to find a repo's ID: a card beside a pointer, folded away on a phone, or always where `folded`. */
+export function FindId({ login, folded = false }: { readonly login: string | undefined; readonly folded?: boolean }) {
+  const narrow = useMedia(NARROW_MEDIA) || folded;
   const command = listCommand(login);
   const [copied, setCopied] = useState<"idle" | "copied" | "select">("idle");
   const code = useRef<HTMLElement>(null);

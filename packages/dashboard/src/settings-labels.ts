@@ -15,6 +15,9 @@ export const NAMES = {
   anonymousShow: "Private projects show",
   anonymousRows: "Anonymous rows",
   retiredNumbers: "Retired numbers",
+  namedOwners: "Owners shown by name",
+  namedRepos: "Private repos shown by name",
+  firstReviewTimes: "Publish first-review times",
 } as const;
 
 /** Each anonymous row's show level, as Settings and What strangers see name it. */

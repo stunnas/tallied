@@ -2,15 +2,17 @@
 //
 // - Waits for approval: a change core's widening rule holds (packages/core's widening.ts, the code the run uses),
 //   against the approved settings in the deployed tallied.json. Only the draft's own: a change already in tallied.yml
-//   as opened is the Overview's Approve and run's to show. Of Settings' controls, Privacy's make these: the count
-//   turned on, a private project's level raised past what's approved, or a new anonymous row; the other widening
-//   kinds come only from a draft edited outside Settings' controls so far.
+//   as opened is the Overview's Approve and run's to show. Of Settings' controls, Privacy's make these (the count
+//   turned on, a private project's level raised past what's approved, or a new anonymous row), and Names and
+//   reviews' (a new owner or named repo, or first-review times turned on); the other widening kinds come only from a
+//   draft edited outside Settings' controls so far.
 // - Shows more, no approval: a change that shows more and that the run publishes without asking. Count repos you don't
-//   own turned on, an excluded path taken off, which counts its lines again, and Privacy's count or a project's level
-//   raised back up to what's approved.
+//   own turned on, an excluded path taken off, which counts its lines again, and Privacy's count, a project's level,
+//   an owner, a named repo or first-review times put back to what's approved.
 // - Shows less: a change that shows less, published on the next run; past days' files stay where they were published.
 //   Count repos you don't own turned off, an excluded path added, Privacy's count or a project's level lowered from
-//   what the run publishes now, and a published anonymous row removed.
+//   what the run publishes now, a published anonymous row removed, and a published owner, named repo or first-review
+//   times taken off.
 //
 // Lines in shared commits, the time zone and the publishing hour get none: they change how or when your own work is
 // counted, not what's shown. Each mark names its setting by place, as Settings names it, never by a node ID or a
@@ -54,7 +56,7 @@ export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
   less: "Past days' files keep what they published, in the tallied branch's history and wherever they were copied.",
 };
 
-/** The settings a mark can be on: Settings' own, and each of core's widening kinds, of which Settings edits the count, the anonymous rows and their levels so far. */
+/** The settings a mark can be on: Settings' own, and each of core's widening kinds, of which Settings edits all but sources, the Split card and contributions elsewhere so far. */
 export type MarkedSetting = "countReposYouDontOwn" | "exclude" | WideningChange["kind"];
 
 /** One marked change: its mark, the setting it's on, and what it does in words, by place only. */
@@ -66,6 +68,11 @@ export interface Mark {
   readonly path?: string;
   /** The anonymous row's number a row's mark is for, so Privacy can mark that row alone. */
   readonly number?: number;
+  /**
+   * The owner's login, in lower case, or the named repo's node ID a mark is for, so Names and reviews can mark that
+   * one alone; never in the mark's words, which Save's PR text shows.
+   */
+  readonly item?: string;
 }
 
 /** The marks the draft's changes get, in the order Settings lists them: what waits, then the rest by setting. */
@@ -80,13 +87,22 @@ export function waitingMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
     .filter((change) => !before.has(identity(draft, change)))
     .map((change) => {
       const number = rowNumber(draft, change);
+      const item = itemOf(draft, change);
       return {
         kind: "waits",
         setting: change.kind,
         text: placeText(draft, change),
         ...(number === undefined ? {} : { number }),
+        ...(item === undefined ? {} : { item }),
       };
     });
+}
+
+/** The owner (in lower case) or named repo a widening change is on, or undefined for a change on any other setting. */
+function itemOf(config: ResolvedConfig, change: WideningChange): string | undefined {
+  if (change.kind === "named-owner") return config.named.owners[itemAt(change.path) ?? -1]?.toLowerCase();
+  if (change.kind === "named-repo") return config.named.repos[itemAt(change.path) ?? -1];
+  return undefined;
 }
 
 /** The number of the anonymous row a widening change is on, or undefined for a change on any other setting. */
@@ -134,6 +150,61 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
         number: row.number,
         text: `Private project ${row.number}: no longer shown`,
       });
+  // Names and reviews by what the run would publish, as Privacy's: an owner or named repo taken off shows less, one put
+  // back as already approved shows more, and each is named by its place in the list, never its login or ID.
+  const ownersWere = published.named.owners.map((login) => login.toLowerCase());
+  const ownersAre = next.named.owners.map((login) => login.toLowerCase());
+  ownersWere.forEach((login, i) => {
+    if (!ownersAre.includes(login))
+      marks.push({
+        kind: "less",
+        setting: "named-owner",
+        item: login,
+        text: `${NAMES.namedOwners}, owner ${i + 1}: taken off, its public repos count as private`,
+      });
+  });
+  const ownersOpened = opened.named.owners.map((login) => login.toLowerCase());
+  ownersAre.forEach((login, i) => {
+    if (!ownersWere.includes(login) && !ownersOpened.includes(login))
+      marks.push({
+        kind: "more",
+        setting: "named-owner",
+        item: login,
+        text: `${NAMES.namedOwners}, owner ${i + 1}: put back, as already approved`,
+      });
+  });
+  published.named.repos.forEach((id, i) => {
+    if (!next.named.repos.includes(id))
+      marks.push({
+        kind: "less",
+        setting: "named-repo",
+        item: id,
+        text: `${NAMES.namedRepos}, repo ${i + 1}: taken off, counted but no longer named`,
+      });
+  });
+  next.named.repos.forEach((id, i) => {
+    if (!published.named.repos.includes(id) && !opened.named.repos.includes(id))
+      marks.push({
+        kind: "more",
+        setting: "named-repo",
+        item: id,
+        text: `${NAMES.namedRepos}, repo ${i + 1}: put back, as already approved`,
+      });
+  });
+  if (published.firstReviewTimes !== next.firstReviewTimes)
+    marks.push(
+      next.firstReviewTimes
+        ? {
+            kind: "more",
+            setting: "first-review-times",
+            text: `${NAMES.firstReviewTimes}: turned on, as already approved`,
+          }
+        : {
+            kind: "less",
+            setting: "first-review-times",
+            text: `${NAMES.firstReviewTimes}: turned off, the times stop publishing`,
+          },
+    );
   if (opened.countReposYouDontOwn !== draft.countReposYouDontOwn) {
     marks.push(
       draft.countReposYouDontOwn
@@ -212,9 +283,9 @@ export function placeText(config: ResolvedConfig, change: WideningChange): strin
     case "source":
       return `Source ${at}: a new source, or a source given another secret`;
     case "named-repo":
-      return `Named repo ${at}: a private repo shown by name`;
+      return `${NAMES.namedRepos}, repo ${at}: a new one, its name and figures published`;
     case "named-owner":
-      return `Named owner ${at}: an owner whose repos show by name`;
+      return `${NAMES.namedOwners}, owner ${at}: a new owner, whose public repos show by name`;
     case "anonymous-row": {
       const row = config.private.anonymousRows[at - 1];
       return `Private project ${row?.number ?? at}: a new anonymous row, showing ${SHOW_LEVELS[change.show]}`;
@@ -226,7 +297,7 @@ export function placeText(config: ResolvedConfig, change: WideningChange): strin
     case "show-count":
       return "Publish how many private repos: turned on";
     case "first-review-times":
-      return "First-review times: turned on, a collaborator's timing";
+      return `${NAMES.firstReviewTimes}: turned on, a collaborator's timing`;
     case "split-card":
       return "The Split card: your public against your private work, published for the first time";
     case "contributions-elsewhere":

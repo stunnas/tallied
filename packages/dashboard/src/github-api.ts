@@ -1,8 +1,10 @@
 // The dashboard's requests to GitHub's API with the owner's sign-in token, shared by Settings' read (settings-remote.ts),
 // its save (settings-save.ts) and the Overview's Approve and run (approve.ts): one repo's address under api.github.com, the same headers, no cache, no redirects,
+// plus, for Names and reviews, whether an account by a login exists (accountOf),
 // and each way a request fails turned into a problem the page can show, naming no value. The token goes in the
 // Authorization header to api.github.com and nowhere else; the page's security policy allows no other API.
 
+import { GITHUB_LOGIN } from "@tallied/core";
 import type { Site } from "./site.ts";
 
 /** A request's failure: what to tell the reader, and whether GitHub refused the token, so the page signs out. */
@@ -106,4 +108,46 @@ export function objectOf(step: string, answer: Answer): Record<string, unknown> 
     // Not JSON: refused below.
   }
   throw new GitHubProblem(`GitHub's answer to ${step} wasn't readable. Try again.`);
+}
+
+/**
+ * Whether a GitHub account by this login exists, and whether it's a user or an organization: for Names and reviews'
+ * owner field. Only a login in GitHub's form is asked about, and only api.github.com, with the sign-in token, which
+ * GitHub's public account lookup doesn't need but counts against the signed-in owner's larger limit. Its answer is
+ * read for its type only.
+ */
+export async function accountOf(
+  login: string,
+  token: string,
+  fetcher: typeof fetch = fetch,
+): Promise<
+  | { readonly state: "found"; readonly kind: "user" | "organization" }
+  | { readonly state: "none" }
+  | { readonly state: "unknown"; readonly problem: string }
+> {
+  if (!GITHUB_LOGIN.test(login)) return { state: "none" };
+  let response: Response;
+  try {
+    response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, {
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${token}`,
+        "x-github-api-version": "2022-11-28",
+      },
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch {
+    return { state: "unknown", problem: "GitHub couldn't be reached to check it." };
+  }
+  if (response.status === 404) return { state: "none" };
+  if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
+  try {
+    const type: unknown = ((await response.json()) as { type?: unknown }).type;
+    if (type === "User") return { state: "found", kind: "user" };
+    if (type === "Organization") return { state: "found", kind: "organization" };
+  } catch {
+    // Not JSON: said below.
+  }
+  return { state: "unknown", problem: "GitHub's answer about it wasn't readable." };
 }

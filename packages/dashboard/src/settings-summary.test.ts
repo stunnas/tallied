@@ -14,6 +14,9 @@ const base: Shown = {
   anonymousShow: "everything",
   anonymousRows: [],
   retiredNumbers: [],
+  namedOwners: [],
+  namedRepos: [],
+  firstReviewTimes: false,
 };
 
 describe("changesBetween", () => {
@@ -100,6 +103,33 @@ describe("changesBetween", () => {
       { name: "Publish how many private repos", from: "Not published", to: "Published", setting: "show-count" },
       { name: "Private projects show", from: "Everything", to: "Counts", setting: "anonymous-show" },
     ]);
+  });
+
+  test("owners by login, named repos by place and never their ID, and first-review times, each with its mark's key", () => {
+    const before: Shown = { ...base, namedOwners: ["acme"], namedRepos: ["R_kgDOnamed1"] };
+    const after: Shown = {
+      ...base,
+      namedOwners: ["Octo-Org"],
+      namedRepos: ["R_kgDOnamed1", "R_kgDOnamed2"],
+      firstReviewTimes: true,
+    };
+    const changes = changesBetween(before, after);
+    expect(changes).toEqual([
+      { name: "Owner shown by name", from: undefined, to: "Octo-Org", setting: "named-owner", item: "octo-org" },
+      { name: "Owner shown by name", from: "acme", to: undefined, setting: "named-owner", item: "acme" },
+      {
+        name: "Private repo shown by name",
+        from: undefined,
+        to: "Repo 2 by its ID",
+        setting: "named-repo",
+        item: "R_kgDOnamed2",
+      },
+      { name: "Publish first-review times", from: "Not published", to: "Published", setting: "first-review-times" },
+    ]);
+    // Only the mark's key carries the ID; the words Review and save shows don't.
+    expect(JSON.stringify(changes.map(({ name, from, to }) => [name, from, to]))).not.toContain("R_kgDO");
+    // An owner's case alone isn't a change.
+    expect(changesBetween(before, { ...before, namedOwners: ["ACME"] })).toEqual([]);
   });
 
   test("each anonymous row by its number, never its ID: added, removed, given a level, and the numbers retired", () => {

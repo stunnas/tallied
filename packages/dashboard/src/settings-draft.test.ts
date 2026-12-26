@@ -254,7 +254,23 @@ describe("what the page shows", () => {
       anonymousShow: "everything",
       anonymousRows: [],
       retiredNumbers: [],
+      namedOwners: [],
+      namedRepos: [],
+      firstReviewTimes: false,
     });
+  });
+});
+
+describe("the names' settings", () => {
+  test("owners and named repos as the text lists them, and the last valid lists while the text's aren't strings", () => {
+    const named = editDraft(opened(), [
+      { path: ["named", "owners", 0], value: "acme" },
+      { path: ["named", "repos", 0], value: "R_kgDOnamed1" },
+    ]);
+    expect([draftShown(named).namedOwners, draftShown(named).namedRepos]).toEqual([["acme"], ["R_kgDOnamed1"]]);
+    const wrong = editDraft(named, [{ path: ["named", "owners", 0], value: 7 }]);
+    expect(wrong.issues.length).toBeGreaterThan(0);
+    expect(draftShown(wrong).namedOwners).toEqual(["acme"]);
   });
 });
 

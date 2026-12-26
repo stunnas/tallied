@@ -37,14 +37,14 @@ export interface Marking {
 }
 
 /** The id of a setting's marks, which its control points to while it has any. */
-const marksId = (setting: MarkedSetting) => `marks-${setting}`;
+export const marksId = (setting: MarkedSetting) => `marks-${setting}`;
 
 /** What a setting's control is described by: its marks while the draft changes it, else nothing. */
-const describedBy = (marking: Marking, setting: MarkedSetting) =>
+export const describedBy = (marking: Marking, setting: MarkedSetting) =>
   kindsFor(marking.marks, [setting]).length > 0 ? marksId(setting) : undefined;
 
 /** A setting's marks and its Where it shows, or nothing while the draft doesn't change it. */
-function MarksFor({
+export function MarksFor({
   name,
   setting,
   marking,
@@ -68,7 +68,7 @@ function MarksFor({
 export const NOT_PUBLISHED = "Not published";
 
 /** One setting: its name, what it does and where it is in tallied.yml, with its control at the end. */
-function Row({
+export function Row({
   name,
   about,
   yaml,
@@ -95,7 +95,7 @@ function Row({
   );
 }
 
-const Lead = ({ children }: { readonly children: ReactNode }) => (
+export const Lead = ({ children }: { readonly children: ReactNode }) => (
   <p className="mb-4 type-body text-muted">{children}</p>
 );
 
