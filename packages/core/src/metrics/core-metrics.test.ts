@@ -14,7 +14,7 @@ const STYLE = {
 };
 const SIZES = { commitSizes: [0, 0, 0, 0, 0, 0] };
 const LINES = { linesAdded: 0, linesRemoved: 0, importedAdded: 0, importedRemoved: 0 };
-const DEFAULT = { top: 5, minShare: 0.01 };
+const DEFAULT = { top: 5, minShare: 0.01, hide: [] };
 const lang = (name: string, added: number, removed = 0) => ({ name, added, removed });
 
 function file(extra: Partial<DataFile> = {}): DataFile {
@@ -27,6 +27,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
       sources: [],
       groups: [],
       anonymousRows: [],
+      privateGroups: [],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: [],
@@ -161,6 +162,17 @@ describe("linesAndLanguages", () => {
     expect(none).toEqual([{ name: "Other", added: 150, removed: 15, share: 1 }]);
   });
 
+  test("leaves a hidden language unnamed: the next takes its place, and its lines count in Other and every total", () => {
+    const hidden = linesAndLanguages(file(), { ...DEFAULT, top: 2, hide: ["TypeScript"] });
+    expect(hidden.languages?.map((l) => [l.name, l.added + l.removed])).toEqual([
+      ["Python", 45],
+      ["Markdown", 10],
+      ["Other", 110],
+    ]);
+    expect(hidden.lines).toEqual(linesAndLanguages(file(), DEFAULT).lines);
+    expect(languagesOverTime(file(), { ...DEFAULT, hide: ["TypeScript"] }).languages).not.toContain("TypeScript");
+  });
+
   test("keeps a language whose share is exactly the minimum, and orders a tie by name", () => {
     const even = file({
       days: [
@@ -176,7 +188,7 @@ describe("linesAndLanguages", () => {
         },
       ],
     });
-    expect(linesAndLanguages(even, { top: 5, minShare: 0.25 }).languages?.map((l) => l.name)).toEqual([
+    expect(linesAndLanguages(even, { top: 5, minShare: 0.25, hide: [] }).languages?.map((l) => l.name)).toEqual([
       "C",
       "Go",
       "Rust",

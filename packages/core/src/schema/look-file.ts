@@ -1,15 +1,15 @@
 // cards/look.json: the card settings a run drew its cards with, published beside them for the dashboard's Card studio,
 // which draws the same cards, and other looks, in the browser from the deployed tallied.json. It
-// holds only what the cards themselves already show or follow: the login on the profile card, the languages setting,
-// the card look, and the profile card's trophy picks. It never holds cards.scoped, which can name a private repo by its
-// node ID.
+// holds only what the cards themselves already show or follow: the login on the profile card, the languages setting
+// (the languages hidden by name included), the card look, and the profile card's trophy picks. It never holds
+// cards.scoped, which can name a private repo by its node ID.
 //
 // The run writes it from the config it published with (lookFile). readLookFile reads it back as untrusted input, like
 // tallied.json: size-limited, version-checked and schema-checked (read-json.ts), then each language name and trophy
 // checked by the same rules as tallied.yml (card-rules.ts), so the run never writes a file the reader refuses. Its
 // fields' schemas are tallied.yml's own (config.ts), the override colors lowercase, as the resolved config holds them.
 import Type from "typebox";
-import { cardPickIssues } from "./card-rules.ts";
+import { cardPickIssues, hiddenLanguageIssues } from "./card-rules.ts";
 import {
   CardLanguageColors,
   CardLanguageLogos,
@@ -17,6 +17,7 @@ import {
   CardLayout,
   CardMode,
   CardPreset,
+  LanguagesHide,
   LanguagesMinShare,
   LanguagesTop,
   LowercaseHexColor,
@@ -39,7 +40,10 @@ export const LookFileSchema = Type.Object(
   {
     schemaVersion: SchemaVersion,
     login: { ...OwnerLogin, description: "The account that owns the Tallied repo, as the profile card shows it." },
-    languages: Type.Object({ top: LanguagesTop, minShare: LanguagesMinShare }, { additionalProperties: false }),
+    languages: Type.Object(
+      { top: LanguagesTop, minShare: LanguagesMinShare, hide: LanguagesHide },
+      { additionalProperties: false },
+    ),
     cards: Type.Object(
       {
         layout: CardLayout,
@@ -71,7 +75,7 @@ export function lookFile(config: Pick<ResolvedConfig, "languages" | "cards">, lo
   return {
     schemaVersion: SCHEMA_VERSION,
     login,
-    languages: { top: config.languages.top, minShare: config.languages.minShare },
+    languages: { top: config.languages.top, minShare: config.languages.minShare, hide: [...config.languages.hide] },
     cards: {
       layout: cards.layout,
       preset: cards.preset,
@@ -97,6 +101,6 @@ export type LookFileRead = FileRead<LookFile>;
 export function readLookFile(text: string): LookFileRead {
   const read = readJsonFile(text, MAX_LOOK_FILE_BYTES, LookFileSchema);
   if (!read.ok) return read;
-  const picks = cardPickIssues(read.value.cards);
+  const picks = [...hiddenLanguageIssues(read.value.languages.hide), ...cardPickIssues(read.value.cards)];
   return picks.length > 0 ? { ok: false, issues: picks } : read;
 }

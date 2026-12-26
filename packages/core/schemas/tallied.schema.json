@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Schema version 0.11.0. Generated from packages/core/src/schema; don't edit by hand.",
+  "$comment": "Schema version 0.12.0. Generated from packages/core/src/schema; don't edit by hand.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -36,6 +36,7 @@
       "required": [
         "sources",
         "groups",
+        "privateGroups",
         "anonymousRows",
         "retiredNumbers",
         "namedRepos",
@@ -92,6 +93,31 @@
             "additionalProperties": false
           },
           "maxItems": 20
+        },
+        "privateGroups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "fingerprint"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]{1,40}$",
+                "description": "A group's label. It is published, so it shouldn't name a client or employer."
+              },
+              "fingerprint": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$",
+                "description": "The fingerprint of a group's only active private repo: a keyed hash of the group's label and the repo's node ID, which no one without the run's key can work out or reverse."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 20,
+          "description": "The groups published while their only active repo is private, each with a fingerprint: a keyed hash of the group's label and that repo's ID, never the ID. Another private repo there waits for approval again."
         },
         "anonymousRows": {
           "type": "array",

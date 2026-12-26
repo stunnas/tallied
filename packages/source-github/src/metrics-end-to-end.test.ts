@@ -26,7 +26,7 @@ import { countCommits, usersCommit } from "./git/count.ts";
 import { readRepo } from "./git/read-repo.ts";
 
 const IDENTITY = { emails: [...ME.emails], login: ME.login };
-const SETTINGS = { top: DEFAULTS.languagesTop, minShare: DEFAULTS.languagesMinShare };
+const SETTINGS = { top: DEFAULTS.languagesTop, minShare: DEFAULTS.languagesMinShare, hide: [] };
 const built: BuiltRepo[] = [];
 let file: DataFile;
 

@@ -55,6 +55,7 @@ function file(extra: Partial<DataFile> = {}, settings: Partial<DataFile["setting
       sources: [],
       groups: [{ label: "Work" }],
       anonymousRows: [],
+      privateGroups: [],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: [],

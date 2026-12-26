@@ -69,6 +69,7 @@ const FILE: DataFile = {
     sources: [],
     groups: [{ label: "Work" }, { label: "Home" }],
     anonymousRows: [],
+    privateGroups: [],
     retiredNumbers: [],
     namedRepos: [],
     namedOwners: [],
@@ -149,7 +150,7 @@ describe("resolveCardScope", () => {
 });
 
 describe("a scoped card's figures count only its group or repo", () => {
-  const CONFIG = { languages: { top: 4, minShare: 0 }, cards: { trophies: [], languageColorOverrides: {} } };
+  const CONFIG = { languages: { top: 4, minShare: 0, hide: [] }, cards: { trophies: [], languageColorOverrides: {} } };
 
   test("the profile card: commits, PRs, the streak and languages scoped; no trophies or repo count", () => {
     const all = profileFigures(FILE, CONFIG, "octo");

@@ -230,13 +230,18 @@ These changes wait for your approval:
 - a newly named repo or owner;
 - a new anonymous row, or a row's `show` level raised;
 - `showCount` or `firstReviewTimes` turned on;
-- the Public and private card's first publish, and contributions elsewhere's first approval.
+- the Public and private card's first publish, and contributions elsewhere's first approval;
+- a group whose only active repo is private, as its row would be that repo's figures and languages (the Tallied README's
+  "Private work" lists the few cases that don't wait). Activity decides it, so a group can start waiting when its public
+  repos go quiet. Until you approve, the group is listed with no figures. Approving it needs the environment secret
+  `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming the group's only active one waits again. Only the
+  run's job summary lists such a group: the dashboard's Overview can't see it, as it doesn't read your private activity.
 
 The full list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo.
 
 Everything else publishes on the next run without it, including public repos by name (turning `countReposYouDontOwn` on,
 or listing them in a group's `repos`), each with its owner, and a group's label, which is free text. A group whose only
-active repo is a private one shows that repo's figures and languages, with or without an anonymous row. The leak test
+active repo is a private one waits, as above. The leak test
 still stops the names it knows: a private repo the run collects and you haven't named, by its full owner/name, and by
 its short name unless that is exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name or a
 language (never a group label); the owner of such a repo, unless a published repo shows it, you name it in
@@ -251,7 +256,7 @@ Until you approve, daily runs keep publishing what you approved last, and list w
 approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
 everything in `tallied.yml` at that moment, so read the file first.
 
-Signed in to your dashboard, the Overview lists what's waiting the same way, and **Approve and run** starts that run
+Signed in to your dashboard, the Overview lists what's waiting in `tallied.yml` the same way, and **Approve and run** starts that run
 for you, once `tallied.yml` on GitHub is still the file it listed; the run still approves the file as it is when it
 starts. It needs your sign-in App to have Actions write,
 which also lets anyone holding a stolen sign-in token start an approving run: the Tallied README's "The sign-in
@@ -278,6 +283,19 @@ the same change as the new pin (an old one is refused), then approve one new run
 level publish more (the Tallied README's "Private work" lists which versions did), so check each anonymous row's
 `show` first. An update can also add something to the file that no setting gates (the CHANGELOG's "Update" for that
 version says what).
+
+**Approving a group whose only active repo is private** records the group's label and a fingerprint of the label and that repo in
+`tallied.json`, never its ID: a keyed hash that only your runs, with the secret `TALLIED_FINGERPRINT_KEY`, can make, so
+no one else can work out which repo it is. Add the secret to the `tallied-sources` environment once, as random text of
+at least 32 characters, made and stored without showing it (or paste one from a password generator when
+`gh secret set TALLIED_FINGERPRINT_KEY --env tallied-sources` asks for it):
+
+```sh
+openssl rand -base64 32 | gh secret set TALLIED_FINGERPRINT_KEY --env tallied-sources
+```
+
+Without it, or with a key shorter than 32 characters or one character over and over, such a group always waits, and
+the run summary says so. Changing it makes each approved group wait once more.
 
 **Removing an anonymous row** retires its number: add it to `private.retiredNumbers` in the same change (the
 dashboard's Settings, signed in, does both for you). The Tallied README's "Private work" says when a run stops over a

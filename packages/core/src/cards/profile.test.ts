@@ -40,6 +40,7 @@ function file(days: Day[], extra: Partial<DataFile> = {}): DataFile {
       sources: [],
       groups: [],
       anonymousRows: [],
+      privateGroups: [],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: [],
@@ -55,7 +56,7 @@ function file(days: Day[], extra: Partial<DataFile> = {}): DataFile {
   };
 }
 
-const CONFIG = { languages: { top: 5, minShare: 0 }, cards: { trophies: [] } };
+const CONFIG = { languages: { top: 5, minShare: 0, hide: [] }, cards: { trophies: [] } };
 
 describe("the profile card's figures", () => {
   test("add up commits, merged PRs and reviews over the past year only", () => {
@@ -100,13 +101,24 @@ describe("the profile card's figures", () => {
     expect(profileFigures(file(yesterday), CONFIG, "example").streak).toBe(2);
   });
 
+  test("a hidden language isn't named: the next takes its place, and its lines go to Other", () => {
+    const languages = [
+      { name: "TypeScript", added: 900, removed: 0 },
+      { name: "Rust", added: 90, removed: 0 },
+      { name: "Go", added: 10, removed: 0 },
+    ];
+    const config = { ...CONFIG, languages: { top: 2, minShare: 0, hide: ["TypeScript"] } };
+    const figures = profileFigures(file([day("2026-06-01", { languages })]), config, "example");
+    expect(figures.languages.map((l) => l.name)).toEqual(["Rust", "Go", "Other"]);
+  });
+
   test("a language under languages.minShare goes to Other", () => {
     const languages = [
       { name: "TypeScript", added: 900, removed: 0 },
       { name: "Rust", added: 90, removed: 0 },
       { name: "Go", added: 10, removed: 0 },
     ];
-    const config = { ...CONFIG, languages: { top: 5, minShare: 0.05 } };
+    const config = { ...CONFIG, languages: { top: 5, minShare: 0.05, hide: [] } };
     const figures = profileFigures(file([day("2026-06-01", { languages })]), config, "example");
     expect(figures.languages.map((l) => l.name)).toEqual(["TypeScript", "Rust", "Other"]);
   });
@@ -117,7 +129,7 @@ describe("the profile card's figures", () => {
       { name: "Rust", added: 90, removed: 0 },
       { name: "Go", added: 10, removed: 0 },
     ];
-    const config = { ...CONFIG, languages: { top: 5, minShare: 0.05 } };
+    const config = { ...CONFIG, languages: { top: 5, minShare: 0.05, hide: [] } };
     const figures = profileFigures(file([day("2026-06-01", { languages })]), config, "example");
     expect(figures.languages.map(({ name, color }) => ({ name, color }))).toEqual([
       { name: "TypeScript", color: "#3178c6" },
@@ -145,7 +157,7 @@ describe("the profile card's figures", () => {
     expect(figures.languages.map((l) => l.name)).toEqual([...names.slice(0, CARD_LANGUAGES), "Other"]);
     const three = profileFigures(
       file([day("2026-06-01", { languages })]),
-      { ...CONFIG, languages: { top: 3, minShare: 0 } },
+      { ...CONFIG, languages: { top: 3, minShare: 0, hide: [] } },
       "example",
     );
     expect(three.languages.map((l) => l.name)).toEqual([...names.slice(0, 3), "Other"]);

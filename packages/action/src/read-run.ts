@@ -6,7 +6,8 @@
 //
 // The widening gate (core's widening.ts) decides which config is published: the config as written when the owner
 // approved this run, otherwise the config narrowed to the baseline's approved settings, with what's held back listed
-// in the run summary by its place in the config.
+// in the run summary by its place in the config. A group whose only active repo is private is gated once the sources
+// have been collected (core's private-groups.ts), with the fingerprint maker main.ts gives.
 //
 // What the sources collected comes in as `activity`, with the leak terms and problems the collect step found; main.ts
 // collects with publishingConfig's config, so a source that isn't approved yet is never read.
@@ -21,6 +22,8 @@ import {
   dataFileLanguages,
   describeChange,
   exposureOf,
+  type Fingerprint,
+  gateGroups,
   type Issue,
   type LastPublish,
   type LeakTerms,
@@ -32,6 +35,7 @@ import {
   type OutputFile,
   publish,
   type ResolvedConfig,
+  soleRepoGroups,
   type WideningChange,
   wideningChanges,
 } from "@tallied/core";
@@ -40,6 +44,7 @@ import { checkCard, type RemoteSource } from "@tallied/render-cards";
 import { forLanguages, isBuiltDashboardFile } from "./dashboard.ts";
 import { cardViolationProblem, drawCards } from "./draw-cards.ts";
 
+import { MIN_KEY_LENGTH } from "./fingerprint.ts";
 import { DATA_FILE_PATH, SUMMARY_PATH } from "./paths.ts";
 
 /** What the run knows about its baseline, for the summary. */
@@ -72,6 +77,11 @@ export interface ReadRunInput {
   readonly sourceProblems?: readonly string[];
   /** True when the sources left contributions elsewhere out because one reads a private repo, for the summary. */
   readonly elsewhereLeftOut?: true;
+  /**
+   * Makes the fingerprint from a group's label and its only active private repo's ID (fingerprint.ts); undefined
+   * without the TALLIED_FINGERPRINT_KEY secret, when every such group waits.
+   */
+  readonly fingerprint?: Fingerprint | undefined;
   /** The largest data file allowed, in bytes. Tests lower it. */
   readonly maxDataFileBytes?: number;
   /** Where the cards' fonts come from and where they'll be served; without it, the run draws no cards. */
@@ -144,7 +154,7 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
       problems: [...reused.map((issue) => configProblem(input.configName, issue)), NUMBERS_FROM_BASELINE],
     };
   }
-  const changes = wideningChanges(parsed.value, input.approved);
+  const configChanges = wideningChanges(parsed.value, input.approved);
   const config = publishingConfig(parsed.value, input.approved, input.approveWidening);
   const collected: Collected = {
     generatedAt: toSeconds(input.now),
@@ -154,7 +164,15 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     ...(input.activity?.followers === undefined ? {} : { followers: input.activity.followers }),
     ...(input.activity?.elsewhere === undefined ? {} : { elsewhere: input.activity.elsewhere }),
   };
-  const dataFile = publish(collected, config, input.lastPublish);
+  // A group whose only active repo is private is decided by what was collected, so it's gated here, after collecting.
+  const groups = gateGroups(
+    soleRepoGroups(collected, config),
+    input.approved,
+    input.approveWidening,
+    input.fingerprint,
+  );
+  const changes = [...configChanges, ...groups.changes];
+  const dataFile = publish(collected, config, input.lastPublish, groups);
   // Compact: the file is for programs, and indentation makes a large account's file about two-thirds larger.
   const text = `${JSON.stringify(dataFile)}\n`;
   const files: OutputFile[] = [{ path: DATA_FILE_PATH, text }];
@@ -176,7 +194,8 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
     input.baseline ??
     (input.approved === undefined ? { outcome: "absent", reason: "no deployed tallied.json" } : { outcome: "found" });
   const summary =
-    runSummary(changes, input.approveWidening, baseline, input.approvalRefusal) +
+    runSummary(changes, input.approveWidening, baseline, input.approvalRefusal, groups.withoutKey.length) +
+    withoutKeySummary(groups.withoutKey) +
     (input.elsewhereLeftOut === true && config.contributionsElsewhere ? ELSEWHERE_LEFT_OUT : "") +
     (drawn === undefined ? "" : cardsSummary(drawn.snippet, drawn.repeats));
   const maxBytes = input.maxDataFileBytes ?? MAX_DATA_FILE_BYTES;
@@ -204,6 +223,12 @@ export async function readRun(input: ReadRunInput): Promise<ReadRunResult> {
       dataFilePath: DATA_FILE_PATH,
       terms: input.terms ?? { unnamedOwners: [], emails: [] },
       talliedOwner: input.talliedOwner,
+      // The leak test works out which such groups may publish from the baseline and the key, not from the file.
+      groupApproval: {
+        approved: input.approved?.privateGroups ?? [],
+        approve: input.approveWidening,
+        fingerprint: input.fingerprint,
+      },
     }).map(leakProblem),
     ...files.flatMap((file) => cardProblems(file, drawn?.fonts.get(file.path))),
   ];
@@ -219,6 +244,24 @@ export const NUMBERS_FROM_BASELINE =
   "above to private.retiredNumbers, and give a new number to each row of yours named above. Then start a run with " +
   '"Approve waiting changes" ticked: its publish replaces the file and brings back anything that file held back.';
 
+/**
+ * The summary's note for the groups that wait because the run has no key to approve them with. Its words avoid ones a
+ * private repo is likely to be called, as the leak test checks the summary for every private repo's name.
+ */
+export function withoutKeySummary(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  return [
+    "",
+    `${paths.length} group(s) wait whether or not this run approves: each one's only active repo is private, and ` +
+      "approving that needs TALLIED_FINGERPRINT_KEY, which this run doesn't have or can't use (it needs at least " +
+      `${MIN_KEY_LENGTH} characters, not one character over and over). Add it to the tallied-sources environment as ` +
+      'the template README\'s "Approving changes" says, then approve:',
+    "",
+    ...paths.map((path) => `- ${path}`),
+    "",
+  ].join("\n");
+}
+
 /** The summary's note when contributions elsewhere are on but collect left them out (source-github's collect.ts). */
 export const ELSEWHERE_LEFT_OUT =
   "\nContributions elsewhere are on, but this run didn't publish their daily counts: a source reads a private " +
@@ -231,6 +274,8 @@ export function runSummary(
   wideningApproved: boolean,
   baseline: BaselineState,
   approvalRefusal?: string,
+  /** How many groups wait for the fingerprint key (withoutKeySummary lists them), which no approval can publish yet. */
+  waitingForKey = 0,
 ): string {
   const lines = ["## Tallied", ""];
   if (approvalRefusal !== undefined) {
@@ -252,7 +297,11 @@ export function runSummary(
   }
   lines.push("");
   if (changes.length === 0) {
-    lines.push("Everything in the config is approved; nothing is waiting.");
+    lines.push(
+      waitingForKey === 0
+        ? "Everything in the config is approved; nothing is waiting."
+        : "Nothing in the config waits for approval, but the groups below can't be approved yet.",
+    );
   } else if (wideningApproved) {
     lines.push(`Published ${changes.length} change(s) you approved on this run:`, "");
     for (const change of changes) lines.push(`- ${describeChange(change)}`);

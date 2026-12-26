@@ -1,5 +1,6 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readDataFile, SCHEMA_VERSION, scanText } from "@tallied/core";
+import { fingerprinter } from "./fingerprint.ts";
 import { DATA_FILE_PATH } from "./paths.ts";
 import {
   activityOf,
@@ -12,6 +13,7 @@ import {
   runSummary,
   toSeconds,
   withoutFontData,
+  withoutKeySummary,
 } from "./read-run.ts";
 
 // The card tests draw every card, at both widths, some of them twice.
@@ -43,6 +45,7 @@ type Extra = Partial<
     | "elsewhereLeftOut"
     | "dashboard"
     | "lastPublish"
+    | "fingerprint"
   >
 >;
 const run = (configText: string, extra: Extra = {}) =>
@@ -144,6 +147,86 @@ describe("readRun and the widening gate", () => {
     expect(held.summary).toContain("/private/showCount: the private-repo count turned on");
     const approved = await run(withCount, { approved: await approvedSettings(), approveWidening: true });
     expect(approved.ok && JSON.parse(approved.files[0]?.text ?? "{}").settings.showCount).toBe(true);
+  });
+});
+
+describe("readRun and a group whose only active repo is private", () => {
+  const PRIVATE_ID = "R_kgDOsecret";
+  const groups = config("groups:\n  - { label: Client, sources: [s1] }");
+  const day = (repo: string) => ({
+    date: "2026-12-01",
+    repo,
+    commits: 2,
+    prsOpened: 0,
+    prsMerged: 0,
+    reviews: 0,
+    issuesOpened: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+    importedAdded: 0,
+    importedRemoved: 0,
+    languages: [],
+    commitHours: {},
+    commitTypes: {},
+    commitSizes: [0, 0, 0, 0, 0, 0],
+    subjectLengths: [0, 0, 0, 0, 0],
+    commitTimes: [],
+  });
+  // Another active repo outside the group too, so this one isn't the account's only active repo.
+  const activity = (id = PRIVATE_ID) => ({
+    repos: [
+      { id, name: "octo-cat/secret", private: true, groups: ["Client"] },
+      { id: "R_kgDOelsewh", name: "octo-cat/other-work", private: true, groups: [] },
+    ],
+    days: [day(id), day("R_kgDOelsewh")],
+  });
+  const key = fingerprinter("a test key that is long enough to be taken, 0123456789");
+  const fileOf = (result: Awaited<ReturnType<typeof readRun>>) =>
+    result.ok ? JSON.parse(result.files[0]?.text ?? "{}") : undefined;
+  const clientRows = (result: Awaited<ReturnType<typeof readRun>>) =>
+    (fileOf(result)?.days ?? []).filter((row: { group: string | null }) => row.group === "Client");
+
+  test("waits until approved, then publishes by its fingerprint, and the next run keeps it", async () => {
+    const approved = await approvedSettings();
+    const held = await run(groups, {
+      approved: { ...approved, groups: [{ label: "Client" }] },
+      activity: activity(),
+      fingerprint: key,
+    });
+    if (!held.ok) throw new Error(held.problems.join("\n"));
+    expect(held.changes).toContainEqual({ kind: "private-group", path: "/groups/0" });
+    expect(clientRows(held)).toEqual([]);
+    expect(held.summary).toContain("/groups/0: a group whose only active repo is private");
+    const now = await run(groups, { approved, activity: activity(), fingerprint: key, approveWidening: true });
+    if (!now.ok) throw new Error(now.problems.join("\n"));
+    expect(clientRows(now)).toHaveLength(1);
+    const settings = fileOf(now).settings;
+    expect(settings.privateGroups).toEqual([{ label: "Client", fingerprint: key?.("Client", PRIVATE_ID) }]);
+    expect(now.files[0]?.text).not.toContain(PRIVATE_ID);
+    const next = await run(groups, { approved: settings, activity: activity(), fingerprint: key });
+    expect(next.ok && next.changes).toEqual([]);
+    expect(clientRows(next)).toHaveLength(1);
+    // Another private repo taking the group over waits again.
+    const other = await run(groups, { approved: settings, activity: activity("R_kgDOother1"), fingerprint: key });
+    expect(other.ok && other.changes).toEqual([{ kind: "private-group", path: "/groups/0" }]);
+    expect(clientRows(other)).toEqual([]);
+  });
+
+  test("without the key it waits even on an approved run, and the summary says to add the secret", async () => {
+    const result = await run(groups, {
+      approved: await approvedSettings(),
+      activity: activity(),
+      approveWidening: true,
+    });
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    expect(clientRows(result)).toEqual([]);
+    expect(fileOf(result).settings.privateGroups).toEqual([]);
+    expect(result.summary).toContain(withoutKeySummary(["/groups/0"]));
+    expect(result.summary).toContain("TALLIED_FINGERPRINT_KEY");
+    expect(result.summary).not.toContain("nothing is waiting");
+    // The test repo is called secret, which the leak test looks for in the summary: the note never says the word.
+    expect(withoutKeySummary(["/groups/0"]).toLowerCase()).not.toContain("secret");
+    expect(withoutKeySummary([])).toBe("");
   });
 });
 

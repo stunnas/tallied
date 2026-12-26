@@ -61,6 +61,7 @@ function file(extra: Partial<DataFile> = {}): DataFile {
       sources: [],
       groups: [],
       anonymousRows: [],
+      privateGroups: [],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: [],

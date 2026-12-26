@@ -3,7 +3,8 @@
 // - `read`: reads the config and the deployed baseline, applies the widening gate, collects from the sources the
 //   published config lists (each source's token from the env var its config entry names: the run App's installation
 //   token for that owner, or a fine-grained token for one owner; `<secret>_OWNER` when set; and TALLIED_EMAILS), publishes
-//   (with the dashboard and, beside it, the sign-in Worker's address when TALLIED_SIGN_IN_URL is set),
+//   (with the dashboard and, beside it, the sign-in Worker's address when TALLIED_SIGN_IN_URL is set; a group whose
+//   only active repo is private approved by a fingerprint keyed with TALLIED_FINGERPRINT_KEY: fingerprint.ts),
 //   draws the cards (fonts for other scripts downloaded into a folder of the run's own), runs the leak test, the card
 //   check and the data file's size limit, and writes the files to `out-dir` only when every check passes. The workflow
 //   then uploads that folder. The job summary lists what was approved or is waiting. Every token, email, owner and
@@ -33,6 +34,7 @@ import { type BaselineInput, fetchBaseline } from "./baseline.ts";
 import { dashboardFiles, signInFile } from "./dashboard.ts";
 import { type DueInput, isDue } from "./due.ts";
 import { errorKind } from "./error-kind.ts";
+import { fingerprinter } from "./fingerprint.ts";
 import { checkOwnSite } from "./freshness.ts";
 import { maskAll, privateTerms } from "./mask.ts";
 import { activityOf, publishingConfig, readRun } from "./read-run.ts";
@@ -179,6 +181,9 @@ interface ReadInputs {
 async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now: Date, inputs: ReadInputs) {
   if (inputs.token === "")
     throw new Error("read needs the token input (the workflow's GITHUB_TOKEN) for the Pages API.");
+  // The fingerprint key is masked before anything is logged, like every other secret the run reads.
+  const fingerprintKey = env.TALLIED_FINGERPRINT_KEY;
+  if (fingerprintKey !== undefined && fingerprintKey !== "") wf.setSecret(fingerprintKey);
   const approval: ApprovalInput = {
     eventName: env.GITHUB_EVENT_NAME ?? "",
     triggeringActor: env.GITHUB_TRIGGERING_ACTOR ?? "",
@@ -244,6 +249,7 @@ async function read(wf: Workflow, env: NodeJS.ProcessEnv, outside: Outside, now:
           : (baseline.site ?? pagesAddress(inputs.repository)),
     },
     dashboard: dashboardOut,
+    fingerprint: fingerprinter(fingerprintKey),
   });
   if (!result.ok) {
     for (const problem of result.problems) wf.error(problem);

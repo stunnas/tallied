@@ -453,12 +453,16 @@ describe("main read", () => {
   });
 
   test("masks the tokens, emails, owner and private names before anything about the run is logged", async () => {
-    const { log } = await read("deployed", { TALLIED_SOURCE_1_OWNER: "owner-only-login" });
+    const { log } = await read("deployed", {
+      TALLIED_SOURCE_1_OWNER: "owner-only-login",
+      TALLIED_FINGERPRINT_KEY: "a-fingerprint-key-for-tests",
+    });
     const lines = log.split("\n");
     const firstOther = lines.findIndex((line) => line !== "" && !line.startsWith("::add-mask::"));
     expect(firstOther).toBeGreaterThan(0);
     for (const term of [
       "github_pat_test1",
+      "a-fingerprint-key-for-tests",
       "owner-only-login",
       "octo@example.com",
       "other@example.com",

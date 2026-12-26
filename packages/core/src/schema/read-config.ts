@@ -1,7 +1,7 @@
 // Reads tallied.yml: YAML in, a checked and defaulted config out, or the problems found. Checks run in stages (size,
 // YAML, version, schema, then the rules between fields), and a stage's problems are reported before later stages run.
 import { isAlias, parseDocument, visit } from "yaml";
-import { cardPickIssues } from "./card-rules.ts";
+import { cardPickIssues, hiddenLanguageIssues } from "./card-rules.ts";
 import { type Config, ConfigSchema, groupLabels, type ResolvedConfig, resolveConfig } from "./config.ts";
 import { CONFIG_YAML } from "./config-yaml.ts";
 import { fail, type Issue, type Parsed, pointer, repeatIssues, schemaIssues } from "./issues.ts";
@@ -77,6 +77,7 @@ function meaningIssues(config: Config): Issue[] {
       "repeats another group's label",
     ),
     ...cardPickIssues(config.cards),
+    ...hiddenLanguageIssues(config.languages?.hide),
   ];
   const labels = new Set(config.sources.map((s) => s.label));
   groups.forEach((group, g) => {

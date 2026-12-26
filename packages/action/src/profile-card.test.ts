@@ -85,6 +85,7 @@ describe("the profile card from a data file", () => {
         sources: [],
         groups: [],
         anonymousRows: [],
+        privateGroups: [],
         retiredNumbers: [],
         namedRepos: [],
         namedOwners: [],
@@ -97,7 +98,11 @@ describe("the profile card from a data file", () => {
       days: [],
       repoDays: [],
     };
-    const figures = profileFigures(file, { languages: { top: 5, minShare: 0.01 }, cards: { trophies: [] } }, "octo");
+    const figures = profileFigures(
+      file,
+      { languages: { top: 5, minShare: 0.01, hide: [] }, cards: { trophies: [] } },
+      "octo",
+    );
     const card = await renderCard(
       profileCard(figures, { layout: "signal", preset: "signal", mode: "auto", width: "narrow" }),
       FONTS,

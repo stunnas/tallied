@@ -52,6 +52,7 @@ function file(days: Day[], extra: Partial<DataFile> = {}): DataFile {
       sources: [],
       groups: [],
       anonymousRows: [],
+      privateGroups: [],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: [],

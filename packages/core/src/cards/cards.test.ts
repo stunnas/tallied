@@ -53,6 +53,7 @@ function file(days: Day[], extra: Partial<DataFile> = {}): DataFile {
       sources: [],
       groups: [],
       anonymousRows: [],
+      privateGroups: [],
       retiredNumbers: [],
       namedRepos: [],
       namedOwners: [],
@@ -69,7 +70,7 @@ function file(days: Day[], extra: Partial<DataFile> = {}): DataFile {
 }
 
 describe("the Languages card's figures", () => {
-  const CONFIG = { languages: { top: 5, minShare: 0 } };
+  const CONFIG = { languages: { top: 5, minShare: 0, hide: [] } };
 
   test("give each shown language its share and lines changed, and count every language once", () => {
     const days = [
@@ -100,6 +101,26 @@ describe("the Languages card's figures", () => {
     expect(figures.lines).toBe(800);
   });
 
+  test("a hidden language isn't named on the card, and still counts in its lines and Other", () => {
+    const days = [
+      lines(FIRST, [
+        { name: "TypeScript", added: 400, removed: 0 },
+        { name: "Rust", added: 200, removed: 0 },
+        { name: "Go", added: 100, removed: 0 },
+      ]),
+    ];
+    const figures = languagesFigures(file(days), {
+      ...CONFIG,
+      languages: { ...CONFIG.languages, hide: ["TypeScript"] },
+    });
+    expect(figures.languages.map((l) => [l.name, l.lines])).toEqual([
+      ["Rust", 200],
+      ["Go", 100],
+      ["Other", 400],
+    ]);
+    expect(figures.lines).toBe(700);
+  });
+
   test("a color tallied.yml picks takes the place of GitHub's, Other's included, and is marked as picked", () => {
     const days = [
       lines(FIRST, [
@@ -109,7 +130,7 @@ describe("the Languages card's figures", () => {
       ]),
     ];
     const overrides = { TypeScript: "#ff0000", Other: "#00ff00", Go: "#0000ff" };
-    const config = { languages: { top: 2, minShare: 0 }, cards: { languageColorOverrides: overrides } };
+    const config = { languages: { top: 2, minShare: 0, hide: [] }, cards: { languageColorOverrides: overrides } };
     expect(languagesFigures(file(days), config).languages).toEqual([
       { name: "TypeScript", share: 0.5, lines: 30, color: "#ff0000", colorChosen: true },
       { name: "Rust", share: 1 / 3, lines: 20, color: "#dea584" },
@@ -134,7 +155,7 @@ describe("the Languages card's figures", () => {
         { name: "Lua", added: 5, removed: 0 },
       ]),
     ];
-    const figures = languagesFigures(file(days), { languages: { top: 5, minShare: 0.1 } });
+    const figures = languagesFigures(file(days), { languages: { top: 5, minShare: 0.1, hide: [] } });
     expect(figures.languages).toEqual([
       { name: "TypeScript", share: 0.95, lines: 95, color: "#3178c6" },
       { name: "Other", share: 0.05, lines: 5 },

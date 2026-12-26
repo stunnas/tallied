@@ -9,7 +9,14 @@ import type { ResolvedConfig } from "../schema/config.ts";
 import { type DataFile, DataFileSchema } from "../schema/data-file.ts";
 import { ANONYMOUS_LABEL_PREFIX } from "../schema/fields.ts";
 import { type Collected, ownerOf, shortName } from "./collected.ts";
-import { checkShape, type ShapeViolation, unlistedPrivateRepos, unnamedPrivateRepos } from "./leak-shape.ts";
+import {
+  checkShape,
+  type GroupApproval,
+  NO_GROUP_APPROVAL,
+  type ShapeViolation,
+  unlistedPrivateRepos,
+  unnamedPrivateRepos,
+} from "./leak-shape.ts";
 import { type LeakTerms, type OutputFile, scanText, type TextViolation } from "./leak-text.ts";
 
 export type LeakViolation = TextViolation | ShapeViolation;
@@ -36,6 +43,11 @@ export interface LeakInput {
   >;
   /** The account that owns the user's Tallied repo: always named, since it's in the repo's own address. */
   readonly talliedOwner?: string;
+  /**
+   * The approved settings' private groups, whether the run approves, and the key's fingerprint maker, for groups whose
+   * only active repo is private (leak-shape.ts). Without it, no such group may publish.
+   */
+  readonly groupApproval?: GroupApproval;
 }
 
 export function leakTest(input: LeakInput): LeakViolation[] {
@@ -89,7 +101,7 @@ export function leakTest(input: LeakInput): LeakViolation[] {
       publishedWords,
       dataFileKeys: { path: input.dataFilePath ?? DATA_FILE_NAME, keys: DATA_FILE_KEYS },
     }),
-    ...checkShape(collected, config, file),
+    ...checkShape(collected, config, file, DATA_FILE_NAME, input.groupApproval ?? NO_GROUP_APPROVAL),
   ];
 }
 

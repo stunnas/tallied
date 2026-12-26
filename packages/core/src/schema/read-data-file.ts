@@ -48,6 +48,17 @@ function meaningIssues(file: DataFile): Issue[] {
       "repeats another group's label",
     ),
     ...repeatIssues(
+      settings.privateGroups,
+      (g) => g.label,
+      (i) => pointer("settings", "privateGroups", i),
+      "repeats another private group's label",
+    ),
+    ...settings.privateGroups.flatMap((g, i) =>
+      groups.has(g.label)
+        ? []
+        : [{ path: pointer("settings", "privateGroups", i, "label"), message: "names no group in settings.groups" }],
+    ),
+    ...repeatIssues(
       file.repos,
       (r) => r.key,
       (i) => pointer("repos", i, "key"),
