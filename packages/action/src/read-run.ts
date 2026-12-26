@@ -78,8 +78,7 @@ export interface ReadRunInput {
   /** True when the sources left contributions elsewhere out because one reads a private repo, for the summary. */
   readonly elsewhereLeftOut?: true;
   /**
-   * Makes the fingerprint of a group's only active private repo from its label and the repo's ID (fingerprint.ts);
-   * undefined
+   * Makes the fingerprint from a group's label and its only active private repo's ID (fingerprint.ts); undefined
    * without the TALLIED_FINGERPRINT_KEY secret, when every such group waits.
    */
   readonly fingerprint?: Fingerprint | undefined;

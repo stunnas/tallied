@@ -231,14 +231,11 @@ These changes wait for your approval:
 - a new anonymous row, or a row's `show` level raised;
 - `showCount` or `firstReviewTimes` turned on;
 - the Public and private card's first publish, and contributions elsewhere's first approval;
-- a group whose only active repo is private, as its row would be that repo's figures and languages. Your only active
-  repo of all doesn't count, since your totals already are its row; nor, while `firstReviewTimes` is off, does a named
-  repo or an anonymous row already shown at `everything`, since its own row shows everything (a group row also has
-  first-review times, which a private repo's own row never shows). Activity decides it, so a group can start waiting when its public
+- a group whose only active repo is private, as its row would be that repo's figures and languages (the Tallied README's
+  "Private work" lists the few cases that don't wait). Activity decides it, so a group can start waiting when its public
   repos go quiet. Until you approve, the group is listed with no figures. Approving it needs the environment secret
   `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming the group's only active one waits again. Only the
-  run's job summary lists such a group: the dashboard's Overview can't see it, as it doesn't read your private
-  activity.
+  run's job summary lists such a group: the dashboard's Overview can't see it, as it doesn't read your private activity.
 
 The full list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo.
 

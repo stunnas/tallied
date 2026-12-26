@@ -404,14 +404,15 @@ leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone,
 Tallied never publishes is a name or identifier you haven't chosen to show, other than a private repo's short name
 that's exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name (never a group label). A
 group whose only active repo is private would show that repo's figures and languages, so it waits for your approval,
-listed with no figures, unless it's your only active repo of all (your totals are then its row already) or, while
-`firstReviewTimes` is off, a named repo or an anonymous row already shown at `everything` (a group row has first-review
-times, which a private repo's own row never shows). Activity decides it, so a group
-starts waiting when its public repos go quiet. Holding a group stops only its own row: figures other published rows
-give by subtraction, such as a group of two repos less one's own row, can still be worked out. Approving one records
-the group's label and a fingerprint in the file's settings: a keyed hash of the label and the repo's ID that only your
-runs can make, with the secret `TALLIED_FINGERPRINT_KEY`, so no one can work out which repo it is (a changed
-fingerprint shows only that the group's repo changed); without the secret such a group always waits
+listed with no figures, unless that repo is your only active repo of all (your totals are then its row already) or,
+while `firstReviewTimes` is off, a named repo or an anonymous row already shown at `everything` (a group row has
+first-review times, which a private repo's own row never shows). Activity decides it, so a group starts waiting when its
+public repos go quiet. Holding a group stops only its own row: figures other published rows give by subtraction, such as
+a group of two repos less one's own row, can still be worked out, and a group with an active public repo isn't held, so
+on a day its public repos are quiet its row is its private repo's day. Approving one records the group's label and a
+fingerprint in the file's settings: a keyed hash of the label and the repo's ID that only your runs can make, with the
+secret `TALLIED_FINGERPRINT_KEY`, so no one can work out which repo it is (a changed fingerprint shows only that the
+group's repo changed); without the secret such a group always waits
 ([Approving changes](template/README.md#approving-changes)). A source counts every repo its owner owns except forks. Leaving a private repo out of the repo selection of that
 owner's App install or fine-grained token keeps it out of the repos, rows and totals (its contributions count in
 contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo
@@ -458,8 +459,8 @@ can't be left out yet, since every token can read all public repos. Repos no sou
   own language statistics count it: TSX as TypeScript, JSON with Comments as JSON.
 - How many private repos were counted is published only with `private.showCount`.
 - How long your PRs wait for someone else's first review is published only with `firstReviewTimes`, and never in a
-  private repo's own row; a group whose only active repo is private shows that repo's, so with them on such a group
-  waits for approval even when its repo is named or shown at `everything`.
+  private repo's own row; a group whose only active repo is private shows that repo's, so with them on, a named or
+  `everything` repo no longer keeps such a group from waiting.
 
 The rule lives in `packages/core/src/publish/exposure.ts`, and `publish()` (`publish.ts`) applies it. `leakTest()`
 (`leak-test.ts`) checks everything a run would publish without trusting `publish()`: a text scan for names, IDs,

@@ -172,7 +172,7 @@ describe("readRun and a group whose only active repo is private", () => {
     subjectLengths: [0, 0, 0, 0, 0],
     commitTimes: [],
   });
-  // Another private repo outside the group too, so this one isn't the account's only active private repo.
+  // Another active repo outside the group too, so this one isn't the account's only active repo.
   const activity = (id = PRIVATE_ID) => ({
     repos: [
       { id, name: "octo-cat/secret", private: true, groups: ["Client"] },

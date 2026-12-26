@@ -9,7 +9,8 @@
 // own row never does, so then these wait too), and the account's only active repo of all (the all-groups row, always published, is then its
 // row, sessions included; subtracting public repos' rows wouldn't do, as sessions span repos and don't subtract).
 // Holding a group stops only its own row: figures that other published rows give by
-// subtraction, such as a group with more than one active repo less another row, can still be worked out, which is
+// subtraction, such as a group with more than one active repo less another row, can still be worked out, and a group
+// with an active public repo isn't held, so on a day that repo is quiet its row is the private repo's day. That is
 // accepted, since holding every such group would make groups useless.
 //
 // The approval is recorded in the data file's settings as the group's label and a fingerprint: a keyed hash of the
@@ -44,7 +45,8 @@ export type Fingerprint = (label: string, repoId: string) => string;
 export function soleRepoGroups(collected: Collected, config: ResolvedConfig): SoleRepoGroup[] {
   const active = new Set<string>();
   for (const day of collected.days) if (!active.has(day.repo) && hasActivity(day)) active.add(day.repo);
-  // A group row has first-review times, which a private repo's own row never shows, so with them on nothing is skipped.
+  // A group row has first-review times, which a private repo's own row never shows, so with them on, named repos and
+  // everything rows aren't skipped.
   const named = new Set(config.firstReviewTimes ? [] : config.named.repos);
   const everything = new Set(
     config.firstReviewTimes

@@ -72,6 +72,9 @@ describe("soleRepoGroups", () => {
     expect(soleRepoGroups(collected(REPOS, DAYS), row).map((g) => g.label)).toEqual(["Client"]);
     const input = collected(REPOS, DAYS);
     expect(checkShape(input, named, publish(input, named)).map((v) => v.rule)).toContain("private-group-not-approved");
+    expect(checkShape(input, row, publish(input, row)).map((v) => v.rule)).toContain("private-group-not-approved");
+    const held = publish(input, named, undefined, { published: [], held: new Set(["Client"]) });
+    expect(checkShape(input, named, held)).toEqual([]);
   });
 });
 
