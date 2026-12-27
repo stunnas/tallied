@@ -1,6 +1,6 @@
 # Presets in one layout
 
-The profile card in each of the 12 presets again, pinned to light and to dark, all in the Signal layout, so only the preset changes from one to the next.
+The profile card in each of the 12 presets again, pinned to light and to dark, all in the Signal layout, so they compare like for like. [Presets](../presets/README.md) shows them across the layouts.
 
 - [Signal](#signal)
 - [Instrument](#instrument)

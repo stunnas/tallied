@@ -147,7 +147,10 @@ export function settingsOf(look: Omit<CardLook, "width">): string {
 /** The modes a card can be fixed in: every mode but `auto`, which follows the reader. */
 const FIXED_MODES = CARD_MODES.filter((mode) => mode !== "auto");
 
-/** The layout the same-layout examples share: `tallied.yml`'s default. */
+/**
+ * The layout the same-layout examples share: `tallied.yml`'s default. A few presets are drawn in it in presets/ too;
+ * they're drawn again so the folder is complete.
+ */
 const SAME_LAYOUT: CardLayout = "signal";
 
 /** Every section of the gallery, in order. */
@@ -188,7 +191,8 @@ export function gallerySections(): readonly Section[] {
     folder: "presets",
     intro:
       `The profile card in each of the ${PRESETS.length} presets, pinned to light and to dark. Any preset works with ` +
-      "any layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's " +
+      "any layout, so the layouts take turns here; [Presets in one layout](../same-layout/README.md) compares them " +
+      "like for like. Left to its default, `mode: auto`, a card follows the reader's " +
       "light or dark setting instead, as the examples on the layouts and languages pages do.",
     examples: PRESETS.flatMap((preset, i) =>
       presetPair("presets", preset, CARD_LAYOUTS[i % CARD_LAYOUTS.length] ?? "signal"),
@@ -198,7 +202,8 @@ export function gallerySections(): readonly Section[] {
     folder: "same-layout",
     intro:
       `The profile card in each of the ${PRESETS.length} presets again, pinned to light and to dark, all in the ` +
-      `${displayName(SAME_LAYOUT)} layout, so only the preset changes from one to the next.`,
+      `${displayName(SAME_LAYOUT)} layout, so they compare like for like. [Presets](../presets/README.md) shows ` +
+      "them across the layouts.",
     examples: PRESETS.flatMap((preset) => presetPair("same-layout", preset, SAME_LAYOUT)),
   };
 

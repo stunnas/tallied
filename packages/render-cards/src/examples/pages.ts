@@ -26,10 +26,13 @@ const FOLDER_PAGES: Record<CardFolder, { readonly title: string; readonly summar
       .join(", ")
       .replace(/, ([^,]*)$/, " and $1")} layouts`,
   },
-  presets: { title: "Presets", summary: "The profile card in every preset, in light and in dark" },
+  presets: {
+    title: "Presets",
+    summary: "The profile card in every preset, in light and in dark, the layouts taking turns",
+  },
   "same-layout": {
     title: "Presets in one layout",
-    summary: "The profile card in every preset, all in the same layout, to compare them",
+    summary: "The same profile card in every preset, all in one layout, to compare presets like for like",
   },
   languages: { title: "Language colors and marks", summary: "The Languages card with each color and logo option" },
 };
@@ -60,8 +63,8 @@ function examplePair(folder: string, example: Example, alts: ReadonlyMap<string,
 /**
  * A card folder's page (examples/<folder>/README.md): a contents list, then each example under its heading with its
  * settings, wide and then narrow. The layouts' page has a heading for each layout and each card under it; the presets'
- * page a heading for each preset, with light and dark under it; the languages' page a heading for each option.
- * `alts` gives each wide file's own alt text, by its path under examples/.
+ * and same-layout pages a heading for each preset, with light and dark under it; the languages' page a heading for each
+ * option. `alts` gives each wide file's own alt text, by its path under examples/.
  */
 function folderPage(folder: CardFolder, alts: ReadonlyMap<string, string>): string {
   const sections = gallerySections().filter((section) => section.folder === folder);
@@ -102,7 +105,7 @@ function folderPage(folder: CardFolder, alts: ReadonlyMap<string, string>): stri
 
 /**
  * The examples the overview shows from each folder, by path under examples/: a few, narrow only, chosen so the ones
- * side by side are close in height (the Rhythm card's three layouts; four presets in the same layout).
+ * side by side are close in height (the Rhythm card's three layouts; four presets in the same layout, then three more).
  */
 const OVERVIEW: Record<CardFolder, readonly string[]> = {
   layouts: ["layouts/signal/rhythm", "layouts/instrument/rhythm", "layouts/ledger/rhythm"],
