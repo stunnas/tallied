@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 import { TROPHY_GUIDE } from "@tallied/core";
 import { CARD_WIDTHS } from "../card/render.tsx";
+import { PRESETS } from "../card/theme.ts";
 import * as api from "../index.ts";
 import {
   ACTIVITY,
@@ -41,7 +42,7 @@ describe("the examples gallery's contents", () => {
     expect(new Set<unknown>(GALLERY_CARDS.map((c) => c.renderer))).toEqual(new Set<unknown>(renderers));
   });
 
-  test("draws every card in each layout, every preset in light and dark, and four language options, at both widths", () => {
+  test("draws every card in each layout, every preset in light and dark and again in one layout, and four language options, at both widths", () => {
     const paths = galleryFiles().map((file) => file.path);
     expect(new Set(paths).size).toBe(paths.length);
     const examples = gallerySections().reduce((count, section) => count + section.examples.length, 0);
@@ -49,6 +50,16 @@ describe("the examples gallery's contents", () => {
     expect(paths).toContain("layouts/ledger/split-narrow.svg");
     expect(paths).toContain("presets/high-contrast/dark-narrow.svg");
     expect(paths).toContain("languages/recolored-logos.svg");
+  });
+
+  test("draws every preset in one layout too, each in light and dark, so only the preset differs", () => {
+    const same = gallerySections().find((section) => section.folder === "same-layout")?.examples ?? [];
+    expect(same.map((e) => e.path)).toEqual(
+      PRESETS.flatMap((preset) => [`same-layout/${preset}/light`, `same-layout/${preset}/dark`]),
+    );
+    expect(new Set(same.map((e) => `${e.card.file} ${e.look.layout}`))).toEqual(new Set(["profile signal"]));
+    // Each file is named for the look it's drawn in.
+    expect(same.map((e) => `same-layout/${e.look.preset}/${e.look.mode}`)).toEqual(same.map((e) => e.path));
   });
 
   test("puts each trophy in a folder of its own, with its tile and its page, and an index that links each page", () => {
@@ -171,7 +182,13 @@ describe("the examples gallery's contents", () => {
       [...galleryFiles(), ...trophyFiles()].map((file) => [file.path, 'a "quoted" <card> & more'] as const),
     );
     const pages = galleryPages(alts);
-    expect([...pages.keys()]).toEqual(["README.md", "layouts/README.md", "presets/README.md", "languages/README.md"]);
+    expect([...pages.keys()]).toEqual([
+      "README.md",
+      "layouts/README.md",
+      "presets/README.md",
+      "same-layout/README.md",
+      "languages/README.md",
+    ]);
     const presets = pages.get("presets/README.md") ?? "";
     // Paths are written from the page's own folder.
     expect(presets).toContain('<img src="ember/dark.svg" alt="Profile card, Ember preset, Ledger layout, dark, wide');
@@ -186,9 +203,12 @@ describe("the examples gallery's contents", () => {
     expect(overview).toContain('<img src="presets/synthwave/dark-narrow.svg"');
     expect(overview).toContain('align="top">');
     expect(overview).toContain('<img src="trophies/night-owl/night-owl.svg"');
-    // Only narrow cards, and only the few it picks: three layouts, four presets, two language options, the trophies.
-    const cards = [...overview.matchAll(/src="((?:layouts|presets|languages)\/[^"]*)"/g)].map((m) => m[1] ?? "");
-    expect(cards.length).toBe(3 + 4 + 2);
+    // Only narrow cards, and only the few it picks: three layouts, four presets, three presets in one layout, two
+    // language options, the trophies.
+    const cards = [...overview.matchAll(/src="((?:layouts|presets|same-layout|languages)\/[^"]*)"/g)].map(
+      (m) => m[1] ?? "",
+    );
+    expect(cards.length).toBe(3 + 4 + 3 + 2);
     for (const src of cards) expect([src, src.endsWith("-narrow.svg")]).toEqual([src, true]);
     expect([...overview.matchAll(/src="trophies\//g)].length).toBe(OVERVIEW_TROPHIES.length);
     // Each row's caption names what it shows, in order.
@@ -196,6 +216,7 @@ describe("the examples gallery's contents", () => {
     expect(overview).toContain(
       "In order: Synthwave dark, Forest light, Monochrome dark, Signal light, all in the Signal layout.",
     );
+    expect(overview).toContain("In order: Deep Sea dark, Bubblegum light, Ember dark, all in the Signal layout.");
     // Both kinds of trophy: two with five levels and two with one.
     const levelled = OVERVIEW_TROPHIES.map((id) => TROPHY_GUIDE.find((g) => g.id === id)?.levels !== undefined);
     expect(levelled.filter(Boolean).length).toBe(2);

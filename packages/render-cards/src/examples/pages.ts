@@ -1,8 +1,8 @@
 // The examples gallery's pages and its drawing, in the repo's examples/ folder: a short overview (README.md), a few
-// examples from each part side by side, linking to each part's own folder and page: layouts/, presets/ and languages/
-// (gallery.ts's cards, every one wide then narrow with its settings), and trophies/ (trophies.ts: an index, and a
-// folder for each trophy). renderGallery() draws it all; scripts/examples.ts writes it, and gallery.test.ts fails when
-// examples/ differs from it, so a change to how cards look updates the gallery in the same PR (bun run examples).
+// examples from each part side by side, linking to each part's own folder and page: layouts/, presets/, same-layout/
+// and languages/ (gallery.ts's cards, every one wide then narrow with its settings), and trophies/ (trophies.ts:
+// an index, and a folder for each trophy). renderGallery() draws it all; scripts/examples.ts writes it, and
+// gallery.test.ts fails when examples/ differs from it, so a change to how cards look updates the gallery in the same PR (bun run examples).
 
 import { join } from "node:path";
 import { CARD_LAYOUTS, renderCard } from "../card/render.tsx";
@@ -27,6 +27,10 @@ const FOLDER_PAGES: Record<CardFolder, { readonly title: string; readonly summar
       .replace(/, ([^,]*)$/, " and $1")} layouts`,
   },
   presets: { title: "Presets", summary: "The profile card in every preset, in light and in dark" },
+  "same-layout": {
+    title: "Presets in one layout",
+    summary: "The profile card in every preset, all in the same layout, to compare them",
+  },
   languages: { title: "Language colors and marks", summary: "The Languages card with each color and logo option" },
 };
 
@@ -34,6 +38,7 @@ const FOLDER_PAGES: Record<CardFolder, { readonly title: string; readonly summar
 const SEE_ALL: Record<CardFolder | "trophies", string> = {
   layouts: "See all layouts",
   presets: "See all presets",
+  "same-layout": "See all presets in one layout",
   languages: "See all language options",
   trophies: "See all trophies",
 };
@@ -102,6 +107,7 @@ function folderPage(folder: CardFolder, alts: ReadonlyMap<string, string>): stri
 const OVERVIEW: Record<CardFolder, readonly string[]> = {
   layouts: ["layouts/signal/rhythm", "layouts/instrument/rhythm", "layouts/ledger/rhythm"],
   presets: ["presets/synthwave/dark", "presets/forest/light", "presets/monochrome/dark", "presets/signal/light"],
+  "same-layout": ["same-layout/deep-sea/dark", "same-layout/bubblegum/light", "same-layout/ember/dark"],
   languages: ["languages/logos", "languages/squares"],
 };
 
@@ -111,7 +117,7 @@ function overviewNote(folder: CardFolder, shown: readonly Example[]): string {
     const cards = [...new Set(shown.map((e) => e.card.title))].join(" and ");
     return `The ${cards} card, in order: ${shown.map((e) => displayName(e.look.layout)).join(", ")}.`;
   }
-  if (folder === "presets") {
+  if (folder === "presets" || folder === "same-layout") {
     const looks = shown.map((e) => `${displayName(e.look.preset)} ${e.look.mode}`).join(", ");
     const layouts = [...new Set(shown.map((e) => displayName(e.look.layout)))];
     return `In order: ${looks}${layouts.length === 1 ? `, all in the ${layouts[0]} layout` : ""}.`;
@@ -138,8 +144,8 @@ function overviewPage(alts: ReadonlyMap<string, string>): string {
     "they show no one's real activity: one invented year, the same on every card. Commit totals skip merge commits,",
     "while the charts of commits by hour and weekday include them, as on real cards.",
     "",
-    "The layouts, presets and languages pages show every example, wide and narrow, with the `tallied.yml` lines that",
-    'give each look; the Tallied README\'s ["Make it yours"](../README.md#make-it-yours) explains each setting.',
+    "The pages for layouts, presets and languages show every example, wide and narrow, with the `tallied.yml` lines",
+    'that give each look; the Tallied README\'s ["Make it yours"](../README.md#make-it-yours) explains each setting.',
     "",
   ];
   for (const folder of CARD_FOLDERS) {
