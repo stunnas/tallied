@@ -412,8 +412,9 @@ a group of two repos less one's own row, can still be worked out, and a group wi
 on a day its public repos are quiet its row is its private repo's day. Approving one records the group's label and a
 fingerprint in the file's settings: a keyed hash of the label and the repo's ID that only your runs can make, with the
 secret `TALLIED_FINGERPRINT_KEY`, so no one can work out which repo it is (a changed fingerprint shows only that the
-group's repo changed); without the secret such a group always waits
-([Approving changes](template/README.md#approving-changes)). A source counts every repo its owner owns except forks. Leaving a private repo out of the repo selection of that
+group's repo changed); without the secret such a group always waits. While it waits, the file's `heldGroups` names it,
+so your dashboard can say so; that tells a reader the group has private activity and nothing else active, which its
+missing rows already hint at ([Approving changes](template/README.md#approving-changes)). A source counts every repo its owner owns except forks. Leaving a private repo out of the repo selection of that
 owner's App install or fine-grained token keeps it out of the repos, rows and totals (its contributions count in
 contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo
 can't be left out yet, since every token can read all public repos. Repos no source owns count only with

@@ -16206,7 +16206,7 @@ function Priority(types) {
   return result;
 }
 // packages/core/src/schema/version.ts
-var SCHEMA_VERSION = "0.12.0";
+var SCHEMA_VERSION = "0.13.0";
 var SEMVER_PATTERN = "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$";
 var semver = new RegExp(SEMVER_PATTERN);
 function parts(version) {
@@ -30951,7 +30951,7 @@ ${approval.fingerprint(group.label, only.id)}`;
   const recorded = file.settings.privateGroups.map((g) => `${g.label}
 ${g.fingerprint}`);
   const allowedRecords = new Set(allowed.values());
-  if (file.days.some((row) => row.group !== null && waits(row.group)) || recorded.some((record) => !allowedRecords.has(record))) {
+  if (file.days.some((row) => row.group !== null && waits(row.group)) || recorded.some((record) => !allowedRecords.has(record)) || (file.heldGroups ?? []).some((label) => !waits(label))) {
     add("private-group-not-approved");
   }
   return violations;
@@ -31138,6 +31138,11 @@ var DataFileSchema = _Object_({
   }, {
     additionalProperties: false,
     description: "Repos whose visibility on GitHub changed since the last publish; present only when one did."
+  })),
+  heldGroups: Optional(_Array_(GroupLabel, {
+    minItems: 1,
+    maxItems: 20,
+    description: "The groups this run held for approval, by label, because each one's only active repo is private: they're listed in settings.groups with no daily rows until the owner approves. Present only when the run held one."
   })),
   elsewhere: Optional(_Array_(_Object_({ date: IsoDate, contributions: Integer({ ...COUNT_BOUNDS, minimum: 1 }) }, { additionalProperties: false }), {
     maxItems: 400,
@@ -31590,6 +31595,7 @@ function publish(collected, config, last, groups = { published: [], held: new Se
     repoDays,
     ...collected.followers === undefined ? {} : { followers: collected.followers },
     ...visibility === undefined ? {} : { visibility },
+    ...groups.held.size === 0 ? {} : { heldGroups: config.groups.map((g) => g.label).filter((l) => groups.held.has(l)) },
     ...config.contributionsElsewhere && collected.elsewhere !== undefined ? { elsewhere: elsewhereDays(collected.elsewhere) } : {}
   };
   if (config.private.showCount) {
@@ -31858,6 +31864,7 @@ function readDataFile(text) {
 function meaningIssues2(file) {
   const settings = file.settings;
   const groups = new Set(settings.groups.map((g) => g.label));
+  const approvedGroups = new Set(settings.privateGroups.map((g) => g.label));
   const repoKeys = new Set(file.repos.map((r) => r.key));
   const issues = [
     ...publishingIssues({ ...settings, sources: settings.sources.map((s) => s.label) }, {
@@ -31871,6 +31878,8 @@ function meaningIssues2(file) {
     ...repeatIssues(settings.groups, (g) => g.label, (i) => pointer3("settings", "groups", i), "repeats another group's label"),
     ...repeatIssues(settings.privateGroups, (g) => g.label, (i) => pointer3("settings", "privateGroups", i), "repeats another private group's label"),
     ...settings.privateGroups.flatMap((g, i) => groups.has(g.label) ? [] : [{ path: pointer3("settings", "privateGroups", i, "label"), message: "names no group in settings.groups" }]),
+    ...repeatIssues(file.heldGroups ?? [], (label) => label, (i) => pointer3("heldGroups", i), "repeats another held group's label"),
+    ...(file.heldGroups ?? []).flatMap((label, i) => !groups.has(label) ? [{ path: pointer3("heldGroups", i), message: "names no group in settings.groups" }] : approvedGroups.has(label) ? [{ path: pointer3("heldGroups", i), message: "names a group settings.privateGroups records as published" }] : []),
     ...repeatIssues(file.repos, (r) => r.key, (i) => pointer3("repos", i, "key"), "repeats another repo's key"),
     ...repeatIssues(file.repos, (r) => repoKey(r.name), (i) => pointer3("repos", i, "name"), "repeats another repo's name"),
     ...repeatIssues(file.days, (r) => `${r.date} ${r.group ?? ""}`, (i) => pointer3("days", i), "repeats another row's date and group"),
@@ -33244,9 +33253,9 @@ import { readFile as readFile3 } from "node:fs/promises";
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
   "app.css": "8a074176784cae6f5b29e9a5ee14556e6b2cdf1537987e6b49352797679e4bd1",
-  "app.js": "69252c5b5520c0521c45456fad2aecbe92170040ed828533aab2f702e28cb7f0",
-  "backdrop.js": "275fc5650ecc9c690822e7bd4faa2f4666416d7e967525c8d5e0a83a6067e2e5",
-  "controls.js": "d5e19a75a0de74c59328b91f14a079521dc1d444e149081fc20a204c372b21bd",
+  "app.js": "85aa5875371be01d7bceecee5770c8b93c93330e5e329ded20c63c7891236159",
+  "backdrop.js": "7f3191d9472ac2597140a2c07a997cd10cc5ff869e2d3cfb6787b2bc1a8c6a66",
+  "controls.js": "c6c12886545f3dd6b35733a6253e2de92d65d7666b23a7a83f55f689ffb187b1",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33266,9 +33275,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "83815478c8a4245d476f3aa9c1db340d93ceceb93ab9bc2fb97e65e911c2fc33",
+  "help.js": "89d1c381725acbf14434d3f860c0158eccbdcd0e7de009a2d5383b4a63c6a552",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "d2dc68f16d57e772875cce00f6ef587ac71ba80244b078049eca25410d3f8ed1",
+  "index.html": "baecc3b80962e6a7d6e2378d62b8e04255b97a64eecfa8d749f8cc54f4d9e72e",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33372,10 +33381,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "48b9c8f30ae45313f0c762fb5efe07f797d950a53ae7a779cb05b7ccab7949ce",
-  "shared.js": "939b52746196459e5ea15365b02c29a0685fab215bbdaf34e6064bb1b240711f",
+  "settings.js": "7d3d7bf7c0255282d52ba6515fcb44b68079b8bf79812a5e3bc3391300cc0e8a",
+  "shared.js": "ec743d797991ed5f11fc54366e37abdb373dc022755f7382516f32793be318f4",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "d5a89b4e4402920692e49e0bf5776a80590810c7148524f5917aa072f8023144",
+  "studio.js": "1d0d0c204971bdf694c5f697dbdf01779d305792abfa523a0d1760226ecf71f6",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };

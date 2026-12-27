@@ -27,6 +27,7 @@ export function readDataFile(text: string): DataFileRead {
 function meaningIssues(file: DataFile): Issue[] {
   const settings = file.settings;
   const groups = new Set(settings.groups.map((g) => g.label));
+  const approvedGroups = new Set(settings.privateGroups.map((g) => g.label));
   const repoKeys = new Set(file.repos.map((r) => r.key));
   const issues: Issue[] = [
     // The settings are the next run's approved settings, so they meet the config's rules.
@@ -57,6 +58,19 @@ function meaningIssues(file: DataFile): Issue[] {
       groups.has(g.label)
         ? []
         : [{ path: pointer("settings", "privateGroups", i, "label"), message: "names no group in settings.groups" }],
+    ),
+    ...repeatIssues(
+      file.heldGroups ?? [],
+      (label) => label,
+      (i) => pointer("heldGroups", i),
+      "repeats another held group's label",
+    ),
+    ...(file.heldGroups ?? []).flatMap((label, i) =>
+      !groups.has(label)
+        ? [{ path: pointer("heldGroups", i), message: "names no group in settings.groups" }]
+        : approvedGroups.has(label)
+          ? [{ path: pointer("heldGroups", i), message: "names a group settings.privateGroups records as published" }]
+          : [],
     ),
     ...repeatIssues(
       file.repos,

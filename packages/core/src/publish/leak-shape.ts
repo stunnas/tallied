@@ -15,7 +15,8 @@
 // - a repo entry's node ID is the collected public repo's of that name: no other ID sits beside a public name;
 // - a group whose only active repo is private (private-groups.ts) has daily rows only when it's approved: on a run
 //   that approves, or recorded by the approved settings with the same fingerprint; and the settings record only such
-//   approved groups. Both are worked out from the approved settings and the run's key, never from the file.
+//   approved groups, and heldGroups names only groups the rule holds. All are worked out from the approved settings and
+//   the run's key, never from the file.
 import { isPublishableLanguage } from "../languages/languages.ts";
 import type { ResolvedConfig } from "../schema/config.ts";
 import type { DataFile } from "../schema/data-file.ts";
@@ -174,7 +175,8 @@ export function checkShape(
   const allowedRecords = new Set(allowed.values());
   if (
     file.days.some((row) => row.group !== null && waits(row.group)) ||
-    recorded.some((record) => !allowedRecords.has(record))
+    recorded.some((record) => !allowedRecords.has(record)) ||
+    (file.heldGroups ?? []).some((label) => !waits(label))
   ) {
     add("private-group-not-approved");
   }

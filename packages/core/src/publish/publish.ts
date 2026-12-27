@@ -16,7 +16,8 @@
 // zone the file counts in, rather than leaving it at UTC. Contributions elsewhere (the user's daily contributions in
 // private repos no source reads) are published only once approved (contributionsElsewhere), by UTC day, counts only.
 // Repos whose visibility changed since the last publish are listed as visibility.ts says. A group whose only active repo
-// is private and waits for approval (private-groups.ts) is listed in the settings but gets no daily rows.
+// is private and waits for approval (private-groups.ts) is listed in the settings but gets no daily rows, and is named
+// in heldGroups, so the owner's dashboard can say it waits.
 
 import { type DaySessions, emptySessionLengths, sessionsByDate } from "../commits/commit-style.ts";
 import { dayFormatter } from "../dates/day.ts";
@@ -176,6 +177,9 @@ export function publish(
     repoDays,
     ...(collected.followers === undefined ? {} : { followers: collected.followers }),
     ...(visibility === undefined ? {} : { visibility }),
+    ...(groups.held.size === 0
+      ? {}
+      : { heldGroups: config.groups.map((g) => g.label).filter((l) => groups.held.has(l)) }),
     ...(config.contributionsElsewhere && collected.elsewhere !== undefined
       ? { elsewhere: elsewhereDays(collected.elsewhere) }
       : {}),

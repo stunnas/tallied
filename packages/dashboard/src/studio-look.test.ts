@@ -26,7 +26,7 @@ describe("readLook", () => {
 
   test("refuses a file core's reader refuses, without echoing it", () => {
     const read = readLook(
-      '{"schemaVersion":"0.12.0","login":"<script>"}',
+      '{"schemaVersion":"0.13.0","login":"<script>"}',
       page("https://stats.example.com/dashboard/"),
     );
     expect(read).toEqual({

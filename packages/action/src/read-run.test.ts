@@ -196,10 +196,12 @@ describe("readRun and a group whose only active repo is private", () => {
     if (!held.ok) throw new Error(held.problems.join("\n"));
     expect(held.changes).toContainEqual({ kind: "private-group", path: "/groups/0" });
     expect(clientRows(held)).toEqual([]);
+    expect(fileOf(held).heldGroups).toEqual(["Client"]);
     expect(held.summary).toContain("/groups/0: a group whose only active repo is private");
     const now = await run(groups, { approved, activity: activity(), fingerprint: key, approveWidening: true });
     if (!now.ok) throw new Error(now.problems.join("\n"));
     expect(clientRows(now)).toHaveLength(1);
+    expect(fileOf(now).heldGroups).toBeUndefined();
     const settings = fileOf(now).settings;
     expect(settings.privateGroups).toEqual([{ label: "Client", fingerprint: key?.("Client", PRIVATE_ID) }]);
     expect(now.files[0]?.text).not.toContain(PRIVATE_ID);
@@ -221,6 +223,7 @@ describe("readRun and a group whose only active repo is private", () => {
     if (!result.ok) throw new Error(result.problems.join("\n"));
     expect(clientRows(result)).toEqual([]);
     expect(fileOf(result).settings.privateGroups).toEqual([]);
+    expect(fileOf(result).heldGroups).toEqual(["Client"]);
     expect(result.summary).toContain(withoutKeySummary(["/groups/0"]));
     expect(result.summary).toContain("TALLIED_FINGERPRINT_KEY");
     expect(result.summary).not.toContain("nothing is waiting");

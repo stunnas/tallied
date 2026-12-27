@@ -145,7 +145,30 @@ describe("a held group in the data file", () => {
     expect(file.days.filter((row) => row.group === "Client")).toEqual([]);
     expect(file.days.find((row) => row.date === "2026-11-03" && row.group === null)?.commits).toBe(3);
     expect(file.settings.privateGroups).toEqual([]);
+    expect(file.heldGroups).toEqual(["Client"]);
     expect(checkShape(input, config(), file)).toEqual([]);
+  });
+
+  test("names no held group when none waits, so the field is left out", () => {
+    const file = publish(collected(REPOS, DAYS), config(), undefined, {
+      published: [{ label: "Client", fingerprint: "00000000000000b2" }],
+      held: new Set(),
+    });
+    expect("heldGroups" in file).toBe(false);
+  });
+
+  test("the leak test stops a held group the rule doesn't hold", () => {
+    const input = collected(REPOS, DAYS);
+    const held = publish(input, config(), undefined, { published: [], held: new Set(["Client"]) });
+    // Studio has an active public repo, so the rule never holds it; naming it would claim what isn't so.
+    expect(checkShape(input, config(), { ...held, heldGroups: ["Studio", "Client"] }).map((v) => v.rule)).toEqual([
+      "private-group-not-approved",
+    ]);
+    // Client approved on this run publishes, so it may not be named as held either.
+    const onThisRun = { approved: [], approve: true, fingerprint };
+    expect(checkShape(input, config(), held, "tallied.json", onThisRun).map((v) => v.rule)).toEqual([
+      "private-group-not-approved",
+    ]);
   });
 
   test("published once approved, with its fingerprint and never its ID", () => {

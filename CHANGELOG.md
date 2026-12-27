@@ -9,6 +9,21 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.20.0
+
+### Added
+
+- `tallied.json` names the groups a run held for approval, because each one's only active repo is private, in a new
+  `heldGroups` list, present only when the run held one, so the dashboard can say which groups wait. It tells a reader
+  that such a group has private activity and nothing else active, which its missing rows already hinted at. The leak
+  test stops a file whose `heldGroups` names a group its own copy of the rule doesn't hold
+
+### Update
+
+- In the same change as the new pin, set `schemaVersion` in `tallied.yml` to `0.13.0`: the data file gains a field,
+  so the first run after the update can't read the last publish and waits for you. Then start one run of the workflow
+  by hand with "Approve waiting changes" ticked; later runs publish as before
+
 ## v0.19.0
 
 ### Added
