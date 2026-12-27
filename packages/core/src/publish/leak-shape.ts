@@ -33,7 +33,8 @@ export type ShapeRule =
   | "language-not-known"
   | "visibility-not-public"
   | "id-not-public"
-  | "private-group-not-approved";
+  | "private-group-not-approved"
+  | "held-group-not-held";
 
 export interface ShapeViolation {
   readonly rule: ShapeRule;
@@ -175,10 +176,10 @@ export function checkShape(
   const allowedRecords = new Set(allowed.values());
   if (
     file.days.some((row) => row.group !== null && waits(row.group)) ||
-    recorded.some((record) => !allowedRecords.has(record)) ||
-    (file.heldGroups ?? []).some((label) => !waits(label))
+    recorded.some((record) => !allowedRecords.has(record))
   ) {
     add("private-group-not-approved");
   }
+  if ((file.heldGroups ?? []).some((label) => !waits(label))) add("held-group-not-held");
   return violations;
 }

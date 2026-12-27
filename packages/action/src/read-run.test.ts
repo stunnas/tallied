@@ -212,6 +212,7 @@ describe("readRun and a group whose only active repo is private", () => {
     const other = await run(groups, { approved: settings, activity: activity("R_kgDOother1"), fingerprint: key });
     expect(other.ok && other.changes).toEqual([{ kind: "private-group", path: "/groups/0" }]);
     expect(clientRows(other)).toEqual([]);
+    expect(fileOf(other).heldGroups).toEqual(["Client"]);
   });
 
   test("without the key it waits even on an approved run, and the summary says to add the secret", async () => {

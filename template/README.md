@@ -235,7 +235,8 @@ These changes wait for your approval:
   "Private work" lists the few cases that don't wait). Activity decides it, so a group can start waiting when its public
   repos go quiet. Until you approve, the group is listed with no figures. Approving it needs the environment secret
   `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming the group's only active one waits again. The run's
-  job summary lists such a group, and `tallied.json` names it in `heldGroups` until you approve it.
+  job summary lists such a group, and `tallied.json` names it in `heldGroups` until you approve it; the dashboard's
+  Overview doesn't show it yet.
 
 The full list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo.
 

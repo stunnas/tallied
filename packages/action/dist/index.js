@@ -30951,9 +30951,11 @@ ${approval.fingerprint(group.label, only.id)}`;
   const recorded = file.settings.privateGroups.map((g) => `${g.label}
 ${g.fingerprint}`);
   const allowedRecords = new Set(allowed.values());
-  if (file.days.some((row) => row.group !== null && waits(row.group)) || recorded.some((record) => !allowedRecords.has(record)) || (file.heldGroups ?? []).some((label) => !waits(label))) {
+  if (file.days.some((row) => row.group !== null && waits(row.group)) || recorded.some((record) => !allowedRecords.has(record))) {
     add("private-group-not-approved");
   }
+  if ((file.heldGroups ?? []).some((label) => !waits(label)))
+    add("held-group-not-held");
   return violations;
 }
 // packages/core/src/schema/data-file.ts
@@ -31511,6 +31513,7 @@ function exposureOf(collected, config) {
 function publish(collected, config, last, groups = { published: [], held: new Set }) {
   const exposure = exposureOf(collected, config);
   const visibility = visibilityChanges(collected, exposure, last);
+  const heldGroups = config.groups.map((g) => g.label).filter((label) => groups.held.has(label));
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
   const reposById = new Map(collected.repos.map((r) => [r.id, r]));
   const dayOf = dayFormatter(collected.timezone);
@@ -31595,7 +31598,7 @@ function publish(collected, config, last, groups = { published: [], held: new Se
     repoDays,
     ...collected.followers === undefined ? {} : { followers: collected.followers },
     ...visibility === undefined ? {} : { visibility },
-    ...groups.held.size === 0 ? {} : { heldGroups: config.groups.map((g) => g.label).filter((l) => groups.held.has(l)) },
+    ...heldGroups.length === 0 ? {} : { heldGroups },
     ...config.contributionsElsewhere && collected.elsewhere !== undefined ? { elsewhere: elsewhereDays(collected.elsewhere) } : {}
   };
   if (config.private.showCount) {

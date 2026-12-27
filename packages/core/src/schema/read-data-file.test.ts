@@ -545,7 +545,7 @@ describe("readDataFile holds the approved settings to the config's rules", () =>
     expect(issuesOf(read({ ...file, settings, heldGroups: ["Personal"] }))).toEqual([
       { path: "/heldGroups/0", message: "names a group settings.privateGroups records as published" },
     ]);
-    expect(read({ ...file, settings, heldGroups: [] }).ok).toBe(false);
+    expect(paths({ ...file, settings, heldGroups: [] })).toEqual(["/heldGroups"]);
   });
 
   test("a private-repo count while showCount is off", () => {

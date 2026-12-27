@@ -17,7 +17,7 @@
 // private repos no source reads) are published only once approved (contributionsElsewhere), by UTC day, counts only.
 // Repos whose visibility changed since the last publish are listed as visibility.ts says. A group whose only active repo
 // is private and waits for approval (private-groups.ts) is listed in the settings but gets no daily rows, and is named
-// in heldGroups, so the owner's dashboard can say it waits.
+// in heldGroups, for a dashboard to say it waits.
 
 import { type DaySessions, emptySessionLengths, sessionsByDate } from "../commits/commit-style.ts";
 import { dayFormatter } from "../dates/day.ts";
@@ -82,6 +82,7 @@ export function publish(
 ): DataFile {
   const exposure = exposureOf(collected, config);
   const visibility = visibilityChanges(collected, exposure, last);
+  const heldGroups = config.groups.map((g) => g.label).filter((label) => groups.held.has(label));
   const groupsOf = new Map(collected.repos.map((r) => [r.id, new Set(r.groups)]));
   const reposById = new Map(collected.repos.map((r) => [r.id, r]));
   const dayOf = dayFormatter(collected.timezone);
@@ -177,9 +178,7 @@ export function publish(
     repoDays,
     ...(collected.followers === undefined ? {} : { followers: collected.followers }),
     ...(visibility === undefined ? {} : { visibility }),
-    ...(groups.held.size === 0
-      ? {}
-      : { heldGroups: config.groups.map((g) => g.label).filter((l) => groups.held.has(l)) }),
+    ...(heldGroups.length === 0 ? {} : { heldGroups }),
     ...(config.contributionsElsewhere && collected.elsewhere !== undefined
       ? { elsewhere: elsewhereDays(collected.elsewhere) }
       : {}),

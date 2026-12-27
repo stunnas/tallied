@@ -14,7 +14,8 @@ by `bun run release` from its commits.
 ### Added
 
 - `tallied.json` names the groups a run held for approval, because each one's only active repo is private, in a new
-  `heldGroups` list, present only when the run held one, so the dashboard can say which groups wait. It tells a reader
+  `heldGroups` list, present only when the run held one, for a dashboard to say which groups wait (Tallied's own
+  doesn't show it yet). It tells a reader
   that such a group has private activity and nothing else active, which its missing rows already hinted at. The leak
   test stops a file whose `heldGroups` names a group its own copy of the rule doesn't hold
 
