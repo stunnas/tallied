@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readDataFile } from "../schema/read-data-file.ts";
 import { checkShape } from "./leak-shape.ts";
 import { type Fingerprint, gateGroups, soleRepoGroups } from "./private-groups.ts";
 import { publish } from "./publish.ts";
@@ -145,7 +146,41 @@ describe("a held group in the data file", () => {
     expect(file.days.filter((row) => row.group === "Client")).toEqual([]);
     expect(file.days.find((row) => row.date === "2026-11-03" && row.group === null)?.commits).toBe(3);
     expect(file.settings.privateGroups).toEqual([]);
+    expect(file.heldGroups).toEqual(["Client"]);
     expect(checkShape(input, config(), file)).toEqual([]);
+    // The next run's baseline and the dashboard read it back with the reader.
+    expect(readDataFile(JSON.stringify(file)).ok).toBe(true);
+  });
+
+  test("names no held group when none waits, so the field is left out", () => {
+    const file = publish(collected(REPOS, DAYS), config(), undefined, {
+      published: [{ label: "Client", fingerprint: "00000000000000b2" }],
+      held: new Set(),
+    });
+    expect("heldGroups" in file).toBe(false);
+  });
+
+  test("the leak test stops a held group the rule doesn't hold", () => {
+    const input = collected(REPOS, DAYS);
+    const held = publish(input, config(), undefined, { published: [], held: new Set(["Client"]) });
+    // Studio has an active public repo, so the rule never holds it; naming it would claim what isn't so.
+    expect(checkShape(input, config(), { ...held, heldGroups: ["Studio", "Client"] }).map((v) => v.rule)).toEqual([
+      "held-group-not-held",
+    ]);
+    // Client approved on this run publishes, so it may not be named as held either.
+    const onThisRun = { approved: [], approve: true, fingerprint };
+    expect(checkShape(input, config(), held, "tallied.json", onThisRun).map((v) => v.rule)).toEqual([
+      "held-group-not-held",
+    ]);
+  });
+
+  test("names held groups in tallied.yml's order, whatever order the gate gave them in", () => {
+    const quiet = [day("2026-11-02", ID.pub, 0), day("2026-11-02", ID.p1, 2), day("2026-11-03", ID.p2, 3)];
+    const file = publish(collected(REPOS, quiet), config(), undefined, {
+      published: [],
+      held: new Set(["Client", "Studio"]),
+    });
+    expect(file.heldGroups).toEqual(["Studio", "Client"]);
   });
 
   test("published once approved, with its fingerprint and never its ID", () => {
@@ -187,7 +222,11 @@ describe("a held group in the data file", () => {
       held: new Set(["Client"]),
     });
     const onThisRun = { approved: [], approve: true, fingerprint };
-    expect(checkShape(input, config(), forged, "tallied.json", onThisRun)).toHaveLength(1);
+    // Client is approved on this run, so naming it as held is stopped too.
+    expect(checkShape(input, config(), forged, "tallied.json", onThisRun).map((v) => v.rule)).toEqual([
+      "private-group-not-approved",
+      "held-group-not-held",
+    ]);
   });
 
   test("the leak test's own copy leaves out what the gate does, and stops an anonymous row below everything", () => {

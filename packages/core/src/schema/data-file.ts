@@ -341,6 +341,14 @@ export const DataFileSchema = Type.Object(
         },
       ),
     ),
+    heldGroups: Type.Optional(
+      Type.Array(GroupLabel, {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          "The groups this run held for approval, by label, because each one's only active repo is private: they're listed in settings.groups with no daily rows until the owner approves. Present only when the run held one.",
+      }),
+    ),
     elsewhere: Type.Optional(
       Type.Array(
         Type.Object(

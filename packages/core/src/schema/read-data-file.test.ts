@@ -31,7 +31,7 @@ const REPO_ID = "R_kgDOAbCdEf";
 
 function sample(): DataFile {
   return {
-    schemaVersion: "0.12.0",
+    schemaVersion: "0.13.0",
     generatedAt: "2026-12-01T06:00:00Z",
     timezone: "Europe/Berlin",
     timezoneSet: true,
@@ -119,12 +119,12 @@ describe("readDataFile refuses a damaged or tampered file", () => {
     ["a number", "42"],
   ])("JSON that isn't an object: %s", (_, text) => {
     expect(issuesOf(readDataFile(text))).toEqual([
-      { path: "/schemaVersion", message: "is missing or not a version such as 0.12.0" },
+      { path: "/schemaVersion", message: "is missing or not a version such as 0.13.0" },
     ]);
   });
 
   test("deep nesting, as a problem rather than a crash", () => {
-    const deep = `{"schemaVersion":"0.12.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
+    const deep = `{"schemaVersion":"0.13.0","days":${"[".repeat(100_000)}${"]".repeat(100_000)}}`;
     expect(issuesOf(readDataFile(deep)).length).toBeGreaterThan(0);
   });
 
@@ -144,9 +144,9 @@ describe("readDataFile refuses a damaged or tampered file", () => {
   });
 
   test.each([
-    ["missing", undefined, "is missing or not a version such as 0.12.0", "invalid"],
-    ["newer", "0.13.0", "is newer than this version of Tallied reads (0.12.0)", "newer"],
-    ["older", "0.0.9", "is older than this version of Tallied reads (0.12.0)", "older"],
+    ["missing", undefined, "is missing or not a version such as 0.13.0", "invalid"],
+    ["newer", "0.14.0", "is newer than this version of Tallied reads (0.13.0)", "newer"],
+    ["older", "0.0.9", "is older than this version of Tallied reads (0.13.0)", "older"],
   ])("a schemaVersion that's %s, with how it compares", (_, schemaVersion, message, version) => {
     const result = read({ ...sample(), schemaVersion });
     expect(issuesOf(result)).toEqual([{ path: "/schemaVersion", message }]);
@@ -530,6 +530,22 @@ describe("readDataFile holds the approved settings to the config's rules", () =>
     expect(issuesOf(read({ ...file, settings }))).toEqual([
       { path: "/settings/privateGroups/0/label", message: "names no group in settings.groups" },
     ]);
+  });
+
+  test("held groups: a label listed twice, one no group has, and one the settings record as published", () => {
+    const file = sample();
+    const settings = { ...file.settings, groups: [{ label: "Personal" }, { label: "Side" }] };
+    expect(read({ ...file, settings, heldGroups: ["Side"] }).ok).toBe(true);
+    expect(issuesOf(read({ ...file, settings, heldGroups: ["Side", "Side"] }))).toEqual([
+      { path: "/heldGroups/1", message: "repeats another held group's label" },
+    ]);
+    expect(issuesOf(read({ ...file, settings, heldGroups: ["Client"] }))).toEqual([
+      { path: "/heldGroups/0", message: "names no group in settings.groups" },
+    ]);
+    expect(issuesOf(read({ ...file, settings, heldGroups: ["Personal"] }))).toEqual([
+      { path: "/heldGroups/0", message: "names a group settings.privateGroups records as published" },
+    ]);
+    expect(paths({ ...file, settings, heldGroups: [] })).toEqual(["/heldGroups"]);
   });
 
   test("a private-repo count while showCount is off", () => {
