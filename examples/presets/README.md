@@ -1,6 +1,6 @@
 # Presets
 
-The profile card in each of the 12 presets, pinned to light and to dark. Any preset works with any layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's light or dark setting instead, as the examples on the other pages do.
+The profile card in each of the 12 presets, pinned to light and to dark. Any preset works with any layout, so the layouts take turns here; [Presets in one layout](../same-layout/README.md) compares them like for like. Left to its default, `mode: auto`, a card follows the reader's light or dark setting instead, as the examples on the layouts and languages pages do.
 
 - [Signal](#signal)
 - [Instrument](#instrument)

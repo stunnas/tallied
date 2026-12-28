@@ -1,8 +1,8 @@
-// The examples gallery's cards: every card in each layout, every preset in light and dark, and the language options,
-// drawn from the made-up figures in figures.ts at both widths, in the folders pages.ts gives each a page. The trophies
-// are in trophies.ts. pages.ts's renderGallery() draws it all; scripts/examples.ts writes it into the repo's examples/
-// folder, and gallery.test.ts fails when that folder differs, so a change to how cards look updates the gallery in the
-// same PR (bun run examples).
+// The examples gallery's cards: every card in each layout, every preset in light and dark, the presets again in one
+// layout, and the language options, drawn from the made-up figures in figures.ts at both widths, in the folders
+// pages.ts gives each a page. The trophies are in trophies.ts. pages.ts's renderGallery() draws it all;
+// scripts/examples.ts writes it into the repo's examples/ folder, and gallery.test.ts fails when that folder differs, so
+// a change to how cards look updates the gallery in the same PR (bun run examples).
 
 import { CARD_LAYOUTS, CARD_WIDTHS, type CardLayout, type CardLook, type CardSpec } from "../card/render.tsx";
 import { CARD_MODES, PRESETS, type Preset } from "../card/theme.ts";
@@ -86,7 +86,7 @@ export interface Example {
 }
 
 /** The folders under examples/ the cards go in, each with its own page (README.md, pages.ts). */
-export const CARD_FOLDERS = ["layouts", "presets", "languages"] as const;
+export const CARD_FOLDERS = ["layouts", "presets", "same-layout", "languages"] as const;
 export type CardFolder = (typeof CARD_FOLDERS)[number];
 
 export interface Section {
@@ -147,6 +147,12 @@ export function settingsOf(look: Omit<CardLook, "width">): string {
 /** The modes a card can be fixed in: every mode but `auto`, which follows the reader. */
 const FIXED_MODES = CARD_MODES.filter((mode) => mode !== "auto");
 
+/**
+ * The layout the same-layout examples share: `tallied.yml`'s default. A few presets are drawn in it in presets/ too;
+ * they're drawn again so the folder is complete.
+ */
+const SAME_LAYOUT: CardLayout = "signal";
+
 /** Every section of the gallery, in order. */
 export function gallerySections(): readonly Section[] {
   const layouts: Section[] = CARD_LAYOUTS.map((layout) => {
@@ -167,27 +173,38 @@ export function gallerySections(): readonly Section[] {
   });
 
   const profile = card("profile");
+  /** The profile card in one preset, in light and in dark. */
+  const presetPair = (folder: CardFolder, preset: Preset, layout: CardLayout): Example[] =>
+    FIXED_MODES.map((mode) => {
+      const look = { layout, preset, mode };
+      return {
+        group: displayName(preset),
+        caption: displayName(mode),
+        yaml: settingsOf(look),
+        label: `Profile card, ${displayName(preset)} preset, ${displayName(layout)} layout, ${mode}`,
+        path: `${folder}/${preset}/${mode}`,
+        card: profile,
+        look,
+      };
+    });
   const presets: Section = {
     folder: "presets",
     intro:
       `The profile card in each of the ${PRESETS.length} presets, pinned to light and to dark. Any preset works with ` +
-      "any layout, so the layouts take turns here. Left to its default, `mode: auto`, a card follows the reader's " +
-      "light or dark setting instead, as the examples on the other pages do.",
-    examples: PRESETS.flatMap((preset: Preset, i) => {
-      const layout = CARD_LAYOUTS[i % CARD_LAYOUTS.length] ?? "signal";
-      return FIXED_MODES.map((mode) => {
-        const look = { layout, preset, mode };
-        return {
-          group: displayName(preset),
-          caption: displayName(mode),
-          yaml: settingsOf(look),
-          label: `Profile card, ${displayName(preset)} preset, ${displayName(layout)} layout, ${mode}`,
-          path: `${"presets" satisfies CardFolder}/${preset}/${mode}`,
-          card: profile,
-          look,
-        };
-      });
-    }),
+      "any layout, so the layouts take turns here; [Presets in one layout](../same-layout/README.md) compares them " +
+      "like for like. Left to its default, `mode: auto`, a card follows the reader's " +
+      "light or dark setting instead, as the examples on the layouts and languages pages do.",
+    examples: PRESETS.flatMap((preset, i) =>
+      presetPair("presets", preset, CARD_LAYOUTS[i % CARD_LAYOUTS.length] ?? "signal"),
+    ),
+  };
+  const sameLayout: Section = {
+    folder: "same-layout",
+    intro:
+      `The profile card in each of the ${PRESETS.length} presets again, pinned to light and to dark, all in the ` +
+      `${displayName(SAME_LAYOUT)} layout, so they compare like for like. [Presets](../presets/README.md) shows ` +
+      "them across the layouts.",
+    examples: PRESETS.flatMap((preset) => presetPair("same-layout", preset, SAME_LAYOUT)),
   };
 
   const languages = card("languages");
@@ -229,7 +246,7 @@ export function gallerySections(): readonly Section[] {
     ],
   };
 
-  return [...layouts, presets, languageOptions];
+  return [...layouts, presets, sameLayout, languageOptions];
 }
 
 /** Each file the gallery draws, by its path under examples/, with its spec. */

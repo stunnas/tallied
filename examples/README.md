@@ -4,8 +4,8 @@ What Tallied's cards and trophies look like, in every layout, preset and option.
 they show no one's real activity: one invented year, the same on every card. Commit totals skip merge commits,
 while the charts of commits by hour and weekday include them, as on real cards.
 
-The layouts, presets and languages pages show every example, wide and narrow, with the `tallied.yml` lines that
-give each look; the Tallied README's ["Make it yours"](../README.md#make-it-yours) explains each setting.
+The pages for layouts, presets and languages show every example, wide and narrow, with the `tallied.yml` lines
+that give each look; the Tallied README's ["Make it yours"](../README.md#make-it-yours) explains each setting.
 
 ## Layouts
 
@@ -17,11 +17,19 @@ The Rhythm card, in order: Signal, Instrument, Ledger.
 
 ## Presets
 
-The profile card in every preset, in light and in dark. [See all presets](presets/README.md).
+The profile card in every preset, in light and in dark, the layouts taking turns. [See all presets](presets/README.md).
 
 <img src="presets/synthwave/dark-narrow.svg" alt="Profile card, Synthwave preset, Signal layout, dark, narrow (410 px). @example, past year: 1,284 commits (merge commits skipped), 88 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named)." dir="auto" align="top"> <img src="presets/forest/light-narrow.svg" alt="Profile card, Forest preset, Signal layout, light, narrow (410 px). @example, past year: 1,284 commits (merge commits skipped), 88 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named)." dir="auto" align="top"> <img src="presets/monochrome/dark-narrow.svg" alt="Profile card, Monochrome preset, Signal layout, dark, narrow (410 px). @example, past year: 1,284 commits (merge commits skipped), 88 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named)." dir="auto" align="top"> <img src="presets/signal/light-narrow.svg" alt="Profile card, Signal preset, Signal layout, light, narrow (410 px). @example, past year: 1,284 commits (merge commits skipped), 88 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named)." dir="auto" align="top">
 
 In order: Synthwave dark, Forest light, Monochrome dark, Signal light, all in the Signal layout.
+
+## Presets in one layout
+
+The same profile card in every preset, all in one layout, to compare presets like for like. [See all presets in one layout](same-layout/README.md).
+
+<img src="same-layout/deep-sea/dark-narrow.svg" alt="Profile card, Deep Sea preset, Signal layout, dark, narrow (410 px). @example, past year: 1,284 commits (merge commits skipped), 88 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named)." dir="auto" align="top"> <img src="same-layout/bubblegum/light-narrow.svg" alt="Profile card, Bubblegum preset, Signal layout, light, narrow (410 px). @example, past year: 1,284 commits (merge commits skipped), 88 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named)." dir="auto" align="top"> <img src="same-layout/ember/dark-narrow.svg" alt="Profile card, Ember preset, Signal layout, dark, narrow (410 px). @example, past year: 1,284 commits (merge commits skipped), 88 PRs merged, 141 reviews, 23-day streak. Languages: TypeScript 46%, Rust 21%, Go 12%, Python™ 9%, Other 12%. Trophies: Night Owl, Every Day of the Week, Full Tally. 12 repos, 3 of them private (counted, not named)." dir="auto" align="top">
+
+In order: Deep Sea dark, Bubblegum light, Ember dark, all in the Signal layout.
 
 ## Language colors and marks
 
