@@ -146,14 +146,17 @@ export const ScheduleHour = Type.Integer({
   maximum: 23,
   description: `The hour of the day, 0 to 23 in your timezone, from which a scheduled run publishes, once a day; a workflow that wakes every hour publishes at the first wake after it, within three hours of it. Default ${DEFAULTS.scheduleHour}.`,
 });
+/** The numbers languages.top and languages.minShare take, for the schema and for Settings' fields. */
+export const LANGUAGES_TOP_RANGE = { min: 3, max: 8 } as const;
+export const LANGUAGES_MIN_SHARE_RANGE = { min: 0, max: 0.2 } as const;
 export const LanguagesTop = Type.Integer({
-  minimum: 3,
-  maximum: 8,
+  minimum: LANGUAGES_TOP_RANGE.min,
+  maximum: LANGUAGES_TOP_RANGE.max,
   description: `Languages shown before Other. Default ${DEFAULTS.languagesTop}.`,
 });
 export const LanguagesMinShare = Type.Number({
-  minimum: 0,
-  maximum: 0.2,
+  minimum: LANGUAGES_MIN_SHARE_RANGE.min,
+  maximum: LANGUAGES_MIN_SHARE_RANGE.max,
   description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`,
 });
 /** The most languages languages.hide may list. */

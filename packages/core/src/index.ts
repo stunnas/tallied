@@ -167,6 +167,8 @@ export {
   type ConfigGroup,
   ConfigSchema,
   DEFAULTS,
+  LANGUAGES_MIN_SHARE_RANGE,
+  LANGUAGES_TOP_RANGE,
   MAX_HIDDEN_LANGUAGES,
   MAX_SCOPED_CARDS,
   type ResolvedConfig,
