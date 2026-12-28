@@ -14,9 +14,10 @@
 //   what the run publishes now, a published anonymous row removed, and a published owner, named repo or first-review
 //   times taken off.
 //
-// - Languages: a language hidden shows less, one shown again shows more, and Languages before Other or the smallest
-//   share named, moved so the cards name more or fewer languages, shows more or less. None waits: tallied.json keeps
-//   every language, so these change only what the cards and the dashboard name.
+// - Languages: a language hidden shows less and one shown again shows more; Languages before Other shows more or less
+//   where the cards then name more or fewer languages (past the 4 they have room for, none); and the smallest share
+//   named shows more lowered and less raised. None waits: tallied.json keeps every language, so these change only what
+//   the cards and the dashboard name.
 //
 // Lines in shared commits, the time zone and the publishing hour get none: they change how or when your own work is
 // counted, not what's shown. Each mark names its setting by place, as Settings names it, never by a node ID or a
@@ -25,7 +26,6 @@ import {
   ANONYMOUS_SHOW_LEVELS,
   type AnonymousShowLevel,
   type ApprovedSettings,
-  CARD_LANGUAGES,
   narrowToApproved,
   type ResolvedConfig,
   type WideningChange,
@@ -34,7 +34,7 @@ import {
 
 import type { Draft } from "./settings-draft.ts";
 import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
-import { percentText } from "./settings-languages.ts";
+import { namedCount, percentText } from "./settings-languages.ts";
 import { ownerKey } from "./settings-names.ts";
 
 export type MarkKind = "waits" | "more" | "less";
@@ -82,8 +82,9 @@ export interface Mark {
   /** The anonymous row's number a row's mark is for, so Privacy can mark that row alone. */
   readonly number?: number;
   /**
-   * The owner's login, in lower case, the named repo's node ID or the hidden language's name a mark is for, so Names and reviews can mark that
-   * one alone; never in the mark's words, which Save's PR text shows.
+   * The owner's login, in lower case, the named repo's node ID or the hidden language's name a mark is for, so Names
+   * and reviews or Languages can mark that one alone. A login or a node ID is never in the mark's words, which Save's
+   * PR text shows; a language's name may be, as tallied.json publishes it.
    */
   readonly item?: string;
 }
@@ -257,33 +258,25 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
 }
 
 /**
- * The Languages section's marks: each language hidden or shown again, by its name, which tallied.json publishes, and
- * Languages before Other or the smallest share named where the cards then name more or fewer languages. Languages
- * before Other past CARD_LANGUAGES names no more, as the cards have room for no more, so moving it there gets no mark.
+ * The Languages section's marks: each language hidden or shown again, by its name, which tallied.json publishes;
+ * Languages before Other where the cards then name more or fewer languages (past CARD_LANGUAGES they name no more, as
+ * they have room for no more, so moving it there gets no mark); and the smallest share named, lowered or raised, by
+ * the setting alone, since what it changes depends on the next run's figures.
  */
 export function languageMarks(opened: ResolvedConfig["languages"], draft: ResolvedConfig["languages"]): Mark[] {
   const marks: Mark[] = [];
-  const named = (top: number) => Math.min(top, CARD_LANGUAGES);
-  if (named(opened.top) !== named(draft.top))
-    marks.push(
-      named(draft.top) > named(opened.top)
-        ? {
-            kind: "more",
-            setting: "languages-top",
-            text: `${NAMES.languagesTop}: ${draft.top}, the cards name ${named(draft.top)}`,
-          }
-        : {
-            kind: "less",
-            setting: "languages-top",
-            text: `${NAMES.languagesTop}: ${draft.top}, the cards name ${named(draft.top)}`,
-          },
-    );
+  if (namedCount(opened.top) !== namedCount(draft.top))
+    marks.push({
+      kind: namedCount(draft.top) > namedCount(opened.top) ? "more" : "less",
+      setting: "languages-top",
+      text: `${NAMES.languagesTop}: ${draft.top}, the cards name ${namedCount(draft.top)}`,
+    });
   if (opened.minShare !== draft.minShare) {
     const text = `${NAMES.languagesMinShare}: ${percentText(opened.minShare)} to ${percentText(draft.minShare)}`;
     marks.push(
       draft.minShare < opened.minShare
-        ? { kind: "more", setting: "languages-min-share", text: `${text}, smaller languages named` }
-        : { kind: "less", setting: "languages-min-share", text: `${text}, more go to Other` },
+        ? { kind: "more", setting: "languages-min-share", text: `${text}, smaller languages may be named` }
+        : { kind: "less", setting: "languages-min-share", text: `${text}, more may go to Other` },
     );
   }
   for (const name of new Set(draft.hide))

@@ -5,15 +5,16 @@
 // show. Signed out, what cards/look.json publishes, read-only. Hiding a language changes only the cards and the
 // dashboard: tallied.json keeps every language, so nothing here waits for approval.
 
-import type { DataFile } from "@tallied/core";
-import { type ReactNode, useState } from "react";
-import { BUTTON, FIELD, LABEL } from "./classes.ts";
+import type { DataFile, Issue } from "@tallied/core";
+import { type ReactNode, useId, useRef, useState } from "react";
+import { BUTTON } from "./classes.ts";
 import type { Shown } from "./settings-draft.ts";
 import { NAMES, plural } from "./settings-labels.ts";
 import {
   CARD_LANGUAGES_NOTE,
   cardNames,
   hiddenElsewhere,
+  hideEdits,
   type LanguageRow,
   type LanguageSettings,
   LIST_TOP,
@@ -23,15 +24,16 @@ import {
   parseWhole,
   percentText,
   previewNote,
+  SHARE_RANGE,
   shareText,
+  showEdits,
+  TOP_RANGE,
   type YearLanguage,
 } from "./settings-languages.ts";
 import { Marks } from "./settings-mark.tsx";
 import { kindsFor } from "./settings-marks.ts";
+import { NumberField } from "./settings-number-field.tsx";
 import { describedBy, Lead, type Marking, MarksFor, NOT_PUBLISHED, type OnEdit, Row } from "./settings-sections.tsx";
-
-/** The hidden languages' place in tallied.yml, which edits go by. */
-const HIDE = ["languages", "hide"] as const;
 
 export function Languages({
   shown,
@@ -41,6 +43,7 @@ export function Languages({
   onEdit,
   marking,
   problem,
+  issues,
 }: {
   readonly shown: Shown;
   readonly file: DataFile;
@@ -50,8 +53,10 @@ export function Languages({
   readonly opened: LanguageSettings | undefined;
   readonly onEdit: OnEdit;
   readonly marking: Marking;
-  /** Why cards/look.json couldn't be read, signed out, or undefined. */
+  /** Why cards/look.json couldn't be read, signed out, or undefined while it's still being read. */
   readonly problem: string | undefined;
+  /** The draft's problems the run would refuse; none signed out. */
+  readonly issues: readonly Issue[];
 }) {
   const settings = shown.languages;
   if (settings === undefined)
@@ -59,18 +64,30 @@ export function Languages({
       <>
         <Lead>The languages this site's cards name, as its last publish says.</Lead>
         <p className="border-t border-border py-5 type-caption text-muted">
-          {NOT_PUBLISHED}: {problem ?? "cards/look.json couldn't be read."}
+          {problem === undefined ? "Reading cards/look.json" : `${NOT_PUBLISHED}: ${problem}`}
         </p>
       </>
     );
-  const rows = languageRows(year, settings, shown.editable ? opened?.hide : undefined);
+  const rows = languageRows(year, settings, shown.editable ? opened?.hide : undefined, cardNames(file, settings));
   if (!shown.editable) return <Published settings={settings} rows={rows} />;
-  return <Editing settings={settings} rows={rows} year={year} file={file} onEdit={onEdit} marking={marking} />;
+  return (
+    <Editing
+      settings={settings}
+      rows={rows}
+      year={year}
+      file={file}
+      issues={issues}
+      onEdit={onEdit}
+      marking={marking}
+    />
+  );
 }
 
 /** Signed out: what cards/look.json says the cards name, read-only. */
 function Published({ settings, rows }: { readonly settings: LanguageSettings; readonly rows: readonly LanguageRow[] }) {
-  const largest = rows[0]?.share ?? 0;
+  // A hidden language is left out, as the cards and the dashboard leave it out; the bars are against the largest listed.
+  const listed = rows.filter((row) => row.place !== "hidden").slice(0, LIST_TOP);
+  const largest = listed[0]?.share ?? 0;
   return (
     <>
       <Lead>
@@ -78,10 +95,10 @@ function Published({ settings, rows }: { readonly settings: LanguageSettings; re
         {percentText(settings.minShare)} of lines changed.
       </Lead>
       <ul aria-label="Languages" className="flex flex-col">
-        {rows.slice(0, LIST_TOP).map((row) => (
+        {listed.map((row) => (
           <li
             key={row.name}
-            className="grid grid-cols-[minmax(0,calc(var(--spacing-10)*2))_minmax(0,1fr)_var(--spacing-9)] items-center gap-5 border-t border-border py-4"
+            className="grid grid-cols-[minmax(0,var(--container-language-name))_minmax(0,1fr)_var(--spacing-9)] items-center gap-5 border-t border-border py-4"
           >
             <span className="type-label">{row.name}</span>
             <span className="flex min-w-0 flex-col gap-2">
@@ -109,10 +126,13 @@ function Editing({
   rows,
   year,
   file,
+  issues,
   onEdit,
   marking,
 }: {
   readonly settings: LanguageSettings;
+  /** The draft's problems the run would refuse, so a field the run refuses says so. */
+  readonly issues: readonly Issue[];
   readonly rows: readonly LanguageRow[];
   readonly year: readonly YearLanguage[];
   readonly file: DataFile;
@@ -123,16 +143,18 @@ function Editing({
   const largest = rows[0]?.share ?? 0;
   const listed = all ? rows : rows.slice(0, LIST_TOP);
   const elsewhere = hiddenElsewhere(year, settings.hide);
-  /** Hides a language: added at the end of tallied.yml's list. */
-  const hide = (name: string) => onEdit([{ path: [...HIDE, settings.hide.length], value: name }]);
-  /** Shows a language again: every place tallied.yml lists it, the last first so each place stays where it was. */
-  const show = (name: string) =>
-    onEdit(
-      settings.hide
-        .flatMap((each, i) => (each === name ? [i] : []))
-        .reverse()
-        .map((i) => ({ path: [...HIDE, i] })),
-    );
+  const hide = (name: string) => onEdit(hideEdits(settings.hide, name));
+  const show = (name: string) => onEdit(showEdits(settings.hide, name));
+  const refused = (key: string) =>
+    issues.some((issue) => issue.path === `/languages/${key}` || issue.path.startsWith(`/languages/${key}/`));
+  // Stop hiding takes its own row away, so focus moves on first: to the next Stop hiding, the one before, or the preview.
+  const stops = useRef(new Map<string, HTMLButtonElement>());
+  const previewBox = useRef<HTMLElement>(null);
+  const stopHiding = (name: string, i: number) => {
+    const next = elsewhere[i + 1] ?? elsewhere[i - 1];
+    (next === undefined ? previewBox.current : stops.current.get(next))?.focus();
+    show(name);
+  };
   const names = cardNames(file, settings);
   const unhidden = cardNames(file, { ...settings, hide: [] });
   return (
@@ -143,7 +165,8 @@ function Editing({
       </Lead>
       <Row
         name={NAMES.languagesTop}
-        about={`How many the cards name before the rest go to Other, from 3 to 8. ${CARD_LANGUAGES_NOTE}`}
+        about={`How many the cards name before the rest go to Other, from ${TOP_RANGE.min} to ${TOP_RANGE.max}. ${CARD_LANGUAGES_NOTE}`}
+        aboutId="languages-top-about"
         yaml="languages.top"
         marks={<MarksFor name={NAMES.languagesTop} setting="languages-top" marking={marking} />}
       >
@@ -151,14 +174,18 @@ function Editing({
           label={NAMES.languagesTop}
           value={String(settings.top)}
           describedBy={describedBy(marking, "languages-top")}
+          aboutId="languages-top-about"
+          refused={refused("top")}
           parse={parseWhole}
-          invalid="Type a whole number from 3 to 8."
+          invalid={`Type a whole number from ${TOP_RANGE.min} to ${TOP_RANGE.max}.`}
+          inputMode="numeric"
           onValue={(value) => onEdit([{ path: ["languages", "top"], value }])}
         />
       </Row>
       <Row
         name={NAMES.languagesMinShare}
-        about="A language below this share of lines changed goes to Other, from 0% to 20%."
+        about={`A language below this share of lines changed goes to Other, from ${percentText(SHARE_RANGE.min)} to ${percentText(SHARE_RANGE.max)}.`}
+        aboutId="languages-min-share-about"
         yaml="languages.minShare"
         marks={<MarksFor name={NAMES.languagesMinShare} setting="languages-min-share" marking={marking} />}
       >
@@ -166,8 +193,11 @@ function Editing({
           label={NAMES.languagesMinShare}
           value={percentText(settings.minShare)}
           describedBy={describedBy(marking, "languages-min-share")}
+          aboutId="languages-min-share-about"
+          refused={refused("minShare")}
           parse={parsePercent}
-          invalid="Type a percentage from 0% to 20%, such as 1%."
+          invalid={`Type a percentage from ${percentText(SHARE_RANGE.min)} to ${percentText(SHARE_RANGE.max)}, such as 1%.`}
+          inputMode="decimal"
           onValue={(value) => onEdit([{ path: ["languages", "minShare"], value }])}
         />
       </Row>
@@ -180,11 +210,10 @@ function Editing({
         <p className="pb-5 type-caption text-muted">Your last publish has no lines in any language yet.</p>
       ) : (
         <ul aria-label="Languages shown" className="flex flex-col">
-          {listed.map((row, i) => (
+          {listed.map((row) => (
             <LanguageItem
               key={row.name}
               row={row}
-              index={i}
               largest={largest}
               settings={settings}
               marking={marking}
@@ -204,10 +233,19 @@ function Editing({
         <div className="flex flex-col gap-3 border-t border-border py-5">
           <p className="type-label">Hidden, not in your last publish</p>
           <ul aria-label="Hidden, not in your last publish" className="flex flex-col gap-3">
-            {elsewhere.map((name) => (
+            {elsewhere.map((name, i) => (
               <li key={name} className="flex items-center justify-between gap-4">
                 <span className="type-label text-muted">{name}</span>
-                <button type="button" aria-label={`Stop hiding ${name}`} onClick={() => show(name)} className={BUTTON}>
+                <button
+                  type="button"
+                  ref={(button) => {
+                    if (button === null) stops.current.delete(name);
+                    else stops.current.set(name, button);
+                  }}
+                  aria-label={`Stop hiding ${name}`}
+                  onClick={() => stopHiding(name, i)}
+                  className={BUTTON}
+                >
                   Stop hiding
                 </button>
               </li>
@@ -215,21 +253,28 @@ function Editing({
           </ul>
         </div>
       )}
-      <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+      <section
+        ref={previewBox}
+        tabIndex={-1}
+        aria-label="Preview"
+        className="mt-2 flex flex-col gap-3 rounded-lg border border-border bg-card p-5"
+      >
         <p className="type-label">Your cards will name</p>
         {names.length === 0 ? (
           <p className="type-caption text-muted">No languages yet.</p>
         ) : (
           <ul aria-label="Your cards will name" className="flex flex-wrap gap-2">
             {names.map((name) => (
-              <li key={name} className="glass rounded-full px-4 py-1 type-label">
+              <li key={name} className="rounded-full bg-accent-soft px-3 type-caption text-accent-ink">
                 {name}
               </li>
             ))}
           </ul>
         )}
-        <p className="type-caption text-muted">{previewNote(names, unhidden, settings.hide)}</p>
-      </div>
+        <p aria-live="polite" className="type-caption text-muted">
+          {previewNote(names, unhidden, settings.hide)}
+        </p>
+      </section>
     </>
   );
 }
@@ -237,25 +282,25 @@ function Editing({
 /** One language with its checkbox, its share, what the draft does to it and where the cards put it. */
 function LanguageItem({
   row,
-  index,
   largest,
   settings,
   marking,
   onShow,
 }: {
   readonly row: LanguageRow;
-  readonly index: number;
   readonly largest: number;
   readonly settings: LanguageSettings;
   readonly marking: Marking;
   readonly onShow: (on: boolean) => void;
 }) {
-  const own = { ...marking, marks: marking.marks.filter((mark) => mark.item === row.name) };
-  const kinds = kindsFor(own.marks, ["languages-hide"]);
-  const marksId = `marks-language-${index}`;
+  const kinds = kindsFor(
+    marking.marks.filter((mark) => mark.item === row.name),
+    ["languages-hide"],
+  );
+  const marksId = useId();
   const ticked = row.state === "shown" || row.state === "showing";
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-t border-border py-3 wide:grid-cols-[minmax(0,calc(var(--spacing-10)*2))_minmax(0,1fr)_var(--spacing-9)]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-t border-border py-3 wide:grid-cols-[minmax(0,var(--container-language-name))_minmax(0,1fr)_var(--spacing-9)]">
       <label className="flex min-h-touch cursor-pointer items-center gap-3 wide:min-h-6">
         <input
           type="checkbox"
@@ -282,7 +327,11 @@ function LanguageItem({
               rows={marking.rows}
               onOpenStrangers={marking.onOpenStrangers}
             />
-            {row.state === "hiding" ? <Caption>Still listed in the data file</Caption> : null}
+            {row.state === "hiding" ? (
+              <Caption>Still listed in the data file</Caption>
+            ) : (
+              <PlaceNote row={row} settings={settings} />
+            )}
           </span>
         ) : (
           <PlaceNote row={row} settings={settings} />
@@ -318,60 +367,6 @@ function Bar({ share, largest, named }: { readonly share: number; readonly large
   return (
     <span aria-hidden="true" className="block h-2 rounded-full bg-border">
       <span className={`block h-2 rounded-full ${named ? "bg-chart-1" : "bg-muted"}`} style={{ width: `${width}%` }} />
-    </span>
-  );
-}
-
-/**
- * A number as typed: it keeps what the reader types, says when it isn't a number the field takes, and edits the draft
- * with each number it reads, which the draft then checks as the run does (a number out of range is a problem it names).
- * It takes the draft's value again when that changes from elsewhere, as on Undo.
- */
-function NumberField({
-  label,
-  value,
-  describedBy,
-  parse,
-  invalid,
-  onValue,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly describedBy: string | undefined;
-  readonly parse: (typed: string) => number | undefined;
-  readonly invalid: string;
-  readonly onValue: (value: number) => void;
-}) {
-  const [typed, setTyped] = useState(value);
-  const [from, setFrom] = useState(value);
-  if (value !== from) {
-    setFrom(value);
-    if (parse(typed) !== parse(value)) setTyped(value);
-  }
-  const wrong = parse(typed) === undefined;
-  const messageId = `${label.toLowerCase().replaceAll(" ", "-")}-problem`;
-  return (
-    <span className="flex flex-col gap-2 wide:items-end">
-      <input
-        aria-label={label}
-        aria-invalid={wrong}
-        aria-describedby={[describedBy, wrong ? messageId : undefined].filter(Boolean).join(" ") || undefined}
-        inputMode="decimal"
-        value={typed}
-        spellCheck={false}
-        onChange={(event) => {
-          const next = event.currentTarget.value;
-          setTyped(next);
-          const number = parse(next);
-          if (number !== undefined) onValue(number);
-        }}
-        className={`${FIELD} w-10 flex-none text-right`}
-      />
-      {wrong ? (
-        <span id={messageId} role="alert" className={`${LABEL} normal-case`}>
-          {invalid}
-        </span>
-      ) : null}
     </span>
   );
 }

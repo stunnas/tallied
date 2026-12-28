@@ -6,14 +6,18 @@
 //
 // The cards name at most CARD_LANGUAGES before Other (core's cardLanguageSettings), whatever languages.top says, so the
 // preview and the marks follow what the cards do: a top past that cap names no more.
+
 import {
   CARD_LANGUAGES,
   type DataFile,
+  LANGUAGES_MIN_SHARE_RANGE,
+  LANGUAGES_TOP_RANGE,
   languagesFigures,
   linesAndLanguages,
   OTHER_LANGUAGE,
   pastYear,
 } from "@tallied/core";
+import type { ConfigEdit } from "@tallied/core/edit-config";
 
 /** The languages settings, as tallied.yml resolves them or as cards/look.json publishes them. */
 export interface LanguageSettings {
@@ -56,6 +60,10 @@ export interface LanguageRow extends YearLanguage {
 /** How many languages the cards name for a Languages before Other: no more than they have room for. */
 export const namedCount = (top: number) => Math.min(top, CARD_LANGUAGES);
 
+/** The numbers tallied.yml takes for Languages before Other and the smallest share named, as the run checks them. */
+export const TOP_RANGE = LANGUAGES_TOP_RANGE;
+export const SHARE_RANGE = LANGUAGES_MIN_SHARE_RANGE;
+
 /** What Languages before Other's row says about that room. */
 export const CARD_LANGUAGES_NOTE = `The cards have room for ${CARD_LANGUAGES}, so a higher number names ${CARD_LANGUAGES}.`;
 
@@ -69,21 +77,18 @@ export function cardNames(file: DataFile, settings: LanguageSettings): string[] 
 
 /**
  * The list's rows: each of the year's languages with its state, by the settings and, on a draft, the hidden languages
- * as opened, and its place on the cards.
+ * as opened, and its place on the cards, from `cards`, the names the cards give (cardNames), so the list and the preview
+ * follow core's one pick.
  */
 export function languageRows(
   languages: readonly YearLanguage[],
   settings: LanguageSettings,
   openedHide: readonly string[] | undefined,
+  cards: readonly string[],
 ): LanguageRow[] {
   const hidden = new Set(settings.hide);
   const was = new Set(openedHide ?? settings.hide);
-  const named = new Set(
-    languages
-      .filter((language) => !hidden.has(language.name) && language.share >= settings.minShare)
-      .slice(0, namedCount(settings.top))
-      .map((language) => language.name),
-  );
+  const named = new Set(cards);
   return languages.map((language) => {
     const hides = hidden.has(language.name);
     const hid = was.has(language.name);
@@ -142,3 +147,21 @@ export const percentText = (share: number) => `${Number((share * 100).toFixed(3)
 export function parseWhole(typed: string): number | undefined {
   return /^\s*\d+\s*$/.test(typed) ? Number(typed) : undefined;
 }
+
+/** The hidden languages' place in tallied.yml, which edits go by. */
+const HIDE = ["languages", "hide"] as const;
+
+/** Hides a language: added at the end of tallied.yml's list. */
+export const hideEdits = (hide: readonly string[], name: string): ConfigEdit[] => [
+  { path: [...HIDE, hide.length], value: name },
+];
+
+/**
+ * Shows a language again: takes off every place tallied.yml lists it, the last first, so each removal leaves the
+ * places before it where they were.
+ */
+export const showEdits = (hide: readonly string[], name: string): ConfigEdit[] =>
+  hide
+    .flatMap((each, i) => (each === name ? [i] : []))
+    .reverse()
+    .map((i) => ({ path: [...HIDE, i] }));

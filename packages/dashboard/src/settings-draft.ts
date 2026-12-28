@@ -164,7 +164,7 @@ export interface Shown {
   readonly firstReviewTimes: boolean;
   /**
    * Languages before Other, the smallest share named and the hidden languages, the last in tallied.yml's order;
-   * signed out, as cards/look.json publishes them, and undefined while that file can't be read.
+   * signed out, as cards/look.json publishes them, and undefined while that file is being read or can't be read.
    */
   readonly languages: LanguageSettings | undefined;
 }

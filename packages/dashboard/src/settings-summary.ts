@@ -167,28 +167,28 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       setting: "first-review-times",
     });
   // Languages, as the section lists them: each hidden language by its name, which tallied.json publishes.
-  const was = before.languages;
-  const is = after.languages;
-  if (was !== undefined && is !== undefined) {
-    if (was.top !== is.top)
+  const languagesWere = before.languages;
+  const languagesAre = after.languages;
+  if (languagesWere !== undefined && languagesAre !== undefined) {
+    if (languagesWere.top !== languagesAre.top)
       changes.push({
         name: NAMES.languagesTop,
-        from: String(was.top),
-        to: String(is.top),
+        from: String(languagesWere.top),
+        to: String(languagesAre.top),
         setting: "languages-top",
       });
-    if (was.minShare !== is.minShare)
+    if (languagesWere.minShare !== languagesAre.minShare)
       changes.push({
         name: NAMES.languagesMinShare,
-        from: percentText(was.minShare),
-        to: percentText(is.minShare),
+        from: percentText(languagesWere.minShare),
+        to: percentText(languagesAre.minShare),
         setting: "languages-min-share",
       });
-    for (const name of new Set(is.hide))
-      if (!was.hide.includes(name))
+    for (const name of new Set(languagesAre.hide))
+      if (!languagesWere.hide.includes(name))
         changes.push({ name: HIDDEN, from: undefined, to: name, setting: "languages-hide", item: name });
-    for (const name of new Set(was.hide))
-      if (!is.hide.includes(name))
+    for (const name of new Set(languagesWere.hide))
+      if (!languagesAre.hide.includes(name))
         changes.push({ name: HIDDEN, from: name, to: undefined, setting: "languages-hide", item: name });
   }
   if (before.timezone !== after.timezone)
@@ -200,18 +200,17 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
     for (const path of paths ?? []) counts.set(path, (counts.get(path) ?? 0) + 1);
     return counts;
   };
-  const pathsWere = tally(before.exclude);
-  const pathsAre = tally(after.exclude);
-  for (const [path, count] of pathsAre)
-    for (let n = pathsWere.get(path) ?? 0; n < count; n++)
+  const was = tally(before.exclude);
+  const is = tally(after.exclude);
+  for (const [path, count] of is)
+    for (let n = was.get(path) ?? 0; n < count; n++)
       changes.push({ name: excludedPath(), from: undefined, to: path, setting: "exclude", path });
-  for (const [path, count] of pathsWere)
-    for (let n = pathsAre.get(path) ?? 0; n < count; n++)
+  for (const [path, count] of was)
+    for (let n = is.get(path) ?? 0; n < count; n++)
       changes.push({ name: excludedPath(), from: path, to: undefined, setting: "exclude", path });
   // The same paths in another order (one removed and added back goes last): the order is a change Settings shows too.
   const listed = (paths: readonly string[] | undefined) => (paths ?? []).join(", ");
-  const same =
-    [...pathsWere].every(([path, count]) => pathsAre.get(path) === count) && pathsWere.size === pathsAre.size;
+  const same = [...was].every(([path, count]) => is.get(path) === count) && was.size === is.size;
   const moved = (before.exclude ?? []).some((path, i) => path !== after.exclude?.[i]);
   if (same && moved) changes.push({ name: NAMES.exclude, from: listed(before.exclude), to: listed(after.exclude) });
   return changes;

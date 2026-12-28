@@ -1,16 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { type DataFile, publish, SCHEMA_VERSION } from "@tallied/core";
+import { type DataFile, lookFile, publish, SCHEMA_VERSION } from "@tallied/core";
 import { collected, config, day, ID, repo } from "@tallied/core/test-data";
 import { draftShown, editDraft, openDraft, openedShown, publishedShown } from "./settings-draft.ts";
 import {
   cardNames,
   hiddenElsewhere,
+  hideEdits,
   languageRows,
   parsePercent,
   parseWhole,
   percentText,
   previewNote,
   shareText,
+  showEdits,
   yearLanguages,
 } from "./settings-languages.ts";
 import { languageMarks, marksOf } from "./settings-marks.ts";
@@ -70,10 +72,14 @@ describe("the year's languages", () => {
 });
 
 describe("the list's rows", () => {
-  const year = yearLanguages(languagesFile());
+  const file = languagesFile();
+  const year = yearLanguages(file);
+  /** The rows, with the cards' own pick for the settings, as the section works them out. */
+  const rowsFor = (settings: typeof SETTINGS, openedHide: readonly string[] | undefined) =>
+    languageRows(year, settings, openedHide, cardNames(file, settings));
 
   test("signed out, a language is shown or hidden, and each has its place on the cards, which name at most 4", () => {
-    const rows = languageRows(year, { ...SETTINGS, hide: ["Rust"] }, undefined);
+    const rows = rowsFor({ ...SETTINGS, hide: ["Rust"] }, undefined);
     expect(rows.map((row) => [row.name, row.state, row.place])).toEqual([
       ["TypeScript", "shown", "named"],
       ["Rust", "hidden", "hidden"],
@@ -86,12 +92,12 @@ describe("the list's rows", () => {
   });
 
   test("past the top: a language with share enough but no room counts in Other", () => {
-    const rows = languageRows(year, { ...SETTINGS, top: 3 }, undefined);
+    const rows = rowsFor({ ...SETTINGS, top: 3 }, undefined);
     expect(rows.find((row) => row.name === "Python")?.place).toBe("past-top");
   });
 
   test("on a draft: newly hidden, shown again, and hidden as before", () => {
-    const rows = languageRows(year, { ...SETTINGS, hide: ["Shell", "Go"] }, ["Go", "Rust"]);
+    const rows = rowsFor({ ...SETTINGS, hide: ["Shell", "Go"] }, ["Go", "Rust"]);
     const state = (name: string) => rows.find((row) => row.name === name)?.state;
     expect(state("Shell")).toBe("hiding");
     expect(state("Rust")).toBe("showing");
@@ -168,22 +174,28 @@ describe("the draft's languages", () => {
     const file = languagesFile();
     expect(publishedShown(file).languages).toBeUndefined();
     const look = { top: 4, minShare: 0.02, hide: ["Go"] };
-    expect(
-      publishedShown(file, {
-        schemaVersion: SCHEMA_VERSION,
-        login: "octo-cat",
-        languages: look,
-        cards: {
-          layout: "signal",
-          preset: "tallied",
-          mode: "dark",
-          languageMarks: "logos",
-          languageLogos: "respect",
-          languageColorOverrides: {},
-          trophies: [],
-        },
-      } as never).languages,
-    ).toEqual(look);
+    expect(publishedShown(file, lookFile(config({ languages: look }), "octo-cat")).languages).toEqual(look);
+  });
+});
+
+describe("the hide and show edits", () => {
+  test("hiding adds the name at the end of tallied.yml's list", () => {
+    expect(hideEdits(["Go"], "Rust")).toEqual([{ path: ["languages", "hide", 1], value: "Rust" }]);
+  });
+
+  test("showing again takes off every place the name is listed, the last first, and leaves the rest", () => {
+    expect(showEdits(["Go", "Rust", "Go"], "Go")).toEqual([
+      { path: ["languages", "hide", 2] },
+      { path: ["languages", "hide", 0] },
+    ]);
+    const twice = editDraft(draft(), [
+      { path: ["languages", "hide", 0], value: "Go" },
+      { path: ["languages", "hide", 1], value: "Rust" },
+      { path: ["languages", "hide", 2], value: "Go" },
+    ]);
+    const shown = editDraft(twice, showEdits(draftShown(twice).languages?.hide ?? [], "Go"));
+    expect(draftShown(shown).languages?.hide).toEqual(["Rust"]);
+    expect(showEdits(["Go"], "Rust")).toEqual([]);
   });
 });
 
@@ -223,7 +235,7 @@ describe("the marks", () => {
       {
         kind: "more",
         setting: "languages-min-share",
-        text: "Smallest share named: 1% to 0.5%, smaller languages named",
+        text: "Smallest share named: 1% to 0.5%, smaller languages may be named",
       },
     ]);
     expect(languageMarks(base, { ...base, minShare: 0.05 })[0]?.kind).toBe("less");

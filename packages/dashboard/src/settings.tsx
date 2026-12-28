@@ -681,7 +681,8 @@ export default function Settings({
                 opened={draft?.opened.languages}
                 onEdit={edit}
                 marking={marking}
-                problem={look === undefined ? "Reading cards/look.json" : look.ok ? undefined : look.problem}
+                problem={look?.ok === false ? look.problem : undefined}
+                issues={draft?.issues ?? []}
               />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />

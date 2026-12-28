@@ -6,16 +6,10 @@
 //
 // Every value here is a count, a setting's level, a label or language tallied.json already publishes, or a path from
 // tallied.yml; never a node ID or a private repo's name, so the section holds nothing a stranger can't read already.
-import {
-  type AnonymousShowLevel,
-  type ApprovedSettings,
-  CARD_LANGUAGES,
-  type DataFile,
-  type ResolvedConfig,
-} from "@tallied/core";
+import type { AnonymousShowLevel, ApprovedSettings, DataFile, ResolvedConfig } from "@tallied/core";
 import type { Draft } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, listed, NAMES, plural, publishedWords, SHOW_LEVELS } from "./settings-labels.ts";
-import { percentText } from "./settings-languages.ts";
+import { namedCount, percentText } from "./settings-languages.ts";
 import { kindsFor, MARK_NAMES, type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
 import { ownerKey } from "./settings-names.ts";
 
@@ -272,7 +266,7 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
 function languagesWords(languages: ResolvedConfig["languages"]): string {
   const hidden = new Set(languages.hide).size;
   return [
-    `Up to ${Math.min(languages.top, CARD_LANGUAGES)}`,
+    `Up to ${namedCount(languages.top)}`,
     `each at least ${percentText(languages.minShare)}`,
     ...(hidden === 0 ? [] : [`${hidden} hidden`]),
   ].join(", ");
