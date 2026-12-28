@@ -135,7 +135,7 @@ function undoneText(before: Shown, after: Shown, left: number): string {
 }
 
 /** A section's line under its name in the list: what it holds now, and for What strangers see, how many changes it marks. */
-function summary(section: Section, shown: Shown, marked: number): string {
+function summary(section: Section, shown: Shown, marked: number, lookRead: boolean): string {
   switch (section) {
     case "privacy":
       return shown.anonymousShow === undefined
@@ -149,7 +149,7 @@ function summary(section: Section, shown: Shown, marked: number): string {
       ].join(" · ");
     case "languages": {
       const languages = shown.languages;
-      if (languages === undefined) return NOT_PUBLISHED;
+      if (languages === undefined) return lookRead ? NOT_PUBLISHED : "Reading cards/look.json";
       const hidden = new Set(languages.hide).size;
       return [`up to ${namedCount(languages.top)} named`, ...(hidden === 0 ? [] : [`${hidden} hidden`])].join(" · ");
     }
@@ -652,7 +652,7 @@ export default function Settings({
               >
                 <span className={`type-title ${section === name ? "text-text" : "text-muted"}`}>{TITLES[name]}</span>
                 <span className="hidden type-label-mono text-muted wide:inline">
-                  {summary(name, shown, seen.marks.length)}
+                  {summary(name, shown, seen.marks.length, look !== undefined)}
                 </span>
               </button>,
             ])}

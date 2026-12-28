@@ -763,8 +763,8 @@ languages the cards and the dashboard keep off by name (`languages.hide`). Signe
 languages over the past year, the top 10 by share of lines changed (Show all lists the rest), each with a checkbox
 ticked while the cards may name it, its share, and where the cards put it: named, or counted in Other for its share or
 for want of room. Unticking one hides it, and the hidden languages the year doesn't have are listed apart with Stop
-hiding; a preview names what the Languages card would show. Languages before Other past the cards' room (see
-"Languages" above) names no more. None of it waits for approval: `tallied.json` keeps every language. Signed out,
+hiding; a preview names what the Languages card would show. Languages before Other past the cards' room
+([Languages](#languages)) names no more. None of it waits for approval: `tallied.json` keeps every language. Signed out,
 it shows what `cards/look.json` says the cards name.
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.

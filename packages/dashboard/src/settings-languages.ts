@@ -10,8 +10,6 @@
 import {
   CARD_LANGUAGES,
   type DataFile,
-  LANGUAGES_MIN_SHARE_RANGE,
-  LANGUAGES_TOP_RANGE,
   languagesFigures,
   linesAndLanguages,
   OTHER_LANGUAGE,
@@ -59,10 +57,6 @@ export interface LanguageRow extends YearLanguage {
 
 /** How many languages the cards name for a Languages before Other: no more than they have room for. */
 export const namedCount = (top: number) => Math.min(top, CARD_LANGUAGES);
-
-/** The numbers tallied.yml takes for Languages before Other and the smallest share named, as the run checks them. */
-export const TOP_RANGE = LANGUAGES_TOP_RANGE;
-export const SHARE_RANGE = LANGUAGES_MIN_SHARE_RANGE;
 
 /** What Languages before Other's row says about that room. */
 export const CARD_LANGUAGES_NOTE = `The cards have room for ${CARD_LANGUAGES}, so a higher number names ${CARD_LANGUAGES}.`;

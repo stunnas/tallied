@@ -362,7 +362,7 @@ export const TOPICS: readonly Topic[] = [
         blocks: [
           {
             kind: "p",
-            text: "Tallied counts the lines you changed yourself in the past year, leaving out generated, vendored and lock files. Bulk imports, such as a commit that adds a whole library, are counted apart, so one big paste doesn't swamp your languages. Languages count the way GitHub groups them, so TSX counts as TypeScript. To change how many languages the cards name, or hide one, use Settings › Languages, or languages in tallied.yml. A hidden language still counts in every total, and tallied.json still lists it.",
+            text: "Tallied counts the lines you changed yourself in the past year, leaving out generated, vendored and lock files. Bulk imports, such as a commit that adds a whole library, are counted apart, so one big paste doesn't swamp your languages. Languages count the way GitHub groups them, so TSX counts as TypeScript. To change how many languages the cards name, or hide one, use Settings › Languages, or `languages` in tallied.yml. A hidden language still counts in every total, and tallied.json still lists it.",
           },
         ],
       },

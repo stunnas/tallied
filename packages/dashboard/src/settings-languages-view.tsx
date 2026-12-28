@@ -5,7 +5,7 @@
 // show. Signed out, what cards/look.json publishes, read-only. Hiding a language changes only the cards and the
 // dashboard: tallied.json keeps every language, so nothing here waits for approval.
 
-import type { DataFile, Issue } from "@tallied/core";
+import { type DataFile, type Issue, LANGUAGES_MIN_SHARE_RANGE, LANGUAGES_TOP_RANGE } from "@tallied/core";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { BUTTON } from "./classes.ts";
 import type { Shown } from "./settings-draft.ts";
@@ -24,10 +24,8 @@ import {
   parseWhole,
   percentText,
   previewNote,
-  SHARE_RANGE,
   shareText,
   showEdits,
-  TOP_RANGE,
   type YearLanguage,
 } from "./settings-languages.ts";
 import { Marks } from "./settings-mark.tsx";
@@ -120,6 +118,10 @@ function Published({ settings, rows }: { readonly settings: LanguageSettings; re
   );
 }
 
+/** The ids of what each number does, which its field is read with. */
+const TOP_ABOUT = "languages-top-about";
+const SHARE_ABOUT = "languages-min-share-about";
+
 /** On a draft: the two numbers, each language's checkbox, the hidden languages the year lacks, and the preview. */
 function Editing({
   settings,
@@ -165,8 +167,8 @@ function Editing({
       </Lead>
       <Row
         name={NAMES.languagesTop}
-        about={`How many the cards name before the rest go to Other, from ${TOP_RANGE.min} to ${TOP_RANGE.max}. ${CARD_LANGUAGES_NOTE}`}
-        aboutId="languages-top-about"
+        about={`How many the cards name before the rest go to Other, from ${LANGUAGES_TOP_RANGE.min} to ${LANGUAGES_TOP_RANGE.max}. ${CARD_LANGUAGES_NOTE}`}
+        aboutId={TOP_ABOUT}
         yaml="languages.top"
         marks={<MarksFor name={NAMES.languagesTop} setting="languages-top" marking={marking} />}
       >
@@ -174,18 +176,18 @@ function Editing({
           label={NAMES.languagesTop}
           value={String(settings.top)}
           describedBy={describedBy(marking, "languages-top")}
-          aboutId="languages-top-about"
+          aboutId={TOP_ABOUT}
           refused={refused("top")}
           parse={parseWhole}
-          invalid={`Type a whole number from ${TOP_RANGE.min} to ${TOP_RANGE.max}.`}
+          invalid={`Type a whole number from ${LANGUAGES_TOP_RANGE.min} to ${LANGUAGES_TOP_RANGE.max}.`}
           inputMode="numeric"
           onValue={(value) => onEdit([{ path: ["languages", "top"], value }])}
         />
       </Row>
       <Row
         name={NAMES.languagesMinShare}
-        about={`A language below this share of lines changed goes to Other, from ${percentText(SHARE_RANGE.min)} to ${percentText(SHARE_RANGE.max)}.`}
-        aboutId="languages-min-share-about"
+        about={`A language below this share of lines changed goes to Other, from ${percentText(LANGUAGES_MIN_SHARE_RANGE.min)} to ${percentText(LANGUAGES_MIN_SHARE_RANGE.max)}.`}
+        aboutId={SHARE_ABOUT}
         yaml="languages.minShare"
         marks={<MarksFor name={NAMES.languagesMinShare} setting="languages-min-share" marking={marking} />}
       >
@@ -193,10 +195,10 @@ function Editing({
           label={NAMES.languagesMinShare}
           value={percentText(settings.minShare)}
           describedBy={describedBy(marking, "languages-min-share")}
-          aboutId="languages-min-share-about"
+          aboutId={SHARE_ABOUT}
           refused={refused("minShare")}
           parse={parsePercent}
-          invalid={`Type a percentage from ${percentText(SHARE_RANGE.min)} to ${percentText(SHARE_RANGE.max)}, such as 1%.`}
+          invalid={`Type a percentage from ${percentText(LANGUAGES_MIN_SHARE_RANGE.min)} to ${percentText(LANGUAGES_MIN_SHARE_RANGE.max)}, such as 1%.`}
           inputMode="decimal"
           onValue={(value) => onEdit([{ path: ["languages", "minShare"], value }])}
         />
