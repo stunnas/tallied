@@ -32,6 +32,8 @@ import {
   undoDraft,
 } from "./settings-draft.ts";
 import { countWords, hourText, plural, SHOW_LEVELS } from "./settings-labels.ts";
+import { namedCount, yearLanguages } from "./settings-languages.ts";
+import { Languages } from "./settings-languages-view.tsx";
 import { marksOf, newMarksText } from "./settings-marks.ts";
 import {
   addNamedEdits,
@@ -64,6 +66,7 @@ import { Strangers } from "./settings-strangers-view.tsx";
 import { changesBetween } from "./settings-summary.ts";
 import { type Session, startSignIn, thisBrowser } from "./sign-in.ts";
 import { here, siteOf } from "./site.ts";
+import type { LookLoaded } from "./studio-look.ts";
 
 /** Who's signed in, and where Sign in goes: app.tsx keeps both. */
 export interface SignIn {
@@ -84,7 +87,7 @@ export { readLive } from "./help-live.ts";
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
-const SECTIONS = ["sources", "privacy", "names", "schedule", "advanced", "strangers"] as const;
+const SECTIONS = ["sources", "privacy", "names", "languages", "schedule", "advanced", "strangers"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -105,6 +108,7 @@ const TITLES: Readonly<Record<Section, string>> = {
   sources: "Sources",
   privacy: "Privacy",
   names: "Names and reviews",
+  languages: "Languages",
   schedule: "Schedule",
   advanced: "Advanced",
   strangers: "What strangers see",
@@ -143,6 +147,12 @@ function summary(section: Section, shown: Shown, marked: number): string {
         ...(shown.namedRepos === undefined ? [] : [plural(shown.namedRepos.length, "repo")]),
         `review times: ${shown.firstReviewTimes ? "On" : "Off"}`,
       ].join(" · ");
+    case "languages": {
+      const languages = shown.languages;
+      if (languages === undefined) return NOT_PUBLISHED;
+      const hidden = new Set(languages.hide).size;
+      return [`up to ${namedCount(languages.top)} named`, ...(hidden === 0 ? [] : [`${hidden} hidden`])].join(" · ");
+    }
     case "strangers":
       return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
     case "sources":
@@ -162,6 +172,7 @@ function summary(section: Section, shown: Shown, marked: number): string {
 
 export default function Settings({
   file,
+  look,
   draft,
   kept,
   onDraft,
@@ -171,6 +182,8 @@ export default function Settings({
   focusHeading,
 }: {
   readonly file: DataFile;
+  /** cards/look.json, which signed out says what the cards name; undefined while it's still being read. */
+  readonly look: LookLoaded | undefined;
   readonly signIn: SignIn;
   /**
    * Saving the draft, kept by app.tsx with the draft, so a save that's under way, or how it ended, lasts while the
@@ -339,7 +352,13 @@ export default function Settings({
     () => (reviewing && draft !== undefined ? changesBetween(openedShown(draft), draftShown(draft)) : []),
     [reviewing, draft],
   );
-  const shown = useMemo(() => (draft === undefined ? publishedShown(file) : draftShown(draft)), [draft, file]);
+  const published = look?.ok === true ? look.look : undefined;
+  const shown = useMemo(
+    () => (draft === undefined ? publishedShown(file, published) : draftShown(draft)),
+    [draft, file, published],
+  );
+  // The year's languages depend on the file alone, so they aren't worked out again on every edit.
+  const year = useMemo(() => yearLanguages(file), [file]);
   // What strangers see, and the draft's marks (none signed out), for the section, the controls and Review and save.
   const seen = useMemo(() => strangers(file, draft), [file, draft]);
   // Open What strangers see from a Where it shows: the panel's button goes with it, so focus moves to the section.
@@ -654,6 +673,16 @@ export default function Settings({
               <Privacy shown={shown} onEdit={edit} marking={marking} rows={rows} editing={rowsEditing} />
             ) : section === "names" ? (
               <NamesAndReviews shown={shown} names={names} marking={marking} editing={namesEditing} />
+            ) : section === "languages" ? (
+              <Languages
+                shown={shown}
+                file={file}
+                year={year}
+                opened={draft?.opened.languages}
+                onEdit={edit}
+                marking={marking}
+                problem={look === undefined ? "Reading cards/look.json" : look.ok ? undefined : look.problem}
+              />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />
             ) : section === "advanced" ? (

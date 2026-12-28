@@ -9,6 +9,17 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.21.0
+
+### Added
+
+- Settings' **Languages** section: Languages before Other, the smallest share named, and which languages the cards and
+  the dashboard name. Signed in, it lists the last publish's languages over the past year, each with a checkbox, its
+  share and where the cards put it; untick one to hide it (`languages.hide`), and Stop hiding takes off a hidden
+  language the year doesn't have. A preview names what the Languages card would show, and it says the cards have room
+  for 4 before Other. Hiding a language is marked Shows less and showing one again Shows more; none of it waits for
+  approval, as `tallied.json` keeps every language. Signed out, it shows what `cards/look.json` publishes
+
 ## v0.20.0
 
 ### Added

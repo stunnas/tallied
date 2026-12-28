@@ -16,6 +16,7 @@ import {
   SHOW_LEVELS,
   UNSET_ZONE,
 } from "./settings-labels.ts";
+import { percentText } from "./settings-languages.ts";
 import type { MarkedSetting } from "./settings-marks.ts";
 import { ownerKey } from "./settings-names.ts";
 
@@ -30,7 +31,10 @@ export interface Change {
   readonly path?: string;
   /** For an anonymous row, its number, as its marks name it. */
   readonly number?: number;
-  /** For an owner, its login in lower case, or for a named repo, its node ID, as its marks carry it. */
+  /**
+   * For an owner, its login in lower case, for a named repo, its node ID, or for a hidden language, its name, as its
+   * marks carry it.
+   */
   readonly item?: string;
 }
 
@@ -41,6 +45,7 @@ const counted = (value: boolean) => (value ? "Counted" : "Not counted");
 /** One owner or named repo, as the summary names it. */
 const OWNER = "Owner shown by name";
 const NAMED_REPO = "Private repo shown by name";
+const HIDDEN = "Hidden language";
 
 /** The settings `after` changes from `before`, in the order Settings lists them. */
 export function changesBetween(before: Shown, after: Shown): Change[] {
@@ -161,6 +166,31 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       to: publishedWords(after.firstReviewTimes),
       setting: "first-review-times",
     });
+  // Languages, as the section lists them: each hidden language by its name, which tallied.json publishes.
+  const was = before.languages;
+  const is = after.languages;
+  if (was !== undefined && is !== undefined) {
+    if (was.top !== is.top)
+      changes.push({
+        name: NAMES.languagesTop,
+        from: String(was.top),
+        to: String(is.top),
+        setting: "languages-top",
+      });
+    if (was.minShare !== is.minShare)
+      changes.push({
+        name: NAMES.languagesMinShare,
+        from: percentText(was.minShare),
+        to: percentText(is.minShare),
+        setting: "languages-min-share",
+      });
+    for (const name of new Set(is.hide))
+      if (!was.hide.includes(name))
+        changes.push({ name: HIDDEN, from: undefined, to: name, setting: "languages-hide", item: name });
+    for (const name of new Set(was.hide))
+      if (!is.hide.includes(name))
+        changes.push({ name: HIDDEN, from: name, to: undefined, setting: "languages-hide", item: name });
+  }
   if (before.timezone !== after.timezone)
     changes.push({ name: NAMES.timezone, from: before.timezone ?? UNSET_ZONE, to: after.timezone ?? UNSET_ZONE });
   setting("scheduleHour", hourText);
@@ -170,17 +200,18 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
     for (const path of paths ?? []) counts.set(path, (counts.get(path) ?? 0) + 1);
     return counts;
   };
-  const was = tally(before.exclude);
-  const is = tally(after.exclude);
-  for (const [path, count] of is)
-    for (let n = was.get(path) ?? 0; n < count; n++)
+  const pathsWere = tally(before.exclude);
+  const pathsAre = tally(after.exclude);
+  for (const [path, count] of pathsAre)
+    for (let n = pathsWere.get(path) ?? 0; n < count; n++)
       changes.push({ name: excludedPath(), from: undefined, to: path, setting: "exclude", path });
-  for (const [path, count] of was)
-    for (let n = is.get(path) ?? 0; n < count; n++)
+  for (const [path, count] of pathsWere)
+    for (let n = pathsAre.get(path) ?? 0; n < count; n++)
       changes.push({ name: excludedPath(), from: path, to: undefined, setting: "exclude", path });
   // The same paths in another order (one removed and added back goes last): the order is a change Settings shows too.
   const listed = (paths: readonly string[] | undefined) => (paths ?? []).join(", ");
-  const same = [...was].every(([path, count]) => is.get(path) === count) && was.size === is.size;
+  const same =
+    [...pathsWere].every(([path, count]) => pathsAre.get(path) === count) && pathsWere.size === pathsAre.size;
   const moved = (before.exclude ?? []).some((path, i) => path !== after.exclude?.[i]);
   if (same && moved) changes.push({ name: NAMES.exclude, from: listed(before.exclude), to: listed(after.exclude) });
   return changes;

@@ -18,6 +18,9 @@ export const NAMES = {
   namedOwners: "Owners shown by name",
   namedRepos: "Private repos shown by name",
   firstReviewTimes: "Publish first-review times",
+  languagesTop: "Languages before Other",
+  languagesMinShare: "Smallest share named",
+  languagesHide: "Hidden languages",
 } as const;
 
 /** Each anonymous row's show level, as Settings and What strangers see name it. */

@@ -646,8 +646,9 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
     if (page === "studio") loadStudio().catch(() => undefined);
     if (page === "settings") loadSettings().catch(() => undefined);
     if (page === "help") loadHelp().catch(() => undefined);
-    // The look is for the studio, and for an animated background, which takes its preset's colors elsewhere.
-    if ((page !== "studio" && backdrop === "glow") || look !== undefined) return;
+    // The look is for the studio, for Settings' Languages, which signed out shows what the cards name, and for an
+    // animated background, which takes its preset's colors elsewhere.
+    if ((page !== "studio" && page !== "settings" && backdrop === "glow") || look !== undefined) return;
     // loadLook turns every failure into a problem it can show; the catch is a last guard so the page never hangs.
     void loadLook(lookUrl(here()), here())
       .catch((error: unknown): LookLoaded => {
@@ -769,6 +770,7 @@ export function App({ signedIn }: { readonly signedIn?: Session | undefined } = 
               <Suspense fallback={<p className="type-label-mono text-muted">Loading Settings</p>}>
                 <Settings
                   file={loaded.file}
+                  look={look}
                   draft={draft}
                   kept={readKept}
                   onDraft={setDraft}

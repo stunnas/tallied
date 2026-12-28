@@ -723,8 +723,8 @@ publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tall
 button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
 clipboard.
 
-Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Privacy, Names and reviews, Schedule
-and Advanced so far), then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
+Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Privacy, Names and reviews, Languages,
+Schedule and Advanced so far), then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
 draft open, after you save, as Everything or Changes only. Now is what the last run published, except for what the
 data file doesn't carry (repos you don't own, lines in shared commits, excluded paths), which shows `tallied.yml` as
 Settings opened it from GitHub, so a merged change no run has published yet already shows there. When a repo changed visibility
@@ -733,9 +733,10 @@ the rows it touches. Each change in a draft gets a mark on its control, in What 
 in the pull request's text: **Waits for approval** for a change the draft adds that core's widening rule holds, as the run would (Privacy's
 Publish how many private repos turned on, a new anonymous row, or a row's level raised past what's approved, and Names
 and reviews' new owner or named repo, or first-review times turned on), **Shows more, no approval**
-for Count repos you don't own turned on, an excluded path taken off, or a privacy, name or review setting put back to
-what's already approved, and **Shows less** for the opposite, a published anonymous row, owner or named repo removed
-included; lines in shared commits, the time zone and the hour get none. **Privacy**
+for Count repos you don't own turned on, an excluded path taken off, a privacy, name or review setting put back to
+what's already approved, a hidden language shown again, or Languages before Other or the smallest share moved so the
+cards name more, and **Shows less** for the opposite, a published anonymous row, owner or named repo removed and a
+language hidden included; lines in shared commits, the time zone and the hour get none. **Privacy**
 holds Private repos (always counted in totals, never named unless you list one in `named.repos`), Publish how many private repos (`private.showCount`) and
 Private projects show (`private.anonymousShow`, what each "Private project N" row shows unless it sets its own), and
 the **anonymous rows** (`private.anonymousRows`), each by its number with what the last publish showed for it and its
@@ -757,6 +758,14 @@ holds a new owner for a run you approve. **Add repo** takes a private repo's ID,
 checked by form, and refuses one that's an anonymous row, since a repo is either named or anonymous. `tallied.json`
 lists a named repo by name and its approved settings by ID, with nothing pairing the two, so signed in Settings lists
 named repos by ID with the names the last publish showed listed below them, and signed out by those names only.
+**Languages** holds Languages before Other (`languages.top`), the Smallest share named (`languages.minShare`) and the
+languages the cards and the dashboard keep off by name (`languages.hide`). Signed in, it lists the last publish's
+languages over the past year, the top 10 by share of lines changed (Show all lists the rest), each with a checkbox
+ticked while the cards may name it, its share, and where the cards put it: named, or counted in Other for its share or
+for want of room. Unticking one hides it, and the hidden languages the year doesn't have are listed apart with Stop
+hiding; a preview names what the Languages card would show. The cards have room for 4 languages before Other, so
+Languages before Other past 4 names 4. None of it waits for approval: `tallied.json` keeps every language. Signed out,
+it shows what `cards/look.json` says the cards name.
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in
@@ -855,7 +864,10 @@ the page, on a phone, and a dropped number as a problem), Names and reviews (an 
 sign-in token only once typing pauses, Add waiting for that answer, an unknown login, your own and one already
 listed refused, a login GitHub can't answer about still added, a named repo by ID and an anonymous row
 refused, first-review times, their marks, What strangers see's counts, saving with places only in the pull request's
-text, signed out with no node ID, and on a phone), Approve and run on the
+text, signed out with no node ID, and on a phone), Languages (hiding a language and showing one again with their
+marks and the preview, Show all, Stop hiding, the two numbers with a value the field refuses and one the run
+refuses, Undo, Review and save's list, signed out from `cards/look.json` or without it, and from a phone to a
+desktop in both modes), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
 changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying
