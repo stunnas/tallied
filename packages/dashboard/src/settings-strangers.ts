@@ -4,11 +4,12 @@
 // where it says, and from tallied.yml as opened for the settings tallied.json doesn't carry, which only the signed-in
 // owner has; signed out, only the rows tallied.json answers are listed, and no After.
 //
-// Every value here is a count, a setting's level, a label tallied.json already publishes, or a path from tallied.yml;
-// never a node ID or a private repo's name, so the section holds nothing a stranger can't read already.
+// Every value here is a count, a setting's level, a label or language tallied.json already publishes, or a path from
+// tallied.yml; never a node ID or a private repo's name, so the section holds nothing a stranger can't read already.
 import type { AnonymousShowLevel, ApprovedSettings, DataFile, ResolvedConfig } from "@tallied/core";
 import type { Draft } from "./settings-draft.ts";
 import { COAUTHORED_LABELS, listed, NAMES, plural, publishedWords, SHOW_LEVELS } from "./settings-labels.ts";
+import { namedCount, percentText } from "./settings-languages.ts";
 import { kindsFor, MARK_NAMES, type Mark, type MarkedSetting, type MarkKind, marksOf } from "./settings-marks.ts";
 import { ownerKey } from "./settings-names.ts";
 
@@ -182,6 +183,8 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
       });
     }
   }
+  const every = "Every language, hidden ones too";
+  row("data", "Languages", every, same(every));
   row(
     "data",
     "First-review times",
@@ -223,6 +226,13 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
       draft === undefined || sameList(config.exclude, draft.opened.exclude) ? linesNow : "Follow your excluded paths",
     ["exclude"],
   );
+  if (draft !== undefined) {
+    // Only tallied.yml says how many the cards name and which they hide, which only the signed-in owner has open.
+    const languages = (config: ResolvedConfig) => languagesWords(config.languages);
+    const settings: MarkedSetting[] = ["languages-top", "languages-min-share", "languages-hide"];
+    row("cards", "Languages named", languages(draft.opened), languages, settings);
+    row("dashboard", "Card studio's languages", languages(draft.opened), languages, settings);
+  }
   row("cards", "Trophies", "From the data file", same("From the data file"));
 
   // The dashboard.
@@ -250,6 +260,16 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
     ["show-count"],
   );
   return { rows, marks };
+}
+
+/** How many languages the cards name, from how small a share, and how many they hide by name. */
+function languagesWords(languages: ResolvedConfig["languages"]): string {
+  const hidden = new Set(languages.hide).size;
+  return [
+    `Up to ${namedCount(languages.top)}`,
+    `each at least ${percentText(languages.minShare)}`,
+    ...(hidden === 0 ? [] : [`${hidden} hidden`]),
+  ].join(", ");
 }
 
 const sameList = (a: readonly string[], b: readonly string[]) => {

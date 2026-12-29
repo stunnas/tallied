@@ -16,6 +16,7 @@ import {
   SHOW_LEVELS,
   UNSET_ZONE,
 } from "./settings-labels.ts";
+import { percentText } from "./settings-languages.ts";
 import type { MarkedSetting } from "./settings-marks.ts";
 import { ownerKey } from "./settings-names.ts";
 
@@ -30,7 +31,10 @@ export interface Change {
   readonly path?: string;
   /** For an anonymous row, its number, as its marks name it. */
   readonly number?: number;
-  /** For an owner, its login in lower case, or for a named repo, its node ID, as its marks carry it. */
+  /**
+   * For an owner, its login in lower case, for a named repo, its node ID, or for a hidden language, its name, as its
+   * marks carry it.
+   */
   readonly item?: string;
 }
 
@@ -41,6 +45,7 @@ const counted = (value: boolean) => (value ? "Counted" : "Not counted");
 /** One owner or named repo, as the summary names it. */
 const OWNER = "Owner shown by name";
 const NAMED_REPO = "Private repo shown by name";
+const HIDDEN = "Hidden language";
 
 /** The settings `after` changes from `before`, in the order Settings lists them. */
 export function changesBetween(before: Shown, after: Shown): Change[] {
@@ -161,6 +166,31 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       to: publishedWords(after.firstReviewTimes),
       setting: "first-review-times",
     });
+  // Languages, as the section lists them: each hidden language by its name, which tallied.json publishes.
+  const languagesWere = before.languages;
+  const languagesAre = after.languages;
+  if (languagesWere !== undefined && languagesAre !== undefined) {
+    if (languagesWere.top !== languagesAre.top)
+      changes.push({
+        name: NAMES.languagesTop,
+        from: String(languagesWere.top),
+        to: String(languagesAre.top),
+        setting: "languages-top",
+      });
+    if (languagesWere.minShare !== languagesAre.minShare)
+      changes.push({
+        name: NAMES.languagesMinShare,
+        from: percentText(languagesWere.minShare),
+        to: percentText(languagesAre.minShare),
+        setting: "languages-min-share",
+      });
+    for (const name of new Set(languagesAre.hide))
+      if (!languagesWere.hide.includes(name))
+        changes.push({ name: HIDDEN, from: undefined, to: name, setting: "languages-hide", item: name });
+    for (const name of new Set(languagesWere.hide))
+      if (!languagesAre.hide.includes(name))
+        changes.push({ name: HIDDEN, from: name, to: undefined, setting: "languages-hide", item: name });
+  }
   if (before.timezone !== after.timezone)
     changes.push({ name: NAMES.timezone, from: before.timezone ?? UNSET_ZONE, to: after.timezone ?? UNSET_ZONE });
   setting("scheduleHour", hourText);

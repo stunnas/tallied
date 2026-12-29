@@ -257,6 +257,7 @@ describe("what the page shows", () => {
       namedOwners: [],
       namedRepos: [],
       firstReviewTimes: false,
+      languages: { top: 5, minShare: 0.01, hide: [] },
     });
   });
 });

@@ -11,12 +11,14 @@ import {
   type DataFile,
   DEFAULTS,
   type Issue,
+  type LookFile,
   type ResolvedConfig,
 } from "@tallied/core";
 // Straight from their files, not core's index, so tallied.yml's reader and the YAML library it brings go in
 // settings.js only: through the index, the build would put them in the script every page loads.
 import { type ConfigEdit, editConfig, valueAt } from "@tallied/core/edit-config";
 import { readConfig } from "@tallied/core/read-config";
+import type { LanguageSettings } from "./settings-languages.ts";
 
 /** A draft of an opened tallied.yml. */
 export interface Draft {
@@ -160,6 +162,11 @@ export interface Shown {
   readonly namedRepos: readonly string[] | undefined;
   /** Whether first-review times are published: tallied.json carries it, as an approved setting. */
   readonly firstReviewTimes: boolean;
+  /**
+   * Languages before Other, the smallest share named and the hidden languages, the last in tallied.yml's order;
+   * signed out, as cards/look.json publishes them, and undefined while that file is being read or can't be read.
+   */
+  readonly languages: LanguageSettings | undefined;
 }
 
 /** One anonymous row as Settings shows it. */
@@ -176,8 +183,8 @@ export interface ShownRow {
   readonly show: AnonymousShowLevel;
 }
 
-/** What the site publishes, read-only. */
-export function publishedShown(file: DataFile): Shown {
+/** What the site publishes, read-only: tallied.json's settings, and cards/look.json's languages when it was read. */
+export function publishedShown(file: DataFile, look?: LookFile): Shown {
   return {
     editable: false,
     sources: file.settings.sources.map(({ label, secret }) => ({ label, secret })),
@@ -198,6 +205,7 @@ export function publishedShown(file: DataFile): Shown {
     namedOwners: file.settings.namedOwners,
     namedRepos: undefined,
     firstReviewTimes: file.settings.firstReviewTimes,
+    languages: look?.languages,
   };
 }
 
@@ -240,6 +248,7 @@ function shownIn(draft: Read): Shown {
     namedOwners: listIn(draft, ["named", "owners"], config.named.owners),
     namedRepos: listIn(draft, ["named", "repos"], config.named.repos),
     firstReviewTimes: config.firstReviewTimes,
+    languages: { ...config.languages, hide: listIn(draft, ["languages", "hide"], config.languages.hide) },
   };
 }
 

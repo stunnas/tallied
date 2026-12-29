@@ -71,12 +71,15 @@ export const NOT_PUBLISHED = "Not published";
 export function Row({
   name,
   about,
+  aboutId,
   yaml,
   children,
   marks,
 }: {
   readonly name: string;
   readonly about: ReactNode;
+  /** An id for what the setting does, so its control can be described by it. */
+  readonly aboutId?: string;
   readonly yaml: string;
   readonly children?: ReactNode;
   /** The setting's marks, under where it is in tallied.yml. */
@@ -86,7 +89,9 @@ export function Row({
     <div className="grid grid-cols-1 items-center gap-4 border-t border-border py-5 wide:grid-cols-[minmax(0,1fr)_auto] wide:gap-6">
       <div className="flex min-w-0 flex-col gap-2">
         <span className="type-label">{name}</span>
-        <span className="type-caption text-muted">{about}</span>
+        <span id={aboutId} className="type-caption text-muted">
+          {about}
+        </span>
         <code className="type-label-mono text-muted">{yaml}</code>
         {marks}
       </div>

@@ -1139,7 +1139,15 @@ test.describe("the Card studio", () => {
 const linesTab = (page: Page) => page.getByRole("tab", { name: "Lines of tallied.yml" });
 const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
 /** Settings' sections, in the order its list shows them. */
-const SECTIONS = ["Sources", "Privacy", "Names and reviews", "Schedule", "Advanced", "What strangers see"] as const;
+const SECTIONS = [
+  "Sources",
+  "Privacy",
+  "Names and reviews",
+  "Languages",
+  "Schedule",
+  "Advanced",
+  "What strangers see",
+] as const;
 const draftStatus = (page: Page) => page.getByRole("status").filter({ hasText: "Draft" });
 const zoneButton = (page: Page, zone: string) => page.getByRole("button", { name: `Time zone: ${zone}` });
 
@@ -4192,4 +4200,249 @@ test.describe("Settings' marks and What strangers see", () => {
       await page.unrouteAll({ behavior: "ignoreErrors" });
     }
   });
+});
+
+test.describe("Settings' Languages", () => {
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  /** Twelve languages, largest first, each day's lines by its weight; Lua hidden, and Perl, which the year doesn't have. */
+  const WEIGHTS: readonly [string, number][] = [
+    ["TypeScript", 400],
+    ["Rust", 170],
+    ["Go", 120],
+    ["Python", 90],
+    ["Shell", 60],
+    ["CSS", 50],
+    ["HTML", 40],
+    ["Dockerfile", 20],
+    ["Makefile", 8],
+    ["SQL", 7],
+    ["Lua", 5],
+    ["Nix", 3],
+  ];
+  const LANGUAGES_YML = `${TALLIED_YML}languages:\n  hide: [Perl, Lua]\n`;
+
+  /** The full site's data file, with the year's lines in the twelve languages, every day and group alike. */
+  async function manyLanguages(page: Page) {
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      const languages = WEIGHTS.map(([name, lines]) => ({ name, added: lines, removed: 0 }));
+      return route.fulfill({
+        json: { ...file, days: file.days.map((row: Record<string, unknown>) => ({ ...row, languages })) },
+      });
+    });
+  }
+
+  const show = (page: Page, name: string) => page.getByRole("checkbox", { name: `Show ${name}`, exact: true });
+  const preview = (page: Page) => page.getByRole("list", { name: "Your cards will name" });
+
+  test("signed out: what the cards name, as cards/look.json says, read-only", async ({ page }) => {
+    const problems = watch(page);
+    await onGithubIo(page);
+    await manyLanguages(page);
+    // The published card settings hide Rust, which the list then leaves out, as the cards and the dashboard do.
+    await page.route(`${GITHUB_IO}/cards/look.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/cards/look.json" });
+      const look = await response.json();
+      return route.fulfill({ json: { ...look, languages: { ...look.languages, hide: ["Rust"] } } });
+    });
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await expect(section(page, "Languages")).toContainText("up to 4 named · 1 hidden");
+    await section(page, "Languages").click();
+    await expect(page.getByText(/up to 4, each at least 1% of lines changed/)).toBeVisible();
+    const listed = page.getByRole("list", { name: "Languages" }).getByRole("listitem");
+    await expect(listed).toHaveCount(10);
+    await expect(listed.filter({ hasText: "Rust" })).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await expect(page.getByText("Sign in to change languages")).toBeVisible();
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test("signed out, without cards/look.json, says it isn't published", async ({ page }) => {
+    await onGithubIo(page);
+    await page.route(`${GITHUB_IO}/cards/look.json`, (route) => route.fulfill({ status: 404, body: "" }));
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(section(page, "Languages")).toContainText("Not published");
+    await section(page, "Languages").click();
+    await expect(page.getByText("Not published: The card settings aren't published yet.")).toBeVisible();
+  });
+
+  test("hides a language, shows one again, moves the numbers, and lists it all in Review and save", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const problems = watch(page);
+    await signIn(page, { body: LANGUAGES_YML });
+    await manyLanguages(page);
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Languages").click();
+    // The top ten, each ticked while the cards may name it; the cards name four and Other.
+    await expect(page.getByRole("list", { name: "Languages shown" }).getByRole("listitem")).toHaveCount(10);
+    await expect(show(page, "TypeScript")).toBeChecked();
+    await expect(preview(page)).toHaveText(["TypeScript", "Rust", "Go", "Python", "Other"].join(""));
+    await expect(page.getByText("Past the 4 languages the cards name, so it counts in Other").first()).toBeVisible();
+    // Show all lists the rest.
+    await page.getByRole("button", { name: "Show all 12 languages" }).click();
+    await expect(show(page, "Nix")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show the top 10" })).toHaveAttribute("aria-expanded", "true");
+    // Lua, hidden as opened, says so; ticked again, it shows more.
+    await expect(section(page, "Languages")).toContainText("2 hidden");
+    await expect(show(page, "Lua")).not.toBeChecked();
+    await expect(page.getByRole("listitem").filter({ hasText: "Lua" })).toContainText(
+      "Hidden on cards and the dashboard · still listed in the data file",
+    );
+    await show(page, "Lua").check();
+    await expect(show(page, "Lua")).toBeChecked();
+    await expect(show(page, "Lua")).toHaveAccessibleDescription(/Shows more/);
+    await page.getByRole("button", { name: "Show the top 10" }).click();
+    await expect(page.getByRole("list", { name: "Languages shown" }).getByRole("listitem")).toHaveCount(10);
+    // Hiding Rust shows less, and Shell moves up.
+    await show(page, "Rust").uncheck();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    await expect(show(page, "Rust")).not.toBeChecked();
+    await expect(show(page, "Rust")).toHaveAccessibleDescription(/Shows less/);
+    await expect(preview(page)).toHaveText(["TypeScript", "Go", "Python", "Shell", "Other"].join(""));
+    await expect(page.getByText("Rust hidden, so Shell moves up.", { exact: false })).toBeVisible();
+    // Perl, hidden but not in the year, is listed apart; Stop hiding takes it off, which shows more.
+    const elsewhere = page.getByRole("list", { name: "Hidden, not in your last publish" });
+    await expect(elsewhere).toHaveText(/Perl/);
+    await page.getByRole("button", { name: "Stop hiding Perl" }).click();
+    await expect(elsewhere).toHaveCount(0);
+    // Its row went with it, so focus moved on to the preview.
+    await expect(page.getByRole("region", { name: "Preview" })).toBeFocused();
+    // A number the field doesn't take is said under it; one past the cards' room names no more, so no mark.
+    const top = page.getByRole("textbox", { name: "Languages before Other" });
+    // Cleared to type another number, it says nothing until focus leaves it.
+    await top.fill("");
+    await expect(top).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await top.blur();
+    await expect(page.getByRole("alert")).toHaveText("Type a whole number from 3 to 8.");
+    await top.fill("five");
+    await expect(page.getByRole("alert")).toHaveText("Type a whole number from 3 to 8.");
+    await expect(top).toHaveAccessibleDescription(/How many the cards name before the rest go to Other/);
+    await top.fill("8");
+    await expect(top).toHaveAttribute("aria-invalid", "false");
+    await expect(top).not.toHaveAccessibleDescription(/Shows (more|less)/);
+    // One the field reads but the run refuses is the draft's problem.
+    await top.fill("9");
+    await expect(page.getByRole("region", { name: "Problems and messages" })).toContainText("top");
+    await top.fill("8");
+    const share = page.getByRole("textbox", { name: "Smallest share named" });
+    await share.fill("2%");
+    await expect(share).toHaveAccessibleDescription(/Shows less/);
+    // A share the run refuses is the draft's problem, named in the box above.
+    await share.fill("30");
+    await expect(page.getByRole("region", { name: "Problems and messages" })).toContainText("minShare");
+    await expect(share).toHaveAttribute("aria-invalid", "true");
+    await expect(share).toHaveAccessibleDescription(/The run would refuse this number/);
+    await share.fill("2");
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: /changes?$/ });
+    for (const words of ["Languages before Other", "Smallest share named", "Hidden language", "Rust", "Perl", "2%"]) {
+      await expect(summary).toContainText(words);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test("Undo puts a hidden language back and the field takes the draft's number again", async ({ page }) => {
+    await signIn(page, { body: LANGUAGES_YML });
+    await manyLanguages(page);
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Languages").click();
+    const top = page.getByRole("textbox", { name: "Languages before Other" });
+    await top.fill("3");
+    await expect(top).toHaveAccessibleDescription(/Shows less/);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(top).toHaveValue("5");
+    await show(page, "Go").uncheck();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(show(page, "Go")).toBeChecked();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+  });
+
+  test("with no lines in any language yet, says so, with nothing to tick", async ({ page }) => {
+    await signIn(page, { body: LANGUAGES_YML });
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      const none = (row: Record<string, unknown>) => ({ ...row, languages: [] });
+      return route.fulfill({ json: { ...file, days: file.days.map(none), repoDays: file.repoDays.map(none) } });
+    });
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Languages").click();
+    await expect(page.getByText("Your last publish has no lines in any language yet.")).toBeVisible();
+    await expect(page.getByText("No languages yet.")).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Show all/ })).toHaveCount(0);
+  });
+
+  test("nothing runs past the window, from a phone to a desktop, with a mark and every language listed", async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 768, 864, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page, { body: LANGUAGES_YML });
+      await manyLanguages(page);
+      await page.reload();
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      await section(page, "Languages").click();
+      await page.getByRole("button", { name: "Show all 12 languages" }).click();
+      await show(page, "Shell").uncheck();
+      await page.getByRole("textbox", { name: "Smallest share named" }).fill("abc");
+      await expect(page.getByRole("alert")).toBeVisible();
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    }
+  });
+
+  for (const scheme of ["dark", "light"] as const) {
+    test(`axe finds nothing in Languages on a phone and a desktop, ${scheme}, with marks`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await signIn(page, { body: LANGUAGES_YML });
+        await manyLanguages(page);
+        await page.reload();
+        await expect(draftStatus(page)).toHaveText(/No changes/);
+        await section(page, "Languages").click();
+        const scan = async (state: string) => {
+          const result = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+            .analyze();
+          const found = result.violations.map(
+            (v) => `${v.id} ×${v.nodes.length}: ${v.nodes[0]?.target.join(" ") ?? ""}`,
+          );
+          expect([width, state, found]).toEqual([width, state, []]);
+        };
+        // With a hidden language the year doesn't have, every language listed, marks, and a field it can't read.
+        await expect(page.getByRole("list", { name: "Hidden, not in your last publish" })).toBeVisible();
+        await scan("as opened");
+        await page.getByRole("button", { name: "Show all 12 languages" }).click();
+        await show(page, "Rust").uncheck();
+        await show(page, "Lua").check();
+        await expect(show(page, "Rust")).toHaveAccessibleDescription(/Shows less/);
+        await page.getByRole("textbox", { name: "Smallest share named" }).fill("abc");
+        await expect(page.getByRole("alert")).toBeVisible();
+        await scan("marked");
+        await page.getByRole("button", { name: "Stop hiding Perl" }).click();
+        await scan("after Stop hiding");
+        await page.goto("about:blank");
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+      }
+    });
+  }
 });

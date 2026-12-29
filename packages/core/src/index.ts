@@ -7,7 +7,7 @@ export { type HourRange, type PullRequestsFigures, pullRequestsFigures } from ".
 export { type RhythmFigures, rhythmFigures } from "./cards/rhythm.ts";
 export { type CardScope, type ResolvedScope, resolveCardScope, type ScopeLabel } from "./cards/scope.ts";
 export { type SplitFigures, type SplitSide, splitFigures } from "./cards/split.ts";
-export { CARD_LANGUAGES } from "./cards/year.ts";
+export { CARD_LANGUAGES, pastYear } from "./cards/year.ts";
 export {
   COMMIT_SIZE_BIN_TEXT,
   COMMIT_SIZE_BINS,
@@ -167,6 +167,8 @@ export {
   type ConfigGroup,
   ConfigSchema,
   DEFAULTS,
+  LANGUAGES_MIN_SHARE_RANGE,
+  LANGUAGES_TOP_RANGE,
   MAX_HIDDEN_LANGUAGES,
   MAX_SCOPED_CARDS,
   type ResolvedConfig,
