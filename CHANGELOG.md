@@ -9,6 +9,19 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.22.0
+
+### Added
+
+- Settings' **Groups** section: the groups as a list beside the selected group's panel. Signed in, a group's label,
+  sources, repos (a public repo by owner/name, added once GitHub says it's public; a private repo by its ID) and its own Count repos you
+  don't own can change; renaming a group takes the extra cards that count it along, and Remove group asks first and
+  says how many of them go too. A group renamed after its approval with one private repo, or one whose one repo, given
+  by its ID, is new to it, is marked as waiting for approval. Signed out, it shows each group's label and the commits the
+  last publish counted for it, never a repo's ID
+- The Overview names the groups the last run held for approval (`heldGroups`), and Approve and run lists them as
+  waiting
+
 ## v0.21.0
 
 ### Added

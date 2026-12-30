@@ -14,7 +14,7 @@ import { type DataFile, type Issue, numberReuseIssues } from "@tallied/core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BUTTON, PRIMARY_BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
-import { accountOf } from "./github-api.ts";
+import { accountOf, repoOf } from "./github-api.ts";
 import { lineDiff } from "./settings-diff.ts";
 import type { KeptDraft } from "./settings-draft.ts";
 import {
@@ -31,6 +31,7 @@ import {
   type Shown,
   undoDraft,
 } from "./settings-draft.ts";
+import { Groups, type GroupsEditing } from "./settings-groups-view.tsx";
 import { countWords, hourText, plural, SHOW_LEVELS } from "./settings-labels.ts";
 import { namedCount, yearLanguages } from "./settings-languages.ts";
 import { Languages } from "./settings-languages-view.tsx";
@@ -87,7 +88,7 @@ export { readLive } from "./help-live.ts";
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
-const SECTIONS = ["sources", "privacy", "names", "languages", "schedule", "advanced", "strangers"] as const;
+const SECTIONS = ["sources", "privacy", "names", "groups", "languages", "schedule", "advanced", "strangers"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -108,6 +109,7 @@ const TITLES: Readonly<Record<Section, string>> = {
   sources: "Sources",
   privacy: "Privacy",
   names: "Names and reviews",
+  groups: "Groups",
   languages: "Languages",
   schedule: "Schedule",
   advanced: "Advanced",
@@ -135,7 +137,14 @@ function undoneText(before: Shown, after: Shown, left: number): string {
 }
 
 /** A section's line under its name in the list: what it holds now, and for What strangers see, how many changes it marks. */
-function summary(section: Section, shown: Shown, marked: number, lookRead: boolean): string {
+function summary(
+  section: Section,
+  shown: Shown,
+  marked: number,
+  lookRead: boolean,
+  /** How many groups the last publish lists, for the line signed out. */
+  groupsPublished: number,
+): string {
   switch (section) {
     case "privacy":
       return shown.anonymousShow === undefined
@@ -147,6 +156,10 @@ function summary(section: Section, shown: Shown, marked: number, lookRead: boole
         ...(shown.namedRepos === undefined ? [] : [plural(shown.namedRepos.length, "repo")]),
         `review times: ${shown.firstReviewTimes ? "On" : "Off"}`,
       ].join(" · ");
+    case "groups": {
+      const count = shown.groups === undefined ? groupsPublished : shown.groups.groups.length;
+      return count === 0 ? "All only" : plural(count, "group");
+    }
     case "languages": {
       const languages = shown.languages;
       if (languages === undefined) return lookRead ? NOT_PUBLISHED : "Reading cards/look.json";
@@ -428,6 +441,15 @@ export default function Settings({
         : accountOf(login, token),
     [token],
   );
+  const checkRepo = useMemo(
+    () => (name: string) =>
+      token === undefined
+        ? Promise.resolve({ state: "unknown" as const, problem: "You're signed out, so GitHub wasn't asked." })
+        : repoOf(name, token),
+    [token],
+  );
+  const groupsEditing: GroupsEditing | undefined =
+    draft === undefined ? undefined : { onEdit: edit, checkRepo, login: siteOwner };
   const namesEditing: NamesEditing | undefined =
     draft === undefined
       ? undefined
@@ -652,7 +674,7 @@ export default function Settings({
               >
                 <span className={`type-title ${section === name ? "text-text" : "text-muted"}`}>{TITLES[name]}</span>
                 <span className="hidden type-label-mono text-muted wide:inline">
-                  {summary(name, shown, seen.marks.length, look !== undefined)}
+                  {summary(name, shown, seen.marks.length, look !== undefined, file.settings.groups.length)}
                 </span>
               </button>,
             ])}
@@ -673,6 +695,17 @@ export default function Settings({
               <Privacy shown={shown} onEdit={edit} marking={marking} rows={rows} editing={rowsEditing} />
             ) : section === "names" ? (
               <NamesAndReviews shown={shown} names={names} marking={marking} editing={namesEditing} />
+            ) : section === "groups" ? (
+              <Groups
+                file={file}
+                draft={shown.groups}
+                opened={opened?.groups}
+                sources={shown.sources}
+                scoped={draft?.config.cards.scoped ?? []}
+                marking={marking}
+                editing={groupsEditing}
+                issues={draft?.issues ?? []}
+              />
             ) : section === "languages" ? (
               <Languages
                 shown={shown}

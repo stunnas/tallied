@@ -32,6 +32,16 @@ describe("waitingChanges", () => {
     expect(waitingChanges(SECOND_SOURCE, approved())).toEqual({ ok: true, changes: ["/sources/1: a new source"] });
   });
 
+  test("a group the last run held waits, while tallied.yml still lists it", () => {
+    const groups = `${FILE}groups:\n  - label: All\n    sources: [s1]\n  - label: Side project\n    sources: [s1]\n`;
+    expect(waitingChanges(groups, approved(), ["Side project"])).toEqual({
+      ok: true,
+      changes: ["Group Side project: held by the last run, as its only active repo is private"],
+    });
+    // Taken out of tallied.yml since, it has nothing left to approve.
+    expect(waitingChanges(FILE, approved(), ["Side project"])).toEqual({ ok: true, changes: [] });
+  });
+
   test("a tallied.yml the run would refuse lists nothing", () => {
     expect(waitingChanges("schemaVersion: [", approved())).toEqual({ ok: false });
     expect(waitingChanges(`${FILE}unknownSetting: true\n`, approved())).toEqual({ ok: false });

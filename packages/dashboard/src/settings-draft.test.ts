@@ -258,6 +258,10 @@ describe("what the page shows", () => {
       namedRepos: [],
       firstReviewTimes: false,
       languages: { top: 5, minShare: 0.01, hide: [] },
+      groups: {
+        implicit: true,
+        groups: [{ label: "All", sources: ["s1"], repos: [], countReposYouDontOwn: undefined }],
+      },
     });
   });
 });

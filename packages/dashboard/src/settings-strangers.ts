@@ -88,9 +88,19 @@ export function strangers(file: DataFile, draft: Draft | undefined): Strangers {
   const same = (now: string) => () => now;
 
   // The data file.
-  const groups = file.settings.groups.length;
-  const totals = groups === 0 ? "For the All group" : `For All and ${plural(groups, "group")}`;
-  row("data", "The year's totals and each day", totals, same(totals));
+  // Each group gets its own row, beside the one for all of them together; a held group is listed with no rows.
+  const forGroups = (count: number) => (count === 0 ? "For the All group" : `For All and ${plural(count, "group")}`);
+  const totals = forGroups(file.settings.groups.length);
+  row(
+    "data",
+    "The year's totals and each day",
+    totals,
+    (config) =>
+      draft === undefined || config.groups.length === draft.opened.groups.length
+        ? totals
+        : forGroups(config.groups.length),
+    ["groups", "private-group"],
+  );
   const publicRepos = file.repos.filter((repo) => repo.kind === "public").length;
   const named = file.repos.filter((repo) => repo.kind === "named").length;
   const byName = [

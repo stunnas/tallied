@@ -30,6 +30,7 @@ import {
 import { CARD_TITLES } from "@tallied/render-cards/titles";
 import { trophyAbout, trophyTileFigures } from "@tallied/render-cards/trophy-figures";
 import { count, plural, reposText } from "@tallied/render-cards/words";
+import { listed } from "./settings-labels.ts";
 
 /** One labelled figure, as the Overview shows it. */
 export interface Fact {
@@ -166,4 +167,11 @@ export function freshness(generatedAt: string, now: Date): { readonly text: stri
         : `Updated ${plural(daysOld, "day", "days")} ago`;
   // The run is daily; two days without one means at least one was missed.
   return { text, stale: hours >= 48 };
+}
+
+/** The groups the last run held for approval, in words for the Overview, or undefined when it held none. */
+export function heldText(file: DataFile): string | undefined {
+  const held = file.heldGroups ?? [];
+  if (held.length === 0) return undefined;
+  return `Held for the owner's approval: ${listed(held)}. ${held.length === 1 ? "Its" : "Each one's"} only active repo is private, so ${held.length === 1 ? "it has" : "they have"} no figures yet.`;
 }

@@ -18,6 +18,7 @@ const base: Shown = {
   namedRepos: [],
   firstReviewTimes: false,
   languages: { top: 5, minShare: 0.01, hide: [] },
+  groups: undefined,
 };
 
 describe("changesBetween", () => {

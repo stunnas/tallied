@@ -58,8 +58,13 @@ export const OwnerLogin = Type.String({
   description: "A GitHub account or organization login the user chose to show by name.",
 });
 
+const publicRepoName = `^${ownerLogin}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$`;
+
+/** A public repo as owner/name, the same rule the config's repo fields use, for code that checks one as typed. */
+export const PUBLIC_REPO_NAME = new RegExp(publicRepoName);
+
 export const PublicRepoName = Type.String({
-  pattern: `^${ownerLogin}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$`,
+  pattern: publicRepoName,
   description: "A repository as owner/name.",
 });
 

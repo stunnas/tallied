@@ -159,6 +159,8 @@ export const LanguagesMinShare = Type.Number({
   maximum: LANGUAGES_MIN_SHARE_RANGE.max,
   description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`,
 });
+/** The most groups tallied.yml may list, and Settings' Groups section adds. */
+export const MAX_GROUPS = 20;
 /** The most languages languages.hide may list. */
 export const MAX_HIDDEN_LANGUAGES = 50;
 export const LanguagesHide = Type.Array(Type.String({ minLength: 1, maxLength: 100 }), {
@@ -209,7 +211,7 @@ export const ConfigSchema = Type.Object(
       ),
     ),
     sources: Type.Array(Source, { minItems: 1, maxItems: 99 }),
-    groups: Type.Optional(Type.Array(Group, { minItems: 1, maxItems: 20 })),
+    groups: Type.Optional(Type.Array(Group, { minItems: 1, maxItems: MAX_GROUPS })),
     private: Type.Optional(
       Type.Object(
         {

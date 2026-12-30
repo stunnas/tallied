@@ -6,7 +6,7 @@
 
 import { anonymousLabel } from "@tallied/core";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
-import { BUTTON, TOUCH } from "./classes.ts";
+import { BUTTON, TEXT_LINK, TOUCH } from "./classes.ts";
 import { useMedia } from "./media.ts";
 import { AddField } from "./settings-add-field.tsx";
 import { NAMES, numbersText, SHOW_LEVELS } from "./settings-labels.ts";
@@ -28,8 +28,6 @@ export interface RowsEditing {
 }
 
 const LEVEL_NAMES = { default: "Default", ...SHOW_LEVELS } as const;
-
-const LINK = `${TOUCH} cursor-pointer px-3 type-label text-muted underline underline-offset-(--spacing-2)`;
 
 const name = (row: RowView) => anonymousLabel(row.number);
 
@@ -219,7 +217,7 @@ function RowItem({
               else onFocusTo(control("restore"));
               editing.onRemove(row);
             }}
-            className={LINK}
+            className={TEXT_LINK}
           >
             Remove
           </button>

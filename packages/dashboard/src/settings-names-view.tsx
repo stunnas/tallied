@@ -5,7 +5,7 @@
 // names, never an ID.
 
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
-import { TOUCH } from "./classes.ts";
+import { TEXT_LINK } from "./classes.ts";
 import type { AccountCheck } from "./github-api.ts";
 import { AddField } from "./settings-add-field.tsx";
 import type { Shown } from "./settings-draft.ts";
@@ -36,8 +36,6 @@ export interface NamesEditing {
   /** The owner's login, from the site's address, for the command that lists their private repos. */
   readonly login: string | undefined;
 }
-
-const LINK = `${TOUCH} cursor-pointer px-3 type-label text-muted underline underline-offset-(--spacing-2)`;
 
 /** A login lookup, its answer once it settles. */
 interface Lookup {
@@ -178,7 +176,7 @@ function Item({
           aria-describedby={kinds.length > 0 ? `${ids}-marks` : undefined}
           onClick={onRemove}
           // Alone on its line below the wide breakpoint, so its padding is taken back there to line up with the name.
-          className={`${LINK} -ml-3 justify-self-start wide:ml-0`}
+          className={`${TEXT_LINK} -ml-3 justify-self-start wide:ml-0`}
         >
           Remove
         </button>

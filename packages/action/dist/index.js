@@ -16282,8 +16282,10 @@ var OwnerLogin = String2({
   pattern: `^${ownerLogin}$`,
   description: "A GitHub account or organization login the user chose to show by name."
 });
+var publicRepoName = `^${ownerLogin}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$`;
+var PUBLIC_REPO_NAME = new RegExp(publicRepoName);
 var PublicRepoName = String2({
-  pattern: `^${ownerLogin}/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$`,
+  pattern: publicRepoName,
   description: "A repository as owner/name."
 });
 var LanguageName = PlainText(100, "A language name from GitHub Linguist's list, or Other; escaped wherever it's shown.");
@@ -16429,6 +16431,7 @@ var LanguagesMinShare = Number2({
   maximum: LANGUAGES_MIN_SHARE_RANGE.max,
   description: `Languages below this share go to Other. Default ${DEFAULTS.languagesMinShare}.`
 });
+var MAX_GROUPS = 20;
 var MAX_HIDDEN_LANGUAGES = 50;
 var LanguagesHide = _Array_(String2({ minLength: 1, maxLength: 100 }), {
   maxItems: MAX_HIDDEN_LANGUAGES,
@@ -16455,7 +16458,7 @@ var ConfigSchema = _Object_({
   timezone: Optional(TimeZone),
   schedule: Optional(_Object_({ hour: Optional(ScheduleHour) }, { additionalProperties: false, description: "When a scheduled run publishes." })),
   sources: _Array_(Source, { minItems: 1, maxItems: 99 }),
-  groups: Optional(_Array_(Group, { minItems: 1, maxItems: 20 })),
+  groups: Optional(_Array_(Group, { minItems: 1, maxItems: MAX_GROUPS })),
   private: Optional(_Object_({
     default: Optional(Enum(["totals"], { description: "Private repos appear only in totals." })),
     anonymousRows: Optional(_Array_(_Object_({ id: RepoNodeId, number: AnonymousNumber, show: Optional(AnonymousShow) }, { additionalProperties: false }), {
@@ -23271,7 +23274,7 @@ var tallied_tokens_default = {
     "rule-heavy-width": { $type: "dimension", $value: { value: 2, unit: "px" } }
   },
   dashboard: {
-    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width (problem-width, also the widest a popover with text to read grows), Settings' Languages lists' name column (language-name-width), the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, the Card studio's preset column (presets-width), its popovers' and toasts' widest (preset-menu-width, the All presets menu's among them, and the phone's preset button's), its preset list's height on a roomy screen and the most the All presets menu's list and the card info's snippet grow to (preset-list-height), its filmstrip's card thumbnails (thumb-width, thumb-height), the preset wheel's row pitch (preset-row), its arc (preset-arc: each row this far right of the chosen one per square of its distance from it, steepening by half its cube toward the ends, the chosen one furthest left, tilting back like a drum's rows by preset-angle), how far a scroll moves it one preset (preset-wheel-step) and the easing of its rows' move and the chosen one's pop (preset-pop, a little overshoot, at duration.base), the shortest window the studio fits without a page scroll (studio-min-height on a roomy screen; studio-min-height-wide between the wide and roomy breakpoints, where the preset button and the toggles take more height), and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side and the Card studio has its preset column. Menus are at least menu-width wide, Shape waves' grid is shape-waves-cell, and Help's contents and On this page columns, on a roomy screen, are help-contents-width and help-outline-width; Help fits the window, its columns scrolling on their own, on a roomy screen at least help-min-height tall. Settings fits the window, its open section scrolling on its own, past the wide breakpoint and at least settings-min-height tall. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast), and the Card studio's and backgrounds' amounts (tallied.studio). Percents: its toggles' track (segment-fill, of the text color over the page, so it shows in both modes), the layouts not chosen (dimmed, the text color's share over the page, which keeps 3:1 for their large text in both modes and every preset, with more of the preset's glow behind them than reaches there), the filmstrip's cards not chosen (thumb-dimmed, their opacity), how much of the page color lies over an animated background behind the dashboard (backdrop-scrim; quiet text keeps 4.5:1, a dimmed layout and the chosen preset's name 3:1, over even a pattern that's white in dark mode or black in light mode wholly behind them, and the quieter text, accent text and the chosen preset's name also get a halo of the page color there), the Copy button's divider (action-divider, of the action text color), Settings' Review and save's fill behind what it marks removed (removed-fill, of the text color over the card, keeping the text color on it at 4.5:1), and the glass's fill over an animated background, which isn't blurred there so the background needn't be blurred again each frame (backdrop-glass-fill, of the card color). Other numbers: the chosen preset's size on the wheel (preset-chosen, a percent of the heading style's, 100 to 200), how far each row tilts back from the last (preset-angle, in degrees, 5 to 30), and the frames a second CRT warp and Shape waves draw at most (backdrop-fps, 15 to 60; the other two draw every refresh). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark, and layout-word the Card studio's layout names on a phone (between the title and heading styles; hero-figure's size from the wide breakpoint). The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The page's primary action (the Card studio's Copy snippet) is action-text on action-fill, the same in both modes: Signal's light accent and white, at 6:1. The status line's dot takes the color role tallied.status names, by how fresh the data is. Help marks what wants the reader's attention (a late page, a change waiting, a tallied.yml the run would refuse) with the color role tallied.help.warn names, and draws its day of wakes' catch-up wakes in the accent at tallied.help.catch-up-fill percent.",
+    $description: "The dashboard's own component tokens, for the page each run publishes at dashboard/. Layout: the page's widest content (page-width), the error box's width (problem-width, also the widest a popover with text to read grows), Settings' Languages lists' name column (language-name-width), Settings' Groups list beside its panel (group-list-width), the hero's figures column (hero-figures-width, never under hero-figures-min-width), the facts column beside a card (never under facts-min-width; the card's column is card.width-wide), the touch height phones get, the tab chips' and round buttons' heights beside a pointer, the Trophies tab's tile width and, beside a pointer, its scrolling grid's height, the Card studio's preset column (presets-width), its popovers' and toasts' widest (preset-menu-width, the All presets menu's among them, and the phone's preset button's), its preset list's height on a roomy screen and the most the All presets menu's list and the card info's snippet grow to (preset-list-height), its filmstrip's card thumbnails (thumb-width, thumb-height), the preset wheel's row pitch (preset-row), its arc (preset-arc: each row this far right of the chosen one per square of its distance from it, steepening by half its cube toward the ends, the chosen one furthest left, tilting back like a drum's rows by preset-angle), how far a scroll moves it one preset (preset-wheel-step) and the easing of its rows' move and the chosen one's pop (preset-pop, a little overshoot, at duration.base), the shortest window the studio fits without a page scroll (studio-min-height on a roomy screen; studio-min-height-wide between the wide and roomy breakpoints, where the preset button and the toggles take more height), and two breakpoints: wide, where the page stops being a phone's, and roomy, where the hero and the card panel sit side by side and the Card studio has its preset column. Menus are at least menu-width wide, Shape waves' grid is shape-waves-cell, and Help's contents and On this page columns, on a roomy screen, are help-contents-width and help-outline-width; Help fits the window, its columns scrolling on their own, on a roomy screen at least help-min-height tall. Settings fits the window, its open section scrolling on its own, past the wide breakpoint and at least settings-min-height tall. Effects, which only the dashboard's own page uses: glass-blur and glass's mixes (tallied.glass, percents of the card color and of the accent for its edge), the glow's mixes of the accent and the play color behind the page and of the accent around the hero total (tallied.glow, percents), the selected nav link's mix of the text color (tallied.selected, a percent), how gray the Trophies tab draws a trophy not yet earned (tallied.trophies, a percent; its text keeps full contrast), and the Card studio's and backgrounds' amounts (tallied.studio). Percents: its toggles' track (segment-fill, of the text color over the page, so it shows in both modes), the layouts not chosen (dimmed, the text color's share over the page, which keeps 3:1 for their large text in both modes and every preset, with more of the preset's glow behind them than reaches there), the filmstrip's cards not chosen (thumb-dimmed, their opacity), how much of the page color lies over an animated background behind the dashboard (backdrop-scrim; quiet text keeps 4.5:1, a dimmed layout and the chosen preset's name 3:1, over even a pattern that's white in dark mode or black in light mode wholly behind them, and the quieter text, accent text and the chosen preset's name also get a halo of the page color there), the Copy button's divider (action-divider, of the action text color), Settings' Review and save's fill behind what it marks removed (removed-fill, of the text color over the card, keeping the text color on it at 4.5:1), and the glass's fill over an animated background, which isn't blurred there so the background needn't be blurred again each frame (backdrop-glass-fill, of the card color). Other numbers: the chosen preset's size on the wheel (preset-chosen, a percent of the heading style's, 100 to 200), how far each row tilts back from the last (preset-angle, in degrees, 5 to 30), and the frames a second CRT warp and Shape waves draw at most (backdrop-fps, 15 to 60; the other two draw every refresh). total is the hero total, the page's one display number, larger than any type style: its size grows with the window from font-size-min to font-size-max (tallied.fluid, in vw), with its own weight, leading and tracking and a glow of total-glow-blur. wordmark is the page's wordmark, and layout-word the Card studio's layout names on a phone (between the title and heading styles; hero-figure's size from the wide breakpoint). The mark keeps the same colors in both modes (mark-square, mark-stroke and mark-strike: Signal's light accent, white and Signal's dark play color) and is drawn at mark-size. The page's primary action (the Card studio's Copy snippet) is action-text on action-fill, the same in both modes: Signal's light accent and white, at 6:1. The status line's dot takes the color role tallied.status names, by how fresh the data is. Help marks what wants the reader's attention (a late page, a change waiting, a tallied.yml the run would refuse) with the color role tallied.help.warn names, and draws its day of wakes' catch-up wakes in the accent at tallied.help.catch-up-fill percent.",
     $extensions: {
       "tallied.glass": {
         fill: 62,
@@ -23318,6 +23321,13 @@ var tallied_tokens_default = {
       $type: "dimension",
       $value: {
         value: 640,
+        unit: "px"
+      }
+    },
+    "group-list-width": {
+      $type: "dimension",
+      $value: {
+        value: 320,
         unit: "px"
       }
     },
@@ -33264,10 +33274,10 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "d7fee90adbbbdeef526589f534c2629dee7c51990df8ad950746c811b44631ce",
-  "app.js": "570ff09ac88284110d0f89d4a992376e5c2e2abb777de854a8368e5e21a3fa5a",
-  "backdrop.js": "02aa0a09c2ae28ab7ff282a7d051aa21c58a5788131d8f1f13494d4d37361ce4",
-  "controls.js": "48487cf15790cf860135212bf91c8c040bf639ffeed229a3922696feb3f5b8ca",
+  "app.css": "9ac11b6bd5f107cacdff3a84d705a6b79aea4bcfdc5b9b441632616048e2e74b",
+  "app.js": "5eb72bb1dcb6097c21249deee9222525d317786abae1096561484a8a60df6f54",
+  "backdrop.js": "fd156b4b8c6f2f21b1edf8e3552cd7cf0d353d4676789c72de62f18c2f8cabcd",
+  "controls.js": "21c70aaecbf43eadd66978c08429bd4b0925292d9ea3e1b8d0b204bb94f5caec",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33287,9 +33297,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "a02d8192b9606919998d5a40a8e3711f5c354e00fbf5f8dc92109d5d9aa2e698",
+  "help.js": "4b2c6eef814afb6dc394704b05c45b4b91a0cdb3ae5d05d629f3855c311daf37",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "1a3853aec05e453df9eced077fae5fda5d5be5f8bdad944bd494140f9a241d4c",
+  "index.html": "2f984073fe4780c9a50ef23701f75ba6df09a03db0fd8683078866fb433a2566",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33393,10 +33403,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "5d02470f9f2bcf750a4b3af08f2a555ed826f66e2c67fd54bc85332d403594c3",
-  "shared.js": "28c55ae6b97667ff1af3bb80c135cb44dcc1456dfd3546132d8aafe857f763ed",
+  "settings.js": "d7f50b7be94d880e45901202f14ccb148af1183f2ba0d30e7c076c753e28c0f3",
+  "shared.js": "e55c533b611116c430d081491793fae7556c0ae584deef409a4d0c5590ae59a9",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "9751b321797d4c05933b308154c23480fc5058bb1de6962d1f225fc58063fcd1",
+  "studio.js": "d4565adafd9833a6a1076a9d2e87210ae9800eb5b32c40c45e48785be7a23171",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };

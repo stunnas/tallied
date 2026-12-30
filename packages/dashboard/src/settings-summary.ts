@@ -5,6 +5,7 @@
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
 import { anonymousLabel } from "@tallied/core";
 import type { Shown } from "./settings-draft.ts";
+import { pairGroups, repoWords } from "./settings-groups.ts";
 import {
   COAUTHORED_LABELS,
   excludedPath,
@@ -166,6 +167,7 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       to: publishedWords(after.firstReviewTimes),
       setting: "first-review-times",
     });
+  changes.push(...groupChanges(before.groups, after.groups));
   // Languages, as the section lists them: each hidden language by its name, which tallied.json publishes.
   const languagesWere = before.languages;
   const languagesAre = after.languages;
@@ -215,3 +217,43 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   if (same && moved) changes.push({ name: NAMES.exclude, from: listed(before.exclude), to: listed(after.exclude) });
   return changes;
 }
+
+/**
+ * The groups' changes, as the Groups section lists them: each group by its label, which tallied.json publishes, and a
+ * repo by owner/name or by its place, never by its ID. A group keeps its place across a rename.
+ */
+function groupChanges(before: Shown["groups"], after: Shown["groups"]): Change[] {
+  if (before === undefined || after === undefined || (before.implicit && after.implicit)) return [];
+  const changes: Change[] = [];
+  const pairs = pairGroups(before.groups, after.groups);
+  after.groups.forEach((group, i) => {
+    const item = `group:${group.label}`;
+    const was = pairs.before[i];
+    if (was === undefined) {
+      changes.push({ name: GROUP, from: undefined, to: group.label, setting: "groups", item });
+      return;
+    }
+    if (was.label !== group.label) changes.push({ name: `${GROUP}'s label`, from: was.label, to: group.label, item });
+    const name = `${GROUP} ${group.label}`;
+    const add = (what: string, from: string | undefined, to: string | undefined) =>
+      changes.push({ name: `${name}, ${what}`, from, to, setting: "groups", item });
+    for (const source of group.sources) if (!was.sources.includes(source)) add("source", undefined, source);
+    for (const source of was.sources) if (!group.sources.includes(source)) add("source", source, undefined);
+    group.repos.forEach((repo, at) => {
+      if (!was.repos.includes(repo)) add("repo", undefined, repoWords(repo, at));
+    });
+    was.repos.forEach((repo, at) => {
+      if (!group.repos.includes(repo)) add("repo", repoWords(repo, at), undefined);
+    });
+    if (was.countReposYouDontOwn !== group.countReposYouDontOwn)
+      add(NAMES.countReposYouDontOwn, countText(was.countReposYouDontOwn), countText(group.countReposYouDontOwn));
+  });
+  for (const group of pairs.removed)
+    changes.push({ name: GROUP, from: group.label, to: undefined, setting: "groups", item: `group:${group.label}` });
+  return changes;
+}
+
+const GROUP = "Group";
+
+/** A group's own Count repos you don't own in words: on, off, or following the file's. */
+const countText = (on: boolean | undefined) => (on === undefined ? "As the file's" : on ? "Counted" : "Not counted");

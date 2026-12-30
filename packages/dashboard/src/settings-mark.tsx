@@ -55,12 +55,12 @@ function Sign({ kind }: { readonly kind: MarkKind }) {
   );
 }
 
-/** One mark, as a chip. */
-export function MarkChip({ kind }: { readonly kind: MarkKind }) {
+/** One mark, as a chip; `label` says it in other words, as a group held for approval does. */
+export function MarkChip({ kind, label }: { readonly kind: MarkKind; readonly label?: string }) {
   return (
     <span className={`${CHIP} ${EDGE[kind]} whitespace-nowrap text-text`}>
       <Sign kind={kind} />
-      {MARK_NAMES[kind]}
+      {label ?? MARK_NAMES[kind]}
     </span>
   );
 }

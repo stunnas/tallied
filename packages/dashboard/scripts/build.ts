@@ -183,6 +183,7 @@ export function dashboardTokens() {
       page: d("page-width"),
       problem: d("problem-width"),
       languageName: d("language-name-width"),
+      groupList: d("group-list-width"),
       heroFigures: d("hero-figures-width"),
       heroFiguresMin: d("hero-figures-min-width"),
       factsMin: d("facts-min-width"),

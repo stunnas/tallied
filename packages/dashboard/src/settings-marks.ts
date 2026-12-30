@@ -14,6 +14,10 @@
 //   what the run publishes now, a published anonymous row removed, and a published owner, named repo or first-review
 //   times taken off.
 //
+// - Groups: a group added, a source or repo added to one, or its own Count repos you don't own turned on, shows more;
+//   the opposite shows less. Two may wait: a group approved with one private repo and then renamed, since the approval
+//   holds the label, and a group whose one repo, by ID, is new to it, if that repo is private and active (the run
+//   decides that from activity, so Settings marks it as a possibility).
 // - Languages: a language hidden shows less and one shown again shows more; Languages before Other shows more or less
 //   where the cards then name more or fewer languages (past the 4 they have room for, none); and the smallest share
 //   named shows more lowered and less raised. None waits: tallied.json keeps every language, so these change only what
@@ -33,6 +37,7 @@ import {
 } from "@tallied/core";
 
 import type { Draft } from "./settings-draft.ts";
+import { type DraftGroups, draftGroups, groupWaits, pairGroups, repoWords } from "./settings-groups.ts";
 import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
 import { namedCount, percentText } from "./settings-languages.ts";
 import { ownerKey } from "./settings-names.ts";
@@ -67,6 +72,7 @@ export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
 export type MarkedSetting =
   | "countReposYouDontOwn"
   | "exclude"
+  | "groups"
   | "languages-hide"
   | "languages-top"
   | "languages-min-share"
@@ -87,11 +93,22 @@ export interface Mark {
    * PR text shows; a language's name may be, as tallied.json publishes it.
    */
   readonly item?: string;
+  /**
+   * The group labels a group's mark names, in the order its words name them, so Save's PR text can put each in a code
+   * span: a label is free text, which could otherwise make a link or a mention there.
+   */
+  readonly labels?: readonly string[];
 }
 
 /** The marks the draft's changes get, in the order Settings lists them: what waits, then the rest by setting. */
 export function marksOf(draft: Draft, approved: ApprovedSettings): Mark[] {
-  return [...waitingMarks(draft.opened, draft.config, approved), ...ungatedMarks(draft.opened, draft.config, approved)];
+  const groups = groupMarks(draftGroups(draft.original, draft.opened), draftGroups(draft.text, draft.config), approved);
+  return [
+    ...waitingMarks(draft.opened, draft.config, approved),
+    ...groups.filter((mark) => mark.kind === "waits"),
+    ...ungatedMarks(draft.opened, draft.config, approved),
+    ...groups.filter((mark) => mark.kind !== "waits"),
+  ];
 }
 
 /** The draft's widening changes that tallied.yml as opened didn't already have, each named by its place. */
@@ -254,6 +271,69 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
         text: `${NAMES.exclude}: ${path} added, its lines are left out`,
       });
   marks.push(...languageMarks(opened.languages, draft.languages));
+  return marks;
+}
+
+/**
+ * The Groups section's marks, against the groups as opened and the approved settings: each by its group's label, which
+ * tallied.json publishes, and a repo by owner/name or by its place, never by its ID. Groups are paired as
+ * settings-groups.ts's pairGroups pairs them, and what waits is its groupWaits.
+ */
+export function groupMarks(opened: DraftGroups, draft: DraftGroups, approved: ApprovedSettings): Mark[] {
+  if (opened.implicit && draft.implicit) return [];
+  const marks: Mark[] = [];
+  const approvedPrivate = new Set(approved.privateGroups.map((group) => group.label));
+  const pairs = pairGroups(opened.groups, draft.groups);
+  draft.groups.forEach((group, i) => {
+    const item = `group:${group.label}`;
+    const labels = [group.label];
+    const named = `Group ${group.label}`;
+    const before = pairs.before[i];
+    const push = (kind: MarkKind, text: string) => marks.push({ kind, setting: "groups", item, labels, text });
+    if (before === undefined) push("more", `${named}: a new group, with its own row`);
+    const waits = groupWaits(group, before, approvedPrivate);
+    if (waits === "renamed" && before !== undefined)
+      marks.push({
+        kind: "waits",
+        setting: "private-group",
+        item,
+        labels: [group.label, before.label],
+        text: `${named}: renamed from ${before.label}, approved with one private repo, so the new name waits`,
+      });
+    if (waits === "one-repo")
+      marks.push({
+        kind: "waits",
+        setting: "private-group",
+        item,
+        labels,
+        text: `${named}: its one repo, by its ID, waits for approval if it's private and active`,
+      });
+    if (before === undefined) return;
+    for (const source of group.sources)
+      if (!before.sources.includes(source)) push("more", `${named}: source ${source} added`);
+    for (const source of before.sources)
+      if (!group.sources.includes(source)) push("less", `${named}: source ${source} taken out`);
+    group.repos.forEach((repo, at) => {
+      if (!before.repos.includes(repo)) push("more", `${named}: ${repoWords(repo, at)} added`);
+    });
+    before.repos.forEach((repo, at) => {
+      if (!group.repos.includes(repo)) push("less", `${named}: ${repoWords(repo, at)} taken out`);
+    });
+    // Set back to the file's own setting, it follows that, which only a hand edit does: no mark, as the switch never does it.
+    if (group.countReposYouDontOwn !== undefined && before.countReposYouDontOwn !== group.countReposYouDontOwn)
+      push(
+        group.countReposYouDontOwn ? "more" : "less",
+        `${named}: ${NAMES.countReposYouDontOwn} turned ${group.countReposYouDontOwn ? "on" : "off"}`,
+      );
+  });
+  for (const group of pairs.removed)
+    marks.push({
+      kind: "less",
+      setting: "groups",
+      item: `group:${group.label}`,
+      labels: [group.label],
+      text: `Group ${group.label}: removed, its row stops publishing`,
+    });
   return marks;
 }
 
