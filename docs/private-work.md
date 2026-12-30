@@ -16,13 +16,13 @@ show it, and every run checks its own files for names before it publishes.
 
 ## What strangers see
 
-| Repo                                                      | How it appears                                     |
-| --------------------------------------------------------- | -------------------------------------------------- |
-| Public                                                    | By name                                            |
-| Public, but its owner is a source you haven't named       | Counted like a private one, since its name would show the owner |
-| Private, listed in `named.repos`                          | By name                                            |
-| Private, listed in `private.anonymousRows`                | As "Private project N"                             |
-| Any other private repo                                    | No row of its own. It counts in your totals only   |
+| Repo                                                | How it appears                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------- |
+| Public                                              | By name                                                         |
+| Public, but its owner is a source you haven't named | Counted like a private one, since its name would show the owner |
+| Private, listed in `named.repos`                    | By name                                                         |
+| Private, listed in `private.anonymousRows`          | As "Private project N"                                          |
+| Any other private repo                              | No row of its own. It counts in your totals only                |
 
 The owner of your Tallied repo doesn't need naming: its public repos appear by name.
 
@@ -50,11 +50,11 @@ private:
 
 Each level shows everything in the ones above it:
 
-| `show`       | The row holds                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `show`       | The row holds                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
 | `counts`     | Daily commits, PRs, reviews, issues and releases; when and what kind of work it was; how PRs and reviews went |
-| `lines`      | Also lines, imported lines, lines in test files, and commits and PRs by size                               |
-| `everything` | Also languages by name. This is the default                                                                |
+| `lines`      | Also lines, imported lines, lines in test files, and commits and PRs by size                                  |
+| `everything` | Also languages by name. This is the default                                                                   |
 
 - **A language can identify a project.** Use `lines` or `counts` for a repo with a rare one.
 - **A row publishes the repo's whole history**, not only what comes after.
@@ -121,10 +121,10 @@ active, which its missing rows already hint at. It can change from run to run.
 
 The next run notes the change in the file's `visibility`:
 
-| Change            | What it says                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| Change            | What it says                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
 | Private to public | A repo that was "Private project N", and is now shown by name, is listed with its number and its name |
-| Public to private | The repo is only counted, never named there                                                          |
+| Public to private | The repo is only counted, never named there                                                           |
 
 - **A repo made public is linked to its old row.** The `tallied` branch's older files already allow that link; this
   spells it out in the current file, and it stays in that history. A repo that had no row isn't listed.
@@ -176,10 +176,10 @@ The rules are in `packages/source-github/src/api/elsewhere.ts`.
 Before a run publishes, a separate check reads every file it would publish and **writes nothing if it finds a
 problem**.
 
-| It looks for                               | How                                                                                       |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Names, IDs, owners and emails              | A text scan, also in escaped and encoded forms, and as names a card cut short with "…" (`leak-text.ts`) |
-| Anything the data file shouldn't hold      | A check of the file's shape (`leak-shape.ts`)                                             |
+| It looks for                          | How                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Names, IDs, owners and emails         | A text scan, also in escaped and encoded forms, and as names a card cut short with "…" (`leak-text.ts`) |
+| Anything the data file shouldn't hold | A check of the file's shape (`leak-shape.ts`)                                                           |
 
 It doesn't trust the code that decided what to publish: that rule is in `packages/core/src/publish/exposure.ts`,
 applied by `publish()` (`publish.ts`), and `leakTest()` (`leak-test.ts`) checks the result apart from it.
@@ -196,16 +196,16 @@ commits over 5,000 lines, are counted apart.
 
 **Each daily row** holds:
 
-| Figure          | What's published                                                                                     | A private row holds it from |
-| --------------- | ---------------------------------------------------------------------------------------------------- | --------------------------- |
-| Commits         | A count, by hour, by type (`feat`, `fix` and so on, or none) and by subject length in characters     | `counts`                    |
-| Sessions        | Runs of commits with no gap over two hours, and how many fall in each length bin                     | `counts`                    |
-| PRs and issues  | Counts, PRs closed without merging, and hours to merge                                               | `counts`                    |
-| Your reviews    | By outcome, their comments, and how many hours after a PR's author marked it ready you first reviewed it | `counts`                |
-| Releases        | How many you published in repos your sources own                                                     | `counts`                    |
-| Lines           | Added and removed, imported lines, and those in test files                                           | `lines`                     |
-| Sizes           | Commits by size in lines, and PRs by size                                                            | `lines`                     |
-| Languages       | By name                                                                                              | `everything`                |
+| Figure         | What's published                                                                                         | A private row holds it from |
+| -------------- | -------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Commits        | A count, by hour, by type (`feat`, `fix` and so on, or none) and by subject length in characters         | `counts`                    |
+| Sessions       | Runs of commits with no gap over two hours, and how many fall in each length bin                         | `counts`                    |
+| PRs and issues | Counts, PRs closed without merging, and hours to merge                                                   | `counts`                    |
+| Your reviews   | By outcome, their comments, and how many hours after a PR's author marked it ready you first reviewed it | `counts`                    |
+| Releases       | How many you published in repos your sources own                                                         | `counts`                    |
+| Lines          | Added and removed, imported lines, and those in test files                                               | `lines`                     |
+| Sizes          | Commits by size in lines, and PRs by size                                                                | `lines`                     |
+| Languages      | By name                                                                                                  | `everything`                |
 
 - **Commit messages** are read only for their type and their subject's length. A merge's type is always none, and it has
   no subject length.
@@ -227,13 +227,13 @@ The rules are in the headers of `commits/commit-style.ts`, `prs/pr-flow.ts` and 
 An update can make a level you already approved publish more, so **check each row's `show` before approving the first
 run after updating**. These are values of `schemaVersion` in `tallied.yml`:
 
-| From     | What's new                                                                                                |
-| -------- | --------------------------------------------------------------------------------------------------------- |
-| `0.5.0`  | `everything` publishes languages by name. Before, it published the same as `lines`                        |
-| `0.6.0`  | Hours, types, sizes and sessions                                                                          |
-| `0.7.0`  | PRs closed, PR and review times, review outcomes and comments, and PRs by size                            |
-| `0.8.0`  | Releases and lines in test files, and a named private repo's stars, forks and creation day                |
-| `0.9.0`  | Subject lengths and session lengths                                                                       |
-| `0.10.0` | `visibility`. The first run after updating to it lists nothing, as it can't read the older file           |
-| `0.11.0` | `private.retiredNumbers`                                                                                  |
-| `0.13.0` | `heldGroups`                                                                                              |
+| From     | What's new                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| `0.5.0`  | `everything` publishes languages by name. Before, it published the same as `lines`              |
+| `0.6.0`  | Hours, types, sizes and sessions                                                                |
+| `0.7.0`  | PRs closed, PR and review times, review outcomes and comments, and PRs by size                  |
+| `0.8.0`  | Releases and lines in test files, and a named private repo's stars, forks and creation day      |
+| `0.9.0`  | Subject lengths and session lengths                                                             |
+| `0.10.0` | `visibility`. The first run after updating to it lists nothing, as it can't read the older file |
+| `0.11.0` | `private.retiredNumbers`                                                                        |
+| `0.13.0` | `heldGroups`                                                                                    |
