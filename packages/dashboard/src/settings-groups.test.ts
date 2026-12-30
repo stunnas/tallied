@@ -8,19 +8,23 @@ import {
   countEdits,
   draftGroups,
   groupStatuses,
+  groupWaits,
   MAX_GROUPS,
   membersText,
   newLabel,
+  pairGroups,
   publishedGroups,
   removeGroupEdits,
   removeRepoEdits,
   renameEdits,
   repoProblem,
   repoTyped,
+  repoWords,
   type ShownGroup,
   sourceEdits,
 } from "./settings-groups.ts";
 import { groupMarks, marksOf } from "./settings-marks.ts";
+import { pullRequestBody } from "./settings-save.ts";
 import { strangers } from "./settings-strangers.ts";
 import { changesBetween } from "./settings-summary.ts";
 import { heldText } from "./stats.ts";
@@ -88,6 +92,17 @@ describe("the draft's groups", () => {
       implicit: true,
       groups: [{ label: "All", sources: ["s1", "s2"], repos: [], countReposYouDontOwn: undefined }],
     });
+  });
+
+  test("while the text's groups aren't a list of groups, the last valid config's", () => {
+    const draft = open(GROUPS);
+    const broken = editDraft(draft, [{ path: ["groups"], value: "not a list" }]);
+    expect(broken.issues.length).toBeGreaterThan(0);
+    expect(draftGroups(broken.text, broken.config).groups.map((each) => each.label)).toEqual([
+      "All",
+      "Open source",
+      "Client",
+    ]);
   });
 
   test("the groups as the text lists them, each with its sources, repos and own count setting", () => {
@@ -175,8 +190,56 @@ describe("the edits", () => {
     );
   });
 
-  test("twenty groups at most, as the schema allows", () => {
-    expect(MAX_GROUPS).toBe(20);
+  test("twenty groups at most, as the schema allows: the run refuses a twenty-first", () => {
+    const listed = (count: number) =>
+      `${SOURCES}groups:\n${Array.from({ length: count }, (_, i) => `  - label: G${i}\n    sources: [s1]\n`).join("")}`;
+    expect(openDraft(listed(MAX_GROUPS)).ok).toBe(true);
+    expect(openDraft(listed(MAX_GROUPS + 1)).ok).toBe(false);
+  });
+
+  test("a label the run refuses, blank or another group's, is the draft's problem at that group's label", () => {
+    const draft = open(GROUPS);
+    const scoped = draft.config.cards.scoped;
+    const blank = editDraft(draft, renameEdits(2, "Client", "", scoped));
+    expect(blank.issues.map((issue) => issue.path)).toContain("/groups/2/label");
+    const taken = editDraft(draft, renameEdits(2, "Client", "All", scoped));
+    expect(taken.issues.map((issue) => issue.path)).toContain("/groups/2/label");
+  });
+});
+
+describe("pairing groups", () => {
+  test("by label first, so a group removed and another added aren't a chain of renames", () => {
+    const opened = [group("All"), group("Open source"), group("Client"), group("Side project")];
+    const draft = [group("All"), group("Client"), group("Side project"), group("Group 5")];
+    const pairs = pairGroups(opened, draft);
+    expect(pairs.before.map((each) => each?.label)).toEqual(["All", "Client", "Side project", undefined]);
+    expect(pairs.removed.map((each) => each.label)).toEqual(["Open source"]);
+  });
+
+  test("a new label at a group's own place is a rename, but not a swap of two labels", () => {
+    const opened = [group("All"), group("Client")];
+    expect(pairGroups(opened, [group("All"), group("Clients")]).before[1]?.label).toBe("Client");
+    const swapped = pairGroups(opened, [group("Client"), group("All")]);
+    expect(swapped.before.map((each) => each?.label)).toEqual(["Client", "All"]);
+    expect(swapped.removed).toEqual([]);
+  });
+
+  test("what waits: renamed after its approval, or one new repo by ID under a label not approved", () => {
+    const approved = new Set(["Client"]);
+    const one = group("New", { repos: [PRIVATE_ID] });
+    expect(
+      groupWaits(group("Clients", { repos: [PRIVATE_ID] }), group("Client", { repos: [PRIVATE_ID] }), approved),
+    ).toBe("renamed");
+    expect(groupWaits(one, undefined, approved)).toBe("one-repo");
+    expect(groupWaits(one, one, approved)).toBeUndefined();
+    expect(groupWaits(group("Client", { repos: [PRIVATE_ID] }), undefined, approved)).toBeUndefined();
+    expect(groupWaits(group("New", { repos: ["acme/kit"] }), undefined, approved)).toBeUndefined();
+    expect(groupWaits(group("New", { sources: ["s1"], repos: [PRIVATE_ID] }), undefined, approved)).toBeUndefined();
+  });
+
+  test("a repo in words, never by its ID", () => {
+    expect(repoWords(PRIVATE_ID, 1)).toBe("Repo 2, by its ID");
+    expect(repoWords("acme/kit", 0)).toBe("acme/kit");
   });
 });
 
@@ -213,16 +276,16 @@ describe("each group's status", () => {
     const draft = [group("Clients", { repos: [PRIVATE_ID] }), group("Side project", { sources: ["s1"] })];
     const scoped = [{ card: "profile" as const, group: "Clients" }];
     expect(groupStatuses(draft, opened, file, scoped)).toEqual([
-      { held: false, renamedFrom: "Client", added: false, waits: "renamed", cards: 1 },
-      { held: true, renamedFrom: undefined, added: false, waits: undefined, cards: 0 },
+      { held: false, renamedFrom: "Client", waits: "renamed", cards: 1 },
+      { held: true, renamedFrom: undefined, waits: undefined, cards: 0 },
     ]);
   });
 
   test("a new group with one repo by its ID may wait; one already as opened doesn't", () => {
     const opened = [group("Studio", { sources: ["s1"] })];
     const draft = [group("Studio", { sources: ["s1"] }), group("New", { repos: [PRIVATE_ID] })];
-    expect(groupStatuses(draft, opened, file, [])[1]).toMatchObject({ added: true, waits: "one-repo" });
-    expect(groupStatuses(draft, draft, file, [])[1]).toMatchObject({ added: false, waits: undefined });
+    expect(groupStatuses(draft, opened, file, [])[1]).toMatchObject({ renamedFrom: undefined, waits: "one-repo" });
+    expect(groupStatuses(draft, draft, file, [])[1]).toMatchObject({ waits: undefined });
   });
 });
 
@@ -246,6 +309,7 @@ describe("the groups' marks", () => {
         kind: "waits",
         setting: "private-group",
         item: "group:Clients",
+        labels: ["Clients", "Client"],
         text: "Group Clients: renamed from Client, approved with one private repo, so the new name waits",
       },
     ]);
@@ -259,12 +323,58 @@ describe("the groups' marks", () => {
     const marks = groupMarks(before, after, approved);
     expect(marks.map((mark) => [mark.kind, mark.text])).toEqual([
       ["more", "Group All: source s2 added"],
-      ["more", "Group All: repo 1, by its ID added"],
+      ["more", "Group All: Repo 1, by its ID added"],
       ["more", "Group All: acme/kit added"],
       ["less", "Group All: Count repos you don't own turned off"],
       ["less", "Group Old: removed, its row stops publishing"],
     ]);
     expect(JSON.stringify(marks.map((mark) => mark.text))).not.toContain(PRIVATE_ID);
+  });
+
+  test("a source or repo taken out and the count turned on, and groups listed for the first time", () => {
+    const before = listed([group("All", { sources: ["s1", "s2"], repos: ["acme/kit"] })]);
+    const after = listed([group("All", { sources: ["s1"], countReposYouDontOwn: true })]);
+    expect(groupMarks(before, after, approved).map((mark) => [mark.kind, mark.text])).toEqual([
+      ["less", "Group All: source s2 taken out"],
+      ["less", "Group All: acme/kit taken out"],
+      ["more", "Group All: Count repos you don't own turned on"],
+    ]);
+    const first = groupMarks(
+      implicit,
+      listed([group("All", { sources: ["s1"] }), group("New", { sources: ["s1"] })]),
+      approved,
+    );
+    expect(first.map((mark) => mark.text)).toEqual(["Group New: a new group, with its own row"]);
+  });
+
+  test("a group removed and another added: no false rename, the removed one marked", () => {
+    const before = listed([
+      group("All", { sources: ["s1"] }),
+      group("Open source", { sources: ["s1"] }),
+      group("Client", { repos: [PRIVATE_ID] }),
+    ]);
+    const after = listed([
+      group("All", { sources: ["s1"] }),
+      group("Client", { repos: [PRIVATE_ID] }),
+      group("Group 4", { sources: ["s1"] }),
+    ]);
+    expect(groupMarks(before, after, approved).map((mark) => [mark.kind, mark.text])).toEqual([
+      ["more", "Group Group 4: a new group, with its own row"],
+      ["less", "Group Open source: removed, its row stops publishing"],
+    ]);
+  });
+
+  test("Save's PR text puts each group label in a code span, so a label can't mention or link", () => {
+    const sly = "@acme [x](https://example.com)";
+    const body = pullRequestBody(
+      groupMarks(
+        listed([group("All", { sources: ["s1"] })]),
+        listed([group("All", { sources: ["s1"] }), group(sly, { sources: ["s1"] })]),
+        approved,
+      ),
+    );
+    expect(body).toContain(`Group \`${sly}\`: a new group`);
+    expect(body).not.toContain(`Group ${sly}`);
   });
 
   test("a new group whose one repo is by its ID may wait, unless its label is approved", () => {
@@ -321,10 +431,21 @@ describe("Review and save's group changes", () => {
       {
         name: "Group Clients, repo",
         from: undefined,
-        to: "Repo 2 by its ID",
+        to: "Repo 2, by its ID",
         setting: "groups",
         item: "group:Clients",
       },
+    ]);
+    // A group added, and a source and a repo by ID taken out.
+    const trimmed = editDraft(draft, [
+      ...addGroupEdits(draftGroups(draft.text, draft.config), "Extra", "s1"),
+      ...sourceEdits(0, groups[0] ?? group("x"), "s2", false),
+      ...removeRepoEdits(2, 0),
+    ]);
+    expect(changesBetween(openedShown(trimmed), draftShown(trimmed))).toEqual([
+      { name: "Group All, source", from: "s2", to: undefined, setting: "groups", item: "group:All" },
+      { name: "Group Client, repo", from: "Repo 1, by its ID", to: undefined, setting: "groups", item: "group:Client" },
+      { name: "Group", from: undefined, to: "Extra", setting: "groups", item: "group:Extra" },
     ]);
     const removed = editDraft(draft, removeGroupEdits(1, groups, draft.config.cards.scoped) ?? []);
     expect(changesBetween(openedShown(removed), draftShown(removed))).toEqual([
@@ -345,6 +466,9 @@ describe("what the last publish shows", () => {
   test("the Overview's line names the held groups, and says nothing when none was held", () => {
     expect(heldText(published())).toBe(
       "Held for the owner's approval: Side project. Its only active repo is private, so it has no figures yet.",
+    );
+    expect(heldText(published({ heldGroups: ["A", "B"] }))).toBe(
+      "Held for the owner's approval: A and B. Each one's only active repo is private, so they have no figures yet.",
     );
     expect(heldText(published({ heldGroups: ["A", "B", "C"] }))).toBe(
       "Held for the owner's approval: A, B and C. Each one's only active repo is private, so they have no figures yet.",

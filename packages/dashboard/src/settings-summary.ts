@@ -3,8 +3,9 @@
 // draft that changes only those has an empty list here, and the review says the lines of tallied.yml show what
 // changes. Every change
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
-import { anonymousLabel, REPO_NODE_ID } from "@tallied/core";
+import { anonymousLabel } from "@tallied/core";
 import type { Shown } from "./settings-draft.ts";
+import { pairGroups, repoWords } from "./settings-groups.ts";
 import {
   COAUTHORED_LABELS,
   excludedPath,
@@ -224,44 +225,31 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
 function groupChanges(before: Shown["groups"], after: Shown["groups"]): Change[] {
   if (before === undefined || after === undefined || (before.implicit && after.implicit)) return [];
   const changes: Change[] = [];
-  const sameLength = before.groups.length === after.groups.length;
-  const repoWords = (repo: string, at: number) => (REPO_NODE_ID.test(repo) ? `Repo ${at + 1} by its ID` : repo);
+  const pairs = pairGroups(before.groups, after.groups);
   after.groups.forEach((group, i) => {
     const item = `group:${group.label}`;
-    const was = sameLength ? before.groups[i] : before.groups.find((each) => each.label === group.label);
+    const was = pairs.before[i];
     if (was === undefined) {
       changes.push({ name: GROUP, from: undefined, to: group.label, setting: "groups", item });
       return;
     }
     if (was.label !== group.label) changes.push({ name: `${GROUP}'s label`, from: was.label, to: group.label, item });
     const name = `${GROUP} ${group.label}`;
-    for (const source of group.sources)
-      if (!was.sources.includes(source))
-        changes.push({ name: `${name}, source`, from: undefined, to: source, setting: "groups", item });
-    for (const source of was.sources)
-      if (!group.sources.includes(source))
-        changes.push({ name: `${name}, source`, from: source, to: undefined, setting: "groups", item });
+    const add = (what: string, from: string | undefined, to: string | undefined) =>
+      changes.push({ name: `${name}, ${what}`, from, to, setting: "groups", item });
+    for (const source of group.sources) if (!was.sources.includes(source)) add("source", undefined, source);
+    for (const source of was.sources) if (!group.sources.includes(source)) add("source", source, undefined);
     group.repos.forEach((repo, at) => {
-      if (!was.repos.includes(repo))
-        changes.push({ name: `${name}, repo`, from: undefined, to: repoWords(repo, at), setting: "groups", item });
+      if (!was.repos.includes(repo)) add("repo", undefined, repoWords(repo, at));
     });
     was.repos.forEach((repo, at) => {
-      if (!group.repos.includes(repo))
-        changes.push({ name: `${name}, repo`, from: repoWords(repo, at), to: undefined, setting: "groups", item });
+      if (!group.repos.includes(repo)) add("repo", repoWords(repo, at), undefined);
     });
     if (was.countReposYouDontOwn !== group.countReposYouDontOwn)
-      changes.push({
-        name: `${name}, ${NAMES.countReposYouDontOwn}`,
-        from: countText(was.countReposYouDontOwn),
-        to: countText(group.countReposYouDontOwn),
-        setting: "groups",
-        item,
-      });
+      add(NAMES.countReposYouDontOwn, countText(was.countReposYouDontOwn), countText(group.countReposYouDontOwn));
   });
-  before.groups.forEach((group, i) => {
-    if (sameLength ? after.groups[i] === undefined : !after.groups.some((each) => each.label === group.label))
-      changes.push({ name: GROUP, from: group.label, to: undefined, setting: "groups", item: `group:${group.label}` });
-  });
+  for (const group of pairs.removed)
+    changes.push({ name: GROUP, from: group.label, to: undefined, setting: "groups", item: `group:${group.label}` });
   return changes;
 }
 

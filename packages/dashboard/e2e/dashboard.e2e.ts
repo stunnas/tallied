@@ -4499,6 +4499,8 @@ cards:
       asked.push(name);
       if (name === "acme/kit") return route.fulfill({ json: { private: false } });
       if (name === "acme/secret") return route.fulfill({ json: { private: true } });
+      if (name === "acme/busy") return route.fulfill({ status: 503, body: "" });
+      if (name === "acme/offline") return route.abort();
       return route.fulfill({ status: 404, json: { message: "Not Found" } });
     });
     return asked;
@@ -4506,7 +4508,8 @@ cards:
 
   const item = (page: Page, label: string) =>
     page.getByRole("list", { name: "Your groups" }).getByRole("button", { name: new RegExp(`^${label}`) });
-  const panel = (page: Page) => page.getByRole("region", { name: /^Group / });
+  /** The selected group's panel, named by its heading. */
+  const panel = (page: Page) => page.locator("section[tabindex='-1']");
 
   test("signed out: each group's label and commits, a held one said, and the Overview names it", async ({ page }) => {
     const problems = watch(page);
@@ -4527,6 +4530,10 @@ cards:
     await expect(page.getByText("Sign in to change groups")).toBeVisible();
     await page.getByRole("link", { name: "Overview" }).click();
     await expect(page.getByText(/^Held for the owner's approval: Side project\./)).toBeVisible();
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
     expect(problems).toEqual([]);
   });
 
@@ -4566,35 +4573,107 @@ cards:
     await repo.fill("acme/secret");
     await panel(page).getByRole("button", { name: "Add", exact: true }).click();
     await expect(panel(page).getByRole("alert")).toHaveText(/^That repo is private: add it by its ID/);
+    // When GitHub can't say, nothing goes into the public tallied.yml by name, and the field says why.
+    await repo.fill("acme/busy");
+    await panel(page).getByRole("button", { name: "Add", exact: true }).click();
+    await expect(panel(page).getByRole("alert")).toHaveText(
+      "GitHub answered 503 when asked about it. Try again, or add it by its ID.",
+    );
+    await repo.fill("acme/offline");
+    await panel(page).getByRole("button", { name: "Add", exact: true }).click();
+    await expect(panel(page).getByRole("alert")).toHaveText(/^GitHub couldn't be reached to check it\./);
+    await expect(panel(page).getByRole("list", { name: "Repos in Clients" })).not.toContainText("acme/");
     await repo.fill("acme/kit");
     await panel(page).getByRole("button", { name: "Add", exact: true }).click();
     await expect(panel(page).getByRole("list", { name: "Repos in Clients" })).toContainText("acme/kit");
-    expect(asked).toEqual(["acme/nowhere", "acme/secret", "acme/kit"]);
+    expect(asked).toEqual(["acme/nowhere", "acme/secret", "acme/busy", "acme/offline", "acme/kit"]);
+    // Removing the last repo moves focus to the field for another.
+    await panel(page).getByRole("button", { name: "Remove acme/kit from Clients" }).click();
+    await expect(repo).toBeFocused();
+    await expect(panel(page).getByRole("list", { name: "Repos in Clients" })).not.toContainText("acme/kit");
+    // The group's own Count repos you don't own, read with what it does.
+    const count = panel(page).getByRole("switch", { name: "Count repos you don't own, Clients" });
+    await expect(count).toHaveAccessibleDescription(/Your work in repos no source owns/);
+    await count.click();
+    await expect(count).toBeChecked();
     // A new group starts with the first source; the count says how many there are.
     await page.getByRole("button", { name: "Add a group" }).click();
     await expect(item(page, "Group 5")).toHaveAttribute("aria-pressed", "true");
+    await expect(panel(page)).toBeFocused();
+    await expect(panel(page).getByRole("checkbox", { name: /s1/ })).toBeChecked();
     await expect(page.getByText("5 of 20")).toBeVisible();
+    await section(page, "What strangers see").click();
+    await expect(page.getByRole("tabpanel")).toContainText("For All and 5 groups");
+    await section(page, "Groups").click();
     // Remove asks first, says what goes with it, and Keep puts focus back.
     await item(page, "Open source").click();
     await panel(page).getByRole("button", { name: "Remove group" }).click();
     const question = page.getByRole("alertdialog", { name: "Remove Open source?" });
-    await expect(question).toContainText("Its row leaves the data file.");
+    await expect(question).toHaveAccessibleDescription("Its row leaves the data file.");
+    await expect(question.getByRole("button", { name: "Keep" })).toBeFocused();
+    // Escape keeps it too.
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    await expect(panel(page).getByRole("button", { name: "Remove group" })).toBeFocused();
+    await panel(page).getByRole("button", { name: "Remove group" }).click();
     await question.getByRole("button", { name: "Keep" }).click();
     await expect(panel(page).getByRole("button", { name: "Remove group" })).toBeFocused();
     await panel(page).getByRole("button", { name: "Remove group" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
     await expect(item(page, "Open source")).toHaveCount(0);
     await expect(panel(page)).toBeFocused();
-    // What strangers see and Review and save follow.
-    await section(page, "What strangers see").click();
-    await expect(page.getByRole("tabpanel")).toContainText("For All and 4 groups");
+    // Review and save lists each change, the removed group as removed, not as a chain of renames.
     await page.getByRole("button", { name: "Review and save" }).click();
     const summary = page.getByRole("region", { name: /changes?$/ });
-    for (const words of ["Group's label", "Clients", "acme/kit", "Group 5", "Open source"])
+    for (const words of ["Group's label", "Clients", "Count repos you don't own", "Group 5", "Open source"])
       await expect(summary).toContainText(words);
+    await expect(summary).not.toContainText("Side project");
     await expect(summary).not.toContainText(CLIENT_ID);
-    // The one repo GitHub didn't find is the browser's only complaint.
-    expect(problems).toEqual(["Failed to load resource: the server responded with a status of 404 (Not Found)"]);
+    // The repos GitHub didn't find or couldn't answer about are the browser's only complaints.
+    expect(problems.filter((line) => !/status of (404|503)|net::ERR_FAILED/.test(line))).toEqual([]);
+  });
+
+  test("a label the run refuses is said at the field, which keeps it, and Undo puts the old one back", async ({
+    page,
+  }) => {
+    await signIn(page, { body: GROUPS_YML });
+    await withGroups(page);
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Groups").click();
+    await item(page, "Client").click();
+    const label = panel(page).getByRole("textbox", { name: "Label" });
+    await label.fill("All");
+    await expect(label).toHaveAttribute("aria-invalid", "true");
+    await expect(label).toHaveAccessibleDescription(/The run would refuse this label/);
+    await expect(label).toHaveValue("All");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(label).toHaveValue("Client");
+    await expect(label).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("with no groups listed, Add a group writes All out first and opens the new group", async ({ page }) => {
+    await signIn(page);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Groups").click();
+    await expect(panel(page)).toContainText("While your tallied.yml lists no groups");
+    await page.getByRole("button", { name: "Add a group" }).click();
+    await expect(page.getByRole("list", { name: "Your groups" }).getByRole("button")).toHaveCount(2);
+    await expect(item(page, "Group 2")).toHaveAttribute("aria-pressed", "true");
+    await expect(item(page, "All")).toContainText("s1");
+  });
+
+  test("Remove asks with how many extra cards go along", async ({ page }) => {
+    await signIn(page, { body: GROUPS_YML });
+    await withGroups(page);
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Groups").click();
+    await item(page, "Client").click();
+    await panel(page).getByRole("button", { name: "Remove group" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Remove Client?" })).toHaveAccessibleDescription(
+      "Its row leaves the data file, and 1 extra card that counts it is removed too.",
+    );
   });
 
   test("a new group with one repo by its ID may wait, and the panel says why", async ({ page }) => {

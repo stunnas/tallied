@@ -1,10 +1,11 @@
 // The dashboard's requests to GitHub's API with the owner's sign-in token, shared by Settings' read (settings-remote.ts),
 // its save (settings-save.ts) and the Overview's Approve and run (approve.ts): one repo's address under api.github.com, the same headers, no cache, no redirects,
-// plus, for Names and reviews, whether an account by a login exists (accountOf),
+// plus, for Names and reviews, whether an account by a login exists (accountOf), and for Groups, whether a repo by
+// owner/name is public (repoOf),
 // and each way a request fails turned into a problem the page can show, naming no value. The token goes in the
 // Authorization header to api.github.com and nowhere else; the page's security policy allows no other API.
 
-import { GITHUB_LOGIN } from "@tallied/core";
+import { GITHUB_LOGIN, PUBLIC_REPO_NAME } from "@tallied/core";
 import type { Site } from "./site.ts";
 
 /** A request's failure: what to tell the reader, and whether GitHub refused the token, so the page signs out. */
@@ -126,32 +127,28 @@ export type AccountCheck =
   | { readonly state: "none" }
   | { readonly state: "unknown"; readonly problem: string };
 
+/** What a lookup made of GitHub's answer: what it found, or that it couldn't read it. */
+type Found<T> = T | "unreadable";
+
 /**
- * Whether a GitHub account by this login exists, and whether it's a user or an organization: for Names and reviews'
- * owner field. Only a login in GitHub's form is asked about, and only api.github.com, with the sign-in token, which
- * GitHub's public account lookup doesn't need but counts against the signed-in owner's larger limit. Its answer is
- * read for its type only.
+ * Asks api.github.com about one address with the sign-in token, as both lookups do: a 404 is "none", a 401 an ended
+ * sign-in, any other failure or a stalled answer a problem, and a readable answer what `read` makes of its JSON. A
+ * stalled answer, or a body that stops partway, ends as one GitHub couldn't give, so a field waiting on it isn't held up.
  */
-export async function accountOf(
-  login: string,
+async function lookUp<T>(
+  url: string,
   token: string,
-  fetcher: typeof fetch = fetch,
-  /** How long to wait for the whole answer, its body included; tests pass a shorter one. */
-  timeoutMs = LOOKUP_TIMEOUT_MS,
-): Promise<AccountCheck> {
-  if (!GITHUB_LOGIN.test(login)) return { state: "none" };
-  // A stalled answer, or a body that stops partway, ends as one GitHub couldn't give, so Add, which waits for it,
-  // isn't held up for long.
+  fetcher: typeof fetch,
+  timeoutMs: number,
+  read: (json: unknown) => Found<T>,
+): Promise<T | { readonly state: "none" } | { readonly state: "unknown"; readonly problem: string }> {
   const stop = new AbortController();
   const stalled = setTimeout(() => stop.abort(), timeoutMs);
-  const unreached: AccountCheck = { state: "unknown", problem: "GitHub couldn't be reached to check it." };
+  const unreached = { state: "unknown", problem: "GitHub couldn't be reached to check it." } as const;
   try {
     let response: Response;
     try {
-      response = await fetcher(`https://api.github.com/users/${encodeURIComponent(login)}`, {
-        ...requestInit(token),
-        signal: stop.signal,
-      });
+      response = await fetcher(url, { ...requestInit(token), signal: stop.signal });
     } catch {
       return unreached;
     }
@@ -160,9 +157,8 @@ export async function accountOf(
       return { state: "unknown", problem: "Your sign-in has ended, so GitHub wouldn't say." };
     if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
     try {
-      const type: unknown = ((await response.json()) as { type?: unknown }).type;
-      if (type === "User") return { state: "found", kind: "user" };
-      if (type === "Organization") return { state: "found", kind: "organization" };
+      const found = read(await response.json());
+      if (found !== "unreadable") return found;
     } catch {
       if (stop.signal.aborted) return unreached;
       // Not JSON: said below.
@@ -173,12 +169,32 @@ export async function accountOf(
   }
 }
 
+/**
+ * Whether a GitHub account by this login exists, and whether it's a user or an organization: for Names and reviews'
+ * owner field. Only a login in GitHub's form is asked about, and only api.github.com, with the sign-in token, which
+ * GitHub's public account lookup doesn't need but counts against the signed-in owner's larger limit. Its answer is
+ * read for its type only.
+ */
+export function accountOf(
+  login: string,
+  token: string,
+  fetcher: typeof fetch = fetch,
+  /** How long to wait for the whole answer, its body included; tests pass a shorter one. */
+  timeoutMs = LOOKUP_TIMEOUT_MS,
+): Promise<AccountCheck> {
+  if (!GITHUB_LOGIN.test(login)) return Promise.resolve({ state: "none" });
+  return lookUp(`https://api.github.com/users/${encodeURIComponent(login)}`, token, fetcher, timeoutMs, (json) => {
+    const type = (json as { type?: unknown } | null)?.type;
+    if (type === "User") return { state: "found", kind: "user" } as const;
+    if (type === "Organization") return { state: "found", kind: "organization" } as const;
+    return "unreadable";
+  });
+}
+
 /** What a repo lookup found: a public repo, one GitHub shows as private, no repo this sign-in can see, or why it couldn't say. */
 export type RepoCheck =
   | { readonly state: "public" | "private" | "none" }
   | { readonly state: "unknown"; readonly problem: string };
-
-const PUBLIC_REPO = /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
 
 /**
  * Whether a repo by this owner/name is public on GitHub: for the Groups section, which adds a public repo by name and a
@@ -186,42 +202,20 @@ const PUBLIC_REPO = /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}\/(?!\.\.?$)[A-Za-z0-9._
  * token. GitHub answers 404 for a private repo the sign-in can't see, so "none" means not found or not public. Its
  * answer is read for whether the repo is private only.
  */
-export async function repoOf(
+export function repoOf(
   name: string,
   token: string,
   fetcher: typeof fetch = fetch,
   /** How long to wait for the whole answer, its body included; tests pass a shorter one. */
   timeoutMs = LOOKUP_TIMEOUT_MS,
 ): Promise<RepoCheck> {
-  if (!PUBLIC_REPO.test(name)) return { state: "none" };
+  if (!PUBLIC_REPO_NAME.test(name)) return Promise.resolve({ state: "none" });
   const [owner = "", repo = ""] = name.split("/");
-  const stop = new AbortController();
-  const stalled = setTimeout(() => stop.abort(), timeoutMs);
-  const unreached: RepoCheck = { state: "unknown", problem: "GitHub couldn't be reached to check it." };
-  try {
-    let response: Response;
-    try {
-      response = await fetcher(
-        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
-        { ...requestInit(token), signal: stop.signal },
-      );
-    } catch {
-      return unreached;
-    }
-    if (response.status === 404) return { state: "none" };
-    if (response.status === 401)
-      return { state: "unknown", problem: "Your sign-in has ended, so GitHub wouldn't say." };
-    if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
-    try {
-      const isPrivate: unknown = ((await response.json()) as { private?: unknown }).private;
-      if (isPrivate === false) return { state: "public" };
-      if (isPrivate === true) return { state: "private" };
-    } catch {
-      if (stop.signal.aborted) return unreached;
-      // Not JSON: said below.
-    }
-    return { state: "unknown", problem: "GitHub's answer about it wasn't readable." };
-  } finally {
-    clearTimeout(stalled);
-  }
+  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  return lookUp(url, token, fetcher, timeoutMs, (json) => {
+    const isPrivate = (json as { private?: unknown } | null)?.private;
+    if (isPrivate === false) return { state: "public" } as const;
+    if (isPrivate === true) return { state: "private" } as const;
+    return "unreadable";
+  });
 }

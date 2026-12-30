@@ -760,8 +760,8 @@ lists a named repo by name and its approved settings by ID, with nothing pairing
 named repos by ID with the names the last publish showed listed below them, and signed out by those names only.
 **Groups** holds the groups (`groups`), each with its own row in the data file: a list beside one panel, the selected
 group's, on a phone below the list. Signed in, a group's panel edits its label, ticks its sources, adds a public repo
-by owner/name, which Settings asks GitHub about (your sign-in token, sent only to `api.github.com`) and refuses when
-GitHub finds no public repo by that name, or a private repo by its ID, with the `gh repo list` command beside it, and
+by owner/name, which Settings asks GitHub about (your sign-in token, sent only to `api.github.com`) and adds only once
+GitHub says it's a public repo, since `tallied.yml` is public, or a private repo by its ID, with the `gh repo list` command beside it, and
 sets the group's own Count repos you don't own, which needs a source in the group. Renaming a group takes the extra
 cards that count it along (`cards.scoped`), and Remove group asks first, saying how many of those cards go with it;
 the last group can't go. **Add a group** starts one with your first source, since the run refuses a group with no
@@ -882,10 +882,12 @@ preview, ticking a hidden one again with its Shows more mark, Show all and back,
 numbers with a value the field can't read and one the run refuses, Undo, no languages yet, Review and save's list,
 signed out from `cards/look.json`, hidden languages left out, or without it, nothing running past the window from
 320 to 1440 px, and axe in light and dark), Groups (a held group with its link, renaming one approved with one
-private repo with its mark and its extra card, a source ticked, a repo by name not found, private and public with
-GitHub's answers, a new group with its first source and the count, Remove asked and kept with its focus and then
-done, a new group with one repo by ID marked as waiting, What strangers see's totals and Review and save's list with
-no ID, signed out with no ID and the Overview's line, Approve and run listing the held group, nothing running past
+private repo with its mark and its extra card, a label the run refuses said at the field and Undo, a source ticked,
+a repo by name not found, private, unanswered or unreachable and refused, and public and added, a repo removed with
+its focus, the group's own count, a new group with its first source, focus and What strangers see's totals, adding
+the first group with All written out, Remove asked with its extra cards, kept by Escape or Keep with its focus and
+then done, a new group with one repo by ID marked as waiting, Review and save's list with no ID and no false rename,
+signed out with no ID and the Overview's line with axe, Approve and run listing the held group, nothing running past
 the window from 320 to 1440 px, and axe in light and dark), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
@@ -943,7 +945,8 @@ expires, at most 8 hours, and a save already under way still finishes and opens 
 
 Signed in, the Overview also lists the changes in your default branch's `tallied.yml` that wait for your approval
 ([Approving changes](template/README.md#approving-changes)), worked out as the run does against the approved settings
-in your published `tallied.json`; with nothing waiting it shows nothing. **Approve and run** reads `tallied.yml` again
+in your published `tallied.json`, plus each group the last run held (`heldGroups`) that `tallied.yml` still lists; with
+nothing waiting it shows nothing. **Approve and run** reads `tallied.yml` again
 and starts nothing if it changed since the list was made; otherwise it starts the workflow on the default branch with
 **Approve waiting changes** ticked, as the Actions tab would. That run approves because you started it, and approves
 `tallied.yml` as it stands when it starts, so a change merged in the seconds between the check and the start is

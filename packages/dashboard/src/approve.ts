@@ -27,7 +27,8 @@ export const WORKFLOW = "tallied.yml";
 export type Waiting = { readonly ok: true; readonly changes: readonly string[] } | { readonly ok: false };
 
 /**
- * The widening changes in tallied.yml's text against the approved settings, described as the run summary does. A file
+ * The widening changes in tallied.yml's text against the approved settings, described as the run summary does, then
+ * each group the last run held for approval (tallied.json's heldGroups) that tallied.yml still lists. A file
  * the run would refuse has none: one its reader refuses, or one that reuses or drops an anonymous row number the
  * approved settings used, which the run refuses even when approving (core's publish/numbers.ts).
  */

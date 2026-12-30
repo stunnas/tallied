@@ -54,10 +54,23 @@ export function pullRequestBody(marks: readonly Mark[]): string {
 }
 
 /**
- * A mark's words for the PR's Markdown: an excluded path as typed goes in a code span, so GitHub shows `docs/**` as
- * written rather than as emphasis, and a path can't make a link or a mention.
+ * A mark's words for the PR's Markdown: an excluded path as typed, and a group's label, go in a code span, so GitHub
+ * shows `docs/**` as written rather than as emphasis, and neither can make a link or a mention.
  */
 function inMarkdown(mark: Mark): string {
+  // A group's label is free text: each the mark names goes in a code span, in the order its words name them.
+  if (mark.labels !== undefined) {
+    let text = mark.text;
+    let from = 0;
+    for (const label of mark.labels) {
+      const at = text.indexOf(label, from);
+      if (at < 0) continue;
+      const span = codeSpan(label);
+      text = `${text.slice(0, at)}${span}${text.slice(at + label.length)}`;
+      from = at + span.length;
+    }
+    return text;
+  }
   // An excluded path's mark reads "Excluded paths: <path> …", so the path is at a known place: no search, which could
   // find it inside the label instead.
   const lead = `${NAMES.exclude}: `;

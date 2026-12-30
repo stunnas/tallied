@@ -704,6 +704,7 @@ export default function Settings({
                 scoped={draft?.config.cards.scoped ?? []}
                 marking={marking}
                 editing={groupsEditing}
+                issues={draft?.issues ?? []}
               />
             ) : section === "languages" ? (
               <Languages

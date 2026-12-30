@@ -125,6 +125,17 @@ describe("repoOf", () => {
     });
   });
 
+  test("an answer without a private field isn't readable, and an ended sign-in says so", async () => {
+    expect(await repoOf("acme/kit", TOKEN, github(() => Response.json({ name: "kit" })).fetcher)).toEqual({
+      state: "unknown",
+      problem: "GitHub's answer about it wasn't readable.",
+    });
+    expect(await repoOf("acme/kit", TOKEN, github(() => new Response("", { status: 401 })).fetcher)).toEqual({
+      state: "unknown",
+      problem: "Your sign-in has ended, so GitHub wouldn't say.",
+    });
+  });
+
   test("an answer that stalls ends as one GitHub couldn't give", async () => {
     const stalled = ((_: string, init?: RequestInit) =>
       new Promise((_resolve, reject) =>

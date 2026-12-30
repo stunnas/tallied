@@ -5,9 +5,9 @@
 // group the last run held for approval, or one the draft makes wait, says so, with a way to Approve and run. Below the
 // wide breakpoint the panel sits under the list. Signed out, each group's label and the commits the last publish
 // counted for it, never a repo's ID or which repos a private group holds.
-import type { DataFile, ResolvedConfig } from "@tallied/core";
-import { type ReactNode, useId, useRef, useState } from "react";
-import { BUTTON, FIELD, LABEL, TOUCH } from "./classes.ts";
+import type { DataFile, Issue, ResolvedConfig } from "@tallied/core";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { BUTTON, FIELD, LABEL, TEXT_LINK } from "./classes.ts";
 import type { RepoCheck } from "./github-api.ts";
 import { AddField } from "./settings-add-field.tsx";
 import {
@@ -30,7 +30,7 @@ import {
   sourceEdits,
 } from "./settings-groups.ts";
 import { NAMES, plural } from "./settings-labels.ts";
-import { Marks } from "./settings-mark.tsx";
+import { MarkChip, Marks } from "./settings-mark.tsx";
 import { kindsFor } from "./settings-marks.ts";
 import { FindId } from "./settings-rows-view.tsx";
 import { Lead, type Marking, type OnEdit } from "./settings-sections.tsx";
@@ -45,11 +45,9 @@ export interface GroupsEditing {
   readonly login: string | undefined;
 }
 
-const LINK = `${TOUCH} cursor-pointer px-3 type-label text-muted underline underline-offset-(--spacing-2)`;
-
 /** What the rule about one private repo says, beside the panel. */
 const RULE =
-  "A group whose only active repo is private waits for your approval, since its row would be that repo's own figures. Settings can't see activity, so before a run it marks a group only when its one repo, by its ID, is new to it. The run checks the rest, and Settings and the Overview show any it held.";
+  "A group whose only active repo is private waits for your approval, since its row would be that repo's own figures. Settings can't see activity, so before a run it marks a group only when it's renamed after its approval with one private repo, or when its one repo, by its ID, is new to it. The run checks the rest, and Settings and the Overview show any it held.";
 
 export function Groups({
   file,
@@ -59,6 +57,7 @@ export function Groups({
   scoped,
   marking,
   editing,
+  issues,
 }: {
   readonly file: DataFile;
   /** The draft's groups; undefined signed out. */
@@ -71,6 +70,8 @@ export function Groups({
   readonly scoped: ResolvedConfig["cards"]["scoped"];
   readonly marking: Marking;
   readonly editing: GroupsEditing | undefined;
+  /** The draft's problems the run would refuse; none signed out. */
+  readonly issues: readonly Issue[];
 }) {
   if (draft === undefined || opened === undefined || editing === undefined) return <Published file={file} />;
   return (
@@ -82,6 +83,7 @@ export function Groups({
       scoped={scoped}
       marking={marking}
       editing={editing}
+      issues={issues}
     />
   );
 }
@@ -138,6 +140,7 @@ function Editing({
   scoped,
   marking,
   editing,
+  issues,
 }: {
   readonly file: DataFile;
   readonly draft: DraftGroups;
@@ -146,6 +149,7 @@ function Editing({
   readonly scoped: ResolvedConfig["cards"]["scoped"];
   readonly marking: Marking;
   readonly editing: GroupsEditing;
+  readonly issues: readonly Issue[];
 }) {
   const groups = draft.groups;
   const statuses = groupStatuses(groups, opened.groups, file, scoped);
@@ -154,11 +158,19 @@ function Editing({
   const group = groups[selected];
   const status = statuses[selected];
   const panel = useRef<HTMLElement>(null);
-  const listId = useId();
+  const ids = useId();
+  const headingId = `${ids}-heading`;
+  const countId = `${ids}-count`;
+  // Focus moves to the panel once it's drawn for the group picked, added or left after a removal, so a screen reader
+  // reads the new group's name; each move counts, so picking the same group again still moves it.
+  const [toPanel, setToPanel] = useState(0);
+  useEffect(() => {
+    if (toPanel > 0) panel.current?.focus();
+  }, [toPanel]);
   const add = () => {
     editing.onEdit(addGroupEdits(draft, newLabel(groups), sources[0]?.label ?? ""));
     setPicked(draft.implicit ? 1 : groups.length);
-    panel.current?.focus();
+    setToPanel((n) => n + 1);
   };
   return (
     <>
@@ -168,7 +180,7 @@ function Editing({
       </Lead>
       <div className="grid grid-cols-1 items-start gap-6 wide:grid-cols-[minmax(0,var(--container-group-list))_minmax(0,1fr)]">
         <div className="flex flex-col gap-3">
-          <ul id={listId} aria-label="Your groups" className="flex flex-col gap-2">
+          <ul aria-label="Your groups" className="flex flex-col gap-2">
             {groups.map((each, i) => (
               <GroupItem
                 // biome-ignore lint/suspicious/noArrayIndexKey: a group is edited by its place in the list, which is its key
@@ -180,7 +192,7 @@ function Editing({
                 marking={marking}
                 onPick={() => {
                   setPicked(i);
-                  panel.current?.focus();
+                  setToPanel((n) => n + 1);
                 }}
               />
             ))}
@@ -189,12 +201,13 @@ function Editing({
             <button
               type="button"
               aria-disabled={groups.length >= MAX_GROUPS}
+              aria-describedby={countId}
               onClick={() => (groups.length >= MAX_GROUPS ? undefined : add())}
               className={BUTTON}
             >
               Add a group
             </button>
-            <span className="type-caption text-muted">
+            <span id={countId} className="type-caption text-muted">
               {groups.length} of {MAX_GROUPS}
             </span>
           </div>
@@ -202,7 +215,7 @@ function Editing({
         <section
           ref={panel}
           tabIndex={-1}
-          aria-label={group === undefined ? "Group" : `Group ${group.label}`}
+          aria-labelledby={headingId}
           className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-card p-5"
         >
           {group === undefined || status === undefined ? null : (
@@ -213,6 +226,8 @@ function Editing({
               group={group}
               status={status}
               groups={groups}
+              headingId={headingId}
+              issues={issues}
               implicit={draft.implicit}
               sources={sources}
               scoped={scoped}
@@ -220,7 +235,7 @@ function Editing({
               editing={editing}
               onRemoved={() => {
                 setPicked(Math.max(0, selected - 1));
-                panel.current?.focus();
+                setToPanel((n) => n + 1);
               }}
             />
           )}
@@ -261,9 +276,8 @@ function GroupItem({
   const line = [
     implicit ? "Every source" : membersText(group),
     ...(status?.renamedFrom === undefined ? [] : [`was ${status.renamedFrom}`]),
-    ...(status?.held ? ["Held · waits for approval"] : []),
-    ...(kinds.length > 0 ? [plural(kinds.length, "mark")] : []),
   ].join(" · ");
+  const held = status?.held === true;
   return (
     <li>
       <button
@@ -274,6 +288,14 @@ function GroupItem({
       >
         <span className="type-label">{group.label}</span>
         <span className="type-caption text-muted">{line}</span>
+        {held || kinds.length > 0 ? (
+          <span className="flex flex-wrap gap-2 pt-1">
+            {held ? <MarkChip kind="waits" label="Held · waits for approval" /> : null}
+            {kinds.map((kind) => (
+              <MarkChip key={kind} kind={kind} />
+            ))}
+          </span>
+        ) : null}
       </button>
     </li>
   );
@@ -285,6 +307,8 @@ function Panel({
   group,
   status,
   groups,
+  headingId,
+  issues,
   implicit,
   sources,
   scoped,
@@ -296,6 +320,10 @@ function Panel({
   readonly group: ShownGroup;
   readonly status: GroupStatus;
   readonly groups: readonly ShownGroup[];
+  /** The id of the panel's heading, which names the panel. */
+  readonly headingId: string;
+  /** The draft's problems the run would refuse, so a label it refuses says so. */
+  readonly issues: readonly Issue[];
   readonly implicit: boolean;
   readonly sources: readonly { readonly label: string; readonly secret: string }[];
   readonly scoped: ResolvedConfig["cards"]["scoped"];
@@ -309,11 +337,20 @@ function Panel({
   const adder = useRef<HTMLInputElement>(null);
   const [asking, setAsking] = useState(false);
   const removal = removeGroupEdits(index, groups, scoped);
+  const countId = `${ids}-count`;
+  const labelRefused = issues.some(
+    (issue) => issue.path === `/groups/${index}/label` || issue.path === `/groups/${index}`,
+  );
+  const heading = (
+    <h3 id={headingId} className="type-heading">
+      {group.label === "" ? "This group" : group.label}
+    </h3>
+  );
   // While the file lists no groups, All holds every source and can't be changed until a group is added.
   if (implicit)
     return (
       <>
-        <p className="type-heading">{group.label}</p>
+        {heading}
         <p className="type-caption text-muted">
           While your tallied.yml lists no groups, one group, All, holds every source. Add a group to list them: All is
           written out first, with every source, so your totals stay as they are.
@@ -322,8 +359,9 @@ function Panel({
     );
   return (
     <>
+      {heading}
       {status.held ? (
-        <Notice title="Held · waits for approval" kind="waits">
+        <Notice title="Held · waits for approval">
           The last run held it: its only active repo is private, so it's listed with no figures. Approve and run, on the
           Overview, publishes it with everything else that waits. Another private repo becoming its only active one
           waits again.
@@ -335,7 +373,7 @@ function Panel({
         </Notice>
       ) : null}
       {status.waits === "renamed" ? (
-        <Notice title={`Waits for approval · renamed from ${status.renamedFrom}`} kind="waits">
+        <Notice title={`Waits for approval · renamed from ${status.renamedFrom}`}>
           You approved {status.renamedFrom} with its one private repo. The approval holds the label too, so the new name
           waits for one more approval.
         </Notice>
@@ -345,6 +383,7 @@ function Panel({
           index={index}
           label={group.label}
           describedBy={kinds.length > 0 ? marksId : undefined}
+          refused={labelRefused}
           onRename={(to) => editing.onEdit(renameEdits(index, group.label, to, scoped))}
         />
         {removal === undefined ? null : (
@@ -415,7 +454,7 @@ function Panel({
                     if (at === group.repos.length - 1) adder.current?.focus();
                     editing.onEdit(removeRepoEdits(index, at));
                   }}
-                  className={LINK}
+                  className={TEXT_LINK}
                 >
                   Remove
                 </button>
@@ -435,12 +474,14 @@ function Panel({
           const refused = repoProblem(typed, group);
           if (refused !== undefined) return refused;
           const read = repoTyped(typed);
-          if (read.kind === "neither") return undefined;
+          if (read.kind === "neither") return "That isn't a repo. Type owner/name, or a private repo's ID.";
           if (read.kind === "name") {
             setAsking(true);
             const checked = await editing.checkRepo(read.repo).finally(() => setAsking(false));
             if (checked.state === "none") return "Not found or not public: if it's private, add it by ID.";
             if (checked.state === "private") return "That repo is private: add it by its ID, so its name stays out.";
+            // tallied.yml is public, so a name goes in only once GitHub has said it's a public repo's.
+            if (checked.state === "unknown") return `${checked.problem} Try again, or add it by its ID.`;
           }
           editing.onEdit(addRepoEdits(index, group, read.repo));
           return undefined;
@@ -450,7 +491,7 @@ function Panel({
       <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
         <span className="flex min-w-0 flex-col gap-1">
           <span className="type-label">{NAMES.countReposYouDontOwn}</span>
-          <span className="type-caption text-muted">
+          <span id={countId} className="type-caption text-muted">
             {group.sources.length === 0
               ? "Needs a source in this group: tick one above first."
               : group.countReposYouDontOwn === undefined
@@ -462,6 +503,7 @@ function Panel({
           label={`${NAMES.countReposYouDontOwn}, ${group.label}`}
           checked={group.countReposYouDontOwn ?? false}
           disabled={group.sources.length === 0}
+          describedBy={[countId, ...(kinds.length > 0 ? [marksId] : [])].join(" ")}
           onChange={(on) => editing.onEdit(countEdits(index, on))}
         />
       </div>
@@ -470,17 +512,9 @@ function Panel({
 }
 
 /** A note at the panel's top: what waits, and why. */
-function Notice({
-  title,
-  kind,
-  children,
-}: {
-  readonly title: string;
-  readonly kind: "waits";
-  readonly children: ReactNode;
-}) {
+function Notice({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-chart-2 p-4" data-kind={kind}>
+    <div className="flex flex-col gap-2 rounded-lg border border-chart-2 p-4">
       <p className="type-label">{title}</p>
       <div className="flex flex-col gap-3 type-caption text-muted">{children}</div>
     </div>
@@ -492,11 +526,14 @@ function LabelField({
   index,
   label,
   describedBy,
+  refused,
   onRename,
 }: {
   readonly index: number;
   readonly label: string;
   readonly describedBy: string | undefined;
+  /** Whether the run would refuse the label the draft now has: blank, or another group's. */
+  readonly refused: boolean;
   readonly onRename: (to: string) => void;
 }) {
   const [typed, setTyped] = useState(label);
@@ -505,11 +542,13 @@ function LabelField({
     setFrom(label);
     setTyped(label);
   }
+  const problemId = `${useId()}-problem`;
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-2">
       <span className={LABEL}>Label</span>
       <input
-        aria-describedby={describedBy}
+        aria-invalid={refused}
+        aria-describedby={[describedBy, refused ? problemId : undefined].filter(Boolean).join(" ") || undefined}
         data-group={index}
         value={typed}
         onChange={(event) => {
@@ -520,6 +559,11 @@ function LabelField({
         }}
         className={`${FIELD} w-full flex-none`}
       />
+      {refused ? (
+        <span id={problemId} className="type-label">
+          The run would refuse this label, blank or another group's: the problems above say why.
+        </span>
+      ) : null}
     </label>
   );
 }
@@ -535,8 +579,19 @@ function RemoveGroup({
   readonly onRemove: () => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const ids = useId();
   const keep = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  // Focus moves into the question once it's drawn, and back to Remove group once that's drawn again.
+  const [focusOn, setFocusOn] = useState<"keep" | "opener" | undefined>(undefined);
+  useEffect(() => {
+    if (focusOn === "keep") keep.current?.focus();
+    if (focusOn === "opener") opener.current?.focus();
+  }, [focusOn]);
+  const keepIt = () => {
+    setAsking(false);
+    setFocusOn("opener");
+  };
   if (!asking)
     return (
       <button
@@ -544,10 +599,9 @@ function RemoveGroup({
         type="button"
         onClick={() => {
           setAsking(true);
-          // Focus moves into the question once it's drawn.
-          queueMicrotask(() => keep.current?.focus());
+          setFocusOn("keep");
         }}
-        className={LINK}
+        className={TEXT_LINK}
       >
         Remove group
       </button>
@@ -555,11 +609,19 @@ function RemoveGroup({
   return (
     <div
       role="alertdialog"
-      aria-label={`Remove ${group.label}?`}
+      aria-labelledby={`${ids}-title`}
+      aria-describedby={`${ids}-what`}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        keepIt();
+      }}
       className="flex w-full flex-col gap-3 rounded-lg border border-chart-3 p-4"
     >
-      <p className="type-label">Remove {group.label}?</p>
-      <p className="type-caption text-muted">
+      <p id={`${ids}-title`} className="type-label">
+        Remove {group.label}?
+      </p>
+      <p id={`${ids}-what`} className="type-caption text-muted">
         Its row leaves the data file
         {cards === 0
           ? "."
@@ -571,16 +633,7 @@ function RemoveGroup({
         <button type="button" onClick={onRemove} className={BUTTON}>
           Remove
         </button>
-        <button
-          ref={keep}
-          type="button"
-          onClick={() => {
-            setAsking(false);
-            // Back to Remove group, which is drawn again in the question's place.
-            queueMicrotask(() => opener.current?.focus());
-          }}
-          className={BUTTON}
-        >
+        <button ref={keep} type="button" onClick={keepIt} className={BUTTON}>
           Keep
         </button>
       </div>

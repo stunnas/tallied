@@ -14,10 +14,11 @@ by `bun run release` from its commits.
 ### Added
 
 - Settings' **Groups** section: the groups as a list beside the selected group's panel. Signed in, a group's label,
-  sources, repos (a public repo by owner/name, checked on GitHub; a private repo by its ID) and its own Count repos you
+  sources, repos (a public repo by owner/name, added once GitHub says it's public; a private repo by its ID) and its own Count repos you
   don't own can change; renaming a group takes the extra cards that count it along, and Remove group asks first and
-  says how many of them go too. A group renamed after its approval with one private repo, or given one new repo by its
-  ID, is marked as waiting for approval. Signed out, each group's label and the commits the last publish counted for it
+  says how many of them go too. A group renamed after its approval with one private repo, or one whose one repo, given
+  by its ID, is new to it, is marked as waiting for approval. Signed out, it shows each group's label and the commits the
+  last publish counted for it, never a repo's ID
 - The Overview names the groups the last run held for approval (`heldGroups`), and Approve and run lists them as
   waiting
 

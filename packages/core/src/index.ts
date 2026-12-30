@@ -169,6 +169,7 @@ export {
   DEFAULTS,
   LANGUAGES_MIN_SHARE_RANGE,
   LANGUAGES_TOP_RANGE,
+  MAX_GROUPS,
   MAX_HIDDEN_LANGUAGES,
   MAX_SCOPED_CARDS,
   type ResolvedConfig,
@@ -189,6 +190,7 @@ export {
   FINGERPRINT_LENGTH,
   GITHUB_LOGIN,
   MAX_ANONYMOUS_NUMBER,
+  PUBLIC_REPO_NAME,
   REPO_NODE_ID,
 } from "./schema/fields.ts";
 export type { Issue, Parsed } from "./schema/issues.ts";

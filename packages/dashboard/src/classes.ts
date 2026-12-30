@@ -7,6 +7,8 @@ export const LABEL = "type-label-mono text-muted uppercase";
  * smallest target WCAG 2.2 AA asks for (2.5.8, Target Size).
  */
 export const TOUCH = "inline-flex min-h-touch items-center wide:min-h-6";
+/** A link-styled button beside a list item, as Remove: muted and underlined. */
+export const TEXT_LINK = `${TOUCH} cursor-pointer px-3 type-label text-muted underline underline-offset-(--spacing-2)`;
 /** A button on the page's glass, as the header's menus are: a pill with its label (Settings and Approve and run). */
 export const BUTTON = `${TOUCH} glass cursor-pointer justify-center rounded-full px-5 type-label text-text wide:h-tab aria-disabled:cursor-wait`;
 /**

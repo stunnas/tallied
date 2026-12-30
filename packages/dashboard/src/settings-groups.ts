@@ -9,11 +9,19 @@
 // group approved that way and then renamed, since the approval holds the label; and a group whose one repo, given by
 // its ID, is new to it, which waits if that repo is private and active. Signed out, Settings shows each group's label
 // and the commits the last publish counted for it, never a repo's ID or which repos a private group holds.
-import { activityCounts, type DataFile, DEFAULTS, pastYear, REPO_NODE_ID, type ResolvedConfig } from "@tallied/core";
+import {
+  activityCounts,
+  type DataFile,
+  DEFAULTS,
+  PUBLIC_REPO_NAME,
+  pastYear,
+  REPO_NODE_ID,
+  type ResolvedConfig,
+} from "@tallied/core";
 import { type ConfigEdit, valueAt } from "@tallied/core/edit-config";
 
 /** The most groups tallied.yml may list, as its schema allows. */
-export const MAX_GROUPS = 20;
+export { MAX_GROUPS } from "@tallied/core";
 
 /** One group as Settings shows it on a draft: its label, sources and repos as the text lists them. */
 export interface ShownGroup {
@@ -74,25 +82,72 @@ export function draftGroups(text: string, config: ResolvedConfig): DraftGroups {
   };
 }
 
-/** What a group is in the draft: as before, renamed, new, or holding one repo by ID that may wait. */
+/**
+ * Which group as opened each draft group is, and which opened groups the draft dropped. A group is matched by its label
+ * first. A draft group left over is a rename of the group at its own place when that group was left over too, its old
+ * label is gone from the draft and its new one wasn't opened: a group keeps its place across a rename. Anything else is
+ * a group added or removed. The Groups section, its marks and Review and save all pair groups this one way.
+ */
+export interface GroupPairs {
+  /** For each draft group, by place, the opened group it is, or undefined for one added. */
+  readonly before: readonly (ShownGroup | undefined)[];
+  /** The opened groups the draft doesn't have. */
+  readonly removed: readonly ShownGroup[];
+}
+
+export function pairGroups(opened: readonly ShownGroup[], draft: readonly ShownGroup[]): GroupPairs {
+  const openedLabels = new Set(opened.map((group) => group.label));
+  const draftLabels = new Set(draft.map((group) => group.label));
+  const taken = new Set<number>();
+  const before = draft.map((group) => {
+    const at = opened.findIndex((each, k) => !taken.has(k) && each.label === group.label);
+    if (at < 0) return undefined;
+    taken.add(at);
+    return opened[at];
+  });
+  draft.forEach((group, i) => {
+    const there = opened[i];
+    if (before[i] !== undefined || there === undefined || taken.has(i)) return;
+    if (draftLabels.has(there.label) || openedLabels.has(group.label)) return;
+    taken.add(i);
+    before[i] = there;
+  });
+  return { before, removed: opened.filter((_, k) => !taken.has(k)) };
+}
+
+/**
+ * Why a draft group waits for approval, from what Settings can tell: renamed after its approval with one private repo,
+ * since the approval holds the label, or holding one repo, by its ID, that's new to it and not approved under its
+ * label, which the run holds if that repo is private and active. `before` is the group as opened, if it was.
+ */
+export function groupWaits(
+  group: ShownGroup,
+  before: ShownGroup | undefined,
+  approved: ReadonlySet<string>,
+): "renamed" | "one-repo" | undefined {
+  if (before !== undefined && before.label !== group.label && approved.has(before.label)) return "renamed";
+  const oneRepo = group.sources.length === 0 && group.repos.length === 1 && REPO_NODE_ID.test(group.repos[0] ?? "");
+  const repoNew = before === undefined || before.sources.length !== 0 || before.repos[0] !== group.repos[0];
+  return oneRepo && repoNew && !approved.has(group.label) ? "one-repo" : undefined;
+}
+
+/** A repo of a group in words, by owner/name or by its place, never by its ID. */
+export const repoWords = (repo: string, at: number): string =>
+  REPO_NODE_ID.test(repo) ? `Repo ${at + 1}, by its ID` : repo;
+
+/** What a group is in the draft: held by the last run, renamed, why it waits, and the extra cards that count it. */
 export interface GroupStatus {
   /** The run held it for approval: tallied.json's heldGroups names it. */
   readonly held: boolean;
   /** Its label as opened, when the draft renamed it. */
   readonly renamedFrom: string | undefined;
-  /** It's new in the draft. */
-  readonly added: boolean;
-  /** Why it waits for approval, when the draft makes it wait: renamed after its approval, or a new private repo. */
+  /** Why it waits for approval, when the draft makes it wait (groupWaits). */
   readonly waits: "renamed" | "one-repo" | undefined;
   /** How many extra cards count it (cards.scoped). */
   readonly cards: number;
 }
 
-/**
- * Each draft group's status, against the groups as opened and the last publish. A group keeps its place across a
- * rename, so a label changed at the same place, with the list the same length, is a rename; anything else is a group
- * added or removed.
- */
+/** Each draft group's status, against the groups as opened (pairGroups) and the last publish. */
 export function groupStatuses(
   draft: readonly ShownGroup[],
   opened: readonly ShownGroup[],
@@ -101,28 +156,13 @@ export function groupStatuses(
 ): GroupStatus[] {
   const held = new Set(file.heldGroups ?? []);
   const approved = new Set(file.settings.privateGroups.map((group) => group.label));
-  const openedLabels = new Set(opened.map((group) => group.label));
-  const sameLength = draft.length === opened.length;
+  const { before } = pairGroups(opened, draft);
   return draft.map((group, i) => {
-    const before = sameLength ? opened[i] : opened.find((each) => each.label === group.label);
-    const renamedFrom =
-      sameLength && before !== undefined && before.label !== group.label && !openedLabels.has(group.label)
-        ? before.label
-        : undefined;
-    const added = before === undefined || (!sameLength && !openedLabels.has(group.label));
-    const oneRepo = group.sources.length === 0 && group.repos.length === 1 && REPO_NODE_ID.test(group.repos[0] ?? "");
-    const newRepo = oneRepo && (added || before?.repos[0] !== group.repos[0] || before?.sources.length !== 0);
-    const waits =
-      renamedFrom !== undefined && approved.has(renamedFrom)
-        ? "renamed"
-        : newRepo && !approved.has(group.label)
-          ? "one-repo"
-          : undefined;
+    const was = before[i];
     return {
       held: held.has(group.label),
-      renamedFrom,
-      added,
-      waits,
+      renamedFrom: was !== undefined && was.label !== group.label ? was.label : undefined,
+      waits: groupWaits(group, was, approved),
       cards: scoped.filter((card) => "group" in card && card.group === group.label).length,
     };
   });
@@ -215,8 +255,6 @@ export const countEdits = (index: number, on: boolean): ConfigEdit[] => [
 /** A repo as typed into a group: a node ID, a public repo's owner/name, or neither. */
 export type RepoTyped = { readonly kind: "id" | "name"; readonly repo: string } | { readonly kind: "neither" };
 
-const PUBLIC_NAME = /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
-
 /** What a typed repo is, after trimming it and taking a github.com address down to owner/name. */
 export function repoTyped(typed: string): RepoTyped {
   const trimmed = typed
@@ -224,7 +262,7 @@ export function repoTyped(typed: string): RepoTyped {
     .replace(/^https?:\/\/github\.com\//, "")
     .replace(/\/$/, "");
   if (REPO_NODE_ID.test(trimmed)) return { kind: "id", repo: trimmed };
-  if (PUBLIC_NAME.test(trimmed)) return { kind: "name", repo: trimmed };
+  if (PUBLIC_REPO_NAME.test(trimmed)) return { kind: "name", repo: trimmed };
   return { kind: "neither" };
 }
 
