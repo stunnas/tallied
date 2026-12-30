@@ -231,8 +231,8 @@ These changes wait for your approval:
 - a new anonymous row, or a row's `show` level raised;
 - `showCount` or `firstReviewTimes` turned on;
 - the Public and private card's first publish, and contributions elsewhere's first approval;
-- a group whose only active repo is private, as its row would be that repo's figures and languages (the Tallied README's
-  "Private work" lists the few cases that don't wait). Activity decides it, so a group can start waiting when its public
+- a group whose only active repo is private, as its row would be that repo's figures and languages ([Private work](../docs/private-work.md#groups-with-one-active-private-repo)
+  lists the few cases that don't wait). Activity decides it, so a group can start waiting when its public
   repos go quiet. Until you approve, the group is listed with no figures. Approving it needs the environment secret
   `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming the group's only active one waits again. The run's
   job summary lists such a group, and `tallied.json` names it in `heldGroups` until you approve it, which the
@@ -250,8 +250,8 @@ language (never a group label); the owner of such a repo, unless a published rep
 addresses in `TALLIED_EMAILS`. Any other owner shows in the name of each of its public repos that's published. A label
 can hold any other text, such as a client's name or an email you haven't listed. When a repo changes visibility on
 GitHub, the next run says so without approval too: a repo with an anonymous row made public is listed by its number
-beside its name, and repos the last publish showed as public that are now private are counted (the Tallied README's
-"Private work" says what that tells a reader).
+beside its name, and repos the last publish showed as public that are now private are counted
+([Private work](../docs/private-work.md#when-a-repo-goes-public-or-private) says what that tells a reader).
 
 Until you approve, daily runs keep publishing what you approved last, and list what's waiting in their job summary. To
 approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
@@ -281,7 +281,7 @@ changes back again; if so, approve again.
 
 **After an update** that changes the data file's version, set `schemaVersion` in `tallied.yml` to the new version in
 the same change as the new pin (an old one is refused), then approve one new run. An update can also make a `show`
-level publish more (the Tallied README's "Private work" lists which versions did), so check each anonymous row's
+level publish more ([Private work](../docs/private-work.md#what-each-version-added) lists which versions did), so check each anonymous row's
 `show` first. An update can also add something to the file that no setting gates (the CHANGELOG's "Update" for that
 version says what).
 
@@ -299,8 +299,8 @@ Without it, or with a key shorter than 32 characters or one character over and o
 the run summary says so. Changing it makes each approved group wait once more.
 
 **Removing an anonymous row** retires its number: add it to `private.retiredNumbers` in the same change (the
-dashboard's Settings, signed in, does both for you). The Tallied README's "Private work" says when a run stops over a
-number.
+dashboard's Settings, signed in, does both for you). [Private work](../docs/private-work.md#row-numbers-are-never-reused)
+says when a run stops over a number.
 
 ## Keeping it safe
 
