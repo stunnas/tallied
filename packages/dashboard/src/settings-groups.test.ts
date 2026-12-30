@@ -216,6 +216,12 @@ describe("pairing groups", () => {
     expect(pairs.removed.map((each) => each.label)).toEqual(["Open source"]);
   });
 
+  test("two groups with one label, as while one is typed, pair the first and leave the other added", () => {
+    const pairs = pairGroups([group("All"), group("Client")], [group("All"), group("All")]);
+    expect(pairs.before.map((each) => each?.label)).toEqual(["All", undefined]);
+    expect(pairs.removed.map((each) => each.label)).toEqual(["Client"]);
+  });
+
   test("a new label at a group's own place is a rename, but not a swap of two labels", () => {
     const opened = [group("All"), group("Client")];
     expect(pairGroups(opened, [group("All"), group("Clients")]).before[1]?.label).toBe("Client");
@@ -375,6 +381,23 @@ describe("the groups' marks", () => {
     );
     expect(body).toContain(`Group \`${sly}\`: a new group`);
     expect(body).not.toContain(`Group ${sly}`);
+  });
+
+  test("a rename's two labels each go in a code span, and a label that's also a word of the mark's own", () => {
+    const renamed = groupMarks(
+      listed([group("Client", { repos: [PRIVATE_ID] })]),
+      listed([group("Clients", { repos: [PRIVATE_ID] })]),
+      approved,
+    );
+    expect(pullRequestBody(renamed)).toContain(
+      "Group `Clients`: renamed from `Client`, approved with one private repo",
+    );
+    const word = groupMarks(
+      listed([group("All", { sources: ["s1"] })]),
+      listed([group("All", { sources: ["s1"] }), group("Group", { sources: ["s1"] })]),
+      approved,
+    );
+    expect(pullRequestBody(word)).toContain("`Group`");
   });
 
   test("a new group whose one repo is by its ID may wait, unless its label is approved", () => {

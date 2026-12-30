@@ -4642,9 +4642,11 @@ cards:
     await expect(draftStatus(page)).toHaveText(/No changes/);
     await section(page, "Groups").click();
     await item(page, "Client").click();
-    const label = panel(page).getByRole("textbox", { name: "Label" });
+    const label = panel(page).getByRole("textbox", { name: "Label", exact: true });
     await label.fill("All");
     await expect(label).toHaveAttribute("aria-invalid", "true");
+    // The message describes the field; its name stays "Label".
+    await expect(label).toHaveAccessibleName("Label");
     await expect(label).toHaveAccessibleDescription(/The run would refuse this label/);
     await expect(label).toHaveValue("All");
     await page.getByRole("button", { name: "Undo" }).click();
@@ -4661,6 +4663,20 @@ cards:
     await expect(page.getByRole("list", { name: "Your groups" }).getByRole("button")).toHaveCount(2);
     await expect(item(page, "Group 2")).toHaveAttribute("aria-pressed", "true");
     await expect(item(page, "All")).toContainText("s1");
+  });
+
+  test("at twenty groups, Add a group adds none and says why", async ({ page }) => {
+    const twenty = `${TALLIED_YML}groups:\n${Array.from({ length: 20 }, (_, i) => `  - label: G${i + 1}\n    sources: [s1]\n`).join("")}`;
+    await signIn(page, { body: twenty });
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Groups").click();
+    const add = page.getByRole("button", { name: "Add a group" });
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await expect(add).toHaveAccessibleDescription("20 of 20");
+    // Playwright waits for an aria-disabled button to be enabled, so the click is forced: it must still add nothing.
+    await add.click({ force: true });
+    await expect(page.getByRole("list", { name: "Your groups" }).getByRole("button")).toHaveCount(20);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
   });
 
   test("Remove asks with how many extra cards go along", async ({ page }) => {

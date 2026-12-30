@@ -474,7 +474,8 @@ function Panel({
           const refused = repoProblem(typed, group);
           if (refused !== undefined) return refused;
           const read = repoTyped(typed);
-          if (read.kind === "neither") return "That isn't a repo. Type owner/name, or a private repo's ID.";
+          // repoProblem refused anything else already; this keeps the types honest.
+          if (read.kind === "neither") return repoProblem("", group);
           if (read.kind === "name") {
             setAsking(true);
             const checked = await editing.checkRepo(read.repo).finally(() => setAsking(false));
@@ -542,11 +543,16 @@ function LabelField({
     setFrom(label);
     setTyped(label);
   }
-  const problemId = `${useId()}-problem`;
+  const ids = useId();
+  const problemId = `${ids}-problem`;
+  // The message is outside the label, so it's read as the field's description, not as part of its name.
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-2">
-      <span className={LABEL}>Label</span>
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <label htmlFor={`${ids}-field`} className={LABEL}>
+        Label
+      </label>
       <input
+        id={`${ids}-field`}
         aria-invalid={refused}
         aria-describedby={[describedBy, refused ? problemId : undefined].filter(Boolean).join(" ") || undefined}
         data-group={index}
@@ -564,7 +570,7 @@ function LabelField({
           The run would refuse this label, blank or another group's: the problems above say why.
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }
 
