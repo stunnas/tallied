@@ -37,7 +37,8 @@ Three more things to know:
 
 - **How many private repos were counted** is published only with `private.showCount`.
 - **How long your PRs wait for someone else's first review** is published only with `firstReviewTimes`, and never in a
-  private repo's own row. An approved group whose only active repo is private shows that repo's.
+  private repo's own row. A group whose only active repo is private shows that repo's, once
+  it's published.
 - **Languages** are named from GitHub Linguist's list, and anything else is published as Other. So a file extension
   named after a project or client never shows as a language. A language Linguist puts in a group counts as that group,
   as in GitHub's own statistics: TSX as TypeScript, JSON with Comments as JSON. The list is
@@ -66,8 +67,9 @@ Each level shows everything in the ones above it:
 - **Showing more waits for your approval** ([Approving changes](../template/README.md#approving-changes)).
 - **Showing less doesn't wait.** It publishes on the next run, and after that run, going back up waits again.
 - **Trading a name for a numbered row waits too**, because the row is new.
-- **To hide it altogether,** take it out of `named.repos`, or remove its row and
-  [retire its number](#row-numbers-are-never-reused).
+- **To take away its name or row,** take it out of `named.repos`, or remove its row and
+  [retire its number](#row-numbers-are-never-reused). It still counts in your totals and its groups' rows; to leave it
+  out of those too, see [Which repos are counted](#which-repos-are-counted).
 - **Files already published stay** in the `tallied` branch's history when you show less.
 
 [Every figure, in detail](#every-figure-in-detail) lists what each level holds.

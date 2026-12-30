@@ -401,14 +401,16 @@ Each of these files carries a `schemaVersion`; which versions a reader accepts i
 Private work counts in full in every total, and a private repo's name stays out unless you choose to show it,
 with one narrow exception. [Private work](docs/private-work.md) has the rules:
 
-| Question                                  | Section                                                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| What does each `show` level publish?      | [Choose what a repo shows](docs/private-work.md#choose-what-a-repo-shows)                       |
-| Which versions made a level publish more? | [What each version added](docs/private-work.md#what-each-version-added)                         |
-| When does a run stop over a row's number? | [Row numbers are never reused](docs/private-work.md#row-numbers-are-never-reused)               |
-| When does a group wait for approval?      | [Groups with one active private repo](docs/private-work.md#groups-with-one-active-private-repo) |
-| What if a repo goes public or private?    | [When a repo goes public or private](docs/private-work.md#when-a-repo-goes-public-or-private)   |
-| What does the leak test look for?         | [The leak test](docs/private-work.md#the-leak-test)                                             |
+| Question                                       | Section                                                                                         |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| What does each `show` level publish?           | [Choose what a repo shows](docs/private-work.md#choose-what-a-repo-shows)                       |
+| Which versions made a level publish more?      | [What each version added](docs/private-work.md#what-each-version-added)                         |
+| When does a run stop over a row's number?      | [Row numbers are never reused](docs/private-work.md#row-numbers-are-never-reused)               |
+| When does a group wait for approval?           | [Groups with one active private repo](docs/private-work.md#groups-with-one-active-private-repo) |
+| What if a repo goes public or private?         | [When a repo goes public or private](docs/private-work.md#when-a-repo-goes-public-or-private)   |
+| Which repos count, and how do I leave one out? | [Which repos are counted](docs/private-work.md#which-repos-are-counted)                         |
+| How does work in repos no source reads count?  | [Contributions elsewhere](docs/private-work.md#contributions-elsewhere)                         |
+| What does the leak test look for?              | [The leak test](docs/private-work.md#the-leak-test)                                             |
 
 ## Cards: escaping and the card check
 
