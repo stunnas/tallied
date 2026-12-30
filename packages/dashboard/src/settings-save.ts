@@ -58,10 +58,11 @@ export function pullRequestBody(marks: readonly Mark[]): string {
  * shows `docs/**` as written rather than as emphasis, and neither can make a link or a mention.
  */
 function inMarkdown(mark: Mark): string {
-  // A group's label is free text: each the mark names goes in a code span, in the order its words name them.
+  // A group's label is free text: each the mark names goes in a code span, in the order its words name them. A group's
+  // mark starts "Group ", so the first label is looked for after that word, not in it.
   if (mark.labels !== undefined) {
     let text = mark.text;
-    let from = 0;
+    let from = text.startsWith("Group ") ? "Group ".length : 0;
     for (const label of mark.labels) {
       const at = text.indexOf(label, from);
       if (at < 0) continue;

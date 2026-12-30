@@ -397,7 +397,7 @@ describe("the groups' marks", () => {
       listed([group("All", { sources: ["s1"] }), group("Group", { sources: ["s1"] })]),
       approved,
     );
-    expect(pullRequestBody(word)).toContain("`Group`");
+    expect(pullRequestBody(word)).toContain("- Group `Group`: a new group, with its own row");
   });
 
   test("a new group whose one repo is by its ID may wait, unless its label is approved", () => {
