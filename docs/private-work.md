@@ -59,8 +59,9 @@ Each level shows everything in the ones above it:
 - **A language can identify a project.** Use `lines` or `counts` for a repo with a rare one.
 - **A row publishes the repo's whole history**, not only what comes after.
 - **The level limits only that row.** Your totals count everything at every level.
-- **Showing more waits for your approval**; showing less doesn't
-  ([Approving changes](../template/README.md#approving-changes)).
+- **Showing more waits for your approval** ([Approving changes](../template/README.md#approving-changes)).
+- **Showing less doesn't wait.** It publishes on the next run, and after that run, going back up waits again.
+- **Trading a name for a numbered row waits too**, because the row is new.
 - **Files already published stay** in the `tallied` branch's history when you show less.
 
 [Every figure, in detail](#every-figure-in-detail) lists exactly what each level holds.
