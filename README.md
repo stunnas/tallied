@@ -219,11 +219,11 @@ library, are counted apart, so one big paste doesn't swamp your languages.
 **Where it runs.** Tallied runs only in your account and reads your repos with read-only tokens. The tokens your App
 makes last one run; a fine-grained token, if you use one for an organization, lasts until it expires.
 
-**What it writes.** Only to its own repo:
+**What it changes.** Only its own repo, by:
 
-- its `tallied` branch and Pages site;
+- publishing to its `tallied` branch and Pages site;
 - on scheduled runs re-enabling its own workflow so the daily schedule is less likely to pause; and
-- when you save from the dashboard's Settings, a `tallied-settings-…` branch and a pull request for you to merge.
+- when you save from the dashboard's Settings, making a `tallied-settings-…` branch and a pull request for you to merge.
 
 **What it never publishes.** The names and IDs of private repos you haven't listed, and your sources' owners you haven't
 named (other than the account that owns your Tallied repo). Two limits:
@@ -234,7 +234,7 @@ named (other than the account that owns your Tallied repo). Two limits:
   exact rule).
 
 **How that's checked.** Before each publish, a leak test checks every file and stops the run if one would show such a
-name. The one exception is the dashboard's own files, which are the same for everyone and hold no data: each is published
+name or ID. The one exception is the dashboard's own files, which are the same for everyone and hold no data: each is published
 only as an exact copy of the Action's build, checked by its SHA-256, and isn't scanned
 ([The dashboard](#the-dashboard) says why).
 
@@ -253,7 +253,8 @@ there.
 
 ---
 
-The rest of this README is for contributors: how Tallied is built, and the rules behind what it publishes.
+The rest of this README is for contributors: how Tallied is built. The rules behind what it publishes
+are in [Private work](docs/private-work.md).
 
 ## Folder map
 
@@ -262,6 +263,7 @@ The rest of this README is for contributors: how Tallied is built, and the rules
 | `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                                                                                                                 |
 | `.github/`        | CI and live-check workflows, Dependabot config and the security policy (`SECURITY.md`)                                                                                                                                                                   |
 | `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets, action, worker (the sign-in Worker) and create-tallied (the setup command, not published yet), and fixtures (test-only). Each `package.json` `description` says what it does |
+| `docs/`           | The docs' index (`README.md`) and one page per subject, such as `private-work.md`                                                                                                                                                                        |
 | `template/`       | The files a user copies to set Tallied up                                                                                                                                                                                                                |
 | `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                                                                                                             |
 | `CHANGELOG.md`    | What each release changes ([Releasing](#releasing))                                                                                                                                                                                                      |
@@ -396,8 +398,8 @@ Each of these files carries a `schemaVersion`; which versions a reader accepts i
 
 ## Private work: what's published and the leak test
 
-Private work counts in full in every total, and a private repo's name stays out unless you choose to show it.
-[Private work](docs/private-work.md) has the rules:
+Private work counts in full in every total, and a private repo's name stays out unless you choose to show it,
+with one narrow exception. [Private work](docs/private-work.md) has the rules:
 
 | Question                                  | Section                                                                                         |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -483,7 +485,7 @@ given and the top language on each side; and commits by hour on each side, each 
 commits skip merges and its commits by hour include them, as on the Commit style and Rhythm cards. The data file keeps
 no split of its own: every repo it lists as public has rows of its own, so the public side adds those up and the
 private side is the totals less them (`packages/core/src/cards/split.ts`). Private repos count as private, named or
-not, and so do the public repos that count like private ones (the `named.owners` rule above). That's exact for everything a row adds up but
+not, and so do the public repos that count like private ones (those whose owner is a source you haven't named: [What strangers see](docs/private-work.md#what-strangers-see)). That's exact for everything a row adds up but
 not for sessions, which run across repos, so the card leaves them out. The private side never names a repo; with one
 private repo, its activity is drawn as "private". Core works out
 every card's figures (`packages/core/src/cards/`). The Activity, Rhythm and Split cards name the time zone they count in, or
@@ -908,7 +910,7 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 - hiding rows, regrouping and dropping a source, and settings such as `timezone` and the cards' look;
 - public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
 - a group whose only active repo is private, in the cases
-  [Private work](#private-work-whats-published-and-the-leak-test) says don't wait for approval;
+  [Private work](docs/private-work.md#groups-with-one-active-private-repo) says don't wait for approval;
 - up to 40 characters of plain text in a group's label, such as a client's name or an email you haven't listed. A label
   that is an unnamed private repo's name, or has it as a separate word (not joined to letters, digits, `-` or `_`),
   stops the run, unless that short name is a word the run publishes anyway

@@ -1,7 +1,8 @@
 # Private work
 
 **In short:** your private work counts in full in your totals. A private repo's name stays out unless you choose to
-show it, and every run checks its own files for names before it publishes.
+show it, with [one narrow exception](#what-strangers-see), and every run checks its own files for names before it
+publishes.
 
 - [What strangers see](#what-strangers-see)
 - [Choose what a repo shows](#choose-what-a-repo-shows)
@@ -16,15 +17,17 @@ show it, and every run checks its own files for names before it publishes.
 
 ## What strangers see
 
-| Repo                                                | How it appears                                                  |
-| --------------------------------------------------- | --------------------------------------------------------------- |
-| Public                                              | By name                                                         |
-| Public, but its owner is a source you haven't named | Counted like a private one, since its name would show the owner |
-| Private, listed in `named.repos`                    | By name                                                         |
-| Private, listed in `private.anonymousRows`          | As "Private project N"                                          |
-| Any other private repo                              | No row of its own. It counts in your totals only                |
+| Repo                                                | How it appears                                                   |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| Public                                              | By name                                                          |
+| Public, but its owner is a source you haven't named | Counted like a private one, since its name would show the owner  |
+| Private, listed in `named.repos`                    | By name                                                          |
+| Private, listed in `private.anonymousRows`          | As "Private project N"                                           |
+| Any other private repo                              | No row of its own. It counts in your totals and its groups' rows |
 
-The owner of your Tallied repo doesn't need naming: its public repos appear by name.
+The owner of your Tallied repo doesn't need naming: its public repos appear by name. A group's row can be one private
+repo's figures, so such a group waits for your approval, with
+[a few exceptions](#groups-with-one-active-private-repo).
 
 **What Tallied never publishes** is a name or identifier you haven't chosen to show. There is one exception: a private
 repo's short name that is exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name. A group
@@ -34,10 +37,11 @@ Three more things to know:
 
 - **How many private repos were counted** is published only with `private.showCount`.
 - **How long your PRs wait for someone else's first review** is published only with `firstReviewTimes`, and never in a
-  private repo's own row.
+  private repo's own row. An approved group whose only active repo is private shows that repo's.
 - **Languages** are named from GitHub Linguist's list, and anything else is published as Other. So a file extension
   named after a project or client never shows as a language. A language Linguist puts in a group counts as that group,
-  as in GitHub's own statistics: TSX as TypeScript, JSON with Comments as JSON.
+  as in GitHub's own statistics: TSX as TypeScript, JSON with Comments as JSON. The list is
+  in `packages/core/src/languages/`, where `extract-linguist.ts` says how to update it.
 
 ## Choose what a repo shows
 
@@ -54,7 +58,7 @@ Each level shows everything in the ones above it:
 | ------------ | ------------------------------------------------------------------------------------------------------------- |
 | `counts`     | Daily commits, PRs, reviews, issues and releases; when and what kind of work it was; how PRs and reviews went |
 | `lines`      | Also lines, imported lines, lines in test files, and commits and PRs by size                                  |
-| `everything` | Also languages by name. This is the default                                                                   |
+| `everything` | Also languages by name. The default, unless `private.anonymousShow` sets another                              |
 
 - **A language can identify a project.** Use `lines` or `counts` for a repo with a rare one.
 - **A row publishes the repo's whole history**, not only what comes after.
@@ -62,13 +66,16 @@ Each level shows everything in the ones above it:
 - **Showing more waits for your approval** ([Approving changes](../template/README.md#approving-changes)).
 - **Showing less doesn't wait.** It publishes on the next run, and after that run, going back up waits again.
 - **Trading a name for a numbered row waits too**, because the row is new.
+- **To hide it altogether,** take it out of `named.repos`, or remove its row and
+  [retire its number](#row-numbers-are-never-reused).
 - **Files already published stay** in the `tallied` branch's history when you show less.
 
-[Every figure, in detail](#every-figure-in-detail) lists exactly what each level holds.
+[Every figure, in detail](#every-figure-in-detail) lists what each level holds.
 
 ## Row numbers are never reused
 
-Once a publish has shown "Private project 1", that number stays with that repo. Otherwise a later repo's figures could
+Once a publish has shown "Private project 1", that number stays with that repo: it's written in the
+row's own entry. Otherwise a later repo's figures could
 be read as the first one's in the `tallied` branch's older files.
 
 **When you remove a row,** add its number to `private.retiredNumbers` in the same change:
@@ -127,7 +134,7 @@ The next run notes the change in the file's `visibility`:
 | Public to private | The repo is only counted, never named there                                                           |
 
 - **A repo made public is linked to its old row.** The `tallied` branch's older files already allow that link; this
-  spells it out in the current file, and it stays in that history. A repo that had no row isn't listed.
+  spells it out in the current file, and it stays in that history. A repo that had no numbered row isn't listed.
 - **A repo made private is still noticed.** The count tells a reader it went private rather than being deleted. If you
   name it in `named.repos`, it's shown by name anyway.
 - **An old ID can point to a new row.** Each public repo's entry carries its node ID, which isn't secret, and which
@@ -157,7 +164,7 @@ one number for each UTC day of the past year, with no type, repo or owner.
 
 **It's published only when all of these hold:**
 
-1. You've approved it once. Turning it on waits for an approving run, like the Split card.
+1. You've approved it once. Turning it on waits for an approving run, like the Public and private card.
 2. Your GitHub profile shows private contributions (its "Include private contributions on my profile" setting).
 3. No repo your sources read is private. If one is, the run leaves the figure out and says so in the job summary.
 
@@ -187,8 +194,6 @@ applied by `publish()` (`publish.ts`), and `leakTest()` (`leak-test.ts`) checks 
 **The one exception** is the dashboard's own files. They hold no data and are the same for everyone, so they're
 published only as exact copies of the Action's build (`packages/action/src/dashboard.ts`).
 
-The Linguist list is in `packages/core/src/languages/`; `extract-linguist.ts` there says how to update it.
-
 ## Every figure, in detail
 
 **Your totals,** overall and per group, count commits, PRs, reviews, issues, lines and languages. Imported lines, from
@@ -199,9 +204,10 @@ commits over 5,000 lines, are counted apart.
 | Figure         | What's published                                                                                         | A private row holds it from |
 | -------------- | -------------------------------------------------------------------------------------------------------- | --------------------------- |
 | Commits        | A count, by hour, by type (`feat`, `fix` and so on, or none) and by subject length in characters         | `counts`                    |
-| Sessions       | Runs of commits with no gap over two hours, and how many fall in each length bin                         | `counts`                    |
+| Sessions       | Runs of commits with no gap over two hours, their total minutes, and how many fall in each length bin    | `counts`                    |
 | PRs and issues | Counts, PRs closed without merging, and hours to merge                                                   | `counts`                    |
 | Your reviews   | By outcome, their comments, and how many hours after a PR's author marked it ready you first reviewed it | `counts`                    |
+| First reviews  | How long your PRs wait for someone else's, only with `firstReviewTimes`                                  | never                       |
 | Releases       | How many you published in repos your sources own                                                         | `counts`                    |
 | Lines          | Added and removed, imported lines, and those in test files                                               | `lines`                     |
 | Sizes          | Commits by size in lines, and PRs by size                                                                | `lines`                     |
@@ -227,13 +233,14 @@ The rules are in the headers of `commits/commit-style.ts`, `prs/pr-flow.ts` and 
 An update can make a level you already approved publish more, so **check each row's `show` before approving the first
 run after updating**. These are values of `schemaVersion` in `tallied.yml`:
 
-| From     | What's new                                                                                      |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| `0.5.0`  | `everything` publishes languages by name. Before, it published the same as `lines`              |
-| `0.6.0`  | Hours, types, sizes and sessions                                                                |
-| `0.7.0`  | PRs closed, PR and review times, review outcomes and comments, and PRs by size                  |
-| `0.8.0`  | Releases and lines in test files, and a named private repo's stars, forks and creation day      |
-| `0.9.0`  | Subject lengths and session lengths                                                             |
-| `0.10.0` | `visibility`. The first run after updating to it lists nothing, as it can't read the older file |
-| `0.11.0` | `private.retiredNumbers`                                                                        |
-| `0.13.0` | `heldGroups`                                                                                    |
+| From     | What's new                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `0.5.0`  | `everything` publishes languages by name. Before, it published the same as `lines`                               |
+| `0.6.0`  | Hours, types, sizes and sessions                                                                                 |
+| `0.7.0`  | PRs closed, PR and review times, review outcomes and comments, and PRs by size                                   |
+| `0.8.0`  | Releases and lines in test files, and a named private repo's stars, forks and creation day                       |
+| `0.9.0`  | Subject lengths and session lengths                                                                              |
+| `0.10.0` | `visibility`. The first run after updating to it lists nothing, as it can't read the older file                  |
+| `0.11.0` | `private.retiredNumbers`                                                                                         |
+| `0.12.0` | A group whose only active repo is private waits for approval, and `settings.privateGroups` records approved ones |
+| `0.13.0` | `heldGroups`                                                                                                     |

@@ -10,7 +10,7 @@ Find your question, then follow the link.
 | Change how my cards look                      | [Make it yours](../README.md#make-it-yours)                                         |
 | See every card, layout and look               | [The examples](../examples/README.md)                                               |
 | Know what strangers see of my private work    | [Private work](private-work.md)                                                     |
-| Hide a private repo again, or show more of it | [Private work → Choose what a repo shows](private-work.md#choose-what-a-repo-shows) |
+| Show more of a private repo, or hide it again | [Private work → Choose what a repo shows](private-work.md#choose-what-a-repo-shows) |
 | Know which changes wait for my approval       | [Approving changes](../template/README.md#approving-changes)                        |
 | Know why my numbers don't match GitHub's      | [Why your numbers differ](../README.md#why-your-numbers-differ-from-githubs)        |
 | Know what Tallied can reach in my account     | [Your privacy](../README.md#your-privacy)                                           |
