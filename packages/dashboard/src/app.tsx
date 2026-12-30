@@ -42,7 +42,7 @@ import { type KeptDraft, keepDraft, keptDraft } from "./settings-store.ts";
 import { forget, keptSession, loadSignIn, type Session, thisBrowser } from "./sign-in.ts";
 import { cardUrl, dataUrl, here, lookUrl, published, runsUrl, signInUrl, siteOf, snippetUrl } from "./site.ts";
 import { loadAlts } from "./snippet.ts";
-import { type DeckTab, deck, freshness, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
+import { type DeckTab, deck, freshness, heldText, hero, type TrophyEntry, trophyEntries } from "./stats.ts";
 import { type LookLoaded, loadLook } from "./studio-look.ts";
 import { tabFor } from "./tabs.ts";
 import { useScheme } from "./theme.ts";
@@ -450,6 +450,7 @@ function Overview({
   const top = useMemo(() => hero(file), [file]);
   const tabs = useMemo(() => deck(file, alts.has("split")), [file, alts]);
   const trophies = useMemo(() => trophyEntries(file), [file]);
+  const held = heldText(file);
   const login = siteOf(here()).owner;
   return (
     <>
@@ -473,6 +474,7 @@ function Overview({
         </dl>
       </section>
       <Status file={file} />
+      {held === undefined ? null : <p className="type-body text-muted">{held}</p>}
       {/* display: contents, so the panel sits in the page's own column; the mark lets a sign-out tell focus was in it. */}
       <div data-approval className="contents">
         {approval}

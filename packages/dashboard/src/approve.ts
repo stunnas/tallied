@@ -31,10 +31,25 @@ export type Waiting = { readonly ok: true; readonly changes: readonly string[] }
  * the run would refuse has none: one its reader refuses, or one that reuses or drops an anonymous row number the
  * approved settings used, which the run refuses even when approving (core's publish/numbers.ts).
  */
-export function waitingChanges(configText: string, approved: ApprovedSettings): Waiting {
+export function waitingChanges(
+  configText: string,
+  approved: ApprovedSettings,
+  /** The groups the last run held for approval (tallied.json's heldGroups), which only a run can find. */
+  held: readonly string[] = [],
+): Waiting {
   const parsed = readConfig(configText);
   if (!parsed.ok || numberReuseIssues(parsed.value, approved).length > 0) return { ok: false };
-  return { ok: true, changes: wideningChanges(parsed.value, approved).map(describeChange) };
+  const listed = new Set(parsed.value.groups.map((group) => group.label));
+  return {
+    ok: true,
+    changes: [
+      ...wideningChanges(parsed.value, approved).map(describeChange),
+      // A held group still in tallied.yml waits; one taken out since has nothing left to approve.
+      ...held
+        .filter((label) => listed.has(label))
+        .map((label) => `Group ${label}: held by the last run, as its only active repo is private`),
+    ],
+  };
 }
 
 export type Started =

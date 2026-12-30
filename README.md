@@ -413,7 +413,7 @@ on a day its public repos are quiet its row is its private repo's day. Approving
 fingerprint in the file's settings: a keyed hash of the label and the repo's ID that only your runs can make, with the
 secret `TALLIED_FINGERPRINT_KEY`, so no one can work out which repo it is (a changed fingerprint shows only that the
 group's repo changed); without the secret such a group always waits. While it waits, the file's `heldGroups` (from schema version 0.13.0) names it,
-for a dashboard to say so (Tallied's own doesn't show it yet); that tells a reader the group has private activity and
+for a dashboard to say so (the Overview names it, and Approve and run lists it as waiting); that tells a reader the group has private activity and
 nothing else active, which its missing rows already hint at, and it can change from run to run ([Approving changes](template/README.md#approving-changes)). A source counts every repo its owner owns except forks. Leaving a private repo out of the repo selection of that
 owner's App install or fine-grained token keeps it out of the repos, rows and totals (its contributions count in
 contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo
@@ -723,8 +723,8 @@ publishes it (the narrow one is `-narrow.svg`); when the chosen look isn't `tall
 button's menu, gives the lines to put under its `cards:` line that would publish it; each copy shows what it put on the
 clipboard.
 
-Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Privacy, Names and reviews, Languages,
-Schedule and Advanced so far), then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
+Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Privacy, Names and reviews, Groups,
+Languages, Schedule and Advanced so far), then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
 draft open, after you save, as Everything or Changes only. Now is what the last run published, except for what the
 data file doesn't carry (repos you don't own, lines in shared commits, excluded paths), which shows `tallied.yml` as
 Settings opened it from GitHub, so a merged change no run has published yet already shows there. When a repo changed visibility
@@ -758,6 +758,19 @@ holds a new owner for a run you approve. **Add repo** takes a private repo's ID,
 checked by form, and refuses one that's an anonymous row, since a repo is either named or anonymous. `tallied.json`
 lists a named repo by name and its approved settings by ID, with nothing pairing the two, so signed in Settings lists
 named repos by ID with the names the last publish showed listed below them, and signed out by those names only.
+**Groups** holds the groups (`groups`), each with its own row in the data file: a list beside one panel, the selected
+group's, on a phone below the list. Signed in, a group's panel edits its label, ticks its sources, adds a public repo
+by owner/name, which Settings asks GitHub about (your sign-in token, sent only to `api.github.com`) and refuses when
+GitHub finds no public repo by that name, or a private repo by its ID, with the `gh repo list` command beside it, and
+sets the group's own Count repos you don't own, which needs a source in the group. Renaming a group takes the extra
+cards that count it along (`cards.scoped`), and Remove group asks first, saying how many of those cards go with it;
+the last group can't go. **Add a group** starts one with your first source, since the run refuses a group with no
+sources and no repos, and writes All out first while the file lists no groups. A group added, or a source or repo
+added to one, shows more, and the opposite shows less. Two cases wait for approval: a group approved with its one
+private repo and then renamed, since the approval holds the label, and a group whose one repo, by its ID, is new to it,
+which the run holds if that repo is private and active. A group the last run held (`heldGroups`) says so, with a link
+to Approve and run, which lists it as waiting; the Overview names it too, for anyone. Signed out, the section shows each
+group's label and the commits the last publish counted for it, never a repo's ID or which repos a group holds.
 **Languages** holds Languages before Other (`languages.top`), the Smallest share named (`languages.minShare`) and the
 languages the cards and the dashboard keep off by name (`languages.hide`). Signed in, it lists the last publish's
 languages over the past year, the top 10 by share of lines changed (Show all lists the rest), each with a checkbox
@@ -868,7 +881,12 @@ text, signed out with no node ID, and on a phone), Languages (hiding a language 
 preview, ticking a hidden one again with its Shows more mark, Show all and back, Stop hiding with its focus, the two
 numbers with a value the field can't read and one the run refuses, Undo, no languages yet, Review and save's list,
 signed out from `cards/look.json`, hidden languages left out, or without it, nothing running past the window from
-320 to 1440 px, and axe in light and dark), Approve and run on the
+320 to 1440 px, and axe in light and dark), Groups (a held group with its link, renaming one approved with one
+private repo with its mark and its extra card, a source ticked, a repo by name not found, private and public with
+GitHub's answers, a new group with its first source and the count, Remove asked and kept with its focus and then
+done, a new group with one repo by ID marked as waiting, What strangers see's totals and Review and save's list with
+no ID, signed out with no ID and the Overview's line, Approve and run listing the held group, nothing running past
+the window from 320 to 1440 px, and axe in light and dark), Approve and run on the
 Overview (nothing for a visitor or with nothing waiting, the waiting list, starting the run on the default branch and
 following it to its result, a start with no run to follow, a refused start, nothing started when `tallied.yml`
 changed, a file it can't read or the run would refuse, a sign-in that ends while starting or following (and saying

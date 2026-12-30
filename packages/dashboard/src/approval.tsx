@@ -97,7 +97,10 @@ export default function Approval({
     };
   }, [session, isCurrent, onSignOut, reads]);
   const waiting = useMemo(
-    () => (config !== undefined && "text" in config ? waitingChanges(config.text, file.settings) : undefined),
+    () =>
+      config !== undefined && "text" in config
+        ? waitingChanges(config.text, file.settings, file.heldGroups)
+        : undefined,
     [config, file],
   );
 

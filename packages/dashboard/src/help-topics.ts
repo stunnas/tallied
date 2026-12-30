@@ -276,7 +276,7 @@ export const TOPICS: readonly Topic[] = [
           { kind: "warn", say: waitingLine },
           {
             kind: "p",
-            text: "Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by hand: Approve and run on the Overview, or the workflow's Approve waiting changes box. Until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels included, publish on the next run.",
+            text: "Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by hand: Approve and run on the Overview, or the workflow's Approve waiting changes box. Until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels included, publish on the next run. One more waits, which only a run can find: a group whose only active repo is private. The Overview names such a group, and Settings › Groups says it's held.",
           },
           {
             kind: "p",

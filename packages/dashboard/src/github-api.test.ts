@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accountOf } from "./github-api.ts";
+import { accountOf, repoOf } from "./github-api.ts";
 
 const TOKEN = `ghu_${"Test".repeat(8)}`;
 
@@ -83,5 +83,53 @@ describe("accountOf", () => {
         state: "unknown",
         problem: "GitHub's answer about it wasn't readable.",
       });
+  });
+});
+
+describe("repoOf", () => {
+  test("asks api.github.com about the repo, with the token, and reads only whether it's private", async () => {
+    const gh = github(() => Response.json({ full_name: "acme/kit", private: false, description: "x" }));
+    expect(await repoOf("acme/kit", TOKEN, gh.fetcher)).toEqual({ state: "public" });
+    expect(gh.asked.map((call) => call.url)).toEqual(["https://api.github.com/repos/acme/kit"]);
+    const headers = gh.asked[0]?.init?.headers as Record<string, string>;
+    expect(headers.authorization).toBe(`Bearer ${TOKEN}`);
+    const secret = github(() => Response.json({ private: true }));
+    expect(await repoOf("acme/secret", TOKEN, secret.fetcher)).toEqual({ state: "private" });
+  });
+
+  test("a name not in GitHub's form isn't asked about", async () => {
+    const gh = github(() => Response.json({ private: false }));
+    expect(await repoOf("../users/x", TOKEN, gh.fetcher)).toEqual({ state: "none" });
+    expect(await repoOf("acme/..", TOKEN, gh.fetcher)).toEqual({ state: "none" });
+    expect(gh.asked).toEqual([]);
+  });
+
+  test("not found means not found or not public; an ended sign-in, another answer or no answer, unknown", async () => {
+    expect(await repoOf("acme/kit", TOKEN, github(() => new Response("", { status: 404 })).fetcher)).toEqual({
+      state: "none",
+    });
+    expect((await repoOf("acme/kit", TOKEN, github(() => new Response("", { status: 401 })).fetcher)).state).toBe(
+      "unknown",
+    );
+    expect(await repoOf("acme/kit", TOKEN, github(() => new Response("", { status: 503 })).fetcher)).toEqual({
+      state: "unknown",
+      problem: "GitHub answered 503 when asked about it.",
+    });
+    expect((await repoOf("acme/kit", TOKEN, github(() => new Response("not json")).fetcher)).state).toBe("unknown");
+    const failing = (async () => {
+      throw new TypeError("offline");
+    }) as unknown as typeof fetch;
+    expect(await repoOf("acme/kit", TOKEN, failing)).toEqual({
+      state: "unknown",
+      problem: "GitHub couldn't be reached to check it.",
+    });
+  });
+
+  test("an answer that stalls ends as one GitHub couldn't give", async () => {
+    const stalled = ((_: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+      )) as unknown as typeof fetch;
+    expect((await repoOf("acme/kit", TOKEN, stalled, 10)).state).toBe("unknown");
   });
 });

@@ -1143,6 +1143,7 @@ const SECTIONS = [
   "Sources",
   "Privacy",
   "Names and reviews",
+  "Groups",
   "Languages",
   "Schedule",
   "Advanced",
@@ -4440,6 +4441,235 @@ test.describe("Settings' Languages", () => {
         await scan("marked");
         await page.getByRole("button", { name: "Stop hiding Perl" }).click();
         await scan("after Stop hiding");
+        await page.goto("about:blank");
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+      }
+    });
+  }
+});
+
+test.describe("Settings' Groups", () => {
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  const CLIENT_ID = "R_kgDOclient1";
+  const GROUPS_YML = `${TALLIED_YML}groups:
+  - label: All
+    sources: [s1]
+  - label: Open source
+    repos: [octo-cat/site]
+  - label: Client
+    repos: [${CLIENT_ID}]
+  - label: Side project
+    sources: [s1]
+cards:
+  scoped:
+    - { card: profile, group: Client }
+`;
+
+  /** The full site's data file with four groups, Client approved with one private repo, and Side project held. */
+  async function withGroups(page: Page) {
+    await page.route(`${GITHUB_IO}/tallied.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/tallied.json" });
+      const file = await response.json();
+      const all = file.days.filter((row: { group: string | null }) => row.group === null);
+      const as = (group: string) => all.map((row: object) => ({ ...row, group }));
+      return route.fulfill({
+        json: {
+          ...file,
+          heldGroups: ["Side project"],
+          settings: {
+            ...file.settings,
+            groups: [{ label: "All" }, { label: "Open source" }, { label: "Client" }, { label: "Side project" }],
+            privateGroups: [{ label: "Client", fingerprint: "a".repeat(16) }],
+          },
+          days: [...all, ...as("All"), ...as("Open source"), ...as("Client")],
+        },
+      });
+    });
+  }
+
+  /** GitHub's answers about repos by name: acme/kit public, acme/secret private, anything else not found. */
+  async function repoAnswers(page: Page) {
+    const asked: string[] = [];
+    await page.route("https://api.github.com/repos/acme/**", async (route) => {
+      const name = route.request().url().slice("https://api.github.com/repos/".length);
+      asked.push(name);
+      if (name === "acme/kit") return route.fulfill({ json: { private: false } });
+      if (name === "acme/secret") return route.fulfill({ json: { private: true } });
+      return route.fulfill({ status: 404, json: { message: "Not Found" } });
+    });
+    return asked;
+  }
+
+  const item = (page: Page, label: string) =>
+    page.getByRole("list", { name: "Your groups" }).getByRole("button", { name: new RegExp(`^${label}`) });
+  const panel = (page: Page) => page.getByRole("region", { name: /^Group / });
+
+  test("signed out: each group's label and commits, a held one said, and the Overview names it", async ({ page }) => {
+    const problems = watch(page);
+    await onGithubIo(page);
+    await withGroups(page);
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(page.getByRole("status")).toHaveText("Published settings · read-only");
+    await expect(section(page, "Groups")).toContainText("4 groups");
+    await section(page, "Groups").click();
+    const groups = page.getByRole("list", { name: "Groups" }).getByRole("listitem");
+    await expect(groups).toHaveCount(4);
+    await expect(groups.filter({ hasText: "Side project" })).toContainText(
+      "No figures published yet: it waits for the owner's approval",
+    );
+    await expect(groups.filter({ hasText: "Open source" })).toContainText(/\d+ commits?/);
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByText(CLIENT_ID)).toHaveCount(0);
+    await expect(page.getByText("Sign in to change groups")).toBeVisible();
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByText(/^Held for the owner's approval: Side project\./)).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("renames a group with its extra card, adds and removes groups, sources and repos, and lists it all", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const problems = watch(page);
+    await signIn(page, { body: GROUPS_YML });
+    await withGroups(page);
+    const asked = await repoAnswers(page);
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Groups").click();
+    // The held group says so, with the way to Approve and run.
+    await item(page, "Side project").click();
+    await expect(item(page, "Side project")).toHaveAttribute("aria-pressed", "true");
+    await expect(panel(page)).toContainText("Held · waits for approval");
+    await expect(panel(page).getByRole("link", { name: "Open Approve and run" })).toHaveAttribute("href", "#overview");
+    // Client, approved with its one private repo, renamed: the new name waits, and its extra card follows.
+    await item(page, "Client").click();
+    await expect(panel(page)).toBeFocused();
+    const label = panel(page).getByRole("textbox", { name: "Label" });
+    await label.fill("Clients");
+    await expect(item(page, "Clients")).toContainText("was Client");
+    await expect(panel(page)).toContainText("Waits for approval · renamed from Client");
+    await expect(panel(page)).toContainText("1 extra card counts this group: it follows the new name.");
+    await expect(label).toHaveAccessibleDescription(/Waits for approval/);
+    // A source ticked in.
+    await panel(page).getByRole("checkbox", { name: /s1/ }).check();
+    await expect(panel(page).getByRole("switch", { name: "Count repos you don't own, Clients" })).toBeEnabled();
+    // A repo by name is checked on GitHub: not found and private are refused, public is added.
+    const repo = panel(page).getByRole("textbox", { name: "Add a repo to Clients" });
+    await repo.fill("acme/nowhere");
+    await panel(page).getByRole("button", { name: "Add", exact: true }).click();
+    await expect(panel(page).getByRole("alert")).toHaveText("Not found or not public: if it's private, add it by ID.");
+    await repo.fill("acme/secret");
+    await panel(page).getByRole("button", { name: "Add", exact: true }).click();
+    await expect(panel(page).getByRole("alert")).toHaveText(/^That repo is private: add it by its ID/);
+    await repo.fill("acme/kit");
+    await panel(page).getByRole("button", { name: "Add", exact: true }).click();
+    await expect(panel(page).getByRole("list", { name: "Repos in Clients" })).toContainText("acme/kit");
+    expect(asked).toEqual(["acme/nowhere", "acme/secret", "acme/kit"]);
+    // A new group starts with the first source; the count says how many there are.
+    await page.getByRole("button", { name: "Add a group" }).click();
+    await expect(item(page, "Group 5")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("5 of 20")).toBeVisible();
+    // Remove asks first, says what goes with it, and Keep puts focus back.
+    await item(page, "Open source").click();
+    await panel(page).getByRole("button", { name: "Remove group" }).click();
+    const question = page.getByRole("alertdialog", { name: "Remove Open source?" });
+    await expect(question).toContainText("Its row leaves the data file.");
+    await question.getByRole("button", { name: "Keep" }).click();
+    await expect(panel(page).getByRole("button", { name: "Remove group" })).toBeFocused();
+    await panel(page).getByRole("button", { name: "Remove group" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    await expect(item(page, "Open source")).toHaveCount(0);
+    await expect(panel(page)).toBeFocused();
+    // What strangers see and Review and save follow.
+    await section(page, "What strangers see").click();
+    await expect(page.getByRole("tabpanel")).toContainText("For All and 4 groups");
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: /changes?$/ });
+    for (const words of ["Group's label", "Clients", "acme/kit", "Group 5", "Open source"])
+      await expect(summary).toContainText(words);
+    await expect(summary).not.toContainText(CLIENT_ID);
+    // The one repo GitHub didn't find is the browser's only complaint.
+    expect(problems).toEqual(["Failed to load resource: the server responded with a status of 404 (Not Found)"]);
+  });
+
+  test("a new group with one repo by its ID may wait, and the panel says why", async ({ page }) => {
+    await signIn(page, { body: GROUPS_YML });
+    await withGroups(page);
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await section(page, "Groups").click();
+    await page.getByRole("button", { name: "Add a group" }).click();
+    await panel(page).getByRole("checkbox", { name: /s1/ }).uncheck();
+    await panel(page).getByRole("textbox", { name: "Add a repo to Group 5" }).fill("R_kgDOnew0001");
+    await panel(page).getByRole("button", { name: "Add", exact: true }).click();
+    await expect(panel(page).getByRole("textbox", { name: "Label" })).toHaveAccessibleDescription(/Waits for approval/);
+    await expect(panel(page).getByRole("switch", { name: /Count repos you don't own/ })).toBeDisabled();
+  });
+
+  test("Approve and run lists the held group as waiting", async ({ page }) => {
+    await signIn(page, { body: GROUPS_YML });
+    await withGroups(page);
+    await page.reload();
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "Group Side project: held by the last run" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve and run" })).toBeVisible();
+  });
+
+  test("nothing runs past the window, from a phone to a desktop, with a group renamed and Remove asked", async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 768, 864, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page, { body: GROUPS_YML });
+      await withGroups(page);
+      await page.reload();
+      await expect(draftStatus(page)).toHaveText(/No changes/);
+      await section(page, "Groups").click();
+      await item(page, "Client").click();
+      await panel(page).getByRole("textbox", { name: "Label" }).fill("Clients with a much longer label");
+      await panel(page).getByRole("button", { name: "Remove group" }).click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      expect([width, await page.evaluate(overflowing)]).toEqual([width, []]);
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    }
+  });
+
+  for (const scheme of ["dark", "light"] as const) {
+    test(`axe finds nothing in Groups on a phone and a desktop, ${scheme}, with marks, a held group and Remove asked`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await signIn(page, { body: GROUPS_YML });
+        await withGroups(page);
+        await page.reload();
+        await expect(draftStatus(page)).toHaveText(/No changes/);
+        await section(page, "Groups").click();
+        const scan = async (state: string) => {
+          const result = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+            .analyze();
+          const found = result.violations.map(
+            (v) => `${v.id} ×${v.nodes.length}: ${v.nodes[0]?.target.join(" ") ?? ""}`,
+          );
+          expect([width, state, found]).toEqual([width, state, []]);
+        };
+        await item(page, "Side project").click();
+        await scan("held");
+        await item(page, "Client").click();
+        await panel(page).getByRole("textbox", { name: "Label" }).fill("Clients");
+        await panel(page).getByRole("button", { name: "Remove group" }).click();
+        await scan("renamed, Remove asked");
         await page.goto("about:blank");
         await page.unrouteAll({ behavior: "ignoreErrors" });
       }

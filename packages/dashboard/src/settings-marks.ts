@@ -14,6 +14,10 @@
 //   what the run publishes now, a published anonymous row removed, and a published owner, named repo or first-review
 //   times taken off.
 //
+// - Groups: a group added, a source or repo added to one, or its own Count repos you don't own turned on, shows more;
+//   the opposite shows less. One waits: a group approved with one private repo and then renamed, since the approval
+//   holds the label, and a group whose one repo, by ID, is new to it, if that repo is private and active (the run
+//   decides that from activity, so Settings marks it as a possibility).
 // - Languages: a language hidden shows less and one shown again shows more; Languages before Other shows more or less
 //   where the cards then name more or fewer languages (past the 4 they have room for, none); and the smallest share
 //   named shows more lowered and less raised. None waits: tallied.json keeps every language, so these change only what
@@ -27,12 +31,14 @@ import {
   type AnonymousShowLevel,
   type ApprovedSettings,
   narrowToApproved,
+  REPO_NODE_ID,
   type ResolvedConfig,
   type WideningChange,
   wideningChanges,
 } from "@tallied/core";
 
 import type { Draft } from "./settings-draft.ts";
+import { type DraftGroups, draftGroups, type ShownGroup } from "./settings-groups.ts";
 import { NAMES, SHOW_LEVELS } from "./settings-labels.ts";
 import { namedCount, percentText } from "./settings-languages.ts";
 import { ownerKey } from "./settings-names.ts";
@@ -67,6 +73,7 @@ export const MARK_NOTES: Readonly<Record<MarkKind, string>> = {
 export type MarkedSetting =
   | "countReposYouDontOwn"
   | "exclude"
+  | "groups"
   | "languages-hide"
   | "languages-top"
   | "languages-min-share"
@@ -91,7 +98,13 @@ export interface Mark {
 
 /** The marks the draft's changes get, in the order Settings lists them: what waits, then the rest by setting. */
 export function marksOf(draft: Draft, approved: ApprovedSettings): Mark[] {
-  return [...waitingMarks(draft.opened, draft.config, approved), ...ungatedMarks(draft.opened, draft.config, approved)];
+  const groups = groupMarks(draftGroups(draft.original, draft.opened), draftGroups(draft.text, draft.config), approved);
+  return [
+    ...waitingMarks(draft.opened, draft.config, approved),
+    ...groups.filter((mark) => mark.kind === "waits"),
+    ...ungatedMarks(draft.opened, draft.config, approved),
+    ...groups.filter((mark) => mark.kind !== "waits"),
+  ];
 }
 
 /** The draft's widening changes that tallied.yml as opened didn't already have, each named by its place. */
@@ -254,6 +267,80 @@ export function ungatedMarks(opened: ResolvedConfig, draft: ResolvedConfig, appr
         text: `${NAMES.exclude}: ${path} added, its lines are left out`,
       });
   marks.push(...languageMarks(opened.languages, draft.languages));
+  return marks;
+}
+
+/**
+ * The Groups section's marks, against the groups as opened and the approved settings: each by its group's label, which
+ * tallied.json publishes, and a repo by owner/name or by its place, never by its ID. A group keeps its place across a
+ * rename, as settings-groups.ts's groupStatuses has it, so a renamed group's other changes are still its own.
+ */
+export function groupMarks(opened: DraftGroups, draft: DraftGroups, approved: ApprovedSettings): Mark[] {
+  if (opened.implicit && draft.implicit) return [];
+  const marks: Mark[] = [];
+  const approvedPrivate = new Set(approved.privateGroups.map((group) => group.label));
+  const sameLength = opened.groups.length === draft.groups.length;
+  const draftLabels = new Set(draft.groups.map((group) => group.label));
+  const repoWords = (repo: string, at: number) => (REPO_NODE_ID.test(repo) ? `repo ${at + 1}, by its ID` : repo);
+  draft.groups.forEach((group, i) => {
+    const item = `group:${group.label}`;
+    const named = `Group ${group.label}`;
+    const before = sameLength ? opened.groups[i] : opened.groups.find((each) => each.label === group.label);
+    if (before === undefined) {
+      marks.push({ kind: "more", setting: "groups", item, text: `${named}: a new group, with its own row` });
+    } else if (before.label !== group.label && approvedPrivate.has(before.label)) {
+      marks.push({
+        kind: "waits",
+        setting: "private-group",
+        item,
+        text: `${named}: renamed from ${before.label}, approved with one private repo, so the new name waits`,
+      });
+    }
+    const was: ShownGroup = before ?? { label: group.label, sources: [], repos: [], countReposYouDontOwn: undefined };
+    for (const source of group.sources)
+      if (!was.sources.includes(source))
+        marks.push({ kind: "more", setting: "groups", item, text: `${named}: source ${source} added` });
+    for (const source of was.sources)
+      if (!group.sources.includes(source))
+        marks.push({ kind: "less", setting: "groups", item, text: `${named}: source ${source} taken out` });
+    group.repos.forEach((repo, at) => {
+      if (!was.repos.includes(repo))
+        marks.push({ kind: "more", setting: "groups", item, text: `${named}: ${repoWords(repo, at)} added` });
+    });
+    was.repos.forEach((repo, at) => {
+      if (!group.repos.includes(repo))
+        marks.push({ kind: "less", setting: "groups", item, text: `${named}: ${repoWords(repo, at)} taken out` });
+    });
+    const oneRepo = group.sources.length === 0 && group.repos.length === 1 && REPO_NODE_ID.test(group.repos[0] ?? "");
+    const repoNew = before === undefined || before.sources.length !== 0 || before.repos[0] !== group.repos[0];
+    if (oneRepo && repoNew && !approvedPrivate.has(group.label))
+      marks.push({
+        kind: "waits",
+        setting: "private-group",
+        item,
+        text: `${named}: its one repo, by its ID, waits for approval if it's private and active`,
+      });
+    if (
+      before !== undefined &&
+      group.countReposYouDontOwn !== undefined &&
+      was.countReposYouDontOwn !== group.countReposYouDontOwn
+    )
+      marks.push(
+        group.countReposYouDontOwn
+          ? { kind: "more", setting: "groups", item, text: `${named}: ${NAMES.countReposYouDontOwn} turned on` }
+          : { kind: "less", setting: "groups", item, text: `${named}: ${NAMES.countReposYouDontOwn} turned off` },
+      );
+  });
+  // A group the draft doesn't have at its place, or by its label, was removed.
+  opened.groups.forEach((group, i) => {
+    if (sameLength ? draft.groups[i] === undefined : !draftLabels.has(group.label))
+      marks.push({
+        kind: "less",
+        setting: "groups",
+        item: `group:${group.label}`,
+        text: `Group ${group.label}: removed, its row stops publishing`,
+      });
+  });
   return marks;
 }
 

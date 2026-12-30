@@ -167,3 +167,11 @@ export function freshness(generatedAt: string, now: Date): { readonly text: stri
   // The run is daily; two days without one means at least one was missed.
   return { text, stale: hours >= 48 };
 }
+
+/** The groups the last run held for approval, in words for the Overview, or undefined when it held none. */
+export function heldText(file: DataFile): string | undefined {
+  const held = file.heldGroups ?? [];
+  if (held.length === 0) return undefined;
+  const names = held.length === 1 ? held[0] : `${held.slice(0, -1).join(", ")} and ${held.at(-1)}`;
+  return `Held for the owner's approval: ${names}. ${held.length === 1 ? "Its" : "Each one's"} only active repo is private, so ${held.length === 1 ? "it has" : "they have"} no figures yet.`;
+}

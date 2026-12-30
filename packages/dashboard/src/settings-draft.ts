@@ -18,6 +18,7 @@ import {
 // settings.js only: through the index, the build would put them in the script every page loads.
 import { type ConfigEdit, editConfig, valueAt } from "@tallied/core/edit-config";
 import { readConfig } from "@tallied/core/read-config";
+import { type DraftGroups, draftGroups } from "./settings-groups.ts";
 import type { LanguageSettings } from "./settings-languages.ts";
 
 /** A draft of an opened tallied.yml. */
@@ -167,6 +168,11 @@ export interface Shown {
    * signed out, as cards/look.json publishes them, and undefined while that file is being read or can't be read.
    */
   readonly languages: LanguageSettings | undefined;
+  /**
+   * The groups as the text lists them, with their sources and repos; undefined on published settings, which carry only
+   * each group's label, shown by the Groups section from tallied.json itself.
+   */
+  readonly groups: DraftGroups | undefined;
 }
 
 /** One anonymous row as Settings shows it. */
@@ -206,6 +212,7 @@ export function publishedShown(file: DataFile, look?: LookFile): Shown {
     namedRepos: undefined,
     firstReviewTimes: file.settings.firstReviewTimes,
     languages: look?.languages,
+    groups: undefined,
   };
 }
 
@@ -249,6 +256,7 @@ function shownIn(draft: Read): Shown {
     namedRepos: listIn(draft, ["named", "repos"], config.named.repos),
     firstReviewTimes: config.firstReviewTimes,
     languages: { ...config.languages, hide: listIn(draft, ["languages", "hide"], config.languages.hide) },
+    groups: draftGroups(draft.text, config),
   };
 }
 

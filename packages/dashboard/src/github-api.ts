@@ -172,3 +172,56 @@ export async function accountOf(
     clearTimeout(stalled);
   }
 }
+
+/** What a repo lookup found: a public repo, one GitHub shows as private, no repo this sign-in can see, or why it couldn't say. */
+export type RepoCheck =
+  | { readonly state: "public" | "private" | "none" }
+  | { readonly state: "unknown"; readonly problem: string };
+
+const PUBLIC_REPO = /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
+
+/**
+ * Whether a repo by this owner/name is public on GitHub: for the Groups section, which adds a public repo by name and a
+ * private one only by its ID. Only a name in GitHub's form is asked about, and only api.github.com, with the sign-in
+ * token. GitHub answers 404 for a private repo the sign-in can't see, so "none" means not found or not public. Its
+ * answer is read for whether the repo is private only.
+ */
+export async function repoOf(
+  name: string,
+  token: string,
+  fetcher: typeof fetch = fetch,
+  /** How long to wait for the whole answer, its body included; tests pass a shorter one. */
+  timeoutMs = LOOKUP_TIMEOUT_MS,
+): Promise<RepoCheck> {
+  if (!PUBLIC_REPO.test(name)) return { state: "none" };
+  const [owner = "", repo = ""] = name.split("/");
+  const stop = new AbortController();
+  const stalled = setTimeout(() => stop.abort(), timeoutMs);
+  const unreached: RepoCheck = { state: "unknown", problem: "GitHub couldn't be reached to check it." };
+  try {
+    let response: Response;
+    try {
+      response = await fetcher(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+        { ...requestInit(token), signal: stop.signal },
+      );
+    } catch {
+      return unreached;
+    }
+    if (response.status === 404) return { state: "none" };
+    if (response.status === 401)
+      return { state: "unknown", problem: "Your sign-in has ended, so GitHub wouldn't say." };
+    if (!response.ok) return { state: "unknown", problem: `GitHub answered ${response.status} when asked about it.` };
+    try {
+      const isPrivate: unknown = ((await response.json()) as { private?: unknown }).private;
+      if (isPrivate === false) return { state: "public" };
+      if (isPrivate === true) return { state: "private" };
+    } catch {
+      if (stop.signal.aborted) return unreached;
+      // Not JSON: said below.
+    }
+    return { state: "unknown", problem: "GitHub's answer about it wasn't readable." };
+  } finally {
+    clearTimeout(stalled);
+  }
+}

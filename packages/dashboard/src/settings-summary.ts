@@ -3,7 +3,7 @@
 // draft that changes only those has an empty list here, and the review says the lines of tallied.yml show what
 // changes. Every change
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
-import { anonymousLabel } from "@tallied/core";
+import { anonymousLabel, REPO_NODE_ID } from "@tallied/core";
 import type { Shown } from "./settings-draft.ts";
 import {
   COAUTHORED_LABELS,
@@ -166,6 +166,7 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       to: publishedWords(after.firstReviewTimes),
       setting: "first-review-times",
     });
+  changes.push(...groupChanges(before.groups, after.groups));
   // Languages, as the section lists them: each hidden language by its name, which tallied.json publishes.
   const languagesWere = before.languages;
   const languagesAre = after.languages;
@@ -215,3 +216,56 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
   if (same && moved) changes.push({ name: NAMES.exclude, from: listed(before.exclude), to: listed(after.exclude) });
   return changes;
 }
+
+/**
+ * The groups' changes, as the Groups section lists them: each group by its label, which tallied.json publishes, and a
+ * repo by owner/name or by its place, never by its ID. A group keeps its place across a rename.
+ */
+function groupChanges(before: Shown["groups"], after: Shown["groups"]): Change[] {
+  if (before === undefined || after === undefined || (before.implicit && after.implicit)) return [];
+  const changes: Change[] = [];
+  const sameLength = before.groups.length === after.groups.length;
+  const repoWords = (repo: string, at: number) => (REPO_NODE_ID.test(repo) ? `Repo ${at + 1} by its ID` : repo);
+  after.groups.forEach((group, i) => {
+    const item = `group:${group.label}`;
+    const was = sameLength ? before.groups[i] : before.groups.find((each) => each.label === group.label);
+    if (was === undefined) {
+      changes.push({ name: GROUP, from: undefined, to: group.label, setting: "groups", item });
+      return;
+    }
+    if (was.label !== group.label) changes.push({ name: `${GROUP}'s label`, from: was.label, to: group.label, item });
+    const name = `${GROUP} ${group.label}`;
+    for (const source of group.sources)
+      if (!was.sources.includes(source))
+        changes.push({ name: `${name}, source`, from: undefined, to: source, setting: "groups", item });
+    for (const source of was.sources)
+      if (!group.sources.includes(source))
+        changes.push({ name: `${name}, source`, from: source, to: undefined, setting: "groups", item });
+    group.repos.forEach((repo, at) => {
+      if (!was.repos.includes(repo))
+        changes.push({ name: `${name}, repo`, from: undefined, to: repoWords(repo, at), setting: "groups", item });
+    });
+    was.repos.forEach((repo, at) => {
+      if (!group.repos.includes(repo))
+        changes.push({ name: `${name}, repo`, from: repoWords(repo, at), to: undefined, setting: "groups", item });
+    });
+    if (was.countReposYouDontOwn !== group.countReposYouDontOwn)
+      changes.push({
+        name: `${name}, ${NAMES.countReposYouDontOwn}`,
+        from: countText(was.countReposYouDontOwn),
+        to: countText(group.countReposYouDontOwn),
+        setting: "groups",
+        item,
+      });
+  });
+  before.groups.forEach((group, i) => {
+    if (sameLength ? after.groups[i] === undefined : !after.groups.some((each) => each.label === group.label))
+      changes.push({ name: GROUP, from: group.label, to: undefined, setting: "groups", item: `group:${group.label}` });
+  });
+  return changes;
+}
+
+const GROUP = "Group";
+
+/** A group's own Count repos you don't own in words: on, off, or following the file's. */
+const countText = (on: boolean | undefined) => (on === undefined ? "As the file's" : on ? "Counted" : "Not counted");
