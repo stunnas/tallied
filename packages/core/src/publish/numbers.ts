@@ -5,7 +5,7 @@
 // number the approved settings used is still on its own repo's row, or retired, and no retired number comes off the
 // list. Approving a run doesn't skip it: a number is retired by adding it to the list, which shows nothing more. It
 // needs those settings, so a run without them checks nothing: a first publish, or an approving run whose last publish
-// can't be read (the first after a schemaVersion change, or while the site is down; the README says so).
+// can't be read (the first after a schemaVersion change, or while the site is down; docs/private-work.md says so).
 import type { ResolvedConfig } from "../schema/config.ts";
 import { type Issue, pointer } from "../schema/issues.ts";
 import type { ApprovedSettings } from "./widening.ts";

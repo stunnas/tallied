@@ -216,32 +216,45 @@ library, are counted apart, so one big paste doesn't swamp your languages.
 
 ## Your privacy
 
-- Tallied runs only in your account. It reads your repos with read-only tokens, and writes only to its own repo: its
-  `tallied` branch and Pages site, on scheduled runs re-enabling its own workflow so the daily schedule is less
-  likely to pause, and, when you save from the dashboard's Settings, a `tallied-settings-…` branch and a pull request
-  for you to merge. The tokens your App makes last one run; a fine-grained token, if you use one for an organization,
-  lasts until it expires.
-- The names and IDs of private repos you haven't listed, and your sources' owners you haven't named (other than the
-  account that owns your Tallied repo), never appear in anything published, except a private repo's short name when it's
-  exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name or a language (never a group
-  label); any other owner appears in its public repos' names ([Approving changes](template/README.md#approving-changes)
-  has the exact rule). Before each publish, a leak test checks every file and stops the run if one would. The one
-  exception is the dashboard's own files, which are the same for everyone and hold no data: each is published only as an
-  exact copy of the Action's build, checked by its SHA-256, and isn't scanned ([The dashboard](#the-dashboard) says
-  why). Tallied never writes a commit's email address anywhere; the leak test also checks for the addresses you list in
-  `TALLIED_EMAILS`.
-- If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser tab for at
-  most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs, and, if you give the
-  sign-in App Actions write, start its runs, which Approve and run needs
-  ([The sign-in Worker](#the-sign-in-worker) says what can reach it, and all a stolen token could do).
-- On a public repo the run's log is public too. Private names and IDs of three characters or more are masked there.
-- Private work still counts in full, in every total.
+**Where it runs.** Tallied runs only in your account and reads your repos with read-only tokens. The tokens your App
+makes last one run; a fine-grained token, if you use one for an organization, lasts until it expires.
 
-The exact rules are in ["Private work"](#private-work-whats-published-and-the-leak-test) below.
+**What it changes.** Only its own repo, by:
+
+- publishing to its `tallied` branch and Pages site;
+- on scheduled runs re-enabling its own workflow so the daily schedule is less likely to pause; and
+- when you save from the dashboard's Settings, making a `tallied-settings-…` branch and a pull request for you to merge.
+
+**What it never publishes.** The names and IDs of private repos you haven't listed, and your sources' owners you haven't
+named (other than the account that owns your Tallied repo). Two limits:
+
+- A private repo's short name can appear when it's exactly (ignoring case) a word the run publishes anyway, such as a
+  shown repo's name or a language. A group label never counts as such a word.
+- Any other owner appears in its public repos' names ([Approving changes](template/README.md#approving-changes) has the
+  exact rule).
+
+**How that's checked.** Before each publish, a leak test checks every file and stops the run if one would show such a
+name or ID. The one exception is the dashboard's own files, which are the same for everyone and hold no data: each is published
+only as an exact copy of the Action's build, checked by its SHA-256, and isn't scanned
+([The dashboard](#the-dashboard) says why).
+
+**Emails.** Tallied never writes a commit's email address anywhere. The leak test also checks for the addresses you list
+in `TALLIED_EMAILS`.
+
+**Signing in.** If you sign in to the dashboard's Settings, GitHub's token for the sign-in App is kept in that browser
+tab for at most 8 hours. It can write your Tallied repo's contents and pull requests, which Save needs. If you give the
+sign-in App Actions write, it can also start its runs, which Approve and run needs
+([The sign-in Worker](#the-sign-in-worker) says what can reach it, and all a stolen token could do).
+
+**Logs.** On a public repo the run's log is public too. Private names and IDs of three characters or more are masked
+there.
+
+[Private work](docs/private-work.md) has the exact rules, and [the docs](docs/README.md) answer other questions.
 
 ---
 
-The rest of this README is for contributors: how Tallied is built, and the rules behind what it publishes.
+The rest of this README is for contributors: how Tallied is built. The rules behind what it publishes
+are in [Private work](docs/private-work.md).
 
 ## Folder map
 
@@ -250,6 +263,7 @@ The rest of this README is for contributors: how Tallied is built, and the rules
 | `.claude/`        | Claude Code project settings (AI attribution turned off)                                                                                                                                                                                                 |
 | `.github/`        | CI and live-check workflows, Dependabot config and the security policy (`SECURITY.md`)                                                                                                                                                                   |
 | `packages/`       | One package per job: core, source-github, render-cards, dashboard, widgets, action, worker (the sign-in Worker) and create-tallied (the setup command, not published yet), and fixtures (test-only). Each `package.json` `description` says what it does |
+| `docs/`           | The docs' index (`README.md`) and one page per subject, such as `private-work.md`                                                                                                                                                                        |
 | `template/`       | The files a user copies to set Tallied up                                                                                                                                                                                                                |
 | `action.yml`      | The Action's definition; its code is `packages/action`, bundled into `packages/action/dist/`                                                                                                                                                             |
 | `CHANGELOG.md`    | What each release changes ([Releasing](#releasing))                                                                                                                                                                                                      |
@@ -384,104 +398,19 @@ Each of these files carries a `schemaVersion`; which versions a reader accepts i
 
 ## Private work: what's published and the leak test
 
-Private work counts in full in every total: commits, PRs, reviews, issues, lines (with imported lines, from commits over
-5,000 lines, counted apart) and languages, overall and per group. Each daily row also holds that day's commits by hour
-and by Conventional Commit type (`feat`, `fix` and so on, or none), commits by size in lines and by subject length in
-characters, and coding sessions (runs of commits with no gap over two hours) with how many fall in each length bin,
-worked out across all the repos the row covers; a commit's message is read only for its type and its subject's length,
-and every merge's type is none (merges have no subject length). The rules are in the header of
-`packages/core/src/commits/commit-style.ts`. Rows also hold your PRs' flow and your reviews as counts by bin: PRs closed
-without merging, hours to merge, PRs by size, and your reviews by outcome, their comments and how many hours after a
-PR's author marked it ready you first reviewed it (so on a quiet day, roughly when they did). No record of a single PR
-or review is kept, but on a day with one PR or review a row's bins describe that one. How long your PRs wait for someone
-else's first review is published only with `firstReviewTimes` (see below). The rules are in the header of
-`packages/core/src/prs/pr-flow.ts`. Rows also count the releases you published in repos your sources own, and, of their
-lines, those in test files (the rule is in `packages/core/src/languages/test-paths.ts`). A public or named repo's own
-entry carries its stars, forks and creation day, a public one's its node ID too, and the file your follower count, as
-they were when the file was made;
-an unnamed private repo's never appear, even in a total. The file also says whether `tallied.yml` sets `timezone` or
-leaves the UTC default (`timezoneSet`), so a reader can tell a chosen time zone, UTC included, from the default. What
-Tallied never publishes is a name or identifier you haven't chosen to show, other than a private repo's short name
-that's exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name (never a group label). A
-group whose only active repo is private would show that repo's figures and languages, so it waits for your approval,
-listed with no figures, unless that repo is your only active repo of all (your totals are then its row already) or,
-while `firstReviewTimes` is off, a named repo or an anonymous row already shown at `everything` (a group row has
-first-review times, which a private repo's own row never shows). Activity decides it, so a group starts waiting when its
-public repos go quiet. Holding a group stops only its own row: figures other published rows give by subtraction, such as
-a group of two repos less one's own row, can still be worked out, and a group with an active public repo isn't held, so
-on a day its public repos are quiet its row is its private repo's day. Approving one records the group's label and a
-fingerprint in the file's settings: a keyed hash of the label and the repo's ID that only your runs can make, with the
-secret `TALLIED_FINGERPRINT_KEY`, so no one can work out which repo it is (a changed fingerprint shows only that the
-group's repo changed); without the secret such a group always waits. While it waits, the file's `heldGroups` (from schema version 0.13.0) names it,
-for a dashboard to say so (the Overview names it, and Approve and run lists it as waiting); that tells a reader the group has private activity and
-nothing else active, which its missing rows already hint at, and it can change from run to run ([Approving changes](template/README.md#approving-changes)). A source counts every repo its owner owns except forks. Leaving a private repo out of the repo selection of that
-owner's App install or fine-grained token keeps it out of the repos, rows and totals (its contributions count in
-contributions elsewhere, below, as unnamed daily totals, only while no repo the sources read is private); a public repo
-can't be left out yet, since every token can read all public repos. Repos no source owns count only with
-`countReposYouDontOwn` (on by default) or when a group lists them in its `repos`. The rules are in the header of
-`packages/source-github/src/collect.ts`.
+Private work counts in full in every total, and a private repo's name stays out unless you choose to show it,
+with one narrow exception. [Private work](docs/private-work.md) has the rules:
 
-- Public repos, and private repos you list in `named.repos`, appear by name, except the public repos of a source owner
-  that isn't in `named.owners` (and doesn't own your Tallied repo): they count like private ones, since their names
-  would show the owner. From schema version 0.8.0 a named private repo's entry also carries its stars, forks and
-  creation day.
-- A private repo in `private.anonymousRows` appears as "Private project N", with the number stored in its entry so the
-  label stays on its repo. Its `show` level limits only that row's own figures: `counts` publishes its daily commits,
-  PRs, reviews and issues, its commits by hour, type and subject length, its sessions and their lengths, and its PRs closed, merge times, review outcomes,
-  review comments and review response times, and its releases; `lines` adds its lines, imported lines, lines in test
-  files, and commits and PRs by size; `everything`, the default, adds its languages by name too, which can identify a
-  project. Before schema version 0.5.0 (the `schemaVersion` in `tallied.yml`), `everything` published the same as
-  `lines`, before 0.6.0 no level published hours, types, sizes or sessions, before 0.7.0 none published PRs closed, PR
-  or review times, outcomes, comments or sizes, before 0.8.0 none published releases or test lines, and before 0.9.0
-  none published subject or session lengths, so check each
-  row's `show` before approving the first run after updating. Opting a repo in publishes its whole history.
-- A row's number is never used again once a publish has shown it, so a later repo's figures can't be read as the
-  removed one's in the `tallied` branch's older files. When you remove the row, add its number to
-  `private.retiredNumbers` in the same change (from schema version 0.11.0); no row may take a retired number. When the
-  run can read the last publish, it holds `tallied.yml` to it and stops, approved or not, when a number that publish
-  showed is now another repo's, is gone from both the rows and the list, or a retired number is taken off the list. An
-  approving run that can't read the last publish (the first after an update that changes the version, or while the
-  site can't be reached) has nothing to check against, so check `private.retiredNumbers` before approving one.
-- Every other private repo has no row of its own.
-- When a repo's visibility changes on GitHub, the next run says so in the file's `visibility` (from schema version
-  0.10.0; the first run after updating to it lists nothing, as it can't read the older file). A repo that was "Private
-  project N" in the last publish and is now public and shown by name is listed with its number and its name: that
-  spells out, in the current file, a link the `tallied` branch's older files already allow, and it stays in that
-  history. A repo the last publish showed as public that GitHub now says is private is only counted, never named in
-  `visibility`, which still tells anyone reading that it went private rather than being deleted (if you name it in
-  `named.repos`, it's shown by name anyway). Each public repo's entry carries its node ID, which isn't secret, so the
-  next run matches by ID: a deployed file can't make the count answer for a guessed name. That ID stays in the
-  `tallied` branch's history, so if the repo later goes private and you give it an anonymous row, which lists the
-  same ID in `tallied.yml`, anyone can see which "Private project N" it became; its daily figures, which the row
-  publishes back through its whole history, would show that anyway. A repo made public that had no anonymous row
-  isn't listed. The rules are in the header of `packages/core/src/publish/visibility.ts`.
-- Language names come from GitHub Linguist's list; anything else is published as Other, so a project- or client-named
-  file extension is never published as a language. A language Linguist puts in a group counts as that group, as GitHub's
-  own language statistics count it: TSX as TypeScript, JSON with Comments as JSON.
-- How many private repos were counted is published only with `private.showCount`.
-- How long your PRs wait for someone else's first review is published only with `firstReviewTimes`, and never in a
-  private repo's own row; a group whose only active repo is private shows that repo's, so with them on, a named or
-  `everything` repo no longer keeps such a group from waiting.
-
-The rule lives in `packages/core/src/publish/exposure.ts`, and `publish()` (`publish.ts`) applies it. `leakTest()`
-(`leak-test.ts`) checks everything a run would publish without trusting `publish()`: a text scan for names, IDs,
-owners and emails, in escaped and encoded forms and as private names a card cut with "…" (`leak-text.ts`), and a shape check on the data file
-(`leak-shape.ts`). The Action's `read` command calls it on every file it would publish but the dashboard's own files,
-which it publishes only as exact copies of its build (`packages/action/src/dashboard.ts`), and writes nothing if it
-finds a problem. The Linguist list is in `packages/core/src/languages/`, and `extract-linguist.ts` there says how to update it.
-
-**Contributions elsewhere.** Work in private repos no source can read (another org's, say) can still count, as a daily
-total with no type, repo or owner: the data file's `elsewhere` holds, for each UTC day of the past year, the user's
-contributions GitHub's contribution calendar counts in private repos. GitHub gives these only while the user's profile
-shows private contributions (its "Include private contributions on my profile" setting), and counts them by whole UTC
-days, so they don't follow the file's time zone. Asked with a fine-grained token, GitHub's count holds every private
-contribution, whatever the token can read; in a check, an App installation's count was much smaller, seemingly leaving
-out the private repos it reads. Either way it's work no source reads when no repo the sources read is private, so
-Tallied publishes it only then, and otherwise leaves it out and says so in the job summary
-(`packages/source-github/src/api/elsewhere.ts`). With
-sources that read public repos only, an owner's private repos the App install or fine-grained token leaves out count
-here, unnamed. The figure is GitHub's own and may differ from Tallied's counts. Turning it on waits for an approving
-run, like the Split card's; from that run on, every run where no repo the sources read is private publishes it.
+| Question                                       | Section                                                                                         |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| What does each `show` level publish?           | [Choose what a repo shows](docs/private-work.md#choose-what-a-repo-shows)                       |
+| Which versions made a level publish more?      | [What each version added](docs/private-work.md#what-each-version-added)                         |
+| When does a run stop over a row's number?      | [Row numbers are never reused](docs/private-work.md#row-numbers-are-never-reused)               |
+| When does a group wait for approval?           | [Groups with one active private repo](docs/private-work.md#groups-with-one-active-private-repo) |
+| What if a repo goes public or private?         | [When a repo goes public or private](docs/private-work.md#when-a-repo-goes-public-or-private)   |
+| Which repos count, and how do I leave one out? | [Which repos are counted](docs/private-work.md#which-repos-are-counted)                         |
+| How does work in repos no source reads count?  | [Contributions elsewhere](docs/private-work.md#contributions-elsewhere)                         |
+| What does the leak test look for?              | [The leak test](docs/private-work.md#the-leak-test)                                             |
 
 ## Cards: escaping and the card check
 
@@ -558,7 +487,7 @@ given and the top language on each side; and commits by hour on each side, each 
 commits skip merges and its commits by hour include them, as on the Commit style and Rhythm cards. The data file keeps
 no split of its own: every repo it lists as public has rows of its own, so the public side adds those up and the
 private side is the totals less them (`packages/core/src/cards/split.ts`). Private repos count as private, named or
-not, and so do the public repos that count like private ones (the `named.owners` rule above). That's exact for everything a row adds up but
+not, and so do the public repos that count like private ones (those whose owner is a source you haven't named: [What strangers see](docs/private-work.md#what-strangers-see)). That's exact for everything a row adds up but
 not for sessions, which run across repos, so the card leaves them out. The private side never names a repo; with one
 private repo, its activity is drawn as "private". Core works out
 every card's figures (`packages/core/src/cards/`). The Activity, Rhythm and Split cards name the time zone they count in, or
@@ -983,7 +912,7 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 - hiding rows, regrouping and dropping a source, and settings such as `timezone` and the cards' look;
 - public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
 - a group whose only active repo is private, in the cases
-  [Private work](#private-work-whats-published-and-the-leak-test) says don't wait for approval;
+  [Private work](docs/private-work.md#groups-with-one-active-private-repo) says don't wait for approval;
 - up to 40 characters of plain text in a group's label, such as a client's name or an email you haven't listed. A label
   that is an unnamed private repo's name, or has it as a separate word (not joined to letters, digits, `-` or `_`),
   stops the run, unless that short name is a word the run publishes anyway
