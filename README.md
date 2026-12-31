@@ -230,7 +230,7 @@ named (other than the account that owns your Tallied repo). Two limits:
 
 - A private repo's short name can appear when it's exactly (ignoring case) a word the run publishes anyway, such as a
   shown repo's name or a language. A group label never counts as such a word.
-- Any other owner appears in its public repos' names ([Approving changes](docs/approving-changes.md#names-the-leak-test-still-stops) has the
+- Any other owner appears in its public repos' names ([The leak test](docs/private-work.md#the-leak-test) has the
   exact rule).
 
 **How that's checked.** Before each publish, a leak test checks every file and stops the run if one would show such a
@@ -916,7 +916,7 @@ doesn't hold back ([Approving changes](docs/approving-changes.md#what-doesnt-wai
 - up to 40 characters of plain text in a group's label, such as a client's name or an email you haven't listed. A label
   that is an unnamed private repo's name, or has it as a separate word (not joined to letters, digits, `-` or `_`),
   stops the run, unless that short name is a word the run publishes anyway
-  ([Approving changes](docs/approving-changes.md#names-the-leak-test-still-stops) has the rule); a label can still hold it in any other form,
+  ([The leak test](docs/private-work.md#the-leak-test) has the rule); a label can still hold it in any other form,
   such as `my-secret-app` or with spaces.
 
 A merged change a run refuses (a config problem or a leak-test stop) stops publishing until you fix it; your site stays

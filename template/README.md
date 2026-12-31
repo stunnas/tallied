@@ -224,9 +224,9 @@ Both recommended, both under **Settings**:
 
 ## Approving changes
 
-A change that could show more of your private work, such as a new source, a newly named repo or a new "Private project N"
-row, waits until you approve it. Until then, daily runs keep publishing what you approved last, and list what's waiting
-in their job summary.
+Some changes that show more, such as a new source, a newly named repo or a new "Private project N" row, wait until you
+approve them. Until then, daily runs keep publishing what you approved last, and list what's waiting in their job
+summary. Others, such as a group's label or a public repo's name, publish on the next run.
 
 To approve:
 

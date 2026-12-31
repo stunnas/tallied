@@ -94,7 +94,7 @@ A run compares `tallied.yml` with the last publish, and stops, approved or not, 
 - a number is gone from both the rows and the list; or
 - a retired number was taken off the list.
 
-No row may take a retired number.
+No row may take a retired number. The dashboard's Settings, signed in, removes a row and retires its number in one step.
 
 **Check the list yourself before approving a run that can't read the last publish:** it has nothing to compare with.
 That happens on the first run after an update that changes the version, or while your site can't be reached.
@@ -193,7 +193,22 @@ problem**.
 It doesn't trust the code that decided what to publish: that rule is in `packages/core/src/publish/exposure.ts`,
 applied by `publish()` (`publish.ts`), and `leakTest()` (`leak-test.ts`) checks the result apart from it.
 
-**The one exception** is the dashboard's own files. They hold no data and are the same for everyone, so they're
+**The names it stops:**
+
+- a private repo you haven't named, by its full owner/name;
+- its short name as a separate word, unless that is exactly (ignoring case) a word the run publishes anyway, such as a
+  shown repo's name or a language. A group label never counts as such a word;
+- that repo's owner, unless a published repo shows it, you name it in `named.owners`, or it's your own account;
+- a source's owner you haven't named, other than your own account; and
+- an address in `TALLIED_EMAILS`.
+
+**What it can't stop:**
+
+- A private repo's name inside a longer word, such as `my-secret-app` in a group's label.
+- A private repo the run doesn't collect, since it doesn't know its name.
+- Any other owner, which shows in the name of each of its public repos that's published.
+
+**The files it skips** are the dashboard's own. They hold no data and are the same for everyone, so they're
 published only as exact copies of the Action's build (`packages/action/src/dashboard.ts`).
 
 ## Every figure, in detail
