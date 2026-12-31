@@ -45,7 +45,7 @@ back up waits again. Two things to know:
 - Trading a name for a numbered row waits, because the row is new.
 - Removing a row also means [retiring its number](private-work.md#row-numbers-are-never-reused).
 
-**Some changes show more and still don't wait, so check these before you merge:**
+**Some changes show more and still don't wait, so check these before you make them:**
 
 - **Public repos by name,** each with its owner, from turning `countReposYouDontOwn` on or listing them in a group's
   `repos`.

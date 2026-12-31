@@ -31,7 +31,7 @@ repo's figures, so such a group waits for your approval, with
 
 **What Tallied never publishes** is a name or identifier you haven't chosen to show. There is one exception: a private
 repo's short name that is exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name. A group
-label never counts as such a word.
+label never counts as such a word, but it's your own text, so [the leak test can miss a name in it](#the-leak-test).
 
 Three more things to know:
 
@@ -204,9 +204,10 @@ applied by `publish()` (`publish.ts`), and `leakTest()` (`leak-test.ts`) checks 
 
 **What it can't stop:**
 
-- A private repo's name inside a longer word, such as `my-secret-app` in a group's label.
+- A private repo's name inside a longer word, such as `my-secret-app`, or written another way, such as with spaces, in a
+  group's label.
 - A private repo the run doesn't collect, since it doesn't know its name.
-- Any other owner, which shows in the name of each of its public repos that's published.
+- An owner not listed above, which shows in the name of each of its public repos that's published.
 
 **The files it skips** are the dashboard's own. They hold no data and are the same for everyone, so they're
 published only as exact copies of the Action's build (`packages/action/src/dashboard.ts`).
