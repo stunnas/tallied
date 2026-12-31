@@ -64,7 +64,7 @@ Each level shows everything in the ones above it:
 - **A language can identify a project.** Use `lines` or `counts` for a repo with a rare one.
 - **A row publishes the repo's whole history**, not only what comes after.
 - **The level limits only that row.** Your totals count everything at every level.
-- **Showing more waits for your approval** ([Approving changes](../template/README.md#approving-changes)).
+- **Showing more waits for your approval** ([Approving changes](approving-changes.md)).
 - **Showing less doesn't wait.** It publishes on the next run, and after that run, going back up waits again.
 - **Trading a name for a numbered row waits too**, because the row is new.
 - **To take away its name or row,** take it out of `named.repos`, or remove its row and
