@@ -188,7 +188,7 @@ give a command that lists your private repos with their IDs ([The dashboard](#th
 
 Some changes, such as naming a private repo or adding a source, wait until you approve them with one run you start by
 hand; until then, daily runs keep publishing what you approved last. The rest, public repos by name and group labels
-included, publish on the next run ([Approving changes](template/README.md#approving-changes)).
+included, publish on the next run ([Approving changes](docs/approving-changes.md)).
 
 The full list of settings, with what each does, is in the schema,
 [`packages/core/schemas/tallied-config.schema.json`](packages/core/schemas/tallied-config.schema.json).
@@ -230,7 +230,7 @@ named (other than the account that owns your Tallied repo). Two limits:
 
 - A private repo's short name can appear when it's exactly (ignoring case) a word the run publishes anyway, such as a
   shown repo's name or a language. A group label never counts as such a word.
-- Any other owner appears in its public repos' names ([Approving changes](template/README.md#approving-changes) has the
+- Any other owner appears in its public repos' names ([The leak test](docs/private-work.md#the-leak-test) has the
   exact rule).
 
 **How that's checked.** Before each publish, a leak test checks every file and stops the run if one would show such a
@@ -873,7 +873,7 @@ the repo for that, and Metadata read. Sign out forgets the token in that tab, an
 expires, at most 8 hours, and a save already under way still finishes and opens its pull request. Settings knows the repo only on a `github.io` address.
 
 Signed in, the Overview also lists the changes in your default branch's `tallied.yml` that wait for your approval
-([Approving changes](template/README.md#approving-changes)), worked out as the run does against the approved settings
+([Approving changes](docs/approving-changes.md)), worked out as the run does against the approved settings
 in your published `tallied.json`, plus each group the last run held (`heldGroups`) that `tallied.yml` still lists; with
 nothing waiting it shows nothing. **Approve and run** reads `tallied.yml` again
 and starts nothing if it changed since the list was made; otherwise it starts the workflow on the default branch with
@@ -907,7 +907,7 @@ the repo's contents and pull requests, as Save does. So a stolen token could, wi
   the repo can read. Where a branch isn't locked down ("Lock it down"), it could also force-push or delete it.
 
 The next daily run then publishes, without your approval, every part of a merged `tallied.yml` that the approval gate
-doesn't hold back ([Approving changes](template/README.md#approving-changes)). That includes:
+doesn't hold back ([Approving changes](docs/approving-changes.md#what-doesnt-wait)). That includes:
 
 - hiding rows, regrouping and dropping a source, and settings such as `timezone` and the cards' look;
 - public repos by name, added by turning `countReposYouDontOwn` on or by listing them in a group's `repos`;
@@ -916,7 +916,7 @@ doesn't hold back ([Approving changes](template/README.md#approving-changes)). T
 - up to 40 characters of plain text in a group's label, such as a client's name or an email you haven't listed. A label
   that is an unnamed private repo's name, or has it as a separate word (not joined to letters, digits, `-` or `_`),
   stops the run, unless that short name is a word the run publishes anyway
-  ([Approving changes](template/README.md#approving-changes) has the rule); a label can still hold it in any other form,
+  ([The leak test](docs/private-work.md#the-leak-test) has the rule); a label can still hold it in any other form,
   such as `my-secret-app` or with spaces.
 
 A merged change a run refuses (a config problem or a leak-test stop) stops publishing until you fix it; your site stays

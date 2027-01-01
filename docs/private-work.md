@@ -31,7 +31,7 @@ repo's figures, so such a group waits for your approval, with
 
 **What Tallied never publishes** is a name or identifier you haven't chosen to show. There is one exception: a private
 repo's short name that is exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name. A group
-label never counts as such a word.
+label never counts as such a word, but it's your own text, so [the leak test can miss a name in it](#the-leak-test).
 
 Three more things to know:
 
@@ -64,7 +64,7 @@ Each level shows everything in the ones above it:
 - **A language can identify a project.** Use `lines` or `counts` for a repo with a rare one.
 - **A row publishes the repo's whole history**, not only what comes after.
 - **The level limits only that row.** Your totals count everything at every level.
-- **Showing more waits for your approval** ([Approving changes](../template/README.md#approving-changes)).
+- **Showing more waits for your approval** ([Approving changes](approving-changes.md)).
 - **Showing less doesn't wait.** It publishes on the next run, and after that run, going back up waits again.
 - **Trading a name for a numbered row waits too**, because the row is new.
 - **To take away its name or row,** take it out of `named.repos`, or remove its row and
@@ -94,7 +94,7 @@ A run compares `tallied.yml` with the last publish, and stops, approved or not, 
 - a number is gone from both the rows and the list; or
 - a retired number was taken off the list.
 
-No row may take a retired number.
+No row may take a retired number. The dashboard's Settings, signed in, removes a row and retires its number in one step.
 
 **Check the list yourself before approving a run that can't read the last publish:** it has nothing to compare with.
 That happens on the first run after an update that changes the version, or while your site can't be reached.
@@ -193,7 +193,23 @@ problem**.
 It doesn't trust the code that decided what to publish: that rule is in `packages/core/src/publish/exposure.ts`,
 applied by `publish()` (`publish.ts`), and `leakTest()` (`leak-test.ts`) checks the result apart from it.
 
-**The one exception** is the dashboard's own files. They hold no data and are the same for everyone, so they're
+**The names it stops:**
+
+- a private repo you haven't named, by its full owner/name;
+- its short name as a separate word, unless that is exactly (ignoring case) a word the run publishes anyway, such as a
+  shown repo's name or a language. A group label never counts as such a word;
+- that repo's owner, unless a published repo shows it, you name it in `named.owners`, or it's your own account;
+- a source's owner you haven't named, other than your own account; and
+- an address in `TALLIED_EMAILS`.
+
+**What it can't stop:**
+
+- A private repo's name inside a longer word, such as `my-secret-app`, or written another way, such as with spaces, in a
+  group's label.
+- A private repo the run doesn't collect, since it doesn't know its name.
+- An owner not listed above, which shows in the name of each of its public repos that's published.
+
+**The files it skips** are the dashboard's own. They hold no data and are the same for everyone, so they're
 published only as exact copies of the Action's build (`packages/action/src/dashboard.ts`).
 
 ## Every figure, in detail

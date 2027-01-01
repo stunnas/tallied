@@ -224,83 +224,38 @@ Both recommended, both under **Settings**:
 
 ## Approving changes
 
-These changes wait for your approval:
+Some changes that show more, such as a new source, a newly named repo or a new "Private project N" row, wait until you
+approve them. Until then, daily runs keep publishing what you approved last, and list what's waiting in their job
+summary. Others, such as a group's label or a public repo's name, publish on the next run.
 
-- a new source, or a source given another secret;
-- a newly named repo or owner;
-- a new anonymous row, or a row's `show` level raised;
-- `showCount` or `firstReviewTimes` turned on;
-- the Public and private card's first publish, and contributions elsewhere's first approval;
-- a group whose only active repo is private, as its row would be that repo's figures and languages ([Private work](https://github.com/stunnas/tallied/blob/main/docs/private-work.md#groups-with-one-active-private-repo)
-  lists the few cases that don't wait). Activity decides it, so a group can start waiting when its public
-  repos go quiet. Until you approve, the group is listed with no figures. Approving it needs the environment secret
-  `TALLIED_FINGERPRINT_KEY` (below); another private repo becoming the group's only active one waits again. The run's
-  job summary lists such a group, and `tallied.json` names it in `heldGroups` until you approve it, which the
-  dashboard's Overview and Settings' Groups show.
+To approve:
 
-The full list is in the header of `packages/core/src/publish/widening.ts` in the Tallied repo.
+1. Read `tallied.yml` on your default branch. Approving covers everything in it at that moment.
+2. Open **Actions** → **Tallied** → **Run workflow**. Start a new run, never a re-run, which approves nothing.
+3. Tick **Approve waiting changes**, and run it.
 
-Everything else publishes on the next run without it, including public repos by name (turning `countReposYouDontOwn` on,
-or listing them in a group's `repos`), each with its owner, and a group's label, which is free text. A group whose only
-active repo is a private one waits, as above. The leak test
-still stops the names it knows: a private repo the run collects and you haven't named, by its full owner/name, and by
-its short name unless that is exactly (ignoring case) a word the run publishes anyway, such as a shown repo's name or a
-language (never a group label); the owner of such a repo, unless a published repo shows it, you name it in
-`named.owners`, or it's your own account; a source's owner not in `named.owners`, other than your own account; and the
-addresses in `TALLIED_EMAILS`. Any other owner shows in the name of each of its public repos that's published. A label
-can hold any other text, such as a client's name or an email you haven't listed. When a repo changes visibility on
-GitHub, the next run says so without approval too: a repo with an anonymous row made public is listed by its number
-beside its name, and repos the last publish showed as public that are now private are counted
-([Private work](https://github.com/stunnas/tallied/blob/main/docs/private-work.md#when-a-repo-goes-public-or-private) says what that tells a reader).
+[Approving changes](https://github.com/stunnas/tallied/blob/main/docs/approving-changes.md) lists every change that
+waits, the ones that publish without it, and what to do when a change is still held back or a run stops.
 
-Until you approve, daily runs keep publishing what you approved last, and list what's waiting in their job summary. To
-approve, start a new run by hand on your default branch with **Approve waiting changes** ticked. That approves
-everything in `tallied.yml` at that moment, so read the file first.
+### Add a key for groups with one private repo
 
-Signed in to your dashboard, the Overview lists what's waiting in `tallied.yml` the same way, and **Approve and run** starts that run
-for you, once `tallied.yml` on GitHub is still the file it listed; the run still approves the file as it is when it
-starts. It needs your sign-in App to have Actions write,
-which also lets anyone holding a stolen sign-in token start an approving run: the Tallied README's "The sign-in
-Worker" says what else. Without it, approve from the Actions tab.
-
-Only a new run you start yourself approves. The box does nothing on a re-run (which keeps the first attempt's
-`tallied.yml`, possibly out of date), a scheduled run, a run on another branch, or a run someone else starts.
-Re-running only failed jobs never publishes an earlier attempt's files: if `read` passed before, nothing is published,
-and if `read` runs again it approves nothing. Re-running a whole scheduled run after its time has passed publishes
-nothing either: start a new run instead.
-
-A run you start while another is going waits for it, but GitHub keeps only one run waiting, so the next hourly wake can
-replace it. If your approving run shows as cancelled, start it again once the other has finished.
-
-**How approval is remembered.** Tallied reads what you approved back from your published `tallied.json`. If it can't
-(GitHub is down, the site isn't HTTPS, or the file is damaged or from an older version of Tallied), a run without
-approval stops without publishing and your last cards stay as they were. A new approving run publishes again.
-
-**Right after approving,** your site can take a few minutes to serve the new file. A run in that window may hold the
-changes back again; if so, approve again.
-
-**After an update** that changes the data file's version, set `schemaVersion` in `tallied.yml` to the new version in
-the same change as the new pin (an old one is refused), then approve one new run. An update can also make a `show`
-level publish more ([Private work](https://github.com/stunnas/tallied/blob/main/docs/private-work.md#what-each-version-added) lists which versions did), so check each anonymous row's
-`show` first. An update can also add something to the file that no setting gates (the CHANGELOG's "Update" for that
-version says what).
-
-**Approving a group whose only active repo is private** records the group's label and a fingerprint of the label and that repo in
-`tallied.json`, never its ID: a keyed hash that only your runs, with the secret `TALLIED_FINGERPRINT_KEY`, can make, so
-no one else can work out which repo it is. Add the secret to the `tallied-sources` environment once, as random text of
-at least 32 characters, made and stored without showing it (or paste one from a password generator when
-`gh secret set TALLIED_FINGERPRINT_KEY --env tallied-sources` asks for it):
+A group whose only active repo is private waits for your approval, and approving it needs the secret
+`TALLIED_FINGERPRINT_KEY`. Add it once to the `tallied-sources` environment. This makes random text and stores it without
+showing it:
 
 ```sh
 openssl rand -base64 32 | gh secret set TALLIED_FINGERPRINT_KEY --env tallied-sources
 ```
 
-Without it, or with a key shorter than 32 characters or one character over and over, such a group always waits, and
-the run summary says so. Changing it makes each approved group wait once more.
+Or paste one of at least 32 characters from a password generator when
+`gh secret set TALLIED_FINGERPRINT_KEY --env tallied-sources` asks for it.
 
-**Removing an anonymous row** retires its number: add it to `private.retiredNumbers` in the same change (the
-dashboard's Settings, signed in, does both for you). [Private work](https://github.com/stunnas/tallied/blob/main/docs/private-work.md#row-numbers-are-never-reused)
-says when a run stops over a number.
+- **What it does:** your published file records the group's label and a keyed hash only your runs can make, never the
+  repo's ID, so no one else can work out which repo it is.
+- **Without it,** or with a key shorter than 32 characters or one character over and over, such a group always waits, and
+  the run summary says so.
+- **Changing it** makes each approved group wait once more. So does another private repo becoming the group's only active
+  one.
 
 ## Keeping it safe
 

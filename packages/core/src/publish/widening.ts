@@ -14,8 +14,8 @@
 // owner, a new anonymous row, a row's `show` level raised, `showCount` or `firstReviewTimes` turned on, the Split
 // card's first publish, and contributions elsewhere turned on (neither has a setting, so each waits until a baseline
 // records `splitCard` or `contributionsElsewhere`), and a group whose only active repo is private, which activity
-// decides, so private-groups.ts checks it once the run has collected. Everything else isn't gated, though some of it can show more: the
-// template README's "Approving changes" lists what, and the names the leak test still stops. A release that publishes
+// decides, so private-groups.ts checks it once the run has collected. Everything else isn't gated, though some of it can show more:
+// docs/approving-changes.md lists what, and docs/private-work.md the names the leak test still stops. A release that publishes
 // more with no setting to approve it by must change `schemaVersion`, so the old baseline doesn't read and the next run
 // needs the owner's approval: one that makes a show level publish more (as schema version 0.5.0 did, adding languages
 // at `everything`), or a new field no setting gates (as 0.10.0 did, adding which repos changed visibility). Its minor
