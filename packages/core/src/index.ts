@@ -171,6 +171,7 @@ export {
   LANGUAGES_TOP_RANGE,
   MAX_GROUPS,
   MAX_HIDDEN_LANGUAGES,
+  MAX_LANGUAGE_COLOR_OVERRIDES,
   MAX_SCOPED_CARDS,
   type ResolvedConfig,
   resolveConfig,

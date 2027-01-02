@@ -491,7 +491,7 @@ export const TOPICS: readonly Topic[] = [
         blocks: [
           {
             kind: "p",
-            text: "Three layouts and twelve presets, each in light and dark; any layout works with any preset. Try them in the Card studio, then set them in tallied.yml:",
+            text: "Three layouts and twelve presets, each in light and dark; any layout works with any preset. Try them in the Card studio, then set them in Settings › Cards, which also picks the profile card's trophies, or in tallied.yml:",
           },
           {
             kind: "code",

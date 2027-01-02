@@ -1145,6 +1145,7 @@ const SECTIONS = [
   "Names and reviews",
   "Groups",
   "Languages",
+  "Cards",
   "Schedule",
   "Advanced",
   "What strangers see",
@@ -4767,6 +4768,190 @@ cards:
         await scan("renamed, Remove asked");
         await page.goto("about:blank");
         await page.unrouteAll({ behavior: "ignoreErrors" });
+      }
+    });
+  }
+});
+
+test.describe("Settings' Cards", () => {
+  test.afterEach(async ({ page, context }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  const CARDS_YML = `${TALLIED_YML}cards:\n  preset: forest\n`;
+  const shelfPlaces = (page: Page) => page.getByRole("list", { name: "On your profile card" });
+  const previewImage = (page: Page) => page.getByRole("figure", { name: "Preview" }).getByRole("img");
+  /** The shelf's tiles: every trophy's button, in the sections by card. */
+  const tiles = (page: Page) => page.getByRole("region", { name: /trophies$/ }).getByRole("button");
+
+  test("signed out: the published look and trophies, read-only, with the profile card drawn", async ({ page }) => {
+    const problems = watch(page);
+    await onGithubIo(page);
+    await page.route(`${GITHUB_IO}/cards/look.json`, async (route) => {
+      const response = await route.fetch({ url: "http://127.0.0.1:4174/full/cards/look.json" });
+      const look = await response.json();
+      return route.fulfill({ json: { ...look, cards: { ...look.cards, preset: "ember", mode: "dark" } } });
+    });
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(section(page, "Cards")).toContainText("Ember · Dark");
+    await section(page, "Cards").click();
+    await expect(page.getByText("How this site's cards look, as its last publish drew them.")).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: "Ember" })).toBeVisible();
+    await expect(page.getByText("Sign in to change the cards")).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(previewImage(page)).toBeVisible({ timeout: 30_000 });
+    await expect(previewImage(page)).toHaveAttribute("alt", /.+/);
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test("signed out, without cards/look.json, says it isn't published", async ({ page }) => {
+    await onGithubIo(page);
+    await page.route(`${GITHUB_IO}/cards/look.json`, (route) => route.fulfill({ status: 404, body: "" }));
+    await page.goto(`${GITHUB_IO}/dashboard/#settings`);
+    await expect(section(page, "Cards")).toContainText("Not published");
+    await section(page, "Cards").click();
+    await expect(page.getByText("Not published: The card settings aren't published yet.")).toBeVisible();
+  });
+
+  test("changes the look and how languages are drawn, redraws the preview, and lists it all with no mark", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const problems = watch(page);
+    await signIn(page, { body: CARDS_YML });
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+    await expect(section(page, "Cards")).toContainText("Forest · Auto");
+    await section(page, "Cards").click();
+    const presets = page.getByRole("group", { name: /^Preset/ });
+    await expect(presets.getByRole("radio", { name: "Forest" })).toBeChecked();
+    await expect(previewImage(page)).toBeVisible({ timeout: 30_000 });
+    const before = await previewImage(page).getAttribute("src");
+    await page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "Ledger" }).click();
+    // The radio itself is hidden inside its swatch, so the swatch is what's clicked.
+    await presets.locator("label").filter({ hasText: "Deep sea" }).click();
+    await page.getByRole("radio", { name: "Dark" }).click();
+    await page.getByRole("radio", { name: "The preset's" }).click();
+    await page.getByRole("radio", { name: "Square" }).click();
+    await page.getByRole("radio", { name: "Recolor every logo" }).click();
+    await expect(draftStatus(page)).toHaveText(/Changed/);
+    await expect(section(page, "Cards")).toContainText("Deep sea · Dark");
+    await expect(presets.getByRole("radio", { name: "Deep sea" })).toBeChecked();
+    // The preview draws the draft's look.
+    await expect(previewImage(page)).not.toHaveAttribute("src", before ?? "", { timeout: 30_000 });
+    // Arrow keys move between the presets, as native radios do.
+    await presets.getByRole("radio", { name: "Deep sea" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(presets.getByRole("radio", { name: "Ember" })).toBeChecked();
+    await page.getByRole("button", { name: "Review and save" }).click();
+    const summary = page.getByRole("region", { name: /changes?$/ });
+    for (const text of [
+      "Layout",
+      "Ledger",
+      "Preset",
+      "Ember",
+      "Mode",
+      "Dark",
+      "Language colors",
+      "The preset's",
+      "Language marks",
+      "Square",
+      "Logos",
+      "Recolor every logo",
+    ])
+      await expect(summary).toContainText(text);
+    await expect(summary.getByText(/Shows (more|less)|Waits for approval/)).toHaveCount(0);
+    await linesTab(page).click();
+    await expect(page.getByRole("region", { name: "Changed lines of tallied.yml" })).toContainText("preset: ember");
+    expect(problems).toEqual([]);
+  });
+
+  test("a color of your own: added for a language, changed and taken away", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, { body: CARDS_YML });
+    await section(page, "Cards").click();
+    const language = page.getByRole("combobox", { name: "Language" });
+    const first = await language.inputValue();
+    await page.getByLabel("Color", { exact: true }).fill("#00add8");
+    await page.getByRole("button", { name: `Add ${first}'s color` }).click();
+    const own = page.getByRole("list", { name: "Colors of your own" });
+    await expect(own).toContainText(first);
+    await expect(own).toContainText("#00add8");
+    await expect(language).not.toHaveValue(first);
+    await own.locator("input[type=color]").fill("#111111");
+    await expect(own).toContainText("#111111");
+    await page.getByRole("button", { name: `Remove the color for ${first}` }).click();
+    await expect(own).toHaveCount(0);
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+  });
+
+  test("the trophy shelf: picks up to three, swaps two places, takes one off and clears", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, { body: CARDS_YML });
+    await section(page, "Cards").click();
+    await expect(shelfPlaces(page)).toContainText("1. Empty");
+    const count = await tiles(page).count();
+    expect(count).toBeGreaterThan(30);
+    // Earned shows only the lit ones.
+    await page.getByRole("button", { name: /^Earned \d+$/ }).click();
+    const earned = await tiles(page).count();
+    expect(earned).toBeLessThan(count);
+    await page.getByRole("button", { name: /^All \d+$/ }).click();
+    const names = await tiles(page).evaluateAll((buttons) =>
+      buttons.slice(0, 4).map((b) => (b.textContent ?? "").split(",")[0]?.trim() ?? ""),
+    );
+    const [a = "", b = "", c = "", d = ""] = names;
+    for (const name of [a, b, c]) await tiles(page).filter({ hasText: name }).first().click();
+    await expect(page.getByRole("status").filter({ hasText: `${c} is third on the card.` })).toBeVisible();
+    await expect(shelfPlaces(page)).toContainText(`1. ${a}`);
+    await expect(shelfPlaces(page)).toContainText(`3. ${c}`);
+    await expect(tiles(page).filter({ hasText: a }).first()).toHaveAttribute("aria-pressed", "true");
+    // A fourth has no room, and says so.
+    const fourth = tiles(page).filter({ hasText: d }).first();
+    await expect(fourth).toHaveAttribute("aria-disabled", "true");
+    await fourth.click({ force: true });
+    await expect(page.getByRole("status").filter({ hasText: `Take one off to add ${d}` })).toBeVisible();
+    // Choosing the first place and then the third swaps them.
+    await shelfPlaces(page)
+      .getByRole("button", { name: new RegExp(`^${a}, first`) })
+      .click();
+    await shelfPlaces(page)
+      .getByRole("button", { name: new RegExp(`^${c}, third`) })
+      .click();
+    await expect(shelfPlaces(page)).toContainText(`1. ${c}`);
+    await expect(shelfPlaces(page)).toContainText(`3. ${a}`);
+    // Remove takes one off; Clear goes back to the highest three.
+    await page.getByRole("button", { name: `Take ${b} off the card` }).click();
+    await expect(shelfPlaces(page)).toContainText("3. Empty");
+    await page.getByRole("button", { name: "Review and save" }).click();
+    await expect(page.getByRole("region", { name: /changes?$/ })).toContainText("Trophies on the profile card");
+    await page.getByRole("button", { name: "Back to editing" }).click();
+    await page.getByRole("button", { name: "Clear: show my highest" }).click();
+    await expect(shelfPlaces(page)).toContainText("1. Empty");
+    await expect(draftStatus(page)).toHaveText(/No changes/);
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`axe finds nothing in Cards on a phone and a desktop, ${scheme}, and nothing runs off the page`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await signIn(page, { body: CARDS_YML });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(draftStatus(page)).toHaveText(/No changes/);
+        await section(page, "Cards").click();
+        await expect(previewImage(page)).toBeVisible({ timeout: 30_000 });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        const result = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+          .analyze();
+        expect(result.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
       }
     });
   }

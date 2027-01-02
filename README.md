@@ -708,6 +708,17 @@ for want of room. Unticking one hides it, and the hidden languages the year does
 hiding; a preview names what the Languages card would show. Languages before Other past the cards' room
 ([Languages](#languages)) names no more. None of it waits for approval: `tallied.json` keeps every language. Signed out,
 it shows what `cards/look.json` says the cards name.
+**Cards** holds how every card looks and which trophies the profile card shows: the layout (`cards.layout`), the
+preset, as a swatch for each of the twelve (`cards.preset`), the mode (`cards.mode`), how the cards draw languages
+(`cards.languageColors`, where choosing the preset's own choice leaves it out, `cards.languageMarks` and
+`cards.languageLogos`), colors of your own for any of the year's languages or Other (`cards.languageColorOverrides`), and
+the trophy shelf (`cards.trophies`): every trophy's badge by the card it belongs to, earned ones lit with their level
+in tally marks, with the profile card's three places above it. Choosing a trophy puts it in the next place or takes it
+off; choosing one place and then another swaps them; a fourth waits for a place to free, and Clear goes back to the
+highest three. Once any are picked, the card shows only those that are earned. Beside it, the profile card drawn by
+the Card studio's renderer in the draft's look, with today's figures. None of it has a mark or waits for approval: it
+changes how published figures are drawn, not what's shown. Signed out, it shows what `cards/look.json` publishes.
+Extra cards (`cards.scoped`) aren't here yet: the Card studio will edit them.
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in
@@ -729,7 +740,8 @@ request** commits the draft to a new `tallied-settings-…` branch and opens a p
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
 library, loaded only when it opens or when the Overview or Help opens while you're signed in (it also holds the
 Overview's Approve and run and Help's read of `tallied.yml`), and
-`controls.js` holds the menus and popovers it shares with the Card studio.
+`controls.js` holds the menus and popovers it shares with the Card studio. Its Cards section draws its preview with the
+studio's own script, `studio.js`, loaded when that section opens.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
 are Shape waves (Tallied's own), Pixel blast, Faulty terminal and the page's glow, which is still and costs nothing (the
@@ -810,7 +822,10 @@ text, signed out with no node ID, and on a phone), Languages (hiding a language 
 preview, ticking a hidden one again with its Shows more mark, Show all and back, Stop hiding with its focus, the two
 numbers with a value the field can't read and one the run refuses, Undo, no languages yet, Review and save's list,
 signed out from `cards/look.json`, hidden languages left out, or without it, nothing running past the window from
-320 to 1440 px, and axe in light and dark), Groups (a held group with its link, renaming one approved with one
+320 to 1440 px, and axe in light and dark), Cards (the look, the presets by arrow keys, how languages are drawn and
+the preview redrawn, Review and save's list with no mark, a color of your own added, changed and taken away, the trophy
+shelf's Earned filter, three picked, a fourth refused, two places swapped, one taken off and Clear, signed out from
+`cards/look.json` or without it, nothing running past the window on a phone, and axe in light and dark), Groups (a held group with its link, renaming one approved with one
 private repo with its mark and its extra card, a label the run refuses said at the field and Undo, a source ticked,
 a repo by name not found, private, unanswered or unreachable and refused, and public and added, a repo removed with
 its focus, the group's own count, a new group with its first source, focus and What strangers see's totals, adding

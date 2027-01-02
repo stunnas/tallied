@@ -18,6 +18,7 @@ import {
 // settings.js only: through the index, the build would put them in the script every page loads.
 import { type ConfigEdit, editConfig, valueAt } from "@tallied/core/edit-config";
 import { readConfig } from "@tallied/core/read-config";
+import type { CardSettings } from "./settings-cards.ts";
 import { type DraftGroups, draftGroups } from "./settings-groups.ts";
 import type { LanguageSettings } from "./settings-languages.ts";
 
@@ -173,6 +174,11 @@ export interface Shown {
    * each group's label, shown by the Groups section from tallied.json itself.
    */
   readonly groups: DraftGroups | undefined;
+  /**
+   * How the cards look and which trophies the profile card shows; signed out, as cards/look.json publishes them, and
+   * undefined while that file is being read or can't be read.
+   */
+  readonly cards: CardSettings | undefined;
 }
 
 /** One anonymous row as Settings shows it. */
@@ -189,7 +195,7 @@ export interface ShownRow {
   readonly show: AnonymousShowLevel;
 }
 
-/** What the site publishes, read-only: tallied.json's settings, and cards/look.json's languages when it was read. */
+/** What the site publishes, read-only: tallied.json's settings, and cards/look.json's when it was read. */
 export function publishedShown(file: DataFile, look?: LookFile): Shown {
   return {
     editable: false,
@@ -213,6 +219,7 @@ export function publishedShown(file: DataFile, look?: LookFile): Shown {
     firstReviewTimes: file.settings.firstReviewTimes,
     languages: look?.languages,
     groups: undefined,
+    cards: look === undefined ? undefined : { ...look.cards, languageColors: look.cards.languageColors },
   };
 }
 
@@ -257,6 +264,16 @@ function shownIn(draft: Read): Shown {
     firstReviewTimes: config.firstReviewTimes,
     languages: { ...config.languages, hide: listIn(draft, ["languages", "hide"], config.languages.hide) },
     groups: draftGroups(draft.text, config),
+    cards: {
+      layout: config.cards.layout,
+      preset: config.cards.preset,
+      mode: config.cards.mode,
+      languageColors: config.cards.languageColors,
+      languageMarks: config.cards.languageMarks,
+      languageLogos: config.cards.languageLogos,
+      languageColorOverrides: config.cards.languageColorOverrides,
+      trophies: config.cards.trophies,
+    },
   };
 }
 

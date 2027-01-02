@@ -262,6 +262,16 @@ describe("what the page shows", () => {
         implicit: true,
         groups: [{ label: "All", sources: ["s1"], repos: [], countReposYouDontOwn: undefined }],
       },
+      cards: {
+        layout: "signal",
+        preset: "ember",
+        mode: "auto",
+        languageColors: undefined,
+        languageMarks: "logo",
+        languageLogos: "respect",
+        languageColorOverrides: {},
+        trophies: [],
+      },
     });
   });
 });
