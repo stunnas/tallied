@@ -2,7 +2,7 @@
 // (their colors, marks and logos, and a color of the owner's own for any language), and which trophies the profile
 // card shows. Each is a tallied.yml setting under `cards` that the run draws with and publishes in cards/look.json, so
 // signed out the section shows that file. None of it shows anything new: it changes how published figures are drawn,
-// so nothing here has a mark or waits for approval. Extra cards (cards.scoped) aren't here: the Card studio edits
+// so nothing here has a mark or waits for approval. Extra cards (cards.scoped) aren't here: the Card studio will edit
 // them, where the card they make is seen.
 
 import {
@@ -13,16 +13,16 @@ import {
   CARD_MODES,
   CARD_PRESET_COLORED,
   type CARD_PRESETS,
-  type DataFile,
   MAX_LANGUAGE_COLOR_OVERRIDES,
   OTHER_LANGUAGE,
   SHOWN_TROPHIES,
   shownTrophies,
   TROPHY_GUIDE,
   type Trophy,
-  trophies,
 } from "@tallied/core";
 import type { ConfigEdit } from "@tallied/core/edit-config";
+import { MARKS_NAMES, nameOf } from "./preset-names.ts";
+import { trophyLevel } from "./stats.ts";
 
 export type Layout = (typeof CARD_LAYOUTS)[number];
 export type Preset = (typeof CARD_PRESETS)[number];
@@ -64,18 +64,27 @@ export const COLORS_WORDS: Readonly<Record<LanguageColors, string>> = {
   language: "Each language's own",
   preset: "The preset's",
 };
-export const MARKS_WORDS: Readonly<Record<LanguageMarks, string>> = { logo: "Logo", square: "Square" };
+/** The language marks as the Card studio names them too. */
+export const MARKS_WORDS = MARKS_NAMES;
 export const LOGOS_WORDS: Readonly<Record<LanguageLogos, string>> = {
   respect: "Keep their own colors",
   recolor: "Recolor every logo",
 };
 
-/** A preset's name: deep-sea reads "Deep sea". */
-export const presetName = (preset: string): string =>
-  preset.charAt(0).toUpperCase() + preset.slice(1).replaceAll("-", " ");
+/** A preset's name, as the Card studio names it too: deep-sea reads "Deep sea". */
+export const presetName = nameOf;
+
+/** The look's plain settings, each with the values it takes. */
+interface LookChoices {
+  readonly layout: Layout;
+  readonly preset: Preset;
+  readonly mode: Mode;
+  readonly languageMarks: LanguageMarks;
+  readonly languageLogos: LanguageLogos;
+}
 
 /** The edit that sets one of the look's plain settings. */
-export const lookEdit = (key: "layout" | "preset" | "mode" | "languageMarks" | "languageLogos", value: string) => ({
+export const lookEdit = <K extends keyof LookChoices>(key: K, value: LookChoices[K]): ConfigEdit => ({
   path: ["cards", key],
   value,
 });
@@ -86,12 +95,6 @@ export const lookEdit = (key: "layout" | "preset" | "mode" | "languageMarks" | "
  */
 export function colorsEdits(cards: CardSettings, colors: LanguageColors): ConfigEdit[] {
   return [{ path: ["cards", "languageColors"], value: colors === byPreset(cards.preset) ? undefined : colors }];
-}
-
-/** A color as typed: `#rrggbb` (or `rrggbb`) in either case reads as lower case; anything else is undefined. */
-export function parseColor(typed: string): string | undefined {
-  const text = typed.trim().replace(/^#?/, "#");
-  return /^#[0-9a-fA-F]{6}$/.test(text) ? text.toLowerCase() : undefined;
 }
 
 /** The edit that gives `language` its own color, or with `color` undefined, takes it away. */
@@ -141,34 +144,43 @@ export function swapTrophies(picked: readonly string[], a: number, b: number): s
   return next;
 }
 
+/** Each place on the profile card, in words, from the first: as many as the card shows. */
+export const PLACES: readonly string[] = ["first", "second", "third", "fourth", "fifth"].slice(0, SHOWN_TROPHIES);
+
 /** One trophy on the shelf: core's reading of it, and its place on the profile card if picked (1 to 3). */
 export interface ShelfTrophy {
   readonly trophy: Trophy;
   readonly earned: boolean;
   /** Its place among the picked, from 1, or undefined. */
   readonly place: number | undefined;
-  /** Its level in words, as the Overview's tiles say it: "Level 3 of 5", "Earned", "Not yet" or "Needs a setting". */
+  /** Its level in words, as the Trophies tab's tiles say it: "Level 3 of 5", "Earned", "Not yet", "Needs a setting". */
   readonly level: string;
 }
 
-/** A trophy's level in words, as the Overview's trophy tiles say it. */
-export function levelWords(trophy: Trophy): string {
-  if (trophy.withheld.length > 0) return "Needs a setting";
-  if (trophy.level === 0) return "Not yet";
-  return trophy.maxLevel === 1 ? "Earned" : `Level ${trophy.level} of ${trophy.maxLevel}`;
-}
-
-/** Every trophy, in core's order, with whether it's earned and its place among `picked`. */
-export function shelf(file: DataFile, picked: readonly string[]): ShelfTrophy[] {
-  return trophies(file).map((trophy) => {
+/**
+ * Every trophy (core's `trophies` of the file, worked out once per file), in core's order, with whether it's earned
+ * and its place among `picked`.
+ */
+export function shelf(all: readonly Trophy[], picked: readonly string[]): ShelfTrophy[] {
+  return all.map((trophy) => {
     const at = picked.indexOf(trophy.id);
-    return { trophy, earned: trophy.level > 0, place: at === -1 ? undefined : at + 1, level: levelWords(trophy) };
+    return { trophy, earned: trophy.level > 0, place: at === -1 ? undefined : at + 1, level: trophyLevel(trophy) };
   });
 }
 
 /** The trophies the profile card would show with `picked`, by name, as core picks them. */
-export function cardTrophies(file: DataFile, picked: readonly string[]): string[] {
-  return shownTrophies(trophies(file), picked).map((trophy) => trophy.name);
+export function cardTrophies(all: readonly Trophy[], picked: readonly string[]): string[] {
+  return shownTrophies(all, picked).map((trophy) => trophy.name);
+}
+
+/**
+ * The trophies the published profile card shows, in words, as Settings says them signed out: their names, with a
+ * note when none were picked, so the card shows the highest earned.
+ */
+export function publishedTrophiesText(all: readonly Trophy[], picked: readonly string[]): string {
+  const names = cardTrophies(all, picked);
+  if (names.length === 0) return picked.length === 0 ? "None earned yet" : "None of the picked ones earned yet";
+  return picked.length === 0 ? `${names.join(", ")}, the highest earned` : names.join(", ");
 }
 
 /** Every trophy's name, by its id. */

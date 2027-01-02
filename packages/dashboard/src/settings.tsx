@@ -741,8 +741,7 @@ export default function Settings({
                 shown={shown}
                 file={file}
                 year={year}
-                look={published}
-                login={published?.login ?? siteOwner ?? file.settings.sources[0]?.label ?? ""}
+                login={published?.login ?? siteOwner}
                 onEdit={edit}
                 problem={look?.ok === false ? look.problem : undefined}
               />

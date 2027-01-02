@@ -5,6 +5,7 @@ import {
   MAX_LANGUAGE_COLOR_OVERRIDES,
   publish,
   SCHEMA_VERSION,
+  SHOWN_TROPHIES,
   shownTrophies,
   TROPHY_IDS,
   trophies,
@@ -18,12 +19,12 @@ import {
   colorChoices,
   colorsEdits,
   languageColorsOf,
-  levelWords,
   lookEdit,
   overrideEdit,
-  parseColor,
+  PLACES,
   pickTrophy,
   presetName,
+  publishedTrophiesText,
   roomForColor,
   shelf,
   swapTrophies,
@@ -135,13 +136,6 @@ describe("language colors", () => {
     expect(languageColorsOf(cardsOf(mono))).toBe("preset");
   });
 
-  test("a color is #rrggbb, with or without #, in either case, read as lower case", () => {
-    expect(parseColor("#3178C6")).toBe("#3178c6");
-    expect(parseColor(" 3178c6 ")).toBe("#3178c6");
-    expect(parseColor("#317")).toBeUndefined();
-    expect(parseColor("blue")).toBeUndefined();
-  });
-
   test("a language's own color is added, changed and taken away by name", () => {
     const added = editDraft(draft(), [overrideEdit("TypeScript", "#3178c6"), overrideEdit("Rust", "#f46623")]);
     expect(added.issues).toEqual([]);
@@ -191,22 +185,22 @@ describe("the trophies", () => {
     expect(cleared.text).not.toContain("trophies");
   });
 
-  test("the shelf holds every trophy in core's order, each picked one with its place", () => {
-    const all = shelf(file(), ["night-owl", "polyglot"]);
+  test("the shelf holds every trophy in core's order, each picked one with its place and its level in words", () => {
+    const all = shelf(trophies(file()), ["polyglot", "first-merge"]);
     expect(all.map((entry) => entry.trophy.id)).toEqual([...TROPHY_IDS]);
-    expect(all.find((entry) => entry.trophy.id === "night-owl")?.place).toBe(1);
-    expect(all.find((entry) => entry.trophy.id === "polyglot")?.place).toBe(2);
+    const byId = new Map(all.map((entry) => [entry.trophy.id, entry]));
+    // The TypeScript and Rust file earns Polyglot's first level and First Merge, not Bilingual; Night Owl needs a
+    // time zone the file doesn't set.
+    expect(byId.get("polyglot")).toMatchObject({ earned: true, place: 1, level: "Level 1 of 5" });
+    expect(byId.get("first-merge")).toMatchObject({ earned: true, place: 2, level: "Earned" });
+    expect(byId.get("bilingual")).toMatchObject({ earned: false, place: undefined, level: "Not yet" });
+    expect(byId.get("night-owl")).toMatchObject({ earned: false, level: "Needs a setting" });
     expect(all.filter((entry) => entry.place !== undefined)).toHaveLength(2);
-    for (const entry of all) expect(entry.earned).toBe(entry.trophy.level > 0);
   });
 
-  test("a level in words, as the Overview's tiles say it", () => {
-    const [one] = trophies(file());
-    if (one === undefined) throw new Error("There are trophies.");
-    expect(levelWords({ ...one, level: 0, withheld: [] })).toBe("Not yet");
-    expect(levelWords({ ...one, level: 1, maxLevel: 1, withheld: [] })).toBe("Earned");
-    expect(levelWords({ ...one, level: 3, maxLevel: 5, withheld: [] })).toBe("Level 3 of 5");
-    expect(levelWords({ ...one, level: 0, withheld: ["firstReviewTimes"] })).toBe("Needs a setting");
+  test("there's a word for every place the profile card has", () => {
+    expect(PLACES).toHaveLength(SHOWN_TROPHIES);
+    expect(PLACES[0]).toBe("first");
   });
 
   test("the card shows the picked ones it would, as core picks them: an unearned one is left out, not replaced", () => {
@@ -215,8 +209,18 @@ describe("the trophies", () => {
     const earned = all.find((trophy) => trophy.level > 0);
     const unearned = all.find((trophy) => trophy.level === 0);
     if (earned === undefined || unearned === undefined) throw new Error("The file should earn some but not all.");
-    expect(cardTrophies(published, [unearned.id, earned.id])).toEqual([earned.name]);
-    expect(cardTrophies(published, [])).toEqual(shownTrophies(all).map((trophy) => trophy.name));
+    expect(cardTrophies(all, [unearned.id, earned.id])).toEqual([earned.name]);
+    expect(cardTrophies(all, [])).toEqual(shownTrophies(all).map((trophy) => trophy.name));
+  });
+
+  test("signed out, the trophies the published card shows, in words", () => {
+    const all = trophies(file());
+    const highest = shownTrophies(all).map((trophy) => trophy.name);
+    expect(publishedTrophiesText(all, [])).toBe(`${highest.join(", ")}, the highest earned`);
+    expect(publishedTrophiesText(all, ["first-merge", "bilingual"])).toBe("First Merge");
+    expect(publishedTrophiesText(all, ["bilingual"])).toBe("None of the picked ones earned yet");
+    const none = all.map((trophy) => ({ ...trophy, level: 0 }));
+    expect(publishedTrophiesText(none, [])).toBe("None earned yet");
   });
 
   test("the picked trophies in words: their names in order, or the default", () => {
@@ -243,12 +247,18 @@ describe("Review and save", () => {
       { name: "Preset", from: "Forest", to: "Ember" },
       { name: "Mode", from: "Auto", to: "Light" },
       { name: "Language colors", from: "Each language's own", to: "The preset's" },
-      { name: "Language marks", from: "Logo", to: "Square" },
+      { name: "Language marks", from: "Logos", to: "Squares" },
       { name: "Logos", from: "Keep their own colors", to: "Recolor every logo" },
       { name: "Color for Go", from: undefined, to: "#00add8" },
       { name: "Trophies on the profile card", from: "Your highest", to: "Polyglot" },
     ]);
     expect(marksOf(edited, file().settings)).toEqual([]);
+  });
+
+  test("no card settings on either side, as signed out before cards/look.json is read: nothing listed", () => {
+    const opened = draftShown(draft());
+    expect(changesBetween({ ...opened, cards: undefined }, opened)).toEqual([]);
+    expect(changesBetween(opened, { ...opened, cards: undefined })).toEqual([]);
   });
 
   test("a color changed or taken away is listed too", () => {

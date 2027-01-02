@@ -4784,9 +4784,17 @@ test.describe("Settings' Cards", () => {
   const previewImage = (page: Page) => page.getByRole("figure", { name: "Preview" }).getByRole("img");
   /** The shelf's tiles: every trophy's button, in the sections by card. */
   const tiles = (page: Page) => page.getByRole("region", { name: /trophies$/ }).getByRole("button");
+  /** A name as a pattern's own text, whatever characters it holds. */
+  const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  /** The tile of the trophy named `name`, by its whole name. */
+  const tile = (page: Page, name: string) =>
+    page.getByRole("region", { name: /trophies$/ }).getByRole("button", { name: new RegExp(`^${literal(name)}\\s*,`) });
 
-  test("signed out: the published look and trophies, read-only, with the profile card drawn", async ({ page }) => {
+  test("signed out: the published look and trophies, read-only, with the published profile card", async ({ page }) => {
     const problems = watch(page);
+    // Signed out, the preview is the card the run published: the studio's script isn't loaded for it.
+    const scripts: string[] = [];
+    page.on("request", (request) => scripts.push(new URL(request.url()).pathname));
     await onGithubIo(page);
     await page.route(`${GITHUB_IO}/cards/look.json`, async (route) => {
       const response = await route.fetch({ url: "http://127.0.0.1:4174/full/cards/look.json" });
@@ -4800,8 +4808,10 @@ test.describe("Settings' Cards", () => {
     await expect(page.getByRole("definition").filter({ hasText: "Ember" })).toBeVisible();
     await expect(page.getByText("Sign in to change the cards")).toBeVisible();
     await expect(page.getByRole("radio")).toHaveCount(0);
-    await expect(previewImage(page)).toBeVisible({ timeout: 30_000 });
-    await expect(previewImage(page)).toHaveAttribute("alt", /.+/);
+    await expect(previewImage(page)).toBeVisible();
+    await expect(previewImage(page)).toHaveAttribute("src", /cards\/profile-narrow\.svg\?v=/);
+    await expect(page.getByRole("definition").filter({ hasText: /highest earned|None earned yet/ })).toBeVisible();
+    expect(scripts.some((path) => path.endsWith("/studio.js"))).toBe(false);
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
       .analyze();
@@ -4836,7 +4846,7 @@ test.describe("Settings' Cards", () => {
     await presets.locator("label").filter({ hasText: "Deep sea" }).click();
     await page.getByRole("radio", { name: "Dark" }).click();
     await page.getByRole("radio", { name: "The preset's" }).click();
-    await page.getByRole("radio", { name: "Square" }).click();
+    await page.getByRole("radio", { name: "Squares" }).click();
     await page.getByRole("radio", { name: "Recolor every logo" }).click();
     await expect(draftStatus(page)).toHaveText(/Changed/);
     await expect(section(page, "Cards")).toContainText("Deep sea · Dark");
@@ -4859,7 +4869,7 @@ test.describe("Settings' Cards", () => {
       "Language colors",
       "The preset's",
       "Language marks",
-      "Square",
+      "Squares",
       "Logos",
       "Recolor every logo",
     ])
@@ -4870,7 +4880,7 @@ test.describe("Settings' Cards", () => {
     expect(problems).toEqual([]);
   });
 
-  test("a color of your own: added for a language, changed and taken away", async ({ page }) => {
+  test("a color of your own: added for a language, changed and taken away, with focus kept", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, { body: CARDS_YML });
     await section(page, "Cards").click();
@@ -4882,10 +4892,18 @@ test.describe("Settings' Cards", () => {
     await expect(own).toContainText(first);
     await expect(own).toContainText("#00add8");
     await expect(language).not.toHaveValue(first);
-    await own.locator("input[type=color]").fill("#111111");
+    const second = await language.inputValue();
+    await page.getByRole("button", { name: `Add ${second}'s color` }).click();
+    await expect(own.getByRole("listitem")).toHaveCount(2);
+    // A color is set once the picker closes: fill gives the input its change too.
+    await own.getByRole("listitem").first().locator("input[type=color]").fill("#111111");
     await expect(own).toContainText("#111111");
+    // Remove takes its own row away, so focus moves to the next row's Remove, then to the language picker.
     await page.getByRole("button", { name: `Remove the color for ${first}` }).click();
+    await expect(page.getByRole("button", { name: `Remove the color for ${second}` })).toBeFocused();
+    await page.getByRole("button", { name: `Remove the color for ${second}` }).click();
     await expect(own).toHaveCount(0);
+    await expect(language).toBeFocused();
     await expect(draftStatus(page)).toHaveText(/No changes/);
   });
 
@@ -4905,54 +4923,90 @@ test.describe("Settings' Cards", () => {
       buttons.slice(0, 4).map((b) => (b.textContent ?? "").split(",")[0]?.trim() ?? ""),
     );
     const [a = "", b = "", c = "", d = ""] = names;
-    for (const name of [a, b, c]) await tiles(page).filter({ hasText: name }).first().click();
+    for (const name of [a, b, c]) await tile(page, name).click();
     await expect(page.getByRole("status").filter({ hasText: `${c} is third on the card.` })).toBeVisible();
     await expect(shelfPlaces(page)).toContainText(`1. ${a}`);
     await expect(shelfPlaces(page)).toContainText(`3. ${c}`);
-    await expect(tiles(page).filter({ hasText: a }).first()).toHaveAttribute("aria-pressed", "true");
+    await expect(tile(page, a)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("3 are picked: take one off to add another.")).toBeVisible();
     // A fourth has no room, and says so.
-    const fourth = tiles(page).filter({ hasText: d }).first();
+    const fourth = tile(page, d);
     await expect(fourth).toHaveAttribute("aria-disabled", "true");
     await fourth.click({ force: true });
     await expect(page.getByRole("status").filter({ hasText: `Take one off to add ${d}` })).toBeVisible();
     // Choosing the first place and then the third swaps them.
-    await shelfPlaces(page)
-      .getByRole("button", { name: new RegExp(`^${a}, first`) })
-      .click();
-    await shelfPlaces(page)
-      .getByRole("button", { name: new RegExp(`^${c}, third`) })
-      .click();
+    const at = (name: string, place: string) =>
+      shelfPlaces(page).getByRole("button", { name: new RegExp(`^\\d\\. ${literal(name)}, ${place}`) });
+    // Choosing the same place twice swaps nothing.
+    await at(b, "second").click();
+    await at(b, "second").click();
+    await expect(page.getByRole("status").filter({ hasText: "Nothing swapped." })).toBeVisible();
+    await at(a, "first").click();
+    await at(c, "third").click();
     await expect(shelfPlaces(page)).toContainText(`1. ${c}`);
     await expect(shelfPlaces(page)).toContainText(`3. ${a}`);
-    // Remove takes one off; Clear goes back to the highest three.
-    await page.getByRole("button", { name: `Take ${b} off the card` }).click();
+    // Remove takes one off, and its own place with it, so focus moves to the places; Clear goes back to the highest three.
+    await page.getByRole("button", { name: `Remove ${b} from the card` }).click();
     await expect(shelfPlaces(page)).toContainText("3. Empty");
+    await expect(shelfPlaces(page)).toBeFocused();
     await page.getByRole("button", { name: "Review and save" }).click();
     await expect(page.getByRole("region", { name: /changes?$/ })).toContainText("Trophies on the profile card");
     await page.getByRole("button", { name: "Back to editing" }).click();
     await page.getByRole("button", { name: "Clear: show my highest" }).click();
     await expect(shelfPlaces(page)).toContainText("1. Empty");
+    await expect(shelfPlaces(page)).toBeFocused();
     await expect(draftStatus(page)).toHaveText(/No changes/);
   });
 
+  test("says so when the preview's script can't load", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, { body: CARDS_YML });
+    await page.route("**/dashboard/studio.js*", (route) => route.fulfill({ status: 500, body: "" }));
+    await section(page, "Cards").click();
+    await expect(page.getByRole("figure", { name: "Preview" }).getByRole("status")).toHaveText(
+      "The preview couldn't load. The Card studio shows every card.",
+    );
+    await expect(page.getByRole("radiogroup", { name: "Layout" })).toBeVisible();
+  });
+
   for (const scheme of ["light", "dark"] as const) {
-    test(`axe finds nothing in Cards on a phone and a desktop, ${scheme}, and nothing runs off the page`, async ({
+    test(`axe finds nothing in Cards from a phone to a desktop, ${scheme}, filled in too, and nothing runs off the page`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await signIn(page, { body: CARDS_YML });
-      for (const width of [390, 1440]) {
+      for (const width of [320, 390, 768, 900, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await expect(draftStatus(page)).toHaveText(/No changes/);
         await section(page, "Cards").click();
         await expect(previewImage(page)).toBeVisible({ timeout: 30_000 });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow).toBeLessThanOrEqual(0);
+        // No pill's label runs past its pill, which clips it without making the page any wider.
+        const clipped = await page
+          .getByRole("radiogroup")
+          .getByRole("radio")
+          .evaluateAll((pills) =>
+            pills.filter((pill) => pill.scrollWidth > pill.clientWidth + 1).map((pill) => pill.textContent),
+          );
+        expect([width, clipped]).toEqual([width, []]);
         const result = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
           .analyze();
         expect(result.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
       }
+      // Filled in: three trophies picked, a place chosen to swap, and a color of your own.
+      for (const name of await tiles(page).evaluateAll((buttons) =>
+        buttons.slice(0, 3).map((b) => (b.textContent ?? "").split(",")[0]?.trim() ?? ""),
+      ))
+        await tile(page, name).click();
+      await shelfPlaces(page).getByRole("button").first().click();
+      await page.getByRole("button", { name: /^Add .*'s color$/ }).click();
+      await expect(page.getByRole("list", { name: "Colors of your own" })).toBeVisible();
+      const filled = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+        .analyze();
+      expect(filled.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
     });
   }
 });
