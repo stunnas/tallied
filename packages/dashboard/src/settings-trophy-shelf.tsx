@@ -7,7 +7,7 @@
 import { type DataFile, SHOWN_TROPHIES, TROPHY_CARDS, trophies } from "@tallied/core";
 import { CARD_TITLES } from "@tallied/render-cards/titles";
 import { ICON_GRID, type IconShape, TALLY, TROPHY_ICONS } from "@tallied/render-cards/trophy-icons";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TEXT_LINK } from "./classes.ts";
 import { pill } from "./pill.ts";
 import { PLACES, pickTrophy, type ShelfTrophy, shelf, swapTrophies } from "./settings-cards.ts";
@@ -112,10 +112,22 @@ export function TrophyShelf({
   const full = picked.length >= SHOWN_TROPHIES;
   // Where focus goes when the control that had it goes away: the card's places, which always stay.
   const places = useRef<HTMLOListElement>(null);
-  // A message said again is cleared first, so a screen reader reads it again.
+  // A message said again is cleared first, so a screen reader reads it again: the newest one only, and none once the
+  // shelf has gone.
+  const frame = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
   const say = (text: string) => {
     setSaid("");
-    requestAnimationFrame(() => setSaid(text));
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      frame.current = undefined;
+      setSaid(text);
+    });
   };
   const nameOf = (id: string | undefined) => (id === undefined ? "" : (byId.get(id)?.trophy.name ?? id));
   const choose = (entry: ShelfTrophy, fromPlace = false) => {

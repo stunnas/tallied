@@ -16,8 +16,8 @@ by `bun run release` from its commits.
 - Settings' **Cards** section: the layout, the preset (a swatch for each of the twelve), the mode, how the cards draw
   languages (their colors, marks and logos) and colors of your own for any language, and the profile card's trophies
   on a shelf of every trophy's badge, earned ones lit with their level, with the card's three places above it to fill,
-  swap and clear. Beside it, the profile card drawn by the Card studio's renderer in the draft's look. Nothing in it
-  waits for approval. Signed out, it shows what `cards/look.json` publishes
+  swap and clear. Beside it, on a draft, the profile card drawn by the Card studio's renderer in the draft's look;
+  signed out, the card as published, beside what `cards/look.json` publishes. Nothing in it waits for approval
 
 ## v0.22.0
 
