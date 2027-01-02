@@ -2,21 +2,15 @@
 // show them, each with what its row shows, all from the token file through render-cards: its swatch (the card color,
 // the accent, the play color and the third chart color, in the page's color scheme), its dot's two colors and its
 // display and text faces.
-import { type CARD_LANGUAGE_MARKS, CARD_PRESETS, DEFAULTS } from "@tallied/core";
+import { type CARD_LANGUAGE_MARKS, DEFAULTS } from "@tallied/core";
 import { colors, faceFamilies, type Mode, type Preset } from "@tallied/render-cards";
+import { MARKS_NAMES, nameOf, PRESET_ORDER } from "./preset-names.ts";
+
+export { nameOf, PRESET_ORDER };
 
 /** The language marks as the studio names them; left out, they're core's default. */
 export const marksName = (marks: (typeof CARD_LANGUAGE_MARKS)[number] | undefined) =>
-  (marks ?? DEFAULTS.cardLanguageMarks) === "square" ? "Squares" : "Logos";
-
-/** A preset or layout id as the studio shows it: deep-sea → Deep sea. */
-export const nameOf = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");
-
-/** Every preset, the default first, then by the name the studio shows. */
-export const PRESET_ORDER: readonly Preset[] = [
-  DEFAULTS.cardPreset,
-  ...CARD_PRESETS.filter((p) => p !== DEFAULTS.cardPreset).sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en")),
-];
+  MARKS_NAMES[marks ?? DEFAULTS.cardLanguageMarks];
 
 export interface PresetRow {
   readonly preset: Preset;

@@ -15,6 +15,7 @@ import {
   rhythmFigures,
   splitFigures,
   TROPHY_GUIDE,
+  type Trophy,
   type TrophyCard,
   trophies,
 } from "@tallied/core";
@@ -70,10 +71,17 @@ export function levelLabel(level: number, maxLevel: number): string {
   return maxLevel === 1 ? "Earned" : `Level ${level} of ${maxLevel}`;
 }
 
+/**
+ * A trophy's level in words, as its tile and Settings' trophy shelf say it: "Level 4 of 5", "Earned", "Not yet", or,
+ * for one a setting withholds, "Needs a setting".
+ */
+export const trophyLevel = (trophy: Pick<Trophy, "level" | "maxLevel" | "withheld">): string =>
+  trophy.withheld.length > 0 ? "Needs a setting" : levelLabel(trophy.level, trophy.maxLevel);
+
 /** Every trophy, earned or not, in core's order, as the run draws its tiles: from core's own reading of the file. */
 export function trophyEntries(file: DataFile): TrophyEntry[] {
   return trophies(file).map((trophy) => {
-    const label = trophy.withheld.length > 0 ? "Needs a setting" : levelLabel(trophy.level, trophy.maxLevel);
+    const label = trophyLevel(trophy);
     const guide = TROPHY_GUIDE.find((g) => g.id === trophy.id);
     const about = guide === undefined ? trophy.name : trophyAbout(trophyTileFigures(guide, trophy.level));
     return {

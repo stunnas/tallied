@@ -21,6 +21,14 @@ export const NAMES = {
   languagesTop: "Languages before Other",
   languagesMinShare: "Smallest share named",
   languagesHide: "Hidden languages",
+  cardLayout: "Layout",
+  cardPreset: "Preset",
+  cardMode: "Mode",
+  languageColors: "Language colors",
+  languageMarks: "Language marks",
+  languageLogos: "Logos",
+  languageColorOverride: "Color for",
+  trophies: "Trophies on the profile card",
 } as const;
 
 /** Each anonymous row's show level, as Settings and What strangers see name it. */

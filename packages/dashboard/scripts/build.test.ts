@@ -382,6 +382,12 @@ describe("each release's files, by version", () => {
     expect(versions.size).toBe(1);
   });
 
+  test("settings.js asks for the studio's chunk on demand only, for the Cards section's preview", () => {
+    const settings = readFileSync(new URL("settings.js", BUILT), "utf8");
+    expect(settings).toMatch(/import\(\s*["']\.\/studio\.js\?v=/);
+    expect(settings).not.toMatch(/(?:from|import)\s*["']\.\/studio\.js/);
+  });
+
   test("a page that doesn't load a file once fails the build", () => {
     const sheets = new Map([["app.css", "a{}"]]);
     expect(() => versionedPage('<script src="app.js"></script>', "abc", sheets)).toThrow(/shared\.js once, not 0/);

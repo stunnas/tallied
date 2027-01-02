@@ -32,7 +32,7 @@ export function fontManifest(): Readonly<Record<string, ManifestFamily>> {
 /**
  * Bundles src/main.tsx for the browser, as the page's script, split so code a page may not need loads only when it's
  * wanted: app.js; studio.js, the Card studio (the card renderer and HarfBuzz, imported by src/studio.tsx; the logos are
- * files of their own, WITHOUT_LOGO_TABLE), loaded when the studio opens; settings.js, Settings with tallied.yml's
+ * files of their own, WITHOUT_LOGO_TABLE), loaded when the studio opens or Settings' Cards section opens on a draft; settings.js, Settings with tallied.yml's
  * reader and the YAML library (src/settings.tsx) and the Overview's Approve and run, loaded when Settings opens or
  * the Overview or Help opens while someone is signed in; help.js, Help's topics (src/help.tsx), loaded when Help
  * opens; backdrop.js, the animated backgrounds
@@ -98,6 +98,12 @@ export async function bundle(
     moreBackdrops.length + moreSettings.length + moreHelps.length + moreStudios.length > 0
   ) {
     throw new Error("app.js doesn't import the studio's, Settings', Help's and the backdrop's chunks on demand.");
+  }
+  // Settings' Cards section draws its preview with the studio's chunk, which it must ask for on demand only: imported
+  // as Settings starts, the renderer would load every time Settings opens.
+  const settingsText = texts.get(settings) ?? "";
+  if (!imports(settingsText, studio, true) || imports(settingsText, studio, false)) {
+    throw new Error("settings.js doesn't import the studio's chunk on demand only.");
   }
   // The rest: what app.js imports as it starts (shared.js), and at most one more that only the pages loaded on demand
   // share (controls.js). More than that would be files the page's preload and the build's tests don't know.

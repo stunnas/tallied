@@ -9,6 +9,16 @@ before v0.4.0 had to change. The versions up to v0.6.0 were also numbered by han
 releases (v0.4.1, and v0.5.1 to v0.5.4) rather than raising the middle number; every release after v0.6.0 is numbered
 by `bun run release` from its commits.
 
+## v0.23.0
+
+### Added
+
+- Settings' **Cards** section: the layout, the preset (a swatch for each of the twelve), the mode, how the cards draw
+  languages (their colors, marks and logos) and colors of your own for any language, and the profile card's trophies
+  on a shelf of every trophy's badge, earned ones lit with their level, with the card's three places above it to fill,
+  swap and clear. Beside it, on a draft, the profile card drawn by the Card studio's renderer in the draft's look;
+  signed out, the card as published, beside what `cards/look.json` publishes. Nothing in it waits for approval
+
 ## v0.22.0
 
 ### Added

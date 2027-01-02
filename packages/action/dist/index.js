@@ -29633,6 +29633,15 @@ function breakInTwo(ctx, style, text, w, separator) {
 
 // packages/render-cards/src/cards/trophy-icons.ts
 var ICON_GRID = 24;
+var TALLY = {
+  width: 22,
+  height: 14,
+  stroke: 2,
+  uprights: [3, 8, 13, 18],
+  top: 2,
+  bottom: 12,
+  gate: { x1: 1, y1: 10, x2: 20, y2: 4 }
+};
 var TROPHY_ICONS = {
   bilingual: [{ rect: [4, 6, 7, 12, 1.5] }, { rect: [13, 6, 7, 12, 1.5] }],
   builder: [{ path: "M4 20h16M6 20V10h5v10M13 20V5h5v15" }],
@@ -29803,28 +29812,32 @@ function trophyAbout(f) {
 }
 
 // packages/render-cards/src/cards/trophy-tile.tsx
-var TILE = { box: 44, icon: ICON_GRID, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
+var TILE = {
+  box: 44,
+  icon: ICON_GRID,
+  gap: SPACE[4],
+  tallyGap: SPACE[2],
+  tally: { w: TALLY.width, h: TALLY.height },
+  lines: SPACE[1]
+};
 function tally(level) {
   const stroke = (earned) => earned ? "stroke-play" : "stroke-border-subtle";
   const upright = (x, i) => /* @__PURE__ */ jsx("line", {
     class: stroke(level > i),
     x1: x,
-    y1: 2,
+    y1: TALLY.top,
     x2: x,
-    y2: 12,
-    "stroke-width": 2,
+    y2: TALLY.bottom,
+    "stroke-width": TALLY.stroke,
     "stroke-linecap": "round"
   }, undefined, false, undefined, this);
   const gate = /* @__PURE__ */ jsx("line", {
     class: stroke(level >= 5),
-    x1: 1,
-    y1: 10,
-    x2: 20,
-    y2: 4,
-    "stroke-width": 2,
+    ...TALLY.gate,
+    "stroke-width": TALLY.stroke,
     "stroke-linecap": "round"
   }, undefined, false, undefined, this);
-  const uprights = [3, 8, 13, 18].map(upright);
+  const uprights = TALLY.uprights.map(upright);
   return level >= 5 ? [...uprights, gate] : [gate, ...uprights];
 }
 var LEVELS_PREFIX = "Levels ";
@@ -33274,10 +33287,10 @@ import { readFile as readFile3 } from "node:fs/promises";
 
 // packages/action/src/dashboard-files.json
 var dashboard_files_default = {
-  "app.css": "9ac11b6bd5f107cacdff3a84d705a6b79aea4bcfdc5b9b441632616048e2e74b",
-  "app.js": "5eb72bb1dcb6097c21249deee9222525d317786abae1096561484a8a60df6f54",
-  "backdrop.js": "fd156b4b8c6f2f21b1edf8e3552cd7cf0d353d4676789c72de62f18c2f8cabcd",
-  "controls.js": "21c70aaecbf43eadd66978c08429bd4b0925292d9ea3e1b8d0b204bb94f5caec",
+  "app.css": "dbab0106cbfee6d89c93795bc3330480e6ce899ca51f026eb1ca924e0a6a15f1",
+  "app.js": "b5a67b03f3651fbba0f19e30739fcbd8220f4984234157869f6f88dba683a46e",
+  "backdrop.js": "ab923f34ce0dec51e658d58ae2420562b27ec5072e3a10786e8affd0341b05e7",
+  "controls.js": "485c66888dc62800f16f54335a224caa47a74238705573300d09eeeaa3b05872",
   "fonts.css": "17447fb7258c4838b9a7d7068c79c0fbce9577a0ea2e83524f375f7000ebd107",
   "fonts/2ba02e68b152868aef9ba28e24b3648c7d457fe6f25c761f2c2c53fb61a73fc8.txt": "2a61713924ac2db95cdaa15fce80546a1076a755143747bc93ec6b5682010729",
   "fonts/323b511be380c8d474ef030686b71aedde501f8d9cd46da558b7c40454372c3f.txt": "6faccda3d9e03317696afd1bb38ba54cf27330fde5a4ab55f45924d6d201fccd",
@@ -33297,9 +33310,9 @@ var dashboard_files_default = {
   "fonts/d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46.txt": "cf02d55111dd0fefd3e8f677a796a28976f83906117fe40d1abec25b3fb25ff9",
   "fonts/f42db2dd16e642258e35782916eceb1dcdbea06fb958d77ad71dc5963587e8fd.txt": "edd6ea1245685f79fa5656b80552934f037a150b6894304c3508fc8f9d749e3f",
   "fonts/fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade.txt": "47fe78a3a7aea6699340f40d23874207ea2546c2f59f11dd5dd0dc3579b84da4",
-  "help.js": "4b2c6eef814afb6dc394704b05c45b4b91a0cdb3ae5d05d629f3855c311daf37",
+  "help.js": "1ee5270e2916e8055a01b9058945701dad1a28e22927da113418d8f7d73d8cf4",
   "icon.svg": "6fe3d70316961c50ab77f1910f828e2237a0885f7ee8567208b07f4f45621021",
-  "index.html": "2f984073fe4780c9a50ef23701f75ba6df09a03db0fd8683078866fb433a2566",
+  "index.html": "c0cf20d16beb39e714d76658d046f57ccaaf792711070dba28d7d8517d7d61f7",
   "logos/02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db.json": "02ce7642ac20c58e03fb55cd536349ef4cde74df40edf096841750f1c8b4d7db",
   "logos/05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8.json": "05017ecfe92437f0b72db42268c75d8579672fd183d6226de2ee75dcd8ae68d8",
   "logos/0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17.json": "0d155fe8e656245029ecf476b657ceb5520d4604091aedad732ecdcf05747b17",
@@ -33403,10 +33416,10 @@ var dashboard_files_default = {
   "logos/f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240.json": "f918e12248d423b2ea59424f76e26b0c4fbfea51410658be3838b826dc367240",
   "logos/fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422.json": "fab62c2831e9143845d28b4bc0d91cb17b1f71399de11e2b1a4ea8eb30003422",
   "logos/ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6.json": "ffa66886f6a75d71471d6eccbc74a118a136a98a54536ca238dda9774d3e0ee6",
-  "settings.js": "d7f50b7be94d880e45901202f14ccb148af1183f2ba0d30e7c076c753e28c0f3",
-  "shared.js": "e55c533b611116c430d081491793fae7556c0ae584deef409a4d0c5590ae59a9",
+  "settings.js": "402390bf1fa79a2ac9f8d70434b0c77c4aa63435be018b62648a57aff99e4f1c",
+  "shared.js": "91b32c57f563599c6aa7725b8191deb24045f2212385365208c2a4eb6849dc84",
   "site-index.html": "377a7255e55d07df4c90b208abc4ae43534ca87cfc4a26d0cee28d3613a360d1",
-  "studio.js": "d4565adafd9833a6a1076a9d2e87210ae9800eb5b32c40c45e48785be7a23171",
+  "studio.js": "d94e759a0ab6ca90aeb06945713800459548326629843beccd0f5c092450497a",
   "theme.css": "6a3153a78c486151c84fd505807f7cd8cb29910a4a13c56774cb177ba3d58c5a",
   "THIRD-PARTY-LICENSES.txt": "0c3a31e2e5bacf95df139db49cc25a9033d1cc0887d78fb9488d830825515a6f"
 };
@@ -34807,15 +34820,15 @@ var GLYPH = {
 var STROKE = 2;
 var DOT = 2;
 var UNDERLINE = SPACE[1];
-var TALLY = { label: SPACE[7], padY: SPACE[1], underGap: SPACE[1] };
+var TALLY2 = { label: SPACE[7], padY: SPACE[1], underGap: SPACE[1] };
 function tally2(ctx, figures, t, w, look) {
   const labels = t.labels[look.width];
   const perRow = weeksPerRow(figures, TALLY_ROWS[look.width]);
-  const column = (w - TALLY.label) / perRow;
+  const column = (w - TALLY2.label) / perRow;
   const scale = Math.min(1, column / GLYPH.width);
   const band = GLYPH.height * scale;
-  const underline = TALLY.underGap + UNDERLINE;
-  const rowHeight = TALLY.padY * 2 + band + underline + CARD.borderWidth;
+  const underline = TALLY2.underGap + UNDERLINE;
+  const rowHeight = TALLY2.padY * 2 + band + underline + CARD.borderWidth;
   const last = figures.weeks.length - 1;
   const glyphWidth = GLYPH.width * scale;
   const trees = labels.map((label, r) => /* @__PURE__ */ jsx("g", {
@@ -34823,23 +34836,23 @@ function tally2(ctx, figures, t, w, look) {
     children: [
       /* @__PURE__ */ jsx(Line, {
         style: "label-mono",
-        fitted: ctx.fit("label-mono", label, TALLY.label),
-        y: baseline("label-mono", TALLY.padY + (band - lineHeight("label-mono")) / 2),
+        fitted: ctx.fit("label-mono", label, TALLY2.label),
+        y: baseline("label-mono", TALLY2.padY + (band - lineHeight("label-mono")) / 2),
         color: "text.muted"
       }, undefined, false, undefined, this),
       figures.weeks.slice(r * perRow, (r + 1) * perRow).map((week, c) => {
-        const x = Math.round(TALLY.label + c * column + (column - glyphWidth) / 2);
+        const x = Math.round(TALLY2.label + c * column + (column - glyphWidth) / 2);
         const now = r * perRow + c === last;
         return /* @__PURE__ */ jsx(Fragment, {
           children: [
             /* @__PURE__ */ jsx("g", {
-              transform: `translate(${x} ${TALLY.padY}) scale(${scale})`,
+              transform: `translate(${x} ${TALLY2.padY}) scale(${scale})`,
               children: glyph(week.activeDays, week.elsewhereDays, now)
             }, undefined, false, undefined, this),
             now ? /* @__PURE__ */ jsx("rect", {
               class: "fill-play",
               x,
-              y: TALLY.padY + band + TALLY.underGap,
+              y: TALLY2.padY + band + TALLY2.underGap,
               width: glyphWidth,
               height: UNDERLINE,
               rx: RADIUS.full

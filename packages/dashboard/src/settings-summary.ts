@@ -4,6 +4,16 @@
 // changes. Every change
 // Settings' own controls make is listed, a new order of the excluded paths included, so that's a guard.
 import { anonymousLabel } from "@tallied/core";
+import {
+  COLORS_WORDS,
+  LAYOUT_WORDS,
+  LOGOS_WORDS,
+  languageColorsOf,
+  MARKS_WORDS,
+  MODE_WORDS,
+  presetName,
+  trophiesText,
+} from "./settings-cards.ts";
 import type { Shown } from "./settings-draft.ts";
 import { pairGroups, repoWords } from "./settings-groups.ts";
 import {
@@ -193,6 +203,7 @@ export function changesBetween(before: Shown, after: Shown): Change[] {
       if (!languagesAre.hide.includes(name))
         changes.push({ name: HIDDEN, from: name, to: undefined, setting: "languages-hide", item: name });
   }
+  changes.push(...cardChanges(before.cards, after.cards));
   if (before.timezone !== after.timezone)
     changes.push({ name: NAMES.timezone, from: before.timezone ?? UNSET_ZONE, to: after.timezone ?? UNSET_ZONE });
   setting("scheduleHour", hourText);
@@ -257,3 +268,31 @@ const GROUP = "Group";
 
 /** A group's own Count repos you don't own in words: on, off, or following the file's. */
 const countText = (on: boolean | undefined) => (on === undefined ? "As the file's" : on ? "Counted" : "Not counted");
+
+/**
+ * The card settings' changes, as the Cards section lists them. None carries a mark: they change how published figures
+ * are drawn, not what's shown.
+ */
+function cardChanges(before: Shown["cards"], after: Shown["cards"]): Change[] {
+  if (before === undefined || after === undefined) return [];
+  const changes: Change[] = [];
+  const one = (name: string, from: string, to: string) => {
+    if (from !== to) changes.push({ name, from, to });
+  };
+  one(NAMES.cardLayout, LAYOUT_WORDS[before.layout], LAYOUT_WORDS[after.layout]);
+  one(NAMES.cardPreset, presetName(before.preset), presetName(after.preset));
+  one(NAMES.cardMode, MODE_WORDS[before.mode], MODE_WORDS[after.mode]);
+  one(NAMES.languageColors, COLORS_WORDS[languageColorsOf(before)], COLORS_WORDS[languageColorsOf(after)]);
+  one(NAMES.languageMarks, MARKS_WORDS[before.languageMarks], MARKS_WORDS[after.languageMarks]);
+  one(NAMES.languageLogos, LOGOS_WORDS[before.languageLogos], LOGOS_WORDS[after.languageLogos]);
+  const was = before.languageColorOverrides;
+  const is = after.languageColorOverrides;
+  for (const [language, color] of Object.entries(is))
+    if (was[language] !== color)
+      changes.push({ name: `${NAMES.languageColorOverride} ${language}`, from: was[language], to: color });
+  for (const [language, color] of Object.entries(was))
+    if (is[language] === undefined)
+      changes.push({ name: `${NAMES.languageColorOverride} ${language}`, from: color, to: undefined });
+  one(NAMES.trophies, trophiesText(before.trophies), trophiesText(after.trophies));
+  return changes;
+}

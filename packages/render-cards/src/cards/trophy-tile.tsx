@@ -17,7 +17,7 @@ import type { Fitted } from "../text/measure.ts";
 import { header, headerTexts, lineHeight, stack, WORDMARKS } from "./shared/blocks.tsx";
 import { trophyBadge } from "./shared/trophy-badge.tsx";
 import { LEVELS_SEPARATOR, trophyAbout } from "./shared/trophy-figures.ts";
-import { ICON_GRID } from "./trophy-icons.ts";
+import { ICON_GRID, TALLY } from "./trophy-icons.ts";
 
 export interface TrophyTileFigures {
   readonly id: string;
@@ -42,18 +42,31 @@ export interface TrophyTileFigures {
 }
 
 /** The badge is 44 px, as the approved trophy set draws it, its icon at the icons' own grid; the rest is the scale. */
-const TILE = { box: 44, icon: ICON_GRID, gap: SPACE[4], tallyGap: SPACE[2], tally: { w: 22, h: 14 }, lines: SPACE[1] };
+const TILE = {
+  box: 44,
+  icon: ICON_GRID,
+  gap: SPACE[4],
+  tallyGap: SPACE[2],
+  tally: { w: TALLY.width, h: TALLY.height },
+  lines: SPACE[1],
+};
 
 /** The five-level tally, `level` strokes earned: four uprights, then the fifth across them, drawn under them unearned. */
 function tally(level: number): Child {
   const stroke = (earned: boolean) => (earned ? "stroke-play" : "stroke-border-subtle");
   const upright = (x: number, i: number) => (
-    <line class={stroke(level > i)} x1={x} y1={2} x2={x} y2={12} stroke-width={2} stroke-linecap="round" />
+    <line
+      class={stroke(level > i)}
+      x1={x}
+      y1={TALLY.top}
+      x2={x}
+      y2={TALLY.bottom}
+      stroke-width={TALLY.stroke}
+      stroke-linecap="round"
+    />
   );
-  const gate = (
-    <line class={stroke(level >= 5)} x1={1} y1={10} x2={20} y2={4} stroke-width={2} stroke-linecap="round" />
-  );
-  const uprights = [3, 8, 13, 18].map(upright);
+  const gate = <line class={stroke(level >= 5)} {...TALLY.gate} stroke-width={TALLY.stroke} stroke-linecap="round" />;
+  const uprights = TALLY.uprights.map(upright);
   return level >= 5 ? [...uprights, gate] : [gate, ...uprights];
 }
 

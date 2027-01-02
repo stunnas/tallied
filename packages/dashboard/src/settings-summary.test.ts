@@ -19,6 +19,16 @@ const base: Shown = {
   firstReviewTimes: false,
   languages: { top: 5, minShare: 0.01, hide: [] },
   groups: undefined,
+  cards: {
+    layout: "signal",
+    preset: "signal",
+    mode: "auto",
+    languageColors: undefined,
+    languageMarks: "logo",
+    languageLogos: "respect",
+    languageColorOverrides: {},
+    trophies: [],
+  },
 };
 
 describe("changesBetween", () => {

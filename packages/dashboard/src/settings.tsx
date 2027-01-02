@@ -15,6 +15,8 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BUTTON, PRIMARY_BUTTON, TOUCH } from "./classes.ts";
 import { focusLost } from "./focus.ts";
 import { accountOf, repoOf } from "./github-api.ts";
+import { cardsSummary } from "./settings-cards.ts";
+import { Cards } from "./settings-cards-view.tsx";
 import { lineDiff } from "./settings-diff.ts";
 import type { KeptDraft } from "./settings-draft.ts";
 import {
@@ -88,7 +90,17 @@ export { readLive } from "./help-live.ts";
 export const CHUNK = "tallied:settings";
 
 /** The sections, in the order the page lists them. */
-const SECTIONS = ["sources", "privacy", "names", "groups", "languages", "schedule", "advanced", "strangers"] as const;
+const SECTIONS = [
+  "sources",
+  "privacy",
+  "names",
+  "groups",
+  "languages",
+  "cards",
+  "schedule",
+  "advanced",
+  "strangers",
+] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -111,6 +123,7 @@ const TITLES: Readonly<Record<Section, string>> = {
   names: "Names and reviews",
   groups: "Groups",
   languages: "Languages",
+  cards: "Cards",
   schedule: "Schedule",
   advanced: "Advanced",
   strangers: "What strangers see",
@@ -166,6 +179,12 @@ function summary(
       const hidden = new Set(languages.hide).size;
       return [`up to ${namedCount(languages.top)} named`, ...(hidden === 0 ? [] : [`${hidden} hidden`])].join(" · ");
     }
+    case "cards":
+      return shown.cards === undefined
+        ? lookRead
+          ? NOT_PUBLISHED
+          : "Reading cards/look.json"
+        : cardsSummary(shown.cards);
     case "strangers":
       return !shown.editable ? "Read-only" : marked === 1 ? "1 change" : `${marked} changes`;
     case "sources":
@@ -716,6 +735,15 @@ export default function Settings({
                 marking={marking}
                 problem={look?.ok === false ? look.problem : undefined}
                 issues={draft?.issues ?? []}
+              />
+            ) : section === "cards" ? (
+              <Cards
+                shown={shown}
+                file={file}
+                year={year}
+                login={published?.login ?? siteOwner}
+                onEdit={edit}
+                problem={look?.ok === false ? look.problem : undefined}
               />
             ) : section === "schedule" ? (
               <Schedule shown={shown} onEdit={edit} />

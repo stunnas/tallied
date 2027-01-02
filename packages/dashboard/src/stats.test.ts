@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type CollectedDay, type DataFile, publish, readDataFile, TROPHY_IDS, trophies } from "@tallied/core";
 // Core's own fixture for publish(): a small set of repos and days whose figures are easy to work out by hand.
 import { collected, config, day, ID, smallYear } from "@tallied/core/test-data";
-import { deck, freshness, hero, levelLabel, trophyEntries } from "./stats.ts";
+import { deck, freshness, hero, levelLabel, trophyEntries, trophyLevel } from "./stats.ts";
 
 const { repos: REPOS, days: DAYS } = smallYear();
 
@@ -142,6 +142,14 @@ describe("trophyEntries", () => {
     const first = trophyEntries(file()).find((e) => e.id === "first-merge");
     expect(first?.alt).toStartWith("First Merge, a trophy on the Pull requests card: ");
     expect(first?.alt).toEndWith("; one level. Earned.");
+  });
+});
+
+describe("trophyLevel", () => {
+  test("a trophy a setting withholds needs that setting, whatever its level; the rest say their level", () => {
+    expect(trophyLevel({ level: 0, maxLevel: 5, withheld: ["timezone"] })).toBe("Needs a setting");
+    expect(trophyLevel({ level: 3, maxLevel: 5, withheld: [] })).toBe("Level 3 of 5");
+    expect(trophyLevel({ level: 0, maxLevel: 1, withheld: [] })).toBe("Not yet");
   });
 });
 

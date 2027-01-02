@@ -459,7 +459,7 @@ Cards are written in TSX and rendered to SVG by `renderCard` (`packages/render-c
 Tallied's own small JSX runtime (`packages/render-cards/src/jsx/`), which builds strings only and escapes every text and
 attribute value as it builds them. Every card goes through the card check before it's returned. The profile card (`packages/render-cards/src/cards/profile.tsx`)
 draws figures that core works out from the data file over the past year (`packages/core/src/cards/profile.ts`), with up
-to three trophies (`packages/core/src/trophies/`, picked in `tallied.yml` under `cards.trophies`, or the highest levels);
+to three trophies (`packages/core/src/trophies/`, picked in `tallied.yml` under `cards.trophies` or in Settings › Cards, or the highest levels);
 its commit total skips merges, as the Commit style card and the Committed trophy do. Once contributions elsewhere
 are published, a card over all groups shows the past year's total (a pill in Signal, the meta line in Instrument and Ledger) and its
 streak counts their days; trophies count only the work the run reads.
@@ -653,7 +653,7 @@ button's menu, gives the lines to put under its `cards:` line that would publish
 clipboard.
 
 Settings, at `dashboard/#settings`, shows `tallied.yml` a section at a time (Sources, Privacy, Names and reviews, Groups,
-Languages, Schedule and Advanced so far), then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
+Languages, Cards, Schedule and Advanced so far), then **What strangers see**: for the data file, the cards and the dashboard, what each publishes now and, with a
 draft open, after you save, as Everything or Changes only. Now is what the last run published, except for what the
 data file doesn't carry (repos you don't own, lines in shared commits, excluded paths), which shows `tallied.yml` as
 Settings opened it from GitHub, so a merged change no run has published yet already shows there. When a repo changed visibility
@@ -708,6 +708,17 @@ for want of room. Unticking one hides it, and the hidden languages the year does
 hiding; a preview names what the Languages card would show. Languages before Other past the cards' room
 ([Languages](#languages)) names no more. None of it waits for approval: `tallied.json` keeps every language. Signed out,
 it shows what `cards/look.json` says the cards name.
+**Cards** holds how every card looks and which trophies the profile card shows: the layout (`cards.layout`), the
+preset, as a swatch for each of the twelve (`cards.preset`), the mode (`cards.mode`), how the cards draw languages
+(`cards.languageColors`, where choosing the preset's own choice leaves it out, `cards.languageMarks` and
+`cards.languageLogos`), colors of your own for any of the year's languages or Other (`cards.languageColorOverrides`), and
+the trophy shelf (`cards.trophies`): every trophy's badge by the card it belongs to, earned ones lit, with their level
+in words and, for a trophy with levels, in tally marks, with the profile card's three places above it. Choosing a trophy puts it in the next place or takes it
+off; choosing one place and then another swaps them; a fourth is refused until one comes off, and Clear goes back to the
+highest three. Once any are picked, the card shows only those that are earned. Beside it, on a draft, the profile card drawn by
+the Card studio's renderer in the draft's look, with today's figures; signed out, the card the run published. None of it has a mark or waits for approval: it
+changes how published figures are drawn, not what's shown. Signed out, it shows what `cards/look.json` publishes.
+Extra cards (`cards.scoped`) aren't here yet: the Card studio will edit them.
 **Where it shows**, beside a mark, says what the change does in each output, in a popover or, below the wide
 breakpoint, a sheet. Marks name a setting by its place, never by a node ID or a private repo's name.
 Signed out, it's read-only: what your site publishes, with what it doesn't publish (repos you don't own, lines in
@@ -729,7 +740,9 @@ request** commits the draft to a new `tallied-settings-…` branch and opens a p
 request, which you merge on GitHub; the run uses it from then. Settings is its own script, `settings.js`, with the YAML
 library, loaded only when it opens or when the Overview or Help opens while you're signed in (it also holds the
 Overview's Approve and run and Help's read of `tallied.yml`), and
-`controls.js` holds the menus and popovers it shares with the Card studio.
+`controls.js` holds the menus and popovers it shares with the Card studio. Settings' Cards section draws its preview
+with the studio's own script, `studio.js`, loaded when that section opens on a draft; the build fails if `settings.js`
+would load it any other way.
 
 The header's Background menu, on every page, puts a background behind the dashboard. CRT warp is the default; the others
 are Shape waves (Tallied's own), Pixel blast, Faulty terminal and the page's glow, which is still and costs nothing (the
@@ -747,9 +760,9 @@ the screen is roomy and tall enough, its contents, the topic and its outline eac
 script, `help.js`, loaded when it opens. The animated backgrounds are their own script, `backdrop.js`, fetched the first time one
 is shown, so never with the glow picked from the start.
 
-The studio is its own script, `studio.js`, which the page loads only when the studio opens (the renderer and HarfBuzz
-are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
-(about 4.9 MB), and the studio fetches only the chosen preset's. The language logos aren't in the script: each is its
+The studio is its own script, `studio.js`, which the page loads only when the studio opens, or Settings' Cards section
+on a draft, for its preview (the renderer and HarfBuzz are under 2 MB). Each run also publishes every font render-cards ships, at `dashboard/fonts/<sha256>.txt` in base64
+(about 4.9 MB), and the studio, or the Cards section's preview, fetches only the chosen preset's. The language logos aren't in the script: each is its
 own file, `dashboard/logos/<sha256>.json`, and a run publishes only those of the languages your `tallied.json` names,
 so your site carries no logo for a language your data doesn't have. The studio fetches those once. It checks every
 font and logo against its recorded SHA-256 before use. On a github.io site, the look file's login must be the site's
@@ -810,7 +823,12 @@ text, signed out with no node ID, and on a phone), Languages (hiding a language 
 preview, ticking a hidden one again with its Shows more mark, Show all and back, Stop hiding with its focus, the two
 numbers with a value the field can't read and one the run refuses, Undo, no languages yet, Review and save's list,
 signed out from `cards/look.json`, hidden languages left out, or without it, nothing running past the window from
-320 to 1440 px, and axe in light and dark), Groups (a held group with its link, renaming one approved with one
+320 to 1440 px, and axe in light and dark), Cards (the look, the presets by arrow keys, how languages are drawn and
+the preview redrawn, Review and save's list with no mark, colors of your own added, changed and taken away with their
+focus, the trophy shelf's Earned filter, three picked, a fourth refused, a place chosen twice, two places swapped, one
+taken off and Clear with their focus, the preview saying so when its script can't load, signed out with the published
+card and no studio script, or without `cards/look.json`, nothing running past the window and no pill clipped from 320
+to 1440 px, and axe in light and dark, filled in too), Groups (a held group with its link, renaming one approved with one
 private repo with its mark and its extra card, a label the run refuses said at the field and Undo, a source ticked,
 a repo by name not found, private, unanswered or unreachable and refused, and public and added, a repo removed with
 its focus, the group's own count, a new group with its first source, focus and What strangers see's totals, adding

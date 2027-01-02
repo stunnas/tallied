@@ -207,3 +207,37 @@ export default function Studio({
     </ToastProvider>
   );
 }
+
+/** No choice of the studio's own: a preview draws the look it's given. */
+const AS_GIVEN = {};
+
+/**
+ * One card drawn in `look`, as Settings' Cards section previews the draft's look: the same renderer as the stage, so
+ * the preview is the card the run would draw with today's figures. It lives in this file so it rides in the studio's
+ * chunk with the renderer, which Settings loads only when its Cards section opens.
+ */
+export function CardPreview({
+  file,
+  look,
+  card,
+}: {
+  readonly file: DataFile;
+  readonly look: LookFile;
+  readonly card: DrawnCardName;
+}) {
+  const languages = useLanguages(file);
+  const { shown, status } = useStageCard({ card, width: "narrow", choice: AS_GIVEN, file, look, languages });
+  if (status === "failed")
+    return <p className="type-caption text-muted">The preview couldn't be drawn. The Card studio shows every card.</p>;
+  if (shown === undefined) return <p className="type-caption text-muted">Drawing the preview…</p>;
+  return (
+    <img
+      src={shown.url}
+      alt={shown.alt}
+      width={shown.width}
+      height={shown.height}
+      aria-busy={status === "drawing"}
+      className="block h-auto w-full max-w-card-narrow"
+    />
+  );
+}

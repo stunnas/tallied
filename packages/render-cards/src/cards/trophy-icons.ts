@@ -4,6 +4,20 @@
 /** The grid the icons are drawn on, in units: a 24 by 24 square. */
 export const ICON_GRID = 24;
 
+/**
+ * A trophy's level tally, as its tile draws it and Settings' trophy shelf does: four uprights, and the gate across them
+ * at the fifth level, in a `width` by `height` box, each stroke `stroke` wide.
+ */
+export const TALLY = {
+  width: 22,
+  height: 14,
+  stroke: 2,
+  uprights: [3, 8, 13, 18],
+  top: 2,
+  bottom: 12,
+  gate: { x1: 1, y1: 10, x2: 20, y2: 4 },
+} as const;
+
 export type IconShape =
   | { readonly path: string }
   | { readonly circle: readonly [cx: number, cy: number, r: number] }
